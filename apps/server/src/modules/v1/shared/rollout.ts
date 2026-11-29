@@ -8,8 +8,9 @@
  * app id. Buckets below `rolloutPercent` get the new version; the rest stay on
  * the previous one.
  *
- * This is the resolver task 9 (distribution) and the host use; it lives beside
- * the release store so both read the same rule.
+ * This is the resolver task 9 (distribution) and the host use; it lives in
+ * `shared/` because it is a pure rule two domain modules read, not one module's
+ * store.
  */
 
 import { createHash } from "node:crypto";

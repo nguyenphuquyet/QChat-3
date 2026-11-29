@@ -237,6 +237,18 @@ export function prismaReleaseStore(): ReleaseStore {
           },
         });
 
+        // A first release publishes a DRAFT app (ADR 024 and 030). Suspension,
+        // restore and revocation stay operator-only, so only DRAFT moves here.
+        // A zero count means the status changed while this publish ran.
+        if (app.status === "DRAFT") {
+          const published = await tx.miniApp.updateMany({
+            where: { id: app.id, status: "DRAFT" },
+            data: { status: "PUBLISHED" },
+          });
+          if (published.count !== 1)
+            throw new ApiError(409, "APP_STATUS_CONFLICT");
+        }
+
         const row = await tx.miniAppChannelRelease.findUniqueOrThrow({
           where: { id: releaseId },
           select: RELEASE_SELECT,

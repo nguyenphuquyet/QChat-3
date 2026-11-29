@@ -37,6 +37,12 @@ The worker writes the row in the same transaction that writes the package and
 marks the build `SUCCEEDED` (`prismaWorkerStore.succeed`), so a package can
 never exist without a publication state. A retry re-uses the existing row.
 
+The first release also moves the app itself from `DRAFT` to `PUBLISHED`
+(ADR 024): publishing is automatic, and a store listing has no other path to
+become visible. Suspension, restore and revocation stay operator actions. The
+app update is guarded on `DRAFT`; a concurrent operator change is
+`APP_STATUS_CONFLICT` rather than a silent overwrite.
+
 There is no `POST /versions` and no `DRAFT`: a successful build is public. There
 is also no review record — the specification removes manual review, and writing
 an auto-approved `MiniAppReview` would preserve a step that does not exist.
@@ -129,7 +135,7 @@ Audit actions: `version.update`, `release.publish`, `release.rollback`.
 Codes: `VERSION_NOT_FOUND`, `VERSION_REVOKED`, `VERSION_IN_RELEASE`,
 `RELEASE_NOT_FOUND`, `RELEASE_CONFLICT`, `RELEASE_UNCHANGED`,
 `ROLLOUT_REQUIRES_PREVIOUS`, `NO_ROLLBACK_TARGET`, `APP_SUSPENDED`,
-`APP_REVOKED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+`APP_REVOKED`, `APP_STATUS_CONFLICT`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
 Every read is scoped through `MiniApp.developerId`: another account's version or
 release is a 404, never a confirmation that it exists.
@@ -144,7 +150,9 @@ removal with proof.
 ## Consequences
 
 - A successful build is public without an operator step; the Developer Center
-  can edit notes, revoke, publish and roll back.
+  can edit notes, revoke, publish and roll back. The first release also makes a
+  `DRAFT` app visible; suspension, restore and revocation remain operator
+  actions.
 - Publication state is separate from bytes: revoking never deletes a package,
   and a package is never rewritten to change its status.
 - A partial rollout needs a previous version, so the first release on a channel
@@ -163,15 +171,16 @@ account scoping, notes edit with audit, viewer read-only, revocation needs a
 reason and is idempotent, `VERSION_IN_RELEASE`, strict body validation, and
 uuid/session checks.
 
-`tests/v1-releases.test.ts` — 16 tests: first publish, partial rollout with a
-previous version, same-version rollout change, `RELEASE_UNCHANGED`,
-`ROLLOUT_REQUIRES_PREVIOUS`, stale `expectedUpdatedAt`, unknown/revoked version,
-revoked previous version, rollback and rollback-back, `NO_ROLLBACK_TARGET`,
-history scoping, viewer and channel validation, suspended/revoked app,
-`planPublish` as a pure function, and bucket determinism/cohort boundaries.
+`tests/v1-releases.test.ts` — 17 tests: first publish, first publish of a
+`DRAFT` app, partial rollout with a previous version, same-version rollout
+change, `RELEASE_UNCHANGED`, `ROLLOUT_REQUIRES_PREVIOUS`, stale
+`expectedUpdatedAt`, unknown/revoked version, revoked previous version, rollback
+and rollback-back, `NO_ROLLBACK_TARGET`, history scoping, viewer and channel
+validation, suspended/revoked app, `planPublish` as a pure function, and bucket
+determinism/cohort boundaries.
 
 The Prisma stores themselves need PostgreSQL; they are part of the deferred
 database check (`BLOCKED` on production access), as in tasks 4–6.
 
-Evidence: `pnpm typecheck` clean, `pnpm test:v1` 151/151, `pnpm test` 183/183,
+Evidence: `pnpm typecheck` clean, `pnpm test:v1` 152/152, `pnpm test` 184/184,
 `pnpm build` succeeds.

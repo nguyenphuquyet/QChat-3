@@ -17,7 +17,7 @@ import {
 import {
   resolveReleaseCohort,
   rolloutBucket,
-} from "../apps/server/src/modules/v1/releases/rollout";
+} from "../apps/server/src/modules/v1/shared/rollout";
 import { createV1Router } from "../apps/server/src/modules/v1/router";
 import type {
   V1AuditEntry,
@@ -218,6 +218,8 @@ function memoryReleases() {
         createdAt: at.toISOString(),
       });
 
+      if (app.status === "DRAFT") app.status = "PUBLISHED";
+
       return view(row);
     },
 
@@ -372,6 +374,19 @@ test("publishing a version moves the channel and records the event", async () =>
   assert.deepEqual(audits, [
     { actorId: "u1", action: "release.publish", targetId: "acme.notes" },
   ]);
+});
+
+test("a first release publishes a draft app", async () => {
+  const { route, addVersion, apps } = setup();
+  const one = addVersion({ version: "1.0.0" });
+  apps.set("acme.notes", { developerId: "dev-u1", status: "DRAFT" });
+
+  const response = await publish(route, {
+    channel: "stable",
+    versionId: one.id,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(apps.get("acme.notes")!.status, "PUBLISHED");
 });
 
 test("a partial rollout keeps the previous version serving the rest", async () => {
