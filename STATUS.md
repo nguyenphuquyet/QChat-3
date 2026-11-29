@@ -1423,3 +1423,16 @@ source-target, 2 package), service 80, harness 21; `pnpm typecheck` and
 `pnpm check:miniapp` pass; `apps/mobile/test/miniapp_package_test.dart` 17 tests
 pass locally. ADR 014. A real subpackage, npm package and UniApp/Taro output on
 a phone stay `UNVERIFIED`; no device claim is made.
+
+CI: push run `46211490650` on `a70730d` is green — Detect iOS changes, Analyze
+and test, Build web, Build apk and the debug-APK host tests all pass; the macOS
+jobs were skipped because that push changed no iOS path. Pull request run
+`46211495366` on the same commit failed in `Build apk` (39 s) and `Build
+unsigned iOS IPA` (100 s) while `Build iOS Simulator app` passed. Both failures
+are release-only and finish far faster than the 9-10 minutes a green release
+build takes, but job logs need admin rights, so the cause was not readable from
+the checks API. The workflow now tees the release APK/web build and the unsigned
+IPA build and re-raises their errors as public check annotations (the same
+pattern the debug-APK job already used), so the next failure is diagnosable
+without admin access. macOS minutes: about 12 for `46211495366` (simulator 10,
+unsigned IPA 1.7).
