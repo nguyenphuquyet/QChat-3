@@ -65,6 +65,36 @@ export const api = {
     return invoke<CliOutput>("run_cli", { args, cwd, node, cli });
   },
 
+  /**
+   * Run the bundled build sidecar: the real compiler, no qapp CLI. Rust owns
+   * the timeout and the cancel path; the sidecar prints one JSON result.
+   */
+  buildProject(input: {
+    project: string;
+    appId: string;
+    version?: string;
+    name?: string;
+    out?: string;
+    timeoutSecs?: number;
+    node?: string;
+  }): Promise<CliOutput> {
+    if (!isTauri()) return desktopOnly(undefined as never);
+    return invoke<CliOutput>("build_project", {
+      node: input.node ?? "",
+      project: input.project,
+      appId: input.appId,
+      version: input.version ?? null,
+      name: input.name ?? null,
+      out: input.out ?? null,
+      timeoutSecs: input.timeoutSecs ?? null,
+    });
+  },
+
+  cancelBuild(): Promise<void> {
+    if (!isTauri()) return Promise.resolve();
+    return invoke<void>("cancel_build");
+  },
+
   startDev(cwd: string, node = "", cli = ""): Promise<number> {
     if (!isTauri()) return desktopOnly(undefined as never);
     return invoke<number>("start_dev", { cwd, node, cli });

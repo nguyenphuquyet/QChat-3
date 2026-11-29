@@ -10,9 +10,11 @@ import {
   createAppPackage,
   createAppPackageFromDirectory,
   createPackage,
+  prepareAppPackage,
   renderWxml,
   reviveWxml,
   verifyPackage,
+  writeUnsignedPackage,
   type AppPackageResult,
   type PackageFileInput,
   type ViewBundle,
@@ -102,6 +104,29 @@ test("a compiled package round-trips through create and verify", () => {
   const rendered = renderWxml(reviveWxml(bundle.pages["pages/index/index"].wxml), { title: "Hello" });
   assert.equal(rendered.ok, true);
   assert.match(JSON.stringify(rendered.ok ? rendered.value : null), /Hello/);
+});
+
+test("an unsigned archive carries the manifest but no signature", () => {
+  const prepared = prepareAppPackage(read, {
+    appId: OPTIONS.appId,
+    version: OPTIONS.version,
+    name: OPTIONS.name,
+    minRuntimeVersion: OPTIONS.minRuntimeVersion,
+  });
+  assert.equal(prepared.ok, true, prepared.error?.message);
+  assert.ok(prepared.prepared);
+
+  const unsigned = unwrap(writeUnsignedPackage(prepared.prepared));
+  const bytes = Buffer.from(unsigned.bytes);
+  assert.equal(bytes.subarray(0, 2).toString("latin1"), "PK");
+  const text = bytes.toString("latin1");
+  assert.match(text, /manifest\.json/);
+  assert.equal(text.includes("signature.ed25519"), false);
+  assert.equal(text.includes('"signature"'), false);
+
+  const refused = verifyPackage(bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+  assert.equal(refused.ok, false);
+  assert.equal(!refused.ok && refused.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
 });
 
 test("a wrong key or a tampered package is rejected", () => {

@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "identifier": "io.qchat.miniapp.studio",
   "build": {
-    "beforeDevCommand": "corepack pnpm prepare:cli && corepack pnpm dev",
+    "beforeDevCommand": "corepack pnpm prepare:sidecar && corepack pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "corepack pnpm prepare:cli && corepack pnpm build:web",
+    "beforeBuildCommand": "corepack pnpm prepare:sidecar && corepack pnpm build:web",
     "frontendDist": "../dist"
   },
   "app": {
@@ -36,13 +36,12 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
-    "shortDescription": "Desktop IDE for QChat TSX mini apps",
-    "longDescription": "QChat Mini App Studio compiles TSX mini apps with the real qapp CLI, inspects immutable .japp packages and ships native QuickJS apps for the QChat runtime.",
+    "shortDescription": "Desktop IDE for QChat WXML mini apps",
+    "longDescription": "QChat Mini App Studio edits WXML Mini App projects, builds them with the real QChat compiler in a bundled Node sidecar, and runs the compiled view bundle in a simulator.",
     "copyright": "Copyright © QChat",
     "resources": [
-      "resources/qapp/**/*",
-      "resources/node/**/*",
-      "resources/types/**/*"
+      "resources/sidecar/**/*",
+      "resources/node/**/*"
     ],
     "icon": [
       "icons/32x32.png",

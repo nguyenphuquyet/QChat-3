@@ -8,7 +8,9 @@ on:
     branches: [main]
     paths:
       - 'apps/miniapp-ide/**'
-      - 'packages/miniapp-framework/**'
+      - 'packages/miniapp-compiler/**'
+      - 'packages/miniapp-contracts/**'
+      - 'packages/miniapp-view-runtime/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -17,7 +19,9 @@ on:
   pull_request:
     paths:
       - 'apps/miniapp-ide/**'
-      - 'packages/miniapp-framework/**'
+      - 'packages/miniapp-compiler/**'
+      - 'packages/miniapp-contracts/**'
+      - 'packages/miniapp-view-runtime/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -58,75 +62,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build the QChat framework CLI
-        run: corepack pnpm --filter @mna/qchat build
-
       - name: Typecheck the IDE
         run: corepack pnpm --filter @qchat/miniapp-ide typecheck
 
       - name: Build the web frontend
         run: corepack pnpm --filter @qchat/miniapp-ide build:web
 
-      - name: Verify bundled CLI resources
+      - name: Verify the bundled build sidecar
         run: |
-          corepack pnpm --filter @qchat/miniapp-ide prepare:cli
-          node apps/miniapp-ide/src-tauri/resources/qapp/cli.js version
-          test -f apps/miniapp-ide/src-tauri/resources/qapp/node_modules/typescript/bin/tsc
-          test -f apps/miniapp-ide/src-tauri/resources/qapp/node_modules/esbuild/lib/main.js
-          test -d apps/miniapp-ide/src-tauri/resources/qapp/node_modules/@esbuild
-          test -f apps/miniapp-ide/src-tauri/resources/types/qchat-env.d.ts
-          test -f apps/miniapp-ide/src-tauri/resources/qapp/types/qchat-env.d.ts
-
-      # A QuickJS-only project outside the checkout: no `@types/node`, no DOM
-      # lib. This is the layout an installed Studio builds, and it is where a
-      # missing `qchat-env.d.ts` shows up as "Cannot find name 'console'".
-      - name: Typecheck a QuickJS-only project with the bundled CLI
-        run: |
-          probe="$RUNNER_TEMP/qapp-probe"
-          mkdir -p "$probe/src"
-          cat > "$probe/manifest.json" <<'JSON'
-          {
-            "schemaVersion": 2,
-            "format": "qapp",
-            "name": "Probe",
-            "description": "Typecheck probe",
-            "version": "1.0.0",
-            "entry": "app.js",
-            "sdkVersion": "1.0.0",
-            "minRuntimeVersion": "1.0.0",
-            "requestedPermissions": ["toast"],
-            "source": "src/main.tsx"
-          }
+          corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar
+          node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
+          probe="$RUNNER_TEMP/wxml-probe"
+          out="$RUNNER_TEMP/wxml-build"
+          mkdir -p "$probe/pages/index"
+          cat > "$probe/app.json" <<'JSON'
+          {"pages":["pages/index/index"],"window":{"navigationBarTitleText":"Probe"}}
           JSON
-          cat > "$probe/tsconfig.json" <<'JSON'
-          {
-            "compilerOptions": {
-              "target": "ES2020",
-              "lib": ["ES2020"],
-              "module": "ESNext",
-              "moduleResolution": "Bundler",
-              "strict": true,
-              "skipLibCheck": true,
-              "noEmit": true,
-              "jsx": "react-jsx",
-              "jsxImportSource": "@mna/qchat"
-            },
-            "include": ["src/**/*.ts", "src/**/*.tsx"]
-          }
-          JSON
-          cat > "$probe/src/main.tsx" <<'TSX'
-          import { Text } from "@mna/qchat/ui";
-          import "@mna/qchat/env/auto";
-
-          export function App() {
-            const id = setInterval(() => console.log("tick"), 1000);
-            clearInterval(id);
-            setTimeout(() => console.info("later"), 10);
-            return <Text>probe</Text>;
-          }
-          TSX
-          node apps/miniapp-ide/src-tauri/resources/qapp/cli.js build \
-            --dir "$probe" --out "$RUNNER_TEMP/qapp-probe.japp"
+          printf 'App({});\n' > "$probe/app.js"
+          printf '.page{color:#111}\n' > "$probe/app.wxss"
+          printf '<view class="page">{{title}}</view>\n' > "$probe/pages/index/index.wxml"
+          printf '.page{padding:16rpx}\n' > "$probe/pages/index/index.wxss"
+          printf "Page({data:{title:'Probe'}});\n" > "$probe/pages/index/index.js"
+          printf '{"navigationBarTitleText":"Probe"}\n' > "$probe/pages/index/index.json"
+          node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs \
+            --project "$probe" --app-id qchat.probe --out "$out" | tee "$RUNNER_TEMP/sidecar.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/sidecar.json"
+          test -f "$out/view.json"
+          test -f "$out/qchat.probe-0.0.0-local.unsigned.qxpkg"
 
   build:
     name: Build ${{ matrix.name }} installer
@@ -157,8 +119,8 @@ jobs:
       run:
         working-directory: apps/miniapp-ide
     env:
-      # prepare:cli honours this so the packaged app ships its own Node runtime.
-      QAPP_BUNDLE_NODE: '1'
+      # prepare:sidecar honours this so the packaged app ships its own Node runtime.
+      SIDECAR_BUNDLE_NODE: '1'
 
     steps:
       - uses: actions/checkout@v6
@@ -190,18 +152,14 @@ jobs:
         working-directory: .
         run: pnpm install --frozen-lockfile
 
-      - name: Build the QChat framework CLI
-        working-directory: .
-        run: corepack pnpm --filter @mna/qchat build
-
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/miniapp-ide/src-tauri -> target
 
-      - name: Bundle CLI, esbuild, TypeScript and Node
-        run: corepack pnpm prepare:cli
+      - name: Bundle the sidecar and Node
+        run: corepack pnpm prepare:sidecar
 
       - name: Build Tauri installers
         run: corepack pnpm tauri build --bundles ${{ matrix.bundles }}

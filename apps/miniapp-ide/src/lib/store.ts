@@ -18,6 +18,8 @@ import type {
 import { api, inspectPackage } from "./api";
 import { translate } from "./i18n";
 import { readProjectMeta } from "./miniapp-project";
+import { applyCompilerDiagnostics } from "./monaco";
+import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import {
   createPage as createPageOnDisk,
   createWorkspace,
@@ -116,6 +118,40 @@ function outputProblems(stdout: string, stderr: string, source: string): Problem
   return [...parseProblems(stderr), ...parseProblems(stdout)];
 }
 
+/** One diagnostic line from the sidecar's JSON result. */
+type SidecarDiagnostic = Diagnostic;
+
+interface SidecarBuildResult {
+  ok: boolean;
+  diagnostics?: SidecarDiagnostic[];
+  outputs?: { view: string; manifest: string; package: string };
+  error?: { code: string; message: string };
+  durationMs?: number;
+}
+
+/** The sidecar prints exactly one JSON line on stdout, after any noise. */
+function parseSidecarResult(stdout: string): SidecarBuildResult | null {
+  for (const line of stdout.split(/\r?\n/).reverse()) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      return JSON.parse(trimmed) as SidecarBuildResult;
+    } catch {
+      // Keep looking: a stray brace must not hide the result line.
+    }
+  }
+  return null;
+}
+
+function diagnosticProblems(diagnostics: readonly SidecarDiagnostic[] | undefined): Problem[] {
+  return (diagnostics ?? []).slice(0, 60).map((entry) => ({
+    id: nextId("problem"),
+    severity: "error" as const,
+    text: `${entry.file}:${entry.line}:${entry.column} ${entry.code} ${entry.message}`,
+    source: "build",
+  }));
+}
+
 export interface StudioState {
   booted: boolean;
   cli: CliInfo | null;
@@ -183,6 +219,8 @@ export interface StudioState {
   /** Write a new page and declare its route in `app.json`. */
   createPage: (route: string, title?: string) => Promise<void>;
   buildProject: (noTypecheck?: boolean) => Promise<void>;
+  /** Stop the running sidecar build; the next build starts cleanly. */
+  cancelBuild: () => Promise<void>;
   runTests: () => Promise<void>;
   validateArtifact: (path: string) => Promise<void>;
   inspectArtifact: (path: string) => Promise<void>;
@@ -329,6 +367,7 @@ export const useStudio = create<StudioState>()(
             manifest: null,
             isQapp: false,
             mini: workspace.meta,
+            binding: workspace.binding,
           };
           const artifacts = await api.listArtifacts(path);
           const recentEntry: RecentProject = {
@@ -822,11 +861,79 @@ export const useStudio = create<StudioState>()(
         const language = get().settings.language;
         if (!project) throw new Error(translate(language, "store.openFirst"));
         if (project.mini) {
-          // The WXML build sidecar is M10 task 4. Refusing is honest; the
-          // qapp CLI below cannot build this project.
-          throw new Error(
-            "The WXML build path arrives in M10 task 4. This Studio build still targets the retired qapp CLI.",
+          // WXML projects build with the bundled sidecar: the real compiler,
+          // no qapp CLI. The legacy branch below only serves old TSX folders
+          // until task 9 removes it.
+          if (get().settings.autoSave) await get().saveAllDirty();
+          set({
+            buildStatus: "running",
+            buildMessage: translate(language, "store.buildingWxml"),
+            bottomOpen: true,
+            bottomTab: "output",
+            problems: [],
+          });
+          get().appendLog(
+            "system",
+            translate(language, "build.sidecar", {
+              appId: project.binding?.appId || "—",
+            }),
           );
+          const started = Date.now();
+          try {
+            const result = await api.buildProject({
+              project: project.path,
+              appId: project.binding?.appId ?? "",
+              name: project.name,
+              node: get().settings.nodePath,
+              timeoutSecs: 120,
+            });
+            if (result.stderr.trim()) get().appendLog("stderr", result.stderr.trim());
+            const parsed = parseSidecarResult(result.stdout);
+            if (!parsed) {
+              const message = translate(language, "store.buildNoResult");
+              set({ buildStatus: "error", buildMessage: message, bottomTab: "problems" });
+              throw new Error(message);
+            }
+            const problems = diagnosticProblems(parsed.diagnostics);
+            applyCompilerDiagnostics(parsed.diagnostics ?? []);
+            if (!parsed.ok || result.code !== 0) {
+              const message = parsed.error?.message || translate(language, "store.buildFailed");
+              get().appendLog(
+                "stderr",
+                `${parsed.error?.code ?? "BUILD_FAILED"}: ${message}`,
+              );
+              set({
+                buildStatus: "error",
+                buildMessage: message,
+                problems,
+                bottomTab: "problems",
+              });
+              throw new Error(message);
+            }
+            const artifacts = await api.listArtifacts(project.path);
+            const built = parsed.outputs?.package;
+            set({
+              artifacts,
+              lastBuildAt: Date.now(),
+              problems,
+              activeArtifact: built ?? artifacts[0]?.path ?? null,
+              sidebarTab: "packages",
+              buildStatus: "success",
+              buildMessage: translate(language, "store.builtWxml", {
+                ms: String(Date.now() - started),
+                name: built ? basename(built) : translate(language, "store.buildCompleted"),
+              }),
+            });
+            if (built) get().appendLog("system", built);
+            get().bumpPreview();
+          } catch (error) {
+            set({
+              buildStatus: "error",
+              buildMessage: errorMessage(error),
+            });
+            throw error;
+          }
+          return;
         }
         const cli = get().cli;
         if (!cli?.ready) {
@@ -938,6 +1045,16 @@ export const useStudio = create<StudioState>()(
         }
       },
 
+      async cancelBuild() {
+        const language = get().settings.language;
+        try {
+          await api.cancelBuild();
+          get().appendLog("system", translate(language, "store.buildCancelled"));
+        } catch (error) {
+          get().appendLog("stderr", errorMessage(error));
+        }
+      },
+
       async runTests() {
         const project = get().project;
         const language = get().settings.language;
@@ -1015,6 +1132,17 @@ export const useStudio = create<StudioState>()(
       },
 
       async inspectArtifact(path) {
+        if (path.toLowerCase().endsWith(".qxpkg")) {
+          // The local archive is unsigned; the qapp inspector would only say
+          // "signature missing". Say what it is and leave device install to
+          // the signing service (ADR 029).
+          set({ inspection: null, activeArtifact: path, sidebarTab: "packages" });
+          get().appendLog(
+            "system",
+            translate(get().settings.language, "store.unsignedArtifact"),
+          );
+          return;
+        }
         set({ inspecting: true, activeArtifact: path, sidebarTab: "packages" });
         try {
           const inspection = await inspectPackage(

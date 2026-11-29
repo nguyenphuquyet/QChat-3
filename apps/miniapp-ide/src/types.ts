@@ -1,5 +1,5 @@
 import type { ColorScheme } from "@qchat/miniapp-contracts";
-import type { MiniAppProjectMeta } from "./lib/miniapp-project";
+import type { MiniAppProjectMeta, ProjectBinding } from "./lib/miniapp-project";
 
 export interface CliInfo {
   ready: boolean;
@@ -87,6 +87,8 @@ export interface Project {
   isQapp: boolean;
   /** Present when the folder is a WXML package opened by the workspace. */
   mini: MiniAppProjectMeta | null;
+  /** The IDE-only `.qchat/project.json` link to a server app, when present. */
+  binding: ProjectBinding | null;
 }
 
 /** Size + mtime snapshot used to detect edits made outside the studio. */

@@ -513,6 +513,41 @@ export function finalizePackage(
 }
 
 /**
+ * Write the unsigned half of a package for local inspection.
+ *
+ * The archive carries `manifest.json` with the signable manifest and every
+ * package file, but no `signature.ed25519`, so the host verifier refuses it by
+ * design. Studio labels the file "unsigned" and never offers it for device
+ * installation; that path always goes through `finalizePackage` or the signing
+ * service (ADR 029).
+ */
+export function writeUnsignedPackage(
+  prepared: PreparedPackage,
+): PackageResult<{ bytes: Uint8Array }> {
+  try {
+    const entries: ZipEntry[] = [];
+    const push = (name: string, bytes: Buffer): void => {
+      const compressed = deflateRawSync(bytes);
+      const method = compressed.length < bytes.length ? 8 : 0;
+      entries.push({ name, bytes, method, crc: crc32(bytes) });
+    };
+    push(MANIFEST_FILE, Buffer.from(JSON.stringify(prepared.signable), "utf8"));
+    for (const file of prepared.files) push(file.path, file.bytes);
+    const archive = makeZip(entries);
+    if (archive.length > prepared.limits.maxArchiveBytes) throw fail("PACKAGE_TOO_LARGE");
+    return { ok: true, value: { bytes: archive } };
+  } catch (cause) {
+    return {
+      ok: false,
+      error:
+        cause instanceof PackageError
+          ? cause.error
+          : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)),
+    };
+  }
+}
+
+/**
  * Build a signed `.qxpkg` with a key in this process. The manifest is derived
  * from `app.json` and the supplied metadata; every file is hashed before the
  * manifest is signed, so a caller cannot sign a package that does not match its

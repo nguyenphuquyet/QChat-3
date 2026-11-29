@@ -32,6 +32,8 @@ export function BottomPanel({
   const setOpen = useStudio((state) => state.setBottomOpen);
   const clearLogs = useStudio((state) => state.clearLogs);
   const buildStatus = useStudio((state) => state.buildStatus);
+  const cancelBuild = useStudio((state) => state.cancelBuild);
+  const miniProject = useStudio((state) => state.project?.mini ?? null);
   const devRunning = useStudio((state) => state.devRunning);
   const runTerminal = useStudio((state) => state.runTerminal);
   const stopDev = useStudio((state) => state.stopDev);
@@ -118,6 +120,16 @@ export function BottomPanel({
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 pr-1">
+          {running && miniProject ? (
+            <button
+              className="flex items-center gap-1 rounded-full border border-rose-400/20 bg-rose-400/[0.08] px-2 py-0.5 text-[9px] font-semibold text-rose-300"
+              onClick={() => void cancelBuild()}
+              title={t("store.cancelBuild")}
+            >
+              <Square size={7} />
+              {t("store.cancelBuild")}
+            </button>
+          ) : null}
           {running ? (
             <span className="flex items-center gap-1.5 text-[9px] font-medium text-accent-300">
               <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-accent-400/30 border-t-accent-300" />

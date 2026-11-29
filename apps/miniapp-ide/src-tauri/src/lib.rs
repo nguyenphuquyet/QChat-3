@@ -1,8 +1,9 @@
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -41,6 +42,14 @@ struct DevState {
     child: Mutex<Option<Child>>,
 }
 
+/// One build at a time. `cancel` takes the child out and kills its tree, so a
+/// waiting `build_project` sees the child disappear and reports cancellation.
+#[derive(Default, Clone)]
+struct BuildState {
+    child: Arc<Mutex<Option<Child>>>,
+    cancelled: Arc<AtomicBool>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CliInfo {
@@ -58,6 +67,15 @@ struct CliInfo {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CliOutput {
+    code: i32,
+    stdout: String,
+    stderr: String,
+    duration_ms: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BuildOutput {
     code: i32,
     stdout: String,
     stderr: String,
@@ -274,6 +292,28 @@ fn find_cli(explicit: &str, app: &AppHandle) -> Option<PathBuf> {
     }
 
     None
+}
+
+fn find_sidecar(app: &AppHandle) -> Option<PathBuf> {
+    if let Ok(value) = std::env::var("QCHAT_SIDECAR") {
+        let candidate = PathBuf::from(value);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        candidates.push(resource_dir.join("sidecar").join("build.mjs"));
+        candidates.push(resource_dir.join("resources").join("sidecar").join("build.mjs"));
+    }
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join("sidecar")
+            .join("build.mjs"),
+    );
+    candidates.into_iter().find(|candidate| candidate.is_file())
 }
 
 fn find_workspace(cli: &Path) -> Option<PathBuf> {
@@ -494,6 +534,20 @@ fn collect_tree(root: &Path, dir: &Path, out: &mut Vec<FsEntry>, depth: usize) {
     }
 }
 
+fn kill_tree(child: &mut Child) {
+    #[cfg(windows)]
+    {
+        let pid = child.id().to_string();
+        let _ = command_for("taskkill")
+            .args(["/PID", &pid, "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn stop_dev_inner(state: &DevState) {
     let child = {
         let mut guard = state.child.lock().unwrap();
@@ -501,17 +555,7 @@ fn stop_dev_inner(state: &DevState) {
     };
 
     if let Some(mut child) = child {
-        #[cfg(windows)]
-        {
-            let pid = child.id().to_string();
-            let _ = command_for("taskkill")
-                .args(["/PID", &pid, "/T", "/F"])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+        kill_tree(&mut child);
     }
 }
 
@@ -533,6 +577,176 @@ async fn run_cli(
     tauri::async_runtime::spawn_blocking(move || run_cli_blocking(&app, &args, &cwd, &node, &cli))
         .await
         .map_err(|error| error.to_string())?
+}
+
+fn read_pipe(pipe: Option<impl Read>) -> String {
+    let Some(mut pipe) = pipe else {
+        return String::new();
+    };
+    let mut text = String::new();
+    let _ = pipe.read_to_string(&mut text);
+    text
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_project_blocking(
+    app: &AppHandle,
+    state: &BuildState,
+    node: &str,
+    project: &str,
+    app_id: &str,
+    version: Option<&str>,
+    name: Option<&str>,
+    out: Option<&str>,
+    timeout_secs: u64,
+) -> Result<BuildOutput, String> {
+    if project.trim().is_empty() {
+        return Err("Open a project before building.".into());
+    }
+    if !Path::new(project).is_dir() {
+        return Err(format!("The project folder does not exist: {project}"));
+    }
+
+    let node_path = find_node(node, app).ok_or_else(|| {
+        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
+            .to_string()
+    })?;
+    let sidecar = find_sidecar(app).ok_or_else(|| {
+        "The build sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
+    })?;
+
+    state.cancelled.store(false, Ordering::SeqCst);
+
+    let mut command = command_for(&node_path.to_string_lossy());
+    command
+        .arg(&sidecar)
+        .arg("--project")
+        .arg(project)
+        .arg("--app-id")
+        .arg(app_id);
+    if let Some(version) = version.filter(|value| !value.trim().is_empty()) {
+        command.arg("--version").arg(version);
+    }
+    if let Some(name) = name.filter(|value| !value.trim().is_empty()) {
+        command.arg("--name").arg(name);
+    }
+    if let Some(out) = out.filter(|value| !value.trim().is_empty()) {
+        command.arg("--out").arg(out);
+    }
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let started = Instant::now();
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Could not start the build sidecar: {error}"))?;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let stdout_reader = std::thread::spawn(move || read_pipe(stdout));
+    let stderr_reader = std::thread::spawn(move || read_pipe(stderr));
+    {
+        let mut guard = state.child.lock().unwrap();
+        *guard = Some(child);
+    }
+
+    let deadline = started + Duration::from_secs(timeout_secs);
+    let mut timed_out = false;
+    let mut exit_code: Option<i32> = None;
+    loop {
+        {
+            let mut guard = state.child.lock().unwrap();
+            match guard.as_mut() {
+                // `cancel_build` took the child and killed it.
+                None => break,
+                Some(child) => match child.try_wait() {
+                    Ok(Some(status)) => {
+                        exit_code = status.code();
+                        break;
+                    }
+                    Ok(None) => {}
+                    Err(_) => break,
+                },
+            }
+        }
+        if Instant::now() >= deadline {
+            timed_out = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    let cancelled = state.cancelled.load(Ordering::SeqCst);
+    if timed_out || cancelled {
+        let child = state.child.lock().unwrap().take();
+        if let Some(mut child) = child {
+            kill_tree(&mut child);
+        }
+    } else {
+        let _ = state.child.lock().unwrap().take();
+    }
+
+    let stdout = stdout_reader.join().unwrap_or_default();
+    let stderr = stderr_reader.join().unwrap_or_default();
+
+    if cancelled {
+        return Err("The build was cancelled.".into());
+    }
+    if timed_out {
+        return Err(format!(
+            "The build did not finish within {timeout_secs} seconds."
+        ));
+    }
+
+    Ok(BuildOutput {
+        code: exit_code.unwrap_or(-1),
+        stdout,
+        stderr,
+        duration_ms: started.elapsed().as_millis() as u64,
+    })
+}
+
+#[tauri::command]
+async fn build_project(
+    app: AppHandle,
+    state: State<'_, BuildState>,
+    node: String,
+    project: String,
+    app_id: String,
+    version: Option<String>,
+    name: Option<String>,
+    out: Option<String>,
+    timeout_secs: Option<u64>,
+) -> Result<BuildOutput, String> {
+    let state = state.inner().clone();
+    let timeout = timeout_secs.unwrap_or(120).clamp(5, 600);
+    tauri::async_runtime::spawn_blocking(move || {
+        build_project_blocking(
+            &app,
+            &state,
+            &node,
+            &project,
+            &app_id,
+            version.as_deref(),
+            name.as_deref(),
+            out.as_deref(),
+            timeout,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn cancel_build(state: State<'_, BuildState>) -> Result<(), String> {
+    state.cancelled.store(true, Ordering::SeqCst);
+    let child = state.child.lock().unwrap().take();
+    if let Some(mut child) = child {
+        kill_tree(&mut child);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1000,35 +1214,39 @@ fn find_projects(path: String) -> Vec<ProjectCandidate> {
     found
 }
 
-#[tauri::command]
-fn list_artifacts(project: String) -> Result<Vec<Artifact>, String> {
-    let dist = PathBuf::from(&project).join("dist");
-    let mut artifacts = Vec::new();
-
-    let Ok(read_dir) = fs::read_dir(&dist) else {
-        return Ok(artifacts);
+fn collect_artifacts(dir: &Path, extension: &str, out: &mut Vec<Artifact>) {
+    let Ok(read_dir) = fs::read_dir(dir) else {
+        return;
     };
-
     for entry in read_dir.filter_map(Result::ok) {
         let path = entry.path();
         if !path.is_file() {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
-        if !name.to_lowercase().ends_with(".japp") {
+        if !name.to_lowercase().ends_with(extension) {
             continue;
         }
         let Ok(metadata) = entry.metadata() else {
             continue;
         };
-        artifacts.push(Artifact {
+        out.push(Artifact {
             path: path.to_string_lossy().to_string(),
             name,
             size: metadata.len(),
             modified_ms: modified_ms(&metadata),
         });
     }
+}
 
+#[tauri::command]
+fn list_artifacts(project: String) -> Result<Vec<Artifact>, String> {
+    let root = PathBuf::from(&project);
+    let mut artifacts = Vec::new();
+    // Legacy qapp builds write dist/*.japp; WXML builds write the sidecar's
+    // unsigned package under .qchat/build (task 4).
+    collect_artifacts(&root.join("dist"), ".japp", &mut artifacts);
+    collect_artifacts(&root.join(".qchat").join("build"), ".qxpkg", &mut artifacts);
     artifacts.sort_by(|left, right| right.modified_ms.cmp(&left.modified_ms));
     Ok(artifacts)
 }
@@ -1086,9 +1304,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(DevState::default())
+        .manage(BuildState::default())
         .invoke_handler(tauri::generate_handler![
             detect_cli,
             run_cli,
+            build_project,
+            cancel_build,
             start_dev,
             stop_dev,
             list_tree,
