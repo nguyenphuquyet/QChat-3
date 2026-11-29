@@ -27,9 +27,9 @@ implementation is M4/M3.
 |---|---|---|---|---|
 | Bridge | Envelope, binding, size limit, unknown keys | Experimental | `packages/miniapp-contracts/test/bridge.test.ts` | Foreign app/session/page rejected |
 | Manifest | `.qxpkg` manifest, pages, files, signature shape | Experimental | `packages/miniapp-contracts/test/manifest.test.ts` | Required `build/view.json`; hashes/signature verified in M5 |
-| Permissions | Declared permissions, unknown rejected | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Prompt/OS mapping is M7 |
-| Components | Registry (P0/P1/P2) | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Rendering is M3/M7 |
-| APIs | Registry + bridge allowlist | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Implementation is M4/M7 |
+| Permissions | Declared permissions, unknown rejected | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | One permission gate in the API host (ADR 015); the OS prompt and device adapters stay `BLOCKED` |
+| Components | Registry (P0/P1/P2) | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | P0/P1 drawn by the View Runtime; P2 statuses in §1.3 and ADR 020 |
+| APIs | Registry + bridge allowlist | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Implemented in M4/M7; registry drives the allowlist (ADR 015) |
 | Renderer | Typed tree, ops, event binding | Experimental | `packages/miniapp-view-runtime/test/view.test.ts` | Only `wx-*` tags render |
 | Tree diff | `diffRenderTree`, deterministic op order, no full reload | Experimental | `packages/miniapp-contracts/test/renderer-diff.test.ts` | Removes descending, inserts ascending |
 | Render session | `seq` ordering, tree then ops, stale payload ignored | Experimental | `packages/miniapp-view-runtime/test/session.test.ts` | Ops before a tree are rejected |
@@ -47,7 +47,7 @@ implementation is M4/M3.
 | Performance | Metric definitions and judge rule | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Values stay `Blocked` |
 | Engine | Isolated context, no host globals, time limit | Experimental | `packages/miniapp-service-runtime/test/engine.test.ts` | Node `vm`; QuickJS on Android is host module 4 (CI build green), JavaScriptCore on iOS is module 6. `eval`/`Function` still exist in both native engines (ADR 019 §7), so the Node "no dynamic code" assertion is not parity; device `Blocked` |
 | SDK | `App`, `Page`, `Component`, `getApp`, `getCurrentPages`, `setData` | Experimental | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts` | Runs inside the engine |
-| Modules | Relative `require`, cache, escape rejection | Experimental | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts` | npm/subpackages are M7 |
+| Modules | Relative `require`, cache, escape rejection | Experimental | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts` | npm and subpackages are §1.4 |
 | Bridge client | Allowlist, ids, timeout, cancel, close, binding | Experimental | `packages/miniapp-service-runtime/test/bridge-client.test.ts` | Host side |
 | Service calls | `__qchatCall`/`__qchatResponse`, unknown method rejected | Experimental | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts` | `wx.*` wrappers in `sdk.ts` |
 | Timers | Tracked `setTimeout`/`setInterval`, cleared on close | Experimental | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts` | Long-running timing test is M3 |
@@ -83,7 +83,7 @@ implementation is M4/M3.
 | `wx.showModal` | `/miniprogram/dev/api/ui/interaction/wx.showModal.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host-drawn; id-scoped result |
 | `wx.showLoading` | `/miniprogram/dev/api/ui/interaction/wx.showLoading.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host-drawn; `hideLoading` pairs |
 | `wx.hideLoading` | `/miniprogram/dev/api/ui/interaction/wx.hideLoading.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | |
-| `wx.getSystemInfo` / `wx.getSystemInfoSync` | `/miniprogram/dev/api/base/system/wx.getSystemInfo.html` | Partial | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-test-harness/test/host-api.test.ts` | Sync form only; only documented fields; `theme` is the resolved theme; async form is M7 |
+| `wx.getSystemInfo` / `wx.getSystemInfoSync` | `/miniprogram/dev/api/base/system/wx.getSystemInfo.html` | Partial | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-test-harness/test/host-api.test.ts` | Sync form only; only documented fields; `theme` is the resolved theme; the async form is not registered in this runtime version |
 | `wx.getWindowInfo` | `/miniprogram/dev/api/base/system/wx.getWindowInfo.html` | Not started | — | Split API; `UNVERIFIED` until checked |
 | `wx.getDeviceInfo` | `/miniprogram/dev/api/base/system/wx.getDeviceInfo.html` | Not started | — | Split API; `UNVERIFIED` until checked |
 | `wx.getAppBaseInfo` | `/miniprogram/dev/api/base/system/wx.getAppBaseInfo.html` | Not started | — | Split API; `UNVERIFIED` until checked |
@@ -133,7 +133,7 @@ implementation is M4/M3.
 | P1 | `picker` | `/miniprogram/dev/component/picker.html` | Partial | `packages/miniapp-view-runtime/test/components.test.ts` | `selector`, `date`, `time`, `datetime`; `multiSelector` uses the first column only; `region` is `UNVERIFIED` |
 | P1 | `form` | `/miniprogram/dev/component/form.html` | Experimental | `packages/miniapp-view-runtime/test/components.test.ts` | `bindsubmit` collects named controls; `bindreset`; `report-submit` is a no-op |
 | P1 | `swiper` / `swiper-item` | `/miniprogram/dev/component/swiper.html` | Experimental | `packages/miniapp-view-runtime/test/components.test.ts` | `current`, `autoplay`, `circular`, `vertical`, indicator dots; touch swipe is host-side |
-| P1 | Tab bar | `app.json` `tabBar` | Experimental | `packages/miniapp-view-runtime/test/components.test.ts` | `wx-tab-bar` drawn by the View Runtime from `items`; `wx.setTabBarStyle` is M7 APIs |
+| P1 | Tab bar | `app.json` `tabBar` | Experimental | `packages/miniapp-view-runtime/test/components.test.ts` | `wx-tab-bar` drawn by the View Runtime from `items`; `wx.setTabBarStyle` is §1.2 (ADR 015) |
 | P1 | Custom components | `/miniprogram/dev/framework/custom-component/` | Partial | `packages/miniapp-compiler/test/components.test.ts`, `packages/miniapp-service-runtime/test/components.test.ts`, `packages/miniapp-test-harness/test/components.test.ts` | `usingComponents` at app/page/component level, property types and defaults, observers, `created`/`attached`/`ready`/`detached`, `setData`, `triggerEvent`, default and named slots, component WXSS scoped by `data-qchat-component`; `behaviors` and full page-to-component style isolation are not implemented; `ready` runs during mount |
 | P2 | `video` | `/miniprogram/dev/component/video.html` | Partial | `packages/miniapp-view-runtime/test/components.test.ts`, `packages/miniapp-compiler/test/wxml-compiler.test.ts` | `wx-video` over HTML `<video>`; `play`/`pause`/`ended`/`timeupdate`/`error`/`fullscreenchange`; packaged `src`/`poster` only, a network or `data:` source is refused with `error`; codecs are the WebView's; no `VideoContext`, danmu, gesture or presentation props; device `UNVERIFIED`; ADR 020 |
 | P2 | `canvas` | `/miniprogram/dev/component/canvas.html` | Unsupported | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | Page JS runs in the Service Runtime, so a live `CanvasRenderingContext2D` cannot cross the bridge; no `wx.createCanvasContext`; the compiler rejects `<canvas>` with `COMPONENT_UNSUPPORTED` instead of a blank element; ADR 020 |
@@ -149,16 +149,16 @@ implementation is M4/M3.
 | `wx:for`, `wx:for-item`, `wx:for-index`, `wx:key` | `/miniprogram/dev/reference/wxml/list.html` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | `*this` and property keys; arrays and objects |
 | `block` | `/miniprogram/dev/reference/wxml/` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | Transparent; attributes are rejected |
 | `template` / `import` / `include` | `/miniprogram/dev/reference/wxml/template.html` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | `data` supports object and spread form; `import` is not recursive |
-| `slot` (single and multiple) | `/miniprogram/dev/framework/custom-component/wxml-wxss.html` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | Compiles to `wx-slot`; custom components are M7 |
+| `slot` (single and multiple) | `/miniprogram/dev/framework/custom-component/wxml-wxss.html` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | Compiles to `wx-slot`; custom components are §1.3 |
 | `behaviors` | `/miniprogram/dev/framework/custom-component/behaviors.html` | Not started | — | |
 | Event bind / catch | `/miniprogram/dev/framework/view/wxml/event.html` | Experimental | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | `bind*`/`catch*`, dynamic handler names; capture phase is rejected |
 | Two-way binding `model:value` | `/miniprogram/dev/framework/view/two-way-bindings.html` | Unsupported | `packages/miniapp-compiler/test/wxml-compiler.test.ts` | Rejected with `COMPILER_UNSUPPORTED_DIRECTIVE`, never ignored |
 | `rpx` | `/miniprogram/dev/framework/view/wxss.html` | Experimental | `packages/miniapp-compiler/test/wxss.test.ts` | Compiled to `--qchat-rpx` (750 rpx = page width); host sets the measured width |
 | `@import` in WXSS | `/miniprogram/dev/framework/view/wxss.html` | Experimental | `packages/miniapp-compiler/test/wxss.test.ts` | Inlined, package-confined, cycle detected |
-| Page and component styles | `/miniprogram/dev/framework/custom-component/wxml-wxss.html` | Experimental | `packages/miniapp-compiler/test/wxss.test.ts` | `scopeSelector` + `:host`; custom components are M7 |
+| Page and component styles | `/miniprogram/dev/framework/custom-component/wxml-wxss.html` | Experimental | `packages/miniapp-compiler/test/wxss.test.ts` | `scopeSelector` + `:host`; custom components are §1.3 |
 | `app.json` (`pages`, `window`, `tabBar`, `usingComponents`) | `/miniprogram/dev/reference/configuration/app.html` | Partial | `packages/miniapp-compiler/test/components.test.ts` | `pages`, `window`, `tabBar` and `usingComponents` are read; other keys are ignored until their feature exists |
 | `page.json` | `/miniprogram/dev/reference/configuration/page.html` | Not started | — | |
-| `qxColorScheme` (`light`, `dark`, `auto`) | section 4.4 | Experimental | `packages/miniapp-test-harness/test/sample.test.ts` | `app.json` value validated and resolved by the host (ADR 006); the WebView root write is M5 |
+| `qxColorScheme` (`light`, `dark`, `auto`) | section 4.4 | Experimental | `packages/miniapp-test-harness/test/sample.test.ts` | `app.json` value validated and resolved by the host (ADR 006); the View WebView client writes `data-theme` and `color-scheme` on the page root; the runtime switch is §1.2 |
 | `darkmode`, `themeLocation`, `theme.json` | WeChat theme | Unsupported | — | Replaced by `qxColorScheme`; compiler error code |
 | `@media (prefers-color-scheme)` | WXSS | Unsupported | `packages/miniapp-compiler/test/wxss.test.ts` | Rejected with `WXSS_UNSUPPORTED_FEATURE`; use `[data-theme]` |
 | WXS | `/miniprogram/dev/framework/view/wxs/` | Experimental | `packages/miniapp-compiler/test/wxs.test.ts`, `packages/miniapp-service-runtime/test/wxs.test.ts` | Build-time parse to a typed AST; isolated interpreter (no `eval`, bridge, DOM, timers or host globals); `var`, functions, control flow, `getRegExp`, `console`, `module.exports`/literal `require`; template calls and `wxs:` events; `ownerInstance.callMethod` only; page-only (components rejected); handlers run in the service and round-trip over `view.event`, so latency differs from WeChat; ADR 013 |

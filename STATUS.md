@@ -2,10 +2,11 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M7 — Full runtime compatibility**, task 6 (P2
-  components) done on Node. The Android host and the iOS host are written in
-  small modules (modules 1–6 pushed and green in CI, including the macOS
-  simulator and unsigned-IPA builds). Only device evidence is `BLOCKED`.
+- **Current milestone:** **M8 — iOS host** next. **M7 — Full runtime
+  compatibility** is done on Node (report §17). The Android host and the iOS
+  host are written in small modules (modules 1–6 pushed and green in CI,
+  including the macOS simulator and unsigned-IPA builds). Only device evidence
+  is `BLOCKED`.
 - **M0 exit check:** `PASS` (commit `6cd467e`, pushed to `origin/feat/miniapp-v7`)
 - **M1 exit check:** `PASS`; the real-device item is `BLOCKED` (no phone)
 - **M2 exit check:** `PASS` (Node); the Android QuickJS build is host module 4 (CI green on `0772a75`) and the device run is `BLOCKED`
@@ -13,6 +14,7 @@
 - **M4 exit check:** `PASS` (Node); device API/network evidence is `BLOCKED`
 - **M5 exit check:** `PASS` (Node); the Android host code was not written in M5, it is host module 1 now
 - **M6 exit check:** `PASS` (Node-verifiable items); the Android host, Dart installer and metrics are now scheduled host work; the device run is `BLOCKED`
+- **M7 exit check:** `PASS` (Node-verifiable items, report §17); every device item is `BLOCKED`, never passed
 - **PLAN:** `DONE`
 - **M0:** `DONE`
 - **M1:** `DONE` (device evidence `BLOCKED`)
@@ -21,7 +23,7 @@
 - **M4:** `DONE` (device API evidence `BLOCKED`)
 - **M5:** `DONE` (package/installer/storage; Android host is host module 1)
 - **M6:** `DONE` (view client, threat model, adversarial tests; device run `BLOCKED`)
-- **M7:** `IN PROGRESS` (tasks 1–6 done on Node; task 7 next; plan §16)
+- **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -227,6 +229,12 @@
   compiler 128, view-runtime 55; `pnpm typecheck`, `pnpm test:miniapp` and
   `pnpm check:miniapp` pass locally; the view bundle and WebView assets were
   regenerated. Device playback, codecs and the capture paths stay `BLOCKED`.
+- M7 task 7 (report and exit check) is done on Node. `docs/compatibility.md` has
+  no stale "is M7" note left: the permission gate, component rendering, API
+  implementation, npm/subpackages, the tab bar, custom components and
+  `qxColorScheme` now point at their section or ADR. §17 records the task
+  results, the checks and the exit check: `PASS` for the Node-verifiable items,
+  `BLOCKED` for every device item, `VERIFIED` only for the CI builds.
 - M7 task 1 (P1 components) and task 2 (custom components) are done on Node.
 
 ### Done (M6)
@@ -252,11 +260,12 @@
 
 ### Next task
 
-M7 task 6 (P2 components) is done on Node (ADR 020). Continue with **M7 task 7
-(M7 report and exit check)**: every compatibility row has a status and a linked
-test, `pnpm typecheck`/`pnpm test:miniapp`/`pnpm check:miniapp` pass, the M7
-report states `PASS`/`BLOCKED` per item, and no device claim is made without a
-device. The phone checklist stays in §5.4; the first real device run covers the
+M7 is done on Node (report §17). Continue with **M8 — iOS host**: finish the
+WKWebView renderer, JavaScriptCore evaluation, bridge, APIs, permissions and
+package install on the same contracts, then record the signing/distribution
+decision. Host modules 5–6 are already written and green in CI; the remaining
+M8 work is the device run, which stays `BLOCKED` until an iPhone and signing
+exist. The phone checklist stays in §5.4; the first real device run covers the
 device items — the new adapters, the task lifecycle, the theme switch and video
 playback — and none of them counts as passed before it.
 
@@ -1371,9 +1380,8 @@ device run. The MVP is **not** declared complete.
 M7 delivers section 7 P1/P2 components, section 6 source targets (WXS, npm,
 subpackages, UniApp/Taro `mp-weixin`), and the section 8 post-MVP APIs. It was
 paused after task 2 by the owner's 2026-11-28 correction: the Android host is
-written first, in modules (§1), then iOS. Tasks 3, 4, 5 and 6 are done on Node;
-task 7 is next. Device measurements stay `BLOCKED`; every device claim is
-`UNVERIFIED`.
+written first, in modules (§1), then iOS. Tasks 3–7 are done on Node (report
+§17). Device measurements stay `BLOCKED`; every device claim is `UNVERIFIED`.
 
 | # | Task | Done when | State |
 |---|---|---|---|
@@ -1383,7 +1391,7 @@ task 7 is next. Device measurements stay `BLOCKED`; every device claim is
 | 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Done (Node): contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6 source-target), service 80, harness 21; `subPackages` signed and merged into `pages`, independent boundary on files/WXSS/requires, npm copied under `npm/` with literal `require` rewritten, native/builtin/JSON/dynamic/two-version rejected, `miniprogramRoot` and UniApp/Taro generated roots detected; Dart parser and `fixture-subpackages.qxpkg` (17 tests); ADR 014. A real-device run stays `UNVERIFIED` |
 | 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Done (Node): registry 18 M7 entries, one permission gate, typed bar/action-sheet/menu events, eight adapter seams (absent ⇒ `API_UNSUPPORTED`), task objects with progress/abort/send/close, theme switch through the host, honest `API_UNSUPPORTED` for audio/file manager; contracts 60, service 106, harness 22; ADR 015. Device adapters and the login server exchange stay `BLOCKED` |
 | 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Done (Node): `video` is `Partial` (`wx-video` over HTML `<video>`, six events, packaged `src`/`poster`, a network/`data:` source is refused with `error`); `canvas`, `map` and `camera` are `Unsupported` and the compiler rejects them with `COMPONENT_UNSUPPORTED` instead of a blank element; contracts 61, compiler 128, view-runtime 55; ADR 020. Device `UNVERIFIED` |
-| 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Next |
+| 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Done (Node): report §17; every M7 row has a status and a linked test; Node checks pass; device items `BLOCKED` |
 
 Order: 1 and 2 (view surface), 3 (WXS), 4 (source targets), 5 (APIs), 6 (P2),
 7 (report). Each task ends with `pnpm test:miniapp`, `pnpm typecheck`,
@@ -1612,3 +1620,95 @@ Device work stays `BLOCKED`: playback, codecs, fullscreen, the network-refusal
 message on a real WebView, and the capture paths have not run on a phone.
 `VERIFIED` covers only "the scripts and tests run"; every device claim is
 `UNVERIFIED`.
+
+CI: push run `46219990493` (Flutter app `#277`) and pull request run
+`46219994628` (Flutter app `#278`) on `b072971` are green — Detect iOS changes,
+Analyze and test, Build web, Build apk and the debug-APK WebView host tests on
+both, and the simulator app and unsigned IPA on the pull request. The Server and
+Mini App Studio workflows are green on the same commit. That is `VERIFIED` for
+the builds only. macOS minutes for task 6: about 20 (pull request run:
+Simulator 9.0, IPA 11.0; the push run skipped both because no iOS file
+changed).
+
+## 17. M7 report and exit check
+
+M7 is done on Node. Every task below has a result, a linked test and an honest
+device label. No device item is `PASS`; the device run is `BLOCKED` because
+there is no phone.
+
+### 17.1 Task results
+
+| Task | Result | Evidence | Device |
+|---|---|---|---|
+| 1 — P1 components | `PASS` (Node) | 12 P1 web components; view-runtime 55; `docs/compatibility.md` §1.3; registry is the single source | `BLOCKED` |
+| 2 — Custom components | `PASS` (Node) | compiler 128, service 106, harness 22; app/page/nested `usingComponents`, props/defaults/observers, lifetimes, `setData`/`triggerEvent`, default and named slots, scoped component WXSS; `behaviors` and full style isolation stay `Partial` | `BLOCKED` |
+| 3 — WXS | `PASS` (Node) | compiler 128 (17 WXS), service 106 (4 WXS); typed AST, isolated interpreter, limits and `WXS_*` codes; page-only; ADR 013 | `BLOCKED` |
+| 4 — Source targets | `PASS` (Node) | contracts 61, compiler 128, service 106, harness 22, Dart parser 17; subpackages, npm copy, UniApp/Taro detection; ADR 014 | `BLOCKED` |
+| 5 — Remaining APIs | `PASS` (Node) | 18 registry entries, one permission gate, eight adapter seams, task lifecycle, theme switch; contracts 61, service 106, harness 22; ADR 015. `wx.login` seam only; audio/file manager `Unsupported` | `BLOCKED` |
+| 6 — P2 components | `PASS` (Node) | `video` `Partial`; `canvas`/`map`/`camera` `Unsupported` and rejected at build time; contracts 61, compiler 128, view-runtime 55; ADR 020 | `BLOCKED` |
+| 7 — Report and exit check | `PASS` (Node) | this section; matrix rows with linked tests; ADRs 013–020 | `BLOCKED` |
+
+### 17.2 Compatibility matrix
+
+`docs/compatibility.md` is the denominator. Every M7 row has a status
+(`Supported`, `Partial`, `Experimental` or `Unsupported`) and a linked test, or
+is explicitly `Not started` with no claim:
+
+- §1.0 — the QChat runtime contracts, the WebView client and both hosts.
+- §1.1 — the MVP APIs; unchanged in M7 except the theme switch link.
+- §1.2 — the 18 M7 APIs plus `wx.onThemeChange`/`offThemeChange`, the QChat
+  theme switch, `qchat.task`, and the two honest `Unsupported` stubs.
+- §1.3 — P0, P1 and P2 components, including the four P2 statuses from task 6.
+- §1.4 — WXS, subpackages, npm and UniApp/Taro.
+- §1.5 and §1.6 — the theme matrix and the performance values, still
+  `Not started`/`BLOCKED` until a device exists.
+
+No row is marked `Supported` on the strength of a device that was never run.
+`Experimental` means "implemented and tested on Node", not "verified on a
+phone".
+
+### 17.3 Checks run
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | pass locally (`NODE_OPTIONS=--max-old-space-size=4096`) |
+| `pnpm test:miniapp` | contracts 61, compiler 128, service 106, view-runtime 55, view-web 26, harness 22 |
+| `pnpm check:miniapp` | isolation and WebView-asset checks pass |
+| Dart `apps/mobile/test/miniapp_package_test.dart` | 17 pass locally |
+| CI (push and pull request) | green on `b072971` (Flutter app push run `46219990493`, pull request run `46219994628`); Linux jobs on both, macOS simulator and unsigned IPA on the pull request; Server and Mini App Studio also green |
+| Real Android device | `BLOCKED` (no phone) |
+| Real iOS device | `BLOCKED` (no iPhone, no signing) |
+
+### 17.4 Exit check
+
+- **Matrix and ADRs:** `PASS` — every M7 row has a status and a linked test;
+  ADRs 013 (WXS), 014 (source targets), 015 (remaining APIs), 016 (signing),
+  017 (QuickJS), 018 (iOS host), 019 (iOS service runtime) and 020 (P2
+  components) exist.
+- **Node-verifiable behaviour:** `PASS` — the scripts and tests above run and
+  pass.
+- **Device behaviour:** `BLOCKED` — no QuickJS/JSC evaluation, timeout,
+  memory or poisoning run; no per-ABI size; no WebView render; no
+  subpackage/npm/UniApp/Taro run; no picker, scanner, location, clipboard,
+  transfer, socket, login, task, theme-switch or video playback run; no camera
+  permission run.
+- **Host builds:** `VERIFIED` for "the builds succeed" only — the CI debug APK
+  and the macOS simulator/unsigned-IPA jobs; every runtime claim on a device is
+  `UNVERIFIED`.
+
+### 17.5 What M7 does not prove
+
+- Nothing about a real WebView: CSP enforcement, `media-src`, the network
+  refusal, video codecs or fullscreen.
+- Nothing about QuickJS or JavaScriptCore: timing, memory ceilings, stack
+  limits, timeout poisoning, `eval`/`Function` parity.
+- Nothing about the device adapters behind the new APIs, the OS permission
+  prompts, or the `wx.login` server exchange (M9/M10).
+- Nothing about subpackage load order, npm resolution or UniApp/Taro output on
+  a phone.
+- No performance value; §1.6 stays `BLOCKED` until the reference device is
+  named.
+
+The next milestone is **M8 — iOS host**: the code is host modules 5–6, pushed
+and built in CI; the device run is `BLOCKED` until an iPhone and signing exist.
+
