@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 2 done (workspace
-  and project model); task 3 (language services) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 3 done (language
+  services); task 4 (build sidecar) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–2 done; plan §21; task 3 language services next)
+- **M10:** `IN PROGRESS` (tasks 1–3 done; plan §21; task 4 build sidecar next)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -3029,7 +3029,7 @@ silently marked `PASS`.
 |---|---|---|---|
 | 1 | Technology ADR, task plan and project scaffold | ADR 037 accepted; this section; `project.ts` with the layout, new-project files, new-page patch and tests that compile the scaffold | Done: ADR 037; §21; `packages/miniapp-compiler/src/project.ts` + `test/project.test.ts` (8 tests, compiler 136/136); IDE unchanged |
 | 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Done: `miniapp-project.ts` + `workspace.ts`; open/create/page/settings wired; `templates.ts` deleted; WXML build/test/dev refuse until tasks 4–5 |
-| 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Pending |
+| 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Done: `language-data.ts` + `monaco.ts`; contract-driven tags/attributes/events/`wx.*`; app/page JSON schemas; live compiler markers; qapp SDK types and `permissions.ts` deleted |
 | 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Pending |
 | 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Pending |
 | 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Pending |
@@ -3113,6 +3113,58 @@ opening/creating a real folder in the Tauri shell is `UNVERIFIED` until a
 desktop run; WXML build/simulator and every device item stay
 `BLOCKED`/`UNVERIFIED`. No iOS file changed, so this task adds no macOS CI
 minutes.
+
+### 21.5 Task 3 report — language services
+
+Written 2026-11-29:
+
+- `apps/miniapp-ide/src/lib/language-data.ts` (new, no Monaco import) derives
+  everything from the shared contracts: `COMPONENT_REGISTRY` gives the WXML tag
+  completions with priority/status, and each tag's properties and `bind*`
+  events; `API_REGISTRY` gives the `wx.*` completion list and the ambient `wx`
+  declaration; `PERMISSIONS` gives the permission names. The directives
+  (`wx:if`, `wx:elif`, `wx:else`, `wx:for`, `wx:for-item`, `wx:for-index`,
+  `wx:key`, `class`, `style`, `id`, `hidden`, `data-*`, `aria-label`) are the
+  only list the IDE owns.
+- Monarch tokenizers and language configurations for WXML (`<!-- -->`, tags,
+  attributes, `{{ }}`), WXSS (`@` at-rules, selectors, `rpx` numbers) and WXS
+  (JS keywords, strings, comments).
+- `APP_JSON_SCHEMA` requires `pages` (1–64 unique routes with the safe-route
+  pattern) and describes `subPackages`, `window`, `tabBar` (2–5 items),
+  `usingComponents` and `qxColorScheme` (`light|dark|auto`); `PAGE_JSON_SCHEMA`
+  describes `navigationBarTitleText`, `usingComponents` and `disableScroll`.
+  Both allow unknown keys, so a newer compiler field is never flagged.
+- `monaco.ts` registers the three languages, adds the WXML tag/attribute/event
+  provider, the `wx.` and page-global (`Page`, `Component`, `App`, `getApp`,
+  `getCurrentPages`) provider for JS/TS/WXS, and attaches the JSON schemas to
+  `app.json` and `pages/**/*.json`.
+- Live markers run the real compiler, not a second parser: WXML through
+  `compileWxml`, WXSS through `compileWxss`, WXS through `parseWxs`, debounced
+  300 ms and replaced on every edit. The WXML pass collects every tag in the
+  buffer and passes them as `components`, so a custom component that is not in
+  the registry is not reported as an error; `usingComponents` resolution stays
+  in the build (task 4). `applyCompilerDiagnostics`/`clearCompilerDiagnostics`
+  expose the same marker channel for the sidecar's JSON diagnostics.
+- Removed `src/lib/qchat-sdk.generated.ts` (the TSX qapp SDK types) and
+  `src/lib/permissions.ts` (the old `toast`/`user.profile`/`media.choose`
+  list), plus `PermissionInfo` in `types.ts`. `utils.ts` now maps
+  `wxml`/`wxss`/`wxs` to their languages, and the editor bundle no longer ships
+  the qapp SDK typings.
+- `packages/miniapp-compiler/package.json` adds the `./diagnostics`,
+  `./wxml-compiler`, `./wxss` and `./wxs` subpath exports so the IDE imports the
+  compiler entry points directly instead of the whole barrel.
+- `tests/miniapp-ide-language.test.ts` adds 9 tests: registry tags, per-tag
+  attributes/events, directives, `wx.*` names, permission names, `app.json`
+  requirements, page JSON keys, page globals and the three
+  tokenizers/configurations.
+
+Evidence: IDE `typecheck` clean; `build:web` green (4,920.61 kB main chunk,
+Monaco chunk warnings only); root `pnpm typecheck` clean; the language tests
+9/9; compiler `typecheck` clean and `test` 136/136. Labels: language-service
+code and builds are `VERIFIED` for "builds" when CI is green; completion and
+marker behaviour inside the running Tauri editor is `UNVERIFIED` until a
+desktop run; `usingComponents` resolution and the sidecar's JSON diagnostics are
+task 4. No iOS file changed, so this task adds no macOS CI minutes.
 
 
 
