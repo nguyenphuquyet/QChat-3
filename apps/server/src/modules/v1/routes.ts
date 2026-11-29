@@ -10,10 +10,29 @@ import { redis } from "../../security/rate-limit";
 import { db } from "../../services/db";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
+import { appRoutes } from "./apps/routes";
+import { prismaAppStore } from "./apps/prisma-store";
+import type { CallerResolver } from "./apps/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
 import type { V1Route } from "./shared/types";
+
+/**
+ * The app module resolves a session to a developer account through the
+ * developer module's public store, at composition time. Neither module imports
+ * the other.
+ */
+const resolveAppCaller: CallerResolver = async (userId) => {
+  const identity = await prismaDeveloperStore.ensure(userId, "");
+  return {
+    developerId: identity.developer.id,
+    displayName: identity.developer.displayName,
+    contactEmail: identity.developer.contactEmail,
+    role: identity.role,
+  };
+};
+const appStore = prismaAppStore(resolveAppCaller);
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -41,4 +60,5 @@ export const v1Routes: readonly V1Route[] = [
   ...developerAuthRoutes(prismaDeveloperAuth, prismaDeveloperStore),
   ...developerProfileRoutes(prismaDeveloperStore),
   ...developerTeamRoutes(prismaDeveloperStore),
+  ...appRoutes(appStore, resolveAppCaller),
 ];

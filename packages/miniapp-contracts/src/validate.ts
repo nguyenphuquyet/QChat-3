@@ -54,6 +54,17 @@ export function isSafeRoute(value: unknown): value is string {
   return isSafePackagePath(value) && !value.includes("?") && !value.includes("#") && !value.endsWith(".json");
 }
 
+/**
+ * An app id is a stable, lowercase identity: one or more dot/dash separated
+ * segments, no spaces. It lives here, in a dependency-free module, so the
+ * server can import the rule without pulling in the whole manifest graph.
+ */
+export const APP_ID_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}$/;
+
+export function isAppId(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 128 && APP_ID_PATTERN.test(value);
+}
+
 export function utf8Length(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }

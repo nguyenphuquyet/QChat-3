@@ -10,6 +10,7 @@ import {
   followsHost,
   maySendHostTheme,
   themeRootValues,
+  isAppId,
   type MiniAppManifest,
 } from "../src/index.js";
 
@@ -174,4 +175,16 @@ test("a parsed manifest round-trips through the signable form", () => {
   const signable = signableManifest(result.manifest);
   const reparsed = parseManifest({ ...signable, signature: result.manifest.signature } as MiniAppManifest);
   assert.equal(reparsed.ok, true);
+});
+
+test("an app id is the same rule the manifest uses", () => {
+  assert.equal(isAppId("qchat.hello"), true);
+  assert.equal(isAppId("acme-notes"), true);
+  assert.equal(isAppId("a.b.c.d.e.f.g.h"), true);
+  assert.equal(isAppId("QChat.hello"), false);
+  assert.equal(isAppId("hello"), false);
+  assert.equal(isAppId("hello world"), false);
+  assert.equal(isAppId("-hello"), false);
+  assert.equal(isAppId(""), false);
+  assert.equal(isAppId(42), false);
 });

@@ -8,8 +8,16 @@
  * test store implement the same rules.
  */
 
-export const DEVELOPER_ROLES = ["OWNER", "ADMIN", "DEVELOPER", "VIEWER"] as const;
-export type DeveloperRole = (typeof DEVELOPER_ROLES)[number];
+import {
+  DEVELOPER_ROLES,
+  canManageTeam,
+  canWriteApps,
+  isDeveloperRole,
+  type DeveloperRole,
+} from "../shared/roles";
+
+export { DEVELOPER_ROLES, canManageTeam, canWriteApps, isDeveloperRole };
+export type { DeveloperRole };
 
 export type DeveloperProfile = {
   id: string;
@@ -101,12 +109,3 @@ export interface DeveloperStore {
   ): Promise<ApiKeyView>;
   revokeApiKey(userId: string, keyId: string): Promise<void>;
 }
-
-export const canManageTeam = (role: DeveloperRole) =>
-  role === "OWNER" || role === "ADMIN";
-
-export const canWriteApps = (role: DeveloperRole) =>
-  role !== "VIEWER";
-
-export const isDeveloperRole = (value: string): value is DeveloperRole =>
-  (DEVELOPER_ROLES as readonly string[]).includes(value);

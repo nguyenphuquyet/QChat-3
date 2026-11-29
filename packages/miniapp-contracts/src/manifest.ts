@@ -14,6 +14,7 @@ import { ERROR_CODES, miniAppError, type MiniAppError } from "./errors.js";
 import { PACKAGE_FORMAT, PACKAGE_FORMAT_VERSION } from "./version.js";
 import {
   hasOnlyKeys,
+  isAppId,
   isInteger,
   isNonEmptyString,
   isRecord,
@@ -70,7 +71,6 @@ export interface MiniAppManifest {
 const MAX_FILES = 4096;
 const MAX_PAGES = 64;
 const MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
-const APP_ID = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}$/;
 
 export type ManifestResult =
   | { ok: true; manifest: MiniAppManifest }
@@ -98,7 +98,7 @@ export function parseManifest(value: unknown): ManifestResult {
   if (value.formatVersion !== PACKAGE_FORMAT_VERSION) {
     return { ok: false, error: miniAppError("MANIFEST_VERSION_UNSUPPORTED") };
   }
-  if (typeof value.appId !== "string" || !APP_ID.test(value.appId) || value.appId.length > 128) {
+  if (!isAppId(value.appId)) {
     return bad("appId is invalid.");
   }
   if (!isSemver(value.version)) return bad("version must be semver.");
