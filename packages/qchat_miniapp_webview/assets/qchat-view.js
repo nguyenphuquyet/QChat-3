@@ -924,6 +924,9 @@ var QChatView = (() => {
     return 1 + node.children.reduce((total, child) => total + countNodes(child), 0);
   }
 
+  // ../miniapp-contracts/src/telemetry.ts
+  var MAX_CRASH_STACK = 16 * 1024;
+
   // ../miniapp-view-runtime/src/session.ts
   function createRenderSession(renderer) {
     let lastSeq = 0;
