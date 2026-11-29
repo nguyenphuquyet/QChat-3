@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 3 done (language
-  services); task 4 (build sidecar) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 4 done (build
+  sidecar); task 5 (simulator) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–3 done; plan §21; task 4 build sidecar next)
+- **M10:** `IN PROGRESS` (tasks 1–4 done; plan §21; task 5 simulator next)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -3030,7 +3030,7 @@ silently marked `PASS`.
 | 1 | Technology ADR, task plan and project scaffold | ADR 037 accepted; this section; `project.ts` with the layout, new-project files, new-page patch and tests that compile the scaffold | Done: ADR 037; §21; `packages/miniapp-compiler/src/project.ts` + `test/project.test.ts` (8 tests, compiler 136/136); IDE unchanged |
 | 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Done: `miniapp-project.ts` + `workspace.ts`; open/create/page/settings wired; `templates.ts` deleted; WXML build/test/dev refuse until tasks 4–5 |
 | 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Done: `language-data.ts` + `monaco.ts`; contract-driven tags/attributes/events/`wx.*`; app/page JSON schemas; live compiler markers; qapp SDK types and `permissions.ts` deleted |
-| 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Pending |
+| 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Done: `sidecar/build.ts` + `prepare-sidecar.mjs`; Rust `build_project`/`cancel_build` (120 s, process-tree kill); `writeUnsignedPackage`; JSON diagnostics to Monaco markers; WXML build no longer touches the qapp CLI |
 | 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Pending |
 | 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Pending |
 | 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Pending |
@@ -3165,6 +3165,63 @@ code and builds are `VERIFIED` for "builds" when CI is green; completion and
 marker behaviour inside the running Tauri editor is `UNVERIFIED` until a
 desktop run; `usingComponents` resolution and the sidecar's JSON diagnostics are
 task 4. No iOS file changed, so this task adds no macOS CI minutes.
+
+### 21.6 Task 4 report — build sidecar
+
+Written 2026-11-29:
+
+- `apps/miniapp-ide/sidecar/build.ts` is the build entry: `runBuild` calls
+  `buildViewBundle` from `@qchat/miniapp-compiler`, writes `view.json` and
+  `manifest.json` into the output folder (default `<project>/.qchat/build`),
+  and then `writeUnsignedPackage` writes `<appId>-<version>.unsigned.qxpkg`.
+  The CLI is `--project/--app-id/--out/--version/--name/--min-runtime/--help`;
+  it prints exactly one JSON line on stdout (`ok`, `diagnostics`, `outputs`,
+  `error`, `durationMs`) and exits 0 (built), 1 (project errors) or 2 (bad
+  arguments). An invalid app id is rejected before anything is written.
+- `packages/miniapp-compiler/src/package.ts` gains `writeUnsignedPackage`: the
+  same archive layout as `createAppPackageFromDirectory` without
+  `signature.ed25519`, so the host verifier refuses it by design. The signed
+  artifact stays the server worker's (ADR 027/029). `test/package.test.ts`
+  asserts the archive carries the manifest and no signature.
+- `apps/miniapp-ide/scripts/prepare-sidecar.mjs` bundles the sidecar with
+  esbuild into `src-tauri/resources/sidecar/build.mjs` (172 KB) and copies the
+  Node runtime only when `SIDECAR_BUNDLE_NODE=1` or `--with-node` is passed.
+  `tauri.conf.json` runs `prepare:sidecar` in `beforeDevCommand`/
+  `beforeBuildCommand` and ships `resources/sidecar/**` + `resources/node/**`.
+  `apps/miniapp-ide/tsconfig.sidecar.json` is the second project in
+  `typecheck`.
+- Rust (`src-tauri/src/lib.rs`): `BuildState` (child + cancelled flag),
+  `find_sidecar` (`QCHAT_SIDECAR`, resource dir, then the checkout),
+  `build_project`/`build_project_blocking` and `cancel_build`. The build runs in
+  `spawn_blocking`, defaults to a 120 s timeout (clamped 5–600), streams stdout
+  and stderr on reader threads, and on timeout or cancel kills the whole process
+  tree with the same `kill_tree` helper as `stop_dev`. `list_artifacts` now also
+  collects `.qchat/build/*.qxpkg` beside legacy `dist/*.japp`.
+- Frontend: `api.buildProject`/`api.cancelBuild`; `Project.binding` carries the
+  `.qchat/project.json` app id; the WXML branch of `buildProject` parses the
+  sidecar JSON, applies diagnostics through `applyCompilerDiagnostics`, refreshes
+  artifacts and reports success/error; `cancelBuild` is a store action and the
+  BottomPanel shows **Cancel build** while a WXML build runs. `.qxpkg` artifacts
+  short-circuit inspection with "local package is unsigned" instead of running
+  the qapp inspector. In-app docs (`docs.ts`) and i18n describe the sidecar,
+  `prepare:sidecar`, `SIDECAR_BUNDLE_NODE`, `resources/sidecar` and keep the
+  legacy qapp CLI section marked as legacy.
+- CI (`.github/workflows/miniapp-ide.yml`): path filters now watch
+  `miniapp-compiler`, `miniapp-contracts`, `miniapp-view-runtime`; the
+  bundled-CLI probe is replaced by a WXML sidecar probe (help, a real probe
+  project, `"ok":true`, `view.json`, unsigned `.qxpkg`); the installer matrix
+  bundles the sidecar and Node with `SIDECAR_BUNDLE_NODE=1`.
+
+Evidence: compiler `typecheck` clean and `test` 137/137; sidecar, language and
+project tests 19/19; root `pnpm typecheck` clean; IDE `typecheck` clean
+(app + sidecar projects); `build:web` green; `pnpm test:miniapp` green
+(contracts 64, compiler 137, service-runtime 106, view-runtime 55, view-web 26,
+harness 22); `pnpm check:miniapp` green. Rust has no local toolchain, so the
+Tauri commands compile only in the Studio CI matrix and are `UNVERIFIED` until
+that run is green. A local build producing `view.json` and an unsigned package
+is `VERIFIED` for "the compiler ran"; installing that package on a device is
+`BLOCKED` (it is unsigned on purpose) and device preview stays `BLOCKED`. No
+iOS file changed, so this task adds no macOS CI minutes.
 
 
 
