@@ -2474,6 +2474,8 @@ access), key storage on the target host (`BLOCKED`), and a host trust store
 dropping a revoked key (device work, `BLOCKED`). The tests use an ephemeral
 loopback server and in-memory persistence plus a real file in the manual check.
 
+CI: Server PR run #168 (`041843d`) is green in 2m18s.
+
 Labels: code and tests `VERIFIED` when CI is green; deployment and the device
 trust store `BLOCKED`.
 
