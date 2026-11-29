@@ -18,6 +18,8 @@ import { buildRoutes } from "./builds/routes";
 import { prismaBuildStore } from "./builds/prisma-store";
 import { redisBuildQueue } from "./builds/queue";
 import type { BuildCallerResolver } from "./builds/store";
+import { compatibilityRoutes } from "./compatibility/routes";
+import { contractCompatibilityStore } from "./compatibility/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
@@ -26,6 +28,9 @@ import { prismaStoreStore } from "./distribution/prisma-store";
 import { packageRoutes } from "./packages/routes";
 import { prismaPackageStore } from "./packages/prisma-store";
 import type { PackageCallerResolver } from "./packages/store";
+import { permissionRoutes } from "./permissions/routes";
+import { prismaPermissionStore } from "./permissions/prisma-store";
+import type { PermissionCallerResolver } from "./permissions/store";
 import { projectRoutes } from "./projects/routes";
 import { prismaProjectStore } from "./projects/prisma-store";
 import type { ProjectCallerResolver } from "./projects/store";
@@ -63,6 +68,7 @@ const resolveBuildCaller: BuildCallerResolver = resolveAccountCaller;
 const resolvePackageCaller: PackageCallerResolver = resolveAccountCaller;
 const resolveVersionCaller: VersionCallerResolver = resolveAccountCaller;
 const resolveReleaseCaller: ReleaseCallerResolver = resolveAccountCaller;
+const resolvePermissionCaller: PermissionCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
   put: putSource,
   remove: deleteSource,
@@ -73,6 +79,8 @@ const packageStore = prismaPackageStore();
 const versionStore = prismaVersionStore();
 const releaseStore = prismaReleaseStore();
 const storeStore = prismaStoreStore(artifactLocation);
+const permissionStore = prismaPermissionStore(resolvePermissionCaller);
+const compatibilityStore = contractCompatibilityStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -107,4 +115,6 @@ export const v1Routes: readonly V1Route[] = [
   ...versionRoutes(versionStore, resolveVersionCaller),
   ...releaseRoutes(releaseStore, resolveReleaseCaller),
   ...storeRoutes(storeStore),
+  ...permissionRoutes(permissionStore, resolvePermissionCaller),
+  ...compatibilityRoutes(compatibilityStore),
 ];

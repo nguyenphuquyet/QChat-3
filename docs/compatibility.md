@@ -27,7 +27,8 @@ implementation is M4/M3.
 |---|---|---|---|---|
 | Bridge | Envelope, binding, size limit, unknown keys | Experimental | `packages/miniapp-contracts/test/bridge.test.ts` | Foreign app/session/page rejected |
 | Manifest | `.qxpkg` manifest, pages, files, signature shape | Experimental | `packages/miniapp-contracts/test/manifest.test.ts` | Required `build/view.json`; hashes/signature verified in M5 |
-| Permissions | Declared permissions, unknown rejected | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | One permission gate in the API host (ADR 015); the OS prompt and device adapters stay `BLOCKED` |
+| Permissions | Declared permissions, unknown rejected | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | One permission gate in the API host (ADR 015); the OS prompt and device adapters stay `BLOCKED`; the server catalog and per-app declarations are ADR 032 |
+| Compatibility endpoint | runtime version, contract versions, package/bridge limits; no feature claims | Experimental | `tests/v1-compatibility.test.ts` | The server reports the runtime-version matrix only; this document remains the measured feature matrix |
 | Components | Registry (P0/P1/P2) | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | P0/P1 drawn by the View Runtime; P2 statuses in §1.3 and ADR 020 |
 | APIs | Registry + bridge allowlist | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | Implemented in M4/M7; registry drives the allowlist (ADR 015) |
 | Renderer | Typed tree, ops, event binding | Experimental | `packages/miniapp-view-runtime/test/view.test.ts` | Only `wx-*` tags render |
