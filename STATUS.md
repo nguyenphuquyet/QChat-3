@@ -2339,7 +2339,8 @@ Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 106/106; `pnpm test` is
 138/138; `pnpm build` (Next 16, Turbopack) succeeds and does not include the
 worker. A manual start with no database and a dead Redis logs the startup line,
 the missing-key line, a failed sweep and queue errors, and keeps running instead
-of crashing.
+of crashing. CI: Server PR run #165 (`46235819471`) is green in 2m39s for
+`3020193`.
 
 What it does not prove: the Prisma worker store and the migration against
 PostgreSQL (`BLOCKED`), the queue and the sweeper against a real Redis
