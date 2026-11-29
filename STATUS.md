@@ -2,10 +2,10 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M7 — Full runtime compatibility**, task 3 (WXS) done on
-  Node. The Android host and the iOS host are written in small modules (modules
-  1–6 pushed and green in CI, including the macOS simulator and unsigned-IPA
-  builds). Only device evidence is `BLOCKED`.
+- **Current milestone:** **M7 — Full runtime compatibility**, task 6 (P2
+  components) done on Node. The Android host and the iOS host are written in
+  small modules (modules 1–6 pushed and green in CI, including the macOS
+  simulator and unsigned-IPA builds). Only device evidence is `BLOCKED`.
 - **M0 exit check:** `PASS` (commit `6cd467e`, pushed to `origin/feat/miniapp-v7`)
 - **M1 exit check:** `PASS`; the real-device item is `BLOCKED` (no phone)
 - **M2 exit check:** `PASS` (Node); the Android QuickJS build is host module 4 (CI green on `0772a75`) and the device run is `BLOCKED`
@@ -21,8 +21,8 @@
 - **M4:** `DONE` (device API evidence `BLOCKED`)
 - **M5:** `DONE` (package/installer/storage; Android host is host module 1)
 - **M6:** `DONE` (view client, threat model, adversarial tests; device run `BLOCKED`)
-- **M7:** `IN PROGRESS` (task 3 WXS done on Node; plan §16); tasks 4–7 resume after the host
-- **Last updated:** 2026-11-28
+- **M7:** `IN PROGRESS` (tasks 1–6 done on Node; task 7 next; plan §16)
+- **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
 
@@ -217,6 +217,16 @@
   SDK), harness 22; `pnpm typecheck`, `pnpm test:miniapp` and
   `pnpm check:miniapp` pass locally. Device work stays `BLOCKED`; every device
   claim is `UNVERIFIED`.
+- M7 task 6 (P2 components) is done on Node. `video` is `Partial`: `wx-video`
+  wraps one HTML `<video>`, reflects seven props, emits six events, and serves
+  only packaged `src`/`poster` — a network or `data:` source is refused with
+  `error`. `canvas`, `map` and `camera` are `Unsupported`; the compiler turns
+  that registry status into `COMPONENT_UNSUPPORTED` at the source location
+  instead of shipping a blank element. `p2ComponentsAccountedFor()` keeps every
+  P2 either drawn or explicitly unsupported. ADR 020. Tests: contracts 61,
+  compiler 128, view-runtime 55; `pnpm typecheck`, `pnpm test:miniapp` and
+  `pnpm check:miniapp` pass locally; the view bundle and WebView assets were
+  regenerated. Device playback, codecs and the capture paths stay `BLOCKED`.
 - M7 task 1 (P1 components) and task 2 (custom components) are done on Node.
 
 ### Done (M6)
@@ -234,7 +244,7 @@
 
 | Item | Needs | Effect |
 |---|---|---|
-| Android device evidence (M1 spike, M6 MVP, host modules 1–4) | A real phone that can install the CI debug APK | Device items stay `BLOCKED`, never passed; code is written without the phone |
+| Android device evidence (M1 spike, M6 MVP, host modules 1–4, M7 adapters, task lifecycle, theme switch, video playback) | A real phone that can install the CI debug APK | Device items stay `BLOCKED`, never passed; code is written without the phone |
 | iOS device evidence (M8, host modules 5–6) | A real iPhone + signing; the macOS simulator and unsigned-IPA builds are green in CI | iOS device items `BLOCKED` |
 | Performance targets (section 9.1) | The reference low-end device | All values `BLOCKED` |
 | Production app migration (section 12.5) | Owner-supplied export (name, owner, users, features, size) | Per-app decisions `BLOCKED`; apps stay on legacy |
@@ -242,14 +252,13 @@
 
 ### Next task
 
-M7 task 5 (remaining APIs) is done on Node (ADR 015). Continue with **M7 task 6
-(P2 components)**: `video` (`<video>`), `canvas`, `map`, `camera` behind the
-documented web technology and permission rules; each status is
-`Partial`/`Experimental`/`Unsupported` with a linked test and the documented
-difference. Then task 7 (M7 report and exit check). The phone checklist stays
-in §5.4; the first real device run covers the device items — the new adapters,
-the task lifecycle and the theme switch — and none of them counts as passed
-before it.
+M7 task 6 (P2 components) is done on Node (ADR 020). Continue with **M7 task 7
+(M7 report and exit check)**: every compatibility row has a status and a linked
+test, `pnpm typecheck`/`pnpm test:miniapp`/`pnpm check:miniapp` pass, the M7
+report states `PASS`/`BLOCKED` per item, and no device claim is made without a
+device. The phone checklist stays in §5.4; the first real device run covers the
+device items — the new adapters, the task lifecycle, the theme switch and video
+playback — and none of them counts as passed before it.
 
 ### Host modules (Android first)
 
@@ -675,7 +684,15 @@ device-verified.
    reports progress and the abort rejects the original call with `API_CANCELLED`.
 10. Open a WSS socket, send and receive a text frame, then close it; the task
     events match.
-11. Record device, OS and WebView versions next to the result.
+11. Play a packaged video (`<video src="/assets/clip.mp4">`): `play`, `pause`,
+    `timeupdate`, `ended` and fullscreen change; then give a network `src` and
+    confirm it emits `error` and never loads. Note the codecs the WebView
+    actually decodes.
+12. Build a page that uses `<canvas>`, `<map>` or `<camera>`: each fails with
+    `COMPONENT_UNSUPPORTED` and no blank region ever ships. Confirm the capture
+    paths that are supported (`wx.chooseMedia`, `wx.chooseImage`,
+    `wx.scanCode`) still pass the permission gate.
+13. Record device, OS and WebView versions next to the result.
 
 ### 5.5 ADRs written in M1
 
@@ -1354,9 +1371,9 @@ device run. The MVP is **not** declared complete.
 M7 delivers section 7 P1/P2 components, section 6 source targets (WXS, npm,
 subpackages, UniApp/Taro `mp-weixin`), and the section 8 post-MVP APIs. It was
 paused after task 2 by the owner's 2026-11-28 correction: the Android host is
-written first, in modules (§1), then iOS. Tasks 3, 4 and 5 are done on Node;
-tasks 6–7 resume after the host. Device measurements stay `BLOCKED`; every
-device claim is `UNVERIFIED`.
+written first, in modules (§1), then iOS. Tasks 3, 4, 5 and 6 are done on Node;
+task 7 is next. Device measurements stay `BLOCKED`; every device claim is
+`UNVERIFIED`.
 
 | # | Task | Done when | State |
 |---|---|---|---|
@@ -1365,8 +1382,8 @@ device claim is `UNVERIFIED`.
 | 3 | WXS | `.wxs` compiles at build time to a typed AST and runs in an isolated interpreter inside the View Runtime (`getRegExp`, `console`, `module.exports`/`require`); no bridge, DOM, timers or host globals; event handlers and template calls; ADR 013 | Done (Node): compiler 102 (17 WXS), service 80 (4 WXS), harness 21; `var`/functions/control flow, literal `require`, template calls and `wxs:` events, `ownerInstance.callMethod`, page-only, limits and `WXS_*` codes; ADR 013; CI green on `0f2e2d4` (push run `46166322775`). Component WXS, computed callees and the rest of the `ownerInstance` API are not done |
 | 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Done (Node): contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6 source-target), service 80, harness 21; `subPackages` signed and merged into `pages`, independent boundary on files/WXSS/requires, npm copied under `npm/` with literal `require` rewritten, native/builtin/JSON/dynamic/two-version rejected, `miniprogramRoot` and UniApp/Taro generated roots detected; Dart parser and `fixture-subpackages.qxpkg` (17 tests); ADR 014. A real-device run stays `UNVERIFIED` |
 | 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Done (Node): registry 18 M7 entries, one permission gate, typed bar/action-sheet/menu events, eight adapter seams (absent ⇒ `API_UNSUPPORTED`), task objects with progress/abort/send/close, theme switch through the host, honest `API_UNSUPPORTED` for audio/file manager; contracts 60, service 106, harness 22; ADR 015. Device adapters and the login server exchange stay `BLOCKED` |
-| 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Paused (host first) |
-| 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Paused (host first) |
+| 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Done (Node): `video` is `Partial` (`wx-video` over HTML `<video>`, six events, packaged `src`/`poster`, a network/`data:` source is refused with `error`); `canvas`, `map` and `camera` are `Unsupported` and the compiler rejects them with `COMPONENT_UNSUPPORTED` instead of a blank element; contracts 61, compiler 128, view-runtime 55; ADR 020. Device `UNVERIFIED` |
+| 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Next |
 
 Order: 1 and 2 (view surface), 3 (WXS), 4 (source targets), 5 (APIs), 6 (P2),
 7 (report). Each task ends with `pnpm test:miniapp`, `pnpm typecheck`,
@@ -1397,8 +1414,11 @@ Decisions that M7 must record in an ADR:
   contract exists.
 - `map` needs a licensed web map provider and a key; without both it is
   `Unsupported`, not a fake map.
-- `camera` uses `getUserMedia` inside the WebView and needs the host's camera
-  permission; the device behaviour is `UNVERIFIED`.
+- `camera` was assumed to use `getUserMedia` in this milestone; task 6 found
+  that a secure context, a WebView capture grant and the manifest `camera`
+  permission in the view request are all missing, so `camera` is `Unsupported`
+  and the supported capture paths stay `wx.chooseMedia`, `wx.chooseImage` and
+  `wx.scanCode` (ADR 020).
 
 ### 16.2 Host module 1 — Android WebView host
 
@@ -1546,3 +1566,49 @@ the pull request (a pull request compares the whole branch, so the iOS jobs run
 even when the new commit touches no iOS code). That is `VERIFIED` for the builds
 only; every device item remains `BLOCKED`/`UNVERIFIED`. macOS minutes for task 5:
 about 17 (pull request run: Simulator 8.7, IPA 8.4; the push run skipped both).
+
+### 16.5 M7 task 6 — P2 components
+
+Written 2026-11-29 on Node, no device run:
+
+- `packages/miniapp-contracts/src/components.ts` — `video` is `Partial`;
+  `canvas`, `map` and `camera` are `Unsupported`. The registry stays the single
+  source for the compiler gate, `WEB_COMPONENTS` and the compatibility matrix.
+- `packages/miniapp-view-runtime/src/components.ts` — `wx-video` wraps one
+  `<video part="video" playsinline preload="metadata">`. Props `src`, `controls`
+  (default `true`), `autoplay`, `loop`, `muted`, `poster`, `object-fit`
+  (`contain` default, `fill`, `cover`). Events `play`, `pause`, `ended`,
+  `timeupdate` (`{currentTime, duration}`), `error` (`{errMsg}`) and
+  `fullscreenchange` (`{fullScreen}`). `src` and `poster` are package-relative;
+  a network or `data:` `src` is refused before it reaches the element and emits
+  `error` once, a network `poster` is dropped without an error. `P2_SUPPORTED`,
+  `P2_UNSUPPORTED` and `p2ComponentsAccountedFor()` assert that every P2 is
+  either drawn or explicitly `Unsupported`, so a silent blank element cannot
+  reappear.
+- `packages/miniapp-compiler/src/wxml-compiler.ts` — `COMPONENT_BY_NAME` plus a
+  registry status check: a registered `Unsupported` component fails the build
+  with `COMPONENT_UNSUPPORTED` at its file, line and column, exactly like an
+  unknown tag. `<video>` compiles normally.
+- `docs/adr/020-p2-components.md` — why `video` is `Partial` (codecs are the
+  WebView's, no `VideoContext`/danmu/gesture/presentation props, packaged media
+  only), why `canvas` cannot cross the Service Runtime bridge, why `map` needs a
+  licensed provider and network traffic the CSP refuses, and why `camera`
+  (`getUserMedia`) needs a secure context, a WebView capture grant and the
+  manifest `camera` permission in the view request — none of which exists.
+  `camera` supersedes the §16.1 assumption that it would ship in this
+  milestone; the supported capture paths stay `wx.chooseMedia`,
+  `wx.chooseImage` and `wx.scanCode`.
+- `docs/compatibility.md` §1.3 — the four P2 rows now carry their status, the
+  linked test and the documented difference.
+
+Tests: contracts 61 (P2 statuses), compiler 128 (`<canvas>`, `<map>`,
+`<camera>` fail; `<video>` compiles), view-runtime 55 (P2 accounting and four
+video tests: props/events, package-relative `src`, network refusal, poster
+drop). `pnpm typecheck`, `pnpm test:miniapp` and `pnpm check:miniapp` pass
+locally; `qchat-view.js` and `qchat-components.js` were regenerated and the
+WebView assets re-synced because the registry is embedded in the bundle.
+
+Device work stays `BLOCKED`: playback, codecs, fullscreen, the network-refusal
+message on a real WebView, and the capture paths have not run on a phone.
+`VERIFIED` covers only "the scripts and tests run"; every device claim is
+`UNVERIFIED`.

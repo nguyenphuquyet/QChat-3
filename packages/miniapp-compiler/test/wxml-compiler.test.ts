@@ -211,6 +211,17 @@ test("unknown components and invalid attributes are reported", () => {
   fail(`<image src="x" mode="aspectFill" wrong="1" />`, "WXML_INVALID_ATTRIBUTE");
 });
 
+test("an unsupported P2 component fails the build instead of rendering blank", () => {
+  for (const tag of ["canvas", "map", "camera"]) {
+    const diagnostics = fail(`<${tag} />`, "COMPONENT_UNSUPPORTED");
+    assert.match(diagnostics[0].message, new RegExp(`<${tag}>`));
+  }
+  const tree = element(render(`<video src="./assets/demo.mp4" controls />`));
+  assert.equal(tree.tag, "wx-video");
+  assert.equal(tree.props.src, "./assets/demo.mp4");
+  assert.equal(tree.props.controls, true);
+});
+
 test("unsupported directives are reported, never ignored", () => {
   fail(`<input model:value="{{ text }}" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");
   fail(`<view capture-bind:tap="onTap" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");

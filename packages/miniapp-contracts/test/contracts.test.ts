@@ -72,6 +72,15 @@ test("component registry has the P0 set from the specification", () => {
   assert.equal(COMPONENT_REGISTRY.every((component) => component.inPage), true);
 });
 
+test("P2 components carry an honest status", () => {
+  const p2 = componentsForPriority("P2").map((component) => component.name);
+  assert.deepEqual(p2, ["video", "canvas", "map", "camera"]);
+  assert.equal(componentByName("video")?.status, "Partial");
+  for (const name of ["canvas", "map", "camera"]) {
+    assert.equal(componentByName(name)?.status, "Unsupported", `${name} must stay Unsupported`);
+  }
+});
+
 test("API registry entries are complete and unique", () => {
   const names = API_REGISTRY.map((api) => api.name);
   assert.equal(new Set(names).size, names.length);

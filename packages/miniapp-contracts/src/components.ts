@@ -46,10 +46,10 @@ export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
   { name: "swiper", priority: "P1", status: "Experimental", events: ["change", "transition", "animationfinish"], properties: ["indicator-dots", "indicator-color", "autoplay", "current", "interval", "duration", "circular", "vertical"], inPage: true },
   { name: "swiper-item", priority: "P1", status: "Experimental", events: [], properties: [], inPage: true },
   { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
-  { name: "video", priority: "P2", status: "Not started", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit"], inPage: true },
-  { name: "canvas", priority: "P2", status: "Not started", events: ["touchstart", "touchmove", "touchend", "error"], properties: ["canvas-id", "type", "disable-scroll"], inPage: true },
-  { name: "map", priority: "P2", status: "Not started", events: ["markertap", "regionchange", "tap"], properties: ["latitude", "longitude", "scale", "markers", "show-location"], inPage: true },
-  { name: "camera", priority: "P2", status: "Not started", events: ["binderror", "bindstop", "bindinitdone", "bindscancode"], properties: ["mode", "device-position", "flash", "resolution"], inPage: true },
+  { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit"], inPage: true },
+  { name: "canvas", priority: "P2", status: "Unsupported", events: ["touchstart", "touchmove", "touchend", "error"], properties: ["canvas-id", "type", "disable-scroll"], inPage: true },
+  { name: "map", priority: "P2", status: "Unsupported", events: ["markertap", "regionchange", "tap"], properties: ["latitude", "longitude", "scale", "markers", "show-location"], inPage: true },
+  { name: "camera", priority: "P2", status: "Unsupported", events: ["binderror", "bindstop", "bindinitdone", "bindscancode"], properties: ["mode", "device-position", "flash", "resolution"], inPage: true },
 ] as const;
 
 /** Components that are drawn by the host, not the View Runtime. */

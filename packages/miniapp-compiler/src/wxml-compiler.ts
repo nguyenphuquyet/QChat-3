@@ -137,6 +137,7 @@ export type TemplateNode =
   | TemplateCall;
 
 const COMPONENT_NAMES = new Set(COMPONENT_REGISTRY.map((component) => component.name));
+const COMPONENT_BY_NAME = new Map(COMPONENT_REGISTRY.map((component) => [component.name, component]));
 const COMMON_PROPERTIES = new Set(["class", "style", "id", "hidden", "slot"]);
 const DIRECTIVES = new Set([
   "wx:if", "wx:elif", "wx:else", "wx:for", "wx:for-item", "wx:for-index", "wx:key",
@@ -644,6 +645,19 @@ function compileElement(element: WxmlElement, ctx: Context): TemplateNode[] {
   const custom = componentPath !== undefined || (ctx.options.components?.includes(tag) ?? false);
   if (!COMPONENT_NAMES.has(tag) && !custom) {
     error(ctx, "WXML_UNKNOWN_COMPONENT", `<${tag}> is not in the component registry.`, element.loc);
+    return [];
+  }
+  // A registered component the runtime marks `Unsupported` must fail the build.
+  // Rendering an undefined `wx-<tag>` would be a silent blank box, which the
+  // compatibility matrix and the "no fallback" rule both forbid.
+  const definition = COMPONENT_BY_NAME.get(tag);
+  if (definition?.status === "Unsupported") {
+    error(
+      ctx,
+      "COMPONENT_UNSUPPORTED",
+      `<${tag}> is registered but not implemented in this runtime version.`,
+      element.loc,
+    );
     return [];
   }
 

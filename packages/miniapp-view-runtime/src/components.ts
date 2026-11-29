@@ -1,11 +1,15 @@
 /**
- * P0 in-page web components (specification section 7).
+ * In-page web components (specification section 7).
  *
  * Every component is a real custom element drawn inside the system WebView.
  * The renderer creates the element, sets attributes and appends text; the
  * element itself owns its shadow DOM, styling and DOM events. No component
  * ever reads page data or touches the bridge: it only emits DOM `CustomEvent`s,
  * which the View Runtime forwards to the Service Runtime.
+ *
+ * P0 and P1 are always drawn here. A P2 component is drawn only when the
+ * registry does not mark it `Unsupported`; an unsupported one is rejected by
+ * the compiler (`COMPONENT_UNSUPPORTED`) instead of rendering a blank element.
  *
  * `COMPONENTS_SOURCE` is the script the WebView loads once. It is dependency
  * free and uses only standard DOM APIs available in the minimum WebView.
@@ -32,6 +36,18 @@ const P1: readonly string[] = COMPONENT_REGISTRY
   .filter((component) => component.priority === "P1")
   .map((component) => component.name);
 
+/**
+ * P2 components this runtime draws. A P2 marked `Unsupported` is not a web
+ * component: the compiler refuses it before a page can render a blank box.
+ */
+const P2_SUPPORTED: readonly string[] = COMPONENT_REGISTRY
+  .filter((component) => component.priority === "P2" && component.status !== "Unsupported")
+  .map((component) => component.name);
+
+const P2_UNSUPPORTED: readonly string[] = COMPONENT_REGISTRY
+  .filter((component) => component.priority === "P2" && component.status === "Unsupported")
+  .map((component) => component.name);
+
 /** The navigation bar is a host component but still drawn by the View Runtime. */
 const NAVIGATION_BAR: WebComponentDefinition = {
   name: "navigation-bar",
@@ -42,7 +58,12 @@ const NAVIGATION_BAR: WebComponentDefinition = {
 
 export const WEB_COMPONENTS: readonly WebComponentDefinition[] = [
   ...COMPONENT_REGISTRY
-    .filter((component) => component.priority === "P0" || component.priority === "P1")
+    .filter(
+      (component) =>
+        component.priority === "P0" ||
+        component.priority === "P1" ||
+        (component.priority === "P2" && component.status !== "Unsupported"),
+    )
     .map((component: ComponentDefinition): WebComponentDefinition => ({
       name: component.name,
       tag: `wx-${component.name}`,
@@ -68,6 +89,18 @@ export function p0ComponentsCovered(): boolean {
 /** True when every P1 registry component has a web component. */
 export function p1ComponentsCovered(): boolean {
   return P1.every((name) => WEB_COMPONENTS.some((component) => component.name === name));
+}
+
+/**
+ * True when every P2 component is accounted for: a supported one has a web
+ * component and an `Unsupported` one deliberately does not. A silent blank
+ * element is the failure this check exists to catch.
+ */
+export function p2ComponentsAccountedFor(): boolean {
+  return (
+    P2_SUPPORTED.every((name) => WEB_COMPONENTS.some((component) => component.name === name)) &&
+    P2_UNSUPPORTED.every((name) => !WEB_COMPONENTS.some((component) => component.name === name))
+  );
 }
 
 /** `bindinput` detail shape; also what the web component dispatches. */
@@ -420,6 +453,17 @@ export const COMPONENTS_SOURCE = String.raw`
     if (element.__qchatInput) return element.__qchatInput.value;
     if (element.__qchatChecked !== undefined) return element.__qchatChecked;
     return element.getAttribute("value") || "";
+  }
+  /**
+   * A network or inline media URL. The view CSP allows media only from the
+   * package origin, and the native host refuses every non-package request, so
+   * such a source can only fail; refusing it with a typed error is better than
+   * a blank player.
+   */
+  function remoteMedia(value) {
+    var lower = value.toLowerCase();
+    return value.indexOf("//") === 0 || lower.indexOf("http://") === 0 ||
+      lower.indexOf("https://") === 0 || lower.indexOf("data:") === 0;
   }
 
   var TEXTAREA_CSS = ":host{display:block}" +
@@ -866,6 +910,75 @@ export const COMPONENTS_SOURCE = String.raw`
     }
   );
 
+  var VIDEO_CSS = ":host{display:block;position:relative;overflow:hidden;background:#000}" +
+    "video{display:block;width:100%;height:100%;background:#000}";
+  var Video = base(
+    ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit"],
+    VIDEO_CSS,
+    function (root) {
+      root.innerHTML = "<video part=\"video\" playsinline preload=\"metadata\"></video>";
+      var video = root.querySelector("video");
+      var self = this;
+      function forward(type) {
+        video.addEventListener(type, function () {
+          if (type === "error") {
+            emit(self, "error", { errMsg: "video playback failed" });
+          } else if (type === "timeupdate") {
+            emit(self, "timeupdate", {
+              currentTime: typeof video.currentTime === "number" ? video.currentTime : 0,
+              duration: typeof video.duration === "number" && isFinite(video.duration) ? video.duration : 0
+            });
+          } else if (type === "fullscreenchange") {
+            emit(self, "fullscreenchange", {
+              fullScreen: document.fullscreenElement === video || video.webkitDisplayingFullscreen === true
+            });
+          } else {
+            emit(self, type, {});
+          }
+        });
+      }
+      forward("play");
+      forward("pause");
+      forward("ended");
+      forward("timeupdate");
+      forward("error");
+      forward("fullscreenchange");
+      this.__qchatVideo = video;
+    },
+    function () {
+      var video = this.__qchatVideo;
+      if (!video) return;
+      var self = this;
+      var src = this.getAttribute("src");
+      if (src === null || src === "") {
+        video.removeAttribute("src");
+        self.__qchatRefusedSrc = null;
+      } else if (remoteMedia(src)) {
+        video.removeAttribute("src");
+        if (self.__qchatRefusedSrc !== src) {
+          self.__qchatRefusedSrc = src;
+          emit(self, "error", { errMsg: "network video src is not supported; use a package asset" });
+        }
+      } else {
+        self.__qchatRefusedSrc = null;
+        if (video.getAttribute("src") !== src) {
+          video.setAttribute("src", src);
+          if (typeof video.load === "function") video.load();
+        }
+      }
+      video.controls = boolAttr(this, "controls", true);
+      video.autoplay = boolAttr(this, "autoplay", false);
+      video.loop = boolAttr(this, "loop", false);
+      video.muted = boolAttr(this, "muted", false);
+      video.playsInline = true;
+      var poster = this.getAttribute("poster");
+      if (poster !== null && poster !== "" && !remoteMedia(poster)) video.setAttribute("poster", poster);
+      else video.removeAttribute("poster");
+      var fit = this.getAttribute("object-fit");
+      video.style.objectFit = fit === "fill" || fit === "cover" ? fit : "contain";
+    }
+  );
+
   var NAV_CSS = ":host{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;" +
     "box-sizing:border-box;background:var(--qchat-nav-bg,#ffffff);color:var(--qchat-nav-fg,#111111);" +
     "font:inherit;font-weight:600;border-bottom:1px solid rgba(0,0,0,.08)}" +
@@ -914,5 +1027,6 @@ export const COMPONENTS_SOURCE = String.raw`
   define("wx-swiper", Swiper);
   define("wx-swiper-item", SwiperItem);
   define("wx-tab-bar", TabBar);
+  define("wx-video", Video);
 })();
 `;

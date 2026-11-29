@@ -10,6 +10,7 @@ import {
   inputEventDetail,
   p0ComponentsCovered,
   p1ComponentsCovered,
+  p2ComponentsAccountedFor,
   scrollEventDetail,
   webComponentByName,
   webComponentByTag,
@@ -58,6 +59,21 @@ test("every P1 registry component has a matching web component", () => {
   assert.equal(p1ComponentsCovered(), true);
   for (const definition of COMPONENT_REGISTRY.filter((component) => component.priority === "P1")) {
     const web = webComponentByName(definition.name);
+    assert.ok(web, `${definition.name} has no web component`);
+    assert.equal(web.tag, `wx-${definition.name}`);
+    assert.deepEqual([...web.observedAttributes], [...definition.properties]);
+    assert.deepEqual([...web.events], [...definition.events]);
+  }
+});
+
+test("every P2 component is either drawn or explicitly unsupported", () => {
+  assert.equal(p2ComponentsAccountedFor(), true);
+  for (const definition of COMPONENT_REGISTRY.filter((component) => component.priority === "P2")) {
+    const web = webComponentByName(definition.name);
+    if (definition.status === "Unsupported") {
+      assert.equal(web, undefined, `${definition.name} must not have a web component`);
+      continue;
+    }
     assert.ok(web, `${definition.name} has no web component`);
     assert.equal(web.tag, `wx-${definition.name}`);
     assert.deepEqual([...web.observedAttributes], [...definition.properties]);
@@ -440,4 +456,78 @@ test("the renderer creates every P1 element", () => {
   for (const component of p1) {
     assert.ok(dom.createdTags.includes(`wx-${component.name}`), `${component.name} was not created`);
   }
+});
+
+test("video reflects controls, loop, muted, poster and object-fit", () => {
+  const { make } = setup();
+  const element = make("wx-video", {
+    src: "./assets/demo.mp4",
+    controls: "false",
+    loop: "true",
+    muted: "true",
+    poster: "./assets/poster.png",
+    "object-fit": "cover",
+  });
+  const video = element.__qchatVideo;
+  assert.equal(video.getAttribute("src"), "./assets/demo.mp4");
+  assert.equal(video.controls, false);
+  assert.equal(video.loop, true);
+  assert.equal(video.muted, true);
+  assert.equal(video.getAttribute("poster"), "./assets/poster.png");
+  assert.equal(video.style.objectFit, "cover");
+});
+
+test("video forwards play, pause, ended, timeupdate and fullscreenchange", () => {
+  const { make } = setup();
+  const element = make("wx-video", { src: "./assets/demo.mp4" });
+  const video = element.__qchatVideo;
+  video.dispatchEvent(new ShimEvent("play"));
+  video.dispatchEvent(new ShimEvent("pause"));
+  video.dispatchEvent(new ShimEvent("ended"));
+  video.currentTime = 2.5;
+  video.duration = 10;
+  video.dispatchEvent(new ShimEvent("timeupdate"));
+  video.webkitDisplayingFullscreen = true;
+  video.dispatchEvent(new ShimEvent("fullscreenchange"));
+  const types = element.dispatched.map((entry: ShimEvent) => entry.type);
+  for (const type of ["play", "pause", "ended", "timeupdate", "fullscreenchange"]) {
+    assert.ok(types.includes(type), `${type} was not forwarded`);
+  }
+  const time = element.dispatched.find((entry: ShimEvent) => entry.type === "timeupdate");
+  assert.deepEqual({ ...time?.detail }, { currentTime: 2.5, duration: 10 });
+  const fullscreen = element.dispatched.find((entry: ShimEvent) => entry.type === "fullscreenchange");
+  assert.deepEqual({ ...fullscreen?.detail }, { fullScreen: true });
+});
+
+test("video refuses a network source instead of drawing a blank player", () => {
+  const { make } = setup();
+  const element = make("wx-video", { src: "https://cdn.test/demo.mp4" });
+  assert.equal(element.__qchatVideo.getAttribute("src"), null);
+  const errors = element.dispatched.filter((entry: ShimEvent) => entry.type === "error");
+  assert.equal(errors.length, 1);
+  assert.match(String(errors[0].detail.errMsg), /package asset/);
+  // Re-applying the same refused source must not spam another error.
+  element.connectedCallback();
+  assert.equal(element.dispatched.filter((entry: ShimEvent) => entry.type === "error").length, 1);
+});
+
+test("video plays a package source and drops a remote poster", () => {
+  const { make } = setup();
+  const element = make("wx-video", { src: "./assets/demo.mp4", poster: "https://cdn.test/p.png" });
+  assert.equal(element.__qchatVideo.getAttribute("src"), "./assets/demo.mp4");
+  assert.equal(element.__qchatVideo.getAttribute("poster"), null);
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "error"), false);
+});
+
+test("the renderer creates the supported P2 element", () => {
+  const dom = new FakeDomAdapter();
+  const view = createViewRenderer(dom);
+  view.render({
+    type: "element",
+    tag: "wx-view",
+    props: {},
+    children: [{ type: "element", tag: "wx-video", props: { src: "./assets/demo.mp4" }, children: [] }],
+  });
+  assert.ok(dom.createdTags.includes("wx-video"));
+  assert.equal(dom.createdTags.includes("wx-canvas"), false);
 });

@@ -315,6 +315,17 @@
     if (element.__qchatChecked !== undefined) return element.__qchatChecked;
     return element.getAttribute("value") || "";
   }
+  /**
+   * A network or inline media URL. The view CSP allows media only from the
+   * package origin, and the native host refuses every non-package request, so
+   * such a source can only fail; refusing it with a typed error is better than
+   * a blank player.
+   */
+  function remoteMedia(value) {
+    var lower = value.toLowerCase();
+    return value.indexOf("//") === 0 || lower.indexOf("http://") === 0 ||
+      lower.indexOf("https://") === 0 || lower.indexOf("data:") === 0;
+  }
 
   var TEXTAREA_CSS = ":host{display:block}" +
     "textarea{display:block;width:100%;box-sizing:border-box;min-height:72px;padding:8px 10px;" +
@@ -760,6 +771,75 @@
     }
   );
 
+  var VIDEO_CSS = ":host{display:block;position:relative;overflow:hidden;background:#000}" +
+    "video{display:block;width:100%;height:100%;background:#000}";
+  var Video = base(
+    ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit"],
+    VIDEO_CSS,
+    function (root) {
+      root.innerHTML = "<video part=\"video\" playsinline preload=\"metadata\"></video>";
+      var video = root.querySelector("video");
+      var self = this;
+      function forward(type) {
+        video.addEventListener(type, function () {
+          if (type === "error") {
+            emit(self, "error", { errMsg: "video playback failed" });
+          } else if (type === "timeupdate") {
+            emit(self, "timeupdate", {
+              currentTime: typeof video.currentTime === "number" ? video.currentTime : 0,
+              duration: typeof video.duration === "number" && isFinite(video.duration) ? video.duration : 0
+            });
+          } else if (type === "fullscreenchange") {
+            emit(self, "fullscreenchange", {
+              fullScreen: document.fullscreenElement === video || video.webkitDisplayingFullscreen === true
+            });
+          } else {
+            emit(self, type, {});
+          }
+        });
+      }
+      forward("play");
+      forward("pause");
+      forward("ended");
+      forward("timeupdate");
+      forward("error");
+      forward("fullscreenchange");
+      this.__qchatVideo = video;
+    },
+    function () {
+      var video = this.__qchatVideo;
+      if (!video) return;
+      var self = this;
+      var src = this.getAttribute("src");
+      if (src === null || src === "") {
+        video.removeAttribute("src");
+        self.__qchatRefusedSrc = null;
+      } else if (remoteMedia(src)) {
+        video.removeAttribute("src");
+        if (self.__qchatRefusedSrc !== src) {
+          self.__qchatRefusedSrc = src;
+          emit(self, "error", { errMsg: "network video src is not supported; use a package asset" });
+        }
+      } else {
+        self.__qchatRefusedSrc = null;
+        if (video.getAttribute("src") !== src) {
+          video.setAttribute("src", src);
+          if (typeof video.load === "function") video.load();
+        }
+      }
+      video.controls = boolAttr(this, "controls", true);
+      video.autoplay = boolAttr(this, "autoplay", false);
+      video.loop = boolAttr(this, "loop", false);
+      video.muted = boolAttr(this, "muted", false);
+      video.playsInline = true;
+      var poster = this.getAttribute("poster");
+      if (poster !== null && poster !== "" && !remoteMedia(poster)) video.setAttribute("poster", poster);
+      else video.removeAttribute("poster");
+      var fit = this.getAttribute("object-fit");
+      video.style.objectFit = fit === "fill" || fit === "cover" ? fit : "contain";
+    }
+  );
+
   var NAV_CSS = ":host{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;" +
     "box-sizing:border-box;background:var(--qchat-nav-bg,#ffffff);color:var(--qchat-nav-fg,#111111);" +
     "font:inherit;font-weight:600;border-bottom:1px solid rgba(0,0,0,.08)}" +
@@ -808,4 +888,5 @@
   define("wx-swiper", Swiper);
   define("wx-swiper-item", SwiperItem);
   define("wx-tab-bar", TabBar);
+  define("wx-video", Video);
 })();
