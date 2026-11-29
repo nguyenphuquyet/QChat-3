@@ -218,6 +218,22 @@ steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`; without
 the signer, every build fails with `SIGNING_UNAVAILABLE` or `NO_ACTIVE_KEY`
 instead of shipping unsigned.
 
+### Telemetry retention (`/api/v1`)
+
+Analytics and crash rows are pruned by a cron entry point, not by a request
+(ADR 033). Run it once a day from the host or a scheduler:
+
+```
+# crontab -e (as the user that can reach the database)
+17 3 * * * cd /srv/qchat && pnpm --filter @qchat/server telemetry:prune >> /var/log/qchat/telemetry-prune.log 2>&1
+```
+
+It deletes analytics rows older than 90 days and crash rows older than 180 days,
+then prints one JSON line with both cutoffs and the counts. The read routes
+apply the same window, so a late or missing run does not make an endpoint wrong;
+it only lets the tables grow. The job needs the same `DATABASE_URL` as the API
+and nothing else.
+
 No Compose service for the worker or the signer exists yet, and none of this has
 been deployed: that is `BLOCKED` on production access.
 

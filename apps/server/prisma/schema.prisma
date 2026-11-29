@@ -473,6 +473,7 @@ model MiniApp {
   recents UserRecentMiniApp[]
   favorites UserFavoriteMiniApp[]
   analytics MiniAppAnalyticsEvent[]
+  crashes MiniAppCrash[]
   @@index([status,updatedAt])
   @@index([category,status])
   @@index([developerId,updatedAt])
@@ -755,6 +756,27 @@ model MiniAppAnalyticsEvent {
   createdAt DateTime @default(now())
   @@index([miniAppId,createdAt])
   @@index([event,createdAt])
+}
+
+/// One crash report from an installed package. `fingerprint` groups reports of
+/// the same defect; it is computed by the server from the platform, the message
+/// and the first stack frame, never accepted from the client. `userId` is kept
+/// for support but is not returned by the read routes. Retention is enforced by
+/// `pnpm telemetry:prune` (ADR 033).
+model MiniAppCrash {
+  id String @id @default(uuid()) @db.Uuid
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  version String @default("")
+  platform String @default("")
+  message String
+  stack String @default("")
+  fingerprint String
+  userId String? @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([miniAppId,createdAt])
+  @@index([miniAppId,fingerprint])
+  @@index([fingerprint])
 }
 
 /// A developer account. Every QChat user can own one; it is created on first

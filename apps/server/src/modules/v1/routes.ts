@@ -11,6 +11,9 @@ import { db } from "../../services/db";
 import { deleteSource, putSource, artifactLocation } from "../../services/miniapp-storage";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
+import { analyticsRoutes } from "./analytics/routes";
+import { prismaAnalyticsStore } from "./analytics/prisma-store";
+import type { AnalyticsCallerResolver } from "./analytics/store";
 import { appRoutes } from "./apps/routes";
 import { prismaAppStore } from "./apps/prisma-store";
 import type { CallerResolver } from "./apps/store";
@@ -20,6 +23,9 @@ import { redisBuildQueue } from "./builds/queue";
 import type { BuildCallerResolver } from "./builds/store";
 import { compatibilityRoutes } from "./compatibility/routes";
 import { contractCompatibilityStore } from "./compatibility/store";
+import { crashRoutes } from "./crashes/routes";
+import { prismaCrashStore } from "./crashes/prisma-store";
+import type { CrashCallerResolver } from "./crashes/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
@@ -69,6 +75,8 @@ const resolvePackageCaller: PackageCallerResolver = resolveAccountCaller;
 const resolveVersionCaller: VersionCallerResolver = resolveAccountCaller;
 const resolveReleaseCaller: ReleaseCallerResolver = resolveAccountCaller;
 const resolvePermissionCaller: PermissionCallerResolver = resolveAccountCaller;
+const resolveAnalyticsCaller: AnalyticsCallerResolver = resolveAccountCaller;
+const resolveCrashCaller: CrashCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
   put: putSource,
   remove: deleteSource,
@@ -81,6 +89,8 @@ const releaseStore = prismaReleaseStore();
 const storeStore = prismaStoreStore(artifactLocation);
 const permissionStore = prismaPermissionStore(resolvePermissionCaller);
 const compatibilityStore = contractCompatibilityStore();
+const analyticsStore = prismaAnalyticsStore();
+const crashStore = prismaCrashStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -117,4 +127,6 @@ export const v1Routes: readonly V1Route[] = [
   ...storeRoutes(storeStore),
   ...permissionRoutes(permissionStore, resolvePermissionCaller),
   ...compatibilityRoutes(compatibilityStore),
+  ...analyticsRoutes(analyticsStore, resolveAnalyticsCaller),
+  ...crashRoutes(crashStore, resolveCrashCaller),
 ];
