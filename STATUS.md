@@ -3164,7 +3164,13 @@ Monaco chunk warnings only); root `pnpm typecheck` clean; the language tests
 code and builds are `VERIFIED` for "builds" when CI is green; completion and
 marker behaviour inside the running Tauri editor is `UNVERIFIED` until a
 desktop run; `usingComponents` resolution and the sidecar's JSON diagnostics are
-task 4. No iOS file changed, so this task adds no macOS CI minutes.
+task 4. No iOS file changed in this task.
+
+CI: on PR #5, Server #187 (2m55s) and Studio #128 (4m15s) for `d1ffea8`, then
+Server #188 (2m39s), Studio #129 (5m11s) and Flutter #318 (12m25s) for the docs
+commit `cbde607`; every job green. The Flutter macOS jobs ran because the PR
+diff still contains `apps/mobile/ios/`, not because this task changed iOS code;
+macOS minutes for the task 3 runs were not separately measured.
 
 ### 21.6 Task 4 report — build sidecar
 
@@ -3217,11 +3223,20 @@ project tests 19/19; root `pnpm typecheck` clean; IDE `typecheck` clean
 (app + sidecar projects); `build:web` green; `pnpm test:miniapp` green
 (contracts 64, compiler 137, service-runtime 106, view-runtime 55, view-web 26,
 harness 22); `pnpm check:miniapp` green. Rust has no local toolchain, so the
-Tauri commands compile only in the Studio CI matrix and are `UNVERIFIED` until
-that run is green. A local build producing `view.json` and an unsigned package
+Tauri commands were checked only by the Studio CI matrix; run #130 below
+compiled them green. A local build producing `view.json` and an unsigned package
 is `VERIFIED` for "the compiler ran"; installing that package on a device is
-`BLOCKED` (it is unsigned on purpose) and device preview stays `BLOCKED`. No
-iOS file changed, so this task adds no macOS CI minutes.
+`BLOCKED` (it is unsigned on purpose) and device preview stays `BLOCKED`.
+
+CI: on PR #5, Server #189 (2m46s), Studio #130 (4m57s) and Flutter #319
+(13m13s) for `6ba23a9` + `1240b65`; every job green, including the Studio
+Windows, macOS and Linux installers that compile the new Rust commands and the
+bundled sidecar. The Studio run is the first `VERIFIED` build of the Tauri
+commands, so the Rust items move from `UNVERIFIED` to `VERIFIED` for "builds";
+a desktop click-through of build/cancel is still `UNVERIFIED`. macOS minutes:
+Studio macOS installer 2m49s, Flutter iOS Simulator 11m8s and unsigned IPA
+8m19s (22m16s total; the Flutter macOS jobs run on every PR synchronise because
+the PR diff still contains `apps/mobile/ios/`).
 
 
 
