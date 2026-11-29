@@ -1,7 +1,7 @@
 # ADR 007 — Backend shape for the new platform
 
-- **Status:** ACCEPTED
-- **Date:** 2026-11-27
+- **Status:** ACCEPTED (implementation map confirmed in M9 task 1)
+- **Date:** 2026-11-27 (implementation map added 2026-11-29)
 - **Milestone:** M0 (implemented in M9)
 
 ## Context
@@ -33,6 +33,44 @@ domain.
    are operator controls. The legacy review workflow is `REMOVE` in the register.
 7. The legacy `/api/miniapps/*` endpoints stay until M11 for production
    continuity and are removed with the legacy system.
+
+## Implementation map (M9 task 1, 2026-11-29)
+
+Confirmed against `apps/server` before the first M9 module is written:
+
+- **Dispatch.** `src/services/api.ts` strips `/api/`, so the new branch is
+  `path[0] === "v1"` and runs before the legacy switch. A `/api/v1` request
+  never reaches `miniAppsRoute`. The legacy `/api/miniapps/*` proxy in
+  `app/api/[...path]/route.ts` is not edited in M9.
+- **Modules.** `src/modules/v1/<domain>/index.ts`, one folder per domain, each
+  exporting a `route(ctx)`; shared helpers (`ids`, `page`, `envelope`, `audit`)
+  live in `src/modules/v1/shared/`. No module imports another module's file
+  directly.
+- **Ownership.** Every developer route resolves the caller's session, then
+  checks `MiniAppMember` (or `developerId`) for the app; every operator route
+  uses the existing `security/permissions` sections. Public store, compatibility
+  and telemetry routes use the QChat session and the package identity, never a
+  developer session.
+- **Contracts.** `packages/miniapp-contracts` supplies the manifest schema, the
+  permission catalog, the compatibility matrix and the error codes. A change to
+  an API name or a permission is a contracts change plus a server consumer,
+  never a second list in the server.
+- **Review.** The `/api/v1` code path never creates `MiniAppReview`. Automated
+  checks publish a version; `suspended` and `revoked` are operator-only. The
+  legacy table stays read-only until M11 drops it.
+- **Processes.** The build worker is `apps/server/src/worker/` with its own
+  entry point and no signing key. The signing service is
+  `apps/server/src/signing/`, reachable only through an internal authenticated
+  channel. Both are deployment units, not Next.js routes.
+- **Tests.** `pnpm test:v1` runs unit tests with injected ports (no database);
+  `pnpm typecheck` covers the server. Integration tests under
+  `tests/integration/v1/` run only with a supplied `DATABASE_URL`, S3 and
+  Redis, and are `BLOCKED` otherwise.
+- **Labels.** CI green is `VERIFIED` for the build and tests only. Database,
+  storage, worker fleet, signing service and deployment evidence is `BLOCKED`
+  until production access exists.
+
+The full route map and task order are in `STATUS.md` §20.
 
 ## Alternatives considered
 
