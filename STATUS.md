@@ -1679,6 +1679,14 @@ phone".
 | Real Android device | `BLOCKED` (no phone) |
 | Real iOS device | `BLOCKED` (no iPhone, no signing) |
 
+The task-7 commit `33ae590` is documentation only. Its pull request run
+`46221268260` (Flutter app) is green, as are Server `46221268231` and Mini App
+Studio `46221268234`. No push run exists for that commit, which is correct: the
+Flutter workflow's path filter covers only `apps/mobile/**`,
+`packages/qchat_miniapp_webview/**`, `packages/qchat_miniapp_quickjs/**`,
+`packages/miniapp-view-web/**` and its own file, and the commit touches none of
+them.
+
 ### 17.4 Exit check
 
 - **Matrix and ADRs:** `PASS` — every M7 row has a status and a linked test;
