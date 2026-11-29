@@ -32,6 +32,8 @@ export type V1Context = {
   /** Values captured from `:name` pattern segments. */
   params: Record<string, string>;
   url: URL;
+  /** Request headers; a raw download needs `Origin` for its CORS answer. */
+  headers: Headers;
   body: unknown;
   /** Null only for a `public` route called without a token. */
   auth: V1Auth | null;
@@ -71,10 +73,18 @@ export type V1AuditEntry = {
   targetId: string;
 };
 
+/** Request context recorded beside the entry, not part of its identity. */
+export type V1AuditContext = {
+  role: string;
+  requestId: string;
+  method: string;
+  path: string;
+};
+
 /** Injected so the router is testable without PostgreSQL, Redis or a key. */
 export type V1Deps = {
   authenticate(token: string): Promise<V1Auth>;
   rateLimit(key: string, limit: number): Promise<void>;
   isManager(auth: V1Auth): boolean;
-  audit(entry: V1AuditEntry): Promise<void>;
+  audit(entry: V1AuditEntry, context: V1AuditContext): Promise<void>;
 };

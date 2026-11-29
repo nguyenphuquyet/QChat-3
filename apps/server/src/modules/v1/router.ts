@@ -101,6 +101,7 @@ export function createV1Router(routes: readonly V1Route[], deps: V1Deps) {
         path,
         params: selected.params,
         url,
+        headers: request.headers,
         body,
         auth,
         requestId,
@@ -108,15 +109,25 @@ export function createV1Router(routes: readonly V1Route[], deps: V1Deps) {
       const result = await selected.route.handler(ctx);
       if (selected.route.audit && auth) {
         try {
-          await deps.audit({
-            actorId: auth.userId,
-            action: selected.route.audit.action,
-            targetId: selected.route.audit.target(ctx),
-          });
+          await deps.audit(
+            {
+              actorId: auth.userId,
+              action: selected.route.audit.action,
+              targetId: selected.route.audit.target(ctx),
+            },
+            {
+              role: auth.role,
+              requestId,
+              method,
+              path: url.pathname,
+            },
+          );
         } catch (error) {
-          // The mutation committed before the write failed. Failing loudly is
-          // better than pretending the action was recorded; M9 task 12 moves
-          // the write into the handler's own transaction.
+          // The mutation committed before the write failed. The audit row and
+          // the mutation are not one transaction (ADR 034): a build mutation
+          // also touches Redis, and wrapping every handler would put a queue
+          // write inside a database transaction. The caller still gets a hard
+          // failure, and the gap is recorded rather than hidden.
           console.error("Mini App audit write failed", {
             type: error instanceof Error ? error.name : "Unknown",
           });

@@ -17,6 +17,8 @@ import type { AnalyticsCallerResolver } from "./analytics/store";
 import { appRoutes } from "./apps/routes";
 import { prismaAppStore } from "./apps/prisma-store";
 import type { CallerResolver } from "./apps/store";
+import { auditRoutes } from "./audit/routes";
+import { prismaAuditStore } from "./audit/prisma-store";
 import { buildRoutes } from "./builds/routes";
 import { prismaBuildStore } from "./builds/prisma-store";
 import { redisBuildQueue } from "./builds/queue";
@@ -91,6 +93,7 @@ const permissionStore = prismaPermissionStore(resolvePermissionCaller);
 const compatibilityStore = contractCompatibilityStore();
 const analyticsStore = prismaAnalyticsStore();
 const crashStore = prismaCrashStore();
+const auditStore = prismaAuditStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -129,4 +132,5 @@ export const v1Routes: readonly V1Route[] = [
   ...compatibilityRoutes(compatibilityStore),
   ...analyticsRoutes(analyticsStore, resolveAnalyticsCaller),
   ...crashRoutes(crashStore, resolveCrashCaller),
+  ...auditRoutes(auditStore),
 ];

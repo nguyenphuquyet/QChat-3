@@ -26,3 +26,12 @@ export const daysQuery = z.coerce
 export function daysFrom(url: URL): number {
   return daysQuery.parse(url.searchParams.get("days") ?? undefined);
 }
+
+/** A query object without empty values, so `?action=` means "no filter". */
+export function queryObject(url: URL): Record<string, string> {
+  const value: Record<string, string> = {};
+  for (const [key, entry] of url.searchParams) {
+    if (entry !== "") value[key] = entry;
+  }
+  return value;
+}

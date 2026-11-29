@@ -9,17 +9,19 @@
 import { authenticate } from "../../security/auth";
 import { isManager } from "../../security/permissions";
 import { rateLimit } from "../../security/rate-limit";
-import { db } from "../../services/db";
+import { prismaAuditStore } from "./audit/prisma-store";
 import { createV1Router } from "./router";
 import { v1Routes } from "./routes";
+
+const auditStore = prismaAuditStore();
 
 const route = createV1Router(v1Routes, {
   authenticate,
   rateLimit,
   isManager: (auth) =>
     isManager({ role: auth.role, permissions: auth.permissions }),
-  audit: async (entry) => {
-    await db.auditLog.create({ data: entry });
+  audit: async (entry, context) => {
+    await auditStore.append({ ...entry, ...context });
   },
 });
 

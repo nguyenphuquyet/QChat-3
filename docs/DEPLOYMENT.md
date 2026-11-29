@@ -234,8 +234,30 @@ apply the same window, so a late or missing run does not make an endpoint wrong;
 it only lets the tables grow. The job needs the same `DATABASE_URL` as the API
 and nothing else.
 
-No Compose service for the worker or the signer exists yet, and none of this has
-been deployed: that is `BLOCKED` on production access.
+### Audit log (`/api/v1`)
+
+Every audited mutation writes one `MiniAppAuditEvent` row, and migration
+`202611290007_mini_app_audit` installs a trigger that refuses `UPDATE`, `DELETE`
+and `TRUNCATE` on that table (ADR 034). The API role needs `INSERT` and
+`SELECT` only; the trigger is the guard if a role has more.
+
+The rows carry a SHA-256 chain. `GET /api/v1/audit?verify=1` recomputes the
+newest 1,000 rows and reports the first broken `seq`; a tail truncation cannot
+be detected by the chain, so take an off-host copy regularly:
+
+```
+# with an operator session token that has the `audit` section
+curl -fsS -H "Authorization: Bearer $TOKEN" \
+  "https://chat.example.com/api/v1/audit?format=csv" \
+  > /var/backups/qchat/audit-$(date -u +%Y%m%dT%H%M%SZ).csv
+```
+
+The export is oldest first and capped at 5,000 rows per request; use the
+`after` cursor on the JSON route for older history. Audit rows are kept
+indefinitely and are not part of the telemetry prune.
+
+No Compose service for the worker, the signer or the prune job exists yet, and
+none of this has been deployed: that is `BLOCKED` on production access.
 
 ## Original standalone TLS example
 

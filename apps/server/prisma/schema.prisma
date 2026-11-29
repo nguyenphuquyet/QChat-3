@@ -779,6 +779,29 @@ model MiniAppCrash {
   @@index([fingerprint])
 }
 
+/// Append-only audit record for `/api/v1` (ADR 034). `seq` is the chain order;
+/// `hash` covers the previous hash and this row's fields, so an edit breaks the
+/// chain. The migration adds a trigger that refuses UPDATE, DELETE and
+/// TRUNCATE. No foreign key: an audit row must outlive the account it names.
+model MiniAppAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  seq Int @unique @default(autoincrement())
+  actorId String @db.Uuid
+  role String @default("")
+  action String
+  targetId String @default("")
+  requestId String @default("")
+  method String @default("")
+  path String @default("")
+  createdAt DateTime @default(now())
+  prevHash String @default("")
+  hash String
+  @@index([createdAt,seq])
+  @@index([action,createdAt])
+  @@index([actorId,createdAt])
+  @@index([targetId,createdAt])
+}
+
 /// A developer account. Every QChat user can own one; it is created on first
 /// access to `/api/v1/developers/me` and never shared between users.
 model Developer {
