@@ -20,7 +20,8 @@ external mini-app runtime.
 
 | Piece | Location | Responsibility |
 | --- | --- | --- |
-| Developer Center | `apps/developer/dashboard.tsx`, `/developer` | Dashboard, apps, builds, review console, permissions, API keys, analytics, team, docs |
+| Developer Center | `apps/developer/v1/center.tsx`, `/developer` (legacy at `/developer/legacy`) | Apps, projects, builds, versions, releases, permissions, analytics, crashes over `/api/v1`; the legacy dashboard stays until M11 |
+| Admin Console | `apps/admin/v1/console.tsx`, `/admin` (legacy at `/admin/legacy`) | Operator suspend/revoke with reasons, API-key revocation, crash triage and audit search over `/api/v1`; the legacy dashboard stays until M11 |
 | API | `apps/server/src/modules/miniapps.ts` | Store, developer, review and release endpoints |
 | Storage | `apps/server/src/services/miniapp-storage.ts` | Immutable builds in private S3 or a signed filesystem adapter |
 | Package validation | `apps/server/src/services/zip.ts`, `miniapp-package.ts` | ZIP, manifest, metadata, checksum and permission checks |
