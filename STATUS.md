@@ -2,13 +2,11 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M8 — iOS host**, tasks 1–2 done (parity audit,
-  signing/distribution decision); task 3 (report and exit check) next (plan
-  §18).
-  **M7 — Full runtime compatibility** is done on Node (report §17). The Android
-  host and the iOS host are written in small modules (modules 1–6 pushed and
-  green in CI, including the macOS simulator and unsigned-IPA builds). Only
-  device evidence is `BLOCKED`.
+- **Current milestone:** **M9 — Backend platform** next (M8 is closed with its
+  device items `BLOCKED`; report §19). **M7 — Full runtime compatibility** is
+  done on Node (report §17). The Android host and the iOS host are written in
+  small modules (modules 1–6 pushed and green in CI, including the macOS
+  simulator and unsigned-IPA builds). Only device evidence is `BLOCKED`.
 - **M0 exit check:** `PASS` (commit `6cd467e`, pushed to `origin/feat/miniapp-v7`)
 - **M1 exit check:** `PASS`; the real-device item is `BLOCKED` (no phone)
 - **M2 exit check:** `PASS` (Node); the Android QuickJS build is host module 4 (CI green on `0772a75`) and the device run is `BLOCKED`
@@ -17,6 +15,7 @@
 - **M5 exit check:** `PASS` (Node); the Android host code was not written in M5, it is host module 1 now
 - **M6 exit check:** `PASS` (Node-verifiable items); the Android host, Dart installer and metrics are now scheduled host work; the device run is `BLOCKED`
 - **M7 exit check:** `PASS` (Node-verifiable items, report §17); every device item is `BLOCKED`, never passed
+- **M8 exit check:** `PASS` (code, builds, decision; report §19); the iPhone run, signing and the device adapters are `BLOCKED`
 - **PLAN:** `DONE`
 - **M0:** `DONE`
 - **M1:** `DONE` (device evidence `BLOCKED`)
@@ -26,7 +25,8 @@
 - **M5:** `DONE` (package/installer/storage; Android host is host module 1)
 - **M6:** `DONE` (view client, threat model, adversarial tests; device run `BLOCKED`)
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
-- **M8:** `IN PROGRESS` (tasks 1–2 done; task 3 next; plan §18)
+- **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
+- **M9:** `NEXT` (task plan and backend ADR)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -1751,7 +1751,7 @@ what a device would have to prove.
 |---|---|---|---|
 | 1 | iOS host parity audit | Android and iOS agree on origin rules, the asset allowlist, the CSP, the bridge envelope/limits/codes, the channels and the install paths; any drift is fixed with a build-verified change | Done: audit found one drift (inline media), fixed in `MiniAppWebView.swift`; ADR 018 §6 amended; CI owns the Swift build |
 | 2 | Signing and distribution decision | ADR 021 records the development/distribution path, the Apple Developer Program requirement, the 4.7.2 ownership question and the fact that signing is `BLOCKED` on owner input | Done: ADR 021 and `docs/store/apple-4.7.2-request.md`; signing/submission `BLOCKED` on owner question 5 |
-| 3 | M8 report and exit check | Per-item `PASS`/`BLOCKED`; no device claim without a device | Next |
+| 3 | M8 report and exit check | Per-item `PASS`/`BLOCKED`; no device claim without a device | Done: report §19; code/build/decision `PASS`, iPhone/signing/adapters `BLOCKED` |
 
 ### 18.1 M8 task 1 — iOS host parity audit
 
@@ -1778,10 +1778,14 @@ in picture stays off and autoplay is still gated by
 the amendment.
 
 Evidence: the Swift change is compiled by the macOS simulator and unsigned-IPA
-jobs on the push that adds this section; no Swift compiler exists locally, so
-the build result is the only local-adjacent proof. WebView behaviour, the
-scheme handler, the CSP and inline playback on a real iPhone stay
-`UNVERIFIED`/`BLOCKED`.
+jobs. Push run `46223457576` on `a3ecb1d` is green — Analyze and test 2.4 min,
+Build web 2.0, Build apk 8.4, debug-APK WebView host tests 8.7, iOS Simulator
+7.9 and unsigned IPA 7.8. macOS minutes for task 1: about 16. The pull request
+run `46223463162` was cancelled by the docs push (the workflow's
+`cancel-in-progress` concurrency group); pull request run `#283` on `1d1270c`
+is green. No Swift compiler exists locally, so the build result is the only
+proof. WebView behaviour, the scheme handler, the CSP and inline playback on a
+real iPhone stay `UNVERIFIED`/`BLOCKED`.
 
 ### 18.2 M8 task 2 — signing and distribution decision
 
@@ -1811,4 +1815,71 @@ Exit state: the decision is `PASS`; submitting the 4.7.2 request and signing a
 device build are `BLOCKED` on `STATUS.md` §2.3 question 5 (Apple Developer
 account and who owns the request). No device item moves; the unsigned IPA is
 still not installable and is not treated as evidence.
+
+## 19. M8 report and exit check
+
+M8 is closed on the code, the builds and the decision. The iPhone run is
+`BLOCKED` because there is no Apple account, no signed build and no device.
+
+### 19.1 Task results
+
+| Task | Result | Evidence | Device |
+|---|---|---|---|
+| 1 — iOS host parity audit | `PASS` (builds) | host modules 5–6; parity table §18.1; one drift fixed (`allowsInlineMediaPlayback`); push run `46223457576` green including both macOS jobs | `BLOCKED` |
+| 2 — Signing and distribution decision | `PASS` (decision) | ADR 021; `docs/store/apple-4.7.2-request.md`; store-policy §3–4 | signing `BLOCKED` on owner |
+| 3 — M8 report and exit check | `PASS` (Node/docs) | this section | `BLOCKED` |
+
+### 19.2 What M8 proves
+
+- The iOS view host exists: `WKWebView` platform view, `qchat-app://` scheme
+  handler, host page and bridge bootstrap, CSP, navigation gate, error queue,
+  installer channel and bundle read (ADR 018).
+- The iOS service runtime exists: JavaScriptCore behind the same
+  `qchat/miniapp/service` channel and JSON envelope as QuickJS, with the
+  documented timeout poisoning (ADR 019).
+- The two hosts agree on the contract: binding validation, origin, asset
+  allowlist, CSP, bridge envelope/limits/codes, per-view and installer channels,
+  install layout (parity table §18.1).
+- CI builds both macOS artifacts on the Apple toolchain: the simulator app and
+  the unsigned IPA, plus the Linux jobs on every push.
+- The distribution path is decided and the Apple 4.7.2 request is drafted with
+  every exposed native capability, its web alternative and its consent UI.
+
+### 19.3 What M8 does not prove
+
+- Nothing on a real iPhone: no install, no launch, no WebView render, no
+  scheme-handler request, no bridge round trip, no CSP enforcement, no inline
+  video, no JSC evaluation, timeout or memory behaviour.
+- No signed build exists. The unsigned IPA is not installable and is not
+  evidence of anything beyond "the build succeeds".
+- **The device API adapters are not written on either platform.** The M7 seams
+  (picker, scanner, location, clipboard, upload/download, socket, login, theme
+  control) are Node interfaces; no Kotlin, Swift or Dart adapter implements them
+  yet, so every device API item stays `BLOCKED` even with a phone.
+- The 4.7.2 request is a draft; Apple has not seen it. TestFlight, the App Store
+  listing and the 4.7.1/4.7.4/4.7.5 product work are not started.
+- No performance value; §1.6 stays `BLOCKED`.
+
+### 19.4 Exit check
+
+- **iOS host code:** `PASS` — modules 5–6 written; parity audit done.
+- **Builds:** `VERIFIED` — macOS simulator and unsigned IPA green on
+  `a3ecb1d` (push run `46223457576`) and on the branch (pull request `#283`).
+- **Signing/distribution decision:** `PASS` — ADR 021 and the 4.7.2 draft.
+- **Device evidence:** `BLOCKED` — no iPhone, no signing, no adapters.
+- **Labels:** nothing on a device is `PASS`; the device items are `BLOCKED` and
+  every device claim is `UNVERIFIED`.
+
+### 19.5 Next milestone
+
+The phase-order exception in §2.2 applies: M8 is `BLOCKED` on owner input, so
+work continues with **M9 — Backend platform** and **M10 — Desktop Developer
+IDE**, and M8 is revisited when the owner supplies the Apple account and a
+signed build. **M11 starts only after M8 passes.**
+
+M9 scope (section 11): the modular monolith `/api/v1/` — auth, developers,
+apps, projects, builds, packages, signing, versions, releases, distribution,
+permissions, analytics, crashes, compatibility, audit — with isolated workers,
+the Developer Center and the Admin Console. The first M9 task is its task plan
+and the backend ADR (ADR 007 already fixes the modular monolith).
 
