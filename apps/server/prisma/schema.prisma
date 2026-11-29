@@ -453,6 +453,9 @@ model MiniApp {
   privacyUrl String @default("")
   contactEmail String @default("")
   status String @default("DRAFT")
+  /// Operator-supplied reason and time for the last suspend/revoke (task 14).
+  statusReason String @default("")
+  statusChangedAt DateTime?
   currentVersion String?
   requestedPermissions String[] @default([])
   developerId String @db.Uuid
@@ -867,5 +870,7 @@ model DeveloperApiKey {
   lastUsedAt DateTime?
   rotatedAt DateTime?
   revokedAt DateTime?
+  /// Why an operator revoked the key; empty for a developer revocation.
+  revokeReason String @default("")
   @@index([developerId])
 }

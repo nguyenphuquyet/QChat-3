@@ -58,6 +58,8 @@ function memoryApps() {
         supportUrl: "",
         privacyUrl: "",
         status: "DRAFT",
+        statusReason: "",
+        statusChangedAt: null,
         currentVersion: null,
         requestedPermissions: [...input.requestedPermissions],
         createdAt: NOW,

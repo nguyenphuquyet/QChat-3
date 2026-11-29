@@ -69,6 +69,8 @@ type AppView = {
   supportUrl: string;
   privacyUrl: string;
   status: string;
+  statusReason: string;
+  statusChangedAt: string | null;
   currentVersion: string | null;
   requestedPermissions: string[];
   createdAt: string;
@@ -1027,6 +1029,11 @@ function Workspace({
               {app.appId} · {app.category} · current{" "}
               {app.currentVersion ?? "no release"}
             </p>
+            {app.statusReason ? (
+              <p className="mt-1 rounded-lg border border-[#f2ddb0] bg-[#fdf8ec] px-2 py-1 text-xs text-[#8a5a00]">
+                {app.status}: {app.statusReason}
+              </p>
+            ) : null}
           </div>
           <div className="flex items-center gap-2 text-xs text-[#6b827b]">
             <ShieldCheck className="h-4 w-4 text-[#0f766e]" />

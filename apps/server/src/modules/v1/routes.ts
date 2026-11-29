@@ -11,6 +11,8 @@ import { db } from "../../services/db";
 import { deleteSource, putSource, artifactLocation } from "../../services/miniapp-storage";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
+import { adminRoutes } from "./admin/routes";
+import { prismaAdminStore } from "./admin/prisma-store";
 import { analyticsRoutes } from "./analytics/routes";
 import { prismaAnalyticsStore } from "./analytics/prisma-store";
 import type { AnalyticsCallerResolver } from "./analytics/store";
@@ -94,6 +96,7 @@ const compatibilityStore = contractCompatibilityStore();
 const analyticsStore = prismaAnalyticsStore();
 const crashStore = prismaCrashStore();
 const auditStore = prismaAuditStore();
+const adminStore = prismaAdminStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -133,4 +136,5 @@ export const v1Routes: readonly V1Route[] = [
   ...analyticsRoutes(analyticsStore, resolveAnalyticsCaller),
   ...crashRoutes(crashStore, resolveCrashCaller),
   ...auditRoutes(auditStore),
+  ...adminRoutes(adminStore),
 ];

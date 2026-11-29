@@ -36,6 +36,8 @@ type AppRow = {
   supportUrl: string;
   privacyUrl: string;
   status: string;
+  statusReason: string;
+  statusChangedAt: Date | null;
   currentVersion: string | null;
   requestedPermissions: string[];
   createdAt: Date;
@@ -56,6 +58,8 @@ function view(row: AppRow): AppView {
     supportUrl: row.supportUrl,
     privacyUrl: row.privacyUrl,
     status: row.status as AppStatus,
+    statusReason: row.statusReason,
+    statusChangedAt: row.statusChangedAt?.toISOString() ?? null,
     currentVersion: row.currentVersion,
     requestedPermissions: row.requestedPermissions,
     createdAt: row.createdAt.toISOString(),

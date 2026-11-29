@@ -11,27 +11,14 @@
  * without PostgreSQL.
  */
 
-export const APP_STATUSES = ["DRAFT", "PUBLISHED", "SUSPENDED", "REVOKED"] as const;
-export type AppStatus = (typeof APP_STATUSES)[number];
+import type { AppStatus } from "../shared/app-status";
 
-/**
- * The only transitions the platform performs. Publication is automatic when a
- * release passes its checks (task 8); suspension and revocation are operator
- * actions (task 14). A developer never sets `status` directly, and a revoked
- * app is final.
- */
-const APP_TRANSITIONS: Record<AppStatus, readonly AppStatus[]> = {
-  DRAFT: ["PUBLISHED", "REVOKED"],
-  PUBLISHED: ["SUSPENDED", "REVOKED"],
-  SUSPENDED: ["PUBLISHED", "REVOKED"],
-  REVOKED: [],
-};
-
-export const canTransitionAppStatus = (from: AppStatus, to: AppStatus) =>
-  from !== to && APP_TRANSITIONS[from].includes(to);
-
-export const isAppStatus = (value: string): value is AppStatus =>
-  (APP_STATUSES as readonly string[]).includes(value);
+export {
+  APP_STATUSES,
+  canTransitionAppStatus,
+  isAppStatus,
+  type AppStatus,
+} from "../shared/app-status";
 
 export type AppView = {
   id: string;
@@ -46,6 +33,9 @@ export type AppView = {
   supportUrl: string;
   privacyUrl: string;
   status: AppStatus;
+  /** Why an operator last suspended or revoked the app; empty otherwise. */
+  statusReason: string;
+  statusChangedAt: string | null;
   currentVersion: string | null;
   requestedPermissions: string[];
   createdAt: string;
