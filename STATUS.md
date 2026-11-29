@@ -2917,6 +2917,10 @@ lists `/admin`, `/admin/legacy`, the dynamic `/api/admin/session` and
 `401 {"error":{"code":"UNAUTHORIZED"}}` without a cookie; the only console
 errors were the expected `DATABASE_URL` sweep warnings.
 
+CI: Server #182 (2m32s) and #183 (2m12s) on PR #5 for `1b9f76c` and `c8e3fd1`
+are green. No iOS file changed, so the macOS simulator/unsigned-IPA jobs did
+not run and no macOS minutes were spent.
+
 What it does not prove: sign-in, a suspend/revoke against a live row, the crash
 group query and the audit CSV need PostgreSQL and Redis. The console has no
 automated browser test; it is type-checked and built. Those flows are
