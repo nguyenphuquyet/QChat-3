@@ -53,6 +53,8 @@ specification and `AGENTS.md` forbid.
 - `src` and `poster` are package-relative. A root-absolute WXML URL is already
   rewritten to a relative URL by the view DOM adapter, so `/assets/a.mp4` stays
   inside the installed version;
+- iOS enables inline media playback (ADR 018 §6, amended in M8 task 1) so the
+  `playsinline` attribute is honoured instead of forcing fullscreen;
 - a network or `data:` `src` is refused before it reaches the element and emits
   `error` with `errMsg: "network video src is not supported; use a package
   asset"`. The same value is not reported twice. A network `poster` is dropped

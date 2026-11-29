@@ -105,7 +105,11 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        configuration.allowsInlineMediaPlayback = false
+        // The packaged `video` component (ADR 020) is a `<video playsinline>`.
+        // On iPhone WebKit defaults to fullscreen playback, which would ignore
+        // that attribute and make the P2 component behave differently from
+        // Android. Autoplay is still gated by the user-action rule below.
+        configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = false
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.dataDetectorTypes = []

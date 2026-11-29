@@ -115,8 +115,11 @@ and the host assets, and `connect-src 'none'` still forbids network access.
 
 - Non-persistent data store; no cookie or local-storage persistence.
 - JavaScript enabled for the view bundle only; automatic window opening,
-  inline media playback, picture-in-picture, data detectors and link preview
-  are disabled.
+  picture-in-picture, data detectors and link preview are disabled.
+- Inline media playback is **allowed** (amended in M8 task 1): the packaged
+  `video` component is a `<video playsinline>` (ADR 020), and WebKit's iPhone
+  default would force fullscreen and ignore the attribute. Autoplay stays
+  gated by the user-action rule.
 - Back/forward gestures and bounce scrolling are off, the background is clear,
   and the content inset is not adjusted: the Flutter widget owns the frame.
 - Navigation is allowed only to `qchat-app` URLs inside the version or host
