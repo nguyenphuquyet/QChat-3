@@ -12,6 +12,7 @@ import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
+import { developerTeamRoutes } from "./developers/team";
 import type { V1Route } from "./shared/types";
 
 export const v1Routes: readonly V1Route[] = [
@@ -39,4 +40,5 @@ export const v1Routes: readonly V1Route[] = [
   },
   ...developerAuthRoutes(prismaDeveloperAuth, prismaDeveloperStore),
   ...developerProfileRoutes(prismaDeveloperStore),
+  ...developerTeamRoutes(prismaDeveloperStore),
 ];
