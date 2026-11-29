@@ -1,10 +1,11 @@
 /**
  * The compile half of the build worker (ADR 027).
  *
- * Everything here is pure: an archive and a signing key in, bytes and a
- * diagnostic list out. The caller owns the job row, the timeout and the
- * artifact store, so the compiler can be tested without a database and can run
- * in a child process that is killed when it overruns.
+ * Everything here is pure: an archive and a signer address in, bytes and a
+ * diagnostic list out. The private key stays in the signing service (ADR 029).
+ * The caller owns the job row, the timeout and the artifact store, so the
+ * compiler can be tested without a database and can run in a child process that
+ * is killed when it overruns.
  *
  * The archive was already inspected on upload, but it is re-read here: the
  * object is untrusted input to this process, and a revision could have been
@@ -12,18 +13,25 @@
  * ZIP rules before any byte reaches the filesystem.
  */
 
-import { createHash, createPrivateKey, type KeyObject } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
 import {
-  createAppPackageFromDirectory,
-  type AppPackageOptions,
+  finalizePackage,
+  prepareAppPackageFromDirectory,
   type Diagnostic,
+  type PackageMetadata,
 } from "@qchat/miniapp-compiler";
 
 import { extractSource, SourceError } from "../src/services/miniapp-source";
+import {
+  httpSigner,
+  SignerError,
+  type Signer,
+  type SignerConfig,
+} from "../src/services/miniapp-signer";
 
 /** The oldest runtime a fresh build may target. Older versions exist only for
  * already-installed packages, which keep their own manifest. */
@@ -36,15 +44,16 @@ export type CompileInput = {
   name: string;
   version: string;
   permissions: readonly string[];
-  keyId: string;
-  /** PEM text. A `KeyObject` cannot cross a worker boundary. */
-  privateKeyPem: string;
+  /** Where the signing service listens; the worker holds no private key. */
+  signer: SignerConfig;
 };
 
 export type CompileSuccess = {
   ok: true;
   bytes: Buffer;
   sha256: string;
+  /** The key the signer chose; the package row records it. */
+  keyId: string;
   /** The signed manifest exactly as the compiler wrote it. It is JSON, so it
    * crosses the process boundary and is stored verbatim. */
   manifest: unknown;
@@ -67,6 +76,7 @@ export type WireCompileOutcome =
       ok: true;
       bytes: Uint8Array;
       sha256: string;
+      keyId: string;
       manifest: unknown;
       diagnostics: Diagnostic[];
     }
@@ -80,36 +90,19 @@ function failure(
   return { ok: false, code, message, diagnostics };
 }
 
-export type SigningKey = {
-  keyId: string;
-  privateKey: KeyObject;
-  /** The PEM the compile process receives. */
-  privateKeyPem: string;
-};
-
-/**
- * `MINIAPP_BUILD_KEY_ID` names the key the host already trusts;
- * `MINIAPP_BUILD_PRIVATE_KEY` is the Ed25519 private key as PEM. A literal
- * `\n` is accepted so the value can live on one line in an environment file.
- */
-export function signingKeyFromEnv(
-  env: Record<string, string | undefined> = process.env,
-): SigningKey | null {
-  const keyId = env.MINIAPP_BUILD_KEY_ID?.trim();
-  const privateKeyPem = env.MINIAPP_BUILD_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
-  if (!keyId || !privateKeyPem) return null;
-  return { keyId, privateKeyPem, privateKey: createPrivateKey(privateKeyPem) };
-}
-
 /**
  * Compile one source archive into a signed `.qxpkg`.
  *
  * The archive is unpacked under a fresh directory in the OS temp area, never
  * under the storage root, and the directory is removed on every path out. A
  * file that would escape it is refused before it is written.
+ *
+ * The package is prepared here, signed by the separate signing service (ADR
+ * 029), then finalized: the private key never enters this process.
  */
 export async function compileSource(
   input: CompileInput,
+  signer: Signer = httpSigner(input.signer),
 ): Promise<CompileOutcome> {
   let directory: string;
   try {
@@ -142,7 +135,7 @@ export async function compileSource(
       await writeFile(target, bytes, { mode: 0o600 });
     }
 
-    const result = createAppPackageFromDirectory(directory, {
+    const result = prepareAppPackageFromDirectory(directory, {
       appId: input.appId,
       name: input.name,
       version: input.version,
@@ -150,14 +143,10 @@ export async function compileSource(
       // The API validated these when the app was written, and `parseManifest`
       // validates the finished manifest again, so an unknown value fails the
       // build instead of shipping.
-      permissions: input.permissions as NonNullable<
-        AppPackageOptions["permissions"]
-      >,
-      keyId: input.keyId,
-      privateKey: input.privateKeyPem,
+      permissions: input.permissions as PackageMetadata["permissions"],
     });
 
-    if (!result.ok || !result.created) {
+    if (!result.ok || !result.prepared) {
       return failure(
         result.error?.code ?? "COMPILER_DIAGNOSTIC",
         result.error?.message ?? "The build failed.",
@@ -165,12 +154,31 @@ export async function compileSource(
       );
     }
 
-    const bytes = Buffer.from(result.created.bytes);
+    let signed: Awaited<ReturnType<Signer["sign"]>>;
+    try {
+      signed = await signer.sign(result.prepared.canonical);
+    } catch (error) {
+      if (error instanceof SignerError)
+        return failure(error.code, error.message, result.diagnostics);
+      throw error;
+    }
+
+    const finalized = finalizePackage(result.prepared, signed.signature, signed.keyId);
+    if (!finalized.ok) {
+      return failure(
+        finalized.error.code,
+        finalized.error.message,
+        result.diagnostics,
+      );
+    }
+
+    const bytes = Buffer.from(finalized.value.bytes);
     return {
       ok: true,
       bytes,
       sha256: createHash("sha256").update(bytes).digest("hex"),
-      manifest: result.created.manifest,
+      keyId: signed.keyId,
+      manifest: finalized.value.manifest,
       diagnostics: result.diagnostics,
     };
   } catch (error) {

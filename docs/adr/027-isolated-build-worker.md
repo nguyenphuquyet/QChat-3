@@ -15,7 +15,7 @@ belongs to a separate service), would put an untrusted source tree in the same
 process as every request, and would let one project's compile stall the
 instance.
 
-The compile itself is worse than "slow": `createAppPackageFromDirectory` is
+The compile itself is worse than "slow": `prepareAppPackageFromDirectory` is
 synchronous CPU work. An `AbortSignal`, a timer or a status flag cannot
 interrupt it. A timeout that only records `FAILED` while the CPU keeps burning
 would be exactly the kind of fake this project forbids.
@@ -69,13 +69,14 @@ worker's database or Redis client. The cost — process start per build — is
 noise next to a compile that takes seconds to minutes.
 
 The child has no storage and no database. It receives `{source, appId, name,
-version, permissions, keyId, privateKeyPem}` over advanced-serialization IPC and
-returns `{ok, bytes, sha256, manifest, diagnostics}` or `{ok:false, code,
+version, permissions, signer}` over advanced-serialization IPC and returns
+`{ok, bytes, sha256, keyId, manifest, diagnostics}` or `{ok:false, code,
 message, diagnostics}`. The manifest is the signed document the compiler wrote;
-the parent stores it verbatim on the package (ADR 028). Only the tsx loader
-flags (`--require .../preflight.cjs`, `--import .../loader.mjs`) are copied to
-the child's `execArgv`; the test runner's own options would make the child behave
-as a test process.
+the parent stores it verbatim on the package (ADR 028). The `signer` is a URL
+and a token, not a key: the child calls the signing service (ADR 029). Only the
+tsx loader flags (`--require .../preflight.cjs`, `--import .../loader.mjs`) are
+copied to the child's `execArgv`; the test runner's own options would make the
+child behave as a test process.
 
 The signed manifest takes `appId` from the app row, `name` from the app row
 (falling back to `app.json`), `version` from the build, `minRuntimeVersion` as
@@ -130,7 +131,7 @@ code; it is not a copy of compiler output.
 | `SOURCE_REQUIRED` | The project has no source revision |
 | `SOURCE_NOT_FOUND` | The pinned object could not be read |
 | `APP_REVOKED` | The app was revoked after the build was queued |
-| `SIGNING_KEY_MISSING` | The worker has no key configured |
+| `SIGNING_UNAVAILABLE` | The worker has no signing service configured, or it did not answer |
 | `BUILD_TIMEOUT` | The compile exceeded the timeout |
 | `BUILD_CANCELLED` | A cancel request stopped the compile |
 | `SOURCE_*` | The archive failed the same safe-ZIP rules as upload |
@@ -140,10 +141,12 @@ code; it is not a copy of compiler output.
 | `WORKER_STORAGE_UNAVAILABLE` | The temp directory could not be created |
 | `WORKER_LOST` | The sweeper found a `RUNNING` row with no live worker |
 
-A missing signing key does not stop the process: it logs one line naming
-`MINIAPP_BUILD_KEY_ID` and `MINIAPP_BUILD_PRIVATE_KEY`, and every build fails
-with `SIGNING_KEY_MISSING`. A process that exits would leave queued rows
-unclaimed with no per-build explanation.
+A missing signing service does not stop the process: it logs one line naming
+`MINIAPP_SIGNER_URL` and `MINIAPP_SIGNER_TOKEN`, and every build fails with
+`SIGNING_UNAVAILABLE`. A process that exits would leave queued rows unclaimed
+with no per-build explanation. The signer's own codes (`NO_ACTIVE_KEY`,
+`SIGNING_KEY_NOT_ACTIVE`, `SIGNING_KEY_REVOKED`) pass through to the row
+(ADR 029).
 
 ### 8. The sweeper
 
@@ -176,7 +179,7 @@ tree; a lost worker leaves an attempt spent.
 
 ## Tests
 
-`tests/v1-build-worker.test.ts` — 14 tests:
+`tests/v1-build-worker.test.ts` — 15 tests:
 
 - `extractSource` strips the shared top-level folder.
 - A real archive compiles to a package that `verifyPackage` accepts, with the
@@ -184,17 +187,19 @@ tree; a lost worker leaves an attempt spent.
 - An archive without `app.json` is refused as `SOURCE_MANIFEST_MISSING`.
 - The child process produces the same verifiable package (real fork + IPC).
 - Only the tsx loader flags survive into the child.
-- The signing key is read from the environment, or absent.
+- The signing service address is read from the environment, or refused when
+  half-configured.
+- An unreachable signing service fails the compile with `SIGNING_UNAVAILABLE`.
 - `runBuild`: success stores the artifact under the digest key and marks the
   row; a compile failure keeps its code and diagnostics; a cancel request stops
   the build; a timeout fails it; a claimed row is skipped without compiling;
-  missing source, missing key and a revoked app fail with their codes; a storage
-  failure fails the build instead of claiming success.
+  missing source, missing signer and a revoked app fail with their codes; a
+  storage failure fails the build instead of claiming success.
 - Artifact storage round trips through the filesystem adapter and rejects a
   foreign key.
 
-Evidence: `pnpm typecheck` clean, `pnpm test:v1` 106/106, `pnpm test` 138/138,
+Evidence: `pnpm typecheck` clean, `pnpm test:v1` 125/125, `pnpm test` 158/158,
 `pnpm build` succeeds. A manual start with no database and a dead Redis logs the
-startup line, the missing-key line, a failed sweep and queue errors, and keeps
+startup line, the missing-signer line, a failed sweep and queue errors, and keeps
 running — it does not crash. PostgreSQL, Redis, S3 and a real deployment remain
 `BLOCKED`.

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import type { AddressInfo } from "node:net";
 
 import { verifyPackage } from "@qchat/miniapp-compiler";
 
@@ -14,8 +15,14 @@ import {
   readArtifact,
 } from "../apps/server/src/services/miniapp-storage";
 import {
+  signerFromEnv,
+  SignerError,
+  type SignerConfig,
+} from "../apps/server/src/services/miniapp-signer";
+import { createKeyRegistry } from "../apps/server/signer/registry";
+import { createSignerServer } from "../apps/server/signer/server";
+import {
   compileSource,
-  signingKeyFromEnv,
   type CompileInput,
 } from "../apps/server/worker/compile";
 import {
@@ -105,14 +112,44 @@ const PRIVATE_PEM = keys.privateKey.export({
 }) as string;
 const KEY_ID = "test-key";
 
+/* A real signing service on an ephemeral port: the compile calls it over HTTP,
+ * exactly as the worker does in production (ADR 029). It starts in a `before`
+ * hook because the test runner loads this file as CommonJS. */
+const SIGNER_TOKEN = "test-signer-token-0123456789";
+const SIGNER: SignerConfig = { url: "", token: SIGNER_TOKEN };
+const signerRegistry = createKeyRegistry({
+  document: {
+    keys: [
+      {
+        id: KEY_ID,
+        privateKey: PRIVATE_PEM,
+        status: "ACTIVE",
+        createdAt: "2026-11-29T00:00:00.000Z",
+        rotatedAt: null,
+        revokedAt: null,
+      },
+    ],
+  },
+});
+const signerServer = createSignerServer({
+  registry: signerRegistry,
+  token: SIGNER_TOKEN,
+});
+test.before(async () => {
+  await new Promise<void>((resolve) =>
+    signerServer.listen(0, "127.0.0.1", () => resolve()),
+  );
+  SIGNER.url = `http://127.0.0.1:${(signerServer.address() as AddressInfo).port}`;
+});
+test.after(() => new Promise<void>((resolve) => signerServer.close(() => resolve())));
+
 const input = (source: Buffer = sourceZip()): CompileInput => ({
   source,
   appId: "acme.notes",
   name: "Notes",
   version: "1.0.0",
   permissions: [],
-  keyId: KEY_ID,
-  privateKeyPem: PRIVATE_PEM,
+  signer: SIGNER,
 });
 
 const BUILD_ID = "11111111-1111-4111-8111-111111111111";
@@ -204,6 +241,7 @@ const successCompile: CompileRunner = async () => ({
   ok: true,
   bytes: compiled,
   sha256: SHA,
+  keyId: KEY_ID,
   manifest: MANIFEST,
   diagnostics: [],
 });
@@ -217,7 +255,7 @@ function deps(
     compile: successCompile,
     readSource: async () => Buffer.from("source archive"),
     putArtifact: async () => {},
-    signing: { keyId: KEY_ID, privateKeyPem: PRIVATE_PEM },
+    signer: SIGNER,
     timeoutMs: 5_000,
     cancelPollMs: 10,
     logLimit: 4_096,
@@ -302,15 +340,41 @@ test("only the TypeScript loader survives into the child", () => {
   ]);
 });
 
-test("a signing key is read from the environment or refused", () => {
-  assert.equal(signingKeyFromEnv({}), null);
-  const key = signingKeyFromEnv({
-    MINIAPP_BUILD_KEY_ID: "prod-1",
-    MINIAPP_BUILD_PRIVATE_KEY: PRIVATE_PEM,
+test("the signing service address is read from the environment or refused", () => {
+  assert.equal(signerFromEnv({}), null);
+  const config = signerFromEnv({
+    MINIAPP_SIGNER_URL: "http://127.0.0.1:4310/",
+    MINIAPP_SIGNER_TOKEN: "test-token-0123456789",
   });
-  assert.equal(key?.keyId, "prod-1");
-  assert.equal(key?.privateKeyPem, PRIVATE_PEM.trim());
-  assert.equal(key?.privateKey.asymmetricKeyType, "ed25519");
+  assert.equal(config?.url, "http://127.0.0.1:4310");
+  assert.equal(config?.token, "test-token-0123456789");
+  assert.throws(
+    () => signerFromEnv({ MINIAPP_SIGNER_URL: "http://127.0.0.1:4310" }),
+    /MINIAPP_SIGNER_TOKEN/,
+  );
+  assert.throws(
+    () => signerFromEnv({ MINIAPP_SIGNER_TOKEN: "test-token-0123456789" }),
+    /MINIAPP_SIGNER_URL/,
+  );
+  assert.throws(
+    () =>
+      signerFromEnv({
+        MINIAPP_SIGNER_URL: "ftp://127.0.0.1:4310",
+        MINIAPP_SIGNER_TOKEN: "test-token-0123456789",
+      }),
+    /http/,
+  );
+});
+
+test("an unreachable signing service fails the compile with its code", async () => {
+  const outcome = await compileSource(input(), {
+    sign: async () => {
+      throw new SignerError("SIGNING_UNAVAILABLE", "down");
+    },
+  });
+  assert.equal(outcome.ok, false);
+  if (outcome.ok) return;
+  assert.equal(outcome.code, "SIGNING_UNAVAILABLE");
 });
 
 /* ---------------------------------------------------------------- run build */
@@ -411,7 +475,7 @@ test("a build another worker claimed is skipped, not compiled", async () => {
     deps(store, {
       compile: async () => {
         called = true;
-        return { ok: true, bytes: compiled, sha256: SHA, manifest: MANIFEST, diagnostics: [] };
+        return { ok: true, bytes: compiled, sha256: SHA, keyId: KEY_ID, manifest: MANIFEST, diagnostics: [] };
       },
     }),
   );
@@ -419,7 +483,7 @@ test("a build another worker claimed is skipped, not compiled", async () => {
   assert.equal(called, false);
 });
 
-test("a build without source or without a key fails with a clear code", async () => {
+test("a build without source or without a signer fails with a clear code", async () => {
   const missingSource = memoryStore({ job: { sourceKey: "" } });
   assert.equal(
     await runBuild(BUILD_ID, deps(missingSource.store)),
@@ -427,12 +491,12 @@ test("a build without source or without a key fails with a clear code", async ()
   );
   assert.equal(missingSource.row.failure?.code, "SOURCE_REQUIRED");
 
-  const noKey = memoryStore();
+  const noSigner = memoryStore();
   assert.equal(
-    await runBuild(BUILD_ID, deps(noKey.store, { signing: null })),
+    await runBuild(BUILD_ID, deps(noSigner.store, { signer: null })),
     "FAILED",
   );
-  assert.equal(noKey.row.failure?.code, "SIGNING_KEY_MISSING");
+  assert.equal(noSigner.row.failure?.code, "SIGNING_UNAVAILABLE");
 
   const revoked = memoryStore({ job: { appRevoked: true } });
   assert.equal(await runBuild(BUILD_ID, deps(revoked.store)), "FAILED");

@@ -11,5 +11,5 @@
     "**/*.tsx",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "worker"]
+  "exclude": ["node_modules", "worker", "signer"]
 }

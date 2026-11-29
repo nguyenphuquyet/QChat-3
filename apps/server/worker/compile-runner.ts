@@ -112,6 +112,7 @@ export function childCompileRunner(
                 ok: true,
                 bytes: Buffer.from(outcome.bytes),
                 sha256: outcome.sha256,
+                keyId: outcome.keyId,
                 manifest: outcome.manifest,
                 diagnostics: outcome.diagnostics,
               }

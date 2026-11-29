@@ -7,7 +7,8 @@
  * burning CPU.
  *
  * The child has no database, no Redis and no storage. It receives the archive
- * and the signing key over IPC, returns bytes or diagnostics, and exits.
+ * and the signing service address over IPC, returns bytes or diagnostics, and
+ * exits. It never holds a private key (ADR 029).
  */
 
 import {
@@ -35,6 +36,7 @@ process.once("message", async (request: CompileRequest) => {
           ok: true,
           bytes: result.bytes,
           sha256: result.sha256,
+          keyId: result.keyId,
           manifest: result.manifest,
           diagnostics: result.diagnostics,
         }

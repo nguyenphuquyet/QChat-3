@@ -174,6 +174,53 @@ Restore the database first, then the build objects with their original keys;
 prefix breaks downloads. Validate one released app end-to-end before switching
 traffic back.
 
+### Build worker and signing service (`/api/v1`)
+
+M9 adds two processes beside the Next.js server. The API never compiles and
+never holds a private key (ADR 027, ADR 029):
+
+| Process | Command | Purpose |
+|---|---|---|
+| Worker | `pnpm --filter @qchat/server worker` | claims build ids from Redis, compiles in a child process, stores `.qxpkg` |
+| Signer | `pnpm --filter @qchat/server signer` | holds the Ed25519 keys and signs the canonical manifest |
+
+Worker environment:
+
+```
+REDIS_URL=redis://redis:6379
+MINIAPP_BUILD_TIMEOUT_MS=120000          # optional
+MINIAPP_SIGNER_URL=http://signer:4310
+MINIAPP_SIGNER_TOKEN=<shared secret, >=16 chars>
+```
+
+Signer environment:
+
+```
+MINIAPP_SIGNER_TOKEN=<the same shared secret>
+MINIAPP_SIGNER_KEYS_FILE=/var/lib/qchat/signer/keys.json
+MINIAPP_SIGNER_HOST=0.0.0.0               # default 127.0.0.1
+MINIAPP_SIGNER_PORT=4310
+```
+
+Create the key file once with
+`pnpm --filter @qchat/server signer:keygen prod-1`, put the record in
+`{"keys":[...]}` and set its status to `ACTIVE`. The file contains private keys:
+mode 0600, owned by the signer, backed up encrypted and never baked into an
+image. Add a key as `RETIRED`, restart the signer, then activate it with
+`POST /internal/keys/<id>/rotate`; `POST /internal/keys/<id>/revoke` refuses a
+key forever. Both calls need the bearer token. A host trust store must drop a
+revoked key separately; until it does, installed packages signed by it still
+verify.
+
+Artifacts live under `artifacts/<appId>/<buildId>/<sha256>.qxpkg` in the same
+bucket or `MINIAPP_STORAGE_DIR` as the legacy builds, so the existing backup
+steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`; without
+the signer, every build fails with `SIGNING_UNAVAILABLE` or `NO_ACTIVE_KEY`
+instead of shipping unsigned.
+
+No Compose service for the worker or the signer exists yet, and none of this has
+been deployed: that is `BLOCKED` on production access.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.

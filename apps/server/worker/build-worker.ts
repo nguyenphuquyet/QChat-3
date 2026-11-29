@@ -3,8 +3,9 @@
  *
  *   pnpm --filter @qchat/server worker
  *
- * A separate process from the API on purpose: it holds the signing key, reads
- * untrusted archives and runs CPU-heavy compiles. It claims ids from the same
+ * A separate process from the API on purpose: it reads untrusted archives and
+ * runs CPU-heavy compiles, and it talks to the signing service instead of
+ * holding a key (ADR 029). It claims ids from the same
  * Redis list the API enqueues to, compiles one at a time, and writes the result
  * back to the row.
  *
@@ -18,7 +19,7 @@ import Redis from "ioredis";
 import { redisBuildQueue } from "../src/modules/v1/builds/queue";
 import { db } from "../src/services/db";
 import { putArtifact, readSource } from "../src/services/miniapp-storage";
-import { signingKeyFromEnv } from "./compile";
+import { signerFromEnv } from "../src/services/miniapp-signer";
 import { childCompileRunner } from "./compile-runner";
 import { runBuild, type RunBuildDeps } from "./run-build";
 import { prismaWorkerStore } from "./store";
@@ -43,12 +44,12 @@ function envMs(name: string, fallback: number): number {
 
 const timeoutMs = envMs("MINIAPP_BUILD_TIMEOUT_MS", 120_000);
 
-const signing = signingKeyFromEnv();
-if (!signing)
+const signer = signerFromEnv();
+if (!signer)
   console.error(
-    "build worker: MINIAPP_BUILD_KEY_ID and MINIAPP_BUILD_PRIVATE_KEY are not set; every build will fail with SIGNING_KEY_MISSING",
+    "build worker: MINIAPP_SIGNER_URL and MINIAPP_SIGNER_TOKEN are not set; every build will fail with SIGNING_UNAVAILABLE",
   );
-else console.log(`build worker: signing with key ${signing.keyId}`);
+else console.log(`build worker: signing through ${signer.url}`);
 
 const redis = new Redis(
   process.env.REDIS_URL ?? "redis://localhost:6379",
@@ -70,9 +71,7 @@ const deps: RunBuildDeps = {
   compile: childCompileRunner(),
   readSource,
   putArtifact,
-  signing: signing
-    ? { keyId: signing.keyId, privateKeyPem: signing.privateKeyPem }
-    : null,
+  signer,
   timeoutMs,
   cancelPollMs: CANCEL_POLL_MS,
   logLimit: LOG_LIMIT,

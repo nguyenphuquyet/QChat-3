@@ -14,6 +14,7 @@
 import type { BuildAbort } from "./abort";
 import { artifactKey, type CompileOutcome } from "./compile";
 import type { CompileRunner } from "./compile-runner";
+import type { SignerConfig } from "../src/services/miniapp-signer";
 import type { WorkerBuildStore } from "./store";
 
 export type RunBuildDeps = {
@@ -21,9 +22,10 @@ export type RunBuildDeps = {
   compile: CompileRunner;
   readSource(key: string): Promise<Buffer>;
   putArtifact(key: string, bytes: Buffer): Promise<void>;
-  /** `null` when the process was started without a key; every build then fails
-   * with `SIGNING_KEY_MISSING` instead of waiting forever. */
-  signing: { keyId: string; privateKeyPem: string } | null;
+  /** Where the signing service listens; `null` when the process was started
+   * without one, and every build then fails with `SIGNING_UNAVAILABLE` instead
+   * of waiting forever. The worker holds no private key (ADR 029). */
+  signer: SignerConfig | null;
   timeoutMs: number;
   cancelPollMs: number;
   logLimit: number;
@@ -98,10 +100,10 @@ export async function runBuild(
     return failed("APP_REVOKED", "The app is revoked and cannot be built.");
   if (!job.sourceKey)
     return failed("SOURCE_REQUIRED", "The project has no source revision.");
-  if (!deps.signing)
+  if (!deps.signer)
     return failed(
-      "SIGNING_KEY_MISSING",
-      "The build worker has no signing key configured.",
+      "SIGNING_UNAVAILABLE",
+      "The build worker has no signing service configured.",
     );
 
   let source: Buffer;
@@ -155,8 +157,7 @@ export async function runBuild(
         name: job.name,
         version: job.version,
         permissions: job.permissions,
-        keyId: deps.signing.keyId,
-        privateKeyPem: deps.signing.privateKeyPem,
+        signer: deps.signer,
       },
       controller.signal,
     );
@@ -210,7 +211,7 @@ export async function runBuild(
     artifactKey: key,
     sha256: outcome.sha256,
     bytes: outcome.bytes.length,
-    keyId: deps.signing.keyId,
+    keyId: outcome.keyId,
     manifest: outcome.manifest,
     log: log.text(),
     diagnostics: outcome.diagnostics,

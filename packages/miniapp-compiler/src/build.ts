@@ -45,10 +45,12 @@ import type { CompileResult, Diagnostic } from "./diagnostics.js";
 import {
   createPackage,
   isAllowedPackageFile,
+  preparePackage,
   type CreatePackageOptions,
   type CreatedPackage,
   type PackageFileInput,
   type PackageResult,
+  type PreparedPackage,
 } from "./package.js";
 
 export const VIEW_BUNDLE_PATH = "build/view.json";
@@ -112,9 +114,27 @@ export interface AppPackageOptions extends CreatePackageOptions {
   assets?: readonly PackageFileInput[];
 }
 
+/** The same options without signing material, for an external signer. */
+export type AppPackageMetadataOptions = Omit<
+  CreatePackageOptions,
+  "keyId" | "privateKey"
+> & {
+  components?: readonly string[];
+  assets?: readonly PackageFileInput[];
+};
+
 export interface AppPackageResult {
   ok: boolean;
   created?: CreatedPackage;
+  bundle?: ViewBundle;
+  error?: MiniAppError;
+  diagnostics: Diagnostic[];
+}
+
+/** A compiled, unsigned package: sign `prepared.canonical`, then finalize. */
+export interface PreparedAppPackageResult {
+  ok: boolean;
+  prepared?: PreparedPackage;
   bundle?: ViewBundle;
   error?: MiniAppError;
   diagnostics: Diagnostic[];
@@ -472,19 +492,22 @@ function failedBuild(diagnostics: Diagnostic[]): AppPackageResult {
   };
 }
 
-function assemble(
+function collectFiles(
   built: BuiltViewBundle,
-  options: AppPackageOptions,
+  options: { assets?: readonly PackageFileInput[] },
   readBytes: (path: string) => Buffer | null,
-): AppPackageResult {
+): { ok: true; files: PackageFileInput[] } | { ok: false; result: AppPackageResult } {
   const files: PackageFileInput[] = [];
   for (const path of built.sources) {
     const bytes = readBytes(path);
     if (bytes === null) {
       return {
         ok: false,
-        error: miniAppError("COMPILER_DIAGNOSTIC", `A build input disappeared: ${path}.`),
-        diagnostics: [at(path, "The file disappeared during the build.")],
+        result: {
+          ok: false,
+          error: miniAppError("COMPILER_DIAGNOSTIC", `A build input disappeared: ${path}.`),
+          diagnostics: [at(path, "The file disappeared during the build.")],
+        },
       };
     }
     files.push({ path, bytes });
@@ -493,8 +516,18 @@ function assemble(
   for (const asset of options.assets ?? []) {
     files.push({ path: asset.path, bytes: Buffer.from(asset.bytes) });
   }
+  return { ok: true, files };
+}
 
-  const created: PackageResult<CreatedPackage> = createPackage(files, options);
+function assemble(
+  built: BuiltViewBundle,
+  options: AppPackageOptions,
+  readBytes: (path: string) => Buffer | null,
+): AppPackageResult {
+  const collected = collectFiles(built, options, readBytes);
+  if (!collected.ok) return collected.result;
+
+  const created: PackageResult<CreatedPackage> = createPackage(collected.files, options);
   if (!created.ok) return { ok: false, error: created.error, diagnostics: built.diagnostics };
   return {
     ok: true,
@@ -502,6 +535,74 @@ function assemble(
     bundle: built.bundle,
     diagnostics: built.diagnostics,
   };
+}
+
+function prepare(
+  built: BuiltViewBundle,
+  options: AppPackageMetadataOptions,
+  readBytes: (path: string) => Buffer | null,
+): PreparedAppPackageResult {
+  const collected = collectFiles(built, options, readBytes);
+  if (!collected.ok) return collected.result;
+  const prepared = preparePackage(collected.files, options);
+  if (!prepared.ok) return { ok: false, error: prepared.error, diagnostics: built.diagnostics };
+  return {
+    ok: true,
+    prepared: prepared.value,
+    bundle: built.bundle,
+    diagnostics: built.diagnostics,
+  };
+}
+
+/**
+ * Compile a source tree into an unsigned package. The caller signs
+ * `prepared.canonical` and calls `finalizePackage`, which lets the signing key
+ * live in a separate service (ADR 029).
+ */
+export function prepareAppPackage(
+  read: (path: string) => string | null,
+  options: AppPackageMetadataOptions,
+): PreparedAppPackageResult {
+  const built = buildViewBundle(read, {
+    ...(options.components ? { components: options.components } : {}),
+  });
+  if (!built.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", built.diagnostics[0]?.message ?? "The build failed."), diagnostics: built.diagnostics };
+  return prepare(built.value, options, (path) => {
+    const text = read(path);
+    return text === null ? null : Buffer.from(text, "utf8");
+  });
+}
+
+/** `prepareAppPackage` for a directory. */
+export function prepareAppPackageFromDirectory(
+  root: string,
+  options: AppPackageMetadataOptions,
+): PreparedAppPackageResult {
+  const detected = detectSourceTarget(root);
+  if (!detected.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", detected.diagnostics[0]?.message ?? "The build failed."), diagnostics: detected.diagnostics };
+  const sourceRoot = detected.root === "" ? root : join(root, detected.root);
+
+  const input = readDirectory(sourceRoot);
+  const npm = bundleNpmModules(sourceRoot, input, root);
+  if (!npm.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", npm.diagnostics[0]?.message ?? "The build failed."), diagnostics: npm.diagnostics };
+  const files = npm.files;
+
+  const read = (path: string): string | null => files.get(path)?.toString("utf8") ?? null;
+  const built = buildViewBundle(read, {
+    ...(options.components ? { components: options.components } : {}),
+  });
+  if (!built.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", built.diagnostics[0]?.message ?? "The build failed."), diagnostics: built.diagnostics };
+
+  const sources = new Set(built.value.sources);
+  const assets: PackageFileInput[] = [];
+  for (const [path, bytes] of files) {
+    if (sources.has(path) || path === VIEW_BUNDLE_PATH) continue;
+    assets.push({ path, bytes });
+  }
+  return prepare(built.value, { ...options, assets: [...(options.assets ?? []), ...assets] }, (path) => {
+    const bytes = files.get(path);
+    return bytes ?? null;
+  });
 }
 
 /** Directories that are never part of a Mini App package. */

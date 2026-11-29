@@ -101,7 +101,8 @@ export interface PackageFileInput {
   bytes: Uint8Array;
 }
 
-export interface CreatePackageOptions {
+/** What the manifest says about the app; signing is not part of it. */
+export interface PackageMetadata {
   appId: string;
   version: string;
   name: string;
@@ -112,14 +113,31 @@ export interface CreatePackageOptions {
   entry?: string;
   permissions?: readonly Permission[];
   meta?: MiniAppManifest["meta"];
+  limits?: Partial<PackageLimits>;
+}
+
+export interface CreatePackageOptions extends PackageMetadata {
   keyId: string;
   privateKey: KeyObject | string;
-  limits?: Partial<PackageLimits>;
 }
 
 export interface CreatedPackage {
   bytes: Buffer;
   manifest: MiniAppManifest;
+}
+
+/**
+ * Everything that is ready to be signed: the manifest without its
+ * `signature`, the exact canonical bytes a signer must sign, the sorted file
+ * list and the limits. Producing this does no cryptography, so a separate
+ * signing service can hold the key (ADR 029).
+ */
+export interface PreparedPackage {
+  signable: Omit<MiniAppManifest, "signature">;
+  /** `canonicalJson(signable)`; the bytes the Ed25519 signature covers. */
+  canonical: Buffer;
+  files: { path: string; bytes: Buffer }[];
+  limits: PackageLimits;
 }
 
 export interface VerifiedPackage {
@@ -388,14 +406,14 @@ function parseAppJson(files: readonly PackageFileInput[]): {
 }
 
 /**
- * Build a signed `.qxpkg`. The manifest is derived from `app.json` and the
- * supplied metadata; every file is hashed before the manifest is signed, so a
- * caller cannot sign a package that does not match its manifest.
+ * Validate and sort the package inputs and build the unsigned manifest. This
+ * is the half of `createPackage` that does not need a key, so a caller can
+ * send `canonical` to a signing service and finish with `finalizePackage`.
  */
-export function createPackage(
+export function preparePackage(
   files: readonly PackageFileInput[],
-  options: CreatePackageOptions,
-): PackageResult<CreatedPackage> {
+  options: PackageMetadata,
+): PackageResult<PreparedPackage> {
   try {
     const limits = limitsOf(options.limits);
     const seen = new Set<string>();
@@ -419,7 +437,7 @@ export function createPackage(
       bytes: file.bytes.length,
     }));
 
-    const signable = {
+    const signable: Omit<MiniAppManifest, "signature"> = {
       format: PACKAGE_FORMAT,
       formatVersion: PACKAGE_FORMAT_VERSION,
       appId: options.appId,
@@ -434,17 +452,42 @@ export function createPackage(
       files: manifestFiles,
       ...(options.meta ? { meta: options.meta } : {}),
     };
-    const signature = cryptoSign(
-      null,
-      Buffer.from(canonicalJson(signable), "utf8"),
-      options.privateKey,
-    );
+
+    return {
+      ok: true,
+      value: {
+        signable,
+        canonical: Buffer.from(canonicalJson(signable), "utf8"),
+        files: inputs.map((file) => ({ path: file.path, bytes: Buffer.from(file.bytes) })),
+        limits,
+      },
+    };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof PackageError ? cause.error : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)) };
+  }
+}
+
+/**
+ * Attach an Ed25519 signature and write the ZIP. The signature is checked for
+ * the format's fixed 64-byte length before it is used, and the finished
+ * manifest is re-validated, so a signer that returns the wrong bytes cannot
+ * produce a package the runtime would refuse.
+ */
+export function finalizePackage(
+  prepared: PreparedPackage,
+  signature: Uint8Array,
+  keyId: string,
+): PackageResult<CreatedPackage> {
+  try {
+    if (signature.length !== 64) {
+      throw fail("PACKAGE_SIGNATURE_INVALID", "An Ed25519 signature must be 64 bytes.");
+    }
     const manifest: MiniAppManifest = {
-      ...signable,
+      ...prepared.signable,
       signature: {
         algorithm: "Ed25519",
-        value: signature.toString("base64"),
-        keyId: options.keyId,
+        value: Buffer.from(signature).toString("base64"),
+        keyId,
       },
     };
 
@@ -458,12 +501,37 @@ export function createPackage(
       entries.push({ name, bytes, method, crc: crc32(bytes) });
     };
     push(MANIFEST_FILE, Buffer.from(JSON.stringify(parsed.manifest), "utf8"));
-    push(SIGNATURE_FILE, signature);
-    for (const file of inputs) push(file.path, Buffer.from(file.bytes));
+    push(SIGNATURE_FILE, Buffer.from(signature));
+    for (const file of prepared.files) push(file.path, file.bytes);
 
     const archive = makeZip(entries);
-    if (archive.length > limits.maxArchiveBytes) throw fail("PACKAGE_TOO_LARGE");
+    if (archive.length > prepared.limits.maxArchiveBytes) throw fail("PACKAGE_TOO_LARGE");
     return { ok: true, value: { bytes: archive, manifest: parsed.manifest } };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof PackageError ? cause.error : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)) };
+  }
+}
+
+/**
+ * Build a signed `.qxpkg` with a key in this process. The manifest is derived
+ * from `app.json` and the supplied metadata; every file is hashed before the
+ * manifest is signed, so a caller cannot sign a package that does not match its
+ * manifest. A deployment that keeps the key elsewhere uses `preparePackage` and
+ * `finalizePackage` instead.
+ */
+export function createPackage(
+  files: readonly PackageFileInput[],
+  options: CreatePackageOptions,
+): PackageResult<CreatedPackage> {
+  const prepared = preparePackage(files, options);
+  if (!prepared.ok) return prepared;
+  try {
+    const signature = cryptoSign(
+      null,
+      prepared.value.canonical,
+      options.privateKey,
+    );
+    return finalizePackage(prepared.value, signature, options.keyId);
   } catch (cause) {
     return { ok: false, error: cause instanceof PackageError ? cause.error : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)) };
   }
