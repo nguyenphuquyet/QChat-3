@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 1 done (ADR 037,
-  plan and project scaffold); task 2 (workspace and project model) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 2 done (workspace
+  and project model); task 3 (language services) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (task 1 done; plan §21; task 2 workspace model next)
+- **M10:** `IN PROGRESS` (tasks 1–2 done; plan §21; task 3 language services next)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -3028,7 +3028,7 @@ silently marked `PASS`.
 | # | Task | Done when | State |
 |---|---|---|---|
 | 1 | Technology ADR, task plan and project scaffold | ADR 037 accepted; this section; `project.ts` with the layout, new-project files, new-page patch and tests that compile the scaffold | Done: ADR 037; §21; `packages/miniapp-compiler/src/project.ts` + `test/project.test.ts` (8 tests, compiler 136/136); IDE unchanged |
-| 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Pending |
+| 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Done: `miniapp-project.ts` + `workspace.ts`; open/create/page/settings wired; `templates.ts` deleted; WXML build/test/dev refuse until tasks 4–5 |
 | 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Pending |
 | 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Pending |
 | 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Pending |
@@ -3067,6 +3067,52 @@ check is idempotent. That is a consistency fix, not an M10 feature.
 The IDE typecheck and web build are unchanged and stay green in CI. Labels:
 scaffold code and tests `VERIFIED` when CI is green; the IDE workflow itself is
 `UNVERIFIED` until task 4 rewrites it; every device item `BLOCKED`.
+
+### 21.4 Task 2 report — workspace and project model
+
+Written 2026-11-29:
+
+- `apps/miniapp-ide/src/lib/miniapp-project.ts` is the pure project model. It
+  reads `app.json` (`readProjectMeta`), patches only the fields the IDE owns
+  (`applyProjectSettings`: title and `qxColorScheme`), builds a new page's four
+  files plus the `app.json` route patch through the compiler
+  (`newPage` → `pageScaffold` + `declareRoute`), and reads/writes the IDE-only
+  `.qchat/project.json` binding. It never re-implements the compiler.
+- `apps/miniapp-ide/src/lib/workspace.ts` is the Tauri I/O layer:
+  `openWorkspace` refuses a folder without `app.json`, `createWorkspace` writes
+  the compiler scaffold, `createPage` writes page files first and `app.json`
+  last, `saveProjectSettings` rewrites `app.json`, and `saveBinding` persists
+  the app/project link.
+- `store.ts` now opens a folder through `openWorkspace`, keeps `project.mini`
+  in sync with `app.json` on open, refresh, disk poll, reload and save, creates
+  a project without the qapp CLI, adds `createPage`, and replaces
+  `saveManifest` with `saveProjectSettings`. `buildProject`, `runTests` and
+  `startDev` refuse a WXML project with an explicit message instead of running
+  the retired qapp CLI; the sidecar and simulator are tasks 4 and 5.
+- The UI follows the WXML model: `NewProjectDialog` takes name, app id, colour
+  scheme and location; `ProjectSettingsDialog` edits `app.json` title/scheme
+  and lists routes; `ProjectTree` uses WXML/WXSS/WXS/JS icons, expands `pages`
+  and adds a **New page** action; `TitleBar` shows the route count;
+  `EditorArea` opens `app.json`/the entry page.
+- Removed `src/lib/templates.ts` (the TSX starter templates). Added
+  `@qchat/miniapp-compiler` and `@qchat/miniapp-contracts` as explicit
+  workspace dependencies, and added `.qchat` to the Rust tree's ignored
+  directories so the IDE binding never appears in the explorer.
+- `tests/miniapp-ide-project.test.ts` adds 7 tests for the pure model:
+  metadata/routes, rejection of a page-less `app.json`, title/scheme patching
+  that preserves `tabBar`, the four-file new-page patch, refusal to overwrite an
+  existing route, unsafe-route rejection and the `.qchat/project.json`
+  round-trip.
+
+Evidence: IDE `typecheck` clean; `build:web` green (44.46 s, Monaco chunk
+warnings only); root `pnpm typecheck` clean; the new model tests 7/7; compiler
+`typecheck` clean and `test` 136/136; `pnpm test:miniapp` 22/22;
+`pnpm check:miniapp` passed (11 isolation roots, 2 WebView assets). Labels:
+workspace/model code and builds are `VERIFIED` for "builds" when CI is green;
+opening/creating a real folder in the Tauri shell is `UNVERIFIED` until a
+desktop run; WXML build/simulator and every device item stay
+`BLOCKED`/`UNVERIFIED`. No iOS file changed, so this task adds no macOS CI
+minutes.
 
 
 
