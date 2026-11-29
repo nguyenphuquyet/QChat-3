@@ -44,6 +44,8 @@ model User {
   redPacketCovers UserRedPacketCover[]
   miniApps MiniApp[] @relation("miniAppOwner")
   miniAppMemberships MiniAppMember[]
+  developer Developer?
+  developerMemberships DeveloperMember[]
   miniAppRecents UserRecentMiniApp[]
   miniAppFavorites UserFavoriteMiniApp[]
   stickerPacks StickerPack[] @relation("StickerPackOwner")
@@ -595,4 +597,72 @@ model MiniAppAnalyticsEvent {
   createdAt DateTime @default(now())
   @@index([miniAppId,createdAt])
   @@index([event,createdAt])
+}
+
+/// A developer account. Every QChat user can own one; it is created on first
+/// access to `/api/v1/developers/me` and never shared between users.
+model Developer {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @db.Uuid
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  displayName String @default("")
+  contactEmail String @default("")
+  website String @default("")
+  country String @default("")
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  members DeveloperMember[]
+  invitations DeveloperInvitation[]
+  apiKeys DeveloperApiKey[]
+  @@index([status])
+}
+
+/// A role inside one developer account: OWNER, ADMIN, DEVELOPER or VIEWER.
+model DeveloperMember {
+  id String @id @default(uuid()) @db.Uuid
+  developerId String @db.Uuid
+  developer Developer @relation(fields:[developerId],references:[id],onDelete:Cascade)
+  userId String @db.Uuid
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  role String @default("DEVELOPER")
+  createdAt DateTime @default(now())
+  @@unique([developerId,userId])
+  @@index([userId])
+}
+
+/// A pending team invitation. Only the hash of the token is stored; the token
+/// is returned once to the caller and never again.
+model DeveloperInvitation {
+  id String @id @default(uuid()) @db.Uuid
+  developerId String @db.Uuid
+  developer Developer @relation(fields:[developerId],references:[id],onDelete:Cascade)
+  email String
+  role String
+  tokenHash String @unique
+  createdBy String @db.Uuid
+  expiresAt DateTime
+  acceptedAt DateTime?
+  acceptedBy String? @db.Uuid
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([developerId,email])
+}
+
+/// A scoped API key for CI and the IDE. The secret is returned once; only its
+/// hash is stored, and rotation revokes the old row.
+model DeveloperApiKey {
+  id String @id @default(uuid()) @db.Uuid
+  developerId String @db.Uuid
+  developer Developer @relation(fields:[developerId],references:[id],onDelete:Cascade)
+  name String
+  prefix String @unique
+  secretHash String
+  scopes String[] @default([])
+  createdBy String @db.Uuid
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  rotatedAt DateTime?
+  revokedAt DateTime?
+  @@index([developerId])
 }

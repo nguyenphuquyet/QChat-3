@@ -8,6 +8,10 @@
 
 import { redis } from "../../security/rate-limit";
 import { db } from "../../services/db";
+import { developerAuthRoutes } from "./auth";
+import { prismaDeveloperAuth } from "./auth-store";
+import { developerProfileRoutes } from "./developers/profile";
+import { prismaDeveloperStore } from "./developers/prisma-store";
 import type { V1Route } from "./shared/types";
 
 export const v1Routes: readonly V1Route[] = [
@@ -33,4 +37,6 @@ export const v1Routes: readonly V1Route[] = [
       return { ok: true };
     },
   },
+  ...developerAuthRoutes(prismaDeveloperAuth, prismaDeveloperStore),
+  ...developerProfileRoutes(prismaDeveloperStore),
 ];
