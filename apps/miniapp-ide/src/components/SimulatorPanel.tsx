@@ -7,6 +7,7 @@ import {
   Moon,
   Play,
   RefreshCw,
+  ScanEye,
   ShieldCheck,
   Signal,
   Smartphone,
@@ -14,6 +15,7 @@ import {
   Sun,
   Terminal,
   TriangleAlert,
+  Waypoints,
   Wifi,
   X,
 } from "lucide-react";
@@ -77,6 +79,55 @@ interface SheetState {
   alertText: string;
 }
 
+interface ApiCallView {
+  id: string;
+  method: string;
+  params: Record<string, unknown>;
+  durationMs: number;
+  ok: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+  permission?: string;
+  at: number;
+}
+
+interface RenderView {
+  pageId: string;
+  route: string;
+  kind: "render" | "patch";
+  durationMs: number;
+  nodes: number;
+  ops: number;
+  at: number;
+}
+
+interface RenderStatsView {
+  renders: number;
+  patches: number;
+  lastRenderMs: number;
+  totalRenderMs: number;
+  lastPatchMs: number;
+  totalPatchMs: number;
+  lastNodes: number;
+  lastOps: number;
+}
+
+interface InspectView {
+  route: string | null;
+  pageStack: string[];
+  tree: unknown;
+  data: Record<string, unknown>;
+  stats: RenderStatsView;
+  storage: Array<{ key: string; value: string }>;
+  theme: ResolvedTheme;
+}
+
+type InspectTab = "tree" | "data" | "storage" | "api" | "render";
+
+const MAX_API_LOG = 100;
+const MAX_RENDER_LOG = 100;
+const MAX_EVENT_LOG = 60;
+
 const PERMISSION_STATES: readonly PermissionState[] = ["granted", "denied", "prompt", "revoked"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,6 +136,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function textOf(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function numberField(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 function themeOf(value: unknown): ResolvedTheme {
@@ -192,6 +247,11 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
   const [loading, setLoading] = useState<LoadingState | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [inspect, setInspect] = useState<InspectView | null>(null);
+  const [inspectTab, setInspectTab] = useState<InspectTab>("tree");
+  const [apiLog, setApiLog] = useState<ApiCallView[]>([]);
+  const [renderLog, setRenderLog] = useState<RenderView[]>([]);
+  const [eventLog, setEventLog] = useState<Array<{ id: number; type: string; handler: string; at: number }>>([]);
 
   const shellRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -202,6 +262,8 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
   const pendingRef = useRef<string[]>([]);
   const logSeqRef = useRef(0);
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const inspectTimerRef = useRef<number | undefined>(undefined);
+  const eventSeqRef = useRef(0);
   const themeRef = useRef<ResolvedTheme>("light");
   const handleLineRef = useRef<(line: string) => void>(() => {});
   const onFrameReadyRef = useRef<() => void>(() => {});
@@ -229,6 +291,15 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
     });
   }, [appendLog]);
 
+  /** Ask the sidecar for a snapshot, coalescing the bursts a tap produces. */
+  const requestInspect = useCallback(() => {
+    if (inspectTimerRef.current) window.clearTimeout(inspectTimerRef.current);
+    inspectTimerRef.current = window.setTimeout(() => {
+      inspectTimerRef.current = undefined;
+      send({ kind: "inspect" });
+    }, 120);
+  }, [send]);
+
   const showToast = useCallback((next: ToastState, durationMs = DEFAULT_TOAST_MS) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast(next);
@@ -249,6 +320,10 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
     setPhase("starting");
     setErrorText("");
     setLogs([]);
+    setInspect(null);
+    setApiLog([]);
+    setRenderLog([]);
+    setEventLog([]);
     resetHostSurfaces();
     setPage(null);
     pageRef.current = null;
@@ -383,6 +458,80 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
           const nextRoute = textOf(parsed.route);
           if (nextRoute) setRoute(nextRoute);
           setTheme(themeOf(parsed.theme));
+          requestInspect();
+          return;
+        }
+        case "event": {
+          const event = isRecord(parsed.event) ? parsed.event : {};
+          eventSeqRef.current += 1;
+          const entry = {
+            id: eventSeqRef.current,
+            type: textOf(event.type) || "event",
+            handler: textOf(event.handler),
+            at: Date.now(),
+          };
+          setEventLog((previous) => [...previous.slice(-(MAX_EVENT_LOG - 1)), entry]);
+          requestInspect();
+          return;
+        }
+        case "api": {
+          if (!isRecord(parsed.sample)) return;
+          const sample = parsed.sample;
+          const entry: ApiCallView = {
+            id: textOf(sample.id),
+            method: textOf(sample.method),
+            params: isRecord(sample.params) ? sample.params : {},
+            durationMs: typeof sample.durationMs === "number" ? sample.durationMs : 0,
+            ok: sample.ok === true,
+            at: typeof sample.at === "number" ? sample.at : Date.now(),
+          };
+          if (typeof sample.errorCode === "string") entry.errorCode = sample.errorCode;
+          if (typeof sample.errorMessage === "string") entry.errorMessage = sample.errorMessage;
+          if (typeof sample.permission === "string") entry.permission = sample.permission;
+          setApiLog((previous) => [...previous.slice(-(MAX_API_LOG - 1)), entry]);
+          requestInspect();
+          return;
+        }
+        case "render": {
+          if (!isRecord(parsed.sample)) return;
+          const sample = parsed.sample;
+          const entry: RenderView = {
+            pageId: textOf(sample.pageId),
+            route: textOf(sample.route),
+            kind: sample.kind === "patch" ? "patch" : "render",
+            durationMs: typeof sample.durationMs === "number" ? sample.durationMs : 0,
+            nodes: typeof sample.nodes === "number" ? sample.nodes : 0,
+            ops: typeof sample.ops === "number" ? sample.ops : 0,
+            at: typeof sample.at === "number" ? sample.at : Date.now(),
+          };
+          setRenderLog((previous) => [...previous.slice(-(MAX_RENDER_LOG - 1)), entry]);
+          return;
+        }
+        case "inspect": {
+          const stats = isRecord(parsed.stats) ? parsed.stats : {};
+          const storage = Array.isArray(parsed.storage)
+            ? parsed.storage
+                .filter(isRecord)
+                .map((entry) => ({ key: textOf(entry.key), value: textOf(entry.value) }))
+            : [];
+          setInspect({
+            route: typeof parsed.route === "string" ? parsed.route : null,
+            pageStack: stringList(parsed.pageStack),
+            tree: parsed.tree ?? null,
+            data: isRecord(parsed.data) ? parsed.data : {},
+            stats: {
+              renders: numberField(stats.renders),
+              patches: numberField(stats.patches),
+              lastRenderMs: numberField(stats.lastRenderMs),
+              totalRenderMs: numberField(stats.totalRenderMs),
+              lastPatchMs: numberField(stats.lastPatchMs),
+              totalPatchMs: numberField(stats.totalPatchMs),
+              lastNodes: numberField(stats.lastNodes),
+              lastOps: numberField(stats.lastOps),
+            },
+            storage,
+            theme: themeOf(parsed.theme),
+          });
           return;
         }
         case "error": {
@@ -401,7 +550,7 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
           return;
       }
     },
-    [appendLog, postToFrame, showToast],
+    [appendLog, postToFrame, requestInspect, showToast],
   );
 
   handleLineRef.current = handleLine;
@@ -513,6 +662,7 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
     return () => {
       if (api.isDesktop()) void api.stopSimulator();
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (inspectTimerRef.current) window.clearTimeout(inspectTimerRef.current);
     };
   }, []);
 
@@ -951,6 +1101,17 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
+        <Inspector
+          inspect={inspect}
+          tab={inspectTab}
+          onTab={setInspectTab}
+          apiLog={apiLog}
+          renderLog={renderLog}
+          eventLog={eventLog}
+          onRefresh={() => send({ kind: "inspect" })}
+          onGrant={(permission) => changePermission(permission as Permission, "granted")}
+        />
+
         <div className="mt-3 flex items-start gap-2 rounded border border-white/[0.06] bg-white/[0.02] p-2.5 text-[9px] leading-4 text-studio-500">
           <Info size={11} className="mt-0.5 shrink-0" />
           {t("sim.simulatorOnly")}
@@ -970,8 +1131,212 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
+function Inspector({
+  inspect,
+  tab,
+  onTab,
+  apiLog,
+  renderLog,
+  eventLog,
+  onRefresh,
+  onGrant,
+}: {
+  inspect: InspectView | null;
+  tab: InspectTab;
+  onTab: (tab: InspectTab) => void;
+  apiLog: ApiCallView[];
+  renderLog: RenderView[];
+  eventLog: Array<{ id: number; type: string; handler: string; at: number }>;
+  onRefresh: () => void;
+  onGrant: (permission: string) => void;
+}) {
   const { t } = useI18n();
+  const tabs: InspectTab[] = ["tree", "data", "storage", "api", "render"];
+  const treeJson = inspect ? JSON.stringify(inspect.tree, null, 2) : "";
+  const dataJson = inspect ? JSON.stringify(inspect.data, null, 2) : "";
+
+  return (
+    <div className="mt-3 rounded border border-white/[0.07] bg-white/[0.02]">
+      <div className="flex items-center justify-between border-b border-white/[0.05] px-2 py-1.5">
+        <span className="flex items-center gap-1.5 text-[9px] font-semibold tracking-[0.14em] text-studio-500">
+          <ScanEye size={11} /> {t("sim.inspector")}
+        </span>
+        <div className="flex items-center gap-1">
+          {inspect?.route ? (
+            <span className="max-w-[130px] truncate font-mono text-[8px] text-studio-600">{inspect.route}</span>
+          ) : null}
+          <button className="icon-btn h-5 w-5" title={t("sim.inspect.refresh")} onClick={onRefresh}>
+            <RefreshCw size={10} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-0.5 px-1.5 pt-1.5">
+        {tabs.map((entry) => (
+          <button
+            key={entry}
+            className={cn(
+              "flex items-center gap-1 rounded px-1.5 py-1 text-[8px] font-medium transition",
+              tab === entry
+                ? "bg-accent-500/15 text-accent-200"
+                : "text-studio-600 hover:text-studio-300",
+            )}
+            onClick={() => onTab(entry)}
+          >
+            {t(`sim.inspect.${entry}`)}
+            {entry === "api" && apiLog.length > 0 ? (
+              <span className="font-mono text-[7px] text-studio-500">{apiLog.length}</span>
+            ) : null}
+            {entry === "render" && renderLog.length > 0 ? (
+              <span className="font-mono text-[7px] text-studio-500">{renderLog.length}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-2">
+        {tab === "tree" ? (
+          treeJson ? (
+            <pre className="max-h-[220px] overflow-auto rounded bg-black/30 p-2 font-mono text-[8px] leading-3.5 text-studio-300">
+              {treeJson}
+            </pre>
+          ) : (
+            <Empty text={t("sim.inspect.empty")} />
+          )
+        ) : null}
+
+        {tab === "data" ? (
+          dataJson && dataJson !== "{}" ? (
+            <pre className="max-h-[220px] overflow-auto rounded bg-black/30 p-2 font-mono text-[8px] leading-3.5 text-studio-300">
+              {dataJson}
+            </pre>
+          ) : (
+            <Empty text={t("sim.inspect.empty")} />
+          )
+        ) : null}
+
+        {tab === "storage" ? (
+          inspect && inspect.storage.length > 0 ? (
+            <div className="max-h-[220px] space-y-1 overflow-auto">
+              {inspect.storage.map((entry) => (
+                <div key={entry.key} className="rounded bg-black/25 px-2 py-1">
+                  <div className="truncate font-mono text-[8px] text-accent-200/80">{entry.key}</div>
+                  <pre className="mt-0.5 max-h-[70px] overflow-auto whitespace-pre-wrap break-words font-mono text-[8px] leading-3.5 text-studio-400">
+                    {prettyValue(entry.value)}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty text={t("sim.inspect.empty")} />
+          )
+        ) : null}
+
+        {tab === "api" ? (
+          apiLog.length > 0 ? (
+            <div className="max-h-[220px] space-y-0.5 overflow-auto font-mono text-[8px] leading-3.5">
+              {[...apiLog].reverse().map((entry) => (
+                <div key={`${entry.id}-${entry.at}`} className="rounded px-1.5 py-0.5 hover:bg-white/[0.03]">
+                  <div className="flex items-center gap-1.5">
+                    <span className={entry.ok ? "text-mint-300" : "text-rose-300"}>{entry.ok ? "ok" : "err"}</span>
+                    <span className="min-w-0 flex-1 truncate text-studio-300">{entry.method}</span>
+                    <span className="shrink-0 text-studio-600">{entry.durationMs.toFixed(1)}ms</span>
+                  </div>
+                  {entry.errorMessage ? (
+                    <div className="break-words pl-4 text-rose-300/70">
+                      {entry.errorCode} {entry.errorMessage}
+                    </div>
+                  ) : null}
+                  {entry.permission ? (
+                    <div className="mt-0.5 flex items-center gap-1 pl-4">
+                      <span className="text-amber-200/80">
+                        {t("sim.inspect.permissionDenied", { permission: entry.permission })}
+                      </span>
+                      <button
+                        className="rounded border border-mint-400/40 px-1 py-0.5 text-[7px] text-mint-300 hover:bg-mint-400/10"
+                        onClick={() => onGrant(entry.permission!)}
+                      >
+                        {t("sim.inspect.grant")}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty text={t("sim.inspect.empty")} />
+          )
+        ) : null}
+
+        {tab === "render" ? (
+          <div>
+            <div className="grid grid-cols-3 gap-1">
+              <Stat label={t("sim.inspect.renders")} value={inspect ? String(inspect.stats.renders) : "—"} />
+              <Stat label={t("sim.inspect.patches")} value={inspect ? String(inspect.stats.patches) : "—"} />
+              <Stat label={t("sim.inspect.nodes")} value={inspect ? String(inspect.stats.lastNodes) : "—"} />
+              <Stat
+                label={t("sim.inspect.lastRender")}
+                value={inspect ? `${inspect.stats.lastRenderMs.toFixed(1)}ms` : "—"}
+              />
+              <Stat
+                label={t("sim.inspect.lastPatch")}
+                value={inspect ? `${inspect.stats.lastPatchMs.toFixed(1)}ms` : "—"}
+              />
+              <Stat label={t("sim.inspect.ops")} value={inspect ? String(inspect.stats.lastOps) : "—"} />
+            </div>
+            {renderLog.length > 0 ? (
+              <div className="mt-1.5 max-h-[120px] space-y-0.5 overflow-auto font-mono text-[8px] leading-3.5">
+                {[...renderLog].reverse().map((entry) => (
+                  <div key={`${entry.at}-${entry.kind}`} className="flex items-center gap-1.5 px-1">
+                    <span className={entry.kind === "render" ? "text-sky-300" : "text-studio-500"}>
+                      {entry.kind}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-studio-400">{entry.route}</span>
+                    <span className="text-studio-600">{entry.durationMs.toFixed(1)}ms</span>
+                    <span className="text-studio-600">
+                      {entry.kind === "patch" ? `${entry.ops} ops` : `${entry.nodes} nodes`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <div className="mt-1.5 flex items-center gap-1 text-[8px] text-studio-600">
+              <Waypoints size={9} /> {t("sim.inspect.events", { count: eventLog.length })}
+              {eventLog.length > 0 ? (
+                <span className="truncate font-mono">
+                  {eventLog.slice(-3).map((entry) => entry.type).join(" · ")}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded bg-black/25 px-1.5 py-1">
+      <div className="truncate text-[7px] uppercase tracking-[0.08em] text-studio-600">{label}</div>
+      <div className="font-mono text-[9px] text-studio-300">{value}</div>
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <div className="py-2 text-center text-[8.5px] text-studio-600">{text}</div>;
+}
+
+function prettyValue(value: string): string {
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
+}
+
+function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {  const { t } = useI18n();
   return (
     <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.05] px-3">
       <div className="flex items-center gap-2">

@@ -170,6 +170,22 @@ Studio (React) ──invoke──▶ Rust start_simulator
 
 Console hiển thị \`console.*\` của gói, lỗi runtime và stderr của sidecar. Toast, loading, modal và action sheet do API host phát ra được vẽ ngay trong khung điện thoại, nên \`wx.showModal\`/\`wx.showActionSheet\` trả kết quả thật thay vì treo.
 
+## Inspector — cùng một runtime, không chạy lại
+
+Khối **Inspector** đọc thẳng \`SampleHost\` đang vẽ màn hình: không có runtime thứ hai, không render lại để “chụp” cây. Nó có năm tab:
+
+| Tab | Dữ liệu | Nguồn |
+| --- | --- | --- |
+| WXML | Cây render hiện tại (JSON) | \`host.tree()\`, đúng cây View Runtime nhận |
+| Dữ liệu | \`data\` của trang đang mở | \`host.data()\` |
+| Lưu trữ | Từng khoá và JSON thô | adapter \`.qchat/simulator/storage.json\` |
+| API | Mọi lời gọi \`wx.*\` và \`host.*\`, thời lượng, lỗi | hook \`onApi\` của harness |
+| Render | Số lần render/patch, node, ops, thời lượng | hook \`onRender\` + \`renderStats()\` |
+
+Lời gọi bị từ chối vì quyền hiện kèm nút **Cấp** ngay trong log API: bấm là đổi trạng thái quyền và gọi lại được. Log bridge (sự kiện chạm) nằm dưới tab Render. Bảng điều khiển giữ 100 lời gọi API, 100 lần render và 60 sự kiện gần nhất.
+
+Sidecar in thêm các dòng \`event\`, \`api\`, \`render\` và \`inspect\`; panel xin ảnh chụp bằng \`{ kind: "inspect" }\` và gộp các yêu cầu trong 120 ms để một cú chạm không tạo ra hàng loạt ảnh chụp.
+
 ## Quyền
 
 Quyền của Simulator là quyền trong manifest của **gói đã build**, không phải danh sách nháp trong hộp thoại. \`network\` và \`storage\` là quyền ngầm định nên bắt đầu ở \`granted\`; các quyền còn lại bắt đầu ở \`prompt\` và API tương ứng bị từ chối cho đến khi bạn bấm **Đã cấp**. Đổi quyền trong **Cài đặt dự án** chỉ có hiệu lực sau lần build kế tiếp.
@@ -354,7 +370,7 @@ export const DOC_GROUPS: DocGroup[] = [
         id: "studio-simulator",
         title: "Simulator (WXML)",
         summary:
-          "Service Runtime trong Node, View Runtime trong iframe, giao thức JSON line, quyền, điều khiển và ranh giới với bằng chứng thiết bị.",
+          "Service Runtime trong Node, View Runtime trong iframe, giao thức JSON line, quyền, inspector (cây WXML, dữ liệu, lưu trữ, API, render) và ranh giới với bằng chứng thiết bị.",
         content: STUDIO_SIMULATOR,
       },
       {

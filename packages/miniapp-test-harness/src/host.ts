@@ -11,6 +11,7 @@
  */
 
 import {
+  PERMISSIONS,
   bridgeMethodAllowlist,
   diffRenderTree,
   type DomAdapter,
@@ -57,6 +58,47 @@ import {
 } from "@qchat/miniapp-view-runtime";
 import { SampleError, type CompiledPage, type SamplePackage } from "./sample.js";
 
+/** One API call as the inspector sees it: method, arguments, result, timing. */
+export interface ApiCallSample {
+  id: string;
+  /** `wx.*` method, or `host.<event>` for a host event result. */
+  method: string;
+  params: Record<string, unknown>;
+  /** Milliseconds between the request and its response (sync calls are ~0). */
+  durationMs: number;
+  ok: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+  /** The permission that refused the call, when the failure was a permission. */
+  permission?: Permission;
+  at: number;
+}
+
+/** One render or patch, with its cost and size. */
+export interface RenderSample {
+  pageId: string;
+  route: string;
+  kind: "render" | "patch";
+  durationMs: number;
+  /** Nodes in the produced tree. */
+  nodes: number;
+  /** Patch operations (0 for a full render). */
+  ops: number;
+  at: number;
+}
+
+/** Running totals the inspector shows above the render log. */
+export interface RenderStats {
+  renders: number;
+  patches: number;
+  lastRenderMs: number;
+  totalRenderMs: number;
+  lastPatchMs: number;
+  totalPatchMs: number;
+  lastNodes: number;
+  lastOps: number;
+}
+
 export interface SampleHostOptions {
   /** Defaults to an in-memory adapter; a device supplies the WebView adapter. */
   dom?: DomAdapter;
@@ -94,6 +136,10 @@ export interface SampleHostOptions {
   onEvent?: (event: ViewEvent) => void;
   /** Observation hook: the API host emitted a typed UI event (toast, modal). */
   onHostEvent?: (event: HostEvent) => void;
+  /** Observation hook: one API call finished (inspector log). */
+  onApi?: (sample: ApiCallSample) => void;
+  /** Observation hook: one full render or one patch finished (inspector log). */
+  onRender?: (sample: RenderSample) => void;
 }
 
 /**
@@ -129,7 +175,13 @@ export interface SampleHost {
   navigate(route: string, query?: Record<string, string>): void;
   /** Deliver one view event to the page handler in the engine. */
   dispatch(event: ViewEvent): void;
+  /** Resolve a modal/action-sheet result through the same API host as the device. */
+  hostEvent(value: unknown): { ok: boolean; message?: string };
   data(): Record<string, unknown>;
+  /** The current render tree, exactly as the view received it. */
+  tree(): RenderNode | null;
+  /** Render and patch counts and timings since launch. */
+  renderStats(): RenderStats;
   route(): string | null;
   /** Routes in the engine stack, bottom first. */
   pageStack(): string[];
@@ -180,6 +232,27 @@ function resolveTheme(declared: unknown, host: ResolvedTheme): ResolvedTheme {
   return "light";
 }
 
+function now(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+function countNodes(tree: RenderNode | null): number {
+  if (tree === null) return 0;
+  if (tree.type === "text") return 1;
+  let total = 1;
+  for (const child of tree.children) total += countNodes(child);
+  return total;
+}
+
+/** The permission named by an `API_PERMISSION_DENIED` message, if any. */
+function permissionFromError(error: { code: string; message: string }): Permission | undefined {
+  if (error.code !== "API_PERMISSION_DENIED") return undefined;
+  const match = /"([a-zA-Z]+)"/.exec(error.message);
+  if (!match) return undefined;
+  const name = match[1];
+  return (PERMISSIONS as readonly string[]).includes(name) ? (name as Permission) : undefined;
+}
+
 /** The default view: draw through the supplied DOM adapter, as the device does. */
 function createLocalView(dom: DomAdapter, onEvent: (event: ViewEvent) => void): HostView {
   const renderer = createViewRenderer(dom, { onEvent });
@@ -226,6 +299,17 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
   let started = false;
   let closed = false;
   let apiHost: ApiHost | null = null;
+  const pendingCalls = new Map<string, { method: string; params: Record<string, unknown>; startedAt: number }>();
+  const renderStats: RenderStats = {
+    renders: 0,
+    patches: 0,
+    lastRenderMs: 0,
+    totalRenderMs: 0,
+    lastPatchMs: 0,
+    totalPatchMs: 0,
+    lastNodes: 0,
+    lastOps: 0,
+  };
   const componentInstances = new Map<string, ComponentInstanceRecord>();
   const loadedModules = new Set<string>();
   const pendingComponentEvents: PendingComponentEvent[] = [];
@@ -337,11 +421,28 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     const record = openPages.get(pageId);
     if (!record) throw new SampleError(`render for an unopened page ${pageId}`);
     rendering = true;
+    const startedAt = now();
     try {
       const next = renderPageTree(pageId, record);
       currentPageId = pageId;
       tree = next;
       view.render(pageId, record.page.route, tree, pageTheme(record.page));
+      const durationMs = now() - startedAt;
+      const nodes = countNodes(tree);
+      renderStats.renders += 1;
+      renderStats.lastRenderMs = durationMs;
+      renderStats.totalRenderMs += durationMs;
+      renderStats.lastNodes = nodes;
+      renderStats.lastOps = 0;
+      options.onRender?.({
+        pageId,
+        route: record.page.route,
+        kind: "render",
+        durationMs,
+        nodes,
+        ops: 0,
+        at: Date.now(),
+      });
     } finally {
       rendering = false;
       flushPending();
@@ -357,11 +458,28 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     const record = openPages.get(pageId);
     if (!record) return;
     rendering = true;
+    const startedAt = now();
     try {
       const next = renderPageTree(pageId, record);
       const ops = diffRenderTree(tree, next);
       tree = next;
       if (ops.length > 0) view.patch(pageId, record.page.route, ops, pageTheme(record.page));
+      const durationMs = now() - startedAt;
+      const nodes = countNodes(tree);
+      renderStats.patches += 1;
+      renderStats.lastPatchMs = durationMs;
+      renderStats.totalPatchMs += durationMs;
+      renderStats.lastNodes = nodes;
+      renderStats.lastOps = ops.length;
+      options.onRender?.({
+        pageId,
+        route: record.page.route,
+        kind: "patch",
+        durationMs,
+        nodes,
+        ops: ops.length,
+        at: Date.now(),
+      });
     } finally {
       rendering = false;
       flushPending();
@@ -392,11 +510,33 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     maxPageStack: 10,
     onRequest(request) {
       if (apiHost === null) throw new SampleError("an API request arrived before the API host was ready");
+      pendingCalls.set(request.id, {
+        method: request.method,
+        params: request.params,
+        startedAt: now(),
+      });
       apiHost.handle(request);
     },
     onSync(method, params) {
       if (apiHost === null) return { ok: false, error: { code: "API_UNSUPPORTED", message: "The API host is not ready." } };
-      return apiHost.handleSync(method, params);
+      const startedAt = now();
+      const response = apiHost.handleSync(method, params);
+      const sample: ApiCallSample = {
+        id: "",
+        method,
+        params: { ...params },
+        durationMs: now() - startedAt,
+        ok: response.ok,
+        at: Date.now(),
+      };
+      if (!response.ok) {
+        sample.errorCode = response.error.code;
+        sample.errorMessage = response.error.message;
+        const permission = permissionFromError(response.error);
+        if (permission) sample.permission = permission;
+      }
+      options.onApi?.(sample);
+      return response;
     },
     onMessage(message) {
       if (message.kind === "page.open" || message.kind === "page.show") {
@@ -460,6 +600,24 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     tabPages,
     respond: (id, response) => {
       ensure(sdk.respond(id, response), "respond to an API call");
+      const pending = pendingCalls.get(id);
+      if (!pending) return;
+      pendingCalls.delete(id);
+      const sample: ApiCallSample = {
+        id,
+        method: pending.method,
+        params: pending.params,
+        durationMs: now() - pending.startedAt,
+        ok: response.ok,
+        at: Date.now(),
+      };
+      if (!response.ok) {
+        sample.errorCode = response.error.code;
+        sample.errorMessage = response.error.message;
+        const permission = permissionFromError(response.error);
+        if (permission) sample.permission = permission;
+      }
+      options.onApi?.(sample);
     },
     storage: options.storage ?? new MemoryStorageAdapter(),
     network: options.network,
@@ -583,6 +741,33 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       if (deliverToService === null) throw new SampleError("dispatch before the SDK is ready");
       if (currentPageId === null) throw new SampleError("dispatch before launch");
       routeEvent(event);
+    },
+
+    hostEvent(value) {
+      const error = apiHost === null ? null : apiHost.handleHostEvent(value);
+      const source = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+      const event = typeof source.event === "string" ? source.event : "host.event";
+      const payload = typeof source.payload === "object" && source.payload !== null
+        ? (source.payload as Record<string, unknown>)
+        : {};
+      options.onApi?.({
+        id: "",
+        method: event,
+        params: { ...payload },
+        durationMs: 0,
+        ok: error === null,
+        ...(error ? { errorCode: error.code, errorMessage: error.message } : {}),
+        at: Date.now(),
+      });
+      return error ? { ok: false, message: error.message } : { ok: true };
+    },
+
+    tree() {
+      return tree === null ? null : structuredClone(tree);
+    },
+
+    renderStats() {
+      return { ...renderStats };
     },
 
     data() {

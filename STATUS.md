@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 4 done (build
-  sidecar); task 5 (simulator) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 6 done (inspectors);
+  task 7 (sign-in and app binding) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–4 done; plan §21; task 5 simulator next)
+- **M10:** `IN PROGRESS` (tasks 1–6 done; plan §21; task 7 sign-in next)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -3031,8 +3031,8 @@ silently marked `PASS`.
 | 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Done: `miniapp-project.ts` + `workspace.ts`; open/create/page/settings wired; `templates.ts` deleted; WXML build/test/dev refuse until tasks 4–5 |
 | 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Done: `language-data.ts` + `monaco.ts`; contract-driven tags/attributes/events/`wx.*`; app/page JSON schemas; live compiler markers; qapp SDK types and `permissions.ts` deleted |
 | 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Done: `sidecar/build.ts` + `prepare-sidecar.mjs`; Rust `build_project`/`cancel_build` (120 s, process-tree kill); `writeUnsignedPackage`; JSON diagnostics to Monaco markers; WXML build no longer touches the qapp CLI |
-| 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Pending |
-| 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Pending |
+| 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Done: `sidecar/simulate.ts` (Service Runtime + compiler in Node), `SimulatorPanel.tsx` (View Runtime in a same-origin iframe), Rust `start_simulator`/`send_simulator`/`stop_simulator`; routes, theme, permissions, console and host modal/toast/loading; labelled **Simulator** |
+| 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Done: harness `tree()`/`renderStats()`/`onApi`/`onRender`/`hostEvent`; sidecar `event`/`api`/`render`/`inspect`; panel **Inspector** with WXML, Data, Storage, API and Render tabs, permission denial + Grant, render counts and timings; reads the same host the view draws |
 | 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Pending |
 | 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Pending |
 | 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Pending |
@@ -3237,6 +3237,136 @@ a desktop click-through of build/cancel is still `UNVERIFIED`. macOS minutes:
 Studio macOS installer 2m49s, Flutter iOS Simulator 11m8s and unsigned IPA
 8m19s (22m16s total; the Flutter macOS jobs run on every PR synchronise because
 the PR diff still contains `apps/mobile/ios/`).
+
+### 21.7 Task 5 report — simulator
+
+Written 2026-11-29:
+
+- `apps/miniapp-ide/sidecar/simulate.ts` is the simulator sidecar. It loads the
+  built package through the harness (`loadInstalledPackage`), reads
+  `.qchat/build/manifest.json` for the app id, version and declared
+  permissions, and starts the real `@qchat/miniapp-service-runtime` through
+  `createSampleHost`. It never recompiles sources: a missing or stale build is
+  an explicit error, not a silent fallback. Storage is a per-project
+  `.qchat/simulator/storage.json` adapter that survives restarts. The process
+  speaks one JSON object per line: stdout `ready`, `page`, `view`, `log`,
+  `host-event`, `state`, `permissions`, `error`, `exit`; stdin `view`,
+  `host-event`, `navigate`, `theme`, `permission`, `stop`.
+- The split matches the device. The Node side runs the Service Runtime and the
+  compiler; the iframe runs `@qchat/miniapp-view-web` and draws a real DOM.
+  `prepare-simulator.mjs` copies `qchat-components.js` and `qchat-view.js` from
+  `packages/miniapp-view-web/dist` into `public/simulator`, writes
+  `index.html` (root `qchat-root`, `qchatViewBridge`, page-style injection,
+  light/dark document colours), and builds the view bundle first when `dist`
+  is absent. `prepare-sidecar.mjs` now bundles both `build.mjs` and
+  `simulate.mjs` (250 KB).
+- The bridge is the device bridge. The sidecar emits `view.render`/`view.theme`/
+  `view.destroy` envelopes bound to the page id; the panel forwards iframe
+  `qchat:view` messages back as `{kind:"view"}` and validates them in the
+  sidecar with `parseBridgeMessage`. A new `pageId` remounts the iframe and
+  queues messages until `qchat:iframe-ready`. `host-event` results (modal,
+  action sheet) go through the same `ApiHost.handleHostEvent` the host uses.
+- Harness (`packages/miniapp-test-harness`): `HostView` (render/patch/setTheme/
+  destroy), `onConsole`, `onEvent`, `onHostEvent`, `navigate(route, query)` and
+  `setHostTheme(theme)`; `loadInstalledPackage(root, bundlePath?)` lets the
+  simulator point at `.qchat/build/view.json` without a second loader. The
+  local renderer remains the default, so existing tests are unchanged.
+- Rust (`src-tauri/src/lib.rs`): `SimulatorState` (child + stdin),
+  `find_sidecar(app, name)` (a directory, a sibling of `QCHAT_SIDECAR`, the
+  resource dir, then the checkout), `start_simulator`, `send_simulator` and
+  `stop_simulator`. stdout/stderr are streamed as `simulator-message`/
+  `simulator-stderr`; a waiter thread emits `simulator-exit`. Stopping drops
+  stdin first, then kills the process tree.
+- Frontend: `SimulatorPanel.tsx` replaces `PreviewPanel` for WXML projects
+  (`App.tsx` keeps the legacy panel for TSX until task 9). It is labelled
+  **Simulator**, shows status/route/theme, auto-restarts after a successful
+  build, exposes the console, renders toast/loading/modal/action sheet inside
+  the phone frame, and lets each declared permission switch between
+  `granted`/`denied`/`prompt`/`revoked`. `ProjectSettingsDialog` gains the
+  permission checklist; `saveProjectPermissions` writes `.qchat/project.json`
+  and the next build passes `--permissions` to the sidecar, so the manifest is
+  the only source the simulator trusts. `lastBuildAt` resets on open/close so a
+  stale build never starts a session by accident.
+- CI (`.github/workflows/miniapp-ide.yml`): path filters now watch
+  `miniapp-service-runtime`, `miniapp-test-harness` and `miniapp-view-web`; the
+  sidecar probe also runs `simulate.mjs --help`. Installers bundle both sidecar
+  entries and the optional Node runtime.
+
+Evidence: IDE `typecheck` clean (app + sidecar projects); `build:web` green with
+the simulator assets copied; root `pnpm typecheck` clean; `pnpm test:miniapp`
+green (contracts 64, compiler 137, service-runtime 106, view-runtime 55,
+view-web 26, harness 22 = 410); `pnpm check:miniapp` green after syncing the
+rebuilt WebView assets. A local end-to-end sidecar run on the harness fixture
+(`qchat.simprobe`, permissions `network,storage,camera`) produced `ready` with
+`camera:prompt`, `page`/`view` with `pageId p1`, `permissions` after a grant,
+`view.theme` after a theme change, a new `pageId p2` after `navigate`, a typed
+`error` for an unknown modal id, and `exit 0` on `stop`. Labels: simulator code,
+the harness seam and the sidecar build are `VERIFIED` for "builds" once the
+Studio CI run is green; clicking through the panel on a desktop is
+`UNVERIFIED`; device preview and any "runs on a phone" claim stay `BLOCKED`.
+
+CI: Studio run #132 on PR #5 is green (all 12 checks, commit `0d162d2`):
+typecheck/web build, Windows, macOS and Linux installers, server, Flutter
+analyze/web/APK/debug-APK/WebView, iOS Simulator and unsigned IPA. macOS
+minutes: Studio installer 3m6s, Flutter iOS Simulator 4m26s, unsigned IPA
+7m22s (14m54s total). The Rust simulator commands, both sidecar bundles and the
+iframe document are `VERIFIED` for "builds"; a desktop click-through of the
+panel stays `UNVERIFIED`.
+
+### 21.8 Task 6 report — inspectors
+
+Written 2026-11-29:
+
+- The inspector reads the runtime that draws the screen. There is no second
+  host, no re-render and no shadow compiler: `SampleHost` gains `tree()` (the
+  exact tree handed to the view), `renderStats()` (render/patch counts, node
+  and op counts, last and total milliseconds) and three observation hooks.
+  `onApi` fires when a request is answered (async) or returned (sync) with the
+  method, params, duration, result and, for `API_PERMISSION_DENIED`, the
+  permission parsed from the typed error; `onRender` fires per full render and
+  per patch with its cost and size; `hostEvent(value)` routes a modal/action
+  sheet result through the same `ApiHost.handleHostEvent` and logs it as a
+  `host.*` call. `dispatch` keeps its `onEvent` hook for the bridge log.
+- The sidecar (`sidecar/simulate.ts`) forwards those observations as four new
+  stdout lines — `event`, `api`, `render`, `inspect` — and answers a new stdin
+  `{kind:"inspect"}` with one snapshot: current route and page stack, the WXML
+  tree, page data, render stats, resolved theme and every key/value pair in
+  `.qchat/simulator/storage.json`. The snapshot is also emitted on launch and
+  after a permission change. It never serialises a second tree: `host.tree()`
+  is the tree the view already received.
+- `SimulatorPanel.tsx` gains the **Inspector** block with five tabs. **WXML**
+  shows the render tree as JSON, **Data** the page data, **Storage** each key
+  with pretty-printed JSON, **API** every call with `ok`/`err`, duration and
+  the error code/message, and **Render** the render/patch counters plus a
+  rolling list of renders (nodes) and patches (ops). A call denied by a
+  permission shows the permission and a **Grant** button that flips it through
+  the existing permission channel, so the next call succeeds without leaving
+  the panel. The bridge log (tap events) sits under Render. Logs are bounded
+  (100 API calls, 100 renders, 60 events) and cleared on restart.
+- Snapshots are requested, not pushed: after `state`/`event`/`api`/`render`
+  lines the panel sends `{kind:"inspect"}` through a 120 ms coalescing timer, so
+  one tap produces one snapshot rather than one per internal step.
+- Tests: `packages/miniapp-test-harness/test/inspectors.test.ts` with a new
+  `test/fixtures/m10-inspectors` package. It asserts the launched tree, the
+  first render count/size, a `wx.setClipboardData` call denied at
+  `clipboardWrite` with the permission attached, the resulting patch count/ops
+  and page data, and that a rejected `host.modalResult` is observed through the
+  same API seam. Harness suite is now 24 tests (was 22).
+
+Evidence: IDE `typecheck` clean (app + sidecar); harness `typecheck` clean; root
+`pnpm typecheck` clean; `pnpm test:miniapp` green (contracts 64, compiler 137,
+service-runtime 106, view-runtime 55, view-web 26, harness 24 = 412);
+`build:web` green and `pnpm check:miniapp` green after syncing the WebView
+assets. A local sidecar run on `m10-inspectors` (`qchat.inspectprobe`,
+permissions `network,storage,clipboardWrite`) printed `render` (5 nodes), an
+`inspect` snapshot with a tree, `stats.renders=1` and an empty storage list, and
+a second snapshot after a permission change; a run on the `m4-api` fixture
+logged `wx.getSystemInfoSync` through `api`. Labels: the harness seam, the
+sidecar protocol and the panel build are `VERIFIED` for "builds" once the Studio
+CI run is green; clicking through the tabs on a desktop is `UNVERIFIED`; any
+device claim stays `BLOCKED`.
+
+CI: pending the first Studio run for the task 6 commit.
 
 
 

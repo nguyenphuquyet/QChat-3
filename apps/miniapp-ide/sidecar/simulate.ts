@@ -26,6 +26,10 @@
  *   { kind: "log", level, text }                         // package console
  *   { kind: "host-event", event, payload }               // toast / modal / loading
  *   { kind: "state", route, pageStack, data, theme }     // after a launch/event
+ *   { kind: "event", event }                             // one view event (bridge log)
+ *   { kind: "api", sample }                              // one API call (inspector)
+ *   { kind: "render", sample }                           // one render or patch
+ *   { kind: "inspect", tree, data, stats, storage, ... } // inspector snapshot
  *   { kind: "permissions", permissions }
  *   { kind: "error", message }
  *   { kind: "exit", code }
@@ -36,6 +40,7 @@
  *   { kind: "navigate", route, query? }
  *   { kind: "theme", theme }
  *   { kind: "permission", permission, state }
+ *   { kind: "inspect" }                                  // ask for a snapshot
  *   { kind: "stop" }
  */
 
@@ -62,7 +67,10 @@ import {
   SampleError,
   createSampleHost,
   loadInstalledPackage,
+  type ApiCallSample,
   type HostView,
+  type RenderSample,
+  type RenderStats,
   type SampleHost,
 } from "@qchat/miniapp-test-harness";
 
@@ -157,6 +165,19 @@ type OutMessage =
       route: string | null;
       pageStack: string[];
       data: Record<string, unknown>;
+      theme: ResolvedTheme;
+    }
+  | { kind: "event"; event: ViewEvent }
+  | { kind: "api"; sample: ApiCallSample }
+  | { kind: "render"; sample: RenderSample }
+  | {
+      kind: "inspect";
+      route: string | null;
+      pageStack: string[];
+      tree: RenderNode | null;
+      data: Record<string, unknown>;
+      stats: RenderStats;
+      storage: Array<{ key: string; value: string }>;
       theme: ResolvedTheme;
     }
   | { kind: "permissions"; permissions: Record<string, PermissionState> }
@@ -365,6 +386,12 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
     onHostEvent(event) {
       emit({ kind: "host-event", event: event.event, payload: event.payload });
     },
+    onApi(sample) {
+      emit({ kind: "api", sample });
+    },
+    onRender(sample) {
+      emit({ kind: "render", sample });
+    },
   });
 
   function emitState(): void {
@@ -373,6 +400,20 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
       route: host.route(),
       pageStack: host.pageStack(),
       data: host.data(),
+      theme: host.theme() ?? theme,
+    });
+  }
+
+  /** The inspector reads the same host the view draws: no second runtime. */
+  function emitInspect(): void {
+    emit({
+      kind: "inspect",
+      route: host.route(),
+      pageStack: host.pageStack(),
+      tree: host.tree(),
+      data: host.data(),
+      stats: host.renderStats(),
+      storage: storage.entries().map(([key, value]) => ({ key, value })),
       theme: host.theme() ?? theme,
     });
   }
@@ -399,7 +440,9 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
           const envelope = result.message;
           if (envelope.kind !== "event") return;
           if (envelope.event === "view.event") {
-            host.dispatch(viewEventOf(envelope.payload as Record<string, unknown>));
+            const event = viewEventOf(envelope.payload as Record<string, unknown>);
+            emit({ kind: "event", event });
+            host.dispatch(event);
             emitState();
           } else if (envelope.event === "view.error") {
             const payload = envelope.payload as Record<string, unknown>;
@@ -411,8 +454,8 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
           return;
         }
         case "host-event": {
-          const error = host.api.handleHostEvent({ event: message.event, payload: message.payload });
-          if (error) emit({ kind: "error", message: error.message });
+          const result = host.hostEvent({ event: message.event, payload: message.payload });
+          if (!result.ok) emit({ kind: "error", message: result.message ?? "The host event was rejected." });
           emitState();
           return;
         }
@@ -439,8 +482,12 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
           if (state !== "granted" && state !== "denied" && state !== "prompt" && state !== "revoked") return;
           permissionState.set(message.permission, state);
           emit({ kind: "permissions", permissions: permissions() });
+          emitInspect();
           return;
         }
+        case "inspect":
+          emitInspect();
+          return;
         case "stop":
           stop(0);
           return;
@@ -476,6 +523,7 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
   });
   host.launch(entry, {});
   emitState();
+  emitInspect();
 
   return {
     info: { appId, version, routes, entry, theme, permissions: permissions() },
