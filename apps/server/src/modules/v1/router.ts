@@ -89,7 +89,7 @@ export function createV1Router(routes: readonly V1Route[], deps: V1Deps) {
           { Allow: allowHeader(matches) },
         );
 
-      const body = await readBody(request, method);
+      const body = await readBody(request, method, selected.route);
       const auth = await authenticate(request, selected.route.access, deps);
       await deps.rateLimit(
         rateKey(auth, request),
@@ -174,8 +174,27 @@ function allowHeader(matches: Match[]): string {
     .join(", ");
 }
 
-async function readBody(request: Request, method: V1Method): Promise<unknown> {
+async function readBody(
+  request: Request,
+  method: V1Method,
+  route: V1Route,
+): Promise<unknown> {
   if (!BODY_METHODS.includes(method)) return {};
+  const binary = route.body?.kind === "binary" ? route.body : null;
+  if (binary) {
+    const mediaType = (request.headers.get("content-type") ?? "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
+    if (mediaType !== binary.mediaType)
+      throw new ApiError(415, "UNSUPPORTED_MEDIA_TYPE");
+    const declared = Number(request.headers.get("content-length") ?? 0);
+    if (declared > binary.maxBytes) throw new ApiError(413, "BODY_TOO_LARGE");
+    const bytes = Buffer.from(await request.arrayBuffer());
+    if (bytes.length === 0) throw new ApiError(400, "BODY_REQUIRED");
+    if (bytes.length > binary.maxBytes) throw new ApiError(413, "BODY_TOO_LARGE");
+    return bytes;
+  }
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_BODY_BYTES) throw new ApiError(413, "BODY_TOO_LARGE");
   const text = await request.text();

@@ -47,6 +47,16 @@ export type V1Route = {
   access: V1Access;
   /** Requests per minute for one caller; the router default is 180. */
   limit?: number;
+  /**
+   * A raw upload instead of JSON. `POST`/`PUT`/`PATCH` otherwise parse a JSON
+   * object capped at 128 KB; a binary route names the one media type it accepts
+   * and its own cap, so the generic parser never guesses.
+   */
+  body?: {
+    kind: "binary";
+    mediaType: string;
+    maxBytes: number;
+  };
   /** Recorded after a successful mutation, never on a read. */
   audit?: {
     action: string;

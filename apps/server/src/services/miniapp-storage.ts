@@ -38,15 +38,25 @@ function root() {
   return resolve(process.env.MINIAPP_STORAGE_DIR ?? join(tmpdir(), "qchat-miniapps"));
 }
 
-function diskPath(key: string) {
-  if (!/^miniapps\/mp_[a-z0-9]{12,24}\/[A-Za-z0-9._-]{1,80}$/.test(key))
-    throw new Error("INVALID_STORAGE_KEY");
+/// A compiled package: `miniapps/<appId>/<uuid>.japp`.
+const BUILD_KEY = /^miniapps\/mp_[a-z0-9]{12,24}\/[A-Za-z0-9._-]{1,80}$/;
+/// A private source archive: `sources/<appId>/<projectId>/r<revision>-<nonce>.zip`.
+const SOURCE_KEY =
+  /^sources\/[a-z0-9][a-z0-9.-]{0,127}\/[0-9a-f-]{36}\/r[0-9]{1,9}-[0-9a-f]{8}\.zip$/;
+
+function checkKey(key: string, pattern: RegExp) {
+  if (!pattern.test(key)) throw new Error("INVALID_STORAGE_KEY");
+}
+
+function diskPath(key: string, pattern: RegExp) {
+  checkKey(key, pattern);
   const path = resolve(root(), key);
   if (!path.startsWith(root() + sep)) throw new Error("INVALID_STORAGE_KEY");
   return path;
 }
 
-export async function putBuild(key: string, bytes: Buffer) {
+async function putObject(key: string, pattern: RegExp, bytes: Buffer) {
+  checkKey(key, pattern);
   if (s3Configured()) {
     await s3().send(
       new PutObjectCommand({
@@ -59,35 +69,56 @@ export async function putBuild(key: string, bytes: Buffer) {
     );
     return;
   }
-  const path = diskPath(key);
+  const path = diskPath(key, pattern);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, bytes, { mode: 0o600 });
 }
 
-export async function deleteBuild(key: string) {
+async function deleteObject(key: string, pattern: RegExp) {
+  checkKey(key, pattern);
   if (s3Configured()) {
     await s3().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
     return;
   }
-  await rm(diskPath(key), { force: true });
+  await rm(diskPath(key, pattern), { force: true });
 }
 
-export async function readBuild(key: string) {
+async function readObject(key: string, pattern: RegExp, missing: string) {
+  checkKey(key, pattern);
   if (s3Configured()) {
     const result = await s3().send(
       new GetObjectCommand({ Bucket: bucket(), Key: key }),
     );
     const bytes = await result.Body?.transformToByteArray();
-    if (!bytes) throw new Error("BUILD_NOT_FOUND");
+    if (!bytes) throw new Error(missing);
     return Buffer.from(bytes);
   }
-  return readFile(diskPath(key));
+  return readFile(diskPath(key, pattern));
 }
+
+export const putBuild = (key: string, bytes: Buffer) =>
+  putObject(key, BUILD_KEY, bytes);
+
+export const deleteBuild = (key: string) => deleteObject(key, BUILD_KEY);
+
+export const readBuild = (key: string) =>
+  readObject(key, BUILD_KEY, "BUILD_NOT_FOUND");
 
 export async function buildSize(key: string) {
   if (s3Configured()) return null;
-  return (await stat(diskPath(key))).size;
+  return (await stat(diskPath(key, BUILD_KEY))).size;
 }
+
+/// Private project source. It shares the bucket and the adapter with builds,
+/// but a different key prefix and a different validator, so a build key can
+/// never be used to read or overwrite a source archive and vice versa.
+export const putSource = (key: string, bytes: Buffer) =>
+  putObject(key, SOURCE_KEY, bytes);
+
+export const deleteSource = (key: string) => deleteObject(key, SOURCE_KEY);
+
+export const readSource = (key: string) =>
+  readObject(key, SOURCE_KEY, "SOURCE_NOT_FOUND");
 
 function sign(key: string, expiresAt: number) {
   const secret = process.env.MINIAPP_SIGNING_SECRET ?? process.env.JWT_SECRET;

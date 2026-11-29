@@ -8,6 +8,7 @@
 
 import { redis } from "../../security/rate-limit";
 import { db } from "../../services/db";
+import { deleteSource, putSource } from "../../services/miniapp-storage";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
 import { appRoutes } from "./apps/routes";
@@ -16,6 +17,9 @@ import type { CallerResolver } from "./apps/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
+import { projectRoutes } from "./projects/routes";
+import { prismaProjectStore } from "./projects/prisma-store";
+import type { ProjectCallerResolver } from "./projects/store";
 import type { V1Route } from "./shared/types";
 
 /**
@@ -33,6 +37,16 @@ const resolveAppCaller: CallerResolver = async (userId) => {
   };
 };
 const appStore = prismaAppStore(resolveAppCaller);
+
+/** A project additionally records who created it. */
+const resolveProjectCaller: ProjectCallerResolver = async (userId) => {
+  const caller = await resolveAppCaller(userId);
+  return { userId, developerId: caller.developerId, role: caller.role };
+};
+const projectStore = prismaProjectStore({
+  put: putSource,
+  remove: deleteSource,
+});
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -61,4 +75,5 @@ export const v1Routes: readonly V1Route[] = [
   ...developerProfileRoutes(prismaDeveloperStore),
   ...developerTeamRoutes(prismaDeveloperStore),
   ...appRoutes(appStore, resolveAppCaller),
+  ...projectRoutes(projectStore, resolveProjectCaller),
 ];

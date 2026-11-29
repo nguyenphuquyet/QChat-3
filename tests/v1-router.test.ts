@@ -87,6 +87,16 @@ const routes: readonly V1Route[] = [
     limit: 2,
     handler: async () => ({ ok: true }),
   },
+  {
+    method: "PUT",
+    pattern: "upload",
+    access: "public",
+    body: { kind: "binary", mediaType: "application/zip", maxBytes: 16 },
+    handler: async (ctx) => ({
+      isBuffer: Buffer.isBuffer(ctx.body),
+      length: Buffer.isBuffer(ctx.body) ? ctx.body.length : -1,
+    }),
+  },
 ];
 
 function setup(overrides: Partial<V1Deps> = {}) {
@@ -330,6 +340,71 @@ test("a body over 128 KB is BODY_TOO_LARGE", async () => {
   );
   assert.equal(response.status, 413);
   assert.equal((await response.json()).error.code, "BODY_TOO_LARGE");
+});
+
+test("a binary route receives the raw bytes", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/upload", {
+      method: "PUT",
+      headers: { "content-type": "application/zip" },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, { isBuffer: true, length: 3 });
+});
+
+test("a binary route refuses another media type", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/upload", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
+  assert.equal(response.status, 415);
+  assert.equal((await response.json()).error.code, "UNSUPPORTED_MEDIA_TYPE");
+});
+
+test("a binary body over the route cap is BODY_TOO_LARGE", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/upload", {
+      method: "PUT",
+      headers: { "content-type": "application/zip" },
+      body: new Uint8Array(17),
+    }),
+  );
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, "BODY_TOO_LARGE");
+});
+
+test("an empty binary body is BODY_REQUIRED", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/upload", {
+      method: "PUT",
+      headers: { "content-type": "application/zip" },
+      body: new Uint8Array(0),
+    }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, "BODY_REQUIRED");
+});
+
+test("a JSON route refuses a binary content type", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/conflict", {
+      method: "POST",
+      headers: { "content-type": "application/zip" },
+      body: new Uint8Array([1]),
+    }),
+  );
+  assert.equal(response.status, 415);
+  assert.equal((await response.json()).error.code, "UNSUPPORTED_MEDIA_TYPE");
 });
 
 test("the per-route limit is enforced", async () => {

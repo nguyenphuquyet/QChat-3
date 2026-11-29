@@ -24,8 +24,10 @@ const SIG_CD = 0x02014b50;
 const SIG_LOCAL = 0x04034b50;
 
 /// Extensions a Vite/React build can legitimately contain. Everything else is
-/// rejected so a package cannot ship executables or server-side scripts.
-const allowedExtensions = new Set([
+/// rejected so a package cannot ship executables or server-side scripts. A
+/// source upload passes its own set (`miniapp-source.ts`); the rule that an
+/// archive may only contain known, non-executable file types stays the same.
+const buildExtensions = new Set([
   "html",
   "htm",
   "js",
@@ -75,9 +77,9 @@ function safeName(raw: string, directory: boolean) {
   return name;
 }
 
-function checkExtension(name: string) {
+function checkExtension(name: string, allowed: ReadonlySet<string>) {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  if (!allowedExtensions.has(extension)) throw new ZipError("ZIP_FILE_TYPE");
+  if (!allowed.has(extension)) throw new ZipError("ZIP_FILE_TYPE");
 }
 
 const crcTable = (() => {
@@ -97,7 +99,11 @@ export function crc32(bytes: Buffer) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export function readZip(buffer: Buffer, limits: ZipLimits): ZipEntry[] {
+export function readZip(
+  buffer: Buffer,
+  limits: ZipLimits,
+  allowed: ReadonlySet<string> = buildExtensions,
+): ZipEntry[] {
   if (buffer.length > limits.maxArchiveBytes) throw new ZipError("ZIP_TOO_LARGE");
   const eocd = findEocd(buffer);
   const count = buffer.readUInt16LE(eocd + 10);
@@ -145,7 +151,7 @@ export function readZip(buffer: Buffer, limits: ZipLimits): ZipEntry[] {
     const key = name.toLowerCase();
     if (seen.has(key)) throw new ZipError("ZIP_DUPLICATE_FILE");
     seen.add(key);
-    checkExtension(name);
+    checkExtension(name, allowed);
 
     if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== SIG_LOCAL)
       throw new ZipError("ZIP_INVALID");
