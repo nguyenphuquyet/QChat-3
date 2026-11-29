@@ -2078,8 +2078,9 @@ Written 2026-11-29:
   rotation/revocation, scope validation and the capability matrix.
 
 Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 50/50 (24 router plus
-26 developer); `pnpm test` is 82/82. These are local Node results; CI is the
-build authority and runs both commands on the push that adds this section.
+26 developer); `pnpm test` is 82/82. These are local Node results. The Server
+workflow ran on the push that adds this section and is green: PR run **#159**,
+success in 2m 37s for `cb71352` (2026-11-29). CI remains the build authority.
 
 What it does not prove: the Prisma store against a live PostgreSQL (the
 migration and the queries are written but `BLOCKED` on production access), key
