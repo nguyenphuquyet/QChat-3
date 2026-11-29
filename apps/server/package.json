@@ -1,1 +1,10 @@
-{"name":"@qchat/server","private":true,"scripts":{"dev":"next dev --hostname 0.0.0.0","build":"next build","start":"next start --hostname 0.0.0.0"}}
+{
+  "name": "@qchat/server",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0",
+    "worker": "tsx worker/build-worker.ts"
+  }
+}

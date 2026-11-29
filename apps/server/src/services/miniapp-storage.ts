@@ -43,6 +43,11 @@ const BUILD_KEY = /^miniapps\/mp_[a-z0-9]{12,24}\/[A-Za-z0-9._-]{1,80}$/;
 /// A private source archive: `sources/<appId>/<projectId>/r<revision>-<nonce>.zip`.
 const SOURCE_KEY =
   /^sources\/[a-z0-9][a-z0-9.-]{0,127}\/[0-9a-f-]{36}\/r[0-9]{1,9}-[0-9a-f]{8}\.zip$/;
+/// A compiled artifact: `artifacts/<appId>/<buildId>/<sha256>.qxpkg`. The
+/// digest is part of the key, so the object cannot be confused with another
+/// build's bytes.
+const ARTIFACT_KEY =
+  /^artifacts\/[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}\/[0-9a-f-]{36}\/[a-f0-9]{64}\.qxpkg$/;
 
 function checkKey(key: string, pattern: RegExp) {
   if (!pattern.test(key)) throw new Error("INVALID_STORAGE_KEY");
@@ -119,6 +124,18 @@ export const deleteSource = (key: string) => deleteObject(key, SOURCE_KEY);
 
 export const readSource = (key: string) =>
   readObject(key, SOURCE_KEY, "SOURCE_NOT_FOUND");
+
+/// Compiled packages produced by the build worker. Kept apart from the legacy
+/// `miniapps/` prefix so an old upload can never overwrite a new artifact and
+/// a worker can never read a published build.
+export const putArtifact = (key: string, bytes: Buffer) =>
+  putObject(key, ARTIFACT_KEY, bytes);
+
+export const deleteArtifact = (key: string) =>
+  deleteObject(key, ARTIFACT_KEY);
+
+export const readArtifact = (key: string) =>
+  readObject(key, ARTIFACT_KEY, "ARTIFACT_NOT_FOUND");
 
 function sign(key: string, expiresAt: number) {
   const secret = process.env.MINIAPP_SIGNING_SECRET ?? process.env.JWT_SECRET;

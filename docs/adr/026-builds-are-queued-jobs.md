@@ -1,6 +1,6 @@
 # ADR 026 — Builds are queued jobs, never request work
 
-- **Status:** ACCEPTED (implemented in M9 task 5, job and API half)
+- **Status:** ACCEPTED (implemented in M9 task 5; the worker is ADR 027)
 - **Date:** 2026-11-29
 - **Milestone:** M9 (builds and the isolated worker)
 - **Implements:** the build routes in the `/api/v1` route map (`STATUS.md` §20).

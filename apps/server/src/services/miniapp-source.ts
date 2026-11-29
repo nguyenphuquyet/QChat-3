@@ -111,11 +111,20 @@ export type InspectedSource = {
   subPackages: number;
 };
 
+type SourceArchive = {
+  entries: { name: string; bytes: Buffer }[];
+  root: string;
+  pages: number;
+  subPackages: number;
+};
+
 function fail(code: string): never {
   throw new SourceError(code);
 }
 
-export function inspectSource(bytes: Buffer): InspectedSource {
+/** Validate an archive once and return what both the upload route and the
+ * worker need: the entries, the folder they share, and the parsed manifest. */
+function readSourceArchive(bytes: Buffer): SourceArchive {
   if (bytes.length === 0) fail("SOURCE_EMPTY");
   if (bytes.length > LIMITS.maxArchiveBytes) fail("SOURCE_TOO_LARGE");
 
@@ -205,12 +214,35 @@ export function inspectSource(bytes: Buffer): InspectedSource {
     }
   }
 
+  return { entries, root, pages: pages.length, subPackages: packageCount };
+}
+
+export function inspectSource(bytes: Buffer): InspectedSource {
+  const archive = readSourceArchive(bytes);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
     bytes: bytes.length,
-    files: entries.length,
-    root,
-    pages: pages.length,
-    subPackages: packageCount,
+    files: archive.entries.length,
+    root: archive.root,
+    pages: archive.pages,
+    subPackages: archive.subPackages,
   };
+}
+
+/**
+ * The archive as a flat file map with the shared top-level folder removed, so
+ * `app.json` is always at the root. The worker writes these files to a
+ * temporary directory and compiles them; nothing here is extracted to a path
+ * taken from the archive.
+ */
+export function extractSource(bytes: Buffer): {
+  root: string;
+  files: Map<string, Buffer>;
+} {
+  const archive = readSourceArchive(bytes);
+  const files = new Map<string, Buffer>();
+  for (const entry of archive.entries) {
+    files.set(entry.name.slice(archive.root.length), entry.bytes);
+  }
+  return { root: archive.root, files };
 }
