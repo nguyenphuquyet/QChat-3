@@ -28,6 +28,10 @@ export const SDK_SOURCE = String.raw`
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
+  // Task objects (upload/download/socket) live here; the host addresses them by
+  // the id the SDK generated, never by a host handle (ADR 015).
+  var tasks = Object.create(null);
+  var taskSeq = { u: 0, d: 0, w: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -281,6 +285,95 @@ export const SDK_SOURCE = String.raw`
       calls[id].reject({ code: "BRIDGE_PAGE_CLOSED", message: "The page is closed." });
     }
     calls = Object.create(null);
+    tasks = Object.create(null);
+    return { ok: true };
+  };
+
+  // ------------------------------------------------------------- tasks ----
+  function taskHandlers() {
+    return Object.create(null);
+  }
+
+  function registerTask(kind, task, handlers) {
+    taskSeq[kind] += 1;
+    var taskId = kind + taskSeq[kind];
+    tasks[taskId] = { kind: kind, task: task, handlers: handlers };
+    return taskId;
+  }
+
+  function taskCall(method, params, options, kind) {
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask(kind, task, handlers);
+    task.taskId = taskId;
+    task.onProgressUpdate = function (callback) {
+      if (typeof callback === "function") handlers.progress = callback;
+    };
+    task.abort = function (opts) {
+      var entry = tasks[taskId];
+      if (!entry) return;
+      delete tasks[taskId];
+      asyncCall("qchat.task", { taskId: taskId, op: "abort" }, opts);
+    };
+    params.taskId = taskId;
+    // A task API reports through success/fail, not through the returned
+    // Promise, so the rejection is marked handled here. A finished transfer no
+    // longer needs a task entry; aborting it afterwards is a no-op.
+    asyncCall(method, params, options).then(
+      function () { delete tasks[taskId]; },
+      function () { delete tasks[taskId]; },
+    );
+    return task;
+  }
+
+  function socketCall(options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { url: requiredString(opts, "url") };
+    if (opts.header !== undefined) params.header = clone(opts.header);
+    if (opts.protocols !== undefined) params.protocols = clone(opts.protocols);
+    if (opts.timeout !== undefined) params.timeout = opts.timeout;
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask("w", task, handlers);
+    task.taskId = taskId;
+    task.onOpen = function (callback) { if (typeof callback === "function") handlers.open = callback; };
+    task.onMessage = function (callback) { if (typeof callback === "function") handlers.message = callback; };
+    task.onClose = function (callback) { if (typeof callback === "function") handlers.close = callback; };
+    task.onError = function (callback) { if (typeof callback === "function") handlers.error = callback; };
+    task.send = function (sendOptions) {
+      var send = sendOptions && typeof sendOptions === "object" ? sendOptions : {};
+      var payload = { taskId: taskId, op: "send" };
+      if (send.data !== undefined) payload.data = send.data;
+      return asyncCall("qchat.task", payload, send);
+    };
+    task.close = function (closeOptions) {
+      var close = closeOptions && typeof closeOptions === "object" ? closeOptions : {};
+      var payload = { taskId: taskId, op: "close" };
+      if (close.code !== undefined) payload.code = close.code;
+      if (close.reason !== undefined) payload.reason = close.reason;
+      delete tasks[taskId];
+      return asyncCall("qchat.task", payload, close);
+    };
+    params.taskId = taskId;
+    // A failed connection ends the task; a successful one keeps it open.
+    asyncCall("wx.connectSocket", params, opts).then(null, function () { delete tasks[taskId]; });
+    return task;
+  }
+
+  globalThis.__qchatTaskEvent = function (taskId, event, json) {
+    var entry = tasks[String(taskId)];
+    if (!entry) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
+    var data = json ? JSON.parse(String(json)) : {};
+    var handler = entry.handlers[String(event)];
+    // close and error end the task; a later event is ignored.
+    if (event === "close" || event === "error") delete tasks[String(taskId)];
+    if (typeof handler === "function") {
+      try {
+        handler.call(entry.task, data);
+      } catch (error) {
+        // A task listener must not break the host notification.
+      }
+    }
     return { ok: true };
   };
 
@@ -410,6 +503,24 @@ export const SDK_SOURCE = String.raw`
   globalThis.__qchatClearTimers = function () {
     timers.forEach(function (id) { nativeClearTimeout(id); nativeClearInterval(id); });
     timers.clear();
+    return { ok: true };
+  };
+
+  // Theme listeners are plain JS functions, so they stay inside the engine.
+  // The host pushes the resolved theme with __qchatTheme; a fixed-theme page
+  // never receives a push (ADR 006), so no filtering is needed here.
+  var themeListeners = [];
+  globalThis.__qchatTheme = function (theme) {
+    var value = String(theme);
+    if (value !== "light" && value !== "dark") return { ok: false, code: "THEME_INVALID_VALUE" };
+    var current = themeListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ theme: value });
+      } catch (error) {
+        // A listener must not stop the others or the host call.
+      }
+    }
     return { ok: true };
   };
 
@@ -553,9 +664,142 @@ export const SDK_SOURCE = String.raw`
     return asyncCall("wx.hideLoading", {}, options);
   };
 
+  wx.setNavigationBarColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {
+      frontColor: requiredString(opts, "frontColor"),
+      backgroundColor: requiredString(opts, "backgroundColor"),
+    };
+    if (opts.animation !== undefined) params.animation = clone(opts.animation);
+    return asyncCall("wx.setNavigationBarColor", params, opts);
+  };
+  wx.setTabBarStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.color !== undefined) params.color = opts.color;
+    if (opts.selectedColor !== undefined) params.selectedColor = opts.selectedColor;
+    if (opts.backgroundColor !== undefined) params.backgroundColor = opts.backgroundColor;
+    if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
+    return asyncCall("wx.setTabBarStyle", params, opts);
+  };
+  wx.showActionSheet = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { itemList: clone(opts.itemList) };
+    if (opts.itemColor !== undefined) params.itemColor = opts.itemColor;
+    if (opts.alertText !== undefined) params.alertText = opts.alertText;
+    return asyncCall("wx.showActionSheet", params, opts);
+  };
+  wx.getMenuButtonBoundingClientRect = function () {
+    return syncCall("wx.getMenuButtonBoundingClientRect", {});
+  };
+
+  wx.setClipboardData = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setClipboardData", { data: requiredString(opts, "data") }, opts);
+  };
+  wx.getClipboardData = function (options) {
+    return asyncCall("wx.getClipboardData", {}, options);
+  };
+
+  wx.chooseImage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.count !== undefined) params.count = opts.count;
+    if (opts.sizeType !== undefined) params.sizeType = clone(opts.sizeType);
+    if (opts.sourceType !== undefined) params.sourceType = clone(opts.sourceType);
+    return asyncCall("wx.chooseImage", params, opts);
+  };
+  wx.chooseMedia = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.count !== undefined) params.count = opts.count;
+    if (opts.mediaType !== undefined) params.mediaType = clone(opts.mediaType);
+    if (opts.sourceType !== undefined) params.sourceType = clone(opts.sourceType);
+    if (opts.maxDuration !== undefined) params.maxDuration = opts.maxDuration;
+    if (opts.camera !== undefined) params.camera = opts.camera;
+    return asyncCall("wx.chooseMedia", params, opts);
+  };
+  wx.scanCode = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.onlyFromCamera !== undefined) params.onlyFromCamera = opts.onlyFromCamera;
+    if (opts.scanType !== undefined) params.scanType = clone(opts.scanType);
+    return asyncCall("wx.scanCode", params, opts);
+  };
+  wx.getLocation = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.type !== undefined) params.type = opts.type;
+    if (opts.isHighAccuracy !== undefined) params.isHighAccuracy = opts.isHighAccuracy;
+    if (opts.highAccuracyExpireTime !== undefined) params.highAccuracyExpireTime = opts.highAccuracyExpireTime;
+    return asyncCall("wx.getLocation", params, opts);
+  };
+
+  wx.uploadFile = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {
+      url: requiredString(opts, "url"),
+      filePath: requiredString(opts, "filePath"),
+      name: requiredString(opts, "name"),
+    };
+    if (opts.header !== undefined) params.header = clone(opts.header);
+    if (opts.formData !== undefined) params.formData = clone(opts.formData);
+    if (opts.timeout !== undefined) params.timeout = opts.timeout;
+    return taskCall("wx.uploadFile", params, opts, "u");
+  };
+  wx.downloadFile = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { url: requiredString(opts, "url") };
+    if (opts.header !== undefined) params.header = clone(opts.header);
+    if (opts.timeout !== undefined) params.timeout = opts.timeout;
+    return taskCall("wx.downloadFile", params, opts, "d");
+  };
+  wx.connectSocket = function (options) {
+    return socketCall(options);
+  };
+  wx.login = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.timeout !== undefined) params.timeout = opts.timeout;
+    return asyncCall("wx.login", params, opts);
+  };
+
+  // Registered in the API registry so a package can discover them, but the
+  // runtime version has no audio surface and no file manager (ADR 015). They
+  // fail loudly instead of returning a half-working object.
+  wx.createInnerAudioContext = function () {
+    throw { code: "API_UNSUPPORTED", message: "wx.createInnerAudioContext is not available in this runtime version." };
+  };
+  wx.getFileSystemManager = function () {
+    throw { code: "API_UNSUPPORTED", message: "wx.getFileSystemManager is not available in this runtime version." };
+  };
+
   wx.getSystemInfoSync = function () {
     return syncCall("wx.getSystemInfoSync", {});
   };
+
+  wx.onThemeChange = function (callback) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    if (themeListeners.indexOf(callback) === -1) themeListeners.push(callback);
+  };
+  wx.offThemeChange = function (callback) {
+    if (callback === undefined) {
+      themeListeners.length = 0;
+      return;
+    }
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    var index = themeListeners.indexOf(callback);
+    if (index !== -1) themeListeners.splice(index, 1);
+  };
+
+  // QChat-namespaced surface. Only APIs QChat owns live here; WeChat APIs keep
+  // their wx.* name and never move into this namespace (ADR 006, ADR 015).
+  var qchat = {};
+  qchat.setColorScheme = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("qchat.setColorScheme", { colorScheme: requiredString(opts, "colorScheme") }, opts);
+  };
+  globalThis.qchat = qchat;
 
   globalThis.wx = wx;
 })();

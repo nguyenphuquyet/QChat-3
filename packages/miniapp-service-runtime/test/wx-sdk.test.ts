@@ -41,6 +41,9 @@ function createHarness(): Harness {
       if (method === "wx.getSystemInfoSync") {
         return JSON.stringify({ ok: true, result: { theme: "dark", SDKVersion: "3.18.1", windowWidth: 390 } });
       }
+      if (method === "wx.getMenuButtonBoundingClientRect") {
+        return JSON.stringify({ ok: true, result: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 } });
+      }
       return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "no" } });
     },
   };
@@ -256,4 +259,174 @@ test("back: unloads the top page and shows the previous one", () => {
 
   const tooFar = h.engine.call("__qchatBack", [1]);
   assert.equal((tooFar.value as { code?: string }).code, "NAVIGATION_STACK_LIMIT");
+});
+
+test("theme listeners stay inside the engine and offThemeChange removes them", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__themes = [];
+    globalThis.__second = [];
+    globalThis.__first = function (event) { __themes.push(event.theme); };
+    globalThis.__other = function (event) { __second.push(event.theme); };
+    wx.onThemeChange(__first);
+    wx.onThemeChange(__other);
+    wx.onThemeChange(__first);
+  `);
+
+  assert.equal(h.engine.call("__qchatTheme", ["dark"]).ok, true);
+  assert.deepEqual(plain(h.read("__themes")), ["dark"], "a duplicate listener is registered once");
+  assert.deepEqual(plain(h.read("__second")), ["dark"]);
+  assert.equal(h.messages.length, 0, "no theme listener crosses the bridge");
+
+  h.evaluate(`wx.offThemeChange(__first);`);
+  h.engine.call("__qchatTheme", ["light"]);
+  assert.deepEqual(plain(h.read("__themes")), ["dark"]);
+  assert.deepEqual(plain(h.read("__second")), ["dark", "light"]);
+
+  h.evaluate(`wx.offThemeChange();`);
+  h.engine.call("__qchatTheme", ["dark"]);
+  assert.deepEqual(plain(h.read("__second")), ["dark", "light"]);
+
+  assert.equal((h.engine.call("__qchatTheme", ["sepia"]).value as { code?: string }).code, "THEME_INVALID_VALUE");
+});
+
+test("qchat.setColorScheme crosses the bridge and keeps its name", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__out = "pending";
+    qchat.setColorScheme({ colorScheme: "dark" }).then(function (result) { globalThis.__out = result; });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.setColorScheme");
+  assert.deepEqual(request?.payload.params, { colorScheme: "dark" });
+  h.respond(String(request?.payload.id), { ok: true, result: { theme: "dark" } });
+  await settle();
+  assert.deepEqual(plain(h.read("__out")), { theme: "dark" });
+
+  assert.throws(() => h.evaluate(`qchat.setColorScheme({});`));
+});
+
+test("menu button rectangle is read synchronously", () => {
+  const h = createHarness();
+  assert.deepEqual(plain(h.read("wx.getMenuButtonBoundingClientRect()")), {
+    width: 87,
+    height: 32,
+    top: 26,
+    right: 368,
+    bottom: 58,
+    left: 281,
+  });
+});
+
+test("audio and file manager fail loudly instead of returning a stub", () => {
+  const h = createHarness();
+  assert.equal(
+    h.read<string>(
+      `(function () { try { wx.createInnerAudioContext(); return "returned"; } catch (error) { return error.code; } })()`,
+    ),
+    "API_UNSUPPORTED",
+  );
+  assert.equal(
+    h.read<string>(`(function () { try { wx.getFileSystemManager(); return "returned"; } catch (error) { return error.code; } })()`),
+    "API_UNSUPPORTED",
+  );
+});
+
+test("uploadFile returns a task, carries the taskId and delivers progress", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__progress = [];
+    globalThis.__upload = null;
+    globalThis.__task = wx.uploadFile({
+      url: "https://api.example.com/upload",
+      filePath: "assets/a.png",
+      name: "file",
+      formData: { kind: "avatar" },
+      success: function (result) { globalThis.__upload = result; },
+    });
+    __task.onProgressUpdate(function (event) { __progress.push(event); });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.uploadFile");
+  const params = request?.payload.params as Record<string, unknown>;
+  assert.equal(params.filePath, "assets/a.png");
+  assert.equal(params.name, "file");
+  assert.deepEqual(params.formData, { kind: "avatar" });
+  const taskId = params.taskId as string;
+  assert.match(taskId, /^u[0-9]+$/);
+  assert.equal(h.read<string>("__task.taskId"), taskId);
+
+  h.engine.call("__qchatTaskEvent", [taskId, "progress", JSON.stringify({ progress: 25, totalBytesSent: 2, totalBytesExpectedToSend: 8 })]);
+  assert.deepEqual(plain(h.read("__progress")), [{ progress: 25, totalBytesSent: 2, totalBytesExpectedToSend: 8 }]);
+
+  h.respond(String(request?.payload.id), { ok: true, result: { data: "ok", statusCode: 200 } });
+  await settle();
+  assert.deepEqual(plain(h.read("__upload")), { data: "ok", statusCode: 200 });
+});
+
+test("uploadFile abort sends qchat.task and rejects the original call", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__failure = null;
+    globalThis.__task = wx.uploadFile({
+      url: "https://api.example.com/upload",
+      filePath: "a.png",
+      name: "file",
+      fail: function (error) { globalThis.__failure = error; },
+    });
+  `);
+  const upload = h.messages.at(-1);
+  const taskId = (upload?.payload.params as Record<string, unknown>).taskId as string;
+
+  h.evaluate(`__task.abort();`);
+  const abort = h.messages.at(-1);
+  assert.equal(abort?.payload.method, "qchat.task");
+  assert.deepEqual(abort?.payload.params, { taskId, op: "abort" });
+
+  h.respond(String(upload?.payload.id), { ok: false, error: { code: "API_CANCELLED", message: "The task was aborted." } });
+  await settle();
+  assert.deepEqual(plain(h.read("__failure")), { code: "API_CANCELLED", message: "The task was aborted." });
+});
+
+test("connectSocket returns a socket task with events, send and close", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__events = [];
+    globalThis.__socket = wx.connectSocket({
+      url: "wss://api.example.com/ws",
+      header: { "x-token": "t" },
+      protocols: ["qchat"],
+      success: function () { __events.push("success"); },
+    });
+    __socket.onOpen(function () { __events.push("open"); });
+    __socket.onMessage(function (event) { __events.push({ message: event.data }); });
+    __socket.onClose(function (event) { __events.push({ close: event.code }); });
+    __socket.onError(function (event) { __events.push({ error: event.message }); });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.connectSocket");
+  const params = request?.payload.params as Record<string, unknown>;
+  assert.equal(params.url, "wss://api.example.com/ws");
+  assert.deepEqual(params.protocols, ["qchat"]);
+  const taskId = params.taskId as string;
+  assert.match(taskId, /^w[0-9]+$/);
+
+  h.engine.call("__qchatTaskEvent", [taskId, "open", "{}"]);
+  h.engine.call("__qchatTaskEvent", [taskId, "message", JSON.stringify({ data: "hi", isBinary: false })]);
+  assert.deepEqual(plain(h.read("__events")), ["open", { message: "hi" }]);
+
+  h.evaluate(`__socket.send({ data: "ping" });`);
+  assert.deepEqual(h.messages.at(-1)?.payload.params, { taskId, op: "send", data: "ping" });
+
+  h.evaluate(`__socket.close({ code: 1001, reason: "bye" });`);
+  assert.deepEqual(h.messages.at(-1)?.payload.params, { taskId, op: "close", code: 1001, reason: "bye" });
+
+  const late = h.engine.call("__qchatTaskEvent", [taskId, "message", JSON.stringify({ data: "late", isBinary: false })]);
+  assert.equal((late.value as { code?: string }).code, "BRIDGE_PAGE_CLOSED");
+});
+
+test("a task event for an unknown id is rejected, never guessed", () => {
+  const h = createHarness();
+  const result = h.engine.call("__qchatTaskEvent", ["u99", "progress", "{}"]);
+  assert.equal((result.value as { code?: string }).code, "BRIDGE_PAGE_CLOSED");
 });

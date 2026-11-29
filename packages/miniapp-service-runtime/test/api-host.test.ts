@@ -1,20 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { RuntimeIdentity } from "@qchat/miniapp-contracts";
+import type { Permission, PermissionState, RuntimeIdentity } from "@qchat/miniapp-contracts";
 import {
+  ApiAdapterError,
+  HOST_ACTION_SHEET_EVENT,
+  HOST_ACTION_SHEET_RESULT_EVENT,
   HOST_LOADING_EVENT,
   HOST_MODAL_EVENT,
   HOST_MODAL_RESULT_EVENT,
+  HOST_NAVIGATION_BAR_EVENT,
+  HOST_TAB_BAR_EVENT,
   HOST_TOAST_EVENT,
+  MemoryClipboardAdapter,
   MemoryStorageAdapter,
   createApiHost,
   type ApiHost,
+  type ClipboardAdapter,
+  type LocationAdapter,
+  type LoginAdapter,
+  type MediaAdapter,
   type NetworkAdapter,
   type NetworkRequest,
   type NetworkResponse,
   type NavigationController,
   type NavigationResult,
+  type ScannerAdapter,
+  type SocketAdapter,
+  type SocketEvent,
   type SyncApiResult,
+  type ThemeControl,
+  type TransferAdapter,
 } from "../src/index.js";
 
 const identity: RuntimeIdentity = {
@@ -41,6 +56,7 @@ interface Harness {
   events: Array<{ event: string; payload: Record<string, unknown> }>;
   requests: NetworkRequest[];
   storage: MemoryStorageAdapter;
+  taskEvents: Array<{ taskId: string; event: string; data: Record<string, unknown> }>;
   call(method: string, params?: Record<string, unknown>): Promise<SyncApiResult>;
   sync(method: string, params?: Record<string, unknown>): SyncApiResult;
 }
@@ -53,6 +69,17 @@ function createHarness(options: {
   maxResponse?: number;
   requestTimeout?: number;
   systemInfo?: Record<string, unknown>;
+  menuButton?: Record<string, number>;
+  permission?: (permission: Permission) => PermissionState;
+  themeControl?: ThemeControl;
+  clipboard?: ClipboardAdapter;
+  media?: MediaAdapter;
+  scanner?: ScannerAdapter;
+  location?: LocationAdapter;
+  transfer?: TransferAdapter;
+  sockets?: SocketAdapter;
+  login?: LoginAdapter;
+  noEmit?: boolean;
 } = {}): Harness {
   const calls: RecordedCall[] = [];
   const events: Array<{ event: string; payload: Record<string, unknown> }> = [];
@@ -89,6 +116,8 @@ function createHarness(options: {
     },
   };
 
+  const taskEvents: Array<{ taskId: string; event: string; data: Record<string, unknown> }> = [];
+
   const host = createApiHost({
     identity,
     navigation,
@@ -106,10 +135,25 @@ function createHarness(options: {
     maxResponseBytes: options.maxResponse,
     requestTimeoutMs: options.requestTimeout ?? 1000,
     systemInfo: options.systemInfo ?? { platform: "android", windowWidth: 390 },
-    theme: () => "light",
-    emit(event, payload) {
-      events.push({ event, payload });
+    menuButton: options.menuButton,
+    permission: options.permission,
+    themeControl: options.themeControl,
+    clipboard: options.clipboard,
+    media: options.media,
+    scanner: options.scanner,
+    location: options.location,
+    transfer: options.transfer,
+    sockets: options.sockets,
+    login: options.login,
+    notifyTask(taskId, event, data) {
+      taskEvents.push({ taskId, event, data });
     },
+    theme: () => "light",
+    emit: options.noEmit
+      ? undefined
+      : (event, payload) => {
+          events.push({ event, payload });
+        },
   });
 
   function call(method: string, params: Record<string, unknown> = {}): Promise<SyncApiResult> {
@@ -127,6 +171,7 @@ function createHarness(options: {
     events,
     requests,
     storage: storage as MemoryStorageAdapter,
+    taskEvents,
     call,
     sync(method, params = {}) {
       return host.handleSync(method, params);
@@ -371,4 +416,448 @@ test("dispatch: an unregistered method is rejected; a registered M7 method is un
 
   const later = await h.call("wx.onThemeChange", {});
   assert.equal(!later.ok && later.error.code, "API_UNSUPPORTED");
+
+  const audio = await h.call("wx.createInnerAudioContext", {});
+  assert.equal(!audio.ok && audio.error.code, "API_UNSUPPORTED");
+});
+
+test("permissions: prompted APIs are denied until the host grants them", async () => {
+  const clipboard = new MemoryClipboardAdapter("seed");
+  const denied = createHarness({ clipboard });
+  const write = await denied.call("wx.setClipboardData", { data: "hello" });
+  assert.equal(!write.ok && write.error.code, "API_PERMISSION_DENIED");
+  assert.equal(clipboard.read(), "seed", "a denied call never reaches the adapter");
+
+  const granted = createHarness({
+    clipboard,
+    permission: (permission) => (permission === "clipboardWrite" || permission === "clipboardRead" ? "granted" : "denied"),
+  });
+  const wrote = await granted.call("wx.setClipboardData", { data: "hello" });
+  assert.equal(wrote.ok, true);
+  assert.equal(clipboard.read(), "hello");
+  const read = await granted.call("wx.getClipboardData");
+  assert.deepEqual(read, { ok: true, result: { data: "hello", errMsg: "wx.getClipboardData:ok" } });
+});
+
+test("clipboard: an adapter error keeps its code and an empty read is an empty string", async () => {
+  const failing: ClipboardAdapter = {
+    read: () => "",
+    write: () => Promise.reject(new ApiAdapterError("API_PERMISSION_DENIED", "The system clipboard is locked.")),
+  };
+  const h = createHarness({ clipboard: failing, permission: () => "granted" });
+  const write = await h.call("wx.setClipboardData", { data: "x" });
+  assert.equal(!write.ok && write.error.code, "API_PERMISSION_DENIED");
+  assert.match(!write.ok ? write.error.message : "", /clipboard is locked/);
+  const read = await h.call("wx.getClipboardData");
+  assert.equal(read.ok && (read.result as { data: string }).data, "");
+});
+
+test("bars: navigation bar and tab bar style are host events, not page CSS", async () => {
+  const h = createHarness();
+  const nav = await h.call("wx.setNavigationBarColor", {
+    frontColor: "#FFFFFF",
+    backgroundColor: "#101010",
+    animation: { duration: 200, timingFunction: "easeIn" },
+  });
+  assert.equal(nav.ok, true);
+  assert.deepEqual(h.events.at(-1), {
+    event: HOST_NAVIGATION_BAR_EVENT,
+    payload: { frontColor: "#ffffff", backgroundColor: "#101010", duration: 200, timingFunction: "easeIn" },
+  });
+
+  const bad = await h.call("wx.setNavigationBarColor", { frontColor: "white", backgroundColor: "#000000" });
+  assert.equal(!bad.ok && bad.error.code, "API_INVALID_ARGUMENT");
+  const badTiming = await h.call("wx.setNavigationBarColor", {
+    frontColor: "#000000",
+    backgroundColor: "#ffffff",
+    animation: { timingFunction: "bounce" },
+  });
+  assert.equal(!badTiming.ok && badTiming.error.code, "API_INVALID_ARGUMENT");
+
+  const tab = await h.call("wx.setTabBarStyle", { color: "#333333", borderStyle: "black" });
+  assert.equal(tab.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { color: "#333333", borderStyle: "black" } });
+
+  const empty = await h.call("wx.setTabBarStyle", {});
+  assert.equal(!empty.ok && empty.error.code, "API_INVALID_ARGUMENT");
+  const border = await h.call("wx.setTabBarStyle", { borderStyle: "grey" });
+  assert.equal(!border.ok && border.error.code, "API_INVALID_ARGUMENT");
+
+  const noSurface = createHarness({ noEmit: true });
+  const unsupported = await noSurface.call("wx.setNavigationBarColor", { frontColor: "#000000", backgroundColor: "#ffffff" });
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+});
+
+test("tab bar: a package without a tab bar rejects the style call", async () => {
+  const captured: { value: SyncApiResult | null } = { value: null };
+  const host = createApiHost({
+    identity,
+    navigation: { to: () => ({ ok: true }), back: () => ({ ok: true }) },
+    routes: ROUTES,
+    respond: (_id, response) => {
+      captured.value = response;
+    },
+    storage: new MemoryStorageAdapter(),
+    theme: () => "light",
+    emit: () => {},
+  });
+  host.handle({ id: "s1", method: "wx.setTabBarStyle", params: { color: "#000000" } });
+  const response = captured.value as SyncApiResult;
+  assert.equal(!response.ok && response.error.code, "NAVIGATION_NO_TAB_BAR");
+});
+
+test("action sheet: an item tap resolves, a dismissal cancels, and close fails it", async () => {
+  const h = createHarness();
+  const pending = h.call("wx.showActionSheet", { itemList: ["Open", "Share"], alertText: "Choose", itemColor: "#FF0000" });
+  assert.equal(h.host.pending(), 1);
+  const emitted = h.events.at(-1);
+  assert.equal(emitted?.event, HOST_ACTION_SHEET_EVENT);
+  assert.deepEqual(emitted?.payload, { id: emitted?.payload.id, itemList: ["Open", "Share"], itemColor: "#ff0000", alertText: "Choose" });
+  const id = emitted?.payload.id as string;
+
+  assert.equal(
+    h.host.handleHostEvent({ event: HOST_ACTION_SHEET_RESULT_EVENT, payload: { id: "a999", tapIndex: 0 } })?.code,
+    "BRIDGE_INVALID_MESSAGE",
+  );
+  assert.equal(h.host.handleHostEvent({ event: HOST_ACTION_SHEET_RESULT_EVENT, payload: { id, tapIndex: 1 } }), null);
+  const tapped = await pending;
+  assert.deepEqual(tapped, { ok: true, result: { tapIndex: 1, errMsg: "wx.showActionSheet:ok" } });
+
+  const cancel = h.call("wx.showActionSheet", { itemList: ["Only"] });
+  const cancelId = h.events.at(-1)?.payload.id as string;
+  assert.equal(h.host.handleHostEvent({ event: HOST_ACTION_SHEET_RESULT_EVENT, payload: { id: cancelId, tapIndex: -1 } }), null);
+  const dismissed = await cancel;
+  assert.equal(!dismissed.ok && dismissed.error.code, "API_CANCELLED");
+
+  const waiting = h.call("wx.showActionSheet", { itemList: ["Only"] });
+  assert.equal(h.host.pending(), 1);
+  h.host.close();
+  const closed = await waiting;
+  assert.equal(!closed.ok && closed.error.code, "BRIDGE_PAGE_CLOSED");
+
+  const bad = await h.call("wx.showActionSheet", { itemList: [] });
+  assert.equal(!bad.ok && bad.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("media: chooseImage and chooseMedia map the picker result", async () => {
+  const requests: string[] = [];
+  const media: MediaAdapter = {
+    async choose(request) {
+      requests.push(request.api);
+      if (request.api === "wx.chooseImage") {
+        return [{ path: "tmp/a.png", size: 12, kind: "image", width: 10, height: 20 }];
+      }
+      return [{ path: "tmp/b.mp4", size: 99, kind: "video", duration: 3 }];
+    },
+  };
+  const h = createHarness({ media, permission: () => "granted" });
+
+  const image = await h.call("wx.chooseImage", { count: 1, sizeType: ["compressed"], sourceType: ["album"] });
+  assert.equal(image.ok, true);
+  assert.deepEqual(image.ok && (image.result as Record<string, unknown>), {
+    tempFilePaths: ["tmp/a.png"],
+    tempFiles: [{ path: "tmp/a.png", size: 12, type: "image", width: 10, height: 20 }],
+    errMsg: "wx.chooseImage:ok",
+  });
+
+  const video = await h.call("wx.chooseMedia", { mediaType: ["video"], maxDuration: 30, camera: "front" });
+  assert.equal(video.ok, true);
+  const payload = video.ok ? (video.result as Record<string, unknown>) : {};
+  assert.equal(payload.type, "video");
+  assert.deepEqual(payload.tempFiles, [{ path: "tmp/b.mp4", size: 99, type: "video", duration: 3 }]);
+  assert.deepEqual(requests, ["wx.chooseImage", "wx.chooseMedia"]);
+
+  const tooMany = await h.call("wx.chooseImage", { count: 10 });
+  assert.equal(!tooMany.ok && tooMany.error.code, "API_INVALID_ARGUMENT");
+  const badKind = await h.call("wx.chooseMedia", { mediaType: ["audio"] });
+  assert.equal(!badKind.ok && badKind.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("media: a cancelled picker and an empty result are API_CANCELLED", async () => {
+  const cancelled: MediaAdapter = { choose: () => Promise.reject(new ApiAdapterError("API_CANCELLED")) };
+  const h = createHarness({ media: cancelled, permission: () => "granted" });
+  const result = await h.call("wx.chooseImage", {});
+  assert.equal(!result.ok && result.error.code, "API_CANCELLED");
+
+  const empty = createHarness({ media: { choose: async () => [] }, permission: () => "granted" });
+  const none = await empty.call("wx.chooseImage", {});
+  assert.equal(!none.ok && none.error.code, "API_CANCELLED");
+});
+
+test("media: a camera-only pick needs the camera permission, not only the album one", async () => {
+  let asked: string[] = [];
+  const media: MediaAdapter = { choose: async () => [{ path: "tmp/a.png", size: 1, kind: "image" }] };
+  const h = createHarness({
+    media,
+    permission: (permission) => {
+      asked.push(permission);
+      return permission === "photoLibrary" ? "granted" : "denied";
+    },
+  });
+  const result = await h.call("wx.chooseImage", { sourceType: ["camera"] });
+  assert.equal(!result.ok && result.error.code, "API_PERMISSION_DENIED");
+  assert.ok(asked.includes("camera"));
+});
+
+test("scan and location: validated results, failures and unsupported adapters", async () => {
+  const h = createHarness({
+    scanner: { scan: async () => ({ result: "https://qchat.app", scanType: "QR_CODE", charSet: "UTF-8" }) },
+    location: { get: async () => ({ latitude: 10.5, longitude: 106.25, accuracy: 5, speed: 0 }) },
+    permission: () => "granted",
+  });
+
+  const scan = await h.call("wx.scanCode", { onlyFromCamera: true, scanType: ["qrCode"] });
+  assert.deepEqual(scan, {
+    ok: true,
+    result: { result: "https://qchat.app", scanType: "QR_CODE", charSet: "UTF-8", errMsg: "wx.scanCode:ok" },
+  });
+  const badScan = await h.call("wx.scanCode", { scanType: ["nfc"] });
+  assert.equal(!badScan.ok && badScan.error.code, "API_INVALID_ARGUMENT");
+
+  const fix = await h.call("wx.getLocation", { type: "gcj02", isHighAccuracy: true, highAccuracyExpireTime: 5000 });
+  assert.equal(fix.ok, true);
+  assert.deepEqual(fix.ok && (fix.result as Record<string, unknown>), {
+    latitude: 10.5,
+    longitude: 106.25,
+    accuracy: 5,
+    speed: 0,
+    errMsg: "wx.getLocation:ok",
+  });
+  const badType = await h.call("wx.getLocation", { type: "mars" });
+  assert.equal(!badType.ok && badType.error.code, "API_INVALID_ARGUMENT");
+
+  const brokenFix = createHarness({
+    location: { get: async () => ({ latitude: Number.NaN, longitude: 0 }) },
+    permission: () => "granted",
+  });
+  const invalid = await brokenFix.call("wx.getLocation", {});
+  assert.equal(!invalid.ok && invalid.error.code, "API_FAILED");
+
+  const absent = createHarness({ permission: () => "granted" });
+  assert.equal((await absent.call("wx.scanCode", {})).ok, false);
+  const unsupported = await absent.call("wx.getLocation", {});
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+});
+
+test("upload: progress reaches the task, the result carries the body, and abort cancels", async () => {
+  const progress = { current: 0 };
+  const transfer: TransferAdapter = {
+    async upload(_request, hooks) {
+      hooks.onProgress?.({ progress: 40, totalBytesSent: 4, totalBytesExpectedToSend: 10 });
+      progress.current = 40;
+      return { statusCode: 201, data: '{"id":7}' };
+    },
+    async download() {
+      throw new Error("not used");
+    },
+  };
+  const h = createHarness({ transfer });
+  const result = await h.call("wx.uploadFile", {
+    url: "https://api.example.com/upload",
+    filePath: "assets/a.png",
+    name: "file",
+    taskId: "u1",
+  });
+  assert.equal(progress.current, 40);
+  assert.deepEqual(result, { ok: true, result: { data: '{"id":7}', statusCode: 201, errMsg: "wx.uploadFile:ok" } });
+  assert.deepEqual(h.taskEvents, [
+    { taskId: "u1", event: "progress", data: { progress: 40, totalBytesSent: 4, totalBytesExpectedToSend: 10 } },
+  ]);
+
+  const badPath = await h.call("wx.uploadFile", {
+    url: "https://api.example.com/upload",
+    filePath: "../secret",
+    name: "file",
+    taskId: "u2",
+  });
+  assert.equal(!badPath.ok && badPath.error.code, "API_INVALID_ARGUMENT");
+  const badDomain = await h.call("wx.uploadFile", {
+    url: "https://evil.example/upload",
+    filePath: "a.png",
+    name: "file",
+    taskId: "u3",
+  });
+  assert.equal(!badDomain.ok && badDomain.error.code, "NETWORK_DOMAIN_REJECTED");
+});
+
+test("upload: abort rejects the original call and leaves no task", async () => {
+  let aborted = false;
+  const transfer: TransferAdapter = {
+    upload(_request, hooks) {
+      return new Promise((_resolve, reject) => {
+        hooks.signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(new ApiAdapterError("API_CANCELLED"));
+        });
+      });
+    },
+    download: async () => ({ statusCode: 200, tempFilePath: "tmp/x", bytes: 1 }),
+  };
+  const h = createHarness({ transfer });
+  const upload = h.call("wx.uploadFile", {
+    url: "https://api.example.com/upload",
+    filePath: "a.png",
+    name: "file",
+    taskId: "u1",
+  });
+  assert.equal(h.host.pending(), 1);
+  const abort = await h.call("qchat.task", { taskId: "u1", op: "abort" });
+  assert.equal(abort.ok, true);
+  const cancelled = await upload;
+  assert.equal(aborted, true);
+  assert.equal(!cancelled.ok && cancelled.error.code, "API_CANCELLED");
+  assert.equal(h.host.pending(), 0);
+
+  const missing = await h.call("qchat.task", { taskId: "u9", op: "abort" });
+  assert.equal(!missing.ok && missing.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("download: progress uses the download field names and the path comes back", async () => {
+  const transfer: TransferAdapter = {
+    upload: async () => ({ statusCode: 200, data: "" }),
+    async download(_request, hooks) {
+      hooks.onProgress?.({ progress: 100, totalBytesSent: 64, totalBytesExpectedToSend: 64 });
+      return { statusCode: 200, tempFilePath: "tmp/file.bin", bytes: 64 };
+    },
+  };
+  const h = createHarness({ transfer });
+  const result = await h.call("wx.downloadFile", { url: "https://api.example.com/file.bin", taskId: "d1" });
+  assert.deepEqual(result, {
+    ok: true,
+    result: { tempFilePath: "tmp/file.bin", statusCode: 200, errMsg: "wx.downloadFile:ok" },
+  });
+  assert.deepEqual(h.taskEvents, [
+    {
+      taskId: "d1",
+      event: "progress",
+      data: { progress: 100, totalBytesWritten: 64, totalBytesExpectedToWrite: 64 },
+    },
+  ]);
+});
+
+test("socket: open, message, send and close go through the task", async () => {
+  const sent: string[] = [];
+  const closed: Array<{ code?: number; reason?: string }> = [];
+  const listeners: Array<(event: SocketEvent) => void> = [];
+  const sockets: SocketAdapter = {
+    async open(_request, onEvent) {
+      listeners.push(onEvent);
+      onEvent({ type: "open" });
+      return {
+        send(data: string) {
+          sent.push(data);
+        },
+        close(code?: number, reason?: string) {
+          closed.push({ code, reason });
+        },
+      };
+    },
+  };
+  const h = createHarness({ sockets });
+  const result = await h.call("wx.connectSocket", {
+    url: "wss://api.example.com/ws",
+    protocols: ["qchat"],
+    taskId: "w1",
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(h.taskEvents, [{ taskId: "w1", event: "open", data: {} }]);
+
+  listeners[0]({ type: "message", data: "hi", isBinary: false });
+  assert.deepEqual(h.taskEvents.at(-1), { taskId: "w1", event: "message", data: { data: "hi", isBinary: false } });
+
+  const send = await h.call("qchat.task", { taskId: "w1", op: "send", data: "ping" });
+  assert.equal(send.ok, true);
+  assert.deepEqual(sent, ["ping"]);
+
+  const badSend = await h.call("qchat.task", { taskId: "w1", op: "send", data: 42 });
+  assert.equal(!badSend.ok && badSend.error.code, "API_INVALID_ARGUMENT");
+
+  const close = await h.call("qchat.task", { taskId: "w1", op: "close", code: 1001, reason: "bye" });
+  assert.equal(close.ok, true);
+  assert.deepEqual(closed, [{ code: 1001, reason: "bye" }]);
+  assert.equal(h.host.pending(), 0);
+
+  const again = await h.call("qchat.task", { taskId: "w1", op: "close" });
+  assert.equal(!again.ok && again.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("socket: a refused URL and a failed connection answer honestly", async () => {
+  const sockets: SocketAdapter = {
+    open: () => Promise.reject(new ApiAdapterError("API_FAILED", "The handshake was refused.")),
+  };
+  const h = createHarness({ sockets });
+  const plain = await h.call("wx.connectSocket", { url: "https://api.example.com/ws", taskId: "w1" });
+  assert.equal(!plain.ok && plain.error.code, "NETWORK_HTTPS_REQUIRED");
+  const refused = await h.call("wx.connectSocket", { url: "wss://api.example.com/ws", taskId: "w2" });
+  assert.equal(!refused.ok && refused.error.code, "API_FAILED");
+  assert.match(!refused.ok ? refused.error.message : "", /handshake was refused/);
+});
+
+test("socket: closing the host closes the live connection", async () => {
+  const closed: Array<{ code?: number; reason?: string }> = [];
+  const sockets: SocketAdapter = {
+    async open() {
+      return {
+        send() {},
+        close(code?: number, reason?: string) {
+          closed.push({ code, reason });
+        },
+      };
+    },
+  };
+  const h = createHarness({ sockets });
+  await h.call("wx.connectSocket", { url: "wss://api.example.com/ws", taskId: "w1" });
+  assert.equal(h.host.pending(), 1);
+  h.host.close();
+  assert.deepEqual(closed, [{ code: 1000, reason: "page closed" }]);
+  assert.equal(h.host.pending(), 0);
+});
+
+test("login: the QChat code exchange is a seam, never a session token", async () => {
+  const h = createHarness({ login: { code: async () => ({ code: "one-time-code" }) } });
+  const result = await h.call("wx.login", {});
+  assert.deepEqual(result, { ok: true, result: { code: "one-time-code", errMsg: "wx.login:ok" } });
+
+  const absent = createHarness();
+  const unsupported = await absent.call("wx.login", {});
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+
+  const empty = createHarness({ login: { code: async () => ({ code: "" }) } });
+  const invalid = await empty.call("wx.login", {});
+  assert.equal(!invalid.ok && invalid.error.code, "API_FAILED");
+});
+
+test("theme: qchat.setColorScheme validates, forwards and reports the resolved theme", async () => {
+  const seen: string[] = [];
+  const themeControl: ThemeControl = {
+    setColorScheme(scheme) {
+      seen.push(scheme);
+      return { ok: true, theme: scheme === "dark" ? "dark" : "light" };
+    },
+  };
+  const h = createHarness({ themeControl });
+  const dark = await h.call("qchat.setColorScheme", { colorScheme: "dark" });
+  assert.deepEqual(dark, { ok: true, result: { theme: "dark", errMsg: "qchat.setColorScheme:ok" } });
+  const auto = await h.call("qchat.setColorScheme", { colorScheme: "auto" });
+  assert.equal(auto.ok, true);
+  assert.deepEqual(seen, ["dark", "auto"]);
+
+  const bad = await h.call("qchat.setColorScheme", { colorScheme: "sepia" });
+  assert.equal(!bad.ok && bad.error.code, "THEME_INVALID_VALUE");
+
+  const absent = createHarness();
+  const unsupported = await absent.call("qchat.setColorScheme", { colorScheme: "dark" });
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+});
+
+test("menu button: the host-measured rectangle is a synchronous read", () => {
+  const h = createHarness({ menuButton: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 } });
+  assert.deepEqual(h.sync("wx.getMenuButtonBoundingClientRect"), {
+    ok: true,
+    result: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 },
+  });
+
+  const absent = createHarness();
+  const result = absent.sync("wx.getMenuButtonBoundingClientRect");
+  assert.equal(!result.ok && result.error.code, "API_UNSUPPORTED");
 });

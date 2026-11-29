@@ -15,6 +15,8 @@ import {
   diffRenderTree,
   type DomAdapter,
   type EventBinding,
+  type Permission,
+  type PermissionState,
   type RenderNode,
   type ResolvedTheme,
   type RuntimeIdentity,
@@ -34,9 +36,17 @@ import {
   invokeWxsEvent,
   wxsEventDetail,
   type ApiHost,
+  type ClipboardAdapter,
   type EngineEvaluation,
+  type LocationAdapter,
+  type LoginAdapter,
+  type MediaAdapter,
   type NetworkAdapter,
+  type ScannerAdapter,
+  type SocketAdapter,
   type StorageAdapter,
+  type ThemeControl,
+  type TransferAdapter,
 } from "@qchat/miniapp-service-runtime";
 import {
   MemoryDomAdapter,
@@ -61,6 +71,17 @@ export interface SampleHostOptions {
   identity?: RuntimeIdentity;
   storageQuotaBytes?: number;
   requestTimeoutMs?: number;
+  /** Capsule rectangle, as the device host measured it. */
+  menuButton?: Readonly<Record<string, number>>;
+  /** Permission state of this app; prompted permissions are denied when absent. */
+  permission?: (permission: Permission) => PermissionState;
+  clipboard?: ClipboardAdapter;
+  media?: MediaAdapter;
+  scanner?: ScannerAdapter;
+  location?: LocationAdapter;
+  transfer?: TransferAdapter;
+  sockets?: SocketAdapter;
+  login?: LoginAdapter;
 }
 
 export interface HostEvent {
@@ -131,6 +152,8 @@ function resolveTheme(declared: unknown, host: ResolvedTheme): ResolvedTheme {
 export function createSampleHost(sample: SamplePackage, options: SampleHostOptions = {}): SampleHost {
   const dom = options.dom ?? new MemoryDomAdapter();
   const hostTheme = options.hostTheme ?? "light";
+  /** `qchat.setColorScheme` override; `null` means the package declaration wins. */
+  let declaredScheme: string | null = null;
   const identity = options.identity ?? DEFAULT_IDENTITY;
   const events: HostEvent[] = [];
   const engine = createNodeEngine();
@@ -172,13 +195,29 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     if (override === "light" || override === "dark" || override === "auto") {
       return resolveTheme(override, hostTheme);
     }
-    return resolveTheme(sample.app.qxColorScheme, hostTheme);
+    return resolveTheme(declaredScheme ?? sample.app.qxColorScheme, hostTheme);
   }
 
   function currentTheme(): ResolvedTheme {
     const record = currentPageId === null ? undefined : openPages.get(currentPageId);
-    return record ? pageTheme(record.page) : resolveTheme(sample.app.qxColorScheme, hostTheme);
+    return record ? pageTheme(record.page) : resolveTheme(declaredScheme ?? sample.app.qxColorScheme, hostTheme);
   }
+
+  /**
+   * `qchat.setColorScheme` (ADR 006 item 2). The host owns the declaration, so
+   * the sample host stores the override, re-themes the open page and pushes the
+   * resolved value to the engine's `wx.onThemeChange` listeners.
+   */
+  const themeControl: ThemeControl = {
+    setColorScheme(scheme) {
+      declaredScheme = scheme;
+      const theme = currentTheme();
+      const record = currentPageId === null ? undefined : openPages.get(currentPageId);
+      if (record) view.setTheme(pageTheme(record.page));
+      sdk.setTheme(theme);
+      return { ok: true, theme };
+    },
+  };
 
   /**
    * Turn page data into a tree. Every custom component in the tree asks the
@@ -377,6 +416,19 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     requestTimeoutMs: options.requestTimeoutMs,
     systemInfo: options.systemInfo,
     theme: currentTheme,
+    menuButton: options.menuButton,
+    permission: options.permission,
+    themeControl,
+    clipboard: options.clipboard,
+    media: options.media,
+    scanner: options.scanner,
+    location: options.location,
+    transfer: options.transfer,
+    sockets: options.sockets,
+    login: options.login,
+    notifyTask(taskId, event, data) {
+      ensure(sdk.taskEvent(taskId, event as "progress" | "open" | "message" | "close" | "error", data), `task ${event}`);
+    },
     emit(event, payload) {
       events.push({ event, payload: structuredClone(payload) });
     },

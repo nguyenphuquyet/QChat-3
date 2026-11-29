@@ -61,6 +61,18 @@ test("auto theme follows the host and system info reaches the page", () => {
   host.close();
 });
 
+test("qchat.setColorScheme re-resolves the theme and re-themes the open page", () => {
+  const host = createSampleHost(loadSample(ROOT), { hostTheme: "light" });
+  const dom = host.dom as MemoryDomAdapter;
+  host.launch();
+  assert.equal(host.theme(), "light");
+
+  host.api.handle({ id: "s1", method: "qchat.setColorScheme", params: { colorScheme: "dark" } });
+  assert.equal(host.theme(), "dark", "the override replaces the auto declaration");
+  assert.equal(dom.theme, "dark", "the view root is re-themed");
+  host.close();
+});
+
 test("an asynchronous storage call resolves and patches the page", async () => {
   const storage = new MemoryStorageAdapter();
   const host = createSampleHost(loadSample(ROOT), { storage });

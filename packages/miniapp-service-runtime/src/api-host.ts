@@ -11,18 +11,30 @@
 import {
   API_REGISTRY,
   ERROR_CODES,
+  IMPLICIT_PERMISSIONS,
   SYSTEM_INFO_FIELDS,
   apiByName,
   miniAppError,
+  type ColorScheme,
   type ErrorCode,
   type MiniAppError,
+  type Permission,
+  type PermissionState,
   type ResolvedTheme,
   type RuntimeIdentity,
 } from "@qchat/miniapp-contracts";
+import { errorFromAdapter } from "./adapter-error.js";
+import type { ClipboardAdapter } from "./clipboard.js";
+import type { LocationAdapter, ScannerAdapter } from "./device.js";
+import type { LoginAdapter } from "./login.js";
+import type { MediaAdapter, MediaKind, MediaSize, MediaSource } from "./media.js";
 import type { NavigationController } from "./navigation.js";
 import { NetworkAdapterError, type NetworkAdapter } from "./network.js";
 import type { SdkBridgeRequest, SyncApiResult } from "./sdk-runtime.js";
+import type { SocketAdapter, SocketConnection } from "./socket.js";
 import { utf8Bytes, type StorageAdapter } from "./storage.js";
+import type { ThemeControl } from "./theme-control.js";
+import type { TransferAdapter } from "./transfer.js";
 
 export const DEFAULT_STORAGE_QUOTA_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_MAX_VALUE_BYTES = 1024 * 1024;
@@ -32,6 +44,17 @@ export const HOST_TOAST_EVENT = "host.toast" as const;
 export const HOST_LOADING_EVENT = "host.loading" as const;
 export const HOST_MODAL_EVENT = "host.modal" as const;
 export const HOST_MODAL_RESULT_EVENT = "host.modalResult" as const;
+export const HOST_NAVIGATION_BAR_EVENT = "host.navigationBar" as const;
+export const HOST_TAB_BAR_EVENT = "host.tabBar" as const;
+export const HOST_ACTION_SHEET_EVENT = "host.actionSheet" as const;
+export const HOST_ACTION_SHEET_RESULT_EVENT = "host.actionSheetResult" as const;
+
+const MEDIA_KINDS: readonly MediaKind[] = ["image", "video"];
+const MEDIA_SOURCES: readonly MediaSource[] = ["album", "camera"];
+const MEDIA_SIZES: readonly MediaSize[] = ["original", "compressed"];
+const SCAN_TYPES = ["barCode", "qrCode", "datamatrix", "pdf417"] as const;
+const BORDER_STYLES = new Set(["black", "white"]);
+const TASK_OPS = new Set(["abort", "send", "close"]);
 
 const METHODS = new Set(["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"]);
 const FORBIDDEN_HEADERS = new Set(["cookie", "set-cookie", "host", "connection", "content-length", "transfer-encoding"]);
@@ -57,9 +80,31 @@ export interface ApiHostOptions {
   requestTimeoutMs?: number;
   /** Fields the host measured; `theme` is always the resolved theme. */
   systemInfo?: Readonly<Record<string, unknown>>;
+  /** Capsule rectangle the host measured; absent means the sync API is unsupported. */
+  menuButton?: Readonly<Record<string, number>>;
   /** Resolved theme of the current page. */
   theme: () => ResolvedTheme;
-  /** Typed host events (toast, loading, modal) drawn outside the WebView. */
+  /** Permission state of this app; prompted permissions are denied when absent. */
+  permission?: (permission: Permission) => PermissionState;
+  /** Runtime color-scheme switch; absent means `qchat.setColorScheme` is unsupported. */
+  themeControl?: ThemeControl;
+  /** Host clipboard; absent means both clipboard APIs are unsupported. */
+  clipboard?: ClipboardAdapter;
+  /** Host media picker; absent means both media APIs are unsupported. */
+  media?: MediaAdapter;
+  /** Host scanner; absent means `wx.scanCode` is unsupported. */
+  scanner?: ScannerAdapter;
+  /** Host location provider; absent means `wx.getLocation` is unsupported. */
+  location?: LocationAdapter;
+  /** Upload/download transport; absent means both APIs are unsupported. */
+  transfer?: TransferAdapter;
+  /** WebSocket transport; absent means `wx.connectSocket` is unsupported. */
+  sockets?: SocketAdapter;
+  /** QChat login code provider; absent means `wx.login` is unsupported. */
+  login?: LoginAdapter;
+  /** Delivers a task event (progress, socket event) into the engine. */
+  notifyTask?: (taskId: string, event: string, data: Record<string, unknown>) => void;
+  /** Typed host events (toast, loading, modal, bars, action sheet). */
   emit?: (event: string, payload: Record<string, unknown>) => void;
   now?: () => number;
 }
@@ -186,6 +231,31 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   const domains = options.domains ?? [];
   const modals = new Map<string, string>();
   let modalSeq = 0;
+  const sheets = new Map<string, string>();
+  let sheetSeq = 0;
+  interface TaskEntry {
+    kind: "upload" | "download" | "socket";
+    controller: AbortController;
+    connection?: SocketConnection;
+    requestId?: string;
+    method?: string;
+  }
+  const tasks = new Map<string, TaskEntry>();
+
+  /**
+   * Prompted permissions are denied unless the host grants them; implicit ones
+   * (network, storage) are part of install consent. There is no silent prompt.
+   */
+  function permissionFailure(permission: Permission | null): SyncApiResult | null {
+    if (!permission) return null;
+    const state: PermissionState = options.permission
+      ? options.permission(permission)
+      : (IMPLICIT_PERMISSIONS as readonly string[]).includes(permission)
+        ? "granted"
+        : "prompt";
+    if (state === "granted") return null;
+    return failure("API_PERMISSION_DENIED", `The Mini App has not been granted "${permission}" (${state}).`);
+  }
 
   // The API host answers only registered methods; this set is derived, never
   // hand-written, so an unregistered name can never reach a handler.
@@ -437,6 +507,514 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     }
   }
 
+  function hostSurface(): SyncApiResult | null {
+    return options.emit ? null : failure("API_UNSUPPORTED", "The host has no UI surface.");
+  }
+
+  function readColor(value: unknown): string | null {
+    return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : null;
+  }
+
+  function readList<T extends string>(value: unknown, allowed: readonly T[], max: number): T[] | null {
+    if (!Array.isArray(value) || value.length === 0 || value.length > max) return null;
+    const out: T[] = [];
+    for (const item of value) {
+      if (typeof item !== "string" || !(allowed as readonly string[]).includes(item) || out.includes(item as T)) return null;
+      out.push(item as T);
+    }
+    return out;
+  }
+
+  function readHeaders(value: unknown): { header?: Record<string, string>; error?: SyncApiResult } {
+    const header: Record<string, string> = {};
+    if (value === undefined) return { header };
+    if (!isRecord(value)) return { error: failure("API_INVALID_ARGUMENT", "header must be an object.") };
+    const names = Object.keys(value);
+    if (names.length > 50) return { error: failure("API_INVALID_ARGUMENT", "Too many request headers.") };
+    let bytes = 0;
+    for (const name of names) {
+      const text = value[name];
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(name) || typeof text !== "string" || text.length > 1024) {
+        return { error: failure("API_INVALID_ARGUMENT", "Invalid request header.") };
+      }
+      if (FORBIDDEN_HEADERS.has(name.toLowerCase())) {
+        return { error: failure("API_INVALID_ARGUMENT", "This header is controlled by the host.") };
+      }
+      bytes += utf8Bytes(name) + utf8Bytes(text);
+      if (bytes > 8 * 1024) return { error: failure("API_INVALID_ARGUMENT", "Request headers are too large.") };
+      header[name] = text;
+    }
+    return { header };
+  }
+
+  function networkUrl(value: unknown, protocol: "https:" | "wss:"): { url?: URL; error?: SyncApiResult } {
+    const raw = readString(value, 2048);
+    if (raw === null) return { error: failure("API_INVALID_ARGUMENT", "url must be a non-empty string.") };
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return { error: failure("API_INVALID_ARGUMENT", "url is not a valid URL.") };
+    }
+    if (url.protocol !== protocol) {
+      return {
+        error: failure(
+          "NETWORK_HTTPS_REQUIRED",
+          protocol === "wss:" ? "Only WSS connections are allowed." : "Only HTTPS requests are allowed.",
+        ),
+      };
+    }
+    if (url.username !== "" || url.password !== "" || (url.port !== "" && url.port !== "443")) {
+      return { error: failure("NETWORK_DOMAIN_REJECTED", "Credentials and non-default ports are not allowed.") };
+    }
+    if (!hostnameAllowed(url.hostname, domains)) return { error: failure("NETWORK_DOMAIN_REJECTED") };
+    return { url };
+  }
+
+  function setNavigationBarColor(id: string, method: string, params: Record<string, unknown>): void {
+    const frontColor = readColor(params.frontColor);
+    const backgroundColor = readColor(params.backgroundColor);
+    if (frontColor === null || backgroundColor === null) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "frontColor and backgroundColor must be #RRGGBB."));
+    }
+    let duration = 0;
+    let timingFunction = "linear";
+    if (params.animation !== undefined) {
+      if (!isRecord(params.animation)) return answer(id, method, failure("API_INVALID_ARGUMENT", "animation must be an object."));
+      if (params.animation.duration !== undefined) {
+        const parsed = readInteger(params.animation.duration, 0, 1000);
+        if (parsed === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "animation.duration must be 0-1000 ms."));
+        duration = parsed;
+      }
+      if (params.animation.timingFunction !== undefined) {
+        const allowed = ["linear", "easeIn", "easeOut", "easeInOut"];
+        if (typeof params.animation.timingFunction !== "string" || !allowed.includes(params.animation.timingFunction)) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "animation.timingFunction is not supported."));
+        }
+        timingFunction = params.animation.timingFunction;
+      }
+    }
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    options.emit?.(HOST_NAVIGATION_BAR_EVENT, { frontColor, backgroundColor, duration, timingFunction });
+    return answer(id, method, success());
+  }
+
+  function setTabBarStyle(id: string, method: string, params: Record<string, unknown>): void {
+    if (tabs.size === 0) return answer(id, method, failure("NAVIGATION_NO_TAB_BAR"));
+    const style: Record<string, unknown> = {};
+    for (const name of ["color", "selectedColor", "backgroundColor"] as const) {
+      if (params[name] === undefined) continue;
+      const color = readColor(params[name]);
+      if (color === null) return answer(id, method, failure("API_INVALID_ARGUMENT", `${name} must be #RRGGBB.`));
+      style[name] = color;
+    }
+    if (params.borderStyle !== undefined) {
+      if (typeof params.borderStyle !== "string" || !BORDER_STYLES.has(params.borderStyle)) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "borderStyle must be black or white."));
+      }
+      style.borderStyle = params.borderStyle;
+    }
+    if (Object.keys(style).length === 0) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "At least one tab bar style field is required."));
+    }
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    options.emit?.(HOST_TAB_BAR_EVENT, style);
+    return answer(id, method, success());
+  }
+
+  function showActionSheet(id: string, method: string, params: Record<string, unknown>): void {
+    const items = params.itemList;
+    if (!Array.isArray(items) || items.length === 0 || items.length > 6) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "itemList must contain 1-6 labels."));
+    }
+    const itemList: string[] = [];
+    for (const item of items) {
+      if (typeof item !== "string" || item.length === 0 || item.length > 64) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "Every itemList label must be 1-64 characters."));
+      }
+      itemList.push(item);
+    }
+    const payload: Record<string, unknown> = { itemList };
+    if (params.itemColor !== undefined) {
+      const color = readColor(params.itemColor);
+      if (color === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "itemColor must be #RRGGBB."));
+      payload.itemColor = color;
+    }
+    if (params.alertText !== undefined) {
+      const alertText = readText(params.alertText, 128);
+      if (alertText === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "alertText is too long."));
+      payload.alertText = alertText;
+    }
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    sheetSeq += 1;
+    const sheetId = `a${sheetSeq}`;
+    sheets.set(sheetId, id);
+    options.emit?.(HOST_ACTION_SHEET_EVENT, { id: sheetId, ...payload });
+  }
+
+  function clipboardWrite(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.clipboard) return answer(id, method, failure("API_UNSUPPORTED", "The host has no clipboard adapter."));
+    const text = readText(params.data, 64 * 1024);
+    if (text === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "data must be a string of at most 64 KB."));
+    Promise.resolve(options.clipboard.write(text)).then(
+      () => answer(id, method, success()),
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause) }),
+    );
+  }
+
+  function clipboardRead(id: string, method: string): void {
+    if (!options.clipboard) return answer(id, method, failure("API_UNSUPPORTED", "The host has no clipboard adapter."));
+    Promise.resolve(options.clipboard.read()).then(
+      (text) => answer(id, method, success({ data: typeof text === "string" ? text : "" })),
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause) }),
+    );
+  }
+
+  function chooseMedia(id: string, method: string, params: Record<string, unknown>, api: "wx.chooseImage" | "wx.chooseMedia"): void {
+    if (!options.media) return answer(id, method, failure("API_UNSUPPORTED", "The host has no media picker."));
+    const count = params.count === undefined ? 9 : readInteger(params.count, 1, 9);
+    if (count === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "count must be 1-9."));
+    const kinds: MediaKind[] | null =
+      api === "wx.chooseImage"
+        ? ["image"]
+        : params.mediaType === undefined
+          ? ["image"]
+          : readList(params.mediaType, MEDIA_KINDS, 2);
+    if (kinds === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "mediaType must list image and/or video."));
+    const sources: MediaSource[] | null =
+      params.sourceType === undefined ? ["album", "camera"] : readList(params.sourceType, MEDIA_SOURCES, 2);
+    if (sources === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "sourceType must list album and/or camera."));
+    const sizes: MediaSize[] | null =
+      params.sizeType === undefined ? ["original", "compressed"] : readList(params.sizeType, MEDIA_SIZES, 2);
+    if (sizes === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "sizeType must list original and/or compressed."));
+    const maxDurationSeconds = params.maxDuration === undefined ? 10 : readInteger(params.maxDuration, 1, 60);
+    if (maxDurationSeconds === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "maxDuration must be 1-60 seconds."));
+    if (params.camera !== undefined && params.camera !== "back" && params.camera !== "front") {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "camera must be back or front."));
+    }
+    // A camera-only pick needs the camera permission; the album needs the
+    // photo library. Both are prompted permissions the host must grant.
+    if (sources.length === 1 && sources[0] === "camera") {
+      const denied = permissionFailure("camera");
+      if (denied) return answer(id, method, denied);
+    }
+    options.media.choose({ api, count, kinds, sources, sizes, maxDurationSeconds, camera: params.camera === "front" ? "front" : "back" }).then(
+      (files) => {
+        const picked: Record<string, unknown>[] = [];
+        for (const file of files.slice(0, count)) {
+          if (typeof file.path !== "string" || file.path.length === 0 || file.path.length > 1024) continue;
+          const entry: Record<string, unknown> = {
+            path: file.path,
+            size: typeof file.size === "number" && file.size >= 0 ? file.size : 0,
+            type: file.kind === "video" ? "video" : "image",
+          };
+          if (typeof file.width === "number") entry.width = file.width;
+          if (typeof file.height === "number") entry.height = file.height;
+          if (typeof file.duration === "number") entry.duration = file.duration;
+          picked.push(entry);
+        }
+        if (picked.length === 0) return answer(id, method, failure("API_CANCELLED", "No file was picked."));
+        if (api === "wx.chooseImage") {
+          answer(id, method, success({ tempFilePaths: picked.map((file) => file.path), tempFiles: picked }));
+        } else {
+          const type = picked[0]?.type === "video" ? "video" : "image";
+          answer(id, method, success({ tempFiles: picked, type }));
+        }
+      },
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+    );
+  }
+
+  function scanCode(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.scanner) return answer(id, method, failure("API_UNSUPPORTED", "The host has no scanner."));
+    if (params.onlyFromCamera !== undefined && typeof params.onlyFromCamera !== "boolean") {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "onlyFromCamera must be a boolean."));
+    }
+    const scanTypes = params.scanType === undefined ? [...SCAN_TYPES] : readList(params.scanType, SCAN_TYPES, SCAN_TYPES.length);
+    if (scanTypes === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "scanType contains an unsupported value."));
+    options.scanner.scan({ onlyFromCamera: params.onlyFromCamera === true, scanTypes }).then(
+      (result) => {
+        if (typeof result.result !== "string" || typeof result.scanType !== "string") {
+          return answer(id, method, failure("API_FAILED", "The scanner returned an invalid result."));
+        }
+        const payload: Record<string, unknown> = { result: result.result.slice(0, 4096), scanType: result.scanType.slice(0, 64) };
+        if (typeof result.charSet === "string") payload.charSet = result.charSet.slice(0, 32);
+        if (typeof result.path === "string") payload.path = result.path.slice(0, 1024);
+        answer(id, method, success(payload));
+      },
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+    );
+  }
+
+  function getLocation(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.location) return answer(id, method, failure("API_UNSUPPORTED", "The host has no location provider."));
+    const type = params.type === undefined ? "wgs84" : params.type;
+    if (type !== "wgs84" && type !== "gcj02") return answer(id, method, failure("API_INVALID_ARGUMENT", "type must be wgs84 or gcj02."));
+    if (params.isHighAccuracy !== undefined && typeof params.isHighAccuracy !== "boolean") {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "isHighAccuracy must be a boolean."));
+    }
+    let highAccuracyExpireMs: number | undefined;
+    if (params.highAccuracyExpireTime !== undefined) {
+      const parsed = readInteger(params.highAccuracyExpireTime, 3000, 30_000);
+      if (parsed === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "highAccuracyExpireTime must be 3000-30000 ms."));
+      highAccuracyExpireMs = parsed;
+    }
+    options.location
+      .get({
+        type,
+        highAccuracy: params.isHighAccuracy === true,
+        ...(highAccuracyExpireMs !== undefined ? { highAccuracyExpireMs } : {}),
+      })
+      .then(
+        (result) => {
+          if (!Number.isFinite(result.latitude) || !Number.isFinite(result.longitude)) {
+            return answer(id, method, failure("API_FAILED", "The location provider returned an invalid fix."));
+          }
+          const payload: Record<string, unknown> = { latitude: result.latitude, longitude: result.longitude };
+          for (const field of ["speed", "accuracy", "altitude", "verticalAccuracy", "horizontalAccuracy"] as const) {
+            const value = result[field];
+            if (typeof value === "number" && Number.isFinite(value)) payload[field] = value;
+          }
+          answer(id, method, success(payload));
+        },
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+  }
+
+  function taskIdOf(value: unknown): string | null {
+    return typeof value === "string" && /^[udw][0-9]{1,6}$/.test(value) ? value : null;
+  }
+
+  function notifyTask(taskId: string, event: string, data: Record<string, unknown>): void {
+    options.notifyTask?.(taskId, event, data);
+  }
+
+  function uploadFile(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.transfer) return answer(id, method, failure("API_UNSUPPORTED", "The host has no upload transport."));
+    const target = networkUrl(params.url, "https:");
+    if (target.error) return answer(id, method, target.error);
+    const filePath = readString(params.filePath, 1024);
+    if (filePath === null || filePath.startsWith("/") || filePath.includes("..") || filePath.includes("\\") || !/^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(filePath)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "filePath must be a package-relative path."));
+    }
+    const name = readString(params.name, 128);
+    if (name === null || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(name)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "name must be a multipart field name."));
+    }
+    const header = readHeaders(params.header);
+    if (header.error) return answer(id, method, header.error);
+    const formData: Record<string, string> = {};
+    if (params.formData !== undefined) {
+      if (!isRecord(params.formData) || Object.keys(params.formData).length > 32) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "formData must be an object with at most 32 fields."));
+      }
+      for (const [key, value] of Object.entries(params.formData)) {
+        if (key.length === 0 || key.length > 64 || typeof value !== "string" || value.length > 1024) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "Invalid formData entry."));
+        }
+        formData[key] = value;
+      }
+    }
+    const taskId = taskIdOf(params.taskId);
+    if (taskId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "taskId is invalid."));
+    const timeoutMs = params.timeout === undefined ? requestTimeout : readInteger(params.timeout, 1, 60_000);
+    if (timeoutMs === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
+    const controller = new AbortController();
+    tasks.set(taskId, { kind: "upload", controller, requestId: id, method });
+    options.transfer
+      .upload(
+        { url: target.url!.toString(), filePath, name, header: header.header ?? {}, formData, timeoutMs, maxBytes: maxResponse },
+        {
+          signal: controller.signal,
+          onProgress: (progress) => {
+            notifyTask(taskId, "progress", {
+              progress: progress.progress,
+              totalBytesSent: progress.totalBytesSent,
+              totalBytesExpectedToSend: progress.totalBytesExpectedToSend,
+            });
+          },
+        },
+      )
+      .then(
+        (result) => {
+          if (!tasks.delete(taskId)) return;
+          answer(id, method, success({ data: result.data, statusCode: result.statusCode }));
+        },
+        (cause) => {
+          if (!tasks.delete(taskId)) return;
+          answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+        },
+      );
+  }
+
+  function downloadFile(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.transfer) return answer(id, method, failure("API_UNSUPPORTED", "The host has no download transport."));
+    const target = networkUrl(params.url, "https:");
+    if (target.error) return answer(id, method, target.error);
+    const header = readHeaders(params.header);
+    if (header.error) return answer(id, method, header.error);
+    const taskId = taskIdOf(params.taskId);
+    if (taskId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "taskId is invalid."));
+    const timeoutMs = params.timeout === undefined ? requestTimeout : readInteger(params.timeout, 1, 60_000);
+    if (timeoutMs === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
+    const controller = new AbortController();
+    tasks.set(taskId, { kind: "download", controller, requestId: id, method });
+    options.transfer
+      .download(
+        { url: target.url!.toString(), header: header.header ?? {}, timeoutMs, maxBytes: maxResponse },
+        {
+          signal: controller.signal,
+          onProgress: (progress) => {
+            notifyTask(taskId, "progress", {
+              progress: progress.progress,
+              totalBytesWritten: progress.totalBytesSent,
+              totalBytesExpectedToWrite: progress.totalBytesExpectedToSend,
+            });
+          },
+        },
+      )
+      .then(
+        (result) => {
+          if (!tasks.delete(taskId)) return;
+          answer(id, method, success({ tempFilePath: result.tempFilePath, statusCode: result.statusCode }));
+        },
+        (cause) => {
+          if (!tasks.delete(taskId)) return;
+          answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+        },
+      );
+  }
+
+  function connectSocket(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.sockets) return answer(id, method, failure("API_UNSUPPORTED", "The host has no WebSocket transport."));
+    const target = networkUrl(params.url, "wss:");
+    if (target.error) return answer(id, method, target.error);
+    const header = readHeaders(params.header);
+    if (header.error) return answer(id, method, header.error);
+    const protocols = params.protocols === undefined ? [] : params.protocols;
+    if (!Array.isArray(protocols) || protocols.length > 8 || protocols.some((item) => typeof item !== "string" || item.length === 0 || item.length > 64)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "protocols must list at most 8 subprotocol names."));
+    }
+    const taskId = taskIdOf(params.taskId);
+    if (taskId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "taskId is invalid."));
+    const timeoutMs = params.timeout === undefined ? requestTimeout : readInteger(params.timeout, 1, 60_000);
+    if (timeoutMs === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
+    const controller = new AbortController();
+    tasks.set(taskId, { kind: "socket", controller });
+    options.sockets
+      .open(
+        { url: target.url!.toString(), header: header.header ?? {}, protocols: protocols as string[], timeoutMs, maxMessageBytes: maxResponse },
+        (event) => {
+          if (!tasks.has(taskId)) return;
+          if (event.type === "message") {
+            notifyTask(taskId, "message", { data: event.data, isBinary: event.isBinary });
+            return;
+          }
+          if (event.type === "close") {
+            tasks.delete(taskId);
+            notifyTask(taskId, "close", { code: event.code, reason: event.reason });
+            return;
+          }
+          if (event.type === "error") {
+            tasks.delete(taskId);
+            notifyTask(taskId, "error", { message: event.message });
+            return;
+          }
+          notifyTask(taskId, "open", {});
+        },
+      )
+      .then(
+        (connection) => {
+          const entry = tasks.get(taskId);
+          if (!entry) {
+            connection.close(1000, "page closed");
+            return;
+          }
+          entry.connection = connection;
+          answer(id, method, success());
+        },
+        (cause) => {
+          if (!tasks.delete(taskId)) return;
+          answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+        },
+      );
+  }
+
+  function taskOperation(id: string, method: string, params: Record<string, unknown>): void {
+    const taskId = taskIdOf(params.taskId);
+    if (taskId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "taskId is invalid."));
+    if (typeof params.op !== "string" || !TASK_OPS.has(params.op)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be abort, send or close."));
+    }
+    const entry = tasks.get(taskId);
+    if (!entry) return answer(id, method, failure("API_INVALID_ARGUMENT", "The task is not running."));
+    if (params.op === "abort") {
+      tasks.delete(taskId);
+      entry.controller.abort();
+      if (entry.requestId !== undefined && entry.method !== undefined) {
+        answer(entry.requestId, entry.method, failure("API_CANCELLED", "The task was aborted."));
+      }
+      return answer(id, method, success());
+    }
+    if (entry.kind !== "socket" || !entry.connection) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "Only a socket task accepts send or close."));
+    }
+    if (params.op === "send") {
+      if (typeof params.data !== "string" || params.data.length > 1024 * 1024) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "data must be a string of at most 1 MB."));
+      }
+      try {
+        entry.connection.send(params.data);
+      } catch (cause) {
+        return answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+      }
+      return answer(id, method, success());
+    }
+    const code = params.code === undefined ? 1000 : readInteger(params.code, 1000, 4999);
+    if (code === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "code must be 1000-4999."));
+    const reason = params.reason === undefined ? "" : readText(params.reason, 123);
+    if (reason === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "reason is too long."));
+    try {
+      entry.connection.close(code, reason);
+    } catch (cause) {
+      return answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+    }
+    tasks.delete(taskId);
+    return answer(id, method, success());
+  }
+
+  function loginApi(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.login) {
+      return answer(id, method, failure("API_UNSUPPORTED", "This host has no QChat login exchange."));
+    }
+    const timeoutMs = params.timeout === undefined ? requestTimeout : readInteger(params.timeout, 1, 60_000);
+    if (timeoutMs === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
+    options.login.code({ timeoutMs }).then(
+      (result) => {
+        if (typeof result.code !== "string" || result.code.length === 0 || result.code.length > 512) {
+          return answer(id, method, failure("API_FAILED", "The login exchange returned no code."));
+        }
+        answer(id, method, success({ code: result.code }));
+      },
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+    );
+  }
+
+  function setColorScheme(id: string, method: string, params: Record<string, unknown>): void {
+    const scheme = params.colorScheme;
+    if (scheme !== "light" && scheme !== "dark" && scheme !== "auto") {
+      return answer(id, method, failure("THEME_INVALID_VALUE"));
+    }
+    if (!options.themeControl) {
+      return answer(id, method, failure("API_UNSUPPORTED", "The host cannot change the color scheme at run time."));
+    }
+    const result = options.themeControl.setColorScheme(scheme as ColorScheme);
+    answer(id, method, result.ok ? success({ theme: result.theme }) : { ok: false, error: result.error });
+  }
+
   function showModal(id: string, method: string, params: Record<string, unknown>): void {
     const title = readText(params.title, 64);
     const content = readText(params.content, 512);
@@ -465,6 +1043,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         respond(id, { ok: false, error: { code: "BRIDGE_UNKNOWN_METHOD", message: "The bridge method is not registered.", errMsg: `${method}:fail unknown method` } });
         return;
       }
+      const denied = permissionFailure(apiByName(method)?.permission ?? null);
+      if (denied) return answer(id, method, denied);
 
       switch (method) {
         case "wx.navigateTo":
@@ -533,12 +1113,44 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         case "wx.hideLoading":
           options.emit?.(HOST_LOADING_EVENT, { visible: false });
           return answer(id, method, success());
+        case "wx.setNavigationBarColor":
+          return setNavigationBarColor(id, method, params);
+        case "wx.setTabBarStyle":
+          return setTabBarStyle(id, method, params);
+        case "wx.showActionSheet":
+          return showActionSheet(id, method, params);
+        case "wx.setClipboardData":
+          return clipboardWrite(id, method, params);
+        case "wx.getClipboardData":
+          return clipboardRead(id, method);
+        case "wx.chooseImage":
+          return chooseMedia(id, method, params, "wx.chooseImage");
+        case "wx.chooseMedia":
+          return chooseMedia(id, method, params, "wx.chooseMedia");
+        case "wx.scanCode":
+          return scanCode(id, method, params);
+        case "wx.getLocation":
+          return getLocation(id, method, params);
+        case "wx.uploadFile":
+          return uploadFile(id, method, params);
+        case "wx.downloadFile":
+          return downloadFile(id, method, params);
+        case "wx.connectSocket":
+          return connectSocket(id, method, params);
+        case "qchat.task":
+          return taskOperation(id, method, params);
+        case "wx.login":
+          return loginApi(id, method, params);
+        case "qchat.setColorScheme":
+          return setColorScheme(id, method, params);
         default:
           return answer(id, method, failure("API_UNSUPPORTED"));
       }
     },
 
     handleSync(method, params) {
+      const denied = permissionFailure(apiByName(method)?.permission ?? null);
+      if (denied) return denied;
       switch (method) {
         case "wx.setStorageSync": {
           const key = validateStorageKey(params.key);
@@ -565,16 +1177,50 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInformation() };
+        case "wx.getMenuButtonBoundingClientRect": {
+          // The host measures the capsule once and passes the rectangle in; the
+          // runtime never guesses a layout. Absent means the host has no capsule
+          // (desktop simulator), so the API is unsupported rather than wrong.
+          if (!options.menuButton) return failure("API_UNSUPPORTED", "The host has no menu button.");
+          const rect: Record<string, number> = {};
+          for (const field of ["width", "height", "top", "right", "bottom", "left"] as const) {
+            const value = options.menuButton[field];
+            if (typeof value !== "number" || !Number.isFinite(value)) {
+              return failure("API_UNSUPPORTED", "The host has no menu button.");
+            }
+            rect[field] = value;
+          }
+          return { ok: true, result: rect };
+        }
         default:
           return failure("API_UNSUPPORTED");
       }
     },
 
     handleHostEvent(value) {
-      if (!isRecord(value) || value.event !== HOST_MODAL_RESULT_EVENT || !isRecord(value.payload)) {
+      if (!isRecord(value) || typeof value.event !== "string" || !isRecord(value.payload)) {
         return miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown host event.");
       }
       const payload = value.payload;
+      if (value.event === HOST_ACTION_SHEET_RESULT_EVENT) {
+        const sheetId = readString(payload.id, 32);
+        const tapIndex = readInteger(payload.tapIndex, -1, 5);
+        if (sheetId === null || tapIndex === null) {
+          return miniAppError("BRIDGE_INVALID_MESSAGE", "An action-sheet result needs an id and tapIndex.");
+        }
+        const requestId = sheets.get(sheetId);
+        if (requestId === undefined) return miniAppError("BRIDGE_INVALID_MESSAGE", "No action sheet waits for this id.");
+        sheets.delete(sheetId);
+        answer(
+          requestId,
+          "wx.showActionSheet",
+          tapIndex < 0 ? failure("API_CANCELLED", "The action sheet was dismissed.") : success({ tapIndex }),
+        );
+        return null;
+      }
+      if (value.event !== HOST_MODAL_RESULT_EVENT) {
+        return miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown host event.");
+      }
       const modalId = readString(payload.id, 32);
       if (modalId === null || typeof payload.confirm !== "boolean") {
         return miniAppError("BRIDGE_INVALID_MESSAGE", "A modal result needs an id and confirm.");
@@ -589,13 +1235,31 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     },
 
     pending() {
-      return modals.size;
+      return modals.size + sheets.size + tasks.size;
     },
 
     close() {
       for (const [modalId, requestId] of modals) {
         modals.delete(modalId);
         answer(requestId, "wx.showModal", failure("BRIDGE_PAGE_CLOSED"));
+      }
+      for (const [sheetId, requestId] of sheets) {
+        sheets.delete(sheetId);
+        answer(requestId, "wx.showActionSheet", failure("BRIDGE_PAGE_CLOSED"));
+      }
+      for (const [taskId, entry] of tasks) {
+        tasks.delete(taskId);
+        entry.controller.abort();
+        if (entry.connection) {
+          try {
+            entry.connection.close(1000, "page closed");
+          } catch {
+            // A connection that is already gone needs no close.
+          }
+        }
+        if (entry.requestId !== undefined && entry.method !== undefined) {
+          answer(entry.requestId, entry.method, failure("BRIDGE_PAGE_CLOSED"));
+        }
       }
     },
   };

@@ -51,6 +51,14 @@ export * from "./sdk-runtime.js";
 export * from "./storage.js";
 export * from "./network.js";
 export * from "./navigation.js";
+export * from "./adapter-error.js";
+export * from "./clipboard.js";
+export * from "./device.js";
+export * from "./login.js";
+export * from "./media.js";
+export * from "./socket.js";
+export * from "./theme-control.js";
+export * from "./transfer.js";
 export * from "./api-host.js";
 
 export interface ServiceTransport {

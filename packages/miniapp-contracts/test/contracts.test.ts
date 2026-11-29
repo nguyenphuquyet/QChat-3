@@ -76,7 +76,9 @@ test("API registry entries are complete and unique", () => {
   const names = API_REGISTRY.map((api) => api.name);
   assert.equal(new Set(names).size, names.length);
   for (const api of API_REGISTRY) {
-    assert.match(api.name, /^wx\.[a-zA-Z]+$/);
+    // `wx.*` is the WeChat surface; a `qchat.*` entry is QChat-namespaced by
+    // design (ADR 006 item 2, ADR 015) and must not pretend to be WeChat.
+    assert.match(api.name, /^(wx\.[a-zA-Z]+|qchat\.[a-zA-Z]+)$/);
     assert.ok(api.summary.length > 0);
     assert.ok(api.platforms.length > 0);
     if (api.permission) assert.equal(isPermission(api.permission), true);
@@ -88,9 +90,17 @@ test("the bridge allowlist is derived from the registry", () => {
   const allowlist = bridgeMethodAllowlist();
   assert.ok(allowlist.includes("wx.navigateTo"));
   assert.ok(allowlist.includes("wx.request"));
+  assert.ok(allowlist.includes("qchat.setColorScheme"));
   assert.equal(allowlist.includes("wx.notAnApi"), false);
   assert.equal(apiByName("wx.showToast")?.milestone, "M4");
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
+  // Two QChat-namespaced entries: the runtime theme switch and the internal task
+  // driver behind uploadFile/downloadFile/connectSocket. WeChat APIs are never
+  // renamed into the QChat namespace and QChat APIs never pretend to be `wx.*`.
+  assert.deepEqual(
+    API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
+    ["qchat.setColorScheme", "qchat.task"],
+  );
 });
 
 test("MVP APIs cover navigation, storage, network, UI and system info", () => {

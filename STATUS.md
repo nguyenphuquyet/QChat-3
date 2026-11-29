@@ -99,7 +99,7 @@
 
 - **Host implementation (owner correction, 2026-11-28).** `BLOCKED` applies to
   real-device evidence, production access and owner inputs only, never to writing
-  code. M7 tasks 4–7 are paused; the Android host is written first, in small
+  code. M7 tasks 6–7 are paused; the Android host is written first, in small
   modules, then iOS. Modules 1–6 are written: the Kotlin WebView host, the M1
   spike screen plus the Flutter host screen, the Dart verifier and installer
   (ADR 016), the QuickJS service runtime (ADR 017), the iOS WKWebView host
@@ -194,6 +194,27 @@
   Tests: contracts 60, compiler 127, service 80, harness 21, Dart parser 17;
   CI is green on `5f94db7` (push run `46214126540`, PR run `46214133231`). That
   is `VERIFIED` for the builds only; a device run stays `UNVERIFIED`.
+- M7 task 5 (remaining APIs) is done on Node. The API registry gains 18 M7
+  entries (the WeChat APIs plus `qchat.setColorScheme` and the internal
+  `qchat.task`), and the bridge allowlist is still derived from it. The API host
+  gained one permission gate for both channels (implicit `network`/`storage`
+  granted, every prompted permission denied unless the host grants it), typed
+  bar and action-sheet events, the host-measured capsule rectangle, and one
+  narrow adapter seam per device capability: clipboard, media picker, scanner,
+  location, upload/download, WebSocket, login and the runtime theme control. An
+  absent adapter is `API_UNSUPPORTED`; an adapter failure keeps its code through
+  `ApiAdapterError`/`errorFromAdapter`. `wx.uploadFile`, `wx.downloadFile` and
+  `wx.connectSocket` return task objects whose ids the SDK generates
+  (`u`/`d`/`w`), and progress/socket events arrive through
+  `notifyTask` → `SdkRuntime.taskEvent` → `__qchatTaskEvent`. The theme switch
+  keeps ADR 006's single owner: the host stores the declaration, re-themes the
+  view and pushes `wx.onThemeChange`; the Node sample host does exactly that.
+  `wx.login` is a seam only (the server exchange is M9/M10), and
+  `wx.createInnerAudioContext`/`wx.getFileSystemManager` fail loudly as
+  `API_UNSUPPORTED`. ADR 015. Tests: contracts 60, service 106 (18 API host, 8
+  SDK), harness 22; `pnpm typecheck`, `pnpm test:miniapp` and
+  `pnpm check:miniapp` pass locally. Device work stays `BLOCKED`; every device
+  claim is `UNVERIFIED`.
 - M7 task 1 (P1 components) and task 2 (custom components) are done on Node.
 
 ### Done (M6)
@@ -219,14 +240,14 @@
 
 ### Next task
 
-M7 task 4 (source targets) is done on Node (ADR 014). Continue with **M7 task 5
-(remaining APIs)**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`,
-`uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code
-exchange), menu, audio, file and device APIs, `setNavigationBarColor`,
-`setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme
-switch; registry, API host, adapters, ADR 015. The phone checklist stays in
-§5.4; the first real device run covers the device items and none of them counts
-as passed before it.
+M7 task 5 (remaining APIs) is done on Node (ADR 015). Continue with **M7 task 6
+(P2 components)**: `video` (`<video>`), `canvas`, `map`, `camera` behind the
+documented web technology and permission rules; each status is
+`Partial`/`Experimental`/`Unsupported` with a linked test and the documented
+difference. Then task 7 (M7 report and exit check). The phone checklist stays
+in §5.4; the first real device run covers the device items — the new adapters,
+the task lifecycle and the theme switch — and none of them counts as passed
+before it.
 
 ### Host modules (Android first)
 
@@ -643,7 +664,16 @@ device-verified.
 4. Switch the host theme with an `auto` page open: root `data-theme` changes,
    state stays, no reload.
 5. Repeat with a `light` page: no theme event reaches the page.
-6. Record device, OS and WebView versions next to the result.
+6. Call `qchat.setColorScheme("dark")` on an `auto` page: the view root and the
+   `wx.onThemeChange` listener both report `dark`, state stays.
+7. Pick an image (`wx.chooseImage`), deny the permission once (`API_PERMISSION_DENIED`),
+   then grant it and pick; the file path is readable by `<image>`.
+8. Scan a QR code (`wx.scanCode`) and read one location fix (`wx.getLocation`).
+9. Upload and download a file and abort one of them mid-transfer; the task
+   reports progress and the abort rejects the original call with `API_CANCELLED`.
+10. Open a WSS socket, send and receive a text frame, then close it; the task
+    events match.
+11. Record device, OS and WebView versions next to the result.
 
 ### 5.5 ADRs written in M1
 
@@ -1322,9 +1352,9 @@ device run. The MVP is **not** declared complete.
 M7 delivers section 7 P1/P2 components, section 6 source targets (WXS, npm,
 subpackages, UniApp/Taro `mp-weixin`), and the section 8 post-MVP APIs. It was
 paused after task 2 by the owner's 2026-11-28 correction: the Android host is
-written first, in modules (§1), then iOS. Tasks 3 and 4 are done on Node; tasks
-5-7 resume after the host. Device measurements stay `BLOCKED`; every device
-claim is `UNVERIFIED`.
+written first, in modules (§1), then iOS. Tasks 3, 4 and 5 are done on Node;
+tasks 6–7 resume after the host. Device measurements stay `BLOCKED`; every
+device claim is `UNVERIFIED`.
 
 | # | Task | Done when | State |
 |---|---|---|---|
@@ -1332,7 +1362,7 @@ claim is `UNVERIFIED`.
 | 2 | Custom components | `usingComponents` resolves a package-local component; its properties, `slot` and events compile to `wx-<name>`; `Component()` registers it in the SDK; a missing component is a compiler diagnostic, never a silent plain tag | Done (Node): compiler 85, service 76, harness 21; app/page/nested `usingComponents`, properties/defaults/observers/lifetimes, `setData`/`triggerEvent`, default and named slots, scoped component WXSS; `qchat-components` runs from source and from an installed bundle. `behaviors` and full style isolation are not done |
 | 3 | WXS | `.wxs` compiles at build time to a typed AST and runs in an isolated interpreter inside the View Runtime (`getRegExp`, `console`, `module.exports`/`require`); no bridge, DOM, timers or host globals; event handlers and template calls; ADR 013 | Done (Node): compiler 102 (17 WXS), service 80 (4 WXS), harness 21; `var`/functions/control flow, literal `require`, template calls and `wxs:` events, `ownerInstance.callMethod`, page-only, limits and `WXS_*` codes; ADR 013; CI green on `0f2e2d4` (push run `46166322775`). Component WXS, computed callees and the rest of the `ownerInstance` API are not done |
 | 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Done (Node): contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6 source-target), service 80, harness 21; `subPackages` signed and merged into `pages`, independent boundary on files/WXSS/requires, npm copied under `npm/` with literal `require` rewritten, native/builtin/JSON/dynamic/two-version rejected, `miniprogramRoot` and UniApp/Taro generated roots detected; Dart parser and `fixture-subpackages.qxpkg` (17 tests); ADR 014. A real-device run stays `UNVERIFIED` |
-| 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Paused (host first) |
+| 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Done (Node): registry 18 M7 entries, one permission gate, typed bar/action-sheet/menu events, eight adapter seams (absent ⇒ `API_UNSUPPORTED`), task objects with progress/abort/send/close, theme switch through the host, honest `API_UNSUPPORTED` for audio/file manager; contracts 60, service 106, harness 22; ADR 015. Device adapters and the login server exchange stay `BLOCKED` |
 | 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Paused (host first) |
 | 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Paused (host first) |
 
@@ -1450,3 +1480,59 @@ unsigned IPA build and re-raises their errors as public check annotations (the
 same pattern the debug-APK job already used), so a repeat is diagnosable
 without admin access. macOS minutes for task 4: about 28 (run `46211495366`
 12, run `46214133231` 16).
+
+### 16.4 M7 task 5 — remaining APIs
+
+Written 2026-11-29 on Node, no device run:
+
+- `packages/miniapp-contracts/src/apis.ts` — 18 M7 registry entries:
+  `wx.setNavigationBarColor`, `wx.setTabBarStyle`, `wx.showActionSheet`,
+  `wx.getMenuButtonBoundingClientRect`, `wx.setClipboardData`,
+  `wx.getClipboardData`, `wx.chooseImage`, `wx.chooseMedia`, `wx.scanCode`,
+  `wx.getLocation`, `wx.uploadFile`, `wx.downloadFile`, `wx.connectSocket`,
+  `wx.login`, `wx.createInnerAudioContext`, `wx.getFileSystemManager`,
+  `qchat.setColorScheme` and `qchat.task`. `wx.onThemeChange`/
+  `wx.offThemeChange` are already registered. The registry still drives the
+  bridge allowlist, and the contract test asserts exactly two QChat-namespaced
+  names.
+- `packages/miniapp-service-runtime/src/api-host.ts` — one permission gate on
+  the asynchronous and synchronous paths (`IMPLICIT_PERMISSIONS` granted;
+  prompted permissions denied unless `options.permission` grants them), typed
+  `host.navigationBar`, `host.tabBar`, `host.actionSheet` and
+  `host.actionSheetResult` events, the `wx.getMenuButtonBoundingClientRect`
+  synchronous read, and the upload/download/socket task table with
+  `pending()`/`close()` covering sheets and tasks. `close()` aborts every
+  transfer, closes every socket with code 1000 and `"page closed"`, and answers
+  the original request with `BRIDGE_PAGE_CLOSED`.
+- `packages/miniapp-service-runtime/src/{adapter-error,clipboard,media,device,transfer,socket,login,theme-control}.ts`
+  — `ApiAdapterError`/`errorFromAdapter` and the eight adapter seams. An absent
+  adapter is `API_UNSUPPORTED`; `MemoryClipboardAdapter` is test/simulator only.
+- `packages/miniapp-service-runtime/src/sdk.ts` — `wx.*` wrappers for every new
+  API, `wx.onThemeChange`/`offThemeChange` listeners that stay inside the
+  engine, `__qchatTheme`, `__qchatTaskEvent`, the task objects
+  (`onProgressUpdate`/`abort` and `onOpen`/`onMessage`/`onClose`/`onError`/
+  `send`/`close`) and `qchat.setColorScheme`. `wx.createInnerAudioContext` and
+  `wx.getFileSystemManager` throw `API_UNSUPPORTED`.
+- `packages/miniapp-service-runtime/src/sdk-runtime.ts` — `setTheme` and
+  `taskEvent`; task ids are validated (`^[udw][0-9]{1,6}$`) before the engine
+  call.
+- `packages/miniapp-test-harness/src/host.ts` — adapter options, `notifyTask`
+  wired to `sdk.taskEvent`, and a sample `ThemeControl` that stores the
+  declaration, re-themes the open page and pushes the resolved theme.
+- `docs/adr/015-remaining-apis.md` — the API groups, the permission gate, the
+  adapter rule, the task lifecycle, the theme owner, the login seam and the two
+  honest stubs.
+- `docs/compatibility.md` §1.2 — every row updated with its status, linked test
+  and the device caveat; `wx.login` is `Partial` (seam only), audio and file
+  manager are `Unsupported`.
+
+Tests: contracts 60, service 106 (18 new API-host tests: permission gate, bars,
+action sheet, clipboard, media, scan, location, upload/download, socket, login,
+theme, menu button; 8 new SDK tests: theme listeners, `qchat.setColorScheme`,
+menu button, task objects, audio/file stubs), harness 22 (the runtime theme
+switch re-themes the open page). `pnpm typecheck`, `pnpm test:miniapp` and
+`pnpm check:miniapp` pass locally; the view bundle was regenerated with
+`node scripts/sync-miniapp-webview-assets.mjs` because the registry is embedded
+in it. Device work stays `BLOCKED`: no picker, scanner, location fix, clipboard,
+upload, download, socket or runtime theme switch has run on a phone, and the
+`wx.login` server exchange is M9/M10. Nothing here is `PASS`.

@@ -92,22 +92,27 @@ implementation is M4/M3.
 
 | Feature | Reference | Status | Linked test | Notes |
 |---|---|---|---|---|
-| `wx.chooseImage` | `/miniprogram/dev/api/media/image/wx.chooseImage.html` | Not started | — | Permission prompt |
-| `wx.chooseMedia` | `/miniprogram/dev/api/media/video/wx.chooseMedia.html` | Not started | — | |
-| `wx.scanCode` | `/miniprogram/dev/api/device/scan/wx.scanCode.html` | Not started | — | Full-screen native screen |
-| `wx.getLocation` | `/miniprogram/dev/api/location/wx.getLocation.html` | Not started | — | OS + app permission |
-| `wx.uploadFile` | `/miniprogram/dev/api/network/upload/wx.uploadFile.html` | Not started | — | Domain allowlist |
-| `wx.downloadFile` | `/miniprogram/dev/api/network/download/wx.downloadFile.html` | Not started | — | Domain allowlist |
-| `wx.connectSocket` | `/miniprogram/dev/api/network/websocket/wx.connectSocket.html` | Not started | — | Allowlisted hosts |
-| `wx.setClipboardData` | `/miniprogram/dev/api/device/clipboard/wx.setClipboardData.html` | Not started | — | |
-| `wx.getClipboardData` | `/miniprogram/dev/api/device/clipboard/wx.getClipboardData.html` | Not started | — | |
-| `wx.login` | WeChat login | Unsupported | — | Replaced by a QChat login design (short-lived code, per-app user id); WeChat credentials never used |
+| `wx.chooseImage` | `/miniprogram/dev/api/media/image/wx.chooseImage.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host picker adapter required; `photoLibrary`/`camera` permission; device picker `BLOCKED` |
+| `wx.chooseMedia` | `/miniprogram/dev/api/media/video/wx.chooseMedia.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Same adapter; `image`/`video`; `maxDuration` 1–60 s; device `BLOCKED` |
+| `wx.scanCode` | `/miniprogram/dev/api/device/scan/wx.scanCode.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host scanner adapter; `scanCode` permission; full-screen screen `BLOCKED` |
+| `wx.getLocation` | `/miniprogram/dev/api/location/wx.getLocation.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host location adapter; `location` permission; `wgs84`/`gcj02`; device `BLOCKED` |
+| `wx.uploadFile` | `/miniprogram/dev/api/network/upload/wx.uploadFile.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | HTTPS + domain allowlist; task object with progress/abort (`qchat.task`); device `BLOCKED` |
+| `wx.downloadFile` | `/miniprogram/dev/api/network/download/wx.downloadFile.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | HTTPS + domain allowlist; task object; sandbox path from the host; device `BLOCKED` |
+| `wx.connectSocket` | `/miniprogram/dev/api/network/websocket/wx.connectSocket.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | WSS + allowlist; socket task `onOpen`/`onMessage`/`onClose`/`onError`, `send`, `close`; device `BLOCKED` |
+| `wx.setClipboardData` | `/miniprogram/dev/api/device/clipboard/wx.setClipboardData.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host clipboard adapter; `clipboardWrite` permission; device `BLOCKED` |
+| `wx.getClipboardData` | `/miniprogram/dev/api/device/clipboard/wx.getClipboardData.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host clipboard adapter; `clipboardRead` permission; device `BLOCKED` |
+| `wx.login` | WeChat login | Partial | `packages/miniapp-service-runtime/test/api-host.test.ts` | QChat-namespaced design: short-lived single-use code, per-app user id; the server exchange is M9/M10; WeChat credentials are never used |
 | `wx.requestPayment` | WeChat Pay | Unsupported | — | Payment is outside this specification |
-| `wx.onThemeChange` | `/miniprogram/dev/api/base/system/wx.onThemeChange.html` | Not started | — | Resolved theme only |
-| `wx.offThemeChange` | `/miniprogram/dev/api/base/system/wx.offThemeChange.html` | Not started | — | |
-| `wx.setNavigationBarColor` | `/miniprogram/dev/api/ui/navigation-bar/wx.setNavigationBarColor.html` | Not started | — | Developer-owned colors |
-| `wx.setTabBarStyle` | `/miniprogram/dev/api/ui/tab-bar/wx.setTabBarStyle.html` | Not started | — | |
-| QChat runtime theme switch | section 4.4 item 6 | Not started | — | QChat-namespaced API, M7 |
+| `wx.onThemeChange` | `/miniprogram/dev/api/base/system/wx.onThemeChange.html` | Experimental | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Listener stays inside the engine; the host pushes the resolved theme; never crosses the bridge |
+| `wx.offThemeChange` | `/miniprogram/dev/api/base/system/wx.offThemeChange.html` | Experimental | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Removes one listener, or all when omitted |
+| `wx.setNavigationBarColor` | `/miniprogram/dev/api/ui/navigation-bar/wx.setNavigationBarColor.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Developer-owned `#RRGGBB` colors; typed host event; no page CSS |
+| `wx.setTabBarStyle` | `/miniprogram/dev/api/ui/tab-bar/wx.setTabBarStyle.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Requires a declared tab bar; typed host event |
+| `wx.showActionSheet` | `/miniprogram/dev/api/ui/interaction/wx.showActionSheet.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts` | Host-drawn; id-scoped `tapIndex` result; `-1` is a dismissal |
+| `wx.getMenuButtonBoundingClientRect` | `/miniprogram/dev/api/ui/menu/wx.getMenuButtonBoundingClientRect.html` | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Synchronous read of the rectangle the host measured; no guessed layout |
+| QChat runtime theme switch | section 4.4 item 2, ADR 006 | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-service-runtime/test/wx-sdk.test.ts`, `packages/miniapp-test-harness/test/host-api.test.ts` | `qchat.setColorScheme` (`light`/`dark`/`auto`); the host owns the declaration and re-resolves the page; device `BLOCKED` |
+| `qchat.task` | ADR 015 | Experimental | `packages/miniapp-service-runtime/test/api-host.test.ts`, `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Internal task driver for upload/download/socket; not a WeChat API and not documented for app authors |
+| `wx.createInnerAudioContext` | `/miniprogram/dev/api/media/audio/wx.createInnerAudioContext.html` | Unsupported | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Registered but no audio surface in this runtime version; throws `API_UNSUPPORTED`, never a stub object |
+| `wx.getFileSystemManager` | `/miniprogram/dev/api/file/wx.getFileSystemManager.html` | Unsupported | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` | Registered but no sandbox file manager in this runtime version; throws `API_UNSUPPORTED` |
 
 ### 1.3 Components
 

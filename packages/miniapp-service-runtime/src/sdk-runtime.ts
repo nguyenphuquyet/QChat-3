@@ -5,7 +5,7 @@
  * implementation changes.
  */
 
-import { miniAppError } from "@qchat/miniapp-contracts";
+import { miniAppError, type ResolvedTheme } from "@qchat/miniapp-contracts";
 import type { EngineEvaluation, ServiceEngine } from "./engine.js";
 import { createModuleLoader, type ModuleLoader, type ModuleSource } from "./module-loader.js";
 import { SDK_SOURCE } from "./sdk.js";
@@ -37,6 +37,9 @@ export type SyncApiResult =
   | { ok: false; error: { code: string; message: string; errMsg?: string } };
 
 export type NavigationKind = "open" | "redirect" | "reLaunch" | "switchTab";
+
+/** Task events the host may push into an engine-side task object. */
+export type TaskEventName = "progress" | "open" | "message" | "close" | "error";
 
 export interface SdkRuntimeOptions {
   engine: ServiceEngine;
@@ -81,6 +84,10 @@ export interface SdkRuntime {
   unmountPageComponents(pageId: string): EngineEvaluation;
   /** Answer a `bridge.request`; the id is the one the SDK generated. */
   respond(id: string, response: { ok: true; result?: unknown } | { ok: false; error: { code: string; message: string } }): EngineEvaluation;
+  /** Push the resolved theme to `wx.onThemeChange` listeners inside the engine. */
+  setTheme(theme: ResolvedTheme): EngineEvaluation;
+  /** Deliver one task event (progress, socket open/message/close/error) to the engine. */
+  taskEvent(taskId: string, event: TaskEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Reject every pending call, used on page/app close. */
   rejectCalls(): EngineEvaluation;
 }
@@ -297,6 +304,23 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
 
     rejectCalls() {
       return after(() => engine.call("__qchatRejectCalls", []));
+    },
+
+    setTheme(theme) {
+      if (theme !== "light" && theme !== "dark") {
+        return { ok: false, error: miniAppError("THEME_INVALID_VALUE"), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatTheme", [theme]));
+    },
+
+    taskEvent(taskId, event, data) {
+      if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task id."), durationMs: 0 };
+      }
+      if (event !== "progress" && event !== "open" && event !== "message" && event !== "close" && event !== "error") {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task event."), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatTaskEvent", [taskId, event, JSON.stringify(data ?? {})]));
     },
   };
 }
