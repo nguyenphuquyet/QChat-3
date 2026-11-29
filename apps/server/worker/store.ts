@@ -144,20 +144,35 @@ export function prismaWorkerStore(): WorkerBuildStore {
           where: { buildId },
           select: { id: true },
         });
-        if (!existing) {
-          await tx.miniAppPackage.create({
-            data: {
-              miniAppId: result.miniAppId,
-              buildId,
-              version: result.version,
-              storageKey: result.artifactKey,
-              sha256: result.sha256,
-              bytes: result.bytes,
-              keyId: result.keyId,
-              manifest: result.manifest as Prisma.InputJsonValue,
-            },
-          });
-        }
+        const packageId =
+          existing?.id ??
+          (
+            await tx.miniAppPackage.create({
+              data: {
+                miniAppId: result.miniAppId,
+                buildId,
+                version: result.version,
+                storageKey: result.artifactKey,
+                sha256: result.sha256,
+                bytes: result.bytes,
+                keyId: result.keyId,
+                manifest: result.manifest as Prisma.InputJsonValue,
+              },
+            })
+          ).id;
+        // A successful build publishes its version immediately (ADR 030): there
+        // is no review record and no DRAFT state. The state row is written in
+        // the same transaction as the package, so a package can never exist
+        // without one. A retry re-uses the row; `REVOKED` is never undone.
+        await tx.miniAppVersionState.upsert({
+          where: { packageId },
+          create: {
+            packageId,
+            miniAppId: result.miniAppId,
+            version: result.version,
+          },
+          update: {},
+        });
         return true;
       });
     },

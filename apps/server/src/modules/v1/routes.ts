@@ -27,7 +27,13 @@ import type { PackageCallerResolver } from "./packages/store";
 import { projectRoutes } from "./projects/routes";
 import { prismaProjectStore } from "./projects/prisma-store";
 import type { ProjectCallerResolver } from "./projects/store";
+import { releaseRoutes } from "./releases/routes";
+import { prismaReleaseStore } from "./releases/prisma-store";
+import type { ReleaseCallerResolver } from "./releases/store";
 import type { V1Route } from "./shared/types";
+import { versionRoutes } from "./versions/routes";
+import { prismaVersionStore } from "./versions/prisma-store";
+import type { VersionCallerResolver } from "./versions/store";
 
 /**
  * The app module resolves a session to a developer account through the
@@ -53,6 +59,8 @@ const resolveAccountCaller = async (userId: string) => {
 const resolveProjectCaller: ProjectCallerResolver = resolveAccountCaller;
 const resolveBuildCaller: BuildCallerResolver = resolveAccountCaller;
 const resolvePackageCaller: PackageCallerResolver = resolveAccountCaller;
+const resolveVersionCaller: VersionCallerResolver = resolveAccountCaller;
+const resolveReleaseCaller: ReleaseCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
   put: putSource,
   remove: deleteSource,
@@ -60,6 +68,8 @@ const projectStore = prismaProjectStore({
 const buildStore = prismaBuildStore();
 const buildQueue = redisBuildQueue(redis);
 const packageStore = prismaPackageStore();
+const versionStore = prismaVersionStore();
+const releaseStore = prismaReleaseStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -91,4 +101,6 @@ export const v1Routes: readonly V1Route[] = [
   ...projectRoutes(projectStore, resolveProjectCaller),
   ...buildRoutes(buildStore, buildQueue, resolveBuildCaller),
   ...packageRoutes(packageStore, resolvePackageCaller, artifactLocation),
+  ...versionRoutes(versionStore, resolveVersionCaller),
+  ...releaseRoutes(releaseStore, resolveReleaseCaller),
 ];

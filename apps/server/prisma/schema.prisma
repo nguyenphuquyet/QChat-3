@@ -463,6 +463,9 @@ model MiniApp {
   projects MiniAppProject[]
   builds MiniAppBuild[]
   packages MiniAppPackage[]
+  versionStates MiniAppVersionState[]
+  channelReleases MiniAppChannelRelease[]
+  releaseEvents MiniAppReleaseEvent[]
   members MiniAppMember[]
   releases MiniAppRelease[]
   permissionRequests MiniAppPermissionRequest[]
@@ -554,7 +557,76 @@ model MiniAppPackage {
   /// The signed manifest exactly as the compiler wrote it.
   manifest Json
   createdAt DateTime @default(now())
+  versionState MiniAppVersionState?
   @@unique([miniAppId,version])
+  @@index([miniAppId,createdAt])
+}
+
+/// The mutable publication state of an immutable package (ADR 030). A version
+/// is published automatically when its build succeeds: the worker writes this
+/// row in the same transaction as the package, so there is no review step and
+/// no `DRAFT` state. `REVOKED` is the only transition, and it is one-way.
+///
+/// The legacy `MiniAppVersion` row is the old `.japp` upload and stays
+/// untouched until M11; the two are deliberately separate.
+model MiniAppVersionState {
+  id String @id @default(uuid()) @db.Uuid
+  packageId String @unique @db.Uuid
+  package MiniAppPackage @relation(fields:[packageId],references:[id],onDelete:Cascade)
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  version String
+  /// `PUBLISHED` or `REVOKED`.
+  status String @default("PUBLISHED")
+  releaseNotes String @default("")
+  createdAt DateTime @default(now())
+  publishedAt DateTime @default(now())
+  revokedAt DateTime?
+  revokeReason String @default("")
+  releases MiniAppChannelRelease[]
+  previousOf MiniAppChannelRelease[] @relation("ReleasePrevious")
+  @@unique([miniAppId,version])
+  @@index([miniAppId,publishedAt])
+  @@index([status])
+}
+
+/// One channel's current release (ADR 030). `rolloutPercent` below 100 keeps
+/// `previousVersion` serving the rest; a rollback promotes that previous
+/// version to full rollout and records the event.
+model MiniAppChannelRelease {
+  id String @id @default(uuid()) @db.Uuid
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  /// `stable`, `beta` or `canary`.
+  channel String
+  versionId String @db.Uuid
+  version MiniAppVersionState @relation(fields:[versionId],references:[id],onDelete:Cascade)
+  previousVersionId String? @db.Uuid
+  previousVersion MiniAppVersionState? @relation("ReleasePrevious",fields:[previousVersionId],references:[id],onDelete:SetNull)
+  rolloutPercent Int @default(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events MiniAppReleaseEvent[]
+  @@unique([miniAppId,channel])
+  @@index([miniAppId,updatedAt])
+}
+
+/// Append-only release history: every publish, rollout and rollback.
+model MiniAppReleaseEvent {
+  id String @id @default(uuid()) @db.Uuid
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  releaseId String @db.Uuid
+  release MiniAppChannelRelease @relation(fields:[releaseId],references:[id],onDelete:Cascade)
+  channel String
+  /// `PUBLISH`, `ROLLOUT` or `ROLLBACK`.
+  action String
+  versionId String @db.Uuid
+  fromVersionId String? @db.Uuid
+  rolloutPercent Int
+  actorId String @db.Uuid
+  note String @default("")
+  createdAt DateTime @default(now())
   @@index([miniAppId,createdAt])
 }
 
