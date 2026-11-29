@@ -27,6 +27,7 @@ import {
   normalizePermissions,
 } from "../security/permissions";
 import { isLinkPlatform, readSiteLinks } from "./site-links";
+import { handleV1 } from "../modules/v1";
 import { uuid } from "../../../../packages/contracts";
 const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -52,6 +53,10 @@ export async function handle(request: Request) {
       await redis.ping();
       return Response.json({ ok: true });
     }
+    // The new platform owns `/api/v1/*` (ADR 007). It parses its own body,
+    // authenticates and rate-limits per route; the legacy switch below is not
+    // involved, so `/api/miniapps/*` keeps its current behaviour until M11.
+    if (path[0] === "v1") return handleV1(request);
     let body: unknown = {};
     if (
       !["GET", "HEAD", "DELETE"].includes(method) ||
