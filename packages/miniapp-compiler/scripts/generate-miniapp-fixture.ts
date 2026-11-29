@@ -52,6 +52,22 @@ const SOURCES: Record<string, string> = {
 };
 
 /**
+ * A package with a subpackage exercises the merged route table and the
+ * `subPackages` field on the signed manifest.
+ */
+const SUBPACKAGE_SOURCES: Record<string, string> = {
+  ...SOURCES,
+  "app.json": JSON.stringify({
+    pages: ["pages/index/index"],
+    subPackages: [{ root: "packageA", pages: ["pages/cat"] }],
+    qxColorScheme: "light",
+    window: { navigationBarTitleText: "Fixture" },
+  }),
+  "packageA/pages/cat.js": "Page({data:{name:'Cat'}});",
+  "packageA/pages/cat.wxml": '<view class="cat">{{name}}</view>',
+};
+
+/**
  * `fixture-1.0.0-alt` is a second valid package for the same version with
  * different content: the installer must refuse it instead of overwriting the
  * version that is already installed.
@@ -74,6 +90,7 @@ const FIXTURES: readonly Fixture[] = [
       "app.js": "App({alternative: true});",
     },
   },
+  { file: "fixture-subpackages", version: "2.0.0", sources: SUBPACKAGE_SOURCES },
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));

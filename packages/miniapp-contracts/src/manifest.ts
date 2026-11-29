@@ -9,6 +9,7 @@
 
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "./theme.js";
 import { validateDeclaredPermissions, type Permission } from "./permissions.js";
+import { parseSubPackages, type SubPackage } from "./subpackages.js";
 import { ERROR_CODES, miniAppError, type MiniAppError } from "./errors.js";
 import { PACKAGE_FORMAT, PACKAGE_FORMAT_VERSION } from "./version.js";
 import {
@@ -51,6 +52,8 @@ export interface MiniAppManifest {
   /** Entry page route. */
   entry: string;
   pages: string[];
+  /** Subpackage grouping; every subpackage route is also in `pages`. */
+  subPackages?: SubPackage[];
   permissions: Permission[];
   qxColorScheme: ColorScheme;
   /** Every file in the archive except `manifest.json` itself. */
@@ -87,6 +90,7 @@ export function parseManifest(value: unknown): ManifestResult {
   if (!hasOnlyKeys(value, [
     "format", "formatVersion", "appId", "version", "name", "minRuntimeVersion",
     "entry", "pages", "permissions", "qxColorScheme", "files", "signature", "meta",
+    "subPackages",
   ])) {
     return bad("The manifest has an unknown key.");
   }
@@ -112,6 +116,14 @@ export function parseManifest(value: unknown): ManifestResult {
     pages.push(page);
   }
   if (!pages.includes(value.entry)) return bad("entry is not one of the declared pages.");
+
+  const parsedSubPackages = parseSubPackages(value.subPackages, []);
+  if (!parsedSubPackages.ok) return bad(parsedSubPackages.message, parsedSubPackages.details);
+  const subRoutes = new Set(parsedSubPackages.routes);
+  if (subRoutes.has(value.entry)) return bad("entry must be a main-package page.");
+  for (const route of parsedSubPackages.routes) {
+    if (!pages.includes(route)) return bad("A subpackage route is missing from pages.", { route });
+  }
 
   const permissions = validateDeclaredPermissions(value.permissions);
   if (!permissions.ok) return bad("Unknown permission.", { unknown: permissions.unknown });
@@ -188,6 +200,7 @@ export function parseManifest(value: unknown): ManifestResult {
     minRuntimeVersion: value.minRuntimeVersion,
     entry: value.entry,
     pages,
+    ...(parsedSubPackages.packages.length > 0 ? { subPackages: parsedSubPackages.packages } : {}),
     permissions: permissions.permissions,
     qxColorScheme: scheme as ColorScheme,
     files,

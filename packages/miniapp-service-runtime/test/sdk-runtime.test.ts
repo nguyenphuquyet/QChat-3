@@ -130,6 +130,7 @@ test("a require that escapes the package is rejected", () => {
 test("module paths resolve relative to the requiring module", () => {
   assert.equal(resolveModulePath("pages/index/index.js", "../../utils/count"), "utils/count.js");
   assert.equal(resolveModulePath("pages/index/index.js", "./helper"), "pages/index/helper.js");
+  assert.equal(resolveModulePath("pages/index/index.js", "npm/left-pad/index.js"), "npm/left-pad/index.js");
   assert.equal(resolveModulePath("pages/index/index.js", "../../../escape"), null);
   assert.equal(resolveModulePath("pages/index/index.js", "node_modules/x"), null);
   assert.equal(resolveModulePath("pages/index/index.js", "/abs"), null);

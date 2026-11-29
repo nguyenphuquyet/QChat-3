@@ -12,6 +12,7 @@ export * from "./permissions.js";
 export * from "./components.js";
 export * from "./apis.js";
 export * from "./manifest.js";
+export * from "./subpackages.js";
 export * from "./renderer.js";
 export * from "./theme.js";
 export * from "./performance.js";

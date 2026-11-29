@@ -52,6 +52,43 @@ Future<String> errorCode(Future<Object?> future) async {
   fail('expected MiniAppPackageError');
 }
 
+/// A valid raw manifest for [parseMiniAppManifest] tests. The signature is a
+/// placeholder: the parser checks its shape, never its bytes.
+Map<String, Object?> rawManifest({
+  List<String> pages = const <String>['pages/index/index'],
+  Object? subPackages,
+  String entry = 'pages/index/index',
+}) {
+  const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  return <String, Object?>{
+    'format': 'qxpkg',
+    'formatVersion': 1,
+    'appId': 'qchat.shop',
+    'version': '1.0.0',
+    'name': 'Shop',
+    'minRuntimeVersion': '0.1.0',
+    'entry': entry,
+    'pages': pages,
+    'permissions': <String>['storage'],
+    'qxColorScheme': 'light',
+    'files': <Map<String, Object?>>[
+      for (final page in pages) ...<Map<String, Object?>>[
+        <String, Object?>{'path': '$page.js', 'sha256': sha, 'bytes': 1},
+        <String, Object?>{'path': '$page.wxml', 'sha256': sha, 'bytes': 1},
+      ],
+      <String, Object?>{'path': 'app.js', 'sha256': sha, 'bytes': 1},
+      <String, Object?>{'path': 'app.json', 'sha256': sha, 'bytes': 1},
+      <String, Object?>{'path': 'build/view.json', 'sha256': sha, 'bytes': 1},
+    ],
+    'signature': <String, Object?>{
+      'algorithm': 'Ed25519',
+      'value': 'c2ln',
+      'keyId': 'k1',
+    },
+    'subPackages': ?subPackages,
+  };
+}
+
 void main() {
   const runtimeVersion = '1.0.0';
 
@@ -240,5 +277,119 @@ void main() {
     expect(satisfiesRuntimeVersion('0.1.0', '1.0.0'), isTrue);
     expect(satisfiesRuntimeVersion('1.0.0', '1.0.0'), isTrue);
     expect(satisfiesRuntimeVersion('1.1.0', '1.0.0'), isFalse);
+  });
+
+  test('a manifest groups subpackage routes in the merged table', () {
+    final manifest = parseMiniAppManifest(
+      rawManifest(
+        pages: const <String>['pages/index/index', 'packageA/pages/cat'],
+        subPackages: <Object?>[
+          <String, Object?>{
+            'root': 'packageA',
+            'pages': <String>['pages/cat'],
+            'name': 'Shop A',
+            'independent': true,
+          },
+        ],
+      ),
+    );
+    expect(manifest.pages, const <String>['pages/index/index', 'packageA/pages/cat']);
+    expect(manifest.subPackages, hasLength(1));
+    final sub = manifest.subPackages.single;
+    expect(sub.root, 'packageA');
+    expect(sub.pages, const <String>['pages/cat']);
+    expect(sub.name, 'Shop A');
+    expect(sub.independent, isTrue);
+  });
+
+  test('a manifest without subpackages has an empty grouping', () {
+    expect(parseMiniAppManifest(rawManifest()).subPackages, isEmpty);
+  });
+
+  test('a subpackage route must be in pages', () {
+    expect(
+      () => parseMiniAppManifest(
+        rawManifest(
+          subPackages: <Object?>[
+            <String, Object?>{
+              'root': 'packageB',
+              'pages': <String>['pages/cat'],
+            },
+          ],
+        ),
+      ),
+      throwsA(
+        isA<MiniAppPackageError>()
+            .having((error) => error.code, 'code', 'MANIFEST_INVALID')
+            .having((error) => error.message, 'message', contains('missing from pages')),
+      ),
+    );
+  });
+
+  test('the entry page must stay in the main package', () {
+    expect(
+      () => parseMiniAppManifest(
+        rawManifest(
+          pages: const <String>['packageA/pages/cat'],
+          entry: 'packageA/pages/cat',
+          subPackages: <Object?>[
+            <String, Object?>{
+              'root': 'packageA',
+              'pages': <String>['pages/cat'],
+            },
+          ],
+        ),
+      ),
+      throwsA(
+        isA<MiniAppPackageError>()
+            .having((error) => error.code, 'code', 'MANIFEST_INVALID')
+            .having((error) => error.message, 'message', contains('main-package')),
+      ),
+    );
+  });
+
+  test('subpackage roots may not nest or repeat', () {
+    for (final roots in <List<Object?>>[
+      <Object?>[
+        <String, Object?>{'root': 'packageA', 'pages': <String>['pages/a']},
+        <String, Object?>{'root': 'packageA', 'pages': <String>['pages/b']},
+      ],
+      <Object?>[
+        <String, Object?>{'root': 'packageA', 'pages': <String>['pages/a']},
+        <String, Object?>{'root': 'packageA/sub', 'pages': <String>['pages/b']},
+      ],
+    ]) {
+      final pages = roots
+          .cast<Map<String, Object?>>()
+          .expand((entry) => <String>['${entry['root']}/pages/a', '${entry['root']}/pages/b'])
+          .toSet()
+          .toList();
+      expect(
+        () => parseMiniAppManifest(rawManifest(pages: pages, subPackages: roots)),
+        throwsA(isA<MiniAppPackageError>().having(
+          (error) => error.code,
+          'code',
+          'MANIFEST_INVALID',
+        )),
+      );
+    }
+  });
+
+  test('a subpackage with an unknown key is refused', () {
+    expect(
+      () => parseMiniAppManifest(
+        rawManifest(
+          pages: const <String>['pages/index/index', 'packageA/pages/cat'],
+          subPackages: <Object?>[
+            <String, Object?>{
+              'root': 'packageA',
+              'pages': <String>['pages/cat'],
+              'extra': true,
+            },
+          ],
+        ),
+      ),
+      throwsA(isA<MiniAppPackageError>()),
+    );
   });
 }

@@ -206,12 +206,14 @@
 
 ### Next task
 
-M7 task 3 (WXS) is done on Node (ADR 013). Continue with **M7 task 4 (source
-targets)**: subpackages (main and independent) in `app.json`, the manifest, the
-compiler and the installer; npm dependencies bundled at build time under a
-documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014.
-The phone checklist stays in §5.4; the first real device run covers the device
-items and none of them counts as passed before it.
+M7 task 4 (source targets) is done on Node (ADR 014). Continue with **M7 task 5
+(remaining APIs)**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`,
+`uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code
+exchange), menu, audio, file and device APIs, `setNavigationBarColor`,
+`setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme
+switch; registry, API host, adapters, ADR 015. The phone checklist stays in
+§5.4; the first real device run covers the device items and none of them counts
+as passed before it.
 
 ### Host modules (Android first)
 
@@ -1307,16 +1309,16 @@ device run. The MVP is **not** declared complete.
 M7 delivers section 7 P1/P2 components, section 6 source targets (WXS, npm,
 subpackages, UniApp/Taro `mp-weixin`), and the section 8 post-MVP APIs. It was
 paused after task 2 by the owner's 2026-11-28 correction: the Android host is
-written first, in modules (§1), then iOS. Task 3 resumed and is done on Node;
-tasks 4–7 resume after the host. Device measurements stay `BLOCKED`; every
-device claim is `UNVERIFIED`.
+written first, in modules (§1), then iOS. Tasks 3 and 4 are done on Node; tasks
+5-7 resume after the host. Device measurements stay `BLOCKED`; every device
+claim is `UNVERIFIED`.
 
 | # | Task | Done when | State |
 |---|---|---|---|
 | 1 | P1 components | `textarea`, `checkbox`/`checkbox-group`, `radio`/`radio-group`, `switch`, `slider`, `picker`, `form`, `swiper`/`swiper-item` and the tab bar are real web components in `COMPONENTS_SOURCE`; the registry carries `Experimental` with a linked test; the renderer accepts every P1 tag | Done (Node): 12 P1 web components, 12 new tests; `picker` is `Partial` |
 | 2 | Custom components | `usingComponents` resolves a package-local component; its properties, `slot` and events compile to `wx-<name>`; `Component()` registers it in the SDK; a missing component is a compiler diagnostic, never a silent plain tag | Done (Node): compiler 85, service 76, harness 21; app/page/nested `usingComponents`, properties/defaults/observers/lifetimes, `setData`/`triggerEvent`, default and named slots, scoped component WXSS; `qchat-components` runs from source and from an installed bundle. `behaviors` and full style isolation are not done |
 | 3 | WXS | `.wxs` compiles at build time to a typed AST and runs in an isolated interpreter inside the View Runtime (`getRegExp`, `console`, `module.exports`/`require`); no bridge, DOM, timers or host globals; event handlers and template calls; ADR 013 | Done (Node): compiler 102 (17 WXS), service 80 (4 WXS), harness 21; `var`/functions/control flow, literal `require`, template calls and `wxs:` events, `ownerInstance.callMethod`, page-only, limits and `WXS_*` codes; ADR 013; CI green on `0f2e2d4` (push run `46166322775`). Component WXS, computed callees and the rest of the `ownerInstance` API are not done |
-| 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Paused (host first) |
+| 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Done (Node): contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6 source-target), service 80, harness 21; `subPackages` signed and merged into `pages`, independent boundary on files/WXSS/requires, npm copied under `npm/` with literal `require` rewritten, native/builtin/JSON/dynamic/two-version rejected, `miniprogramRoot` and UniApp/Taro generated roots detected; Dart parser and `fixture-subpackages.qxpkg` (17 tests); ADR 014. A real-device run stays `UNVERIFIED` |
 | 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Paused (host first) |
 | 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Paused (host first) |
 | 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Paused (host first) |
@@ -1383,3 +1385,41 @@ Also fixed in this module: the view DOM adapter now rewrites a WXML
 package-root URL (`/assets/logo.png`) to a relative URL, so it stays inside the
 installed version instead of hitting the origin root. `src`/`poster` only;
 protocol-relative URLs are untouched.
+
+### 16.3 M7 task 4 — source targets
+
+Written 2026-11-29 on Node and Dart, no device run:
+
+- `packages/miniapp-contracts/src/subpackages.ts` — `parseSubPackages`,
+  `isInsidePackage`, `subPackageForRoute`; 16 packages, 64 pages each, no nested
+  or reserved roots, unique full routes. `manifest.ts` adds the signed
+  `subPackages` field; `pages` is the merged table and `entry` stays in the main
+  package. A manifest without the field is unchanged.
+- `packages/miniapp-compiler/src/build.ts` — compiles every route, marks
+  `ViewBundlePage.package`, omits `app.wxss` and app-level `usingComponents` for
+  independent pages, and enforces the independent root on page, component, WXS
+  and WXSS `@import` files and on the literal `require` graph.
+- `packages/miniapp-compiler/src/require-scan.ts` — `RequireCall` spans,
+  `scanRequires` and `rewriteRequires`; comments, strings and template literals
+  are skipped.
+- `packages/miniapp-compiler/src/npm.ts` — copies compatible CommonJS packages
+  under `npm/<name>/...` and rewrites `require("pkg")` to
+  `require("npm/pkg/entry.js")`, so the runtime resolver is unchanged. Rejects
+  Node built-ins, native addons, JSON and dynamic requires, unresolved packages
+  and two versions of one specifier.
+- `packages/miniapp-compiler/src/source-target.ts` — detects native, UniApp and
+  Taro from `project.config.json` `miniprogramRoot` and `package.json`, builds
+  the generated `mp-weixin` tree, and fails on missing output or unsupported
+  `plugins`/`workers`/`functionalPages`.
+- `packages/miniapp-compiler/src/package.ts` — `parseAppJson` merges subpackage
+  routes into the signable manifest; the `.qxpkg` bytes are unchanged when
+  `app.json` declares no subpackage.
+- `apps/mobile/lib/features/miniapps_host/miniapp_package.dart` —
+  `MiniAppSubPackage`, `parseMiniAppManifest` and the same subpackage rules;
+  `fixture-subpackages.qxpkg` is signed by the fixed fixture key.
+
+Tests: contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6
+source-target, 2 package), service 80, harness 21; `pnpm typecheck` and
+`pnpm check:miniapp` pass; `apps/mobile/test/miniapp_package_test.dart` 17 tests
+pass locally. ADR 014. A real subpackage, npm package and UniApp/Taro output on
+a phone stay `UNVERIFIED`; no device claim is made.

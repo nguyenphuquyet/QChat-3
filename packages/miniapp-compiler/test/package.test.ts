@@ -324,3 +324,37 @@ test("the qchat-hello sample compiles, installs and renders from the installed b
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a package with subpackages signs the merged route table", () => {
+  const sources: Record<string, string> = {
+    ...SOURCES,
+    "app.json": JSON.stringify({
+      pages: ["pages/index/index"],
+      subPackages: [{ root: "packageA", pages: ["pages/cat"], independent: true }],
+      qxColorScheme: "light",
+    }),
+    "packageA/pages/cat.js": "Page({});",
+    "packageA/pages/cat.wxml": "<view>cat</view>",
+  };
+  const result = createAppPackage((path) => sources[path] ?? null, OPTIONS);
+  assert.equal(result.ok, true, result.error?.message);
+  const created = result.created!;
+  assert.deepEqual(created.manifest.pages, ["pages/index/index", "packageA/pages/cat"]);
+  assert.deepEqual(created.manifest.subPackages, [
+    { root: "packageA", pages: ["pages/cat"], independent: true },
+  ]);
+
+  const verified = unwrap(
+    verifyPackage(created.bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" }),
+  );
+  const bundle = JSON.parse(verified.files.get("build/view.json")!.toString("utf8")) as ViewBundle;
+  assert.deepEqual(bundle.pages["packageA/pages/cat"].package, {
+    root: "packageA",
+    independent: true,
+  });
+});
+
+test("a package without subpackages keeps the old manifest shape", () => {
+  const created = createApp().created!;
+  assert.equal("subPackages" in created.manifest, false);
+});

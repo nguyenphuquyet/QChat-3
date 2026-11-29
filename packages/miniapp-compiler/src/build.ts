@@ -16,10 +16,14 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  isInsidePackage,
   isSafeRoute,
   isWxsBundle,
   miniAppError,
+  parseSubPackages,
+  subPackageForRoute,
   type MiniAppError,
+  type SubPackage,
   type WxsBundle,
 } from "@qchat/miniapp-contracts";
 import {
@@ -32,6 +36,10 @@ import {
   type CompiledComponent,
   type ComponentStyleIsolation,
 } from "./components.js";
+import { resolvePackagePath } from "./paths.js";
+import { bundleNpmModules } from "./npm.js";
+import { scanRequires } from "./require-scan.js";
+import { detectSourceTarget } from "./source-target.js";
 import { compileWxss, type CompiledWxss } from "./wxss.js";
 import type { CompileResult, Diagnostic } from "./diagnostics.js";
 import {
@@ -74,6 +82,8 @@ export interface ViewBundlePage {
   css: string;
   /** The page's `json` config, or `{}` when the page has none. */
   config: Record<string, unknown>;
+  /** Set when the page belongs to a subpackage. */
+  package?: { root: string; name?: string; independent: boolean };
 }
 
 export interface ViewBundle {
@@ -84,6 +94,8 @@ export interface ViewBundle {
   pages: Record<string, ViewBundlePage>;
   /** Compiled custom component templates, keyed by package path. */
   components: Record<string, SerializedComponent>;
+  /** The subpackage grouping declared by `app.json`, when there is one. */
+  subPackages?: SubPackage[];
 }
 
 export interface BuiltViewBundle {
@@ -110,6 +122,31 @@ export interface AppPackageResult {
 
 function at(file: string, message: string, code: Diagnostic["code"] = "COMPILER_DIAGNOSTIC"): Diagnostic {
   return { code, message, file, line: 1, column: 1 };
+}
+
+/**
+ * Classify a JavaScript `require` argument. A relative request resolves to a
+ * package file (with the implicit `.js`); a bare request is an npm specifier;
+ * an absolute, drive-letter or backslash path is unsafe.
+ */
+function resolveRequireTarget(
+  from: string,
+  request: string,
+): { kind: "package"; path: string } | { kind: "bare"; name: string } | null {
+  if (request.startsWith(".")) {
+    const path = resolvePackagePath(from, request);
+    if (!path) return null;
+    return { kind: "package", path: path.endsWith(".js") ? path : `${path}.js` };
+  }
+  if (
+    request.startsWith("/")
+    || request.includes("\\")
+    || request.includes("\0")
+    || /^[A-Za-z]:/.test(request)
+  ) {
+    return null;
+  }
+  return { kind: "bare", name: request };
 }
 
 function parseJsonObject(
@@ -191,14 +228,32 @@ export function buildViewBundle(
   if (!parsedApp.ok) return { ok: false, diagnostics: [parsedApp.diagnostic] };
   const app = parsedApp.value;
 
-  const pages = app.pages;
-  if (!Array.isArray(pages) || pages.length === 0) {
+  const mainPages = app.pages;
+  if (!Array.isArray(mainPages) || mainPages.length === 0) {
     return { ok: false, diagnostics: [at("app.json", "pages must be a non-empty array.")] };
   }
-  for (const route of pages) {
+  const seenRoutes = new Set<string>();
+  for (const route of mainPages) {
     if (typeof route !== "string" || !isSafeRoute(route) || route.includes("..")) {
       return { ok: false, diagnostics: [at("app.json", `Unsafe page route ${JSON.stringify(route)}.`)] };
     }
+    if (seenRoutes.has(route)) {
+      return { ok: false, diagnostics: [at("app.json", `Page route "${route}" is declared twice.`)] };
+    }
+    seenRoutes.add(route);
+  }
+
+  if (app.subPackages !== undefined && app.subpackages !== undefined) {
+    return { ok: false, diagnostics: [at("app.json", "Use subPackages or subpackages, not both.")] };
+  }
+  const parsedSubPackages = parseSubPackages(app.subPackages ?? app.subpackages, mainPages as string[]);
+  if (!parsedSubPackages.ok) {
+    return { ok: false, diagnostics: [at("app.json", parsedSubPackages.message)] };
+  }
+  const subPackages = parsedSubPackages.packages;
+  const routes = [...(mainPages as string[]), ...parsedSubPackages.routes];
+  if (routes.length > 64) {
+    return { ok: false, diagnostics: [at("app.json", "An app may declare at most 64 pages, subpackages included.")] };
   }
 
   if (read("app.js") === null) {
@@ -219,7 +274,9 @@ export function buildViewBundle(
 
   const bundlePages: Record<string, ViewBundlePage> = {};
   const bundleComponents: Record<string, SerializedComponent> = {};
-  for (const route of pages as string[]) {
+  for (const route of routes) {
+    const owner = subPackageForRoute(subPackages, route);
+    const independent = owner?.independent === true;
     const configText = read(`${route}.json`);
     let config: Record<string, unknown> = {};
     if (configText !== null) {
@@ -238,7 +295,9 @@ export function buildViewBundle(
     const registry = loadComponentRegistry({
       read,
       pageFile: `${route}.wxml`,
-      ...(app.usingComponents !== undefined ? { appUsingComponents: app.usingComponents as Record<string, unknown> } : {}),
+      ...(!independent && app.usingComponents !== undefined
+        ? { appUsingComponents: app.usingComponents as Record<string, unknown> }
+        : {}),
       ...(config.usingComponents !== undefined ? { pageUsingComponents: config.usingComponents as Record<string, unknown> } : {}),
     });
     diagnostics.push(...registry.diagnostics);
@@ -276,10 +335,89 @@ export function buildViewBundle(
     }
     sources.add(`${route}.js`);
 
+    if (independent && owner) {
+      const pageFiles = new Set<string>([
+        `${route}.json`,
+        `${route}.wxml`,
+        `${route}.wxss`,
+        `${route}.js`,
+      ]);
+      for (const file of registry.value.files) pageFiles.add(file);
+      for (const file of wxml.value.files) pageFiles.add(file);
+      for (const file of pageWxss.files) pageFiles.add(file);
+      for (const file of pageFiles) {
+        if (!isInsidePackage(file, owner.root)) {
+          return {
+            ok: false,
+            diagnostics: [
+              at("app.json", `Independent subpackage "${owner.root}" may not use "${file}" outside its root.`),
+            ],
+          };
+        }
+      }
+
+      const queue = [...pageFiles].filter((file) => file.endsWith(".js"));
+      const scanned = new Set<string>();
+      while (queue.length > 0) {
+        const file = queue.shift() as string;
+        if (scanned.has(file)) continue;
+        scanned.add(file);
+        const code = read(file);
+        if (code === null) continue;
+        const scan = scanRequires(code);
+        if (scan.dynamic) {
+          return {
+            ok: false,
+            diagnostics: [
+              at(file, `Independent subpackage "${owner.root}" may not use a dynamic require().`),
+            ],
+          };
+        }
+        for (const request of scan.literals) {
+          const target = resolveRequireTarget(file, request);
+          if (target === null) {
+            return {
+              ok: false,
+              diagnostics: [at(file, `Unsafe require("${request}") in an independent subpackage.`)],
+            };
+          }
+          if (target.kind === "bare") {
+            return {
+              ok: false,
+              diagnostics: [
+                at(
+                  file,
+                  `Independent subpackage "${owner.root}" may not require "${target.name}"; npm modules and root-relative paths live outside its root.`,
+                ),
+              ],
+            };
+          }
+          if (!isInsidePackage(target.path, owner.root)) {
+            return {
+              ok: false,
+              diagnostics: [
+                at(file, `Independent subpackage "${owner.root}" may not require "${target.path}" outside its root.`),
+              ],
+            };
+          }
+          if (target.path.endsWith(".js")) queue.push(target.path);
+        }
+      }
+    }
+
     bundlePages[route] = {
       wxml: serializeWxml(wxml.value),
-      css: `${appWxss.css}${pageWxss.css}${componentCss}`,
+      css: `${independent ? "" : appWxss.css}${pageWxss.css}${componentCss}`,
       config,
+      ...(owner
+        ? {
+            package: {
+              root: owner.root,
+              ...(owner.name !== undefined ? { name: owner.name } : {}),
+              independent: owner.independent === true,
+            },
+          }
+        : {}),
     };
   }
 
@@ -289,6 +427,7 @@ export function buildViewBundle(
     appCss: appWxss.css,
     pages: bundlePages,
     components: bundleComponents,
+    ...(subPackages.length > 0 ? { subPackages } : {}),
   };
   return {
     ok: true,
@@ -366,7 +505,30 @@ function assemble(
 }
 
 /** Directories that are never part of a Mini App package. */
-const SKIP_DIRECTORIES = new Set(["node_modules", ".git", ".dart_tool", "build", "dist"]);
+const SKIP_DIRECTORIES = new Set([
+  "node_modules",
+  ".git",
+  ".dart_tool",
+  "build",
+  "dist",
+  "unpackage",
+  "miniprogram_npm",
+  ".hbuilderx",
+  ".taro",
+  ".idea",
+  ".vscode",
+]);
+
+/** Tool files at the project root that are not shipped in the package. */
+const SKIP_ROOT_FILES = new Set([
+  "package.json",
+  "project.config.json",
+  "project.private.config.json",
+  "tsconfig.json",
+  "jsconfig.json",
+  "manifest.json",
+  "signature.ed25519",
+]);
 
 function readDirectory(root: string): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
@@ -380,7 +542,7 @@ function readDirectory(root: string): Map<string, Buffer> {
         continue;
       }
       if (!entry.isFile()) continue;
-      if (path === "manifest.json" || path === "signature.ed25519") continue;
+      if (prefix === "" && SKIP_ROOT_FILES.has(entry.name)) continue;
       if (!isAllowedPackageFile(path)) continue;
       files.set(path, readFileSync(join(root, path)));
     }
@@ -390,13 +552,23 @@ function readDirectory(root: string): Map<string, Buffer> {
 }
 
 /**
- * `createAppPackage` for a directory. Every allowed file is shipped: the build
- * inputs plus images, fonts and media. Paths are confined to `root`; a path that
- * escapes it is treated as absent, never read. `build/` is regenerated here, so
- * a stale bundle on disk is not shipped.
+ * `createAppPackage` for a directory. The generated Mini Program tree is
+ * detected first (native, UniApp or Taro), then npm modules are bundled under
+ * `npm/`, then every allowed file is shipped: the build inputs plus images,
+ * fonts and media. Paths are confined to `root`; a path that escapes it is
+ * treated as absent, never read. `build/` is regenerated here, so a stale
+ * bundle on disk is not shipped.
  */
 export function createAppPackageFromDirectory(root: string, options: AppPackageOptions): AppPackageResult {
-  const files = readDirectory(root);
+  const detected = detectSourceTarget(root);
+  if (!detected.ok) return failedBuild(detected.diagnostics);
+  const sourceRoot = detected.root === "" ? root : join(root, detected.root);
+
+  const input = readDirectory(sourceRoot);
+  const npm = bundleNpmModules(sourceRoot, input, root);
+  if (!npm.ok) return failedBuild(npm.diagnostics);
+  const files = npm.files;
+
   const read = (path: string): string | null => files.get(path)?.toString("utf8") ?? null;
   const built = buildViewBundle(read, {
     ...(options.components ? { components: options.components } : {}),

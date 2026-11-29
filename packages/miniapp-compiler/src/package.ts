@@ -25,10 +25,12 @@ import {
   isSafePackagePath,
   miniAppError,
   parseManifest,
+  parseSubPackages,
   signableManifest,
   type MiniAppError,
   type MiniAppManifest,
   type Permission,
+  type SubPackage,
 } from "@qchat/miniapp-contracts";
 
 export const MANIFEST_FILE = "manifest.json";
@@ -338,6 +340,7 @@ function readZip(buffer: Buffer, limits: PackageLimits): ZipEntry[] {
 
 function parseAppJson(files: readonly PackageFileInput[]): {
   pages: string[];
+  subPackages?: SubPackage[];
   qxColorScheme?: "light" | "dark" | "auto";
   title?: string;
 } {
@@ -359,8 +362,15 @@ function parseAppJson(files: readonly PackageFileInput[]): {
   const pages: string[] = [];
   for (const page of record.pages) {
     if (typeof page !== "string") throw fail("MANIFEST_INVALID", "A page route must be a string.");
+    if (pages.includes(page)) throw fail("MANIFEST_INVALID", "A page route is declared twice.");
     pages.push(page);
   }
+  if (record.subPackages !== undefined && record.subpackages !== undefined) {
+    throw fail("MANIFEST_INVALID", "Use subPackages or subpackages, not both.");
+  }
+  const parsedSubPackages = parseSubPackages(record.subPackages ?? record.subpackages, pages);
+  if (!parsedSubPackages.ok) throw fail("MANIFEST_INVALID", parsedSubPackages.message);
+  const allPages = [...pages, ...parsedSubPackages.routes];
   const scheme = record.qxColorScheme;
   const qxColorScheme =
     scheme === "light" || scheme === "dark" || scheme === "auto" ? scheme : undefined;
@@ -369,7 +379,12 @@ function parseAppJson(files: readonly PackageFileInput[]): {
     typeof window === "object" && window !== null && typeof (window as Record<string, unknown>).navigationBarTitleText === "string"
       ? ((window as Record<string, unknown>).navigationBarTitleText as string)
       : undefined;
-  return { pages, qxColorScheme, title };
+  return {
+    pages: allPages,
+    ...(parsedSubPackages.packages.length > 0 ? { subPackages: parsedSubPackages.packages } : {}),
+    qxColorScheme,
+    title,
+  };
 }
 
 /**
@@ -413,6 +428,7 @@ export function createPackage(
       minRuntimeVersion: options.minRuntimeVersion,
       entry,
       pages: app.pages,
+      ...(app.subPackages ? { subPackages: app.subPackages } : {}),
       permissions: [...(options.permissions ?? [])],
       qxColorScheme: options.qxColorScheme ?? app.qxColorScheme ?? "light",
       files: manifestFiles,

@@ -87,6 +87,23 @@ class MiniAppManifestFile {
   final int bytes;
 }
 
+class MiniAppSubPackage {
+  const MiniAppSubPackage({
+    required this.root,
+    required this.pages,
+    this.name,
+    this.independent = false,
+  });
+
+  /// Package-relative directory, without a leading or trailing slash.
+  final String root;
+
+  /// Routes relative to [root].
+  final List<String> pages;
+  final String? name;
+  final bool independent;
+}
+
 class MiniAppManifest {
   const MiniAppManifest({
     required this.appId,
@@ -99,6 +116,7 @@ class MiniAppManifest {
     required this.qxColorScheme,
     required this.files,
     required this.keyId,
+    this.subPackages = const [],
   });
 
   final String appId;
@@ -110,6 +128,9 @@ class MiniAppManifest {
   final List<String> permissions;
   final String qxColorScheme;
   final List<MiniAppManifestFile> files;
+
+  /// Subpackage grouping; every subpackage route is also in [pages].
+  final List<MiniAppSubPackage> subPackages;
 
   /// The `keyId` the package was signed with; the caller decides whether it is
   /// trusted, and an unknown id is never "the only key".
@@ -241,7 +262,7 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
       'manifest.json must be an object.',
     );
   }
-  final manifest = _parseManifest(raw);
+  final manifest = parseMiniAppManifest(raw);
   final signatureValue = _signatureValue(raw);
 
   // The detached file is the copy a host reads before parsing the manifest; if
@@ -434,11 +455,16 @@ String _signatureValue(Map<String, Object?> raw) {
   return value;
 }
 
-MiniAppManifest _parseManifest(Map<String, Object?> raw) {
+/// Parse the manifest object without checking its signature.
+///
+/// [verifyMiniAppPackage] calls this first and only returns a package after the
+/// Ed25519 check, so a manifest from this function is untrusted input: never
+/// install or run a package because this parser accepted it.
+MiniAppManifest parseMiniAppManifest(Map<String, Object?> raw) {
   const allowed = <String>{
     'format', 'formatVersion', 'appId', 'version', 'name', 'minRuntimeVersion',
     'entry', 'pages', 'permissions', 'qxColorScheme', 'files', 'signature',
-    'meta',
+    'meta', 'subPackages',
   };
   for (final key in raw.keys) {
     if (!allowed.contains(key)) {
@@ -515,6 +541,25 @@ MiniAppManifest _parseManifest(Map<String, Object?> raw) {
       'MANIFEST_INVALID',
       'entry is not one of the declared pages.',
     );
+  }
+
+  final subPackages = _parseSubPackages(raw['subPackages'], const []);
+  for (final subPackage in subPackages) {
+    for (final page in subPackage.pages) {
+      final route = '${subPackage.root}/$page';
+      if (route == entry) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'entry must be a main-package page.',
+        );
+      }
+      if (!pages.contains(route)) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'A subpackage route is missing from pages.',
+        );
+      }
+    }
   }
 
   final permissionsRaw = raw['permissions'];
@@ -666,7 +711,157 @@ MiniAppManifest _parseManifest(Map<String, Object?> raw) {
     qxColorScheme: qxColorScheme,
     files: List.unmodifiable(files),
     keyId: keyId,
+    subPackages: List.unmodifiable(subPackages),
   );
+}
+
+/// Validate `subPackages` from a signed manifest.
+///
+/// Mirrors `parseSubPackages` in `packages/miniapp-contracts/src/subpackages.ts`:
+/// a subpackage root is a safe package directory, no two roots nest, and every
+/// full route is unique. [mainPages] are routes owned by the main package; the
+/// manifest's `pages` is the merged table, so the caller passes `const []` and
+/// checks membership separately.
+List<MiniAppSubPackage> _parseSubPackages(Object? value, List<String> mainPages) {
+  if (value == null) return const [];
+  if (value is! List) {
+    throw const MiniAppPackageError(
+      'MANIFEST_INVALID',
+      'subPackages must be a list.',
+    );
+  }
+  if (value.isEmpty) return const [];
+  if (value.length > 16) {
+    throw const MiniAppPackageError(
+      'MANIFEST_INVALID',
+      'subPackages may contain at most 16 entries.',
+    );
+  }
+
+  const reserved = <String>{'build', 'npm', 'node_modules'};
+  final packages = <MiniAppSubPackage>[];
+  final roots = <String>{};
+  final allRoutes = <String>{...mainPages};
+
+  for (var index = 0; index < value.length; index += 1) {
+    final entry = value[index];
+    if (entry is! Map<String, Object?>) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index] must be an object.',
+      );
+    }
+    const allowedKeys = <String>{'root', 'pages', 'name', 'independent'};
+    for (final key in entry.keys) {
+      if (!allowedKeys.contains(key)) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'subPackages[$index] has an unknown key: $key',
+        );
+      }
+    }
+
+    final root = entry['root'];
+    if (root is! String ||
+        root.length > 128 ||
+        !isSafePackagePath(root) ||
+        root.startsWith('/') ||
+        root.endsWith('/')) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].root is not a safe package path.',
+      );
+    }
+    if (root == 'app' || root.startsWith('app/')) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].root may not shadow the app files.',
+      );
+    }
+    if (reserved.contains(root.split('/').first)) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].root uses a reserved directory.',
+      );
+    }
+    if (roots.contains(root)) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].root is declared twice.',
+      );
+    }
+    for (final other in roots) {
+      if (root.startsWith('$other/') || other.startsWith('$root/')) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'A subpackage root may not contain another subpackage root.',
+        );
+      }
+    }
+    roots.add(root);
+
+    final name = entry['name'];
+    if (name != null && (name is! String || name.isEmpty || name.length > 64)) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].name must be 1-64 characters.',
+      );
+    }
+    final independent = entry['independent'];
+    if (independent != null && independent is! bool) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].independent must be a boolean.',
+      );
+    }
+
+    final pagesRaw = entry['pages'];
+    if (pagesRaw is! List || pagesRaw.isEmpty || pagesRaw.length > 64) {
+      throw MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'subPackages[$index].pages must contain 1-64 routes.',
+      );
+    }
+    final own = <String>[];
+    for (final page in pagesRaw) {
+      if (page is! String || !_isSafeRoute(page) || page.contains('..')) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'subPackages[$index] has an unsafe page route.',
+        );
+      }
+      if (own.contains(page)) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'subPackages[$index] declares a page twice.',
+        );
+      }
+      final full = '$root/$page';
+      if (!_isSafeRoute(full)) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'subPackages[$index] produces an unsafe route.',
+        );
+      }
+      if (allRoutes.contains(full)) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'A subpackage route collides with another route.',
+        );
+      }
+      own.add(page);
+      allRoutes.add(full);
+    }
+
+    packages.add(MiniAppSubPackage(
+      root: root,
+      pages: List.unmodifiable(own),
+      name: name as String?,
+      independent: independent == true,
+    ));
+  }
+
+  return packages;
 }
 
 bool _isSemver(Object? value) =>
