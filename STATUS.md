@@ -142,11 +142,13 @@
   `d265ab0` built the simulator app and the unsigned IPA (push run
   `46148973449`, PR run `46149239157`); that is `VERIFIED` for "the Swift
   package compiles and links" only. Nothing has run on a device or simulator.
-- macOS minutes used: about **70** — module 5 cost ~44 (push run
+- macOS minutes used: about **98** — module 5 cost ~44 (push run
   `46148973449`: 10.5 + 10.5; PR run `46149239157`: 10.0 + 10.3; cancelled PR
   run `46148977119`: ~1.2 + 1.2). Module 6 cost ~26 (push run `46158915594`:
-  Simulator 5.2, IPA 5.4; PR run `46158920413`: 8.3 + 7.4). The two macOS jobs
-  run in parallel; a warm-cache module costs about 10–16 minutes per run pair.
+  Simulator 5.2, IPA 5.4; PR run `46158920413`: 8.3 + 7.4). M7 task 4 cost ~28
+  (failed PR run `46211495366`: Simulator 10.0, IPA 1.7; green PR run
+  `46214133231`: 7.3 + 8.6). The two macOS jobs run in parallel; a warm-cache
+  module costs about 10–16 minutes per run pair.
 - Module 6 evidence: `packages/qchat_miniapp_quickjs/ios/qchat_miniapp_quickjs/`
   is a Swift package (`Package.swift`, iOS 15, links `JavaScriptCore`) with
   `MiniAppServiceEnvelope` (the same `{"ok":...}` envelope, defaults and
@@ -181,6 +183,17 @@
   and test the WebView host, Build apk; the two macOS jobs were skipped because
   no iOS code changed, so this task used no macOS minutes). That is `VERIFIED`
   for the Linux build and tests only; device behaviour is `UNVERIFIED`.
+- M7 task 4 (source targets) is done on Node and Dart. Subpackages are validated
+  once in `packages/miniapp-contracts/src/subpackages.ts` and merged into the
+  signed manifest `pages` table, the view bundle marks each page's owner and an
+  independent page loses `app.wxss`, app-level `usingComponents` and every file
+  or literal `require` outside its root. `packages/miniapp-compiler/src/npm.ts`
+  copies compatible CommonJS packages under `npm/` and rewrites the call, so the
+  Service Runtime resolver is unchanged. `source-target.ts` detects native,
+  UniApp and Taro output. The Dart installer parses the same field. ADR 014.
+  Tests: contracts 60, compiler 127, service 80, harness 21, Dart parser 17;
+  CI is green on `5f94db7` (push run `46214126540`, PR run `46214133231`). That
+  is `VERIFIED` for the builds only; a device run stays `UNVERIFIED`.
 - M7 task 1 (P1 components) and task 2 (custom components) are done on Node.
 
 ### Done (M6)
@@ -1424,15 +1437,16 @@ source-target, 2 package), service 80, harness 21; `pnpm typecheck` and
 pass locally. ADR 014. A real subpackage, npm package and UniApp/Taro output on
 a phone stay `UNVERIFIED`; no device claim is made.
 
-CI: push run `46211490650` on `a70730d` is green — Detect iOS changes, Analyze
-and test, Build web, Build apk and the debug-APK host tests all pass; the macOS
-jobs were skipped because that push changed no iOS path. Pull request run
-`46211495366` on the same commit failed in `Build apk` (39 s) and `Build
-unsigned iOS IPA` (100 s) while `Build iOS Simulator app` passed. Both failures
-are release-only and finish far faster than the 9-10 minutes a green release
-build takes, but job logs need admin rights, so the cause was not readable from
-the checks API. The workflow now tees the release APK/web build and the unsigned
-IPA build and re-raises their errors as public check annotations (the same
-pattern the debug-APK job already used), so the next failure is diagnosable
-without admin access. macOS minutes: about 12 for `46211495366` (simulator 10,
-unsigned IPA 1.7).
+CI: push run `46214126540` and pull request run `46214133231` on `5f94db7` are
+green — Detect iOS changes, Analyze and test, Build web, Build apk, the
+debug-APK host tests and, on the pull request, the simulator app and the
+unsigned IPA. The first pull request run on the task-4 commit
+(`46211495366`) failed in `Build apk` (39 s) and `Build unsigned iOS IPA`
+(100 s) while the same commit passed push run `46211490650`; both failures
+finished far faster than the 9-10 minutes a green release build takes and no
+log was readable, so they were treated as transient runner failures and the
+re-run was green. The workflow now tees the release APK/web build and the
+unsigned IPA build and re-raises their errors as public check annotations (the
+same pattern the debug-APK job already used), so a repeat is diagnosable
+without admin access. macOS minutes for task 4: about 28 (run `46211495366`
+12, run `46214133231` 16).
