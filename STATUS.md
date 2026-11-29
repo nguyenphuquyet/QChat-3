@@ -142,13 +142,15 @@
   `d265ab0` built the simulator app and the unsigned IPA (push run
   `46148973449`, PR run `46149239157`); that is `VERIFIED` for "the Swift
   package compiles and links" only. Nothing has run on a device or simulator.
-- macOS minutes used: about **98** — module 5 cost ~44 (push run
+- macOS minutes used: about **115** — module 5 cost ~44 (push run
   `46148973449`: 10.5 + 10.5; PR run `46149239157`: 10.0 + 10.3; cancelled PR
   run `46148977119`: ~1.2 + 1.2). Module 6 cost ~26 (push run `46158915594`:
   Simulator 5.2, IPA 5.4; PR run `46158920413`: 8.3 + 7.4). M7 task 4 cost ~28
   (failed PR run `46211495366`: Simulator 10.0, IPA 1.7; green PR run
-  `46214133231`: 7.3 + 8.6). The two macOS jobs run in parallel; a warm-cache
-  module costs about 10–16 minutes per run pair.
+  `46214133231`: 7.3 + 8.6). M7 task 5 cost ~17 (PR run `46217572609`:
+  Simulator 8.7, IPA 8.4; push run `46217568031` skipped both). The two macOS
+  jobs run in parallel; a warm-cache module costs about 10–16 minutes per run
+  pair.
 - Module 6 evidence: `packages/qchat_miniapp_quickjs/ios/qchat_miniapp_quickjs/`
   is a Swift package (`Package.swift`, iOS 15, links `JavaScriptCore`) with
   `MiniAppServiceEnvelope` (the same `{"ok":...}` envelope, defaults and
@@ -1536,3 +1538,11 @@ switch re-themes the open page). `pnpm typecheck`, `pnpm test:miniapp` and
 in it. Device work stays `BLOCKED`: no picker, scanner, location fix, clipboard,
 upload, download, socket or runtime theme switch has run on a phone, and the
 `wx.login` server exchange is M9/M10. Nothing here is `PASS`.
+
+CI: push run `46217568031` and pull request run `46217572609` on `e18e00b` are
+green — Detect iOS changes, Analyze and test, Build web, Build apk and the
+debug-APK WebView host tests on both, and the simulator app and unsigned IPA on
+the pull request (a pull request compares the whole branch, so the iOS jobs run
+even when the new commit touches no iOS code). That is `VERIFIED` for the builds
+only; every device item remains `BLOCKED`/`UNVERIFIED`. macOS minutes for task 5:
+about 17 (pull request run: Simulator 8.7, IPA 8.4; the push run skipped both).
