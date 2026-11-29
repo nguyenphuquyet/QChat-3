@@ -2592,6 +2592,8 @@ Written 2026-11-29:
 Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 159/159; `pnpm test` is
 191/191; `pnpm build` (Next 16, Turbopack) succeeds.
 
+CI: Server #174 (`74aa33f`) is green in 2m11s.
+
 What it does not prove: the Prisma store against PostgreSQL (`BLOCKED` on
 production access), a real S3/filesystem download, and a device installing the
 resolved package (`BLOCKED`). The listing is not paginated or cached; M11 owns
@@ -2638,6 +2640,8 @@ legacy `MiniAppPermissionRequest` queue is never written and is dropped in M11.
 
 Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 176/176; `pnpm test` is
 208/208; `pnpm build` (Next 16, Turbopack) succeeds.
+
+CI: Server #175 (`b8ca809`) is green in 2m30s.
 
 What it does not prove: the Prisma permission store against PostgreSQL
 (`BLOCKED` on production access) and a device prompting, granting or revoking a
