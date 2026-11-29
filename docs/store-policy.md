@@ -136,8 +136,10 @@ obligations that are product work, not just engineering:
 
 - **No ADR waives a store rule.** The mitigation choices above are product
   decisions recorded here; the Apple permission step is a release gate for M8.
-- **Open:** the Apple permission request text and the exact API list are written
-  in M8, after the API registry is frozen in M7.
+- **Done (M8 task 2):** the Apple permission request text and the exact API list
+  are in `docs/store/apple-4.7.2-request.md`. Submitting it is `BLOCKED` on the
+  owner's Apple Developer Program account; ADR 021 records the signing and
+  distribution decision.
 - **Open:** confirm Google Play's position on a Mini App host before the first
   Play upload (M11), using the Play Console policy contact.
 - **Cost:** no paid service is required for either analysis; both pages are
@@ -149,5 +151,5 @@ obligations that are product work, not just engineering:
 |---|---|
 | M1–M6 | Build the allowlists, permissions, validation and reporting that the policies require |
 | M7 | Freeze the `wx.*` surface; mark each API's web alternative and native exposure |
-| M8 | Apple permission request, age metadata, index links, iOS review checklist |
+| M8 | Apple permission request draft and API list (`docs/store/apple-4.7.2-request.md`), signing decision (ADR 021), age metadata, index links, iOS review checklist; submission `BLOCKED` on the owner's account |
 | M11 | Re-check both policies, prepare the Play/App Store submissions, keep the evidence |
