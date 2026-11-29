@@ -586,21 +586,26 @@ function EmptyEditor() {
         </div>
       </div>
       <div className="flex gap-2">
-        {tree.find((entry) => entry.relative === "src/main.tsx") ? (
-          <button
-            className="btn btn-primary h-7 text-[10.5px]"
-            onClick={() => {
-              const entry = tree.find((item) => item.relative === "src/main.tsx");
-              if (entry) void openFile(entry.path);
-            }}
-          >
-            <FileCode2 size={12} /> {t("editor.openMain")}
-          </button>
-        ) : null}
+        {(() => {
+          const entry =
+            tree.find((item) => item.relative === "app.json") ??
+            (project?.mini
+              ? tree.find((item) => item.relative === `${project.mini?.entry}.wxml`)
+              : undefined);
+          if (!entry) return null;
+          return (
+            <button
+              className="btn btn-primary h-7 text-[10.5px]"
+              onClick={() => void openFile(entry.path)}
+            >
+              <FileCode2 size={12} /> {t("editor.openMain")}
+            </button>
+          );
+        })()}
         <button
           className="btn btn-secondary h-7 text-[10.5px]"
           onClick={() => void runAction(() => buildProject(false), t("common.packageBuilt"))}
-          disabled={!project}
+          disabled={!project || Boolean(project.mini)}
         >
           <Hammer size={12} /> {t("editor.buildProject")}
         </button>

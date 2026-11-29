@@ -158,9 +158,9 @@ export default function App() {
     void bootstrap();
   }, [bootstrap]);
 
-  // Disk watcher: pickup edits made outside the studio (other editors, the
-  // qapp CLI, git). Cheap stat-based polling keeps the tabs, the explorer and
-  // manifest.json in sync while a project is open.
+  // Disk watcher: pickup edits made outside the studio (other editors, git).
+  // Cheap stat-based polling keeps the tabs, the explorer and app.json in sync
+  // while a project is open.
   useEffect(() => {
     if (!projectPath || !api.isDesktop()) return;
     const tick = () => {

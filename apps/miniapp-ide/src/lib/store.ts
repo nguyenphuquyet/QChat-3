@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { toast } from "sonner";
+import type { ColorScheme } from "@qchat/miniapp-contracts";
 import type {
   Artifact,
   CliInfo,
@@ -12,12 +13,17 @@ import type {
   LogStream,
   NewProjectInput,
   Project,
-  ProjectManifest,
   Settings,
 } from "../types";
 import { api, inspectPackage } from "./api";
 import { translate } from "./i18n";
-import { TEMPLATE_LABELS } from "./templates";
+import { readProjectMeta } from "./miniapp-project";
+import {
+  createPage as createPageOnDisk,
+  createWorkspace,
+  openWorkspace,
+  saveProjectSettings as saveProjectSettingsOnDisk,
+} from "./workspace";
 import {
   basename,
   dirname,
@@ -110,18 +116,6 @@ function outputProblems(stdout: string, stderr: string, source: string): Problem
   return [...parseProblems(stderr), ...parseProblems(stdout)];
 }
 
-async function readManifest(path: string): Promise<ProjectManifest | null> {
-  try {
-    const raw = await api.readText(joinPath(path, "manifest.json"));
-    const parsed = JSON.parse(raw) as ProjectManifest;
-    if (!parsed || typeof parsed !== "object") return null;
-    if (!Array.isArray(parsed.requestedPermissions)) parsed.requestedPermissions = [];
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
 export interface StudioState {
   booted: boolean;
   cli: CliInfo | null;
@@ -186,6 +180,8 @@ export interface StudioState {
   saveAllDirty: () => Promise<void>;
   closeTab: (path: string) => void;
   createProject: (input: NewProjectInput) => Promise<string>;
+  /** Write a new page and declare its route in `app.json`. */
+  createPage: (route: string, title?: string) => Promise<void>;
   buildProject: (noTypecheck?: boolean) => Promise<void>;
   runTests: () => Promise<void>;
   validateArtifact: (path: string) => Promise<void>;
@@ -207,7 +203,8 @@ export interface StudioState {
   createEntry: (parent: string, name: string, directory: boolean) => Promise<void>;
   renameEntry: (path: string, next: string) => Promise<void>;
   deleteEntry: (path: string) => Promise<void>;
-  saveManifest: (manifest: ProjectManifest) => Promise<void>;
+  /** Patch the title and color scheme the IDE owns in `app.json`. */
+  saveProjectSettings: (settings: { title?: string; scheme?: ColorScheme }) => Promise<void>;
 }
 
 export const useStudio = create<StudioState>()(
@@ -325,26 +322,24 @@ export const useStudio = create<StudioState>()(
           activePath: null,
         });
         try {
-          const manifest = await readManifest(path);
+          const workspace = await openWorkspace(path);
           const project: Project = {
             path,
-            name: manifest?.name || basename(path),
-            manifest,
-            isQapp: Boolean(manifest && manifest.format === "qapp"),
+            name: workspace.name,
+            manifest: null,
+            isQapp: false,
+            mini: workspace.meta,
           };
-          const [tree, artifacts] = await Promise.all([
-            api.listTree(path),
-            api.listArtifacts(path),
-          ]);
+          const artifacts = await api.listArtifacts(path);
           const recentEntry: RecentProject = {
             path,
             name: project.name,
-            version: manifest?.version || "",
+            version: "",
             openedAt: Date.now(),
           };
           set({
             project,
-            tree,
+            tree: workspace.tree,
             treeLoading: false,
             artifacts,
             inspection: null,
@@ -360,8 +355,8 @@ export const useStudio = create<StudioState>()(
             validation: { status: "idle", text: "", at: null },
           });
           const preferred =
-            tree.find((entry) => entry.relative === "src/main.tsx")?.path ||
-            tree.find((entry) => entry.relative === "manifest.json")?.path;
+            workspace.tree.find((entry) => entry.relative === "app.json")?.path ||
+            workspace.tree.find((entry) => entry.relative === `${workspace.meta.entry}.wxml`)?.path;
           if (preferred) await get().openFile(preferred);
         } catch (error) {
           set({ treeLoading: false });
@@ -390,7 +385,21 @@ export const useStudio = create<StudioState>()(
         set({ treeLoading: true });
         try {
           const tree = await api.listTree(project.path);
-          set({ tree, treeLoading: false });
+          let next = project;
+          try {
+            const appJson = await api.readText(joinPath(project.path, "app.json"));
+            const meta = readProjectMeta(appJson);
+            if (meta.ok) {
+              next = {
+                ...project,
+                name: meta.value.title || basename(project.path),
+                mini: meta.value,
+              };
+            }
+          } catch {
+            // app.json may be mid-save; the next tick re-reads it.
+          }
+          set({ tree, treeLoading: false, project: next });
         } catch (error) {
           set({ treeLoading: false });
           get().appendLog("stderr", errorMessage(error));
@@ -442,9 +451,9 @@ export const useStudio = create<StudioState>()(
             if (!sameProject()) return;
           }
 
-          const manifestPath = joinPath(project.path, "manifest.json");
+          const appJsonPath = joinPath(project.path, "app.json");
           const watched = Array.from(
-            new Set([manifestPath, ...get().tabs.map((tab) => tab.path)]),
+            new Set([appJsonPath, ...get().tabs.map((tab) => tab.path)]),
           );
           const stamps = await api.fileStamps(watched);
           if (!sameProject()) return;
@@ -461,18 +470,27 @@ export const useStudio = create<StudioState>()(
                 ),
               });
 
-            // manifest.json is watched even when it is not open in a tab.
-            if (stamp.path === manifestPath && !get().tabs.some((tab) => tab.path === manifestPath)) {
+            // app.json is watched even when it is not open in a tab.
+            if (stamp.path === appJsonPath && !get().tabs.some((tab) => tab.path === appJsonPath)) {
               record(onDisk);
               if (baseline === undefined || baseline === onDisk || !stamp.exists) continue;
-              const manifest = await readManifest(project.path);
-              const current = get().project;
-              if (!manifest || !current || current.path !== project.path) continue;
-              if (JSON.stringify(current.manifest ?? null) === JSON.stringify(manifest)) continue;
-              set({
-                project: { ...current, manifest, name: manifest.name, isQapp: manifest.format === "qapp" },
-              });
-              toast.info(translate(language, "sync.manifestReloaded"));
+              try {
+                const appJson = await api.readText(appJsonPath);
+                const meta = readProjectMeta(appJson);
+                const current = get().project;
+                if (!meta.ok || !current || current.path !== project.path) continue;
+                if (JSON.stringify(current.mini) === JSON.stringify(meta.value)) continue;
+                set({
+                  project: {
+                    ...current,
+                    name: meta.value.title || basename(current.path),
+                    mini: meta.value,
+                  },
+                });
+                toast.info(translate(language, "sync.manifestReloaded"));
+              } catch {
+                // The file may be mid-write; the next tick retries.
+              }
               continue;
             }
 
@@ -557,25 +575,17 @@ export const useStudio = create<StudioState>()(
                   : item,
               ),
             });
-            if (stamp.path === manifestPath) {
-              try {
-                const manifest = JSON.parse(fresh) as ProjectManifest;
-                const current = get().project;
-                if (manifest && current) {
-                  if (!Array.isArray(manifest.requestedPermissions)) {
-                    manifest.requestedPermissions = [];
-                  }
-                  set({
-                    project: {
-                      ...current,
-                      manifest,
-                      name: manifest.name,
-                      isQapp: manifest.format === "qapp",
-                    },
-                  });
-                }
-              } catch {
-                // An in-progress (invalid) manifest on disk: keep the text only.
+            if (stamp.path === appJsonPath) {
+              const meta = readProjectMeta(fresh);
+              const current = get().project;
+              if (meta.ok && current) {
+                set({
+                  project: {
+                    ...current,
+                    name: meta.value.title || basename(current.path),
+                    mini: meta.value,
+                  },
+                });
               }
             }
             toast.info(translate(language, "sync.reloaded", { name: latest.name }));
@@ -606,12 +616,16 @@ export const useStudio = create<StudioState>()(
               [path]: stamp && stamp.exists ? stamp.modifiedMs : null,
             },
           });
-          if (basename(path) === "manifest.json") {
-            const manifest = await readManifest(get().project?.path ?? "");
+          if (basename(path) === "app.json") {
+            const meta = readProjectMeta(content);
             const current = get().project;
-            if (manifest && current) {
+            if (meta.ok && current) {
               set({
-                project: { ...current, manifest, name: manifest.name, isQapp: manifest.format === "qapp" },
+                project: {
+                  ...current,
+                  name: meta.value.title || basename(current.path),
+                  mini: meta.value,
+                },
               });
             }
           }
@@ -699,12 +713,16 @@ export const useStudio = create<StudioState>()(
               [path]: stamp && stamp.exists ? stamp.modifiedMs : null,
             },
           });
-          if (basename(path) === "manifest.json") {
-            const manifest = await readManifest(get().project?.path ?? "");
+          if (basename(path) === "app.json") {
+            const meta = readProjectMeta(tab.content);
             const current = get().project;
-            if (manifest && current) {
+            if (meta.ok && current) {
               set({
-                project: { ...current, manifest, name: manifest.name },
+                project: {
+                  ...current,
+                  name: meta.value.title || basename(current.path),
+                  mini: meta.value,
+                },
               });
             }
           }
@@ -751,52 +769,65 @@ export const useStudio = create<StudioState>()(
       },
 
       async createProject(input) {
-        const cli = get().cli;
         const language = get().settings.language;
-        if (!cli?.ready) throw new Error(translate(language, "store.cliNotReady"));
         const name = slugify(input.name);
         const directory = input.directory.replace(/[\\/]+$/, "");
         if (!name) throw new Error(translate(language, "store.enterName"));
         if (!directory) throw new Error(translate(language, "store.chooseLocation"));
-        // Scaffold exactly one folder below the chosen location: <location>/<name>.
-        const projectPath = joinPath(directory, name);
-        // The parent folder may not exist yet (for example the default projects
-        // folder). Create it first so the CLI has a valid working directory.
-        await api.ensureDirectory(directory);
-        get().appendLog("system", `$ qapp create ${name} --dir ${projectPath}`);
-        const result = await api.runCli(
-          ["create", name, "--dir", projectPath],
-          directory,
-          get().settings.nodePath,
-          get().settings.cliPath,
-        );
-        if (result.stdout) get().appendLog("stdout", result.stdout);
-        if (result.stderr) get().appendLog("stderr", result.stderr);
-        if (result.code !== 0) {
-          throw new Error(result.stderr.trim() || translate(language, "store.createFailed"));
-        }
-
-        const manifestPath = joinPath(projectPath, "manifest.json");
-        const raw = await api.readText(manifestPath);
-        const manifest = JSON.parse(raw) as ProjectManifest;
-        manifest.name = name;
-        manifest.description = input.description;
-        manifest.version = input.version;
-        manifest.requestedPermissions = input.permissions;
-        await api.writeText(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-        await api.writeText(
-          joinPath(projectPath, "src", "main.tsx"),
-          TEMPLATE_LABELS[input.template].source,
-        );
+        const projectPath = await createWorkspace(directory, {
+          name: input.name,
+          appId: input.appId,
+          scheme: input.scheme,
+        });
         get().appendLog("system", translate(language, "store.created", { path: projectPath }));
         await get().openProject(projectPath);
         return projectPath;
+      },
+
+      async createPage(route, title) {
+        const project = get().project;
+        const language = get().settings.language;
+        if (!project) throw new Error(translate(language, "store.openFirst"));
+        const normalized = route
+          .trim()
+          .replace(/\\/g, "/")
+          .replace(/^\/+/, "")
+          .replace(/\.(wxml|wxss|js|json)$/i, "")
+          .replace(/\/+$/, "");
+        if (!normalized) throw new Error(translate(language, "tree.pageRouteRequired"));
+        const appJsonPath = joinPath(project.path, "app.json");
+        // The open tab may hold unsaved edits; use it so the patch does not
+        // overwrite them.
+        const open = get().tabs.find((tab) => tab.path === appJsonPath);
+        const appJson = open?.content ?? (await api.readText(appJsonPath));
+        const page = await createPageOnDisk(project.path, appJson, normalized, title);
+        await get().refreshTree();
+        const meta = readProjectMeta(await api.readText(appJsonPath));
+        if (meta.ok) {
+          set({
+            project: {
+              ...project,
+              name: meta.value.title || basename(project.path),
+              mini: meta.value,
+            },
+          });
+        }
+        const pagePath = joinPath(project.path, `${page.route}.wxml`);
+        await get().openFile(pagePath);
+        get().bumpPreview();
       },
 
       async buildProject(noTypecheck = false) {
         const project = get().project;
         const language = get().settings.language;
         if (!project) throw new Error(translate(language, "store.openFirst"));
+        if (project.mini) {
+          // The WXML build sidecar is M10 task 4. Refusing is honest; the
+          // qapp CLI below cannot build this project.
+          throw new Error(
+            "The WXML build path arrives in M10 task 4. This Studio build still targets the retired qapp CLI.",
+          );
+        }
         const cli = get().cli;
         if (!cli?.ready) {
           get().appendLog(
@@ -911,6 +942,11 @@ export const useStudio = create<StudioState>()(
         const project = get().project;
         const language = get().settings.language;
         if (!project) throw new Error(translate(language, "store.openFirst"));
+        if (project.mini) {
+          throw new Error(
+            "The WXML test path arrives with the build sidecar in M10 task 4.",
+          );
+        }
         if (get().settings.autoSave) await get().saveAllDirty();
         set({ bottomOpen: true, bottomTab: "output", buildStatus: "running" });
         const args = ["test", "--dir", project.path];
@@ -997,6 +1033,11 @@ export const useStudio = create<StudioState>()(
       async startDev() {
         const project = get().project;
         if (!project) throw new Error(translate(get().settings.language, "store.openFirst"));
+        if (project.mini) {
+          throw new Error(
+            "The WXML simulator arrives in M10 task 5. This Studio dev runner still targets the retired qapp CLI.",
+          );
+        }
         if (get().devRunning) return;
         if (get().settings.autoSave) await get().saveAllDirty();
         set({ bottomOpen: true, bottomTab: "output" });
@@ -1159,23 +1200,24 @@ export const useStudio = create<StudioState>()(
         await get().refreshArtifacts();
       },
 
-      async saveManifest(manifest) {
+      async saveProjectSettings(settings) {
         const project = get().project;
         if (!project) throw new Error(translate(get().settings.language, "store.openFirst"));
-        await api.writeText(
-          joinPath(project.path, "manifest.json"),
-          `${JSON.stringify(manifest, null, 2)}\n`,
-        );
+        const appJsonPath = joinPath(project.path, "app.json");
+        const open = get().tabs.find((tab) => tab.path === appJsonPath);
+        const current = open?.content ?? (await api.readText(appJsonPath));
+        const next = await saveProjectSettingsOnDisk(project.path, current, settings);
+        const meta = readProjectMeta(next);
         set({
-          project: { ...project, manifest, name: manifest.name },
+          project: meta.ok
+            ? {
+                ...project,
+                name: meta.value.title || basename(project.path),
+                mini: meta.value,
+              }
+            : project,
           tabs: get().tabs.map((tab) =>
-            tab.name === "manifest.json"
-              ? {
-                  ...tab,
-                  content: `${JSON.stringify(manifest, null, 2)}\n`,
-                  saved: `${JSON.stringify(manifest, null, 2)}\n`,
-                }
-              : tab,
+            tab.path === appJsonPath ? { ...tab, content: next, saved: next } : tab,
           ),
         });
         await get().refreshTree();

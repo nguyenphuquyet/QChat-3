@@ -21,6 +21,7 @@ const MAX_TREE_DEPTH: usize = 24;
 const IGNORED_DIRECTORIES: &[&str] = &[
     "node_modules",
     ".git",
+    ".qchat",
     ".svn",
     ".hg",
     ".next",

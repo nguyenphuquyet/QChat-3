@@ -1,3 +1,6 @@
+import type { ColorScheme } from "@qchat/miniapp-contracts";
+import type { MiniAppProjectMeta } from "./lib/miniapp-project";
+
 export interface CliInfo {
   ready: boolean;
   nodePath: string | null;
@@ -82,6 +85,8 @@ export interface Project {
   name: string;
   manifest: ProjectManifest | null;
   isQapp: boolean;
+  /** Present when the folder is a WXML package opened by the workspace. */
+  mini: MiniAppProjectMeta | null;
 }
 
 /** Size + mtime snapshot used to detect edits made outside the studio. */
@@ -144,10 +149,9 @@ export interface Settings {
 export interface NewProjectInput {
   name: string;
   directory: string;
-  description: string;
-  version: string;
-  template: "starter" | "counter" | "blank";
-  permissions: string[];
+  /** Stable app id written to `.qchat/project.json`. */
+  appId: string;
+  scheme: ColorScheme;
 }
 
 export interface PermissionInfo {

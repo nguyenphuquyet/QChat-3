@@ -1,58 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  Bell,
-  Calculator,
   Check,
-  Code2,
-  File,
+  FileCode2,
+  FileJson2,
   FolderOpen,
-  Globe2,
-  HardDrive,
-  Image,
   Info,
+  LayoutTemplate,
   Loader2,
-  MessageSquare,
-  Shield,
+  Palette,
   Sparkles,
-  User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isAppId, type ColorScheme } from "@qchat/miniapp-contracts";
 import { useStudio } from "../lib/store";
-import { PERMISSIONS } from "../lib/permissions";
-import { TEMPLATE_LABELS } from "../lib/templates";
 import { api } from "../lib/api";
 import { useI18n } from "../lib/useI18n";
-import { cn, dirname, errorMessage, joinPath, slugify, DEFAULT_PROJECTS_FOLDER } from "../lib/utils";
-import type { PermissionInfo } from "../types";
+import {
+  cn,
+  errorMessage,
+  joinPath,
+  slugify,
+} from "../lib/utils";
 import { Dialog, DialogHeader, Spinner } from "./ui";
 
-const TEMPLATE_ICONS = {
-  starter: <Sparkles size={16} />,
-  counter: <Calculator size={16} />,
-  blank: <File size={16} />,
-};
+const SCHEMES: ColorScheme[] = ["light", "dark", "auto"];
 
-function PermissionIcon({ permission }: { permission: PermissionInfo }) {
-  switch (permission.id) {
-    case "toast":
-      return <Bell size={13} />;
-    case "storage":
-      return <HardDrive size={13} />;
-    case "user.profile":
-      return <User size={13} />;
-    case "media.choose":
-      return <Image size={13} />;
-    case "share":
-      return <MessageSquare size={13} />;
-    case "qchat.api":
-      return <Code2 size={13} />;
-    case "network":
-      return <Globe2 size={13} />;
-    default:
-      return <Shield size={13} />;
-  }
-}
+const LAYOUT = [
+  "app.json",
+  "app.js",
+  "app.wxss",
+  "pages/index/index.wxml",
+  "pages/index/index.wxss",
+  "pages/index/index.js",
+  "pages/index/index.json",
+];
 
 export function NewProjectDialog({
   open,
@@ -62,25 +44,22 @@ export function NewProjectDialog({
   onClose: () => void;
 }) {
   const settings = useStudio((state) => state.settings);
-  const cli = useStudio((state) => state.cli);
   const createProject = useStudio((state) => state.createProject);
   const desktop = api.isDesktop();
   const { t } = useI18n();
 
   const [name, setName] = useState("my-mini-app");
+  const [appId, setAppId] = useState("com.example.my-app");
+  const [appIdTouched, setAppIdTouched] = useState(false);
+  const [scheme, setScheme] = useState<ColorScheme>("light");
   const [directory, setDirectory] = useState("");
-  const [description, setDescription] = useState("");
-  const [version, setVersion] = useState("1.0.0");
-  const [template, setTemplate] = useState<"starter" | "counter" | "blank">("starter");
-  const [permissions, setPermissions] = useState<string[]>(["toast", "storage"]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
-  const defaultDirectory = useMemo(() => {
-    if (settings.projectsDir) return settings.projectsDir;
-    if (cli?.workspace) return joinPath(dirname(cli.workspace), DEFAULT_PROJECTS_FOLDER);
-    return "";
-  }, [settings.projectsDir, cli?.workspace]);
+  const defaultDirectory = useMemo(
+    () => settings.projectsDir || "",
+    [settings.projectsDir],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -89,31 +68,35 @@ export function NewProjectDialog({
   }, [open, defaultDirectory]);
 
   useEffect(() => {
+    if (!open || settings.projectsDir) return;
+    let cancelled = false;
+    void api.defaultProjectsDir().then((path) => {
+      if (!cancelled && path) setDirectory((current) => current || path);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, settings.projectsDir]);
+
+  useEffect(() => {
     if (!open) return;
     setCreating(false);
     setError("");
-    setDescription(t("preview.defaultDesc"));
-  }, [open, t]);
+  }, [open]);
 
-  // `name` keeps exactly what the user typed so the field can be cleared and
-  // edited freely; the slug derived from it is what actually lands on disk.
   const slug = slugify(name);
   const nameValid = /^[a-z][a-z0-9._-]{1,40}$/.test(slug);
-  const versionValid = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version);
+  const appIdValid = isAppId(appId.trim());
   const projectPath = directory && slug ? joinPath(directory, slug) : "";
   const canCreate =
-    desktop &&
-    Boolean(cli?.ready) &&
-    Boolean(directory) &&
-    nameValid &&
-    versionValid &&
-    !creating;
+    desktop && Boolean(directory) && nameValid && appIdValid && !creating;
 
-  const togglePermission = (id: string) => {
-    setPermissions((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
-  };
+  // Keep the id in step with the name until the developer edits it.
+  useEffect(() => {
+    if (appIdTouched) return;
+    const candidate = `com.example.${slug.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+    setAppId(candidate.slice(0, 64));
+  }, [slug, appIdTouched]);
 
   const create = async () => {
     if (!canCreate) return;
@@ -121,19 +104,15 @@ export function NewProjectDialog({
     setError("");
     try {
       await createProject({
-        name: slug,
+        name: name.trim(),
         directory,
-        description,
-        version,
-        template,
-        permissions,
+        appId: appId.trim(),
+        scheme,
       });
       toast.success(t("new.createdToast", { name: slug }));
-      // Start the next "New mini app" from a clean slate instead of reusing a
-      // name that now exists on disk.
       setName("my-mini-app");
-      setVersion("1.0.0");
-      setPermissions(["toast", "storage"]);
+      setAppIdTouched(false);
+      setScheme("light");
       onClose();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -143,7 +122,12 @@ export function NewProjectDialog({
   };
 
   return (
-    <Dialog open={open} onClose={creating ? () => undefined : onClose} width="max-w-4xl" closeOnBackdrop={!creating}>
+    <Dialog
+      open={open}
+      onClose={creating ? () => undefined : onClose}
+      width="max-w-3xl"
+      closeOnBackdrop={!creating}
+    >
       <DialogHeader
         icon={<Sparkles size={16} />}
         title={t("new.title")}
@@ -151,46 +135,20 @@ export function NewProjectDialog({
         onClose={creating ? () => undefined : onClose}
       />
 
-      <div className="grid max-h-[72vh] grid-cols-1 overflow-auto md:grid-cols-[230px_1fr]">
+      <div className="grid max-h-[72vh] grid-cols-1 overflow-auto md:grid-cols-[220px_1fr]">
         <div className="border-b border-white/[0.065] p-4 md:border-b-0 md:border-r">
-          <div className="label">{t("new.template")}</div>
-          <div className="space-y-1.5">
-            {(Object.keys(TEMPLATE_LABELS) as Array<keyof typeof TEMPLATE_LABELS>).map((key) => {
-              const item = TEMPLATE_LABELS[key];
-              const selected = template === key;
-              return (
-                <button
-                  key={key}
-                  className={cn(
-                    "flex w-full items-start gap-2.5 rounded border p-2.5 text-left transition",
-                    selected
-                      ? "border-accent-500/40 bg-accent-500/[0.09]"
-                      : "border-white/[0.06] bg-white/[0.015] hover:border-white/12 hover:bg-white/[0.03]",
-                  )}
-                  onClick={() => setTemplate(key)}
-                >
-                  <span
-                    className={cn(
-                      "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border",
-                      selected
-                        ? "border-accent-400/30 bg-accent-500/15 text-accent-300"
-                        : "border-white/[0.07] bg-white/[0.03] text-studio-400",
-                    )}
-                  >
-                    {TEMPLATE_ICONS[key]}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold text-studio-200">
-                      {t(`template.${key}.title`, undefined, item.title)}
-                      {selected ? <Check size={10} className="text-accent-300" /> : null}
-                    </span>
-                    <span className="mt-0.5 block text-[9.5px] leading-4 text-studio-500">
-                      {t(`template.${key}.description`, undefined, item.description)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          <div className="label">{t("new.layout")}</div>
+          <div className="rounded border border-white/[0.06] bg-black/20 p-2.5 font-mono text-[9.5px] leading-4 text-studio-400">
+            {LAYOUT.map((file) => (
+              <div key={file} className="flex items-center gap-1.5">
+                {file.endsWith(".json") ? (
+                  <FileJson2 size={10} className="text-amber-300/80" />
+                ) : (
+                  <FileCode2 size={10} className="text-cyan-300/80" />
+                )}
+                <span className="truncate">{file}</span>
+              </div>
+            ))}
           </div>
 
           <div className="mt-4 rounded border border-white/[0.06] bg-black/20 p-3">
@@ -209,26 +167,14 @@ export function NewProjectDialog({
               </div>
             </div>
           </div>
-
-          <div
-            className={cn(
-              "mt-3 flex items-start gap-2 rounded border px-2.5 py-2 text-[9px] leading-4",
-              cli?.ready
-                ? "border-mint-400/15 bg-mint-400/[0.05] text-mint-400"
-                : "border-amber-400/15 bg-amber-400/[0.05] text-amber-300",
-            )}
-          >
-            <span className={cn("mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full", cli?.ready ? "bg-mint-400" : "bg-amber-400")} />
-            {cli?.ready
-              ? t("new.cliReady", { version: cli.cliVersion ?? "" })
-              : t("new.cliMissing")}
-          </div>
         </div>
 
         <div className="p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="label" htmlFor="project-name">{t("new.name")}</label>
+              <label className="label" htmlFor="project-name">
+                {t("new.name")}
+              </label>
               <input
                 id="project-name"
                 className={cn("field", name && !nameValid && "border-rose-400/40")}
@@ -240,9 +186,7 @@ export function NewProjectDialog({
                 autoComplete="off"
                 autoFocus
               />
-              <p className="mt-1 text-[9px] text-studio-500">
-                {t("new.nameHint")}
-              </p>
+              <p className="mt-1 text-[9px] text-studio-500">{t("new.nameHint")}</p>
               {slug && slug !== name ? (
                 <p className="mt-1 truncate text-[9px] text-accent-300/90" title={slug}>
                   {t("new.slugPreview", { slug })}
@@ -253,20 +197,33 @@ export function NewProjectDialog({
               ) : null}
             </div>
             <div>
-              <label className="label" htmlFor="project-version">{t("new.version")}</label>
+              <label className="label" htmlFor="project-appid">
+                {t("new.appId")}
+              </label>
               <input
-                id="project-version"
-                className={cn("field", version && !versionValid && "border-rose-400/40")}
-                value={version}
-                onChange={(event) => setVersion(event.target.value)}
-                placeholder="1.0.0"
+                id="project-appid"
+                className={cn(
+                  "field font-mono text-[11px]",
+                  appId && !appIdValid && "border-rose-400/40",
+                )}
+                value={appId}
+                onChange={(event) => {
+                  setAppIdTouched(true);
+                  setAppId(event.target.value);
+                }}
+                placeholder="com.example.my-app"
+                maxLength={128}
+                spellCheck={false}
+                autoComplete="off"
               />
-              <p className="mt-1 text-[9px] text-studio-500">{t("new.versionHint")}</p>
+              <p className="mt-1 text-[9px] text-studio-500">{t("new.appIdHint")}</p>
             </div>
           </div>
 
           <div className="mt-4">
-            <label className="label" htmlFor="project-dir">{t("new.location")}</label>
+            <label className="label" htmlFor="project-dir">
+              {t("new.location")}
+            </label>
             <div className="flex gap-1.5">
               <input
                 id="project-dir"
@@ -295,54 +252,26 @@ export function NewProjectDialog({
           </div>
 
           <div className="mt-4">
-            <label className="label" htmlFor="project-description">{t("new.description")}</label>
-            <textarea
-              id="project-description"
-              className="field min-h-[58px] resize-none text-[11px]"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={500}
-            />
-          </div>
-
-          <div className="mt-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="label mb-0">{t("new.permissions")}</span>
-              <span className="text-[9px] text-studio-500">
-                {t("new.permCount", { count: permissions.length })}
-              </span>
+            <div className="mb-1.5 flex items-center gap-1.5">
+              <Palette size={11} className="text-studio-500" />
+              <span className="label mb-0">{t("new.scheme")}</span>
             </div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {PERMISSIONS.map((permission) => {
-                const selected = permissions.includes(permission.id);
+            <div className="grid grid-cols-3 gap-1.5">
+              {SCHEMES.map((value) => {
+                const selected = scheme === value;
                 return (
                   <button
-                    key={permission.id}
+                    key={value}
                     className={cn(
-                      "flex items-start gap-2 rounded border p-2 text-left transition",
+                      "flex items-center justify-between rounded border px-2.5 py-2 text-[10px] transition",
                       selected
-                        ? "border-accent-500/30 bg-accent-500/[0.07]"
-                        : "border-white/[0.06] bg-white/[0.015] hover:border-white/12",
+                        ? "border-accent-500/40 bg-accent-500/[0.09] text-accent-200"
+                        : "border-white/[0.06] bg-white/[0.015] text-studio-300 hover:border-white/12",
                     )}
-                    onClick={() => togglePermission(permission.id)}
+                    onClick={() => setScheme(value)}
                   >
-                    <span
-                      className={cn(
-                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded",
-                        selected ? "bg-accent-500/15 text-accent-300" : "bg-white/[0.04] text-studio-500",
-                      )}
-                    >
-                      <PermissionIcon permission={permission} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-studio-200">
-                        {t(`perm.${permission.id}.label`, undefined, permission.label)}
-                        {selected ? <Check size={9} className="text-accent-300" /> : null}
-                      </span>
-                      <span className="mt-0.5 block text-[8.5px] leading-3 text-studio-500">
-                        {t(`perm.${permission.id}.description`, undefined, permission.description)}
-                      </span>
-                    </span>
+                    {t(`new.scheme.${value}`)}
+                    {selected ? <Check size={10} className="text-accent-300" /> : null}
                   </button>
                 );
               })}
@@ -362,17 +291,19 @@ export function NewProjectDialog({
           ) : null}
 
           <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-            <span className="text-[9px] text-studio-500">
-              {t("new.permissionsSummary", {
-                count: permissions.length,
-                template: t(`template.${template}.title`, undefined, template),
-              })}
+            <span className="flex items-center gap-1.5 text-[9px] text-studio-500">
+              <LayoutTemplate size={10} className="text-accent-300" />
+              {t("new.what1")}
             </span>
             <div className="flex gap-2">
               <button className="btn btn-ghost h-8 px-3" onClick={onClose} disabled={creating}>
                 {t("common.cancel")}
               </button>
-              <button className="btn btn-primary h-8 px-4" onClick={() => void create()} disabled={!canCreate}>
+              <button
+                className="btn btn-primary h-8 px-4"
+                onClick={() => void create()}
+                disabled={!canCreate}
+              >
                 {creating ? <Spinner size={12} /> : <ArrowRight size={12} />}
                 {creating ? t("new.creating") : t("new.create")}
               </button>

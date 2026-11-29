@@ -5,6 +5,7 @@ import {
   File,
   FileCode2,
   FileJson2,
+  FilePlus,
   FilePlus2,
   FileText,
   Folder,
@@ -46,7 +47,10 @@ function buildTree(entries: FsEntry[]): TreeNode[] {
 
 function FileIcon({ name }: { name: string }) {
   const lower = name.toLowerCase();
-  if (lower.endsWith(".tsx") || lower.endsWith(".ts")) {
+  if (lower.endsWith(".wxml")) return <FileCode2 size={14} className="text-orange-300" />;
+  if (lower.endsWith(".wxss")) return <FileCode2 size={14} className="text-sky-300" />;
+  if (lower.endsWith(".wxs")) return <FileCode2 size={14} className="text-violet-300" />;
+  if (lower.endsWith(".js") || lower.endsWith(".ts") || lower.endsWith(".tsx")) {
     return <FileCode2 size={14} className="text-cyan-300" />;
   }
   if (lower.endsWith(".json")) return <FileJson2 size={14} className="text-amber-300" />;
@@ -152,12 +156,13 @@ export function ProjectTree() {
   const openFile = useStudio((state) => state.openFile);
   const refreshTree = useStudio((state) => state.refreshTree);
   const createEntry = useStudio((state) => state.createEntry);
+  const createPage = useStudio((state) => state.createPage);
   const renameEntry = useStudio((state) => state.renameEntry);
   const deleteEntry = useStudio((state) => state.deleteEntry);
   const settings = useStudio((state) => state.settings);
   const { t } = useI18n();
 
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(["src", "assets"]));
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(["pages"]));
   const [filter, setFilter] = useState("");
   const [context, setContext] = useState<{
     x: number;
@@ -167,7 +172,7 @@ export function ProjectTree() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setExpanded(new Set(["src", "assets"]));
+    setExpanded(new Set(["pages"]));
     setFilter("");
   }, [project?.path]);
 
@@ -220,12 +225,24 @@ export function ProjectTree() {
     const base = parent ?? project.path;
     const name = window.prompt(
       directory ? t("tree.newFolderName") : t("tree.newFileName"),
-      directory ? "components" : "src/components/Card.tsx",
+      directory ? "components" : "pages/about/about.wxml",
     );
     if (!name?.trim()) return;
     try {
       await createEntry(base, name.trim(), directory);
       toast.success(directory ? t("tree.folderCreated") : t("tree.fileCreated"));
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const newPage = async () => {
+    if (!project) return;
+    const route = window.prompt(t("tree.newPageName"), "pages/about/about");
+    if (!route?.trim()) return;
+    try {
+      await createPage(route.trim());
+      toast.success(t("tree.pageCreated", { route: route.trim() }));
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -273,6 +290,14 @@ export function ProjectTree() {
           {t("tree.explorer")}
         </span>
         <div className="flex items-center gap-0.5">
+          <button
+            className="icon-btn h-6 w-6"
+            onClick={() => void newPage()}
+            disabled={!project}
+            title={t("tree.newPage")}
+          >
+            <FilePlus size={13} />
+          </button>
           <button
             className="icon-btn h-6 w-6"
             onClick={() => void newEntry(false)}

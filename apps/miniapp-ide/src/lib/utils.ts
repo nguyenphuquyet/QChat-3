@@ -96,6 +96,12 @@ export function languageFor(path: string): string {
       return "javascript";
     case "json":
       return "json";
+    case "wxml":
+      return "wxml";
+    case "wxss":
+      return "wxss";
+    case "wxs":
+      return "wxs";
     case "css":
       return "css";
     case "scss":

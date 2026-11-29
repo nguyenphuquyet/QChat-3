@@ -47,7 +47,7 @@ apps/miniapp-ide/
       api.ts                cầu nối Tauri (invoke, chọn tệp, mở URL)
       store.ts              store Zustand: dự án, tab, log, build, artifact
       i18n.ts, useI18n.ts   đa ngôn ngữ, tiếng Việt mặc định
-      utils.ts, templates.ts, monaco.ts
+      utils.ts, monaco.ts
   src-tauri/
     src/lib.rs              lệnh Rust và vòng đời tiến trình qapp dev
     tauri.conf.json         cấu hình cửa sổ, bundle và NSIS
@@ -109,7 +109,7 @@ previewRevision đổi
 | Hiện tượng | Nguyên nhân thường gặp |
 | --- | --- |
 | "Live preview needs the desktop Studio" | Đang chạy \`pnpm dev\` trong trình duyệt; CLI chỉ có trong shell Tauri |
-| Lỗi đỏ ngay khi mở | \`src/main.tsx\` ném lỗi lúc khởi động; xem tab Console trong panel |
+| Lỗi đỏ ngay khi mở | \`app.js\` ném lỗi lúc khởi động; xem tab Console trong panel |
 | Trắng màn hình, không lỗi | App gọi \`close()\` hoặc không render gì; Console ghi lại sự kiện đó |
 | Ảnh hiện khung xám | Đường dẫn không phải \`assets/…\`, hoặc tệp quá 4 MB / tổng quá 12 MB |
 

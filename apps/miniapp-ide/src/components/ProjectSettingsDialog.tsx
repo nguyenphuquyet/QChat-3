@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Check, FileJson2, Info, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { COLOR_SCHEMES, type ColorScheme } from "@qchat/miniapp-contracts";
 import { useStudio } from "../lib/store";
-import { PERMISSIONS } from "../lib/permissions";
 import { useI18n } from "../lib/useI18n";
-import { cn, errorMessage } from "../lib/utils";
-import type { ProjectManifest } from "../types";
+import { cn, errorMessage, joinPath } from "../lib/utils";
+import { api } from "../lib/api";
 import { Dialog, DialogHeader, Spinner } from "./ui";
 
 export function ProjectSettingsDialog({
@@ -16,52 +16,60 @@ export function ProjectSettingsDialog({
   onClose: () => void;
 }) {
   const project = useStudio((state) => state.project);
-  const saveManifest = useStudio((state) => state.saveManifest);
-  const [draft, setDraft] = useState<ProjectManifest | null>(null);
+  const saveProjectSettings = useStudio((state) => state.saveProjectSettings);
+  const [title, setTitle] = useState("");
+  const [scheme, setScheme] = useState<ColorScheme>("light");
+  const [appId, setAppId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const { t } = useI18n();
 
   const projectPath = project?.path ?? null;
 
-  // Seed the draft only when the dialog opens or the project changes. Relying
-  // on `project.manifest` identity would wipe whatever the user is typing
-  // every time the file watcher re-reads manifest.json in the background.
+  // Seed the draft when the dialog opens or the project changes. Watching the
+  // whole meta object would wipe typing every time the disk watcher re-reads
+  // app.json.
   useEffect(() => {
-    if (!open || !project?.manifest) return;
-    setDraft(JSON.parse(JSON.stringify(project.manifest)) as ProjectManifest);
+    if (!open || !project?.mini) return;
+    setTitle(project.mini.title);
+    setScheme(project.mini.scheme);
     setError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projectPath]);
 
-  if (!draft) return null;
+  useEffect(() => {
+    if (!open || !projectPath) return;
+    let cancelled = false;
+    void api
+      .readText(joinPath(projectPath, ".qchat", "project.json"))
+      .then((text) => {
+        if (cancelled) return;
+        try {
+          const parsed = JSON.parse(text) as { appId?: unknown };
+          setAppId(typeof parsed.appId === "string" ? parsed.appId : null);
+        } catch {
+          setAppId(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAppId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, projectPath]);
 
-  const versionValid = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(draft.version);
-  const nameValid = draft.name.trim().length > 0 && draft.name.length <= 80;
-  const canSave = nameValid && versionValid && !saving;
+  if (!project?.mini) return null;
 
-  const patch = (values: Partial<ProjectManifest>) => {
-    setDraft((current) => (current ? { ...current, ...values } : current));
-  };
-
-  const togglePermission = (id: string) => {
-    const selected = draft.requestedPermissions.includes(id);
-    const next = selected
-      ? draft.requestedPermissions.filter((item) => item !== id)
-      : [...draft.requestedPermissions, id];
-    patch({ requestedPermissions: next });
-  };
+  const titleValid = title.trim().length > 0 && title.length <= 64;
+  const canSave = titleValid && !saving;
 
   const save = async () => {
     if (!canSave) return;
     setSaving(true);
     setError("");
     try {
-      await saveManifest({
-        ...draft,
-        name: draft.name.trim(),
-        requestedPermissions: draft.requestedPermissions,
-      });
+      await saveProjectSettings({ title: title.trim(), scheme });
       toast.success(t("psettings.updated"));
       onClose();
     } catch (caught) {
@@ -82,110 +90,62 @@ export function ProjectSettingsDialog({
 
       <div className="max-h-[70vh] overflow-auto p-5">
         <div className="mb-4 flex flex-wrap gap-1.5">
-          <span className="chip chip-accent">
-            {t("psettings.schema", { schema: draft.schemaVersion })}
+          <span className="chip chip-accent">app.json</span>
+          {appId ? <span className="chip chip-mint">{appId}</span> : null}
+          <span className="chip">
+            {t("psettings.routes")}: {project.mini.routes.length}
           </span>
-          <span className="chip chip-mint">{draft.format}</span>
-          <span className="chip">{t("psettings.entry", { entry: draft.entry })}</span>
-          <span className="chip">{t("psettings.sdk", { sdk: draft.sdkVersion })}</span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="manifest-name">{t("psettings.name")}</label>
+            <label className="label" htmlFor="app-json-title">
+              {t("psettings.name")}
+            </label>
             <input
-              id="manifest-name"
-              className={cn("field", !nameValid && "border-rose-400/40")}
-              value={draft.name}
-              onChange={(event) => patch({ name: event.target.value })}
-              maxLength={80}
+              id="app-json-title"
+              className={cn("field", !titleValid && "border-rose-400/40")}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={64}
             />
           </div>
           <div>
-            <label className="label" htmlFor="manifest-version">{t("psettings.version")}</label>
-            <input
-              id="manifest-version"
-              className={cn("field font-mono", !versionValid && "border-rose-400/40")}
-              value={draft.version}
-              onChange={(event) => patch({ version: event.target.value })}
-            />
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <label className="label" htmlFor="manifest-description">{t("psettings.description")}</label>
-          <textarea
-            id="manifest-description"
-            className="field min-h-[60px] resize-none text-[11px]"
-            value={draft.description ?? ""}
-            onChange={(event) => patch({ description: event.target.value })}
-            maxLength={500}
-          />
-        </div>
-
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="manifest-runtime">{t("psettings.minRuntime")}</label>
-            <input
-              id="manifest-runtime"
-              className="field font-mono"
-              value={draft.minRuntimeVersion}
-              onChange={(event) => patch({ minRuntimeVersion: event.target.value })}
-            />
-          </div>
-          <div>
-            <label className="label" htmlFor="manifest-sdk">{t("psettings.sdkVersion")}</label>
-            <input
-              id="manifest-sdk"
-              className="field font-mono opacity-70"
-              value={draft.sdkVersion}
-              readOnly
-            />
+            <span className="label">{t("new.scheme")}</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {COLOR_SCHEMES.map((value) => {
+                const selected = scheme === value;
+                return (
+                  <button
+                    key={value}
+                    className={cn(
+                      "flex items-center justify-between rounded border px-2 py-2 text-[10px] transition",
+                      selected
+                        ? "border-accent-500/40 bg-accent-500/[0.09] text-accent-200"
+                        : "border-white/[0.06] bg-white/[0.015] text-studio-300 hover:border-white/12",
+                    )}
+                    onClick={() => setScheme(value)}
+                  >
+                    {t(`new.scheme.${value}`)}
+                    {selected ? <Check size={10} className="text-accent-300" /> : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         <div className="mt-5">
           <div className="mb-2 flex items-center justify-between">
-            <span className="label mb-0">{t("psettings.permissions")}</span>
-            <span className="text-[9px] text-studio-500">
-              {t("psettings.declared", { count: draft.requestedPermissions.length })}
-            </span>
+            <span className="label mb-0">{t("psettings.routes")}</span>
+            <span className="text-[9px] text-studio-500">{project.mini.routes.length}</span>
           </div>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {PERMISSIONS.map((permission) => {
-              const selected = draft.requestedPermissions.includes(permission.id);
-              return (
-                <button
-                  key={permission.id}
-                  className={cn(
-                    "flex items-center gap-2 rounded border p-2 text-left transition",
-                    selected
-                      ? "border-accent-500/30 bg-accent-500/[0.07]"
-                      : "border-white/[0.06] bg-white/[0.015] hover:border-white/12",
-                  )}
-                  onClick={() => togglePermission(permission.id)}
-                >
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
-                      selected
-                        ? "border-accent-400/40 bg-accent-500/20 text-accent-300"
-                        : "border-white/10 bg-white/[0.03]",
-                    )}
-                  >
-                    {selected ? <Check size={9} strokeWidth={3} /> : null}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-medium text-studio-200">
-                      {t(`perm.${permission.id}.label`, undefined, permission.label)}
-                    </span>
-                    <span className="block truncate text-[8.5px] text-studio-500">
-                      {permission.id}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          <div className="rounded border border-white/[0.06] bg-black/20 p-2 font-mono text-[10px] leading-5 text-studio-300">
+            {project.mini.routes.map((route) => (
+              <div key={route} className="truncate">
+                {route}
+              </div>
+            ))}
           </div>
         </div>
 

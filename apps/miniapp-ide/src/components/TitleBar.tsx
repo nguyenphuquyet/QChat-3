@@ -178,7 +178,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
   const theme = settings.theme;
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
-  const canBuild = Boolean(project && cli?.ready);
+  const canBuild = Boolean(project && !project.mini && cli?.ready);
   const running = buildStatus === "running";
 
   const build = (noTypecheck = false) =>
@@ -336,7 +336,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
           <Search size={11} className="shrink-0" />
           <span className="truncate">
             {project
-              ? `${project.name}${project.manifest ? ` · v${project.manifest.version}` : ""}`
+              ? `${project.name}${project.mini ? ` · ${t("title.routes", { count: project.mini.routes.length })}` : ""}`
               : t("title.noProject")}
           </span>
           <span className="kbd ml-1 shrink-0">Ctrl K</span>

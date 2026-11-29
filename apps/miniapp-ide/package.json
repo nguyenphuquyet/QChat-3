@@ -22,6 +22,8 @@
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.3",
     "@tauri-apps/plugin-opener": "^2.7.2",
+    "@qchat/miniapp-compiler": "workspace:*",
+    "@qchat/miniapp-contracts": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.61.0",
     "monaco-editor": "^0.57.0",
