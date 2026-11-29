@@ -45,6 +45,9 @@ export type CompileSuccess = {
   ok: true;
   bytes: Buffer;
   sha256: string;
+  /** The signed manifest exactly as the compiler wrote it. It is JSON, so it
+   * crosses the process boundary and is stored verbatim. */
+  manifest: unknown;
   diagnostics: Diagnostic[];
 };
 
@@ -60,7 +63,13 @@ export type CompileOutcome = CompileSuccess | CompileFailure;
 /** The result as it crosses a worker boundary. A `Buffer` arrives as a plain
  * `Uint8Array`, so the wire type says so and the runner re-wraps it. */
 export type WireCompileOutcome =
-  | { ok: true; bytes: Uint8Array; sha256: string; diagnostics: Diagnostic[] }
+  | {
+      ok: true;
+      bytes: Uint8Array;
+      sha256: string;
+      manifest: unknown;
+      diagnostics: Diagnostic[];
+    }
   | CompileFailure;
 
 function failure(
@@ -161,6 +170,7 @@ export async function compileSource(
       ok: true,
       bytes,
       sha256: createHash("sha256").update(bytes).digest("hex"),
+      manifest: result.created.manifest,
       diagnostics: result.diagnostics,
     };
   } catch (error) {

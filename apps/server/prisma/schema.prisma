@@ -462,6 +462,7 @@ model MiniApp {
   versions MiniAppVersion[]
   projects MiniAppProject[]
   builds MiniAppBuild[]
+  packages MiniAppPackage[]
   members MiniAppMember[]
   releases MiniAppRelease[]
   permissionRequests MiniAppPermissionRequest[]
@@ -525,10 +526,36 @@ model MiniAppBuild {
   artifactBytes Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  package MiniAppPackage?
   @@unique([miniAppId,version])
   @@index([projectId,createdAt])
   @@index([miniAppId,createdAt])
   @@index([status,createdAt])
+}
+
+/// The immutable, signed `.qxpkg` a successful build produced. It is written
+/// once, in the same transaction that marks the build `SUCCEEDED`, and it is
+/// never edited: the bytes live under a digest key, the manifest is the signed
+/// document, and versions (task 8) reference it instead of copying it.
+model MiniAppPackage {
+  id String @id @default(uuid()) @db.Uuid
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  buildId String @unique @db.Uuid
+  build MiniAppBuild @relation(fields:[buildId],references:[id],onDelete:Cascade)
+  version String
+  /// `artifacts/<appId>/<buildId>/<sha256>.qxpkg`; the object is content
+  /// addressed, so the key and the digest cannot disagree.
+  storageKey String
+  sha256 String
+  bytes Int
+  /// The key that signed the manifest; the host resolves it by id.
+  keyId String
+  /// The signed manifest exactly as the compiler wrote it.
+  manifest Json
+  createdAt DateTime @default(now())
+  @@unique([miniAppId,version])
+  @@index([miniAppId,createdAt])
 }
 
 model MiniAppVersion {

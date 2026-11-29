@@ -13,6 +13,8 @@ import { db } from "../src/services/db";
 
 export type WorkerJob = {
   id: string;
+  /** The app's database id, for the package row. */
+  miniAppId: string;
   appId: string;
   name: string;
   version: string;
@@ -24,9 +26,14 @@ export type WorkerJob = {
 };
 
 export type BuildSuccess = {
+  miniAppId: string;
+  version: string;
   artifactKey: string;
   sha256: string;
   bytes: number;
+  keyId: string;
+  /** The signed manifest, stored verbatim on the package. */
+  manifest: unknown;
   log: string;
   diagnostics: unknown[];
 };
@@ -94,6 +101,7 @@ export function prismaWorkerStore(): WorkerBuildStore {
       if (!row) return null;
       return {
         id: row.id,
+        miniAppId: row.miniAppId,
         appId: row.project.miniApp.appId,
         name: row.project.miniApp.name,
         version: row.version,
@@ -113,21 +121,45 @@ export function prismaWorkerStore(): WorkerBuildStore {
     },
 
     async succeed(buildId, result) {
-      const done = await db.miniAppBuild.updateMany({
-        where: { id: buildId, status: "RUNNING" },
-        data: {
-          status: "SUCCEEDED",
-          finishedAt: new Date(),
-          artifactKey: result.artifactKey,
-          artifactSha256: result.sha256,
-          artifactBytes: result.bytes,
-          logText: result.log,
-          diagnostics: diagnostics(result.diagnostics),
-          errorCode: "",
-          errorMessage: "",
-        },
+      return db.$transaction(async (tx) => {
+        const done = await tx.miniAppBuild.updateMany({
+          where: { id: buildId, status: "RUNNING" },
+          data: {
+            status: "SUCCEEDED",
+            finishedAt: new Date(),
+            artifactKey: result.artifactKey,
+            artifactSha256: result.sha256,
+            artifactBytes: result.bytes,
+            logText: result.log,
+            diagnostics: diagnostics(result.diagnostics),
+            errorCode: "",
+            errorMessage: "",
+          },
+        });
+        if (done.count !== 1) return false;
+        // The package is written in the same transaction as the success, so a
+        // build can never be SUCCEEDED without its immutable record. A package
+        // that already exists is left untouched: it is immutable.
+        const existing = await tx.miniAppPackage.findUnique({
+          where: { buildId },
+          select: { id: true },
+        });
+        if (!existing) {
+          await tx.miniAppPackage.create({
+            data: {
+              miniAppId: result.miniAppId,
+              buildId,
+              version: result.version,
+              storageKey: result.artifactKey,
+              sha256: result.sha256,
+              bytes: result.bytes,
+              keyId: result.keyId,
+              manifest: result.manifest as Prisma.InputJsonValue,
+            },
+          });
+        }
+        return true;
       });
-      return done.count === 1;
     },
 
     async fail(buildId, result) {

@@ -8,7 +8,7 @@
 
 import { redis } from "../../security/rate-limit";
 import { db } from "../../services/db";
-import { deleteSource, putSource } from "../../services/miniapp-storage";
+import { deleteSource, putSource, artifactLocation } from "../../services/miniapp-storage";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
 import { appRoutes } from "./apps/routes";
@@ -21,6 +21,9 @@ import type { BuildCallerResolver } from "./builds/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
+import { packageRoutes } from "./packages/routes";
+import { prismaPackageStore } from "./packages/prisma-store";
+import type { PackageCallerResolver } from "./packages/store";
 import { projectRoutes } from "./projects/routes";
 import { prismaProjectStore } from "./projects/prisma-store";
 import type { ProjectCallerResolver } from "./projects/store";
@@ -49,12 +52,14 @@ const resolveAccountCaller = async (userId: string) => {
 };
 const resolveProjectCaller: ProjectCallerResolver = resolveAccountCaller;
 const resolveBuildCaller: BuildCallerResolver = resolveAccountCaller;
+const resolvePackageCaller: PackageCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
   put: putSource,
   remove: deleteSource,
 });
 const buildStore = prismaBuildStore();
 const buildQueue = redisBuildQueue(redis);
+const packageStore = prismaPackageStore();
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -85,4 +90,5 @@ export const v1Routes: readonly V1Route[] = [
   ...appRoutes(appStore, resolveAppCaller),
   ...projectRoutes(projectStore, resolveProjectCaller),
   ...buildRoutes(buildStore, buildQueue, resolveBuildCaller),
+  ...packageRoutes(packageStore, resolvePackageCaller, artifactLocation),
 ];

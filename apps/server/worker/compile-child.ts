@@ -35,6 +35,7 @@ process.once("message", async (request: CompileRequest) => {
           ok: true,
           bytes: result.bytes,
           sha256: result.sha256,
+          manifest: result.manifest,
           diagnostics: result.diagnostics,
         }
       : result;

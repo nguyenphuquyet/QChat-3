@@ -4,6 +4,7 @@ import { authenticate } from "../../../src/security/auth";
 import { ApiError } from "../../../src/security/errors";
 import { buildKeyAuth, uploadBuild } from "../../../src/modules/miniapps";
 import {
+  readArtifact,
   readBuild,
   verifyBlobToken,
 } from "../../../src/services/miniapp-storage";
@@ -78,13 +79,17 @@ async function blob(request: Request) {
   if (!verifyBlobToken(key, exp, sig))
     return new Response(null, { status: 403 });
   try {
-    const bytes = await readBuild(key);
+    // The signature covers the whole key, so the prefix is authenticated.
+    const artifact = key.startsWith("artifacts/");
+    const bytes = artifact ? await readArtifact(key) : await readBuild(key);
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Length": String(bytes.length),
         "Cache-Control": "private, max-age=60",
-        "Content-Disposition": 'attachment; filename="miniapp.japp"',
+        "Content-Disposition": `attachment; filename="${
+          artifact ? "miniapp.qxpkg" : "miniapp.japp"
+        }"`,
         "X-Content-Type-Options": "nosniff",
       },
     });

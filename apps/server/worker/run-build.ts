@@ -205,9 +205,13 @@ export async function runBuild(
   log.add(`artifact stored: ${key} (${outcome.bytes.length} bytes)`);
 
   const finished = await deps.store.succeed(buildId, {
+    miniAppId: job.miniAppId,
+    version: job.version,
     artifactKey: key,
     sha256: outcome.sha256,
     bytes: outcome.bytes.length,
+    keyId: deps.signing.keyId,
+    manifest: outcome.manifest,
     log: log.text(),
     diagnostics: outcome.diagnostics,
   });

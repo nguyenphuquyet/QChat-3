@@ -70,10 +70,12 @@ noise next to a compile that takes seconds to minutes.
 
 The child has no storage and no database. It receives `{source, appId, name,
 version, permissions, keyId, privateKeyPem}` over advanced-serialization IPC and
-returns `{ok, bytes, sha256, diagnostics}` or `{ok:false, code, message,
-diagnostics}`. Only the tsx loader flags (`--require .../preflight.cjs`,
-`--import .../loader.mjs`) are copied to the child's `execArgv`; the test
-runner's own options would make the child behave as a test process.
+returns `{ok, bytes, sha256, manifest, diagnostics}` or `{ok:false, code,
+message, diagnostics}`. The manifest is the signed document the compiler wrote;
+the parent stores it verbatim on the package (ADR 028). Only the tsx loader
+flags (`--require .../preflight.cjs`, `--import .../loader.mjs`) are copied to
+the child's `execArgv`; the test runner's own options would make the child behave
+as a test process.
 
 The signed manifest takes `appId` from the app row, `name` from the app row
 (falling back to `app.json`), `version` from the build, `minRuntimeVersion` as
@@ -107,6 +109,9 @@ key, so a key can never point at bytes that do not match it, and a retry that
 produces identical bytes reuses the name. The row records `artifactKey`,
 `artifactSha256` and `artifactBytes`; the SHA-256 is also inside the ZIP's
 signed manifest, so a downloader can check both.
+
+The success transaction also writes the immutable package row (ADR 028), so a
+`SUCCEEDED` build and its package are created together or not at all.
 
 `artifacts/` is separate from the legacy `miniapps/` prefix and from `sources/`;
 none of the three validators accepts another's key.

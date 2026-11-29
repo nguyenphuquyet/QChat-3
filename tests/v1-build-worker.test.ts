@@ -134,6 +134,7 @@ function memoryStore(
     status: overrides.status ?? "QUEUED",
     job: {
       id: BUILD_ID,
+      miniAppId: "33333333-3333-4333-8333-333333333333",
       appId: "acme.notes",
       name: "Notes",
       version: "1.0.0",
@@ -191,11 +192,19 @@ function memoryStore(
 
 const compiled = Buffer.from("compiled package bytes");
 const SHA = "a".repeat(64);
+const MANIFEST = {
+  format: "qxpkg",
+  formatVersion: 1,
+  appId: "acme.notes",
+  version: "1.0.0",
+  files: [],
+};
 
 const successCompile: CompileRunner = async () => ({
   ok: true,
   bytes: compiled,
   sha256: SHA,
+  manifest: MANIFEST,
   diagnostics: [],
 });
 
@@ -245,6 +254,7 @@ test("a source archive compiles into a signed, verifiable package", async () => 
   if (!verified.ok) return;
 
   const manifest = verified.value.manifest;
+  assert.deepEqual(outcome.manifest, manifest);
   assert.equal(manifest.appId, "acme.notes");
   assert.equal(manifest.version, "1.0.0");
   assert.equal(manifest.name, "Notes");
@@ -326,6 +336,10 @@ test("a successful build stores the artifact and marks the row", async () => {
   assert.equal(row.artifact?.artifactKey, stored[0].key);
   assert.equal(row.artifact?.sha256, SHA);
   assert.equal(row.artifact?.bytes, compiled.length);
+  assert.equal(row.artifact?.miniAppId, "33333333-3333-4333-8333-333333333333");
+  assert.equal(row.artifact?.version, "1.0.0");
+  assert.equal(row.artifact?.keyId, KEY_ID);
+  assert.deepEqual(row.artifact?.manifest, MANIFEST);
   assert.match(row.artifact!.log, /artifact stored/);
 });
 
@@ -397,7 +411,7 @@ test("a build another worker claimed is skipped, not compiled", async () => {
     deps(store, {
       compile: async () => {
         called = true;
-        return { ok: true, bytes: compiled, sha256: SHA, diagnostics: [] };
+        return { ok: true, bytes: compiled, sha256: SHA, manifest: MANIFEST, diagnostics: [] };
       },
     }),
   );

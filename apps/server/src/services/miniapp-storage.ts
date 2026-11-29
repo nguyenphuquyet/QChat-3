@@ -146,7 +146,7 @@ function sign(key: string, expiresAt: number) {
 /// A short lived download location. S3 uses a presigned GET; the filesystem
 /// adapter uses an HMAC signed URL served by `/api/miniapps/blob`, so internal
 /// paths never reach a client.
-export async function buildLocation(key: string, origin: string, seconds = 120) {
+async function signedLocation(key: string, origin: string, seconds: number) {
   if (s3Configured()) {
     const url = await getSignedUrl(
       s3(),
@@ -166,6 +166,15 @@ export async function buildLocation(key: string, origin: string, seconds = 120) 
     expiresAt: new Date(expiresAt * 1000).toISOString(),
   };
 }
+
+export const buildLocation = (key: string, origin: string, seconds = 120) =>
+  signedLocation(key, origin, seconds);
+
+/// The signed download for a compiled package. It shares the blob endpoint;
+/// the route dispatches on the key prefix, and the signature covers the whole
+/// key, so a build key cannot be rewritten into an artifact key.
+export const artifactLocation = (key: string, origin: string, seconds = 120) =>
+  signedLocation(key, origin, seconds);
 
 export function verifyBlobToken(key: string, exp: string, sig: string) {
   if (!/^\d{1,12}$/.test(exp)) return false;
