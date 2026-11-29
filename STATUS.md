@@ -2395,7 +2395,8 @@ Written 2026-11-29:
   for the manifest and app id.
 
 Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 112/112; `pnpm test` is
-144/144; `pnpm build` (Next 16, Turbopack) succeeds.
+144/144; `pnpm build` (Next 16, Turbopack) succeeds. CI: Server PR run #166
+(`c8e20bb`) is green in 2m8s.
 
 What it does not prove: the migration and the transaction against PostgreSQL
 (`BLOCKED`), the signed download against S3 (`BLOCKED`), and a real worker
