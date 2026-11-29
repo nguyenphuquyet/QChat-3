@@ -2530,6 +2530,9 @@ What it does not prove: the Prisma stores and the migration against PostgreSQL
 (`BLOCKED`). The route tests use in-memory stores; the pure rules (`planPublish`,
 `resolveReleaseCohort`) are tested directly.
 
+CI: Server PR run #170 (`72fbbb2`) is green in 3m7s; the Flutter app (#299) and
+Mini App Studio (#111) runs for the same push are green too.
+
 Labels: code and tests `VERIFIED` when CI is green; PostgreSQL, deployment and
 device resolution `BLOCKED`.
 
