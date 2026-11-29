@@ -2,8 +2,9 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE** (technology ADR and
-  task plan next). **M9 — Backend platform** is done on code, tests and build
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 1 done (ADR 037,
+  plan and project scaffold); task 2 (workspace and project model) next.
+  **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
   `BLOCKED` (report §19). **M7 — Full runtime compatibility** is done on Node
@@ -31,6 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
+- **M10:** `IN PROGRESS` (task 1 done; plan §21; task 2 workspace model next)
 - **Last updated:** 2026-11-29
 
 ## 1. Where the work stands
@@ -2995,6 +2997,76 @@ real-device evidence: PostgreSQL-backed stores and migrations, the worker,
 signer and prune jobs, the two consoles against a live database, and every
 device run. Those stay `BLOCKED` and are carried into the M9/M10 boundary, not
 silently marked `PASS`.
+
+## 21. M10 task plan — Desktop Developer IDE
+
+- **Goal:** replace the retired TSX/QuickJS Studio with an IDE for the real
+  V8.7 product: a WXML project on disk, compiled by
+  `@qchat/miniapp-compiler`, simulated with the real view/service runtimes, and
+  connected to `/api/v1` for sign-in, source upload, builds and releases.
+- **Spec rows:** the Desktop IDE milestone, `docs/qapp-removal.md` rows 46–49.
+- **Technology ADR:** `docs/adr/037-desktop-developer-ide.md`.
+
+### 21.1 Boundaries and reuse
+
+| Area | Decision |
+|---|---|
+| Shell | Keep Tauri 2, React 19, Vite and Monaco. Keep the window, resizers, file dialogs, tree and watcher commands. Change the product copy from TSX/`.japp` to WXML/`.qxpkg`; keep the bundle identifier so an install upgrades in place. |
+| Project model | The folder is the package. `app.json`, `app.js`, `app.wxss` and one `.wxml`/`.wxss`/`.js`/`.json` set per route. No import step, no sidecar document store. |
+| Compiler | `packages/miniapp-compiler` is the only build path: `buildViewBundle`, `createAppPackageFromDirectory`. The IDE never re-implements WXML, WXSS or WXS. |
+| Scaffold | New in task 1: `packages/miniapp-compiler/src/project.ts` owns the layout, the new-project files and the new-page patch, so the IDE and the compiler tests share one definition. |
+| Build execution | A bundled Node sidecar runs the compiler out of process with a timeout and an output cap. A local build is unsigned and labelled as such; the signed artifact is the server worker's (ADR 027/029). |
+| Language services | Monaco's JS/TS/JSON workers; a custom WXML grammar and WXSS/WXS markers; completion from `COMPONENT_REGISTRY`, `apis.ts`, `permissions.ts` and the project's own routes. Compiler diagnostics become Monaco markers. |
+| Simulator | The real `@qchat/miniapp-view-runtime` + `@qchat/miniapp-service-runtime` behind the host bridge, in a same-origin frame, labelled **Simulator**. Device parity is out of scope. |
+| Credentials | Access token in memory; refresh token in the OS credential store through a Tauri command. No token in `localStorage` or a file. |
+| Server | `/api/v1` only (`/auth/*`, `/developers/me`, `/apps`, `/projects`, `/builds`, `/packages`, `/versions`, `/releases`, `/permissions`, `/compatibility`). Never `/api/miniapps/*`. |
+| Removal | Task 9 deletes `src/lib/qapp/*`, `qchat-sdk.generated.ts`, the TSX templates, `PreviewPanel.tsx`, `scripts/prepare-cli.mjs` and `src-tauri/resources/qapp/`, and rewrites `miniapp-ide.yml`. |
+| Labels | A green CI build is `VERIFIED` for "builds" only. A local compile in the IDE is `VERIFIED` for "the compiler ran"; a simulated interaction is `UNVERIFIED` for device behaviour. A phone install, deep link and device run are `BLOCKED`. |
+
+### 21.2 M10 tasks
+
+| # | Task | Done when | State |
+|---|---|---|---|
+| 1 | Technology ADR, task plan and project scaffold | ADR 037 accepted; this section; `project.ts` with the layout, new-project files, new-page patch and tests that compile the scaffold | Done: ADR 037; §21; `packages/miniapp-compiler/src/project.ts` + `test/project.test.ts` (8 tests, compiler 136/136); IDE unchanged |
+| 2 | Workspace and project model | Open/create a folder, real tree, dirty buffers, save, new page via the scaffold patch, recent projects, settings; TSX/qapp templates gone | Pending |
+| 3 | Language services | WXML/WXSS/WXS grammars and markers; JS/TS/JSON workers; registry-driven completion; compiler diagnostics as markers; manifest schema for `app.json` | Pending |
+| 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Pending |
+| 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Pending |
+| 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Pending |
+| 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Pending |
+| 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Pending |
+| 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Pending |
+| 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Pending |
+
+### 21.3 Task 1 report — technology ADR, plan and project scaffold
+
+Written 2026-11-29:
+
+- `docs/adr/037-desktop-developer-ide.md` records the shell/product split, the
+  folder-is-the-package model, the single compiler and the Node sidecar, the
+  language-service map, the simulator's honesty rule, OS credential storage, the
+  `/api/v1` client surface, releases/device preview and the CI change.
+- `packages/miniapp-compiler/src/project.ts` is the shared scaffold:
+  `MINIAPP_PROJECT_FILES`, `scaffoldProject`, `pageScaffold`,
+  `projectFilesFor`/`readProject` helpers and the route validation the IDE will
+  call. It exports from `src/index.ts`.
+- `packages/miniapp-compiler/test/project.test.ts` compiles the scaffold with
+  `buildViewBundle`, checks the route is declared exactly once, checks the
+  new-page patch and rejects an unsafe route.
+- No IDE code changed in this task; task 2 starts the workspace model.
+
+Evidence: compiler `typecheck` clean and `test` 136/136 (8 new project tests,
+128 existing); root `pnpm typecheck` clean; `pnpm check:miniapp` and
+`pnpm test:miniapp` green. The check exposed that the committed
+`packages/miniapp-view-web/dist` and the Android plugin's copied assets were
+not byte-identical (the M9 telemetry constant was missing from the copy), so
+this task rebuilt `dist` and ran
+`node scripts/sync-miniapp-webview-assets.mjs`; both files now match and the
+check is idempotent. That is a consistency fix, not an M10 feature.
+
+The IDE typecheck and web build are unchanged and stay green in CI. Labels:
+scaffold code and tests `VERIFIED` when CI is green; the IDE workflow itself is
+`UNVERIFIED` until task 4 rewrites it; every device item `BLOCKED`.
 
 
 
