@@ -154,9 +154,3 @@ export interface NewProjectInput {
   scheme: ColorScheme;
 }
 
-export interface PermissionInfo {
-  id: string;
-  label: string;
-  description: string;
-  tone: "violet" | "mint" | "amber" | "sky" | "rose";
-}
