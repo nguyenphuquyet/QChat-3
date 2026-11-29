@@ -21,6 +21,8 @@ import type { BuildCallerResolver } from "./builds/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
+import { storeRoutes } from "./distribution/routes";
+import { prismaStoreStore } from "./distribution/prisma-store";
 import { packageRoutes } from "./packages/routes";
 import { prismaPackageStore } from "./packages/prisma-store";
 import type { PackageCallerResolver } from "./packages/store";
@@ -70,6 +72,7 @@ const buildQueue = redisBuildQueue(redis);
 const packageStore = prismaPackageStore();
 const versionStore = prismaVersionStore();
 const releaseStore = prismaReleaseStore();
+const storeStore = prismaStoreStore(artifactLocation);
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -103,4 +106,5 @@ export const v1Routes: readonly V1Route[] = [
   ...packageRoutes(packageStore, resolvePackageCaller, artifactLocation),
   ...versionRoutes(versionStore, resolveVersionCaller),
   ...releaseRoutes(releaseStore, resolveReleaseCaller),
+  ...storeRoutes(storeStore),
 ];
