@@ -14,6 +14,10 @@ import { prismaDeveloperAuth } from "./auth-store";
 import { appRoutes } from "./apps/routes";
 import { prismaAppStore } from "./apps/prisma-store";
 import type { CallerResolver } from "./apps/store";
+import { buildRoutes } from "./builds/routes";
+import { prismaBuildStore } from "./builds/prisma-store";
+import { redisBuildQueue } from "./builds/queue";
+import type { BuildCallerResolver } from "./builds/store";
 import { developerProfileRoutes } from "./developers/profile";
 import { prismaDeveloperStore } from "./developers/prisma-store";
 import { developerTeamRoutes } from "./developers/team";
@@ -38,15 +42,19 @@ const resolveAppCaller: CallerResolver = async (userId) => {
 };
 const appStore = prismaAppStore(resolveAppCaller);
 
-/** A project additionally records who created it. */
-const resolveProjectCaller: ProjectCallerResolver = async (userId) => {
+/** A project and a build both need the account, the role and the user id. */
+const resolveAccountCaller = async (userId: string) => {
   const caller = await resolveAppCaller(userId);
   return { userId, developerId: caller.developerId, role: caller.role };
 };
+const resolveProjectCaller: ProjectCallerResolver = resolveAccountCaller;
+const resolveBuildCaller: BuildCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
   put: putSource,
   remove: deleteSource,
 });
+const buildStore = prismaBuildStore();
+const buildQueue = redisBuildQueue(redis);
 
 export const v1Routes: readonly V1Route[] = [
   {
@@ -76,4 +84,5 @@ export const v1Routes: readonly V1Route[] = [
   ...developerTeamRoutes(prismaDeveloperStore),
   ...appRoutes(appStore, resolveAppCaller),
   ...projectRoutes(projectStore, resolveProjectCaller),
+  ...buildRoutes(buildStore, buildQueue, resolveBuildCaller),
 ];

@@ -139,6 +139,8 @@ export function prismaProjectStore(objects: ProjectObjects): ProjectStore {
     async remove(caller, projectId) {
       requireProjectWriter(caller);
       const { row } = await scoped(projectId, caller.developerId);
+      const builds = await db.miniAppBuild.count({ where: { projectId: row.id } });
+      if (builds > 0) throw new ApiError(409, "PROJECT_HAS_BUILDS");
       await db.miniAppProject.delete({ where: { id: row.id } });
       await discard(row.storageKey);
     },

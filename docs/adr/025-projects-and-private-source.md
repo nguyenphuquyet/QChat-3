@@ -102,9 +102,10 @@ The error code is specific (`SOURCE_MANIFEST_MISSING`, `SOURCE_ZIP_FILE_TYPE`,
 ### 5. Delete
 
 Deleting a project deletes its row and then removes the source object
-best-effort. Builds do not exist yet (task 5); when they do, deleting a project
-with builds must be refused with `PROJECT_HAS_BUILDS` rather than cascading
-silently, and that rule lands with the builds table.
+best-effort. A project with builds is refused with `PROJECT_HAS_BUILDS` (409)
+instead of cascading them away; the cascade in the schema exists for account
+deletion, not as a way to lose history. The rule arrived with the builds table
+in task 5.
 
 ## Consequences
 

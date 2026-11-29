@@ -116,6 +116,7 @@ function memoryProjects() {
   const apps = new Map<string, string>(); // appId -> developerId
   const callers = new Map<string, ProjectCaller>();
   const rows = new Map<string, Row>();
+  const buildCounts = new Map<string, number>();
   let sequence = 0;
 
   const resolve: ProjectCallerResolver = async (userId) =>
@@ -179,6 +180,8 @@ function memoryProjects() {
     async remove(caller, projectId) {
       if (caller.role === "VIEWER") throw new ApiError(403, "FORBIDDEN");
       owned(caller, projectId);
+      if ((buildCounts.get(projectId) ?? 0) > 0)
+        throw new ApiError(409, "PROJECT_HAS_BUILDS");
       rows.delete(projectId);
     },
     async putSource(caller, projectId, upload) {
@@ -202,6 +205,8 @@ function memoryProjects() {
     rows,
     setApp: (appId: string, developerId: string) => apps.set(appId, developerId),
     setCaller: (userId: string, caller: ProjectCaller) => callers.set(userId, caller),
+    setBuilds: (projectId: string, count: number) =>
+      buildCounts.set(projectId, count),
   };
 }
 
@@ -414,6 +419,24 @@ test("deleting a project removes it and is audited", async () => {
 
   const gone = await route(request(`/api/v1/projects/${id}`, { headers: auth() }));
   assert.equal(gone.status, 404);
+});
+
+test("a project with builds cannot be deleted", async () => {
+  const { route, setBuilds } = setup();
+  const created = await route(
+    request("/api/v1/apps/acme.notes/projects", json({ name: "Notes", slug: "notes" })),
+  );
+  const id = (await created.json()).data.id;
+  setBuilds(id, 1);
+
+  const removed = await route(
+    request(`/api/v1/projects/${id}`, { method: "DELETE", headers: auth() }),
+  );
+  assert.equal(removed.status, 409);
+  assert.equal((await removed.json()).error.code, "PROJECT_HAS_BUILDS");
+
+  const kept = await route(request(`/api/v1/projects/${id}`, { headers: auth() }));
+  assert.equal(kept.status, 200);
 });
 
 test("a source upload stores the archive and bumps the revision", async () => {

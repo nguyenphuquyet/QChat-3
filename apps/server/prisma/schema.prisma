@@ -461,6 +461,7 @@ model MiniApp {
   updatedAt DateTime @updatedAt
   versions MiniAppVersion[]
   projects MiniAppProject[]
+  builds MiniAppBuild[]
   members MiniAppMember[]
   releases MiniAppRelease[]
   permissionRequests MiniAppPermissionRequest[]
@@ -491,8 +492,43 @@ model MiniAppProject {
   createdBy String @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  builds MiniAppBuild[]
   @@unique([miniAppId,slug])
   @@index([miniAppId,updatedAt])
+}
+
+/// One compile job for a project at a pinned source revision. The row is the
+/// job record: the API only enqueues it, a separate worker process claims it,
+/// compiles, stores the artifact and reports the result. `attempts` counts
+/// claims, so a crash cannot retry a poisoned build forever.
+model MiniAppBuild {
+  id String @id @default(uuid()) @db.Uuid
+  miniAppId String @db.Uuid
+  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
+  projectId String @db.Uuid
+  project MiniAppProject @relation(fields:[projectId],references:[id],onDelete:Cascade)
+  version String
+  /// The project revision this build compiles; the object is immutable.
+  sourceRevision Int
+  status String @default("QUEUED")
+  attempts Int @default(0)
+  requestedBy String @db.Uuid
+  cancelRequestedAt DateTime?
+  startedAt DateTime?
+  finishedAt DateTime?
+  errorCode String @default("")
+  errorMessage String @default("")
+  diagnostics Json?
+  logText String @default("")
+  artifactKey String @default("")
+  artifactSha256 String @default("")
+  artifactBytes Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([miniAppId,version])
+  @@index([projectId,createdAt])
+  @@index([miniAppId,createdAt])
+  @@index([status,createdAt])
 }
 
 model MiniAppVersion {
