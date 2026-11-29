@@ -3,4 +3,4 @@ export const metadata = {
   description: "Develop, review and release QChat Mini Apps",
 };
 
-export { default } from "../../../developer/dashboard";
+export { default } from "../../../developer/v1/center";
