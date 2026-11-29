@@ -156,21 +156,21 @@ export function loadSample(root: string): SamplePackage {
   return { root, app: app as unknown as SampleAppConfig, appWxss, pages: compiled, read };
 }
 
-function bundleError(message: string): SampleError {
-  return new SampleError(`${VIEW_BUNDLE_PATH}: ${message}`);
+function bundleError(bundlePath: string, message: string): SampleError {
+  return new SampleError(`${bundlePath}: ${message}`);
 }
 
 /** Validate the JSON shape of a compiled WXML artifact before reviving it. */
-function checkWxml(value: unknown, what: string): SerializedWxml {
+function checkWxml(value: unknown, what: string, bundlePath: string): SerializedWxml {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw bundleError(`${what} has a malformed WXML artifact`);
+    throw bundleError(bundlePath, `${what} has a malformed WXML artifact`);
   }
   const wxml = value as Partial<SerializedWxml>;
   if (!Array.isArray(wxml.nodes) || typeof wxml.templates !== "object" || wxml.templates === null || !Array.isArray(wxml.files)) {
-    throw bundleError(`${what} has a malformed WXML artifact`);
+    throw bundleError(bundlePath, `${what} has a malformed WXML artifact`);
   }
   if (wxml.componentTags !== undefined && (typeof wxml.componentTags !== "object" || wxml.componentTags === null || Array.isArray(wxml.componentTags))) {
-    throw bundleError(`${what} has malformed component tags`);
+    throw bundleError(bundlePath, `${what} has malformed component tags`);
   }
   return {
     file: typeof wxml.file === "string" ? wxml.file : what,
@@ -186,8 +186,15 @@ function checkWxml(value: unknown, what: string): SerializedWxml {
  * packager produced. No WXML or WXSS is compiled here, so this is the path a
  * device takes after verification. A bundle whose pages do not match `app.json`
  * is rejected instead of falling back to the sources.
+ *
+ * `bundlePath` defaults to the package's `build/view.json`. The desktop
+ * simulator passes the IDE's `.qchat/build/view.json`, which is still inside the
+ * project folder and therefore still confined by `readSource`.
  */
-export function loadInstalledPackage(root: string): SamplePackage {
+export function loadInstalledPackage(
+  root: string,
+  bundlePath: string = VIEW_BUNDLE_PATH,
+): SamplePackage {
   const read = (path: string): string | null => readSource(root, path);
 
   const appText = read("app.json");
@@ -198,45 +205,45 @@ export function loadInstalledPackage(root: string): SamplePackage {
     throw new SampleError("app.json: pages must be a non-empty array");
   }
 
-  const bundleText = read(VIEW_BUNDLE_PATH);
-  if (bundleText === null) throw new SampleError(`${VIEW_BUNDLE_PATH} is missing`);
+  const bundleText = read(bundlePath);
+  if (bundleText === null) throw new SampleError(`${bundlePath} is missing`);
   let raw: unknown;
   try {
     raw = JSON.parse(bundleText);
   } catch {
-    throw bundleError("the bundle is not valid JSON");
+    throw bundleError(bundlePath, "the bundle is not valid JSON");
   }
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw bundleError("the bundle is not an object");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw bundleError(bundlePath, "the bundle is not an object");
   const bundle = raw as Partial<ViewBundle>;
-  if (bundle.format !== VIEW_BUNDLE_FORMAT) throw bundleError("unknown format");
-  if (bundle.formatVersion !== VIEW_BUNDLE_VERSION) throw bundleError("unsupported format version");
-  if (typeof bundle.appCss !== "string") throw bundleError("appCss is missing");
+  if (bundle.format !== VIEW_BUNDLE_FORMAT) throw bundleError(bundlePath, "unknown format");
+  if (bundle.formatVersion !== VIEW_BUNDLE_VERSION) throw bundleError(bundlePath, "unsupported format version");
+  if (typeof bundle.appCss !== "string") throw bundleError(bundlePath, "appCss is missing");
   if (typeof bundle.pages !== "object" || bundle.pages === null || Array.isArray(bundle.pages)) {
-    throw bundleError("pages is missing");
+    throw bundleError(bundlePath, "pages is missing");
   }
 
   const declared = pages as string[];
   const built = Object.keys(bundle.pages).sort();
   if (built.length !== declared.length || [...declared].sort().some((route, index) => route !== built[index])) {
-    throw bundleError("the compiled pages do not match app.json");
+    throw bundleError(bundlePath, "the compiled pages do not match app.json");
   }
 
   const rawComponents = bundle.components;
   if (rawComponents !== undefined && (typeof rawComponents !== "object" || rawComponents === null || Array.isArray(rawComponents))) {
-    throw bundleError("components is malformed");
+    throw bundleError(bundlePath, "components is malformed");
   }
   const componentTemplates: Record<string, CompiledComponent> = {};
   for (const [path, entry] of Object.entries((rawComponents ?? {}) as Record<string, SerializedComponent>)) {
     if (typeof entry !== "object" || entry === null || typeof entry.path !== "string" || entry.path !== path) {
-      throw bundleError(`component ${path} is malformed`);
+      throw bundleError(bundlePath, `component ${path} is malformed`);
     }
     if (entry.styleIsolation !== "isolated" && entry.styleIsolation !== "apply-shared" && entry.styleIsolation !== "shared") {
-      throw bundleError(`component ${path} has an unknown styleIsolation`);
+      throw bundleError(bundlePath, `component ${path} has an unknown styleIsolation`);
     }
-    if (typeof entry.css !== "string") throw bundleError(`component ${path} has no CSS`);
+    if (typeof entry.css !== "string") throw bundleError(bundlePath, `component ${path} has no CSS`);
     componentTemplates[path] = {
       path,
-      wxml: reviveWxml(checkWxml(entry.wxml, `component ${path}`), componentTemplates),
+      wxml: reviveWxml(checkWxml(entry.wxml, `component ${path}`, bundlePath), componentTemplates),
       css: { file: `${path}.wxss`, css: entry.css, files: [] },
       styleIsolation: entry.styleIsolation,
     };
@@ -245,8 +252,8 @@ export function loadInstalledPackage(root: string): SamplePackage {
   const compiled = new Map<string, CompiledPage>();
   for (const route of declared) {
     const page = bundle.pages[route];
-    if (typeof page !== "object" || page === null) throw bundleError(`page ${route} is missing`);
-    if (typeof page.css !== "string") throw bundleError(`page ${route} has no CSS`);
+    if (typeof page !== "object" || page === null) throw bundleError(bundlePath, `page ${route} is missing`);
+    if (typeof page.css !== "string") throw bundleError(bundlePath, `page ${route} has no CSS`);
     const config =
       typeof page.config === "object" && page.config !== null && !Array.isArray(page.config)
         ? (page.config as Record<string, unknown>)
@@ -254,7 +261,7 @@ export function loadInstalledPackage(root: string): SamplePackage {
     compiled.set(route, {
       route,
       config,
-      wxml: reviveWxml(checkWxml(page.wxml, `page ${route}`), componentTemplates),
+      wxml: reviveWxml(checkWxml(page.wxml, `page ${route}`, bundlePath), componentTemplates),
       wxss: { file: `${route}.wxss`, css: page.css, files: [] },
       css: page.css,
     });

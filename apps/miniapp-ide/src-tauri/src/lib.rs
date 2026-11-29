@@ -1,7 +1,7 @@
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -48,6 +48,14 @@ struct DevState {
 struct BuildState {
     child: Arc<Mutex<Option<Child>>>,
     cancelled: Arc<AtomicBool>,
+}
+
+/// One simulator at a time. The child stays alive between messages; stdin is
+/// kept so `send_simulator` can write one JSON line per command.
+#[derive(Default)]
+struct SimulatorState {
+    child: Mutex<Option<Child>>,
+    stdin: Mutex<Option<ChildStdin>>,
 }
 
 #[derive(Serialize)]
@@ -294,24 +302,38 @@ fn find_cli(explicit: &str, app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
-fn find_sidecar(app: &AppHandle) -> Option<PathBuf> {
+fn find_sidecar(app: &AppHandle, name: &str) -> Option<PathBuf> {
     if let Ok(value) = std::env::var("QCHAT_SIDECAR") {
         let candidate = PathBuf::from(value);
-        if candidate.is_file() {
-            return Some(candidate);
+        if candidate.is_dir() {
+            let joined = candidate.join(name);
+            if joined.is_file() {
+                return Some(joined);
+            }
+        } else if candidate.is_file() {
+            // The dev override points at build.mjs; the simulator is its sibling.
+            if let Some(parent) = candidate.parent() {
+                let sibling = parent.join(name);
+                if sibling.is_file() {
+                    return Some(sibling);
+                }
+            }
+            if name == "build.mjs" {
+                return Some(candidate);
+            }
         }
     }
 
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join("sidecar").join("build.mjs"));
-        candidates.push(resource_dir.join("resources").join("sidecar").join("build.mjs"));
+        candidates.push(resource_dir.join("sidecar").join(name));
+        candidates.push(resource_dir.join("resources").join("sidecar").join(name));
     }
     candidates.push(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("resources")
             .join("sidecar")
-            .join("build.mjs"),
+            .join(name),
     );
     candidates.into_iter().find(|candidate| candidate.is_file())
 }
@@ -598,6 +620,7 @@ fn build_project_blocking(
     version: Option<&str>,
     name: Option<&str>,
     out: Option<&str>,
+    permissions: Option<&[String]>,
     timeout_secs: u64,
 ) -> Result<BuildOutput, String> {
     if project.trim().is_empty() {
@@ -611,7 +634,7 @@ fn build_project_blocking(
         "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
             .to_string()
     })?;
-    let sidecar = find_sidecar(app).ok_or_else(|| {
+    let sidecar = find_sidecar(app, "build.mjs").ok_or_else(|| {
         "The build sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
     })?;
 
@@ -632,6 +655,17 @@ fn build_project_blocking(
     }
     if let Some(out) = out.filter(|value| !value.trim().is_empty()) {
         command.arg("--out").arg(out);
+    }
+    if let Some(permissions) = permissions {
+        let list = permissions
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .collect::<Vec<_>>()
+            .join(",");
+        if !list.is_empty() {
+            command.arg("--permissions").arg(list);
+        }
     }
     command
         .stdin(Stdio::null())
@@ -718,6 +752,7 @@ async fn build_project(
     version: Option<String>,
     name: Option<String>,
     out: Option<String>,
+    permissions: Option<Vec<String>>,
     timeout_secs: Option<u64>,
 ) -> Result<BuildOutput, String> {
     let state = state.inner().clone();
@@ -732,6 +767,7 @@ async fn build_project(
             version.as_deref(),
             name.as_deref(),
             out.as_deref(),
+            permissions.as_deref(),
             timeout,
         )
     })
@@ -746,6 +782,134 @@ fn cancel_build(state: State<'_, BuildState>) -> Result<(), String> {
     if let Some(mut child) = child {
         kill_tree(&mut child);
     }
+    Ok(())
+}
+
+fn stop_simulator_inner(state: &SimulatorState) {
+    // Drop stdin first so the sidecar sees EOF, then kill its process tree.
+    let _ = state.stdin.lock().unwrap().take();
+    let child = state.child.lock().unwrap().take();
+    if let Some(mut child) = child {
+        kill_tree(&mut child);
+    }
+}
+
+#[tauri::command]
+fn start_simulator(
+    app: AppHandle,
+    state: State<'_, SimulatorState>,
+    node: String,
+    project: String,
+    route: Option<String>,
+    theme: Option<String>,
+) -> Result<(), String> {
+    if project.trim().is_empty() {
+        return Err("Open a project before starting the simulator.".into());
+    }
+    if !Path::new(&project).is_dir() {
+        return Err(format!("The project folder does not exist: {project}"));
+    }
+
+    stop_simulator_inner(&state);
+
+    let node_path = find_node(&node, &app).ok_or_else(|| {
+        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
+            .to_string()
+    })?;
+    let sidecar = find_sidecar(&app, "simulate.mjs").ok_or_else(|| {
+        "The simulator sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
+    })?;
+
+    let mut command = command_for(&node_path.to_string_lossy());
+    command
+        .arg(&sidecar)
+        .arg("--project")
+        .arg(&project)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(route) = route.filter(|value| !value.trim().is_empty()) {
+        command.arg("--route").arg(route);
+    }
+    if let Some(theme) = theme.filter(|value| value == "light" || value == "dark") {
+        command.arg("--theme").arg(theme);
+    }
+
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("Could not start the simulator sidecar: {error}"))?;
+
+    let stdin = child.stdin.take();
+
+    if let Some(stdout) = child.stdout.take() {
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                let _ = handle.emit("simulator-message", line);
+            }
+        });
+    }
+
+    if let Some(stderr) = child.stderr.take() {
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                let _ = handle.emit("simulator-stderr", line);
+            }
+        });
+    }
+
+    *state.stdin.lock().unwrap() = stdin;
+    *state.child.lock().unwrap() = Some(child);
+
+    let handle = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(250));
+        let state = handle.state::<SimulatorState>();
+        let mut guard = state.child.lock().unwrap();
+        match guard.as_mut() {
+            Some(child) => match child.try_wait() {
+                Ok(Some(status)) => {
+                    let code = status.code().unwrap_or(-1);
+                    *guard = None;
+                    drop(guard);
+                    let _ = state.stdin.lock().unwrap().take();
+                    let _ = handle.emit("simulator-exit", code);
+                    break;
+                }
+                Ok(None) => {}
+                Err(_) => {
+                    *guard = None;
+                    drop(guard);
+                    let _ = state.stdin.lock().unwrap().take();
+                    let _ = handle.emit("simulator-exit", -1);
+                    break;
+                }
+            },
+            None => break,
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn send_simulator(state: State<'_, SimulatorState>, message: String) -> Result<(), String> {
+    let mut guard = state.stdin.lock().unwrap();
+    let stdin = guard
+        .as_mut()
+        .ok_or_else(|| "The simulator is not running.".to_string())?;
+    writeln!(stdin, "{message}")
+        .map_err(|error| format!("Could not send to the simulator: {error}"))?;
+    stdin
+        .flush()
+        .map_err(|error| format!("Could not flush the simulator input: {error}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_simulator(state: State<'_, SimulatorState>) -> Result<(), String> {
+    stop_simulator_inner(&state);
     Ok(())
 }
 
@@ -1305,11 +1469,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(DevState::default())
         .manage(BuildState::default())
+        .manage(SimulatorState::default())
         .invoke_handler(tauri::generate_handler![
             detect_cli,
             run_cli,
             build_project,
             cancel_build,
+            start_simulator,
+            send_simulator,
+            stop_simulator,
             start_dev,
             stop_dev,
             list_tree,

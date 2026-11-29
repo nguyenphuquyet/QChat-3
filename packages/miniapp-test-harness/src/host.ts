@@ -18,6 +18,7 @@ import {
   type Permission,
   type PermissionState,
   type RenderNode,
+  type RenderOp,
   type ResolvedTheme,
   type RuntimeIdentity,
   type ViewEvent,
@@ -52,7 +53,6 @@ import {
   MemoryDomAdapter,
   createViewRenderer,
   createWxsRuntime,
-  type SpikeViewRenderer,
   type WxsRuntime,
 } from "@qchat/miniapp-view-runtime";
 import { SampleError, type CompiledPage, type SamplePackage } from "./sample.js";
@@ -60,6 +60,12 @@ import { SampleError, type CompiledPage, type SamplePackage } from "./sample.js"
 export interface SampleHostOptions {
   /** Defaults to an in-memory adapter; a device supplies the WebView adapter. */
   dom?: DomAdapter;
+  /**
+   * Draws the tree somewhere other than `dom`. The desktop simulator supplies a
+   * view that forwards each render to its iframe; the device supplies nothing
+   * and the local renderer draws through `dom`.
+   */
+  view?: HostView;
   /** The host appearance, used only when the sample declares `auto`. */
   hostTheme?: ResolvedTheme;
   /** Defaults to in-memory storage; a device supplies durable storage. */
@@ -82,6 +88,27 @@ export interface SampleHostOptions {
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
   login?: LoginAdapter;
+  /** Console sink for the package's `console.*`; the simulator shows it. */
+  onConsole?: (level: "log" | "warn" | "error", args: unknown[]) => void;
+  /** Observation hook: fires for every view event, before it is routed. */
+  onEvent?: (event: ViewEvent) => void;
+  /** Observation hook: the API host emitted a typed UI event (toast, modal). */
+  onHostEvent?: (event: HostEvent) => void;
+}
+
+/**
+ * The host's view seam. The default implementation draws through a `DomAdapter`;
+ * the desktop simulator forwards the same calls to a real `@qchat/miniapp-view-web`
+ * instance in an iframe. A renderer never compiles WXML and never sees page data.
+ */
+export interface HostView {
+  /** First full tree for a page, with the page's compiled CSS already applied. */
+  render(pageId: string, route: string, tree: RenderNode, theme: ResolvedTheme): void;
+  /** Path operations for the current page. */
+  patch(pageId: string, route: string, ops: readonly RenderOp[], theme: ResolvedTheme): void;
+  /** The host or package changed the resolved theme; the tree does not change. */
+  setTheme(theme: ResolvedTheme): void;
+  destroy(): void;
 }
 
 export interface HostEvent {
@@ -92,12 +119,14 @@ export interface HostEvent {
 export interface SampleHost {
   readonly sample: SamplePackage;
   readonly dom: DomAdapter;
-  readonly view: SpikeViewRenderer;
+  readonly view: HostView;
   readonly api: ApiHost;
   /** Typed UI events the API host emitted (toast, loading, modal). */
   readonly events: readonly HostEvent[];
   /** Compile/launch the first page. Call once. */
   launch(route?: string, query?: Record<string, string>): void;
+  /** Open another declared route (the simulator's route picker). */
+  navigate(route: string, query?: Record<string, string>): void;
   /** Deliver one view event to the page handler in the engine. */
   dispatch(event: ViewEvent): void;
   data(): Record<string, unknown>;
@@ -105,6 +134,8 @@ export interface SampleHost {
   /** Routes in the engine stack, bottom first. */
   pageStack(): string[];
   theme(): ResolvedTheme | null;
+  /** Change the host appearance; a page that declares `auto` follows it. */
+  setHostTheme(theme: ResolvedTheme): void;
   close(): void;
 }
 
@@ -149,23 +180,45 @@ function resolveTheme(declared: unknown, host: ResolvedTheme): ResolvedTheme {
   return "light";
 }
 
+/** The default view: draw through the supplied DOM adapter, as the device does. */
+function createLocalView(dom: DomAdapter, onEvent: (event: ViewEvent) => void): HostView {
+  const renderer = createViewRenderer(dom, { onEvent });
+  return {
+    render(_pageId, _route, tree, theme) {
+      renderer.render(tree);
+      renderer.setTheme(theme);
+    },
+    patch(_pageId, _route, ops) {
+      if (ops.length > 0) renderer.patch(ops);
+    },
+    setTheme(theme) {
+      renderer.setTheme(theme);
+    },
+    destroy() {
+      renderer.destroy();
+    },
+  };
+}
+
 export function createSampleHost(sample: SamplePackage, options: SampleHostOptions = {}): SampleHost {
   const dom = options.dom ?? new MemoryDomAdapter();
-  const hostTheme = options.hostTheme ?? "light";
+  let hostTheme = options.hostTheme ?? "light";
   /** `qchat.setColorScheme` override; `null` means the package declaration wins. */
   let declaredScheme: string | null = null;
   const identity = options.identity ?? DEFAULT_IDENTITY;
   const events: HostEvent[] = [];
-  const engine = createNodeEngine();
+  const engine = createNodeEngine({
+    ...(options.onConsole ? { onConsole: options.onConsole } : {}),
+  });
   const tabPages = readTabPages(sample.app);
 
   let deliverToService: ((event: ViewEvent) => void) | null = null;
-  const view = createViewRenderer(dom, {
-    onEvent(event) {
+  const view: HostView =
+    options.view ??
+    createLocalView(dom, (event) => {
       if (deliverToService === null) throw new SampleError("a view event arrived before the SDK was ready");
       deliverToService(event);
-    },
-  });
+    });
 
   const openPages = new Map<string, OpenPage>();
   let currentPageId: string | null = null;
@@ -288,8 +341,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       const next = renderPageTree(pageId, record);
       currentPageId = pageId;
       tree = next;
-      view.render(tree);
-      view.setTheme(pageTheme(record.page));
+      view.render(pageId, record.page.route, tree, pageTheme(record.page));
     } finally {
       rendering = false;
       flushPending();
@@ -309,7 +361,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       const next = renderPageTree(pageId, record);
       const ops = diffRenderTree(tree, next);
       tree = next;
-      if (ops.length > 0) view.patch(ops);
+      if (ops.length > 0) view.patch(pageId, record.page.route, ops, pageTheme(record.page));
     } finally {
       rendering = false;
       flushPending();
@@ -430,7 +482,9 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       ensure(sdk.taskEvent(taskId, event as "progress" | "open" | "message" | "close" | "error", data), `task ${event}`);
     },
     emit(event, payload) {
-      events.push({ event, payload: structuredClone(payload) });
+      const entry: HostEvent = { event, payload: structuredClone(payload) };
+      events.push(entry);
+      options.onHostEvent?.(entry);
     },
   });
 
@@ -440,6 +494,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
    * component instance, not to the page. Everything else is a page handler.
    */
   function routeEvent(event: ViewEvent): void {
+    options.onEvent?.(structuredClone(event));
     if (event.handler.startsWith("wxs:")) {
       const page = currentPageId === null ? undefined : openPages.get(currentPageId);
       const runtime = page ? wxsFor(page.page) : null;
@@ -508,6 +563,21 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       if (!result.ok) throw new SampleError(`open ${routeName}: ${result.error?.message ?? "navigation failed"}`);
     },
 
+    navigate(routeName, query = {}) {
+      if (closed) throw new SampleError("the sample host is closed");
+      if (!started) throw new SampleError("navigate before launch");
+      if (!sample.pages.has(routeName)) throw new SampleError(`unknown page ${routeName}`);
+      // Prefer replace; a tab page needs `switchTab`; a page with a navigation
+      // guard may only accept `navigateTo`. The simulator's picker tries all.
+      let lastError: string | undefined;
+      for (const kind of ["redirect", "switchTab", "open"] as const) {
+        const result = navigation.to(kind, routeName, query);
+        if (result.ok) return;
+        lastError = result.error?.message;
+      }
+      throw new SampleError(`navigate ${routeName}: ${lastError ?? "navigation failed"}`);
+    },
+
     dispatch(event) {
       if (closed) throw new SampleError("the sample host is closed");
       if (deliverToService === null) throw new SampleError("dispatch before the SDK is ready");
@@ -540,6 +610,13 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
 
     theme() {
       return currentPageId === null ? null : currentTheme();
+    },
+
+    setHostTheme(theme) {
+      hostTheme = theme;
+      const record = currentPageId === null ? undefined : openPages.get(currentPageId);
+      if (record) view.setTheme(pageTheme(record.page));
+      sdk.setTheme(currentTheme());
     },
 
     close() {

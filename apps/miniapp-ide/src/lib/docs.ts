@@ -33,31 +33,36 @@ const STUDIO_OVERVIEW = `QChat Mini App Studio (\`apps/miniapp-ide\`, gói \`@qc
 | Trình soạn thảo | Monaco Editor 0.57 | WXML, WXSS, WXS, JS/TS/JSON; danh mục ngôn ngữ sinh từ contracts |
 | Trạng thái | Zustand 5 | \`useStudio\` — một store duy nhất, persist vào \`localStorage\` |
 | Build | \`@qchat/miniapp-compiler\` trong sidecar Node (\`sidecar/build.ts\`) | Phân tích WXML/WXSS/WXS/JS, ghi \`view.json\`, \`manifest.json\`, \`.qxpkg\` chưa ký |
+| Simulator | \`@qchat/miniapp-service-runtime\` + \`@qchat/miniapp-view-web\` (\`sidecar/simulate.ts\`) | Chạy Service Runtime trong Node và View Runtime trong iframe cùng origin, nối bằng đúng bridge envelope của thiết bị |
 
-Luồng dữ liệu một chiều: React gọi \`lib/api.ts\` → \`invoke\` lệnh Rust → Rust chạy \`node build.mjs ...\` → sidecar in **một dòng JSON** → store cập nhật panel, chẩn đoán thành marker Monaco.
+Luồng dữ liệu một chiều: React gọi \`lib/api.ts\` → \`invoke\` lệnh Rust → Rust chạy \`node build.mjs ...\` → sidecar in **một dòng JSON** → store cập nhật panel, chẩn đoán thành marker Monaco. Simulator dùng kênh thứ hai: Rust giữ tiến trình \`simulate.mjs\`, chuyển từng dòng JSON giữa nó và React, còn React chuyển tiếp message giữa sidecar và iframe.
 
 ## Cây thư mục source
 
 \`\`\`text
 apps/miniapp-ide/
   sidecar/build.ts          entry sidecar: compiler → view.json, manifest.json, .qxpkg
+  sidecar/simulate.ts       entry sidecar: Service Runtime + WXML compiler, JSON-line stdin/stdout
   src/
     App.tsx                 khung ứng dụng, phím tắt, vòng poll đồng bộ
-    components/             ActivityBar, Sidebar, EditorArea, BottomPanel, hộp thoại
+    components/             ActivityBar, Sidebar, EditorArea, BottomPanel, SimulatorPanel, hộp thoại
     lib/
       api.ts                cầu nối Tauri (invoke, chọn tệp, mở URL)
-      store.ts              store Zustand: dự án, tab, log, build, artifact
+      store.ts              store Zustand: dự án, tab, log, build, artifact, quyền
+      miniapp-project.ts    đọc/ghi app.json và .qchat/project.json (appId, projectId, permissions)
       language-data.ts      tag/thuộc tính/sự kiện/directive lấy từ contracts
       monaco.ts             đăng ký WXML/WXSS/WXS, completion, marker chẩn đoán
       i18n.ts, useI18n.ts   đa ngôn ngữ, tiếng Việt mặc định
       utils.ts
   src-tauri/
-    src/lib.rs              lệnh Rust, sidecar build, vòng đời qapp dev (legacy)
+    src/lib.rs              lệnh Rust, sidecar build, simulator, vòng đời qapp dev (legacy)
     tauri.conf.json         cấu hình cửa sổ, bundle và NSIS
     icons/                  icon.ico, icon.icns và các PNG
-  scripts/prepare-sidecar.mjs  đóng gói sidecar bằng esbuild (+ Node tuỳ chọn)
-  scripts/prepare-cli.mjs      legacy: CLI qapp cho dự án TSX cũ
-  scripts/generate-icons.py    tạo icon.ico/icns/png từ một ảnh PNG gốc
+  public/simulator/         qchat-view.js + qchat-components.js + index.html (sinh khi build)
+  scripts/prepare-sidecar.mjs    đóng gói build.mjs và simulate.mjs bằng esbuild (+ Node tuỳ chọn)
+  scripts/prepare-simulator.mjs  chép view bundle và viết tài liệu iframe của Simulator
+  scripts/prepare-cli.mjs        legacy: CLI qapp cho dự án TSX cũ
+  scripts/generate-icons.py      tạo icon.ico/icns/png từ một ảnh PNG gốc
 \`\`\`
 
 ## Store chính (\`src/lib/store.ts\`)
@@ -65,6 +70,7 @@ apps/miniapp-ide/
 - Vòng đời dự án: \`bootstrap\`, \`detect\`, \`openProject\`, \`closeProject\`, \`refreshTree\`, \`refreshArtifacts\`.
 - Tệp và tab: \`openFile\`, \`setActive\`, \`updateTab\`, \`saveFile\`, \`saveActive\`, \`closeTab\`, \`createEntry\`, \`renameEntry\`, \`deleteEntry\`.
 - Build và kiểm tra: \`buildProject\`, \`cancelBuild\`, \`runTests\`, \`validateArtifact\`, \`inspectArtifact\`, \`startDev\`, \`stopDev\`, \`runTerminal\`.
+- Dự án WXML: \`saveProjectPermissions\` ghi \`permissions\` vào \`.qchat/project.json\`; lần build kế tiếp đưa danh sách đó vào manifest.
 - Giao diện: \`setSidebarTab\`, \`setSidebarOpen\`, \`setBottomTab\`, \`setBottomOpen\`, \`setPreviewOpen\`, \`setCursor\`, \`updateSettings\`, \`appendLog\`, \`clearLogs\`.
 
 ## Luồng build
@@ -72,13 +78,15 @@ apps/miniapp-ide/
 \`\`\`text
 Ctrl+B → buildProject()
   → saveAllDirty() nếu bật autoSave
-  → api.buildProject({ project, appId, node, timeoutSecs: 120 })
-  → Rust build_project → node sidecar/build.mjs --project … --app-id …
+  → api.buildProject({ project, appId, node, timeoutSecs: 120, permissions })
+  → Rust build_project → node sidecar/build.mjs --project … --app-id … --permissions …
   → @qchat/miniapp-compiler: đọc app.json + phân tích từng trang
   → .qchat/build/view.json, manifest.json, <appId>-<version>.unsigned.qxpkg
   → chẩn đoán → marker Monaco + tab Problems
   → listArtifacts() → panel Packages
 \`\`\`
+
+\`permissions\` lấy từ hộp thoại **Cài đặt dự án** và được ghi vào \`.qchat/project.json\`, không phải \`app.json\`. Chúng chỉ trở thành một phần gói ở lần build kế tiếp; sửa danh sách mà không build lại thì manifest cũ vẫn nguyên.
 
 \`appId\` lấy từ \`.qchat/project.json\` (do Studio ghi, không nằm trong gói). Gói cục bộ **không có chữ ký**: \`writeUnsignedPackage\` bỏ hẳn khối \`signature.ed25519\` và host verifier từ chối nó theo thiết kế; muốn cài lên máy thật phải qua signing service. Panel Packages chỉ hiện gói và ghi rõ "chưa ký", không giả vờ inspect được.
 
@@ -88,7 +96,7 @@ Build chạy tối đa **120 giây**; nút **Huỷ build** trong BottomPanel g�
 
 > Nếu sidecar chưa có, chạy \`corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar\`; \`tauri dev\`/\`tauri build\` tự chạy bước này.`;
 
-const STUDIO_LIVE_PREVIEW = `> **Di sản qapp.** Mục này mô tả bảng xem trước của dự án TSX cũ, chạy bằng \`qchat bundle\`. Dự án WXML dùng **Simulator** chạy chính view/service runtime của nền tảng (M10 task 5); khi task 9 gỡ qapp, phần này sẽ được thay hoàn toàn.
+const STUDIO_LIVE_PREVIEW = `> **Di sản qapp.** Mục này mô tả bảng xem trước của dự án TSX cũ, chạy bằng \`qchat bundle\`. Dự án WXML dùng **Simulator** — xem mục “Simulator (WXML)” ngay sau đây; khi task 9 gỡ qapp, phần này sẽ được thay hoàn toàn.
 
 Panel thiết bị (**Ctrl+Shift+P** bật/tắt) chạy mini app thật ngay trong IDE. Mỗi lần lưu tệp hoặc build thành công, store tăng \`previewRevision\` và panel build lại.
 
@@ -124,6 +132,66 @@ previewRevision đổi
 | Ảnh hiện khung xám | Đường dẫn không phải \`assets/…\`, hoặc tệp quá 4 MB / tổng quá 12 MB |
 
 > Bản xem trước dùng theme sáng/tối của Studio và thông báo cùng theme đó qua \`getSystemInfo\`, nên hãy kiểm tra cả hai chế độ trước khi gửi duyệt.`;
+
+const STUDIO_SIMULATOR = `Simulator là bảng bên phải của dự án WXML (\`Ctrl+Shift+P\`). Nó chạy **chính runtime của nền tảng**, không phải bản mô phỏng viết lại: Service Runtime chạy trong tiến trình Node, View Runtime chạy trong iframe cùng origin, và hai bên nói đúng envelope bridge mà Android/iOS dùng.
+
+## Chia đôi như trên thiết bị
+
+\`\`\`text
+Studio (React) ──invoke──▶ Rust start_simulator
+                              │
+                              ▼
+                   node sidecar/simulate.ts
+                   ├─ @qchat/miniapp-service-runtime (Node vm)
+                   ├─ @qchat/miniapp-compiler (WXML/WXSS/WXS)
+                   └─ stdout JSON line ──▶ Rust "simulator-message" ──▶ React
+                                                   │
+                                                   ▼
+                                      iframe /simulator/index.html
+                                      └─ @qchat/miniapp-view-web
+\`\`\`
+
+- Sidecar đọc \`.qchat/build/manifest.json\` và \`view.json\`; thiếu build thì báo lỗi rõ ràng, không tự build ngầm.
+- Mỗi trang có một \`pageId\`; khi trang đổi, iframe được tạo lại và các message đang chờ được xếp hàng đến khi iframe báo \`qchat:iframe-ready\`.
+- Message từ iframe được React chuyển nguyên văn vào stdin của sidecar (\`{ kind: "view", message }\`); sidecar kiểm tra binding trước khi chạy handler.
+- Theme, route và quyền cũng đi qua stdin: \`{ kind: "theme" }\`, \`{ kind: "navigate" }\`, \`{ kind: "permission" }\`.
+- Kết quả modal/action sheet quay lại qua \`{ kind: "host-event" }\`; đây là cùng contract \`handleHostEvent\` mà host dùng.
+
+## Điều khiển
+
+| Nút | Việc |
+| --- | --- |
+| Build | Gọi đúng \`buildProject()\`; build xong Simulator tự khởi động lại |
+| Chạy lại | Dừng tiến trình cũ, khởi động sidecar mới, xoá log |
+| Dừng | Đóng stdin rồi giết cây tiến trình |
+| Trang | \`navigate\` sang route đã khai báo trong \`app.json\` |
+| Sáng/Tối | Đổi host theme; trang \`auto\` nhận \`view.theme\`, trang cố định bỏ qua |
+| Quyền | Đổi trạng thái \`granted\`/\`denied\`/\`prompt\`/\`revoked\` cho từng quyền đã khai báo |
+
+Console hiển thị \`console.*\` của gói, lỗi runtime và stderr của sidecar. Toast, loading, modal và action sheet do API host phát ra được vẽ ngay trong khung điện thoại, nên \`wx.showModal\`/\`wx.showActionSheet\` trả kết quả thật thay vì treo.
+
+## Quyền
+
+Quyền của Simulator là quyền trong manifest của **gói đã build**, không phải danh sách nháp trong hộp thoại. \`network\` và \`storage\` là quyền ngầm định nên bắt đầu ở \`granted\`; các quyền còn lại bắt đầu ở \`prompt\` và API tương ứng bị từ chối cho đến khi bạn bấm **Đã cấp**. Đổi quyền trong **Cài đặt dự án** chỉ có hiệu lực sau lần build kế tiếp.
+
+## Giới hạn — đây không phải bằng chứng thiết bị
+
+Simulator chạy WebView của hệ điều hành desktop và Node, không chạy WebView Android/iOS, Flutter, keyboard hệ điều hành, safe area hay chính sách mạng của thiết bị. Vì vậy:
+
+- Kết quả Simulator là \`UNVERIFIED\` cho mọi tuyên bố “chạy trên máy thật”.
+- Muốn kiểm tra thật, dùng kênh dev và deep link ở task 8, rồi cài lên máy — việc đó vẫn \`BLOCKED\` cho tới khi có thiết bị.
+- Storage của Simulator nằm ở \`.qchat/simulator/storage.json\` và tồn tại qua các lần chạy lại; xoá tệp đó để bắt đầu sạch.
+
+## Lệnh
+
+\`\`\`text
+corepack pnpm --filter @qchat/miniapp-ide prepare:simulator
+corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar
+node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
+node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --project my-app
+\`\`\`
+
+\`prepare:simulator\` chép \`qchat-components.js\` và \`qchat-view.js\` từ \`packages/miniapp-view-web/dist\` vào \`public/simulator\`, rồi viết \`index.html\`; nếu dist chưa có, nó build view-web trước. \`prepare:sidecar\` đóng gói cả \`build.mjs\` và \`simulate.mjs\`.`;
 
 const STUDIO_REALTIME = `Studio không khóa dự án của bạn: bạn có thể sửa tệp bằng trình soạn thảo bên ngoài (VS Code, \`git checkout\`, script sinh mã) và IDE sẽ tự phát hiện thay đổi.
 
@@ -228,7 +296,7 @@ corepack pnpm --filter @qchat/miniapp-ide typecheck      # tsc --noEmit + sideca
 corepack pnpm --filter @qchat/miniapp-ide build          # typecheck + vite build
 \`\`\`
 
-\`beforeDevCommand\` và \`beforeBuildCommand\` tự chạy \`prepare:sidecar\` để esbuild đóng gói \`sidecar/build.ts\` thành \`src-tauri/resources/sidecar/build.mjs\`. Bước này không cần build framework trước. Thêm \`-- --with-node\` (hoặc đặt \`SIDECAR_BUNDLE_NODE=1\`) nếu muốn đóng gói kèm Node để máy đích không cần cài Node.
+\`beforeDevCommand\` và \`beforeBuildCommand\` tự chạy \`prepare:sidecar\` để esbuild đóng gói \`sidecar/build.ts\` và \`sidecar/simulate.ts\` thành \`src-tauri/resources/sidecar/build.mjs\` và \`simulate.mjs\`. \`dev\`/\`build:web\` chạy thêm \`prepare:simulator\` để chép view bundle vào \`public/simulator\`. Bước này không cần build framework trước. Thêm \`-- --with-node\` (hoặc đặt \`SIDECAR_BUNDLE_NODE=1\`) nếu muốn đóng gói kèm Node để máy đích không cần cài Node.
 
 Khi chỉ chạy trong trình duyệt, các thao tác tệp và build bị vô hiệu hóa với thông báo "desktop runtime required".
 
@@ -238,7 +306,7 @@ Khi chỉ chạy trong trình duyệt, các thao tác tệp và build bị vô h
 | --- | --- |
 | \`TAURI_DEV_HOST\` | Host để phát triển trên máy khác, ví dụ \`TAURI_DEV_HOST=192.168.1.10 corepack pnpm --filter @qchat/miniapp-ide tauri dev\`; Vite lắng nghe host này và HMR chuyển sang cổng 1421 |
 | \`QCHAT_NODE\` | Đường dẫn \`node\` mà shell Tauri sẽ dùng |
-| \`QCHAT_SIDECAR\` | Đường dẫn \`build.mjs\` thay cho sidecar đi kèm (dùng khi phát triển) |
+| \`QCHAT_SIDECAR\` | Đường dẫn \`build.mjs\` (hoặc thư mục chứa nó) thay cho sidecar đi kèm; \`simulate.mjs\` được tìm cùng thư mục |
 | \`SIDECAR_BUNDLE_NODE\` | Tương đương \`prepare:sidecar --with-node\` |
 
 ## Chạy sidecar build trực tiếp
@@ -250,9 +318,11 @@ corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar
 node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
 node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs \\
   --project my-app --app-id qchat.my-app --out my-app/.qchat/build
+node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
+node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --project my-app
 \`\`\`
 
-Nó in một dòng JSON: \`ok\`, \`diagnostics\` (mã, tệp, dòng, cột), \`outputs\` (\`view\`, \`manifest\`, \`package\`), \`error\` và \`durationMs\`.
+\`build.mjs\` in một dòng JSON: \`ok\`, \`diagnostics\` (mã, tệp, dòng, cột), \`outputs\` (\`view\`, \`manifest\`, \`package\`), \`error\` và \`durationMs\`. \`simulate.mjs\` đọc một lệnh JSON mỗi dòng trên stdin và in một message JSON mỗi dòng trên stdout (xem mục **Simulator**).
 
 ## Legacy: \`qapp\` CLI trong repo
 
@@ -281,8 +351,15 @@ export const DOC_GROUPS: DocGroup[] = [
         content: STUDIO_OVERVIEW,
       },
       {
+        id: "studio-simulator",
+        title: "Simulator (WXML)",
+        summary:
+          "Service Runtime trong Node, View Runtime trong iframe, giao thức JSON line, quyền, điều khiển và ranh giới với bằng chứng thiết bị.",
+        content: STUDIO_SIMULATOR,
+      },
+      {
         id: "studio-live-preview",
-        title: "Xem trước trực tiếp trong Studio",
+        title: "Xem trước trực tiếp trong Studio (legacy)",
         summary:
           "Di sản qapp: bảng thiết bị chạy bundle TSX cũ trong iframe sandbox, kèm giới hạn và cách xử lý khi lỗi.",
         content: STUDIO_LIVE_PREVIEW,

@@ -77,6 +77,7 @@ export const api = {
     out?: string;
     timeoutSecs?: number;
     node?: string;
+    permissions?: readonly string[];
   }): Promise<CliOutput> {
     if (!isTauri()) return desktopOnly(undefined as never);
     return invoke<CliOutput>("build_project", {
@@ -87,12 +88,42 @@ export const api = {
       name: input.name ?? null,
       out: input.out ?? null,
       timeoutSecs: input.timeoutSecs ?? null,
+      permissions: input.permissions ?? null,
     });
   },
 
   cancelBuild(): Promise<void> {
     if (!isTauri()) return Promise.resolve();
     return invoke<void>("cancel_build");
+  },
+
+  /**
+   * Start the simulator sidecar. Rust owns the process, its stdin and its exit;
+   * messages arrive as `simulator-message` events, one JSON object per line.
+   */
+  startSimulator(input: {
+    project: string;
+    node?: string;
+    route?: string;
+    theme?: "light" | "dark";
+  }): Promise<void> {
+    if (!isTauri()) return desktopOnly(undefined as never);
+    return invoke<void>("start_simulator", {
+      node: input.node ?? "",
+      project: input.project,
+      route: input.route ?? null,
+      theme: input.theme ?? null,
+    });
+  },
+
+  sendSimulator(message: string): Promise<void> {
+    if (!isTauri()) return Promise.resolve();
+    return invoke<void>("send_simulator", { message });
+  },
+
+  stopSimulator(): Promise<void> {
+    if (!isTauri()) return Promise.resolve();
+    return invoke<void>("stop_simulator");
   },
 
   startDev(cwd: string, node = "", cli = ""): Promise<number> {

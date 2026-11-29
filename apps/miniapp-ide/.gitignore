@@ -6,5 +6,6 @@ src-tauri/resources/qapp
 src-tauri/resources/node
 src-tauri/resources/types
 src-tauri/resources/sidecar
+public/simulator
 *.local
 .DS_Store

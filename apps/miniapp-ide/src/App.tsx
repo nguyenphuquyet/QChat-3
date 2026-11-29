@@ -10,6 +10,7 @@ import { DocsPanel } from "./components/DocsPanel";
 import { EditorArea, Welcome } from "./components/EditorArea";
 import { NewProjectDialog } from "./components/NewProjectDialog";
 import { PreviewPanel } from "./components/PreviewPanel";
+import { SimulatorPanel } from "./components/SimulatorPanel";
 import { ProjectChooserDialog } from "./components/ProjectChooserDialog";
 import { ProjectSettingsDialog } from "./components/ProjectSettingsDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -469,7 +470,11 @@ export default function App() {
               className="min-h-0 shrink-0 overflow-hidden"
               style={{ width: previewWidth }}
             >
-              <PreviewPanel onClose={() => setPreviewOpen(false)} />
+              {project?.mini ? (
+                <SimulatorPanel onClose={() => setPreviewOpen(false)} />
+              ) : (
+                <PreviewPanel onClose={() => setPreviewOpen(false)} />
+              )}
             </div>
           </>
         ) : null}

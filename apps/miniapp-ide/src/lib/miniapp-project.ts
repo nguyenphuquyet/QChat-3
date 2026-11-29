@@ -17,12 +17,14 @@ import {
   type ProjectResult,
   type ProjectScaffoldOptions,
 } from "@qchat/miniapp-compiler/project";
-import { COLOR_SCHEMES, type ColorScheme } from "@qchat/miniapp-contracts";
+import { COLOR_SCHEMES, PERMISSIONS, type ColorScheme, type Permission } from "@qchat/miniapp-contracts";
 
 /** IDE metadata written to `.qchat/project.json`; never part of the package. */
 export interface ProjectBinding {
   appId?: string;
   projectId?: string;
+  /** Permissions the next build declares in its manifest. */
+  permissions?: Permission[];
 }
 
 export interface MiniAppProjectMeta {
@@ -160,9 +162,16 @@ export function readBinding(text: string | null): ProjectBinding {
     const parsed = JSON.parse(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
     const value = parsed as Record<string, unknown>;
+    const permissions = Array.isArray(value.permissions)
+      ? (value.permissions.filter(
+          (entry): entry is Permission =>
+            typeof entry === "string" && (PERMISSIONS as readonly string[]).includes(entry),
+        ) as Permission[])
+      : undefined;
     return {
       ...(typeof value.appId === "string" ? { appId: value.appId } : {}),
       ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
+      ...(permissions && permissions.length > 0 ? { permissions } : {}),
     };
   } catch {
     return {};

@@ -111,6 +111,9 @@ importers:
       '@qchat/miniapp-contracts':
         specifier: workspace:*
         version: link:../../packages/miniapp-contracts
+      '@qchat/miniapp-test-harness':
+        specifier: workspace:*
+        version: link:../../packages/miniapp-test-harness
       '@tauri-apps/api':
         specifier: ^2.12.4
         version: 2.12.4

@@ -10,7 +10,10 @@ on:
       - 'apps/miniapp-ide/**'
       - 'packages/miniapp-compiler/**'
       - 'packages/miniapp-contracts/**'
+      - 'packages/miniapp-service-runtime/**'
+      - 'packages/miniapp-test-harness/**'
       - 'packages/miniapp-view-runtime/**'
+      - 'packages/miniapp-view-web/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -21,7 +24,10 @@ on:
       - 'apps/miniapp-ide/**'
       - 'packages/miniapp-compiler/**'
       - 'packages/miniapp-contracts/**'
+      - 'packages/miniapp-service-runtime/**'
+      - 'packages/miniapp-test-harness/**'
       - 'packages/miniapp-view-runtime/**'
+      - 'packages/miniapp-view-web/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -72,6 +78,7 @@ jobs:
         run: |
           corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar
           node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
+          node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
           probe="$RUNNER_TEMP/wxml-probe"
           out="$RUNNER_TEMP/wxml-build"
           mkdir -p "$probe/pages/index"

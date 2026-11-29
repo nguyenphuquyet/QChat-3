@@ -20,7 +20,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isAppId } from "@qchat/miniapp-contracts";
+import { isAppId, type Permission } from "@qchat/miniapp-contracts";
 import {
   prepareAppPackageFromDirectory,
   writeUnsignedPackage,
@@ -38,6 +38,8 @@ export interface BuildInput {
   name?: string;
   /** Defaults to `1.0.0`, the runtime the Studio simulator implements. */
   minRuntimeVersion?: string;
+  /** The permissions the package declares; defaults to none. */
+  permissions?: readonly Permission[];
 }
 
 export interface BuildOutputs {
@@ -106,7 +108,7 @@ export function runBuild(input: BuildInput): BuildResult {
     version,
     name: input.name?.trim() || appTitle(project) || appId,
     minRuntimeVersion: input.minRuntimeVersion?.trim() || DEFAULT_MIN_RUNTIME,
-    permissions: [],
+    permissions: input.permissions ?? [],
   });
   if (!prepared.ok || !prepared.prepared || !prepared.bundle) {
     return {
@@ -158,6 +160,7 @@ interface CliArgs {
   version?: string;
   name?: string;
   minRuntimeVersion?: string;
+  permissions?: string[];
   help: boolean;
 }
 
@@ -191,6 +194,12 @@ function parseArgs(argv: readonly string[]): CliArgs {
       case "--min-runtime":
         args.minRuntimeVersion = next();
         break;
+      case "--permissions":
+        args.permissions = next()
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter((entry) => entry !== "");
+        break;
       case "--help":
       case "-h":
         args.help = true;
@@ -209,6 +218,7 @@ Options:
   --version <version>   package version (default: ${DEFAULT_VERSION})
   --name <name>         display name (default: app.json window title)
   --min-runtime <ver>   minimum runtime version (default: ${DEFAULT_MIN_RUNTIME})
+  --permissions <list>  comma-separated permissions (default: none)
   --help                show this text
 
 Prints one JSON build result on stdout. Exit 0 built, 1 diagnostics, 2 usage.`;
@@ -243,6 +253,7 @@ function main(argv: readonly string[]): number {
       ...(args.version ? { version: args.version } : {}),
       ...(args.name ? { name: args.name } : {}),
       ...(args.minRuntimeVersion ? { minRuntimeVersion: args.minRuntimeVersion } : {}),
+      ...(args.permissions ? { permissions: args.permissions as Permission[] } : {}),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (!result.ok) {

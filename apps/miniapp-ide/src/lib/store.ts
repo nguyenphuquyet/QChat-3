@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { toast } from "sonner";
-import type { ColorScheme } from "@qchat/miniapp-contracts";
+import type { ColorScheme, Permission } from "@qchat/miniapp-contracts";
 import type {
   Artifact,
   CliInfo,
@@ -17,13 +17,14 @@ import type {
 } from "../types";
 import { api, inspectPackage } from "./api";
 import { translate } from "./i18n";
-import { readProjectMeta } from "./miniapp-project";
+import { readProjectMeta, type ProjectBinding } from "./miniapp-project";
 import { applyCompilerDiagnostics } from "./monaco";
 import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import {
   createPage as createPageOnDisk,
   createWorkspace,
   openWorkspace,
+  saveBinding,
   saveProjectSettings as saveProjectSettingsOnDisk,
 } from "./workspace";
 import {
@@ -243,6 +244,8 @@ export interface StudioState {
   deleteEntry: (path: string) => Promise<void>;
   /** Patch the title and color scheme the IDE owns in `app.json`. */
   saveProjectSettings: (settings: { title?: string; scheme?: ColorScheme }) => Promise<void>;
+  /** Declare the permissions the next build puts in the manifest. */
+  saveProjectPermissions: (permissions: Permission[]) => Promise<void>;
 }
 
 export const useStudio = create<StudioState>()(
@@ -390,6 +393,7 @@ export const useStudio = create<StudioState>()(
             ].slice(0, 10),
             buildStatus: "idle",
             buildMessage: "",
+            lastBuildAt: null,
             problems: [],
             validation: { status: "idle", text: "", at: null },
           });
@@ -415,6 +419,9 @@ export const useStudio = create<StudioState>()(
           inspection: null,
           activeArtifact: null,
           lastProject: null,
+          buildStatus: "idle",
+          buildMessage: "",
+          lastBuildAt: null,
         });
       },
 
@@ -886,6 +893,7 @@ export const useStudio = create<StudioState>()(
               name: project.name,
               node: get().settings.nodePath,
               timeoutSecs: 120,
+              permissions: project.binding?.permissions ?? [],
             });
             if (result.stderr.trim()) get().appendLog("stderr", result.stderr.trim());
             const parsed = parseSidecarResult(result.stdout);
@@ -1349,6 +1357,16 @@ export const useStudio = create<StudioState>()(
           ),
         });
         await get().refreshTree();
+      },
+
+      async saveProjectPermissions(permissions) {
+        const project = get().project;
+        if (!project) throw new Error(translate(get().settings.language, "store.openFirst"));
+        const binding: ProjectBinding = { ...(project.binding ?? {}) };
+        if (permissions.length > 0) binding.permissions = [...permissions];
+        else delete binding.permissions;
+        await saveBinding(project.path, binding);
+        set({ project: { ...project, binding } });
       },
     }),
     {

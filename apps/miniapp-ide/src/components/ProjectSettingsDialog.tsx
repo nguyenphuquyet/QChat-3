@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Check, FileJson2, Info, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { COLOR_SCHEMES, type ColorScheme } from "@qchat/miniapp-contracts";
+import { COLOR_SCHEMES, PERMISSIONS, type ColorScheme, type Permission } from "@qchat/miniapp-contracts";
 import { useStudio } from "../lib/store";
+import { readBinding } from "../lib/miniapp-project";
 import { useI18n } from "../lib/useI18n";
 import { cn, errorMessage, joinPath } from "../lib/utils";
 import { api } from "../lib/api";
@@ -17,9 +18,11 @@ export function ProjectSettingsDialog({
 }) {
   const project = useStudio((state) => state.project);
   const saveProjectSettings = useStudio((state) => state.saveProjectSettings);
+  const saveProjectPermissions = useStudio((state) => state.saveProjectPermissions);
   const [title, setTitle] = useState("");
   const [scheme, setScheme] = useState<ColorScheme>("light");
   const [appId, setAppId] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<Permission[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const { t } = useI18n();
@@ -33,6 +36,7 @@ export function ProjectSettingsDialog({
     if (!open || !project?.mini) return;
     setTitle(project.mini.title);
     setScheme(project.mini.scheme);
+    setPermissions(project.binding?.permissions ?? []);
     setError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projectPath]);
@@ -44,15 +48,15 @@ export function ProjectSettingsDialog({
       .readText(joinPath(projectPath, ".qchat", "project.json"))
       .then((text) => {
         if (cancelled) return;
-        try {
-          const parsed = JSON.parse(text) as { appId?: unknown };
-          setAppId(typeof parsed.appId === "string" ? parsed.appId : null);
-        } catch {
-          setAppId(null);
-        }
+        const binding = readBinding(text);
+        setAppId(binding.appId ?? null);
+        setPermissions(binding.permissions ?? []);
       })
       .catch(() => {
-        if (!cancelled) setAppId(null);
+        if (!cancelled) {
+          setAppId(null);
+          setPermissions([]);
+        }
       });
     return () => {
       cancelled = true;
@@ -69,6 +73,7 @@ export function ProjectSettingsDialog({
     setSaving(true);
     setError("");
     try {
+      await saveProjectPermissions(permissions);
       await saveProjectSettings({ title: title.trim(), scheme });
       toast.success(t("psettings.updated"));
       onClose();
@@ -146,6 +151,65 @@ export function ProjectSettingsDialog({
                 {route}
               </div>
             ))}
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="label mb-0">{t("psettings.permissions")}</span>
+            <span className="text-[9px] text-studio-500">
+              {t("common.permissions", { count: permissions.length })}
+            </span>
+          </div>
+          <div className="grid gap-1 sm:grid-cols-2">
+            {PERMISSIONS.map((permission) => {
+              const checked = permissions.includes(permission);
+              return (
+                <button
+                  key={permission}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left transition",
+                    checked
+                      ? "border-accent-500/35 bg-accent-500/[0.07]"
+                      : "border-white/[0.06] bg-white/[0.015] hover:border-white/12",
+                  )}
+                  onClick={() =>
+                    setPermissions((previous) =>
+                      previous.includes(permission)
+                        ? previous.filter((entry) => entry !== permission)
+                        : [...previous, permission],
+                    )
+                  }
+                >
+                  <span className="min-w-0">
+                    <span
+                      className={cn(
+                        "block truncate text-[10px]",
+                        checked ? "text-accent-100" : "text-studio-300",
+                      )}
+                    >
+                      {t(`perms.${permission}`, undefined, permission)}
+                    </span>
+                    <span className="block truncate font-mono text-[8px] text-studio-600">
+                      {permission}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border",
+                      checked
+                        ? "border-accent-400/50 bg-accent-500/20 text-accent-200"
+                        : "border-white/15 text-transparent",
+                    )}
+                  >
+                    <Check size={9} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 text-[9px] leading-4 text-studio-500">
+            {t("psettings.permissionsHint")}
           </div>
         </div>
 

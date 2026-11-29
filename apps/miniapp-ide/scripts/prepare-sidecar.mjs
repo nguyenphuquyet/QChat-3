@@ -21,8 +21,10 @@ const frameworkDir = path.join(repoRoot, "packages", "miniapp-framework");
 const resourcesDir = path.join(ideDir, "src-tauri", "resources");
 const sidecarDir = path.join(resourcesDir, "sidecar");
 const nodeDir = path.join(resourcesDir, "node");
-const entry = path.join(ideDir, "sidecar", "build.ts");
-const outfile = path.join(sidecarDir, "build.mjs");
+const entries = [
+  { entry: path.join(ideDir, "sidecar", "build.ts"), outfile: path.join(sidecarDir, "build.mjs") },
+  { entry: path.join(ideDir, "sidecar", "simulate.ts"), outfile: path.join(sidecarDir, "simulate.mjs") },
+];
 
 const withNode =
   process.argv.includes("--with-node") || process.env.SIDECAR_BUNDLE_NODE === "1";
@@ -55,23 +57,29 @@ async function bundleSidecar() {
     fail("esbuild is not installed. Run `corepack pnpm install` first.");
   }
   const esbuild = await import(pathToFileURL(esbuildEntry).href);
-  const result = await esbuild.build({
-    entryPoints: [entry],
-    outfile,
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node20",
-    sourcemap: false,
-    logLevel: "warning",
-    legalComments: "none",
-  });
-  if (result.errors.length > 0) {
-    fail("the sidecar bundle reported errors");
+  const sizes = [];
+  for (const { entry, outfile } of entries) {
+    if (!existsSync(entry)) fail(`the sidecar entry is missing: ${entry}`);
+    const result = await esbuild.build({
+      entryPoints: [entry],
+      outfile,
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      target: "node20",
+      sourcemap: false,
+      logLevel: "warning",
+      legalComments: "none",
+    });
+    if (result.errors.length > 0) {
+      fail(`the sidecar bundle ${path.basename(outfile)} reported errors`);
+    }
+    if (!existsSync(outfile) || statSync(outfile).size === 0) {
+      fail(`the sidecar bundle was not written to ${outfile}`);
+    }
+    sizes.push({ name: path.basename(outfile), bytes: statSync(outfile).size });
   }
-  if (!existsSync(outfile) || statSync(outfile).size === 0) {
-    fail(`the sidecar bundle was not written to ${outfile}`);
-  }
+  return sizes;
 }
 
 function copyNodeRuntime() {
@@ -94,17 +102,18 @@ function copyNodeRuntime() {
 }
 
 async function main() {
-  if (!existsSync(entry)) fail(`the sidecar entry is missing: ${entry}`);
   mkdirSync(sidecarDir, { recursive: true });
 
-  await bundleSidecar();
+  const sizes = await bundleSidecar();
   const node = copyNodeRuntime();
 
   const compiler = JSON.parse(
     readFileSync(path.join(repoRoot, "packages", "miniapp-compiler", "package.json"), "utf8"),
   );
   console.log("");
-  console.log(`  sidecar bundle  ${formatSize(statSync(outfile).size)} · compiler ${compiler.version}`);
+  for (const { name, bytes } of sizes) {
+    console.log(`  sidecar bundle  ${name} ${formatSize(bytes)} · compiler ${compiler.version}`);
+  }
   console.log(`  node runtime    ${node ? `${node.version} (${node.path})` : "not bundled"}`);
   console.log(`  resources       ${resourcesDir}`);
   console.log("");
