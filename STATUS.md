@@ -2225,7 +2225,9 @@ Written 2026-11-29:
 
 Evidence: `pnpm typecheck` is clean; `pnpm test:v1` is 80/80 (61 plus 19);
 `pnpm test` is 112/112; `pnpm build` (Next 16, Turbopack) succeeds, which is
-what the Docker image runs; `pnpm db:generate` accepts the schema.
+what the Docker image runs; `pnpm db:generate` accepts the schema. Server PR run
+`#162` is green on `9cb1ac6` (2m 8s), so the build label is `VERIFIED` for
+"builds" only.
 
 What it does not prove: the Prisma store and the migration against a live
 PostgreSQL (`BLOCKED`), a concurrent pair of uploads against a real database,
