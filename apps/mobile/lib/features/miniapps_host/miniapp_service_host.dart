@@ -115,6 +115,7 @@ class MiniAppServiceHost {
     required MiniAppHostConfig config,
     required MiniAppStorageSink storage,
     this.onLog,
+    this.onFailure,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -128,14 +129,27 @@ class MiniAppServiceHost {
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
 
+  /// Called once, with the real code, when the session cannot continue.
+  ///
+  /// The launcher uses it to record a runtime error after a successful launch;
+  /// it is not a replacement for the page's error surface, which still gets
+  /// [MiniAppHostBridge.reportError].
+  final void Function(String code, String message)? onFailure;
+
   MiniAppHostBridge? _bridge;
   Future<void> _tail = Future<void>.value();
   Timer? _timer;
   bool _started = false;
   bool _closed = false;
   bool _failed = false;
+  String? _failureCode;
 
   bool get started => _started;
+
+  /// True once a command failed; [failureCode] is the code it reported.
+  bool get failed => _failed;
+
+  String? get failureCode => _failureCode;
 
   /// Evaluate the bundle, boot the engine and open the first page.
   ///
@@ -203,6 +217,7 @@ class MiniAppServiceHost {
   /// Tear the session down. Never throws: the screen may already be gone.
   Future<void> dispose() async {
     if (_closed) return;
+    _closed = true;
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -218,7 +233,6 @@ class MiniAppServiceHost {
     } on Object {
       // The engine may already be gone; teardown is best effort.
     }
-    _closed = true;
     try {
       await _engine.close();
     } on Object {
@@ -395,8 +409,10 @@ class MiniAppServiceHost {
   void _fail(String code, String message) {
     if (_failed || _closed) return;
     _failed = true;
+    _failureCode = code;
     _timer?.cancel();
     _timer = null;
     _bridge?.reportError(code, message);
+    onFailure?.call(code, message);
   }
 }

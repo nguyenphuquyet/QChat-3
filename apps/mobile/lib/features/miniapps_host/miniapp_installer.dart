@@ -37,6 +37,7 @@ class MiniAppInstallResult {
     required this.versionDir,
     required this.manifest,
     required this.installed,
+    this.packageSha256 = '',
   });
 
   final String appId;
@@ -46,6 +47,11 @@ class MiniAppInstallResult {
 
   /// False when the same package was already installed and nothing was written.
   final bool installed;
+
+  /// SHA-256 of the exact `.qxpkg` bytes that were installed. It is the digest
+  /// the store returns with a download and the server checks for telemetry and
+  /// crash identity (ADR 033 §2); empty for a result built by hand.
+  final String packageSha256;
 }
 
 /// Verifies, stages and atomically installs one package.
@@ -105,6 +111,7 @@ class MiniAppInstaller {
     );
     final manifest = package.manifest;
     final fingerprint = packageFingerprint(package);
+    final packageSha256 = sha256.convert(bytes).toString();
 
     final targetPath = await _versionDir(manifest.appId, manifest.version);
     final target = Directory(targetPath);
@@ -120,6 +127,7 @@ class MiniAppInstaller {
           versionDir: targetPath,
           manifest: manifest,
           installed: false,
+          packageSha256: packageSha256,
         );
       }
       throw MiniAppPackageError(
@@ -166,6 +174,7 @@ class MiniAppInstaller {
           'entry': manifest.entry,
           'keyId': manifest.keyId,
           'fingerprint': fingerprint,
+          'packageSha256': packageSha256,
           'installedAt': DateTime.now().toUtc().toIso8601String(),
           'files': manifest.files.length,
         }),
@@ -194,6 +203,7 @@ class MiniAppInstaller {
       versionDir: targetPath,
       manifest: manifest,
       installed: true,
+      packageSha256: packageSha256,
     );
   }
 

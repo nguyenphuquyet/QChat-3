@@ -10,6 +10,7 @@ import '../../core/localization/strings.dart';
 import '../miniapps_host/miniapp_installer.dart';
 import '../miniapps_host/miniapp_launcher.dart';
 import '../miniapps_host/miniapp_package.dart';
+import '../miniapps_host/miniapp_reporting.dart';
 import 'miniapp_install_service.dart';
 import 'miniapp_library.dart';
 import 'store_api.dart';
@@ -80,7 +81,11 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
 
   MiniAppInstallerFlow get _installer => _service ??=
       widget.installService ??
-      MiniAppInstallService(api: _store, installer: MiniAppInstaller());
+      MiniAppInstallService(
+        api: _store,
+        installer: MiniAppInstaller(),
+        telemetry: ref.read(miniAppTelemetryProvider),
+      );
 
   @override
   void initState() {
@@ -134,6 +139,7 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
     try {
       final result = await _installer.install(
         widget.appId,
+        update: _installedVersion != null,
         onStage: (stage) {
           if (mounted) setState(() => _stage = stage);
         },
@@ -192,6 +198,8 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
       appId: detail.appId,
       version: version,
       title: detail.name,
+      telemetry: ref.read(miniAppTelemetryProvider),
+      crashReporter: ref.read(miniAppCrashReporterProvider),
       onOpened: widget.library == null
           ? null
           : () => widget.library!.recordOpened(detail.appId),

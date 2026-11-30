@@ -94,6 +94,8 @@ void main() {
     expect(marker['version'], '1.0.0');
     expect(marker['keyId'], 'fixture-test-key');
     expect((marker['fingerprint']! as String).length, 64);
+    expect((marker['packageSha256']! as String).length, 64);
+    expect(result.packageSha256, marker['packageSha256']);
   });
 
   test('installing the same package twice writes nothing the second time', () async {

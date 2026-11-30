@@ -35,6 +35,7 @@ class MiniAppLibraryVersion {
     required this.sha256,
     required this.size,
     required this.versionDir,
+    this.packageSha256 = '',
   });
 
   final String version;
@@ -42,6 +43,10 @@ class MiniAppLibraryVersion {
   /// The installer's package fingerprint; empty when its marker could not be
   /// read, in which case the next rescan replaces it.
   final String sha256;
+
+  /// SHA-256 of the exact `.qxpkg` bytes, the digest telemetry reports. Older
+  /// markers do not have it; an empty value means the event is not sent.
+  final String packageSha256;
 
   /// Bytes of the installed directory, so cache size and clear-cache report the
   /// real disk figure instead of a second estimate.
@@ -53,6 +58,7 @@ class MiniAppLibraryVersion {
   Map<String, Object?> toJson() => <String, Object?>{
     'version': version,
     'sha256': sha256,
+    'packageSha256': packageSha256,
     'size': size,
     'versionDir': versionDir,
   };
@@ -64,6 +70,7 @@ class MiniAppLibraryVersion {
   ) {
     if (version.isEmpty || value is! Map<String, Object?>) return null;
     final sha256 = value['sha256'];
+    final packageSha256 = value['packageSha256'];
     final size = value['size'];
     final versionDir = value['versionDir'];
     if (sha256 is! String || size is! int || size < 0) return null;
@@ -74,6 +81,7 @@ class MiniAppLibraryVersion {
     return MiniAppLibraryVersion(
       version: version,
       sha256: sha256,
+      packageSha256: packageSha256 is String ? packageSha256 : '',
       size: size,
       versionDir: normalizedDir,
     );
@@ -376,6 +384,11 @@ class MiniAppLibrary {
       sha256: marker?['fingerprint'] is String
           ? marker!['fingerprint'] as String
           : '',
+      packageSha256: result.packageSha256.isNotEmpty
+          ? result.packageSha256
+          : (marker?['packageSha256'] is String
+                ? marker!['packageSha256'] as String
+                : ''),
       size: size,
       versionDir: p.normalize(result.versionDir),
     );
@@ -549,7 +562,7 @@ class MiniAppLibrary {
         continue;
       }
       try {
-        final result = await installer.install(entry.appId);
+        final result = await installer.install(entry.appId, update: true);
         await recordInstall(result);
         final updated = _apps[entry.appId];
         if (updated != null) report.updated.add(updated);
@@ -615,6 +628,9 @@ class MiniAppLibrary {
           version: versionName,
           sha256: marker['fingerprint'] is String
               ? marker['fingerprint'] as String
+              : '',
+          packageSha256: marker['packageSha256'] is String
+              ? marker['packageSha256'] as String
               : '',
           size: await _directoryBytes(versionDir.path),
           versionDir: p.normalize(versionDir.path),

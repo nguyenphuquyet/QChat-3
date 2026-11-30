@@ -9,6 +9,7 @@ import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_host/miniapp_installer.dart';
 import '../miniapps_host/miniapp_launcher.dart';
+import '../miniapps_host/miniapp_reporting.dart';
 import 'miniapp_install_service.dart';
 import 'miniapp_library.dart';
 import 'store_api.dart';
@@ -68,7 +69,11 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
   MiniAppInstallerFlow get _updater =>
       _installer ??=
           widget.installer ??
-          MiniAppInstallService(api: _store, installer: MiniAppInstaller());
+          MiniAppInstallService(
+            api: _store,
+            installer: MiniAppInstaller(),
+            telemetry: ref.read(miniAppTelemetryProvider),
+          );
 
   @override
   void initState() {
@@ -127,6 +132,8 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
       appId: entry.appId,
       version: version,
       title: entry.name,
+      telemetry: ref.read(miniAppTelemetryProvider),
+      crashReporter: ref.read(miniAppCrashReporterProvider),
       onOpened: () async {
         await _library.recordOpened(entry.appId);
         if (mounted) setState(() {});

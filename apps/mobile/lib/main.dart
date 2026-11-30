@@ -38,7 +38,10 @@ import 'features/chats/red_packet_design.dart';
 import 'features/payments/money_screen.dart';
 import 'features/payments/wallet_screen.dart';
 import 'features/payments/transfer_screen.dart';
+import 'features/miniapps_host/miniapp_crash_reporter.dart';
+import 'features/miniapps_host/miniapp_reporting.dart';
 import 'features/miniapps_host/miniapp_spike_screen.dart';
+import 'features/miniapps_host/miniapp_telemetry.dart';
 import 'features/miniapps_store/miniapps_routes.dart';
 import 'features/search/search_screen.dart';
 
@@ -70,12 +73,35 @@ GoRoute qchatMediaRoute() => GoRoute(
   ),
 );
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  }
-  runApp(const ProviderScope(child: QChatApp()));
+void main() {
+  // The crash hooks are installed inside the guarded zone, but the handler that
+  // reports an escaped async error needs the same instance, so it is captured
+  // here. Binding and `runApp` must share one zone; initializing the binding
+  // outside and running the app inside would trigger Flutter's zone mismatch.
+  MiniAppCrashReporter? crashReporter;
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      }
+      final container = ProviderContainer();
+      final reporter = container.read(miniAppCrashReporterProvider);
+      reporter.install();
+      crashReporter = reporter;
+      // A previous run's flush is best effort: there is no persisted buffer, so
+      // this only gives a provider created before the first event a chance to
+      // settle. The real flush points are background and close.
+      unawaited(container.read(miniAppTelemetryProvider).flush());
+      runApp(
+        UncontrolledProviderScope(
+          container: container,
+          child: const QChatApp(),
+        ),
+      );
+    },
+    (error, stack) => crashReporter?.reportZoneError(error, stack),
+  );
 }
 
 class QChatApp extends ConsumerStatefulWidget {
@@ -84,12 +110,19 @@ class QChatApp extends ConsumerStatefulWidget {
   ConsumerState<QChatApp> createState() => _QChatAppState();
 }
 
-class _QChatAppState extends ConsumerState<QChatApp> {
+class _QChatAppState extends ConsumerState<QChatApp>
+    with WidgetsBindingObserver {
   late final GoRouter router;
+
+  /// Read once: a flush during `dispose` must not depend on a live `ref`.
+  late final MiniAppTelemetry _telemetry = ref.read(miniAppTelemetryProvider);
   String? _pendingConversation;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_telemetry.flush());
     router = GoRouter(
       initialLocation: '/login',
       refreshListenable: ref.read(clientProvider).sessionExpired,
@@ -319,7 +352,19 @@ class _QChatAppState extends ConsumerState<QChatApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      // Backgrounding is the last reliable moment: the OS may kill the process
+      // without calling `dispose`.
+      unawaited(_telemetry.flush());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_telemetry.flush());
     router.dispose();
     super.dispose();
   }

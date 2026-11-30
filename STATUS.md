@@ -3686,7 +3686,7 @@ Conflicts and decisions recorded for this milestone:
 | 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Done: `packages/miniapp-device-host`, `assets/miniapp/service-host.js`, `miniapp_service_host.dart`, `miniapp_launcher.dart`; 14 device-host + 12 Dart host + 8 launcher tests; report §22.7 |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Done: `features/miniapps_store/miniapp_library.dart`, `miniapps_library_screen.dart`; store segments and detail/launcher wiring; 12 index + 6 library-screen + 3 store-segment tests; report §22.8 |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Done: `features/miniapps_store/miniapps_routes.dart`, `store_providers.dart`; `main.dart` routes `/miniApps`, `/miniApps/library`, `/miniApps/:appId`; 6 route tests; report §22.9 |
-| 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
+| 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Done: `miniapp_telemetry.dart`, `miniapp_crash_reporter.dart`, `miniapp_reporting.dart`; installer marker `packageSha256`; install/launch/host wiring; 14 telemetry + 8 install-service + 10 host + 8 launcher + 12 library tests; report §22.10 |
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Pending |
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, eight examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Pending |
 | 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Pending |
@@ -3981,6 +3981,70 @@ Labels: routing, arguments, the back stack and cold-start states are `VERIFIED`
 by widget tests. Real deep links from a notification or an external intent,
 and any launch on a device, are `BLOCKED` until a phone and a deployed server
 exist.
+
+### 22.10 Task 7 report — telemetry and crash reporting
+
+Written 2026-11-30:
+
+- **One contract, resolved conflict.** `packages/miniapp-contracts/src/
+  telemetry.ts` and ADR 033 are the wire contract: `open`, `launch_success`,
+  `launch_failure`, `download_failure`, `update_failure`, `runtime_error`. An
+  earlier draft of ADR 038 §5 listed `app_open`, `app_close`, `page_view`,
+  `api_error`, `js_error` and `crash`. Those names never reached the server;
+  ADR 038 §5 now names the ADR 033 set and points at this conflict. No server
+  route, contract or test was changed to match the draft.
+- **Payload and buffer.** `features/miniapps_host/miniapp_telemetry.dart` maps
+  one event to the strict ingest body `{appId, version, sha256, event,
+  errorCode, durationMs}`, with the contract caps (32-char version, 80-char
+  code, ten-minute duration). An identity is complete only when `sha256` is 64
+  hex characters, so an incomplete package is never queued and cannot poison a
+  batch. The buffer holds 20 events, drops the oldest, flushes in order, drops
+  the remainder of a batch on the first send failure and is never persisted.
+- **Sender.** `miniapp_reporting.dart` builds the buffer over the authenticated
+  `QChatClient.dio` (`POST /api/v1/analytics/events`) and the crash reporter
+  over `POST /api/v1/crashes`. The client owns the bearer; no token is read by
+  a screen.
+- **Package identity.** The installer now writes `packageSha256` (the digest of
+  the exact `.qxpkg` bytes, the same value the store returns) into
+  `install.json` and `MiniAppInstallResult`. `MiniAppLibraryVersion` and the
+  marker rescan carry it, so an app installed before this task (no field) sends
+  no telemetry until it is reinstalled; that is deliberate, because a guessed
+  digest would be rejected by the server.
+- **Event sites.** `MiniAppInstallService` records `download_failure` or
+  `update_failure` only after `/download` named a package; the detail screen
+  passes `update:` when a version is already installed and auto-update passes
+  `update: true`. The launcher records `open` after the marker is read, then
+  `launch_success` or `launch_failure` with the host's code. A failed launch
+  before an identity exists (missing marker, unreadable files) is not reported.
+- **Runtime and crash hooks.** `MiniAppServiceHost` gained `failed`,
+  `failureCode` and a one-shot `onFailure`; a failure after a successful launch
+  becomes `runtime_error`, and `view.error` events do too. `MiniAppCrashReporter`
+  chains `FlutterError.onError` and reports zone errors with the fixed codes
+  `FLUTTER_ERROR` and `ZONE_ERROR`, an empty `stack` and no exception text,
+  user id or content. It is inert unless a session set an active package, and
+  the launcher/session clears it on close and on dispose.
+- **Process wiring.** `main()` now runs inside `runZonedGuarded` with an
+  explicit `ProviderContainer` and `UncontrolledProviderScope`; the crash
+  reporter is installed before `runApp`. `_QChatAppState` flushes on start, on
+  `paused`/`detached` and on dispose, so a backgrounded app does not wait for a
+  graceful exit.
+- **Teardown.** `MiniAppServiceHost.dispose` marks itself closed first, so a
+  teardown-time `_fail` cannot report a second failure; a new test pins the
+  one-shot notification and the failure code.
+
+Evidence: `flutter analyze --no-pub` clean. Tests run in this task:
+`miniapp_telemetry_test.dart` (14), `miniapp_install_service_test.dart` (8),
+`miniapp_service_host_test.dart` + `miniapp_installer_test.dart` (21),
+`miniapp_launcher_test.dart` (8), `miniapp_library_test.dart` (12),
+`miniapps_detail_screen_test.dart` (7), `miniapps_library_screen_test.dart` (6)
+and `miniapps_routes_test.dart` (6). The full mobile suite was not run.
+
+Labels: the payload, caps, buffer, drop path, crash body, install/update and
+launch event sites are `VERIFIED` by unit and widget tests. Delivery to a
+deployed `/api/v1` server, the crash ingest on a phone, and any real crash or
+runtime-error report are `BLOCKED` on a deployed server and a real device. CI
+build labels are recorded after this task's push; no iOS code changed, so this
+task spends no macOS minutes.
 
 
 

@@ -30,6 +30,7 @@ Future<String> _install(
         'formatVersion': 1,
         'appId': appId,
         'version': version,
+        'packageSha256': 'b' * 64,
         'entry': ?entry,
       }),
     );
@@ -73,6 +74,7 @@ void main() {
     expect(installed.files, isNot(contains('install.json')));
     expect(installed.files, isNot(contains('pages/index/index.wxss')));
     expect(installed.files, isNot(contains('logo.png')));
+    expect(installed.packageSha256, 'b' * 64);
   });
 
   test('falls back to the first declared page without a marker entry', () async {

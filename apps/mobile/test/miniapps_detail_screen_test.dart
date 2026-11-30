@@ -113,6 +113,7 @@ class _FakeFlow implements MiniAppInstallerFlow {
   Future<MiniAppInstallResult> install(
     String appId, {
     void Function(MiniAppInstallStage stage)? onStage,
+    bool update = false,
   }) async {
     onStage?.call(MiniAppInstallStage.downloading);
     stages.add(MiniAppInstallStage.downloading);

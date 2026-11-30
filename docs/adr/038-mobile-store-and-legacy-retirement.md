@@ -124,10 +124,13 @@ imply they sync across devices.
 
 ### 5. Telemetry and crash reporting
 
-The host emits the six ADR 033 events (`app_open`, `app_close`, `page_view`,
-`api_error`, `js_error`, `crash`) to `POST /api/v1/analytics/events` with the
-verified package identity `(appId, version, sha256)`, a bounded error code and a
-duration. Events are buffered (at most 20) and flushed on start, on app close
+The host emits the six ADR 033 events (`open`, `launch_success`,
+`launch_failure`, `download_failure`, `update_failure`, `runtime_error`) to
+`POST /api/v1/analytics/events` with the verified package identity
+`(appId, version, sha256)`, a bounded error code and a duration. ADR 033 and
+`packages/miniapp-contracts/src/telemetry.ts` are authoritative; an earlier
+revision of this section listed a different six, which was never the wire
+contract and has been corrected here (see `STATUS.md` §22.10). Events are buffered (at most 20) and flushed on start, on app close
 and when the app goes to the background; a failed flush drops the batch rather
 than retrying forever. Crashes add `FlutterError.onError`, a guarded zone and
 the host's `RUNTIME_CRASH` path; no stack trace, message, user id or content is

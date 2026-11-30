@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qchat/features/miniapps_host/miniapp_installer.dart';
 import 'package:qchat/features/miniapps_host/miniapp_package.dart';
+import 'package:qchat/features/miniapps_host/miniapp_telemetry.dart';
 import 'package:qchat/features/miniapps_store/miniapp_install_service.dart';
 import 'package:qchat/features/miniapps_store/store_api.dart';
 
@@ -195,6 +196,76 @@ void main() {
       ),
     );
     expect(fixture.dir('qchat.fixture', '1.0.0').existsSync(), isFalse);
+  });
+
+  test('a failed install reports the package it was trying to install', () async {
+    final bytes = _fixture('1.0.0');
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'data': _downloadJson(
+          appId: 'qchat.fixture',
+          version: '1.0.0',
+          bytes: bytes,
+          sha256Value: 'b' * 64,
+        ),
+        'requestId': 'req-telemetry',
+      }),
+    );
+    final events = <Map<String, Object?>>[];
+    final telemetry = MiniAppTelemetry(send: (event) async => events.add(event));
+    final service = MiniAppInstallService(
+      api: StoreApi(_dio(adapter)),
+      installer: fixture.installer,
+      fetch: (_, _) async => bytes,
+      telemetry: telemetry,
+    );
+
+    await expectLater(
+      service.install('qchat.fixture'),
+      throwsA(isA<MiniAppInstallFailure>()),
+    );
+    await expectLater(
+      service.install('qchat.fixture', update: true),
+      throwsA(isA<MiniAppInstallFailure>()),
+    );
+    await telemetry.flush();
+
+    expect(events.map((event) => event['event']), <String>[
+      'download_failure',
+      'update_failure',
+    ]);
+    expect(events.first['appId'], 'qchat.fixture');
+    expect(events.first['version'], '1.0.0');
+    expect(events.first['sha256'], 'b' * 64);
+    expect(events.first['errorCode'], 'DOWNLOAD_HASH_MISMATCH');
+    expect(events.every((event) => event['durationMs'] == 0), isTrue);
+  });
+
+  test('a successful install records no failure event', () async {
+    final bytes = _fixture('1.0.0');
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'data': _downloadJson(
+          appId: 'qchat.fixture',
+          version: '1.0.0',
+          bytes: bytes,
+        ),
+        'requestId': 'req-nofailure',
+      }),
+    );
+    final events = <Map<String, Object?>>[];
+    final telemetry = MiniAppTelemetry(send: (event) async => events.add(event));
+    final service = MiniAppInstallService(
+      api: StoreApi(_dio(adapter)),
+      installer: fixture.installer,
+      fetch: (_, _) async => bytes,
+      telemetry: telemetry,
+    );
+
+    await service.install('qchat.fixture');
+    await telemetry.flush();
+
+    expect(events, isEmpty);
   });
 
   test('a short body is refused before the installer sees it', () async {

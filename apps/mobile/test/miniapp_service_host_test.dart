@@ -353,6 +353,41 @@ void main() {
     await h.dispose();
   });
 
+  test('reports the failure code once to the launcher hook', () async {
+    final failures = <String>[];
+    final fake = _FakeHost(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              error: <String, Object?>{
+                'code': 'RUNTIME_CRASH',
+                'message': 'the page handler threw',
+              },
+            )
+          : _envelope(),
+    );
+    final host = MiniAppServiceHost(
+      engine: fake,
+      bundle: '/* fake device host bundle */',
+      config: _Harness._config,
+      storage: _RecordingStorage(),
+      onFailure: (code, message) => failures.add(code),
+    );
+    final bridge = MiniAppHostBridge(
+      send: (message) async {},
+      reportError: (code, message) {},
+      toast: (message) {},
+    );
+
+    await host.start(bridge);
+
+    expect(failures, <String>['RUNTIME_CRASH']);
+    expect(host.failed, isTrue);
+    expect(host.failureCode, 'RUNTIME_CRASH');
+    await host.dispose();
+    // Teardown is not a failure and must not notify the hook a second time.
+    expect(failures, hasLength(1));
+  });
+
   test('rejects a bundle with another protocol', () async {
     final h = _Harness();
     final fake = _FakeHost(protocol: 2);

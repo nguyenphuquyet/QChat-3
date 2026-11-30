@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import '../miniapps_host/miniapp_installer.dart';
+import '../miniapps_host/miniapp_package.dart';
+import '../miniapps_host/miniapp_telemetry.dart';
 import 'store_api.dart';
 
 /// One install step, so the screen can say what is happening without guessing.
@@ -38,6 +40,7 @@ abstract interface class MiniAppInstallerFlow {
   Future<MiniAppInstallResult> install(
     String appId, {
     void Function(MiniAppInstallStage stage)? onStage,
+    bool update = false,
   });
 }
 
@@ -60,9 +63,11 @@ class MiniAppInstallService implements MiniAppInstallerFlow {
     required StoreApi api,
     MiniAppInstaller? installer,
     MiniAppPackageFetcher? fetch,
+    MiniAppTelemetry? telemetry,
   }) : _api = api,
        _installer = installer ?? MiniAppInstaller(),
-       _fetch = fetch ?? downloadPackage;
+       _fetch = fetch ?? downloadPackage,
+       _telemetry = telemetry;
 
   /// The ceiling the contracts use for a package, so a lying server cannot make
   /// the app buffer an unbounded body.
@@ -71,64 +76,98 @@ class MiniAppInstallService implements MiniAppInstallerFlow {
   final StoreApi _api;
   final MiniAppInstaller _installer;
   final MiniAppPackageFetcher _fetch;
+  final MiniAppTelemetry? _telemetry;
 
   @override
   Future<MiniAppInstallResult> install(
     String appId, {
     void Function(MiniAppInstallStage stage)? onStage,
+    bool update = false,
   }) async {
-    onStage?.call(MiniAppInstallStage.downloading);
-    final download = await _api.download(appId);
-    if (download.appId != appId) {
-      throw MiniAppInstallFailure(
-        'DOWNLOAD_MISMATCH',
-        message: 'The store answered for ${download.appId}, not $appId.',
-      );
-    }
-    if (download.bytes <= 0 || download.bytes > maxPackageBytes) {
-      throw MiniAppInstallFailure(
-        'DOWNLOAD_TOO_LARGE',
-        message: 'The package declares ${download.bytes} bytes.',
-      );
-    }
-
-    final Uint8List bytes;
+    MiniAppPackageIdentity? identity;
     try {
-      bytes = await _fetch(download.download.url, download.bytes);
-    } on MiniAppInstallFailure {
+      onStage?.call(MiniAppInstallStage.downloading);
+      final download = await _api.download(appId);
+      if (download.appId != appId) {
+        throw MiniAppInstallFailure(
+          'DOWNLOAD_MISMATCH',
+          message: 'The store answered for ${download.appId}, not $appId.',
+        );
+      }
+      // From here on the response names a concrete package, so a failure can be
+      // reported against a package the server will recognize.
+      identity = MiniAppPackageIdentity(
+        appId: appId,
+        version: download.version,
+        sha256: download.sha256,
+      );
+      if (download.bytes <= 0 || download.bytes > maxPackageBytes) {
+        throw MiniAppInstallFailure(
+          'DOWNLOAD_TOO_LARGE',
+          message: 'The package declares ${download.bytes} bytes.',
+        );
+      }
+
+      final Uint8List bytes;
+      try {
+        bytes = await _fetch(download.download.url, download.bytes);
+      } on MiniAppInstallFailure {
+        rethrow;
+      } on DioException catch (error) {
+        throw MiniAppInstallFailure('DOWNLOAD_FAILED', message: error.message);
+      } on Object catch (error) {
+        throw MiniAppInstallFailure('DOWNLOAD_FAILED', message: '$error');
+      }
+
+      onStage?.call(MiniAppInstallStage.verifying);
+      if (bytes.length != download.bytes) {
+        throw MiniAppInstallFailure(
+          'DOWNLOAD_SIZE_MISMATCH',
+          message: 'Got ${bytes.length} bytes, expected ${download.bytes}.',
+        );
+      }
+      final digest = sha256.convert(bytes).toString();
+      if (digest != download.sha256) {
+        throw MiniAppInstallFailure(
+          'DOWNLOAD_HASH_MISMATCH',
+          message: 'sha256 $digest does not match the store.',
+        );
+      }
+
+      onStage?.call(MiniAppInstallStage.installing);
+      final result = await _installer.install(bytes);
+      if (result.appId != appId || result.version != download.version) {
+        throw MiniAppInstallFailure(
+          'DOWNLOAD_MISMATCH',
+          message:
+              'The signed package is ${result.appId} ${result.version}, the '
+              'store offered $appId ${download.version}.',
+        );
+      }
+      return result;
+    } on MiniAppInstallFailure catch (error) {
+      _report(identity, error.code, update: update);
       rethrow;
-    } on DioException catch (error) {
-      throw MiniAppInstallFailure('DOWNLOAD_FAILED', message: error.message);
-    } on Object catch (error) {
-      throw MiniAppInstallFailure('DOWNLOAD_FAILED', message: '$error');
+    } on MiniAppPackageError catch (error) {
+      // Keep the installer's type and code for the screen; only add telemetry.
+      _report(identity, error.code, update: update);
+      rethrow;
     }
+  }
 
-    onStage?.call(MiniAppInstallStage.verifying);
-    if (bytes.length != download.bytes) {
-      throw MiniAppInstallFailure(
-        'DOWNLOAD_SIZE_MISMATCH',
-        message: 'Got ${bytes.length} bytes, expected ${download.bytes}.',
-      );
-    }
-    final digest = sha256.convert(bytes).toString();
-    if (digest != download.sha256) {
-      throw MiniAppInstallFailure(
-        'DOWNLOAD_HASH_MISMATCH',
-        message: 'sha256 $digest does not match the store.',
-      );
-    }
-
-    onStage?.call(MiniAppInstallStage.installing);
-    final result = await _installer.install(bytes);
-    if (result.appId != appId || result.version != download.version) {
-      throw MiniAppInstallFailure(
-        'DOWNLOAD_MISMATCH',
-        message:
-            'The signed package is ${result.appId} ${result.version}, the '
-            'store offered $appId ${download.version}.',
-      );
-    }
-    return result;
+  void _report(
+    MiniAppPackageIdentity? identity,
+    String code, {
+    required bool update,
+  }) {
+    if (identity == null) return;
+    _telemetry?.recordEvent(
+      update
+          ? MiniAppTelemetryEventName.updateFailure
+          : MiniAppTelemetryEventName.downloadFailure,
+      identity,
+      errorCode: code,
+    );
   }
 
   /// The bare download. No bearer, no cache, and a hard byte ceiling.
