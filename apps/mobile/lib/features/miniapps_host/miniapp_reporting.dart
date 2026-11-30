@@ -15,8 +15,11 @@ import '../../app/providers.dart';
 import 'miniapp_crash_reporter.dart';
 import 'miniapp_telemetry.dart';
 
-const String miniAppTelemetryPath = '/api/v1/analytics/events';
-const String miniAppCrashPath = '/api/v1/crashes';
+/// Relative to `QChatClient.dio`, whose `baseUrl` already ends in `/api`.
+/// Writing `/api/v1/...` here sends `/api/api/v1/...`, which the legacy
+/// catch-all rejects with 401, so reports silently never arrived.
+const String miniAppTelemetryPath = '/v1/analytics/events';
+const String miniAppCrashPath = '/v1/crashes';
 
 /// One bounded telemetry buffer for the process.
 final miniAppTelemetryProvider = Provider<MiniAppTelemetry>((ref) {

@@ -226,7 +226,11 @@ class StoreDownload {
 class StoreApi {
   StoreApi(this._dio);
 
-  static const String prefix = '/api/v1';
+  /// Relative to the client, whose `baseUrl` already ends in `/api`
+  /// (`QChatClient.dio`). Dio concatenates instead of resolving, so a prefix of
+  /// `/api/v1` here asks for `/api/api/v1/...` and the legacy catch-all answers
+  /// 401 `{"error":"UNAUTHORIZED"}` — reported to the user as `HTTP_ERROR`.
+  static const String prefix = '/v1';
 
   final Dio _dio;
 
