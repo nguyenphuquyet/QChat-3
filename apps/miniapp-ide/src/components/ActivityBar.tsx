@@ -2,6 +2,7 @@ import {
   BookOpen,
   Boxes,
   CircleHelp,
+  Cloud,
   FolderTree,
   Hammer,
   Search,
@@ -33,7 +34,7 @@ export function ActivityBar({
   const project = useStudio((state) => state.project);
   const { t } = useI18n();
 
-  const select = (tab: "project" | "build" | "packages") => {
+  const select = (tab: "project" | "build" | "packages" | "cloud") => {
     if (sidebarOpen && sidebarTab === tab) {
       setSidebarOpen(false);
       return;
@@ -72,6 +73,7 @@ export function ActivityBar({
       {rail("search", <Search size={22} strokeWidth={1.5} />, t("activity.search"), onPalette)}
       {rail("build", <Hammer size={22} strokeWidth={1.5} />, t("activity.build"), () => select("build"), sidebarOpen && sidebarTab === "build")}
       {rail("packages", <Boxes size={22} strokeWidth={1.5} />, t("activity.packages"), () => select("packages"), sidebarOpen && sidebarTab === "packages")}
+      {rail("cloud", <Cloud size={22} strokeWidth={1.5} />, t("activity.cloud"), () => select("cloud"), sidebarOpen && sidebarTab === "cloud")}
       {rail("docs", <BookOpen size={22} strokeWidth={1.5} />, t("activity.docs"), onDocs)}
       {rail(
         "terminal",

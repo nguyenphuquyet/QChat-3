@@ -99,6 +99,14 @@ export interface FileStamp {
   modifiedMs: number | null;
 }
 
+/** Result of the source sidecar: the deterministic ZIP uploaded to `/api/v1`. */
+export interface SourceArchive {
+  path: string;
+  bytes: number;
+  sha256: string;
+  files: number;
+}
+
 export interface EditorTab {
   path: string;
   name: string;

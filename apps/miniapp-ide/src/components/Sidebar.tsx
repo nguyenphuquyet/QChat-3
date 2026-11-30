@@ -29,6 +29,7 @@ import {
   timeAgo,
 } from "../lib/utils";
 import { ProjectTree } from "./ProjectTree";
+import { CloudSidebar } from "./CloudSidebar";
 import { Spinner } from "./ui";
 
 function Card({
@@ -567,6 +568,7 @@ export function Sidebar({ onSettings }: { onSettings: () => void }) {
       {tab === "project" ? <ProjectTree /> : null}
       {tab === "build" ? <BuildSidebar onSettings={onSettings} /> : null}
       {tab === "packages" ? <PackagesSidebar /> : null}
+      {tab === "cloud" ? <CloudSidebar /> : null}
     </aside>
   );
 }

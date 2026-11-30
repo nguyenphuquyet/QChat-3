@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { documentDir } from "@tauri-apps/api/path";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DEFAULT_PROJECTS_FOLDER, joinPath } from "./utils";
 import type {
@@ -11,6 +11,7 @@ import type {
   FsEntry,
   InspectResult,
   ProjectCandidate,
+  SourceArchive,
 } from "../types";
 
 export function isTauri(): boolean {
@@ -95,6 +96,24 @@ export const api = {
   cancelBuild(): Promise<void> {
     if (!isTauri()) return Promise.resolve();
     return invoke<void>("cancel_build");
+  },
+
+  /**
+   * Write the deterministic source archive the upload sends. The sidecar calls
+   * `createSourceArchive` from `@qchat/miniapp-compiler`, so the bytes and the
+   * SHA-256 are the compiler's, not the renderer's.
+   */
+  createSourceArchive(input: {
+    project: string;
+    node?: string;
+    out?: string;
+  }): Promise<SourceArchive> {
+    if (!isTauri()) return desktopOnly(undefined as never);
+    return invoke<SourceArchive>("create_source_archive", {
+      node: input.node ?? "",
+      project: input.project,
+      out: input.out ?? null,
+    });
   },
 
   /**
@@ -236,6 +255,19 @@ export const api = {
       title: "Choose a .japp package",
     });
     return typeof result === "string" ? result : null;
+  },
+
+  /** Native save dialog; returns `null` when the user cancels. */
+  async pickSaveFile(
+    defaultPath?: string,
+    filters?: { name: string; extensions: string[] }[],
+  ): Promise<string | null> {
+    if (!isTauri()) return null;
+    const result = await save({
+      defaultPath: defaultPath || undefined,
+      filters,
+    });
+    return result ?? null;
   },
 
   async reveal(path: string): Promise<void> {

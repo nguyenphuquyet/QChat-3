@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { toast } from "sonner";
 import type { ColorScheme, Permission } from "@qchat/miniapp-contracts";
+import { isSemver } from "@qchat/miniapp-contracts";
 import type {
   Artifact,
   CliInfo,
@@ -21,6 +22,24 @@ import { readProjectMeta, type ProjectBinding } from "./miniapp-project";
 import { applyCompilerDiagnostics } from "./monaco";
 import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import {
+  absoluteDownloadUrl,
+  describeV1Error,
+  getBuild,
+  getBuildPackage,
+  isBuildDone,
+  listApps,
+  listBuilds,
+  listProjects,
+  createProject as createCloudProject,
+  toV1Error,
+  v1,
+  type DeveloperApp,
+  type DeveloperBuild,
+  type DeveloperPackage,
+  type DeveloperProject,
+  type StudioAccount,
+} from "./v1";
+import {
   createPage as createPageOnDisk,
   createWorkspace,
   openWorkspace,
@@ -31,6 +50,7 @@ import {
   basename,
   dirname,
   errorMessage,
+  formatBytes,
   joinPath,
   languageFor,
   parseCommandLine,
@@ -53,7 +73,7 @@ export interface Problem {
 }
 
 type BottomTab = "output" | "problems" | "terminal";
-type SidebarTab = "project" | "build" | "packages";
+type SidebarTab = "project" | "build" | "packages" | "cloud";
 type ValidationState =
   | { status: "idle"; text: string; at: number | null }
   | { status: "running"; text: string; at: number | null }
@@ -153,6 +173,20 @@ function diagnosticProblems(diagnostics: readonly SidecarDiagnostic[] | undefine
   }));
 }
 
+/**
+ * The server's project slug rule is `[a-z][a-z0-9-]{0,31}`, which is stricter
+ * than the IDE's folder slug (it allows `.` and `_`). Normalise instead of
+ * letting the server answer `VALIDATION_ERROR` for a name the user cannot edit.
+ */
+function cloudProjectSlug(name: string): string {
+  const slug = slugify(name)
+    .replace(/[^a-z0-9-]/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[^a-z]+/, "")
+    .replace(/-+$/, "");
+  return (slug || "project").slice(0, 32);
+}
+
 export interface StudioState {
   booted: boolean;
   cli: CliInfo | null;
@@ -194,6 +228,20 @@ export interface StudioState {
   devPid: number | null;
   devRunning: boolean;
   terminalHistory: string[];
+
+  /** `/api/v1` developer session (M10 task 7). Only the label is persisted. */
+  cloudServer: string;
+  cloudAccount: StudioAccount | null;
+  cloudRestoring: boolean;
+  cloudBusy: boolean;
+  cloudError: string | null;
+  cloudApps: DeveloperApp[];
+  cloudAppId: string | null;
+  cloudProjects: DeveloperProject[];
+  cloudProjectId: string | null;
+  cloudBuilds: DeveloperBuild[];
+  cloudBuildId: string | null;
+  cloudPackage: DeveloperPackage | null;
 
   bootstrap: () => Promise<void>;
   detect: () => Promise<CliInfo | null>;
@@ -246,6 +294,30 @@ export interface StudioState {
   saveProjectSettings: (settings: { title?: string; scheme?: ColorScheme }) => Promise<void>;
   /** Declare the permissions the next build puts in the manifest. */
   saveProjectPermissions: (permissions: Permission[]) => Promise<void>;
+
+  /** Restore the stored refresh secret into Rust memory, then list apps. */
+  cloudRestore: () => Promise<void>;
+  cloudSignIn: (input: {
+    server: string;
+    identifier: string;
+    password: string;
+  }) => Promise<void>;
+  cloudSignOut: () => Promise<void>;
+  cloudLoadApps: () => Promise<void>;
+  cloudSelectApp: (appId: string) => Promise<void>;
+  cloudLoadProjects: (appId?: string) => Promise<void>;
+  cloudLoadBuilds: (projectId?: string) => Promise<void>;
+  cloudSelectProject: (projectId: string) => Promise<void>;
+  /** Create the project on the server (or reuse its slug) and bind the folder. */
+  cloudCreateProject: () => Promise<void>;
+  /** Write `appId`/`projectId` into `.qchat/project.json`. */
+  cloudBind: (projectId: string) => Promise<void>;
+  cloudUploadSource: () => Promise<void>;
+  cloudBuild: (version: string) => Promise<void>;
+  cloudRefreshBuilds: () => Promise<void>;
+  cloudSelectBuild: (buildId: string) => void;
+  cloudDownload: () => Promise<void>;
+  cloudClearError: () => void;
 }
 
 export const useStudio = create<StudioState>()(
@@ -289,6 +361,19 @@ export const useStudio = create<StudioState>()(
       devRunning: false,
       terminalHistory: [],
 
+      cloudServer: "",
+      cloudAccount: null,
+      cloudRestoring: false,
+      cloudBusy: false,
+      cloudError: null,
+      cloudApps: [],
+      cloudAppId: null,
+      cloudProjects: [],
+      cloudProjectId: null,
+      cloudBuilds: [],
+      cloudBuildId: null,
+      cloudPackage: null,
+
       async bootstrap() {
         if (get().booted) return;
         set({ booted: true, detecting: true });
@@ -318,6 +403,9 @@ export const useStudio = create<StudioState>()(
               set({ lastProject: null });
             }
           }
+          // A stored refresh secret is restored in the background: a slow or
+          // offline server must not hold up the editor.
+          void get().cloudRestore();
         } catch (error) {
           set({ detecting: false, cli: null });
           get().appendLog("stderr", errorMessage(error));
@@ -1368,6 +1456,372 @@ export const useStudio = create<StudioState>()(
         await saveBinding(project.path, binding);
         set({ project: { ...project, binding } });
       },
+
+      async cloudRestore() {
+        const { cloudServer, cloudAccount } = get();
+        if (!cloudServer || !cloudAccount) return;
+        set({ cloudRestoring: true, cloudError: null });
+        try {
+          const session = await v1.restore(cloudServer);
+          if (!session) {
+            set({
+              cloudRestoring: false,
+              cloudAccount: null,
+              cloudApps: [],
+              cloudAppId: null,
+              cloudProjects: [],
+              cloudProjectId: null,
+              cloudBuilds: [],
+              cloudBuildId: null,
+              cloudPackage: null,
+            });
+            return;
+          }
+          set({ cloudRestoring: false });
+          await get().cloudLoadApps();
+        } catch (error) {
+          const value = toV1Error(error);
+          // A revoked secret is dead; a network failure keeps the label so the
+          // user can retry once the server is reachable.
+          const dead = value.code === "INVALID_REFRESH" || value.code === "NOT_SIGNED_IN";
+          set({
+            cloudRestoring: false,
+            cloudError: dead ? null : describeV1Error(error),
+            ...(dead
+              ? {
+                  cloudAccount: null,
+                  cloudApps: [],
+                  cloudAppId: null,
+                  cloudProjects: [],
+                  cloudProjectId: null,
+                  cloudBuilds: [],
+                  cloudBuildId: null,
+                  cloudPackage: null,
+                }
+              : {}),
+          });
+        }
+      },
+
+      async cloudSignIn(input) {
+        const language = get().settings.language;
+        const server = input.server.trim().replace(/\/+$/, "");
+        if (!server) throw new Error(translate(language, "cloud.serverRequired"));
+        if (!input.identifier.trim()) throw new Error(translate(language, "cloud.identifierRequired"));
+        if (!input.password) throw new Error(translate(language, "cloud.passwordRequired"));
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          const account = await v1.login(server, input.identifier.trim(), input.password);
+          set({
+            cloudAccount: account,
+            cloudServer: account.server,
+            cloudBusy: false,
+            cloudError: null,
+          });
+          await get().cloudLoadApps();
+          toast.success(translate(language, "cloud.signedIn", { name: account.nickname || account.email }));
+        } catch (error) {
+          set({ cloudBusy: false, cloudError: describeV1Error(error) });
+          throw error;
+        }
+      },
+
+      async cloudSignOut() {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        set({ cloudBusy: true });
+        try {
+          if (server) await v1.logout(server);
+        } catch (error) {
+          // Rust clears the stored secret even when the revoke call fails.
+          set({ cloudError: describeV1Error(error) });
+        } finally {
+          set({
+            cloudBusy: false,
+            cloudAccount: null,
+            cloudApps: [],
+            cloudAppId: null,
+            cloudProjects: [],
+            cloudProjectId: null,
+            cloudBuilds: [],
+            cloudBuildId: null,
+            cloudPackage: null,
+          });
+          toast.info(translate(language, "cloud.signedOut"));
+        }
+      },
+
+      async cloudLoadApps() {
+        const { cloudServer, cloudAccount } = get();
+        if (!cloudServer || !cloudAccount) return;
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          const apps = await listApps(cloudServer);
+          const boundAppId = get().project?.binding?.appId;
+          const selected =
+            apps.find((app) => app.appId === get().cloudAppId) ??
+            apps.find((app) => app.appId === boundAppId) ??
+            apps[0] ??
+            null;
+          set({ cloudApps: apps, cloudAppId: selected?.appId ?? null, cloudBusy: false });
+          if (selected) await get().cloudLoadProjects(selected.appId);
+          else
+            set({
+              cloudProjects: [],
+              cloudProjectId: null,
+              cloudBuilds: [],
+              cloudBuildId: null,
+              cloudPackage: null,
+            });
+        } catch (error) {
+          set({ cloudBusy: false, cloudError: describeV1Error(error) });
+        }
+      },
+
+      async cloudSelectApp(appId) {
+        set({
+          cloudAppId: appId,
+          cloudProjectId: null,
+          cloudBuilds: [],
+          cloudBuildId: null,
+          cloudPackage: null,
+        });
+        await get().cloudLoadProjects(appId);
+      },
+
+      async cloudLoadProjects(appId) {
+        const server = get().cloudServer;
+        const target = appId ?? get().cloudAppId;
+        if (!server || !target) return;
+        try {
+          const projects = await listProjects(server, target);
+          const boundId = get().project?.binding?.projectId;
+          const selected =
+            projects.find((project) => project.id === boundId) ??
+            projects.find((project) => project.id === get().cloudProjectId) ??
+            projects[0] ??
+            null;
+          set({ cloudProjects: projects, cloudProjectId: selected?.id ?? null });
+          if (selected) await get().cloudLoadBuilds(selected.id);
+          else set({ cloudBuilds: [], cloudBuildId: null, cloudPackage: null });
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+        }
+      },
+
+      async cloudLoadBuilds(projectId) {
+        const server = get().cloudServer;
+        const target = projectId ?? get().cloudProjectId;
+        if (!server || !target) return;
+        try {
+          const builds = await listBuilds(server, target);
+          const selected =
+            builds.find((build) => build.id === get().cloudBuildId) ?? builds[0] ?? null;
+          set({ cloudBuilds: builds, cloudBuildId: selected?.id ?? null });
+          if (!selected) set({ cloudPackage: null });
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+        }
+      },
+
+      async cloudSelectProject(projectId) {
+        set({
+          cloudProjectId: projectId,
+          cloudBuildId: null,
+          cloudPackage: null,
+          cloudBuilds: [],
+        });
+        await get().cloudLoadBuilds(projectId);
+      },
+
+      async cloudCreateProject() {
+        const language = get().settings.language;
+        const project = get().project;
+        const server = get().cloudServer;
+        const appId = get().cloudAppId;
+        if (!project) throw new Error(translate(language, "store.openFirst"));
+        if (!server || !appId) throw new Error(translate(language, "cloud.signInRequired"));
+        const name = (project.name.trim() || "Mini App").slice(0, 64);
+        const slug = cloudProjectSlug(name);
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          let target = get().cloudProjects.find((item) => item.slug === slug) ?? null;
+          if (!target) target = await createCloudProject(server, appId, { name, slug });
+          await get().cloudBind(target.id);
+          await get().cloudLoadProjects(appId);
+          toast.success(translate(language, "cloud.projectReady", { name: target.name }));
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudBind(projectId) {
+        const language = get().settings.language;
+        const project = get().project;
+        const appId = get().cloudAppId;
+        if (!project) throw new Error(translate(language, "store.openFirst"));
+        if (!appId) throw new Error(translate(language, "cloud.signInRequired"));
+        const binding: ProjectBinding = {
+          ...(project.binding ?? {}),
+          appId,
+          projectId,
+        };
+        await saveBinding(project.path, binding);
+        set({
+          project: { ...project, binding },
+          cloudProjectId: projectId,
+          cloudBuildId: null,
+          cloudPackage: null,
+        });
+        await get().cloudLoadBuilds(projectId);
+        toast.success(translate(language, "cloud.bound"));
+      },
+
+      async cloudUploadSource() {
+        const language = get().settings.language;
+        const project = get().project;
+        const server = get().cloudServer;
+        const projectId = project?.binding?.projectId ?? get().cloudProjectId;
+        if (!project) throw new Error(translate(language, "store.openFirst"));
+        if (!server || !projectId) throw new Error(translate(language, "cloud.bindFirst"));
+        if (get().settings.autoSave) await get().saveAllDirty();
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          const archive = await api.createSourceArchive({
+            project: project.path,
+            node: get().settings.nodePath,
+          });
+          const updated = await v1.uploadSource(server, projectId, archive.path);
+          set({
+            cloudProjects: get().cloudProjects.map((item) =>
+              item.id === updated.id ? updated : item,
+            ),
+            cloudProjectId: updated.id,
+          });
+          toast.success(
+            translate(language, "cloud.uploaded", {
+              files: archive.files,
+              size: formatBytes(archive.bytes),
+              sha: archive.sha256.slice(0, 12),
+            }),
+          );
+          await get().cloudLoadBuilds(updated.id);
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudBuild(version) {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        const projectId = get().project?.binding?.projectId ?? get().cloudProjectId;
+        if (!server) throw new Error(translate(language, "cloud.signInRequired"));
+        if (!projectId) throw new Error(translate(language, "cloud.bindFirst"));
+        const trimmed = version.trim();
+        if (!isSemver(trimmed)) throw new Error(translate(language, "cloud.invalidVersion"));
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          let build = await v1.createBuild(server, projectId, trimmed);
+          set({
+            cloudBuilds: [
+              build,
+              ...get().cloudBuilds.filter((item) => item.id !== build.id),
+            ],
+            cloudBuildId: build.id,
+            cloudPackage: null,
+          });
+          const deadline = Date.now() + 180_000;
+          while (!isBuildDone(build) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            build = await getBuild(server, build.id);
+            set({
+              cloudBuilds: get().cloudBuilds.map((item) =>
+                item.id === build.id ? build : item,
+              ),
+            });
+          }
+          if (!isBuildDone(build)) {
+            toast.warning(translate(language, "cloud.buildPending"));
+            return;
+          }
+          if (build.status !== "SUCCEEDED") {
+            const message = build.error?.message ?? translate(language, "cloud.buildFailed");
+            set({
+              cloudError: `${build.error?.code ?? build.status}: ${message}`,
+            });
+            throw new Error(message);
+          }
+          const pkg = await getBuildPackage(server, build.id);
+          set({ cloudPackage: pkg });
+          toast.success(translate(language, "cloud.buildSucceeded", { version: build.version }));
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudRefreshBuilds() {
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          await get().cloudLoadBuilds();
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      cloudSelectBuild(buildId) {
+        set({
+          cloudBuildId: buildId,
+          cloudPackage: get().cloudPackage?.buildId === buildId ? get().cloudPackage : null,
+        });
+      },
+
+      async cloudDownload() {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        const buildId = get().cloudBuildId;
+        if (!server) throw new Error(translate(language, "cloud.signInRequired"));
+        if (!buildId) throw new Error(translate(language, "cloud.bindFirst"));
+        const build = get().cloudBuilds.find((item) => item.id === buildId);
+        if (!build || build.status !== "SUCCEEDED") {
+          throw new Error(translate(language, "cloud.notReady"));
+        }
+        const destination = await api.pickSaveFile(
+          `${build.appId}-${build.version}.qxpkg`,
+          [{ name: "QChat Mini App", extensions: ["qxpkg"] }],
+        );
+        if (!destination) return;
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          const cached = get().cloudPackage;
+          const pkg =
+            cached && cached.buildId === buildId
+              ? cached
+              : await getBuildPackage(server, buildId);
+          const url = absoluteDownloadUrl(server, pkg.download);
+          const result = await v1.download(server, url, destination);
+          set({ cloudPackage: pkg });
+          toast.success(translate(language, "cloud.downloaded", { path: result.path }));
+          await api.reveal(result.path);
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      cloudClearError() {
+        set({ cloudError: null });
+      },
     }),
     {
       name: "qchat-miniapp-studio",
@@ -1375,6 +1829,11 @@ export const useStudio = create<StudioState>()(
         settings: state.settings,
         recent: state.recent,
         lastProject: state.lastProject,
+        // Only the non-secret account label and the server URL are persisted;
+        // the refresh secret stays in the OS credential store.
+        cloudServer: state.cloudServer,
+        cloudAccount: state.cloudAccount,
+        cloudAppId: state.cloudAppId,
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<StudioState>;
