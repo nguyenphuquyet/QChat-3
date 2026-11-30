@@ -4684,4 +4684,25 @@ repository, so `git merge --ff-only origin/main` fails there.
   `qchat-private` bucket (register row 54 stays `Blocked`); re-publishing them
   needs a source upload, not a data migration.
 
+**CI gate for iOS**
+
+`flutter.yml` used to start its two macOS jobs only when the diff touched
+`apps/mobile/ios/**` or `packages/*/ios/**`, so the Dart-only store fix
+(`138f42d`) and the pinned key (`4bdcbca`) were never compiled for iOS: the runs
+for `b1651a1` and `3544da5` show `Build iOS Simulator app` and
+`Build unsigned iOS IPA` as `skipped` while the APK and web jobs passed. A Dart
+change alters the binary a phone installs, so the gate now also counts
+`apps/mobile/lib/**`, `assets/`, `tool/`, `pubspec.yaml`/`pubspec.lock`, the
+three local packages the app embeds (`qchat_miniapp_webview`,
+`qchat_miniapp_quickjs`, `miniapp-view-web`) and this workflow file. `android/`
+and `test/` still skip the macOS jobs, and `workflow_dispatch` still forces
+them. Checked against real diffs: `6b8fdcf..3544da5` (Dart) now sets
+`ios=true`, while `8f40adf..0b61674` (server migration), `b1651a1..6b8fdcf`
+(server plus tests) and an `android/`-only edit stay `false`.
+
+The `ios` job builds an **unsigned** IPA (`--no-codesign`), so an artifact is
+still not installable on the owner's phone without their signing identity or
+TestFlight; CI has no signing step, and that stays `BLOCKED`.
+
+
 

@@ -1,8 +1,10 @@
 name: Flutter app
 # Build and test on GitHub runners; no local build is required.
 #
-# macOS minutes cost 10x, so the iOS jobs run only when iOS code changed. Use
-# "Run workflow" (workflow_dispatch) to force them.
+# macOS minutes cost 10x, so the iOS jobs run only when the change can alter the
+# iOS binary: the app's Dart code, its own iOS project, its pubspec, the local
+# packages it embeds, or this workflow. Android-only and test-only edits skip
+# them. Use "Run workflow" (workflow_dispatch) to force them.
 
 on:
   push:
@@ -64,7 +66,11 @@ jobs:
             echo "ios=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BASE_SHA" "$HEAD" | grep -Eq '^(apps/mobile/ios/|packages/[^/]+/ios/)'; then
+          # A Dart-only change still changes the binary a phone installs, so
+          # `apps/mobile/lib` counts as an iOS change; `android/` and `test/` do
+          # not. The local packages the app embeds and this workflow file do.
+          IOS_PATHS='^(apps/mobile/(lib|ios|assets|tool)/|apps/mobile/pubspec\.(yaml|lock)$|packages/[^/]+/ios/|packages/(qchat_miniapp_webview|qchat_miniapp_quickjs|miniapp-view-web)/|\.github/workflows/flutter\.yml$)'
+          if git diff --name-only "$BASE_SHA" "$HEAD" | grep -Eq "$IOS_PATHS"; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"
