@@ -42,7 +42,6 @@ model User {
   wallet Wallet?
   designer RedPacketDesigner?
   redPacketCovers UserRedPacketCover[]
-  miniApps MiniApp[] @relation("miniAppOwner")
   miniAppMemberships MiniAppMember[]
   developer Developer?
   developerMemberships DeveloperMember[]
@@ -459,7 +458,7 @@ model MiniApp {
   currentVersion String?
   requestedPermissions String[] @default([])
   developerId String @db.Uuid
-  developer User @relation("miniAppOwner", fields:[developerId],references:[id],onDelete:Cascade)
+  developer Developer @relation(fields:[developerId],references:[id],onDelete:Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   versions MiniAppVersion[]
@@ -791,6 +790,7 @@ model Developer {
   members DeveloperMember[]
   invitations DeveloperInvitation[]
   apiKeys DeveloperApiKey[]
+  apps MiniApp[]
   @@index([status])
 }
 

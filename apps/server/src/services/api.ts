@@ -392,7 +392,7 @@ export async function handle(request: Request) {
               db.message.count({ where: { senderId: id } }),
               db.moment.count({ where: { authorId: id } }),
               db.conversationMember.count({ where: { userId: id } }),
-              db.miniApp.count({ where: { developerId: id } }),
+              db.miniApp.count({ where: { developer: { userId: id } } }),
               db.media.count({ where: { ownerId: id } }),
               db.report.count({ where: { targetId: id } }),
             ]).then(
@@ -646,7 +646,7 @@ export async function handle(request: Request) {
               select: { id: true, key: true },
             }),
             db.miniAppVersion.findMany({
-              where: { miniApp: { developerId: targetId } },
+              where: { miniApp: { developer: { userId: targetId } } },
               select: { storageKey: true },
             }),
           ]);
