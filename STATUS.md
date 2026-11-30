@@ -2,8 +2,9 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 6 done (inspectors);
-  task 7 (sign-in and app binding) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 7 done (sign-in,
+  app binding, upload, build, download); task 8 (releases and device preview)
+  next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,8 +33,8 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–6 done; plan §21; task 7 sign-in next)
-- **Last updated:** 2026-11-29
+- **M10:** `IN PROGRESS` (tasks 1–7 done; plan §21; task 8 releases next)
+- **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
 
@@ -3033,7 +3034,7 @@ silently marked `PASS`.
 | 4 | Build sidecar | Bundled Node + compiler; local unsigned `.qxpkg` and `view.json`; JSON diagnostics; timeout/cancel; no qapp CLI | Done: `sidecar/build.ts` + `prepare-sidecar.mjs`; Rust `build_project`/`cancel_build` (120 s, process-tree kill); `writeUnsignedPackage`; JSON diagnostics to Monaco markers; WXML build no longer touches the qapp CLI |
 | 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Done: `sidecar/simulate.ts` (Service Runtime + compiler in Node), `SimulatorPanel.tsx` (View Runtime in a same-origin iframe), Rust `start_simulator`/`send_simulator`/`stop_simulator`; routes, theme, permissions, console and host modal/toast/loading; labelled **Simulator** |
 | 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Done: harness `tree()`/`renderStats()`/`onApi`/`onRender`/`hostEvent`; sidecar `event`/`api`/`render`/`inspect`; panel **Inspector** with WXML, Data, Storage, API and Render tabs, permission denial + Grant, render counts and timings; reads the same host the view draws |
-| 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Pending |
+| 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Done: Rust `v1.rs` (`v1_login`/`v1_restore`/`v1_logout`/`v1_request`/`v1_upload_source`/`v1_download`, `reqwest` + `keyring`); compiler `createSourceArchive` and `sidecar/source.ts`; IDE `v1.ts`, store actions, **Cloud** panel, save dialog and `cloud.*` i18n; report §21.9 |
 | 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Pending |
 | 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Pending |
 | 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Pending |
@@ -3370,6 +3371,64 @@ CI: Studio run #133 on PR #5 is green (all 4 Studio jobs, commit `ea978b9`):
 typecheck/web build, Windows, macOS and Linux installers. macOS installer took
 2m14s. The harness seam, the sidecar protocol and the panel build are `VERIFIED`
 for "builds"; clicking through the tabs on a desktop stays `UNVERIFIED`.
+
+### 21.9 Task 7 report — sign-in, app binding and the cloud loop
+
+Written 2026-11-30:
+
+- **Session.** The server gained `POST /api/v1/auth/developer/refresh`
+  (`apps/server/src/modules/v1/auth.ts`, `auth-store.ts`): the refresh secret
+  rotates on every use, an unknown/expired/revoked secret is `INVALID_REFRESH`,
+  and the route is public because the secret is the credential. `pnpm test:v1`
+  is 223/223.
+- **Credentials.** Rust owns every `/api/v1` call (`src-tauri/src/v1.rs`):
+  `v1_login`, `v1_restore`, `v1_logout`, `v1_request`, `v1_upload_source` and
+  `v1_download`, on `reqwest` with `keyring`. The access token lives in this
+  process only; the refresh secret is one OS credential-store entry per server
+  (`qchat-miniapp-studio` / `refresh:<server>`). A 401 triggers exactly one
+  refresh and one retry; `INVALID_REFRESH` clears the entry; a network error
+  keeps it. Signed download URLs never receive the bearer token.
+- **Source upload.** `packages/miniapp-compiler/src/source-archive.ts` writes the
+  archive: sorted paths, stored (method 0) entries, zero timestamps, VCS/
+  dependency/build noise skipped, symlinks and unsafe paths refused, 4000 files
+  and 8 MB limits, root `app.json` required. `sidecar/source.ts` exposes it as
+  `source.mjs` and `prepare-sidecar.mjs` bundles it next to `build.mjs` and
+  `simulate.mjs`; Rust runs it and uploads the file, so the renderer never builds
+  a ZIP. Two runs on `qchat-hello` produced identical bytes
+  (`sha256 e4a0f26a…`, 5281 bytes, 13 files).
+- **IDE.** `src/lib/v1.ts` is the typed client (envelope unwrap, `V1Error`
+  normalisation, apps/projects/builds/package endpoints). `store.ts` gains the
+  account/server/app/project/build state and the restore, sign-in, sign-out,
+  load, bind, create-project, upload, build (poll to a terminal status), refresh
+  and download actions. `CloudSidebar.tsx` renders the panel; the ActivityBar
+  gains a **Cloud** rail and the sidebar a `cloud` tab. `api.pickSaveFile` uses
+  the native save dialog. `cloud.*` exists in vi/zh/en. Only `cloudServer`,
+  `cloudAccount` (label) and `cloudAppId` are persisted; the password is never
+  stored and the refresh secret stays in the OS store.
+- **Binding.** `cloudBind` writes `appId`/`projectId` into `.qchat/project.json`
+  through the existing `saveBinding`, so the folder keeps its identity across
+  checkouts. `cloudCreateProject` sanitises the folder slug to the server's
+  `[a-z][a-z0-9-]{0,31}` rule before creating, then binds the result.
+
+Evidence: compiler `test` 140/140 (3 new archive tests); IDE sidecar tests 4/4
+(1 new archive test); `pnpm test:miniapp` green (contracts 64, compiler 140,
+service-runtime 106, view-runtime 55, view-web 26, harness 24 = 415); IDE
+`typecheck` (app + sidecar), root `pnpm typecheck`, `build:web` and
+`pnpm check:miniapp` green after syncing the WebView assets; `pnpm test:v1`
+223/223.
+
+Labels: the refresh route, the Rust client, the deterministic archive and the
+panel build are `VERIFIED` for "builds"; the Studio CI runs below are green.
+A desktop click-through of sign-in, bind, upload, build and download is
+`UNVERIFIED` (no Rust toolchain or Tauri window here). Every live-session step
+needs a deployed server, database and S3, so those stay `BLOCKED`; the phone
+install is task 8 and stays `BLOCKED` on a device.
+
+CI: Studio run #135 (commit `c297427`, Rust client) is green on all 4 jobs;
+macOS installer 3m35s. Run #136 (commit `1d9d31b`, source archive) is green on
+all 4 jobs; macOS installer 2m41s. Run #137 (commit `214764d`, IDE panel) is
+green on all 4 jobs; macOS installer 2m19s. Task 7 used 8m35s of macOS minutes.
+That closes task 7 on code, tests and build.
 
 
 

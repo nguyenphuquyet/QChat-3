@@ -131,14 +131,20 @@ export function CloudSidebar() {
     if (cloudServer) setServer(cloudServer);
   }, [cloudServer]);
 
+  useEffect(() => {
+    // Never keep a typed password in the WebView after sign-in or sign-out.
+    if (!account) setPassword("");
+  }, [account]);
+
   const selectedApp = apps.find((item) => item.appId === appId) ?? null;
   const boundProjectId = project?.binding?.projectId ?? projectId ?? null;
   const boundProject = projects.find((item) => item.id === boundProjectId) ?? null;
   const selectedBuild = builds.find((item) => item.id === buildId) ?? null;
 
-  const onSignIn = (event: FormEvent) => {
+  const onSignIn = async (event: FormEvent) => {
     event.preventDefault();
-    void runAction(() => signIn({ server, identifier, password }));
+    const ok = await runAction(() => signIn({ server, identifier, password }));
+    if (ok) setPassword("");
   };
 
   const header = (

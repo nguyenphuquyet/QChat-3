@@ -148,26 +148,29 @@ phone, which stays `BLOCKED` until hardware is available.
 
 `POST /api/v1/auth/developer/session` returns a short-lived access token and a
 refresh token (ADR 023); `POST /api/v1/auth/developer/refresh` exchanges the
-refresh secret for a new access token while keeping the secret stable. The IDE:
+refresh secret for a new access token and rotates the secret (the new secret is
+written back to the same entry). The IDE:
 
-- keeps the access token in memory only;
-- writes the refresh token through a Tauri credential-store command
+- keeps the access token in Rust memory only; the WebView never receives a
+  token of either kind;
+- writes the refresh token through the OS credential store
   (Windows Credential Manager / macOS Keychain / libsecret), never to
   `localStorage`, a JSON file or the WebView;
-- refreshes in Rust and hands the WebView only the new access token and the
-  account label (server, user id, e-mail, nickname), which is not a secret;
+- refreshes in Rust, answers one 401 with one refresh and one retry, and hands
+  the WebView only the account label (server, user id, e-mail, nickname), which
+  is not a secret;
+- clears the stored secret when the server answers `INVALID_REFRESH`;
 - has one explicit "Sign out" that revokes the session on the server
   (`DELETE /api/v1/auth/developer/session`) and deletes the stored secret.
 
-The API key path stays available for headless use but is not the default in the
-UI; a key typed into the IDE is stored the same way and shown once.
+The API key path stays available for headless use but is not offered in the
+Studio UI in M10; a key is never stored in a project folder.
 
 ### 7. The IDE is a thin `/api/v1` client
 
 | Studio action | Route |
 |---|---|
 | Sign in / refresh / sign out | `POST /auth/developer/session`, `POST /auth/developer/refresh`, `DELETE /auth/developer/session` |
-| Profile and role | `GET /developers/me` |
 | Apps | `GET/POST /apps`, `GET/PATCH /apps/:appId` |
 | Projects and source | `GET/POST /apps/:appId/projects`, `PUT /projects/:id/source` |
 | Build | `POST /projects/:id/builds`, `GET /builds/:id`, `POST /builds/:id/cancel` |
@@ -222,9 +225,17 @@ recorded in `STATUS.md` §2.
 - `packages/miniapp-compiler/test/project.test.ts` proves the scaffold layout,
   route validity, the new-page patch and that the scaffold compiles to a view
   bundle.
+- `packages/miniapp-compiler/test/source-archive.test.ts` proves the upload
+  archive is byte-identical across runs, skips dependency/VCS noise and refuses
+  a folder without a root `app.json`; `tests/miniapp-ide-sidecar.test.ts` runs
+  the bundled `source.mjs` twice and compares the bytes.
+- `tests/v1-developers.test.ts` covers the refresh route (rotation,
+  `INVALID_REFRESH`, a too-short secret) and `tests/persistent-sessions.test.ts`
+  covers one-time refresh rotation in the store.
 - `pnpm --filter @qchat/miniapp-compiler test` and `typecheck` run in the
   compiler job; `pnpm --filter @qchat/miniapp-ide typecheck` and `build:web` run
-  in `miniapp-ide.yml`.
+  in `miniapp-ide.yml`, which also runs `source.mjs --help` and archives the
+  probe project.
 - The IDE has no automated end-to-end UI test. Opening a folder, a local build,
   a real sign-in, an upload and a device install are `UNVERIFIED` and, where
   they need a live server or phone, `BLOCKED`.
