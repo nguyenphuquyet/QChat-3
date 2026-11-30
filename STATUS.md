@@ -2,8 +2,10 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE is closed on code, tests
-  and build** (report §21.12); **M11 — QChat integration and production** is next.
+- **Current milestone:** **M11 — QChat integration and production**, task 1 done
+  (ADR 038, boundaries and the task plan); task 2 (mobile store client) next.
+  **M10 — Desktop Developer IDE** is closed on code, tests and build (report
+  §21.12).
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -34,6 +36,7 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
+- **M11:** `IN PROGRESS` (task 1 done; plan §22; ADR 038; store, removal, monitoring and deployment next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3617,6 +3620,88 @@ legacy removal (row 1 and row 50), migrating production apps, store/discovery
 surfaces, monitoring, deployment and rollback, and all device runs. The desktop
 preview link is produced; a phone opening it, a real cloud session and any
 installed app remain `BLOCKED`.
+
+## 22. M11 task plan — QChat integration and production
+
+- **Goal:** make the mobile app the real V8.7 client. The store, detail,
+  install/update, recents and cache read `/api/v1`; Mini Apps open in the new
+  WebView host; telemetry and crashes use the ADR 033 ingest; and every legacy
+  QApp surface — mobile, packages, server, scripts, docs and rules — is removed
+  with a mechanical proof.
+- **Spec rows:** the M11 milestone row (section 11) and `docs/qapp-removal.md`
+  rows 1–4, 11–12, 15, 17–20, 23–25, 30, 33, 36–41, 50–53; row 54 stays
+  `BLOCKED`.
+- **Technology ADR:** `docs/adr/038-mobile-store-and-legacy-retirement.md`.
+
+### 22.1 Boundaries and reuse
+
+| Area | Decision |
+|---|---|
+| Mobile transport | The existing `QChatClient` session bearer is the only auth. `StoreApi` calls `/api/v1/store/*` through `QChatClient.dio`, unwraps `{data, requestId}`, maps `error.code` and never caches a store response as a message. |
+| Store client | `features/miniapps_store/` owns the client, the models and the library index. The store is read-only (ADR 031); no write route is invented. |
+| Installed state | The M5/M6 `MiniAppInstaller` layout stays the only writer of package bytes. `miniapps/library.json` records recents, favorites, installed/latest versions and cache metadata, written atomically. |
+| Screens | `/miniApps` = discover + Installed + Updates; `/miniApps/:appId` = detail, permission disclosure, compatibility and Install/Update/Open; a library/settings surface holds cache, auto-update and uninstall. |
+| Launch | Always `MiniAppHostScreen` with the installed version directory. The legacy `MiniAppRuntimeScreen` and its `MiniAppSummary` route argument are removed. |
+| Permissions | Disclosed from the signed manifest (`package.permissions`); the ADR 015/032 gate stays at call time. Installation grants the declared set; no approval UI is invented. |
+| Telemetry | The six ADR 033 events go to `POST /api/v1/analytics/events` with `(appId, version, sha256)`, bounded error code and duration; buffered, flushed on start/close/background, dropped on failure. Crash hooks add no stack or content. |
+| Legacy mobile | `features/miniapps/` (renderer, QuickJS host, TDesign island, legacy store, API, bridge, cache, models) and the ten `qapp_*` tests are deleted; `tdesign_flutter` leaves the app. |
+| Legacy packages | `packages/miniapp-framework`, the eight legacy examples, tracked `.japp` files, the legacy UI contract and its generator are deleted. |
+| Server surface | `/api/miniapps/*`, the miniapp branch of `app/api/[...path]`, the review queue, the reviewer preview, `MiniAppReview`, `MiniAppPermissionRequest` and the `format`/`sdkVersion` columns go in one migration after the code stops reading them. `/api/v1` is untouched. |
+| Proof | `scripts/check-legacy-removal.mjs` greps the shipped trees with an explicit allowlist and fails CI; a final `git grep` is recorded in §22.13. |
+| Deployment | `docs/DEPLOYMENT.md` documents the server/worker/signer/prune set, env names, migration and rollback order. Nothing is deployed; production access stays `BLOCKED`. |
+| Labels | CI green is `VERIFIED` for "builds" only. A Node/Dart test is `VERIFIED` for what it runs. Device installs, store downloads, deep links and crash reports are `BLOCKED`. |
+
+Conflicts and decisions recorded for this milestone:
+
+- **M8 gate.** The plan said "M11 starts only after M8 passes". M8 is `PASS` on
+  code, builds and the signing decision, with the iPhone run `BLOCKED`
+  (report §19), so M11 starts under the phase-order exception. No device claim
+  is promoted.
+- **No favorites/recent route.** The legacy store had both; the `/api/v1`
+  store is read-only and the spec does not add a write route. They live in the
+  local index, and the UI says they are per-device.
+- **Breaking legacy removal.** Deleting `/api/miniapps/*` stops an old mobile
+  build. The app is the only consumer and is updated in this milestone; a shim
+  would ship the retired runtime, which the specification forbids. Old
+  installed QApps become unavailable rather than half-working.
+- **Production apps.** Row 54 (names, owners, users, features, size) is still
+  `BLOCKED` on the owner export. No migration is implemented before the
+  per-app decision; the removal of the legacy tables is independent because
+  `/api/v1` never wrote them.
+- **Material exceptions.** `tdesign_flutter` is removed with the qapp island,
+  so `apps/mobile/AGENTS.md` §7 and the root AGENTS section retire.
+  `tdesign_flutter_icons` stays only as the glyph source in
+  `qchat_icons.dart`, and `uses-material-design` stays only for the photo
+  picker (§8). The Material scan must stay clean.
+
+### 22.2 M11 tasks
+
+| # | Task | Done when | State |
+|---|---|---|---|
+| 1 | M11 boundaries, ADR 038 and the task plan | ADR 038 accepted; this section; register row 17 points at both new trees | Done: `docs/adr/038-mobile-store-and-legacy-retirement.md`; §22; register note updated |
+| 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Pending |
+| 3 | Store discovery screen | `/miniApps` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call | Pending |
+| 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install → host launch; failure leaves the previous version | Pending |
+| 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
+| 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
+| 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
+| 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Pending |
+| 9 | Legacy packages and artifacts removal | `miniapp-framework`, eight examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Pending |
+| 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Pending |
+| 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Pending |
+| 12 | Deployment notes and M11 exit check | `DEPLOYMENT.md` updated; per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
+
+### 22.3 Task 1 report — boundaries, ADR 038 and the task plan
+
+Written 2026-11-30. ADR 038 fixes the client, the folder split, the local index,
+the removal order and the proof script. No code changed in this task; the
+register row 17 note now names `features/miniapps_host` and
+`features/miniapps_store` so the removal target is unambiguous.
+
+The plan keeps the M9/M10 rule: a task is done when the code, tests and build it
+touches are green, a device or deployment claim is never inferred, and every
+session ends with a push.
+
 
 
 
