@@ -17,10 +17,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const ideDir = path.resolve(scriptDir, "..");
 const repoRoot = path.resolve(ideDir, "..", "..");
-const frameworkDir = path.join(repoRoot, "packages", "miniapp-framework");
 const resourcesDir = path.join(ideDir, "src-tauri", "resources");
 const sidecarDir = path.join(resourcesDir, "sidecar");
 const nodeDir = path.join(resourcesDir, "node");
+// esbuild is a declared dev dependency, but a packaged checkout may not have
+// linked it into this app yet; the workspace packages that also declare it are
+// valid resolution roots.
+const esbuildRoots = [
+  ideDir,
+  path.join(repoRoot, "packages", "miniapp-device-host"),
+  path.join(repoRoot, "packages", "miniapp-view-web"),
+  repoRoot,
+];
 const entries = [
   { entry: path.join(ideDir, "sidecar", "build.ts"), outfile: path.join(sidecarDir, "build.mjs") },
   { entry: path.join(ideDir, "sidecar", "simulate.ts"), outfile: path.join(sidecarDir, "simulate.mjs") },
@@ -53,7 +61,7 @@ function resolveFrom(request, fromDirs) {
 }
 
 async function bundleSidecar() {
-  const esbuildEntry = resolveFrom("esbuild", [frameworkDir, repoRoot, ideDir]);
+  const esbuildEntry = resolveFrom("esbuild", esbuildRoots);
   if (!esbuildEntry) {
     fail("esbuild is not installed. Run `corepack pnpm install` first.");
   }

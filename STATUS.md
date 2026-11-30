@@ -3646,7 +3646,7 @@ installed app remain `BLOCKED`.
 | Permissions | Disclosed from the signed manifest (`package.permissions`); the ADR 015/032 gate stays at call time. Installation grants the declared set; no approval UI is invented. |
 | Telemetry | The six ADR 033 events go to `POST /api/v1/analytics/events` with `(appId, version, sha256)`, bounded error code and duration; buffered, flushed on start/close/background, dropped on failure. Crash hooks add no stack or content. |
 | Legacy mobile | `features/miniapps/` (renderer, QuickJS host, TDesign island, legacy store, API, bridge, cache, models) and the ten `qapp_*` tests are deleted; `tdesign_flutter` leaves the app. |
-| Legacy packages | `packages/miniapp-framework`, the eight legacy examples, tracked `.japp` files, the legacy UI contract and its generator are deleted. |
+| Legacy packages | `packages/miniapp-framework`, the ten TSX examples, tracked `.japp` files, the legacy UI contract and its generator are deleted (task 9). |
 | Server surface | `/api/miniapps/*`, the miniapp branch of `app/api/[...path]`, the review queue, the reviewer preview, `MiniAppReview`, `MiniAppPermissionRequest` and the `format`/`sdkVersion` columns go in one migration after the code stops reading them. `/api/v1` is untouched. |
 | Proof | `scripts/check-legacy-removal.mjs` greps the shipped trees with an explicit allowlist and fails CI; a final `git grep` is recorded in §22.13. |
 | Deployment | `docs/DEPLOYMENT.md` documents the server/worker/signer/prune set, env names, migration and rollback order. Nothing is deployed; production access stays `BLOCKED`. |
@@ -3689,7 +3689,7 @@ Conflicts and decisions recorded for this milestone:
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Done: `features/miniapps_store/miniapps_routes.dart`, `store_providers.dart`; `main.dart` routes `/miniApps`, `/miniApps/library`, `/miniApps/:appId`; 6 route tests; report §22.9 |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Done: `miniapp_telemetry.dart`, `miniapp_crash_reporter.dart`, `miniapp_reporting.dart`; installer marker `packageSha256`; install/launch/host wiring; 14 telemetry + 8 install-service + 10 host + 8 launcher + 12 library tests; report §22.10 |
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Done: 24 legacy files and 12 tests deleted; `tdesign_flutter` + `flutter_js` and the flutter_js Gradle workaround removed; AGENTS §7 retired and sections renumbered; `flutter analyze` clean; report §22.11 |
-| 9 | Legacy packages and artifacts removal | `miniapp-framework`, eight examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Pending |
+| 9 | Legacy packages and artifacts removal | `miniapp-framework`, ten TSX examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Done: `packages/miniapp-framework` and `packages/miniapp-examples` deleted with ten tracked `.japp` files; UI contract + generator and four root scripts removed; workspace, lockfile and `tsconfig` excludes clean; Studio resolves its own `esbuild`; `pnpm typecheck` and `check:miniapp` pass; report §22.12 |
 | 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Pending |
 | 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Pending |
 | 12 | Deployment notes and M11 exit check | `DEPLOYMENT.md` updated; per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
@@ -4092,6 +4092,59 @@ Labels: deletion, dependency removal, rules and the routed store are `VERIFIED`
 by analyze and the store/route tests. The Android Gradle build with the removed
 `flutter_js` workaround is checked by CI after the push; a device run remains
 `BLOCKED`. No iOS code changed, so this task expects no macOS minutes.
+
+### 22.12 Task 9 report — legacy packages and artifacts removal
+
+Written 2026-11-30:
+
+- **Legacy SDK, compiler and CLI.** `packages/miniapp-framework/` is deleted:
+  the TSX SDK, JSX runtime, env polyfills, protocol, compiler, CLI, tester, zip
+  helper, its checked-in `dist/` and its 16 test files. It was `@mna/qchat`,
+  the generator of `.japp` builds. The replacement chain is
+  `miniapp-compiler` (build), `miniapp-service-runtime` (engine) and
+  `miniapp-view-runtime` / `miniapp-view-web` (view).
+- **Legacy examples.** `packages/miniapp-examples/` is deleted: the eight TSX
+  samples plus `counter` and `shell`, with the ten tracked `dist/*.japp`
+  artifacts and their assets. The samples have no production users; the new
+  samples are `miniapp-examples-v2/qchat-hello` and `qchat-notes`. The register
+  rows 21 and 22 (`counter`, `shell`) were already replaced at M6/M7 and close
+  here with the folder.
+- **Legacy UI contract.** `packages/contracts/miniapp-ui.contract.json`,
+  `generate-miniapp-ui.mjs` and its `.d.mts` types are deleted. The component
+  registry now lives in `miniapp-contracts`; nothing generates the Dart, TS and
+  Monaco files from the old JSON.
+- **Root scripts.** `qapp`, `test:qapp`, `contract:generate` and
+  `contract:check` left `package.json`. `check:miniapp`, `test:miniapp` and
+  `build:miniapp-host` stay, because they cover the new packages.
+- **Workspace and typecheck.** `packages/miniapp-framework` left
+  `pnpm-workspace.yaml`; the two `exclude` entries that only silenced the
+  deleted package and examples left `tsconfig.json`; `pnpm install
+  --lockfile-only` rewrote `pnpm-lock.yaml` without either importer and the
+  lockfile no longer contains `miniapp-framework`, `miniapp-examples` or any
+  transitive of the old SDK.
+- **Studio sidecar.** `apps/miniapp-ide/scripts/prepare-sidecar.mjs` used the
+  legacy framework folder to resolve `esbuild`. It now declares its own
+  `esbuild: 0.27.7` devDependency and resolves from the IDE folder, the
+  device-host and view-web packages, then the repo root.
+- **Kept for task 10.** `packages/contracts/index.ts` and
+  `packages/contracts/miniapps.ts` stay because the legacy server module and
+  `tests/miniapps.test.ts` still import them; task 10 removes both sides
+  together. `apps/developer/dashboard.tsx` still advertises `@mna/qchat` and is
+  cleaned in task 11.
+
+Evidence: `pnpm typecheck` (`tsc --noEmit`) passes with no framework importer
+left; `pnpm check:miniapp` passes the isolation, WebView-asset and service-host
+checks; `pnpm --filter @qchat/miniapp-ide prepare:sidecar` bundles
+`build.mjs` (153 KB), `simulate.mjs` (253 KB) and `source.mjs` (11 KB) with no
+framework path. `pnpm install --lockfile-only` is clean and the lockfile has no
+legacy importer.
+
+Labels: the deletions, the workspace/lockfile/`tsconfig` cleanup, the root
+script removal and the sidecar resolution are `VERIFIED` by the lockfile, the
+typecheck, `check:miniapp` and a real sidecar bundle. The CI build of every
+package against the new lockfile is checked after the push; a device run and a
+real Studio packaging flow are `BLOCKED` on a device and a deployed server. No
+iOS code changed, so this task expects no macOS minutes.
 
 
 

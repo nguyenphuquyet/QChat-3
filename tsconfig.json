@@ -19,8 +19,6 @@
   ],
   "exclude": [
     "node_modules",
-    "apps/miniapp-ide",
-    "packages/miniapp-examples",
-    "packages/miniapp-framework/dist"
+    "apps/miniapp-ide"
   ]
 }
