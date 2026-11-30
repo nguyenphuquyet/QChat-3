@@ -30,7 +30,7 @@ export function ActivityBar({
   const setSidebarOpen = useStudio((state) => state.setSidebarOpen);
   const setBottomOpen = useStudio((state) => state.setBottomOpen);
   const setBottomTab = useStudio((state) => state.setBottomTab);
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const project = useStudio((state) => state.project);
   const { t } = useI18n();
 
@@ -81,7 +81,7 @@ export function ActivityBar({
         t("activity.terminal"),
         () => {
           setBottomOpen(true);
-          setBottomTab("terminal");
+          setBottomTab("output");
         },
       )}
 
@@ -90,7 +90,7 @@ export function ActivityBar({
           className="mb-1 flex h-8 w-8 items-center justify-center rounded-sm border border-white/[0.08] bg-white/[0.03]"
           title={project ? t("activity.projectTitle", { name: project.name }) : t("activity.noProject")}
         >
-          {project?.manifest ? (
+          {project ? (
             <span className="text-[10px] font-bold text-accent-300">
               {project.name.slice(0, 2).toUpperCase()}
             </span>
@@ -102,13 +102,13 @@ export function ActivityBar({
         {rail("about", <CircleHelp size={22} strokeWidth={1.5} />, t("activity.about"), onAbout)}
         <button
           className="flex h-8 w-8 items-center justify-center"
-          title={cli?.ready ? t("activity.cliConnected") : t("activity.cliMissing")}
+          title={node?.ready ? t("activity.nodeConnected") : t("activity.nodeMissing")}
           onClick={onSettings}
         >
           <span
             className={cn(
               "h-2 w-2 rounded-full",
-              cli?.ready ? "bg-mint-400" : "bg-amber-400",
+              node?.ready ? "bg-mint-400" : "bg-amber-400",
             )}
           />
         </button>

@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   ChevronDown,
   CircleAlert,
-  Clock3,
   Eraser,
   Maximize2,
   Minimize2,
-  Play,
   Square,
   Terminal as TerminalIcon,
   TriangleAlert,
@@ -33,16 +31,8 @@ export function BottomPanel({
   const clearLogs = useStudio((state) => state.clearLogs);
   const buildStatus = useStudio((state) => state.buildStatus);
   const cancelBuild = useStudio((state) => state.cancelBuild);
-  const miniProject = useStudio((state) => state.project?.mini ?? null);
-  const devRunning = useStudio((state) => state.devRunning);
-  const runTerminal = useStudio((state) => state.runTerminal);
-  const stopDev = useStudio((state) => state.stopDev);
-  const [command, setCommand] = useState("");
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const terminalHistory = useStudio((state) => state.terminalHistory);
   const outputRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
-  const inputRef = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
 
   useEffect(() => {
@@ -51,23 +41,8 @@ export function BottomPanel({
     if (node) node.scrollTop = node.scrollHeight;
   }, [logs, tab]);
 
-  useEffect(() => {
-    if (tab === "terminal") {
-      window.setTimeout(() => inputRef.current?.focus(), 60);
-    }
-  }, [tab]);
-
   const errors = problems.filter((problem) => problem.severity === "error").length;
-  const warnings = problems.length - errors;
   const running = buildStatus === "running";
-
-  const execute = () => {
-    const value = command.trim();
-    if (!value) return;
-    setCommand("");
-    setHistoryIndex(-1);
-    void runTerminal(value);
-  };
 
   return (
     <section
@@ -108,19 +83,10 @@ export function BottomPanel({
               </span>
             ) : null}
           </button>
-          <button
-            className={cn(
-              "flex h-7 items-center gap-1.5 rounded px-2.5 text-[10px] font-semibold uppercase tracking-wider transition",
-              tab === "terminal" ? "bg-white/[0.06] text-studio-100" : "text-studio-500 hover:text-studio-300",
-            )}
-            onClick={() => setTab("terminal")}
-          >
-            {t("bottom.terminal")}
-          </button>
         </div>
 
         <div className="ml-auto flex items-center gap-1.5 pr-1">
-          {running && miniProject ? (
+          {running ? (
             <button
               className="flex items-center gap-1 rounded-full border border-rose-400/20 bg-rose-400/[0.08] px-2 py-0.5 text-[9px] font-semibold text-rose-300"
               onClick={() => void cancelBuild()}
@@ -135,17 +101,6 @@ export function BottomPanel({
               <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-accent-400/30 border-t-accent-300" />
               {t("bottom.working")}
             </span>
-          ) : null}
-          {devRunning ? (
-            <button
-              className="flex items-center gap-1 rounded-full border border-mint-400/20 bg-mint-400/[0.08] px-2 py-0.5 text-[9px] font-semibold text-mint-400"
-              onClick={() => void stopDev()}
-              title={t("bottom.stopDev")}
-            >
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint-400" />
-              {t("bottom.watching")}
-              <Square size={7} />
-            </button>
           ) : null}
           <button className="icon-btn h-6 w-6" onClick={clearLogs} title={t("bottom.clear")}>
             <Eraser size={12} />
@@ -238,65 +193,6 @@ export function BottomPanel({
               ))}
             </div>
           )}
-        </div>
-      ) : null}
-
-      {tab === "terminal" ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[10px] leading-[1.65]">
-            {terminalHistory.length === 0 ? (
-              <div className="mb-2 text-studio-600">
-                {t("bottom.terminalHint")}
-              </div>
-            ) : (
-              terminalHistory
-                .slice()
-                .reverse()
-                .map((item, index) => (
-                  <div key={`${item}-${index}`} className="flex gap-1.5 text-studio-400">
-                    <span className="text-mint-400">❯</span>
-                    <span className="break-all">{item}</span>
-                  </div>
-                ))
-            )}
-            <div className="mt-2 flex items-center gap-1.5 text-[9px] text-studio-600">
-              <Clock3 size={9} /> {t("bottom.terminalNote")}
-            </div>
-          </div>
-          <div className="flex items-center gap-2 border-t border-white/[0.05] px-3 py-2">
-            <span className="font-mono text-[10px] text-mint-400">qapp</span>
-            <input
-              ref={inputRef}
-              value={command}
-              onChange={(event) => setCommand(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  execute();
-                } else if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  const next = Math.min(historyIndex + 1, terminalHistory.length - 1);
-                  if (next >= 0) {
-                    setHistoryIndex(next);
-                    setCommand(terminalHistory[next]);
-                  }
-                } else if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  const next = Math.max(historyIndex - 1, -1);
-                  setHistoryIndex(next);
-                  setCommand(next < 0 ? "" : terminalHistory[next]);
-                }
-              }}
-              placeholder="build --dir ."
-              className="min-w-0 flex-1 bg-transparent font-mono text-[10.5px] text-studio-200 outline-none placeholder:text-studio-600"
-            />
-            <button
-              className="flex h-6 items-center gap-1 rounded border border-white/[0.08] bg-white/[0.04] px-2 text-[9px] font-semibold text-studio-300 transition hover:border-white/15 hover:text-white"
-              onClick={execute}
-            >
-              <Play size={9} /> {t("bottom.run")}
-            </button>
-          </div>
         </div>
       ) : null}
     </section>

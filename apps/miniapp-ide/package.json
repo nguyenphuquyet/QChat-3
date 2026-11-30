@@ -2,7 +2,7 @@
   "name": "@qchat/miniapp-ide",
   "private": true,
   "version": "1.0.0",
-  "description": "QChat Mini App Studio — a desktop IDE for building TSX mini apps",
+  "description": "QChat Mini App Studio — a desktop IDE for WXML mini apps",
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare-simulator.mjs && vite",
@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sidecar.json --noEmit",
     "tauri": "tauri",
     "bundle:windows": "tauri build --bundles nsis,msi",
-    "prepare:cli": "node scripts/prepare-cli.mjs",
     "prepare:sidecar": "node scripts/prepare-sidecar.mjs",
     "prepare:simulator": "node scripts/prepare-simulator.mjs"
   },

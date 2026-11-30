@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ActivityBar } from "./components/ActivityBar";
 import { AboutDialog } from "./components/AboutDialog";
@@ -9,7 +8,6 @@ import { CommandPalette } from "./components/CommandPalette";
 import { DocsPanel } from "./components/DocsPanel";
 import { EditorArea, Welcome } from "./components/EditorArea";
 import { NewProjectDialog } from "./components/NewProjectDialog";
-import { PreviewPanel } from "./components/PreviewPanel";
 import { SimulatorPanel } from "./components/SimulatorPanel";
 import { ProjectChooserDialog } from "./components/ProjectChooserDialog";
 import { ProjectSettingsDialog } from "./components/ProjectSettingsDialog";
@@ -23,7 +21,7 @@ import { runAction } from "./lib/feedback";
 import { useStudio } from "./lib/store";
 import { useI18n } from "./lib/useI18n";
 import { cn } from "./lib/utils";
-import type { DevExit, DevLog, ProjectCandidate } from "./types";
+import type { ProjectCandidate } from "./types";
 
 const SIDEBAR_MIN = 190;
 const SIDEBAR_MAX = 460;
@@ -93,12 +91,6 @@ export default function App() {
   const openProject = useStudio((state) => state.openProject);
   const saveActive = useStudio((state) => state.saveActive);
   const buildProject = useStudio((state) => state.buildProject);
-  const runTests = useStudio((state) => state.runTests);
-  const startDev = useStudio((state) => state.startDev);
-  const stopDev = useStudio((state) => state.stopDev);
-  const devRunning = useStudio((state) => state.devRunning);
-  const handleDevLog = useStudio((state) => state.handleDevLog);
-  const handleDevExit = useStudio((state) => state.handleDevExit);
   const pollDisk = useStudio((state) => state.pollDisk);
   const saveAllDirty = useStudio((state) => state.saveAllDirty);
   const projectPath = project?.path ?? null;
@@ -154,7 +146,7 @@ export default function App() {
     },
   };
 
-  // Boot: detect the CLI and reopen the last project once.
+  // Boot: detect Node and reopen the last project once.
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
@@ -179,41 +171,12 @@ export default function App() {
     };
   }, [projectPath, pollDisk]);
 
-  // Tauri dev-watcher event bridge.
-  useEffect(() => {
-    if (!api.isDesktop()) return;
-    const disposers: Array<() => void> = [];
-    let cancelled = false;
-    void (async () => {
-      try {
-        const unlistenLog = await listen<DevLog>("qapp-dev-log", (event) => {
-          handleDevLog(event.payload);
-        });
-        const unlistenExit = await listen<DevExit>("qapp-dev-exit", (event) => {
-          handleDevExit(event.payload);
-        });
-        if (cancelled) {
-          unlistenLog();
-          unlistenExit();
-          return;
-        }
-        disposers.push(unlistenLog, unlistenExit);
-      } catch {
-        // Events are unavailable outside a packaged/dev Tauri shell.
-      }
-    })();
-    return () => {
-      cancelled = true;
-      for (const dispose of disposers) dispose();
-    };
-  }, [handleDevLog, handleDevExit]);
-
-  // Close native dev watcher when the window goes away.
+  // Flush auto-saved files when the window goes away. The simulator is owned by
+  // its panel, which stops the sidecar on unmount.
   useEffect(() => {
     const onUnload = () => {
       const state = useStudio.getState();
       if (state.settings.autoSave) void state.saveAllDirty();
-      if (api.isDesktop()) void api.stopDev();
     };
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
@@ -285,23 +248,13 @@ export default function App() {
       if (event.key === "F5") {
         event.preventDefault();
         if (!project) return;
-        if (devRunning) void stopDev();
-        else void runAction(() => startDev(), t("common.devStarted"));
+        void runAction(() => buildProject(), t("common.packageBuilt"));
         return;
       }
       if (mod && key === "b") {
         event.preventDefault();
         if (!project) return;
-        void runAction(
-          () => buildProject(event.shiftKey),
-          event.shiftKey ? t("common.bundleBuilt") : t("common.packageBuilt"),
-        );
-        return;
-      }
-      if (mod && key === "t") {
-        event.preventDefault();
-        if (!project) return;
-        void runAction(() => runTests(), t("common.runtimePassed"));
+        void runAction(() => buildProject(), t("common.packageBuilt"));
         return;
       }
       if (mod && key === "s") {
@@ -324,12 +277,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     project,
-    devRunning,
     buildProject,
-    runTests,
     saveActive,
-    startDev,
-    stopDev,
     t,
   ]);
 
@@ -470,11 +419,7 @@ export default function App() {
               className="min-h-0 shrink-0 overflow-hidden"
               style={{ width: previewWidth }}
             >
-              {project?.mini ? (
-                <SimulatorPanel onClose={() => setPreviewOpen(false)} />
-              ) : (
-                <PreviewPanel onClose={() => setPreviewOpen(false)} />
-              )}
+              <SimulatorPanel onClose={() => setPreviewOpen(false)} />
             </div>
           </>
         ) : null}

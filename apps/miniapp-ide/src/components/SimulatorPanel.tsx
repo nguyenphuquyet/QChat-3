@@ -821,7 +821,7 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
                       <button
                         className="mt-1 flex items-center gap-1 rounded bg-accent-500 px-3 py-1.5 text-[10px] font-semibold text-white hover:bg-accent-600 disabled:opacity-50"
                         onClick={() =>
-                          void runAction(() => buildProject(false), t("common.packageBuilt"))
+                          void runAction(() => buildProject(), t("common.packageBuilt"))
                         }
                         disabled={buildStatus === "running"}
                       >
@@ -983,7 +983,7 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
         <div className="mt-3 flex gap-1.5">
           <button
             className="flex h-7 flex-1 items-center justify-center gap-1 rounded bg-accent-500 text-[8.5px] font-semibold text-white hover:bg-accent-600 disabled:opacity-50"
-            onClick={() => void runAction(() => buildProject(false), t("common.packageBuilt"))}
+            onClick={() => void runAction(() => buildProject(), t("common.packageBuilt"))}
             disabled={buildStatus === "running"}
           >
             {buildStatus === "running" ? (

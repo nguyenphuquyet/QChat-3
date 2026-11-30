@@ -1,135 +1,113 @@
 # QChat Mini App Studio
 
-Desktop IDE for native QChat mini apps. It edits TSX projects, runs the real
-`@mna/qchat` CLI, typechecks with the bundled SDK typings and produces
-`.japp` packages for the Flutter QuickJS runtime. It is **not** a WebView app
-host: the preview panel summarises the package (manifest, permissions, size,
-checksum) instead of rendering HTML.
+Desktop IDE for native QChat mini apps. A project is a WXML folder (`app.json`,
+`app.js`, `app.wxss`, pages under `pages/*`) built by
+`@qchat/miniapp-compiler`; the IDE never runs an external CLI. The Simulator
+runs the real platform runtimes: the Service Runtime in Node and the View
+Runtime in an iframe, connected by the same bridge envelope a device uses.
 
-Stack: Tauri v2, React 19, Vite 8, Tailwind CSS 4, Monaco Editor 0.57, Zustand
-and a small Rust backend that wraps the Node CLI.
+Stack: Tauri 2, React 19, Vite 8, Tailwind CSS 4, Monaco Editor 0.57, Zustand,
+`@qchat/miniapp-compiler`, `@qchat/miniapp-service-runtime` and
+`@qchat/miniapp-view-web`.
 
 ## Requirements
 
 - Node.js 20 or newer (24 recommended)
-- pnpm 10.11.0 through Corepack
-- Rust stable and the [Tauri v2 system dependencies](https://v2.tauri.app/start/prerequisites/)
+- pnpm 10 through Corepack
+- Rust stable and the [Tauri 2 system dependencies](https://v2.tauri.app/start/prerequisites/)
   for desktop builds (`tauri dev` / `tauri build`)
 - WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux
 
 The web frontend can be developed without Rust; anything that touches the
-filesystem, the CLI or the dev watcher requires the Tauri shell.
+filesystem, a build or the Simulator requires the Tauri shell.
 
 ## Quick start
 
 ```sh
-cd apps/miniapp-ide
-corepack pnpm install
-corepack pnpm --filter @mna/qchat build   # from the repository root
-corepack pnpm prepare:cli
-corepack pnpm tauri dev
+pnpm install
+pnpm --filter @qchat/miniapp-ide dev            # UI in a browser, localhost:1420
+pnpm --filter @qchat/miniapp-ide tauri dev      # full desktop app
 ```
 
-`prepare:cli` copies the whole compiled SDK — subdirectories included, so
-`@mna/qchat/env` ships with it — plus esbuild (with the platform binary) and
-TypeScript into `src-tauri/resources/qapp`, and the QuickJS declarations into
-both `src-tauri/resources/types` and `src-tauri/resources/qapp/types`. The
-compiler accepts either location, and `tauri.conf.json` bundles both: a Studio
-that ships the CLI without `qchat-env.d.ts` type-checks `console`, `setTimeout`
-and `URL` as `Cannot find name`, which is exactly the error an incomplete
-resource set produces. Without the CLI copy the packaged app cannot build
-projects at all, although the IDE still detects a CLI from the repo checkout.
-
-Browser-only UI work:
+`tauri dev` and `tauri build` run `prepare:sidecar`, which bundles `build.mjs`,
+`simulate.mjs` and `source.mjs` into `src-tauri/resources/sidecar`. `dev`,
+`build` and `build:web` run `prepare:simulator`, which copies the view bundle
+from `packages/miniapp-view-web/dist` into `public/simulator` and writes the
+iframe page. Neither step needs the framework to be built separately.
 
 ```sh
-corepack pnpm dev
+pnpm --filter @qchat/miniapp-ide prepare:sidecar
+node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
+node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
+node apps/miniapp-ide/src-tauri/resources/sidecar/source.mjs --help
 ```
 
-It opens the full interface at <http://localhost:1420>, but filesystem, CLI and
-dev-watcher actions are disabled with a "desktop runtime required" message.
+In a browser, filesystem, build and Simulator actions are disabled with a
+"desktop runtime required" message.
 
-## CLI detection
+## Projects
 
-Every command runs through Node and the framework `dist/cli.js`. The backend
-resolves them in this order:
+A project is the WXML package folder itself. `app.json` declares `pages` and
+`window`; Studio writes only its own metadata to `.qchat/project.json`:
 
-1. Paths saved in **Settings → CLI & Studio** (`nodePath`, `cliPath`).
-2. `QCHAT_NODE` and `QCHAT_CLI` environment variables.
-3. Bundled resources next to the app: `resources/qapp/cli.js` and
-   `resources/node/node[.exe]`.
-4. The repository checkout, walking up from the executable and the working
-   directory to `packages/miniapp-framework/dist/cli.js`.
-5. `node` from `PATH` with the checkout CLI.
+- `appId` and `projectId` link the folder to a server app.
+- `permissions` is the declaration used by the next build; it becomes part of
+  the package manifest, not `app.json`.
 
-Node 20+ is required. If the framework has not been built, run
-`corepack pnpm --filter @mna/qchat build` first. The status bar shows the
-detected Node, CLI and platform versions; **Tools → Re-detect CLI** retries
-after changing settings.
+The project finder recognises a folder when `app.json` has a `pages` array. The
+display name comes from `window.navigationBarTitleText`, otherwise the folder
+name. A WXML package has no version file: each build takes the version and the
+server records it.
 
 ## Features
 
 - Explorer with create, rename and delete, plus Monaco tabs, unsaved-change
   tracking, auto-save and per-project cursor state.
-- Auto-save is on by default (`Settings → Editor`): a dirty tab is written after
-  a short idle, when the window loses focus and before every build, test or dev
-  run, so the CLI always reads what is on screen.
+- Monaco languages for WXML, WXSS, WXS, JS, TS and JSON, driven by the
+  contracts catalog. Diagnostics from the compiler become markers.
+- Auto-save is on by default: a dirty tab is written after a short idle, when
+  the window loses focus and before every build, so the compiler always reads
+  what is on screen.
 - External-edit sync: a 1.5 s stat-based watcher (`file_stamps` +
-  `tree_signature` in Rust) keeps tabs, the explorer and `manifest.json` in step
-  with edits made by other editors, the CLI or git. Clean tabs reload in place
-  with a notice, dirty tabs are flagged as conflicting and can be reloaded from
-  disk or kept, and deleted files are marked as missing.
-- TSX SDK typings and a `manifest.json` JSON schema injected into Monaco, so
-  `@mna/qchat` imports and permissions complete as you type. The component,
-  prop, event and style typings are generated from
-  `packages/contracts/miniapp-ui.contract.json` into
-  `src/lib/qchat-sdk.generated.ts`, so the editor and the device runtime never
-  disagree; run `corepack pnpm contract:generate` at the repository root after
-  changing the contract.
-- Project creation through `qapp create`, with starter, counter and blank
-  templates, permission and network-domain selection.
-- Build (`Ctrl+B`), build without typecheck (`Ctrl+Shift+B`), runtime test
-  (`Ctrl+T`), validate and inspect, with streamed CLI output and artifacts.
-- Dev watcher (`F5`) bridged over Tauri events, with stop, logs and exit code.
-- Device panel with manifest summary, permission badges, package size/checksum
-  and quick actions for the newest `.japp`.
-- Command palette (`Ctrl+K`), resizable panes, output/terminal/problems tabs,
-  settings and project settings dialogs.
+  `tree_signature` in Rust) keeps tabs, the explorer, artifacts and `app.json`
+  in step with edits made by other editors or git.
+- Build (`Ctrl+B` or `F5`): the bundled sidecar runs the real compiler and
+  writes `.qchat/build/view.json`, `manifest.json` and an unsigned `.qxpkg`.
+  Builds time out after 120 seconds and can be cancelled.
+- Simulator: the Service Runtime runs in Node, the View Runtime in a same-origin
+  iframe. It navigates declared routes, switches host theme, toggles declared
+  permissions and shows console output. The Inspector has WXML, Data, Storage,
+  API and Render tabs over the live `SampleHost`.
+- Packages panel lists `.qchat/build/*.qxpkg` and says plainly that they are
+  unsigned; installing on a device goes through the signing service.
+- Cloud panel signs in to `/api/v1` through Rust, uploads a deterministic source
+  ZIP, queues builds, downloads signed packages, publishes releases to
+  `stable|beta|canary|dev`, rolls back, and shows a dev-channel deep link with a
+  QR code. Refresh secrets stay in the OS credential store; access tokens never
+  reach the WebView.
+- Command palette (`Ctrl+K`), resizable panes, output/problems tabs, settings
+  and project settings dialogs.
 - Frameless window with a studio-themed title bar, custom window controls and
-  edge resizing, so the desktop chrome matches the dark UI.
-- Vietnamese (default), Chinese and English interfaces, a dark/light theme
-  switch, and bundled Be Vietnam Pro fonts for offline Vietnamese typography.
+  edge resizing.
+- Vietnamese (default), Chinese and English interfaces, dark/light themes, and
+  bundled Be Vietnam Pro fonts for offline Vietnamese typography.
 - In-app developer documentation (**Help → Developer docs**, the book icon in
-  the activity bar, or `Ctrl+K → docs`): a built-in guide to the studio plus the
-  repository documents (`docs/MINIAPPS.md`, `docs/ARCHITECTURE.md`,
+  the activity bar, or `Ctrl+K → docs`): a built-in studio guide plus the
+  repository documents (`docs/compatibility.md`, `docs/ARCHITECTURE.md`,
   `docs/DEPLOYMENT.md`) compiled straight from the repo, searchable and offline.
-- The browser/WebView right-click menu is suppressed; Monaco and opted-in
-  surfaces keep their own menus.
-- New projects default to `<Documents>/QChat Mini App Studio Project` and always
-  create a single folder named after the app (`.../game1`, never nested twice).
 
-Builds call the real CLI, so the artifact is exactly
-`dist/<slug>-<version>.japp`; the IDE also inspects it and surfaces checksum and
-file details.
+## Simulator boundaries
 
-## Localization and themes
+The Simulator is **not** device evidence. It runs a desktop WebView and Node,
+not Android/iOS WebView, Flutter, the OS keyboard, safe areas or device network
+policy. Its results are `UNVERIFIED` for any "runs on a device" claim; device
+preview requires the dev channel and a real phone.
 
-- **Vietnamese is the default language.** Chinese and English are also
-  available. Switch from **Settings → Appearance** or the language menu in the
-  title bar; it is persisted in `localStorage` (`qchat-miniapp-studio`) and
-  applied before the first paint.
-- Be Vietnam Pro (400/500/600/700, Vietnamese and Latin subsets) is bundled in
-  `src/assets/fonts` and declared with local `@font-face` rules, so Vietnamese
-  typography works offline. `html[lang="vi"]` maps `--font-sans` to it, while
-  Chinese and English keep Inter.
-- The IDE has dark (default) and light themes. The light theme inverts the
-  studio greyscale plus the `white` alpha utilities, so existing `text-white`,
-  `bg-white/*` and `border-white/*` classes adapt automatically. Brand
-  gradients, controls and the phone preview opt out with `data-keep-white` or
-  `data-keep-dark`. Monaco uses `qchat-studio-light` in light mode.
-- The native browser/WebView context menu is blocked globally. Monaco keeps its
-  own editor menu and any element can opt in with
-  `data-native-context-menu`.
+## Settings
+
+**Settings → Node.js** holds the Node path (leave empty to auto-detect) and the
+default projects folder. **Tools → Re-detect Node.js** retries after a change.
+The status bar shows the detected Node version and path.
 
 ## Icons and the Windows installer
 
@@ -161,82 +139,70 @@ wizard:
 }
 ```
 
-Paths are relative to `src-tauri/` (the CLI sets its working directory there).
-NSIS ships `Vietnamese.nlf` and Tauri ships its own Vietnamese strings, so the
-wizard, the maintenance page and the WebView2 prompts are all in Vietnamese;
-the selector appears because two languages are listed. Set
-`"languages": ["Vietnamese"]` and drop `displayLanguageSelector` to force
-Vietnamese everywhere. `headerImage` (150x57) and `sidebarImage` (164x314) BMPs
-can be added the same way if a branded header is wanted.
-
-## Resource preparation
-
-```sh
-corepack pnpm prepare:cli              # CLI + esbuild + TypeScript
-corepack pnpm prepare:cli -- --force   # rebuild even when the marker matches
-corepack pnpm prepare:cli -- --with-node
-```
-
-`--with-node` (or `QAPP_BUNDLE_NODE=1`) also copies the running Node binary into
-`src-tauri/resources/node`, so the installed IDE does not depend on a system
-Node. Expect roughly 80–110 MB of extra resources on Windows.
-
-The resource folders are gitignored; `prepare:cli` runs automatically before
-`tauri dev` and `tauri build` through `beforeDevCommand` / `beforeBuildCommand`.
+Paths are relative to `src-tauri/`. NSIS ships `Vietnamese.nlf` and Tauri ships
+its own Vietnamese strings, so the wizard, the maintenance page and the WebView2
+prompts are all in Vietnamese; the selector appears because two languages are
+listed. `headerImage` (150x57) and `sidebarImage` (164x314) BMPs can be added the
+same way if a branded header is wanted.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `corepack pnpm dev` | Vite frontend in a browser |
-| `corepack pnpm tauri dev` | Full desktop app with hot reload |
-| `corepack pnpm typecheck` | TypeScript checks |
-| `corepack pnpm build` | Typecheck and build the web bundle |
-| `corepack pnpm tauri build` | Native installers in `src-tauri/target/release/bundle` |
-| `corepack pnpm bundle:windows` | NSIS `.exe` + MSI installers (Windows only) |
-| `corepack pnpm prepare:cli` | Refresh bundled CLI resources |
+| `pnpm --filter @qchat/miniapp-ide dev` | Vite frontend in a browser |
+| `pnpm --filter @qchat/miniapp-ide tauri dev` | Full desktop app with hot reload |
+| `pnpm --filter @qchat/miniapp-ide typecheck` | TypeScript checks (app + sidecar) |
+| `pnpm --filter @qchat/miniapp-ide build` | Typecheck and build the web bundle |
+| `pnpm --filter @qchat/miniapp-ide tauri build` | Native installers in `src-tauri/target/release/bundle` |
+| `pnpm --filter @qchat/miniapp-ide bundle:windows` | NSIS `.exe` + MSI installers (Windows only) |
+| `pnpm --filter @qchat/miniapp-ide prepare:sidecar` | Bundle the build/simulator/source sidecars |
 | `python scripts/generate-icons.py <png>` | Regenerate every app/installer icon from one PNG |
 
-Windows builds produce both an NSIS `setup.exe` and an MSI package; use
-`corepack pnpm tauri build --bundles nsis,msi` (or `bundle:windows`) to request
-them explicitly. macOS builds a `.dmg` and Linux builds `.deb`/AppImage. macOS
-builds need Xcode command-line tools.
+Windows builds produce both an NSIS `setup.exe` and an MSI package. macOS builds
+a `.dmg` and Linux builds `.deb`/AppImage. macOS builds need Xcode command-line
+tools.
 
 ## CI
 
-`.github/workflows/miniapp-ide.yml` typechecks and builds the frontend, then
-builds installers on Windows, macOS and Ubuntu. It bundles Node, so the CI
-runners do not need a preinstalled Node for the packaged app. Artifacts are
-named `qchat-miniapp-studio-<os>-<sha>` and kept for 14 days. The Windows
-artifact contains both the NSIS installer and the MSI package. Unsigned macOS and
-Windows builds trigger the usual Gatekeeper/SmartScreen warnings; signing is not
+`.github/workflows/miniapp-ide.yml` typechecks and builds the frontend, verifies
+the bundled sidecars, runs the source-archive probe, and builds installers on
+Windows, macOS and Ubuntu. It bundles Node, so the runners do not need a
+preinstalled Node for the packaged app. Artifacts are named
+`qchat-miniapp-studio-<os>-<sha>` and kept for 14 days. The Windows artifact
+contains both the NSIS installer and the MSI package. Unsigned macOS and Windows
+builds trigger the usual Gatekeeper/SmartScreen warnings; signing is not
 configured.
 
 ## Layout
 
 ```
 apps/miniapp-ide/
-  src/                 React UI, store, CLI bridge, i18n and Monaco setup
-  src/assets/fonts/    Bundled Be Vietnam Pro woff2 subsets
-  src-tauri/           Rust commands, capabilities, icons and config
-  src-tauri/icons/source/qchat-app-icon.png  Source image for the icon pipeline
-  scripts/prepare-cli.mjs
+  sidecar/build.ts      compiler sidecar: view.json, manifest.json, .qxpkg
+  sidecar/simulate.ts   Service Runtime + WXML compiler, JSON-line stdio
+  sidecar/source.ts     deterministic source ZIP for /api/v1 uploads
+  src/                  React UI, store, Rust bridge, i18n and Monaco setup
+  src/assets/fonts/     Bundled Be Vietnam Pro woff2 subsets
+  src-tauri/            Rust commands, capabilities, icons and config
+  scripts/prepare-sidecar.mjs
+  scripts/prepare-simulator.mjs
   scripts/generate-icons.py
 ```
 
-`src-tauri/src/lib.rs` exposes `detect_cli`, `run_cli`, `start_dev`, `stop_dev`,
-tree/file CRUD, artifact listing, `file_stamps` / `tree_signature` for the disk
-watcher and the `qapp-dev-log` / `qapp-dev-exit` events. Only the dialog, opener,
-core path and core window permissions are granted.
+`src-tauri/src/lib.rs` exposes `detect_node`, `build_project`,
+`create_source_archive`, the Simulator commands, the `/api/v1` commands, tree and
+file CRUD, artifact listing, and `file_stamps` / `tree_signature` for the disk
+watcher. Only the dialog, opener, core path and core window permissions are
+granted.
 
 ## Verification status
 
-- `corepack pnpm typecheck` and `corepack pnpm build` run for the frontend in the
-  workflow above.
-- The bundled resource set builds a real `.japp` through
-  `resources/qapp/cli.js build`, including typechecking and esbuild.
-- `cargo check`, `tauri dev` and installer builds are **unverified on this
-  machine** because no Rust toolchain is installed; they run only in the
-  workflow above or on a Rust-equipped host.
+- `pnpm --filter @qchat/miniapp-ide typecheck`, `build:web` and the sidecar
+  probes run in the workflow above.
+- `cargo check`, `tauri dev` and installer builds are **unverified on machines
+  without a Rust toolchain**; they run only in the workflow or on a
+  Rust-equipped host.
+- Desktop click-through of the Simulator, cloud releases, rollback and QR is
+  unverified without a running desktop shell.
 - A live backend upload/review/release run and mobile device execution of a
-  packaged app remain unverified from the platform work.
+  packaged app remain unverified; device evidence is `BLOCKED` until a phone is
+  available.

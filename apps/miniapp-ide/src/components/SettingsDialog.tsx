@@ -26,7 +26,6 @@ import { Dialog, DialogHeader, Spinner, Toggle } from "./ui";
 
 const DEFAULTS: StudioSettings = {
   nodePath: "",
-  cliPath: "",
   projectsDir: "",
   autoSave: true,
   fontSize: 13,
@@ -45,7 +44,7 @@ export function SettingsDialog({
   onClose: () => void;
 }) {
   const settings = useStudio((state) => state.settings);
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const detecting = useStudio((state) => state.detecting);
   const updateSettings = useStudio((state) => state.updateSettings);
   const detect = useStudio((state) => state.detect);
@@ -71,8 +70,8 @@ export function SettingsDialog({
     updateSettings(draft);
     const info = await detect();
     setSaving(false);
-    if (info?.ready) toast.success(t("settings.cliConnectedToast"));
-    else toast.error(info?.error || t("settings.cliNotFoundToast"));
+    if (info?.ready) toast.success(t("settings.nodeConnectedToast"));
+    else toast.error(info?.error || t("settings.nodeNotFoundToast"));
     if (close) onClose();
   };
 
@@ -161,17 +160,17 @@ export function SettingsDialog({
 
             <section>
               <div className="mb-2 flex items-center justify-between">
-                <span className="label mb-0">QChat CLI</span>
+                <span className="label mb-0">Node.js</span>
                 <span
                   className={cn(
                     "flex items-center gap-1 rounded-full px-2 py-0.5 text-[8.5px] font-semibold",
-                    cli?.ready
+                    node?.ready
                       ? "bg-mint-400/10 text-mint-400"
                       : "bg-amber-400/10 text-amber-300",
                   )}
                 >
-                  <span className={cn("h-1.5 w-1.5 rounded-full", cli?.ready ? "bg-mint-400" : "bg-amber-400")} />
-                  {cli?.ready ? t("settings.cliConnected") : t("settings.cliNotConnected")}
+                  <span className={cn("h-1.5 w-1.5 rounded-full", node?.ready ? "bg-mint-400" : "bg-amber-400")} />
+                  {node?.ready ? t("settings.nodeConnected") : t("settings.nodeNotConnected")}
                 </span>
               </div>
 
@@ -196,28 +195,9 @@ export function SettingsDialog({
                   <FolderOpen size={12} />
                 </button>
               </div>
-
-              <label className="label mt-3" htmlFor="cli-path">{t("settings.cliScript")}</label>
-              <div className="flex gap-1.5">
-                <input
-                  id="cli-path"
-                  className="field font-mono text-[10px]"
-                  value={draft.cliPath}
-                  onChange={(event) => set("cliPath", event.target.value)}
-                  placeholder={t("settings.cliPlaceholder")}
-                />
-                <button
-                  className="btn btn-secondary h-[34px] px-2.5"
-                  onClick={() => {
-                    void api.pickFile(draft.cliPath).then((path) => {
-                      if (path) set("cliPath", path);
-                    });
-                  }}
-                  title={t("common.browse")}
-                >
-                  <FolderOpen size={12} />
-                </button>
-              </div>
+              <p className="mt-1.5 text-[9px] leading-4 text-studio-500">
+                {t("settings.nodeHint")}
+              </p>
 
               <label className="label mt-3" htmlFor="projects-dir">{t("settings.defaultLocation")}</label>
               <div className="flex gap-1.5">
@@ -292,8 +272,8 @@ export function SettingsDialog({
               <div className="label">{t("settings.commands")}</div>
               <div className="space-y-1.5">
                 {[
-                  "corepack pnpm install",
-                  "corepack pnpm --filter @mna/qchat build",
+                  "pnpm install",
+                  "pnpm --filter @qchat/miniapp-ide bundle:windows",
                 ].map((command) => (
                   <div
                     key={command}
@@ -315,42 +295,32 @@ export function SettingsDialog({
           <aside className="border-t border-white/[0.065] bg-black/15 p-5 md:border-l md:border-t-0">
             <div className="label">{t("settings.detected")}</div>
             <div className="space-y-2.5">
-              <InfoRow icon={<Cpu size={11} />} label={t("settings.node")} value={cli?.nodeVersion || t("common.notDetected")} ok={Boolean(cli?.nodeVersion)} />
-              <InfoRow icon={<Terminal size={11} />} label={t("settings.cli")} value={cli?.cliVersion || t("common.notDetected")} ok={Boolean(cli?.ready)} />
-              <InfoRow icon={<Settings size={11} />} label={t("settings.platform")} value={`${cli?.platform || "—"} ${cli?.arch || ""}`} ok />
+              <InfoRow icon={<Cpu size={11} />} label={t("settings.node")} value={node?.version || t("common.notDetected")} ok={Boolean(node?.version)} />
+              <InfoRow icon={<Settings size={11} />} label={t("settings.platform")} value={`${node?.platform || "—"} ${node?.arch || ""}`} ok />
             </div>
 
             <div className="mt-3">
-              <div className="text-[8.5px] uppercase tracking-wider text-studio-500">{t("settings.resolvedCli")}</div>
+              <div className="text-[8.5px] uppercase tracking-wider text-studio-500">{t("settings.resolvedNode")}</div>
               <div className="mt-1 break-all rounded border border-white/[0.06] bg-black/20 p-2 font-mono text-[8.5px] leading-4 text-studio-400">
-                {cli?.cliPath || t("common.notFound")}
+                {node?.path || t("common.notFound")}
               </div>
             </div>
 
-            {cli?.workspace ? (
-              <div className="mt-3">
-                <div className="text-[8.5px] uppercase tracking-wider text-studio-500">{t("settings.workspace")}</div>
-                <div className="mt-1 break-all rounded border border-white/[0.06] bg-black/20 p-2 font-mono text-[8.5px] leading-4 text-studio-400">
-                  {cli.workspace}
-                </div>
-              </div>
-            ) : null}
-
             <div className="mt-3 rounded border border-white/[0.06] bg-white/[0.02] p-3">
               <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-wider text-studio-500">
-                <Info size={10} /> {t("settings.freshCheckout")}
+                <Info size={10} /> {t("settings.bundledRuntime")}
               </div>
               <p className="mt-1.5 text-[9px] leading-4 text-studio-500">
-                {t("settings.freshCheckoutDesc")}
+                {t("settings.bundledRuntimeDesc")}
               </p>
               <p className="mt-1.5 break-all font-mono text-[8.5px] leading-4 text-studio-400">
-                {joinPath(cli?.workspace || "…", "packages", "miniapp-framework", "dist", "cli.js")}
+                {joinPath("…", "sidecar", "build.mjs")}
               </p>
               <button
                 className="mt-2 flex w-full items-center justify-center gap-1.5 rounded border border-white/[0.08] bg-white/[0.04] py-1.5 text-[9px] font-medium text-studio-300 transition hover:border-white/15 hover:text-white"
-                onClick={() => void copy(joinPath(cli?.workspace || "", "packages", "miniapp-framework", "dist", "cli.js"))}
+                onClick={() => void copy("sidecar/build.mjs")}
               >
-                <Copy size={10} /> {t("settings.copyCliPath")}
+                <Copy size={10} /> {t("settings.copySidecarPath")}
               </button>
             </div>
 
@@ -359,10 +329,10 @@ export function SettingsDialog({
                 <CircleAlert size={12} className="mt-0.5 shrink-0" />
                 {t("settings.browserWarning")}
               </div>
-            ) : cli?.error ? (
+            ) : node?.error ? (
               <div className="mt-3 flex gap-2 rounded border border-rose-400/20 bg-rose-400/[0.06] p-2.5 text-[9px] leading-4 text-rose-200/90">
                 <CircleAlert size={12} className="mt-0.5 shrink-0" />
-                {cli.error}
+                {node.error}
               </div>
             ) : null}
           </aside>

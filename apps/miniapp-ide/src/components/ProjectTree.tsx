@@ -58,7 +58,7 @@ function FileIcon({ name }: { name: string }) {
   if (/\.(png|jpe?g|gif|webp|svg)$/.test(lower)) {
     return <Image size={14} className="text-rose-300" />;
   }
-  if (lower.endsWith(".japp")) return <Package size={14} className="text-mint-400" />;
+  if (lower.endsWith(".qxpkg")) return <Package size={14} className="text-mint-400" />;
   if (lower.endsWith(".lock")) return <LockKeyhole size={14} className="text-studio-500" />;
   return <File size={14} className="text-studio-400" />;
 }

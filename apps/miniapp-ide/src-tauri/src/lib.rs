@@ -39,11 +39,6 @@ const IGNORED_DIRECTORIES: &[&str] = &[
 
 const IGNORED_FILES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
 
-#[derive(Default)]
-struct DevState {
-    child: Mutex<Option<Child>>,
-}
-
 /// One build at a time. `cancel` takes the child out and kills its tree, so a
 /// waiting `build_project` sees the child disappear and reports cancellation.
 #[derive(Default, Clone)]
@@ -60,27 +55,18 @@ struct SimulatorState {
     stdin: Mutex<Option<ChildStdin>>,
 }
 
+/// The Node runtime the build and simulator sidecars need. Studio has no
+/// other external dependency: the compiler, the service runtime and the view
+/// bundle all run inside Node.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CliInfo {
+struct NodeInfo {
     ready: bool,
-    node_path: Option<String>,
-    node_version: Option<String>,
-    cli_path: Option<String>,
-    cli_version: Option<String>,
-    workspace: Option<String>,
+    path: Option<String>,
+    version: Option<String>,
     platform: String,
     arch: String,
     error: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct CliOutput {
-    code: i32,
-    stdout: String,
-    stderr: String,
-    duration_ms: u64,
 }
 
 #[derive(Serialize)]
@@ -139,19 +125,6 @@ struct FileStamp {
     exists: bool,
     size: u64,
     modified_ms: Option<u64>,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DevLog {
-    stream: String,
-    line: String,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DevExit {
-    code: i32,
 }
 
 fn command_for(program: &str) -> Command {
@@ -257,62 +230,6 @@ fn find_node(explicit: &str, app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
-fn find_cli(explicit: &str, app: &AppHandle) -> Option<PathBuf> {
-    let trimmed = explicit.trim();
-    if !trimmed.is_empty() {
-        let candidate = PathBuf::from(trimmed);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    if let Ok(value) = std::env::var("QCHAT_CLI") {
-        let candidate = PathBuf::from(value);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    let mut roots: Vec<PathBuf> = Vec::new();
-
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        roots.push(resource_dir.join("qapp"));
-        roots.push(resource_dir.join("resources").join("qapp"));
-        roots.push(resource_dir);
-    }
-
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            roots.extend(parent.ancestors().map(Path::to_path_buf));
-        }
-    }
-
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.extend(cwd.ancestors().map(Path::to_path_buf));
-    }
-
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    roots.push(manifest_dir.clone());
-    roots.extend(manifest_dir.ancestors().map(Path::to_path_buf));
-
-    for root in roots {
-        for relative in [
-            "cli.js",
-            "qapp/cli.js",
-            "packages/miniapp-framework/dist/cli.js",
-            "apps/miniapp-ide/resources/qapp/cli.js",
-            "resources/qapp/cli.js",
-        ] {
-            let candidate = root.join(relative);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-
-    None
-}
-
 fn find_sidecar(app: &AppHandle, name: &str) -> Option<PathBuf> {
     if let Ok(value) = std::env::var("QCHAT_SIDECAR") {
         let candidate = PathBuf::from(value);
@@ -349,158 +266,31 @@ fn find_sidecar(app: &AppHandle, name: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|candidate| candidate.is_file())
 }
 
-fn find_workspace(cli: &Path) -> Option<PathBuf> {
-    for ancestor in cli.ancestors() {
-        if ancestor
-            .join("packages")
-            .join("miniapp-framework")
-            .join("package.json")
-            .is_file()
-        {
-            return Some(ancestor.to_path_buf());
-        }
-    }
-    for ancestor in cli.ancestors() {
-        if ancestor.join("package.json").is_file() && ancestor.join("apps").is_dir() {
-            return Some(ancestor.to_path_buf());
-        }
-    }
-    None
-}
-
-fn cli_version(node: &Path, cli: &Path) -> Result<String, String> {
-    let output = command_for(&node.to_string_lossy())
-        .arg(cli)
-        .arg("version")
-        .output()
-        .map_err(|error| format!("Could not start the QChat CLI: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    if output.status.success() {
-        Ok(if stdout.is_empty() { "unknown".into() } else { stdout })
-    } else {
-        Err(if stderr.is_empty() {
-            format!("`qapp version` exited with code {}", output.status.code().unwrap_or(-1))
-        } else {
-            stderr
-        })
-    }
-}
-
-fn detect_blocking(app: &AppHandle, node: &str, cli: &str) -> CliInfo {
+fn detect_node_blocking(app: &AppHandle, node: &str) -> NodeInfo {
     let platform = std::env::consts::OS.to_string();
     let arch = std::env::consts::ARCH.to_string();
 
-    let node_path = find_node(node, app);
-    let Some(node_path) = node_path else {
-        return CliInfo {
-            ready: false,
-            node_path: None,
-            node_version: None,
-            cli_path: None,
-            cli_version: None,
-            workspace: None,
-            platform,
-            arch,
-            error: Some(
-                "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
-                    .into(),
-            ),
-        };
-    };
-
-    let node_version = probe_node(&node_path);
-
-    let cli_path = find_cli(cli, app);
-    let Some(cli_path) = cli_path else {
-        return CliInfo {
-            ready: false,
-            node_path: Some(node_path.to_string_lossy().to_string()),
-            node_version,
-            cli_path: None,
-            cli_version: None,
-            workspace: None,
-            platform,
-            arch,
-            error: Some(
-                "The QChat CLI was not found. Build packages/miniapp-framework, or set the CLI path in Studio settings."
-                    .into(),
-            ),
-        };
-    };
-
-    let workspace = find_workspace(&cli_path).map(|path| path.to_string_lossy().to_string());
-
-    match cli_version(&node_path, &cli_path) {
-        Ok(version) => CliInfo {
+    match find_node(node, app) {
+        Some(path) => NodeInfo {
             ready: true,
-            node_path: Some(node_path.to_string_lossy().to_string()),
-            node_version,
-            cli_path: Some(cli_path.to_string_lossy().to_string()),
-            cli_version: Some(version),
-            workspace,
+            version: probe_node(&path),
+            path: Some(path.to_string_lossy().to_string()),
             platform,
             arch,
             error: None,
         },
-        Err(error) => CliInfo {
+        None => NodeInfo {
             ready: false,
-            node_path: Some(node_path.to_string_lossy().to_string()),
-            node_version,
-            cli_path: Some(cli_path.to_string_lossy().to_string()),
-            cli_version: None,
-            workspace,
+            path: None,
+            version: None,
             platform,
             arch,
-            error: Some(error),
+            error: Some(
+                "Node.js 20 or newer was not found. Install Node, or set its path in Studio settings."
+                    .into(),
+            ),
         },
     }
-}
-
-fn run_cli_blocking(
-    app: &AppHandle,
-    args: &[String],
-    cwd: &str,
-    node: &str,
-    cli: &str,
-) -> Result<CliOutput, String> {
-    if args.is_empty() {
-        return Err("No CLI arguments were provided.".into());
-    }
-
-    let node_path = find_node(node, app).ok_or_else(|| {
-        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
-            .to_string()
-    })?;
-    let cli_path = find_cli(cli, app).ok_or_else(|| {
-        "The QChat CLI was not found. Build packages/miniapp-framework, or set the CLI path in Studio settings."
-            .to_string()
-    })?;
-
-    let started = Instant::now();
-    let mut command = command_for(&node_path.to_string_lossy());
-    command.arg(&cli_path).args(args);
-
-    if !cwd.trim().is_empty() {
-        // Spawning with a missing working directory fails with an opaque OS error
-        // (ERROR_DIRECTORY / os error 267 on Windows), so report it clearly.
-        let cwd_path = PathBuf::from(cwd);
-        if !cwd_path.is_dir() {
-            return Err(format!("The working directory does not exist: {cwd}"));
-        }
-        command.current_dir(cwd_path);
-    }
-
-    let output = command
-        .output()
-        .map_err(|error| format!("Could not run the QChat CLI: {error}"))?;
-
-    Ok(CliOutput {
-        code: output.status.code().unwrap_or(-1),
-        stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-        stderr: String::from_utf8_lossy(&output.stderr).to_string(),
-        duration_ms: started.elapsed().as_millis() as u64,
-    })
 }
 
 fn modified_ms(metadata: &fs::Metadata) -> Option<u64> {
@@ -581,35 +371,11 @@ fn kill_tree(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn stop_dev_inner(state: &DevState) {
-    let child = {
-        let mut guard = state.child.lock().unwrap();
-        guard.take()
-    };
-
-    if let Some(mut child) = child {
-        kill_tree(&mut child);
-    }
-}
-
 #[tauri::command]
-async fn detect_cli(app: AppHandle, node: String, cli: String) -> Result<CliInfo, String> {
-    tauri::async_runtime::spawn_blocking(move || detect_blocking(&app, &node, &cli))
+async fn detect_node(app: AppHandle, node: String) -> Result<NodeInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || detect_node_blocking(&app, &node))
         .await
         .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn run_cli(
-    app: AppHandle,
-    args: Vec<String>,
-    cwd: String,
-    node: String,
-    cli: String,
-) -> Result<CliOutput, String> {
-    tauri::async_runtime::spawn_blocking(move || run_cli_blocking(&app, &args, &cwd, &node, &cli))
-        .await
-        .map_err(|error| error.to_string())?
 }
 
 fn read_pipe(pipe: Option<impl Read>) -> String {
@@ -1018,116 +784,6 @@ fn stop_simulator(state: State<'_, SimulatorState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_dev(
-    app: AppHandle,
-    state: State<'_, DevState>,
-    cwd: String,
-    node: String,
-    cli: String,
-) -> Result<u32, String> {
-    if cwd.trim().is_empty() {
-        return Err("Open a project before starting the dev watcher.".into());
-    }
-
-    stop_dev_inner(&state);
-
-    let node_path = find_node(&node, &app).ok_or_else(|| {
-        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
-            .to_string()
-    })?;
-    let cli_path = find_cli(&cli, &app).ok_or_else(|| {
-        "The QChat CLI was not found. Build packages/miniapp-framework, or set the CLI path in Studio settings."
-            .to_string()
-    })?;
-
-    let mut command = command_for(&node_path.to_string_lossy());
-    command
-        .arg(&cli_path)
-        .arg("dev")
-        .arg("--dir")
-        .arg(&cwd)
-        .current_dir(&cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Could not start the dev watcher: {error}"))?;
-
-    let pid = child.id();
-
-    if let Some(stdout) = child.stdout.take() {
-        let handle = app.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                let _ = handle.emit(
-                    "qapp-dev-log",
-                    DevLog {
-                        stream: "stdout".into(),
-                        line,
-                    },
-                );
-            }
-        });
-    }
-
-    if let Some(stderr) = child.stderr.take() {
-        let handle = app.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                let _ = handle.emit(
-                    "qapp-dev-log",
-                    DevLog {
-                        stream: "stderr".into(),
-                        line,
-                    },
-                );
-            }
-        });
-    }
-
-    {
-        let mut guard = state.child.lock().unwrap();
-        *guard = Some(child);
-    }
-
-    let handle = app.clone();
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(350));
-        let state = handle.state::<DevState>();
-        let mut guard = state.child.lock().unwrap();
-        match guard.as_mut() {
-            Some(child) => match child.try_wait() {
-                Ok(Some(status)) => {
-                    let code = status.code().unwrap_or(-1);
-                    *guard = None;
-                    drop(guard);
-                    let _ = handle.emit("qapp-dev-exit", DevExit { code });
-                    break;
-                }
-                Ok(None) => {}
-                Err(_) => {
-                    *guard = None;
-                    drop(guard);
-                    let _ = handle.emit("qapp-dev-exit", DevExit { code: -1 });
-                    break;
-                }
-            },
-            None => break,
-        }
-    });
-
-    Ok(pid)
-}
-
-#[tauri::command]
-fn stop_dev(state: State<'_, DevState>) -> Result<(), String> {
-    stop_dev_inner(&state);
-    Ok(())
-}
-
-#[tauri::command]
 fn list_tree(root: String) -> Result<Vec<FsEntry>, String> {
     let path = PathBuf::from(&root);
     if !path.is_dir() {
@@ -1266,53 +922,6 @@ fn read_text_file(path: String) -> Result<String, String> {
     Ok(text)
 }
 
-/// Base64 for the asset protocol the live preview uses: an `<img>` needs a
-/// data URL, and the webview cannot read a local path the CLI produced.
-fn base64_encode(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
-    for chunk in bytes.chunks(3) {
-        let first = chunk[0] as u32;
-        let second = chunk.get(1).copied().unwrap_or(0) as u32;
-        let third = chunk.get(2).copied().unwrap_or(0) as u32;
-        let combined = (first << 16) | (second << 8) | third;
-        out.push(ALPHABET[((combined >> 18) & 0x3f) as usize] as char);
-        out.push(ALPHABET[((combined >> 12) & 0x3f) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            ALPHABET[((combined >> 6) & 0x3f) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            ALPHABET[(combined & 0x3f) as usize] as char
-        } else {
-            '='
-        });
-    }
-    out
-}
-
-/// Reads an image asset for the live preview. Only the packed `assets/` tree is
-/// ever passed in, and the cap keeps a stray huge file from freezing the IPC.
-#[tauri::command]
-fn read_binary_file(path: String) -> Result<String, String> {
-    let file = PathBuf::from(&path);
-    let metadata = fs::metadata(&file).map_err(|error| format!("Cannot read {path}: {error}"))?;
-    if !metadata.is_file() {
-        return Err(format!("{path} is not a file"));
-    }
-    const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
-    if metadata.len() > MAX_ASSET_BYTES {
-        return Err(format!(
-            "{path} is larger than {} MB and cannot be previewed",
-            MAX_ASSET_BYTES / 1024 / 1024
-        ));
-    }
-    let bytes = fs::read(&file).map_err(|error| format!("Cannot read {path}: {error}"))?;
-    Ok(base64_encode(&bytes))
-}
-
 #[tauri::command]
 fn write_text_file(path: String, contents: String) -> Result<(), String> {    let file = PathBuf::from(&path);
     if let Some(parent) = file.parent() {
@@ -1396,27 +1005,26 @@ fn delete_entry(path: String) -> Result<(), String> {
     }
 }
 
-/// Reads `manifest.json` and returns it only when it looks like a Mini App
-/// manifest. The studio itself can open any folder, but the project finder
-/// must not treat every folder that happens to contain a `manifest.json` as a
-/// Mini App.
+/// Reads `app.json` and returns it only when it looks like a WXML Mini App.
+/// The studio itself can open any folder, but the project finder must not treat
+/// every folder that happens to contain an `app.json` as a Mini App.
 fn project_manifest(dir: &Path) -> Option<serde_json::Value> {
-    let raw = fs::read(dir.join("manifest.json")).ok()?;
+    let raw = fs::read(dir.join("app.json")).ok()?;
     let value: serde_json::Value = serde_json::from_slice(&raw).ok()?;
     let object = value.as_object()?;
-    let is_qapp = object.get("format").and_then(|v| v.as_str()) == Some("qapp");
-    let has_entry = object.get("entry").and_then(|v| v.as_str()).is_some();
-    if is_qapp || has_entry {
+    let pages = object.get("pages")?.as_array()?;
+    if pages.iter().any(|page| page.is_string()) {
         Some(value)
     } else {
         None
     }
 }
 
-fn project_candidate(dir: &Path, manifest: &serde_json::Value) -> ProjectCandidate {
-    let name = manifest
-        .get("name")
-        .and_then(|v| v.as_str())
+fn project_candidate(dir: &Path, app: &serde_json::Value) -> ProjectCandidate {
+    let window = app.get("window").and_then(|value| value.as_object());
+    let name = window
+        .and_then(|window| window.get("navigationBarTitleText"))
+        .and_then(|value| value.as_str())
         .map(str::to_string)
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| {
@@ -1424,14 +1032,12 @@ fn project_candidate(dir: &Path, manifest: &serde_json::Value) -> ProjectCandida
                 .map(|name| name.to_string_lossy().to_string())
                 .unwrap_or_else(|| dir.to_string_lossy().to_string())
         });
-    let version = manifest
-        .get("version")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
+    // A WXML package has no version file: the version is supplied to each build
+    // and recorded by the server.
     ProjectCandidate {
         path: dir.to_string_lossy().to_string(),
         name,
-        version,
+        version: None,
     }
 }
 
@@ -1511,9 +1117,7 @@ fn collect_artifacts(dir: &Path, extension: &str, out: &mut Vec<Artifact>) {
 fn list_artifacts(project: String) -> Result<Vec<Artifact>, String> {
     let root = PathBuf::from(&project);
     let mut artifacts = Vec::new();
-    // Legacy qapp builds write dist/*.japp; WXML builds write the sidecar's
-    // unsigned package under .qchat/build (task 4).
-    collect_artifacts(&root.join("dist"), ".japp", &mut artifacts);
+    // The sidecar writes one unsigned `.qxpkg` under `.qchat/build` per build.
     collect_artifacts(&root.join(".qchat").join("build"), ".qxpkg", &mut artifacts);
     artifacts.sort_by(|left, right| right.modified_ms.cmp(&left.modified_ms));
     Ok(artifacts)
@@ -1571,13 +1175,11 @@ pub fn run() {
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .manage(DevState::default())
         .manage(BuildState::default())
         .manage(SimulatorState::default())
         .manage(v1::V1State::default())
         .invoke_handler(tauri::generate_handler![
-            detect_cli,
-            run_cli,
+            detect_node,
             build_project,
             create_source_archive,
             cancel_build,
@@ -1590,13 +1192,10 @@ pub fn run() {
             v1::v1_request,
             v1::v1_upload_source,
             v1::v1_download,
-            start_dev,
-            stop_dev,
             list_tree,
             tree_signature,
             file_stamps,
             read_text_file,
-            read_binary_file,
             write_text_file,
             ensure_directory,
             create_entry,

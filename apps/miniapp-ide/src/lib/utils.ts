@@ -79,7 +79,7 @@ export function clockTime(ms = Date.now()): string {
 
 export function languageFor(path: string): string {
   const name = basename(path).toLowerCase();
-  if (name === "manifest.json" || name === "permissions.json" || name === "metadata.json") {
+  if (name === "manifest.json") {
     return "json";
   }
   const extension = name.includes(".") ? name.split(".").pop() || "" : "";

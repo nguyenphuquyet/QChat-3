@@ -54,9 +54,9 @@ Tauri 2, React 19, Vite and Monaco stay. The Rust side keeps the window,
 resizers, file dialogs and the small filesystem/watch commands it already has.
 Everything under `src/lib/qapp/`, `qchat-sdk.generated.ts`, `templates.ts`,
 `PreviewPanel.tsx`, `scripts/prepare-cli.mjs` and
-`src-tauri/resources/qapp/` is removed in M10 task 9. The `miniapp-ide.yml`
-workflow stops building `@mna/qchat` and stops probing a qapp CLI; it builds the
-compiler package instead.
+`src-tauri/resources/qapp/` was removed in M10 task 9. The `miniapp-ide.yml`
+workflow no longer builds `@mna/qchat` or probes a qapp CLI, and it now fails if
+any of those paths or the legacy CLI command names reappear.
 
 The window title, product name and bundle description change from "TSX mini
 apps"/`.japp` to WXML projects/`.qxpkg`. The identifier stays

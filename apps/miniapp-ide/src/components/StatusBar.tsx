@@ -12,13 +12,12 @@ import { useI18n } from "../lib/useI18n";
 import { basename } from "../lib/utils";
 
 export function StatusBar({ onSettings }: { onSettings: () => void }) {
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const project = useStudio((state) => state.project);
   const cursor = useStudio((state) => state.cursor);
   const settings = useStudio((state) => state.settings);
   const buildStatus = useStudio((state) => state.buildStatus);
   const buildMessage = useStudio((state) => state.buildMessage);
-  const devRunning = useStudio((state) => state.devRunning);
   const activePath = useStudio((state) => state.activePath);
   const tabs = useStudio((state) => state.tabs);
   const active = tabs.find((tab) => tab.path === activePath);
@@ -33,15 +32,17 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
       <button
         className="flex items-center gap-1.5 px-1 py-0.5 transition hover:bg-white/15"
         onClick={onSettings}
-        title={cli?.error || cli?.cliPath || t("status.cliStatus")}
+        title={node?.error || node?.path || t("status.nodeStatus")}
       >
-        {cli?.ready ? (
+        {node?.ready ? (
           <CircleCheck size={11} className="text-white" />
         ) : (
           <CircleAlert size={11} className="text-amber-300" />
         )}
-        <span className={cli?.ready ? "text-white" : "text-amber-200"}>
-          {cli?.ready ? t("status.cliConnected") : t("status.cliOffline")}
+        <span className={node?.ready ? "text-white" : "text-amber-200"}>
+          {node?.ready
+            ? t("status.nodeReady", { version: node.version?.replace(/^v/, "") ?? "" })
+            : t("status.nodeMissing")}
         </span>
       </button>
 
@@ -56,12 +57,6 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
       </span>
 
       <div className="ml-auto flex items-center gap-3">
-        {devRunning ? (
-          <span className="flex items-center gap-1 text-white">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-            {t("status.watching")}
-          </span>
-        ) : null}
         {buildStatus === "running" ? (
           <span className="flex items-center gap-1 text-white">
             <Loader2 size={10} className="animate-spin" /> {t("status.building")}
@@ -99,7 +94,7 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
           className="flex items-center gap-1 px-1 py-0.5 text-white/90 transition hover:bg-white/15 hover:text-white"
           onClick={onSettings}
         >
-          <Settings size={9} /> {t("status.sdk")}
+          <Settings size={9} /> {t("status.simulatorEngine")}
         </button>
       </div>
     </footer>

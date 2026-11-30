@@ -1,12 +1,11 @@
 // In-app developer documentation for QChat Mini App Studio.
 //
 // The "studio" group is authored here in Vietnamese and tracks the current
-// source. The "miniapp" group is the real repository documentation, imported as
-// raw strings so the IDE and the repo can never drift apart. This module is
+// source. The "platform" group is the real repository documentation, imported
+// as raw strings so the IDE and the repo can never drift apart. This module is
 // deliberately free of React imports: it is plain data.
-import miniappsRaw from "../../../../docs/MINIAPPS.md?raw";
-import guideRaw from "../../../../docs/MINIAPP-DEVELOPER-GUIDE.md?raw";
 import architectureRaw from "../../../../docs/ARCHITECTURE.md?raw";
+import compatibilityRaw from "../../../../docs/compatibility.md?raw";
 import deploymentRaw from "../../../../docs/DEPLOYMENT.md?raw";
 
 export interface DocSection {
@@ -55,13 +54,12 @@ apps/miniapp-ide/
       i18n.ts, useI18n.ts   đa ngôn ngữ, tiếng Việt mặc định
       utils.ts
   src-tauri/
-    src/lib.rs              lệnh Rust, sidecar build, simulator, vòng đời qapp dev (legacy)
+    src/lib.rs              lệnh Rust, sidecar build, simulator, lệnh /api/v1
     tauri.conf.json         cấu hình cửa sổ, bundle và NSIS
     icons/                  icon.ico, icon.icns và các PNG
   public/simulator/         qchat-view.js + qchat-components.js + index.html (sinh khi build)
   scripts/prepare-sidecar.mjs    đóng gói build.mjs và simulate.mjs bằng esbuild (+ Node tuỳ chọn)
   scripts/prepare-simulator.mjs  chép view bundle và viết tài liệu iframe của Simulator
-  scripts/prepare-cli.mjs        legacy: CLI qapp cho dự án TSX cũ
   scripts/generate-icons.py      tạo icon.ico/icns/png từ một ảnh PNG gốc
 \`\`\`
 
@@ -69,7 +67,7 @@ apps/miniapp-ide/
 
 - Vòng đời dự án: \`bootstrap\`, \`detect\`, \`openProject\`, \`closeProject\`, \`refreshTree\`, \`refreshArtifacts\`.
 - Tệp và tab: \`openFile\`, \`setActive\`, \`updateTab\`, \`saveFile\`, \`saveActive\`, \`closeTab\`, \`createEntry\`, \`renameEntry\`, \`deleteEntry\`.
-- Build và kiểm tra: \`buildProject\`, \`cancelBuild\`, \`runTests\`, \`validateArtifact\`, \`inspectArtifact\`, \`startDev\`, \`stopDev\`, \`runTerminal\`.
+- Build: \`buildProject\`, \`cancelBuild\`; chọn gói đang xem bằng \`setActiveArtifact\`.
 - Dự án WXML: \`saveProjectPermissions\` ghi \`permissions\` vào \`.qchat/project.json\`; lần build kế tiếp đưa danh sách đó vào manifest.
 - Giao diện: \`setSidebarTab\`, \`setSidebarOpen\`, \`setBottomTab\`, \`setBottomOpen\`, \`setPreviewOpen\`, \`setCursor\`, \`updateSettings\`, \`appendLog\`, \`clearLogs\`.
 
@@ -92,46 +90,9 @@ Ctrl+B → buildProject()
 
 Build chạy tối đa **120 giây**; nút **Huỷ build** trong BottomPanel gọi \`cancel_build\`, giết cả cây tiến trình, và lần build sau bắt đầu sạch. Sidecar in đúng một dòng JSON (\`ok\`, \`diagnostics\`, \`outputs\`, \`error\`) trên stdout; exit code 0 khi thành công, 1 khi dự án có lỗi, 2 khi tham số sai.
 
-\`Ctrl+Shift+B\` và \`Ctrl+T\`/\`F5\` vẫn thuộc pipeline qapp cũ cho dự án TSX và sẽ bị gỡ ở task 9; dự án WXML không đi qua chúng.
+\`Ctrl+B\` và \`F5\` đều gọi đúng \`buildProject()\`; không có bước typecheck hay watcher riêng. Dự án WXML chỉ có một đường build: sidecar compiler.
 
 > Nếu sidecar chưa có, chạy \`corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar\`; \`tauri dev\`/\`tauri build\` tự chạy bước này.`;
-
-const STUDIO_LIVE_PREVIEW = `> **Di sản qapp.** Mục này mô tả bảng xem trước của dự án TSX cũ, chạy bằng \`qchat bundle\`. Dự án WXML dùng **Simulator** — xem mục “Simulator (WXML)” ngay sau đây; khi task 9 gỡ qapp, phần này sẽ được thay hoàn toàn.
-
-Panel thiết bị (**Ctrl+Shift+P** bật/tắt) chạy mini app thật ngay trong IDE. Mỗi lần lưu tệp hoặc build thành công, store tăng \`previewRevision\` và panel build lại.
-
-## Luồng một lần xem trước
-
-\`\`\`text
-previewRevision đổi
-  → saveAllDirty() (nếu bật autoSave)
-  → qchat bundle --dir <project> --no-typecheck
-  → đọc dist/app.js + assets/** (base64, data URL)
-  → iframe sandbox="allow-scripts" nạp bootstrap + app.js
-  → app gọi host bridge → render frame → React vẽ cây thành DOM
-\`\`\`
-
-## Ranh giới
-
-- **Cùng bundle**: \`qchat bundle\` dùng đúng pipeline esbuild của \`qchat build\`, chỉ dừng trước bước zip. Cái bạn thấy là cái sẽ chạy.
-- **Không cùng công cụ vẽ**: runtime thật vẽ bằng Flutter/TDesign. Bản xem trước vẽ bằng DOM/CSS nên vẫn lệch vài pixel, vài hiệu ứng cuộn, vài chi tiết glyph.
-- **Sandbox**: \`sandbox="allow-scripts"\` \`iframe\` không có \`allow-same-origin\`, nên app không chạm được DOM của Studio. Mọi host method đi qua \`postMessage\` có token.
-- **Quyền**: manifest quyết định. Gọi API chưa xin quyền sẽ nhận lỗi \`PERMISSION_DENIED\` giống trên máy thật.
-- **Giới hạn**: 60 lời gọi/10 giây và 30 lời gọi/phương thức (5 với \`chooseImage\`), body request 32 KB, response 1 MB, ảnh 5 MB, storage 64 KB/giá trị và 512 KB/app, tối đa 128 khoá.
-- **Storage**: dùng \`localStorage\` của Studio với tiền tố \`qapp-preview:<appId>:\`, nên dữ liệu xem trước không lẫn với app khác.
-- **Timer**: SDK thay \`setTimeout\`/\`clearTimeout\` bằng hàng đợi của nó; host giữ bản native trước khi SDK cài đặt để đồng hồ không tự gọi lại chính nó.
-- **Mạng**: \`request\` trả \`NOT_SUPPORTED\`; \`fetch\` HTTPS đi qua Studio. Nếu máy không có mạng, app thấy lỗi mạng như trên thiết bị.
-
-## Khi bản xem trước không chạy
-
-| Hiện tượng | Nguyên nhân thường gặp |
-| --- | --- |
-| "Live preview needs the desktop Studio" | Đang chạy \`pnpm dev\` trong trình duyệt; CLI chỉ có trong shell Tauri |
-| Lỗi đỏ ngay khi mở | \`app.js\` ném lỗi lúc khởi động; xem tab Console trong panel |
-| Trắng màn hình, không lỗi | App gọi \`close()\` hoặc không render gì; Console ghi lại sự kiện đó |
-| Ảnh hiện khung xám | Đường dẫn không phải \`assets/…\`, hoặc tệp quá 4 MB / tổng quá 12 MB |
-
-> Bản xem trước dùng theme sáng/tối của Studio và thông báo cùng theme đó qua \`getSystemInfo\`, nên hãy kiểm tra cả hai chế độ trước khi gửi duyệt.`;
 
 const STUDIO_SIMULATOR = `Simulator là bảng bên phải của dự án WXML (\`Ctrl+Shift+P\`). Nó chạy **chính runtime của nền tảng**, không phải bản mô phỏng viết lại: Service Runtime chạy trong tiến trình Node, View Runtime chạy trong iframe cùng origin, và hai bên nói đúng envelope bridge mà Android/iOS dùng.
 
@@ -218,14 +179,14 @@ const STUDIO_REALTIME = `Studio không khóa dự án của bạn: bạn có th�
 | \`file_stamps\` | danh sách đường dẫn tuyệt đối | trả về mốc sửa đổi và kích thước hiện tại của từng tệp để so với trạng thái IDE đang giữ |
 | \`tree_signature\` | thư mục gốc dự án | trả về chữ ký rẻ của cả cây thư mục; chữ ký chỉ đổi khi có tệp được thêm, xóa, đổi tên hoặc ghi nội dung |
 
-Vòng poll gọi \`tree_signature\` trước; chỉ khi chữ ký thay đổi mới gọi \`file_stamps\` và \`refreshTree\`, nên IDE không đọc lại toàn bộ cây mỗi nhịp. Cả hai lệnh chạy qua \`spawn_blocking\` giống \`detect_cli\`/\`run_cli\` để không chặn luồng giao diện.
+Vòng poll gọi \`tree_signature\` trước; chỉ khi chữ ký thay đổi mới gọi \`file_stamps\` và \`refreshTree\`, nên IDE không đọc lại toàn bộ cây mỗi nhịp. Cả hai lệnh chạy qua \`spawn_blocking\` giống \`detect_node\`/\`build_project\` để không chặn luồng giao diện.
 
 ## Vòng poll trong \`App.tsx\`
 
 Khi cửa sổ đang mở và có dự án, \`App.tsx\` chạy \`setInterval\` khoảng **1.5 giây**:
 
 1. Gọi \`tree_signature(project.path)\`. Nếu chữ ký không đổi thì dừng — không đọc tệp nào.
-2. Nếu chữ ký đổi, gọi \`file_stamps\` cho các tab đang mở (và cả \`manifest.json\`, kể cả khi tệp này chưa mở trong tab) rồi \`refreshTree()\` để cập nhật Explorer cùng panel Packages.
+2. Nếu chữ ký đổi, gọi \`file_stamps\` cho các tab đang mở (và cả \`app.json\`, kể cả khi tệp này chưa mở trong tab) rồi \`refreshTree()\` để cập nhật Explorer cùng panel Packages.
 3. So sánh mốc sửa đổi/kích thước mới với giá trị IDE đã lưu cho từng tab.
 
 Mỗi nhịp bị bỏ qua khi cửa sổ đang ẩn (\`document.visibilityState === "hidden"\`), và một cờ chống chồng lấn bảo đảm không có hai vòng poll chạy song song trên cây thư mục lớn.
@@ -300,7 +261,7 @@ const STUDIO_DEV_SETUP = `## Yêu cầu
 - Rust stable và phụ thuộc hệ thống của Tauri 2 nếu muốn mở shell desktop
 - WebView2 (Windows), WKWebView (macOS) hoặc WebKitGTK 4.1 (Linux)
 
-Phần giao diện chạy được trong trình duyệt mà không cần Rust; mọi thao tác với tệp, CLI và watcher đều cần shell Tauri.
+Phần giao diện chạy được trong trình duyệt mà không cần Rust; mọi thao tác với tệp và build đều cần shell Tauri.
 
 ## Cài đặt và chạy
 
@@ -338,21 +299,7 @@ node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
 node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --project my-app
 \`\`\`
 
-\`build.mjs\` in một dòng JSON: \`ok\`, \`diagnostics\` (mã, tệp, dòng, cột), \`outputs\` (\`view\`, \`manifest\`, \`package\`), \`error\` và \`durationMs\`. \`simulate.mjs\` đọc một lệnh JSON mỗi dòng trên stdin và in một message JSON mỗi dòng trên stdout (xem mục **Simulator**).
-
-## Legacy: \`qapp\` CLI trong repo
-
-Phần này chỉ còn dùng cho dự án TSX cũ và sẽ bị gỡ ở task 9. Build framework trước, sau đó gọi trực tiếp CLI đã biên dịch:
-
-\`\`\`sh
-corepack pnpm --filter @mna/qchat build
-node packages/miniapp-framework/dist/cli.js version
-node packages/miniapp-framework/dist/cli.js create my-app
-node packages/miniapp-framework/dist/cli.js build --dir my-app
-node packages/miniapp-framework/dist/cli.js inspect my-app/dist/my-app-1.0.0.japp
-\`\`\`
-
-Từ gốc repo cũng có thể dùng script \`qapp\` (\`corepack pnpm qapp <lệnh>\`). IDE dò CLI theo thứ tự: đường dẫn trong **Cài đặt → CLI & Studio** → biến \`QCHAT_NODE\`/\`QCHAT_CLI\` → tài nguyên đi kèm (\`resources/qapp/cli.js\`) → checkout repo (\`packages/miniapp-framework/dist/cli.js\`) → \`node\` trong \`PATH\`.`;
+\`build.mjs\` in một dòng JSON: \`ok\`, \`diagnostics\` (mã, tệp, dòng, cột), \`outputs\` (\`view\`, \`manifest\`, \`package\`), \`error\` và \`durationMs\`. \`simulate.mjs\` đọc một lệnh JSON mỗi dòng trên stdin và in một message JSON mỗi dòng trên stdout (xem mục **Simulator**).`;
 
 export const DOC_GROUPS: DocGroup[] = [
   {
@@ -374,13 +321,6 @@ export const DOC_GROUPS: DocGroup[] = [
         content: STUDIO_SIMULATOR,
       },
       {
-        id: "studio-live-preview",
-        title: "Xem trước trực tiếp trong Studio (legacy)",
-        summary:
-          "Di sản qapp: bảng thiết bị chạy bundle TSX cũ trong iframe sandbox, kèm giới hạn và cách xử lý khi lỗi.",
-        content: STUDIO_LIVE_PREVIEW,
-      },
-      {
         id: "studio-realtime",
         title: "Đồng bộ tệp theo thời gian thực",
         summary:
@@ -398,7 +338,7 @@ export const DOC_GROUPS: DocGroup[] = [
         id: "studio-dev-setup",
         title: "Môi trường phát triển",
         summary:
-          "Node 20+, pnpm 10, Rust, các lệnh pnpm của IDE, sidecar build và CLI qapp legacy.",
+          "Node 20+, pnpm 10, Rust, các lệnh pnpm của IDE và sidecar build/simulate.",
         content: STUDIO_DEV_SETUP,
       },
     ],
@@ -408,18 +348,11 @@ export const DOC_GROUPS: DocGroup[] = [
     titleKey: "docs.groupMiniapp",
     sections: [
       {
-        id: "miniapp-developer-guide",
-        title: "Hướng dẫn phát triển Mini App",
+        id: "compatibility",
+        title: "Tương thích runtime Mini App",
         summary:
-          "Hướng dẫn đầy đủ bằng tiếng Việt: kiến trúc, CLI, manifest, vòng đời, JSX, hooks, sự kiện, từng component, API host, đóng gói và kiểm thử.",
-        content: guideRaw,
-      },
-      {
-        id: "miniapps",
-        title: "Mini App & nền tảng qapp",
-        summary:
-          "Vòng đời gói .japp, Store API, Developer API, định dạng gói và SDK @mna/qchat.",
-        content: miniappsRaw,
+          "Ma trận phiên bản runtime, API host và tính năng theo từng bản QChat.",
+        content: compatibilityRaw,
       },
       {
         id: "architecture",

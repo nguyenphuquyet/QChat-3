@@ -71,7 +71,7 @@ export function DocsPanel({
         subtitle={t(
           "docs.subtitle",
           undefined,
-          "Hướng dẫn xây dựng mini app qapp và vận hành QChat Mini App Studio.",
+          "Hướng dẫn xây dựng mini app WXML và vận hành QChat Mini App Studio.",
         )}
         onClose={onClose}
       />
@@ -98,7 +98,7 @@ export function DocsPanel({
             {groups.map((group) => (
               <div key={group.id} className="mb-1.5">
                 <div className="px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-studio-500">
-                  {t(group.titleKey, undefined, group.id === "studio" ? "Studio" : "Mini App")}
+                  {t(group.titleKey, undefined, group.id === "studio" ? "Studio" : "Platform")}
                 </div>
                 {group.sections.map((section) => {
                   const isActive = section.id === active.id;

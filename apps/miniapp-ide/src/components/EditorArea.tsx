@@ -3,7 +3,6 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import {
   ArrowRight,
   Boxes,
-  Braces,
   Check,
   ChevronRight,
   Command,
@@ -54,7 +53,7 @@ function TabIcon({ language }: { language: string }) {
 }
 
 export function Welcome({ commands }: { commands: StudioCommands }) {
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const recent = useStudio((state) => state.recent);
   const openProject = useStudio((state) => state.openProject);
   const settings = useStudio((state) => state.settings);
@@ -158,7 +157,7 @@ export function Welcome({ commands }: { commands: StudioCommands }) {
                 <span
                   className={cn(
                     "flex items-center gap-1.5 rounded px-2 py-0.5 text-[9px] font-semibold",
-                    cli?.ready
+                    node?.ready
                       ? "bg-mint-400/10 text-mint-400"
                       : "bg-amber-400/10 text-amber-300",
                   )}
@@ -166,12 +165,12 @@ export function Welcome({ commands }: { commands: StudioCommands }) {
                   <span
                     className={cn(
                       "h-1.5 w-1.5 rounded-full",
-                      cli?.ready ? "bg-mint-400" : "bg-amber-400",
+                      node?.ready ? "bg-mint-400" : "bg-amber-400",
                     )}
                   />
                   {detecting
                     ? t("welcome.detecting")
-                    : cli?.ready
+                    : node?.ready
                       ? t("welcome.ready")
                       : t("welcome.needsSetup")}
                 </span>
@@ -179,25 +178,25 @@ export function Welcome({ commands }: { commands: StudioCommands }) {
 
               <div className="mt-3 space-y-2.5">
                 <StatusRow
-                  icon={<Terminal size={12} />}
-                  label={t("welcome.cli")}
-                  value={cli?.cliVersion || t("common.notDetected")}
-                  ok={Boolean(cli?.ready)}
-                />
-                <StatusRow
                   icon={<Cpu size={12} />}
                   label={t("welcome.node")}
-                  value={cli?.nodeVersion || t("common.notDetected")}
-                  ok={Boolean(cli?.nodeVersion)}
-                />
-                <StatusRow
-                  icon={<Braces size={12} />}
-                  label={t("welcome.ts")}
-                  value={t("welcome.tsValue")}
-                  ok={Boolean(cli?.ready)}
+                  value={node?.version || t("common.notDetected")}
+                  ok={Boolean(node?.ready)}
                 />
                 <StatusRow
                   icon={<Boxes size={12} />}
+                  label={t("welcome.compiler")}
+                  value={t("welcome.compilerValue")}
+                  ok={Boolean(node?.ready)}
+                />
+                <StatusRow
+                  icon={<Terminal size={12} />}
+                  label={t("welcome.serviceRuntime")}
+                  value={t("welcome.serviceRuntimeValue")}
+                  ok={Boolean(node?.ready)}
+                />
+                <StatusRow
+                  icon={<Package size={12} />}
                   label={t("welcome.packages")}
                   value={t("welcome.packagesValue")}
                   ok
@@ -208,9 +207,9 @@ export function Welcome({ commands }: { commands: StudioCommands }) {
                 <div className="mt-3 rounded border border-amber-400/20 bg-amber-400/[0.06] p-2.5 text-[10px] leading-4 text-amber-200/90">
                   {t("welcome.browserWarning")}
                 </div>
-              ) : !cli?.ready ? (
+              ) : !node?.ready ? (
                 <div className="mt-3 rounded border border-amber-400/20 bg-amber-400/[0.06] p-2.5 text-[10px] leading-4 text-amber-200/90">
-                  {cli?.error || t("welcome.cliMissing")}
+                  {node?.error || t("welcome.nodeMissing")}
                 </div>
               ) : null}
 
@@ -254,7 +253,7 @@ export function Welcome({ commands }: { commands: StudioCommands }) {
               </div>
               <button
                 className="mt-3 flex w-full items-center justify-center gap-1.5 rounded border border-white/[0.07] bg-white/[0.025] py-1.5 text-[10px] font-medium text-studio-300 transition hover:border-white/15 hover:text-white"
-                onClick={() => commands.docs("miniapps")}
+                onClick={() => commands.docs("compatibility")}
               >
                 {t("welcome.guide")} <ArrowRight size={11} />
               </button>
@@ -604,8 +603,8 @@ function EmptyEditor() {
         })()}
         <button
           className="btn btn-secondary h-7 text-[10.5px]"
-          onClick={() => void runAction(() => buildProject(false), t("common.packageBuilt"))}
-          disabled={!project || Boolean(project.mini)}
+          onClick={() => void runAction(() => buildProject(), t("common.packageBuilt"))}
+          disabled={!project}
         >
           <Hammer size={12} /> {t("editor.buildProject")}
         </button>

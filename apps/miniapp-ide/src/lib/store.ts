@@ -5,18 +5,15 @@ import type { ColorScheme, Permission } from "@qchat/miniapp-contracts";
 import { isSemver } from "@qchat/miniapp-contracts";
 import type {
   Artifact,
-  CliInfo,
-  DevExit,
-  DevLog,
   EditorTab,
   FsEntry,
-  InspectResult,
   LogStream,
   NewProjectInput,
+  NodeInfo,
   Project,
   Settings,
 } from "../types";
-import { api, inspectPackage } from "./api";
+import { api } from "./api";
 import { translate } from "./i18n";
 import { readProjectMeta, type ProjectBinding } from "./miniapp-project";
 import { applyCompilerDiagnostics } from "./monaco";
@@ -62,9 +59,7 @@ import {
   formatBytes,
   joinPath,
   languageFor,
-  parseCommandLine,
   slugify,
-  splitLines,
 } from "./utils";
 
 export interface RecentProject {
@@ -81,17 +76,11 @@ export interface Problem {
   source: string;
 }
 
-type BottomTab = "output" | "problems" | "terminal";
+type BottomTab = "output" | "problems";
 type SidebarTab = "project" | "build" | "packages" | "cloud";
-type ValidationState =
-  | { status: "idle"; text: string; at: number | null }
-  | { status: "running"; text: string; at: number | null }
-  | { status: "pass"; text: string; at: number }
-  | { status: "fail"; text: string; at: number };
 
 const DEFAULT_SETTINGS: Settings = {
   nodePath: "",
-  cliPath: "",
   projectsDir: "",
   autoSave: true,
   fontSize: 13,
@@ -126,35 +115,6 @@ function makeLog(stream: LogStream, text: string) {
     stream,
     text,
   };
-}
-
-function parseProblems(source: string): Problem[] {
-  const seen = new Set<string>();
-  const problems: Problem[] = [];
-  for (const raw of splitLines(source)) {
-    const line = raw.trim();
-    if (!line) continue;
-    const lower = line.toLowerCase();
-    const isError = /\b(error|failed|failure|cannot|invalid|rejected)\b/.test(lower);
-    const isWarning = /\b(warn|warning|deprecated)\b/.test(lower);
-    if (!isError && !isWarning) continue;
-    if (/^0 (errors?|warnings?)/.test(lower)) continue;
-    const key = line.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    problems.push({
-      id: nextId("problem"),
-      severity: isError ? "error" : "warning",
-      text: line,
-      source,
-    });
-    if (problems.length >= 60) break;
-  }
-  return problems;
-}
-
-function outputProblems(stdout: string, stderr: string, source: string): Problem[] {
-  return [...parseProblems(stderr), ...parseProblems(stdout)];
 }
 
 /** One diagnostic line from the sidecar's JSON result. */
@@ -207,7 +167,7 @@ function cloudProjectSlug(name: string): string {
 
 export interface StudioState {
   booted: boolean;
-  cli: CliInfo | null;
+  node: NodeInfo | null;
   detecting: boolean;
   settings: Settings;
   recent: RecentProject[];
@@ -218,7 +178,7 @@ export interface StudioState {
   treeLoading: boolean;
   /** Structure hash of the open project, refreshed by the disk watcher. */
   treeSignature: string | null;
-  /** Last observed mtime per watched file (open tabs + manifest.json). */
+  /** Last observed mtime per watched file (open tabs + app.json). */
   diskStamps: Record<string, number | null>;
   tabs: EditorTab[];
   activePath: string | null;
@@ -226,8 +186,6 @@ export interface StudioState {
 
   artifacts: Artifact[];
   activeArtifact: string | null;
-  inspection: InspectResult | null;
-  inspecting: boolean;
 
   logs: { id: string; at: number; stream: LogStream; text: string }[];
   problems: Problem[];
@@ -235,17 +193,12 @@ export interface StudioState {
   sidebarTab: SidebarTab;
   sidebarOpen: boolean;
   bottomOpen: boolean;
+  /** The Simulator panel (real view + service runtimes in the desktop app). */
   previewOpen: boolean;
-  /** Bumped whenever a saved file or a build can change the rendered app. */
-  previewRevision: number;
 
   buildStatus: "idle" | "running" | "success" | "error";
   buildMessage: string;
   lastBuildAt: number | null;
-  validation: ValidationState;
-  devPid: number | null;
-  devRunning: boolean;
-  terminalHistory: string[];
 
   /** `/api/v1` developer session (M10 task 7). Only the label is persisted. */
   cloudServer: string;
@@ -270,12 +223,14 @@ export interface StudioState {
   cloudDevLink: string | null;
 
   bootstrap: () => Promise<void>;
-  detect: () => Promise<CliInfo | null>;
+  detect: () => Promise<NodeInfo | null>;
   updateSettings: (patch: Partial<Settings>) => void;
   openProject: (path: string) => Promise<void>;
   closeProject: () => void;
   refreshTree: () => Promise<void>;
   refreshArtifacts: () => Promise<void>;
+  /** Select the package the Packages panel highlights. */
+  setActiveArtifact: (path: string | null) => void;
   /** One watcher tick: picks up files edited outside the studio. */
   pollDisk: () => Promise<void>;
   /** Force-reload a tab from disk, discarding local edits. */
@@ -293,26 +248,17 @@ export interface StudioState {
   createProject: (input: NewProjectInput) => Promise<string>;
   /** Write a new page and declare its route in `app.json`. */
   createPage: (route: string, title?: string) => Promise<void>;
-  buildProject: (noTypecheck?: boolean) => Promise<void>;
+  buildProject: () => Promise<void>;
   /** Stop the running sidecar build; the next build starts cleanly. */
   cancelBuild: () => Promise<void>;
-  runTests: () => Promise<void>;
-  validateArtifact: (path: string) => Promise<void>;
-  inspectArtifact: (path: string) => Promise<void>;
-  startDev: () => Promise<void>;
-  stopDev: () => Promise<void>;
   appendLog: (stream: LogStream, text: string) => void;
   clearLogs: () => void;
-  handleDevLog: (event: DevLog) => void;
-  handleDevExit: (event: DevExit) => void;
   setBottomTab: (tab: BottomTab) => void;
   setSidebarTab: (tab: SidebarTab) => void;
   setSidebarOpen: (open: boolean) => void;
   setBottomOpen: (open: boolean) => void;
   setPreviewOpen: (open: boolean) => void;
-  bumpPreview: () => void;
   setCursor: (line: number, column: number) => void;
-  runTerminal: (command: string) => Promise<void>;
   createEntry: (parent: string, name: string, directory: boolean) => Promise<void>;
   renameEntry: (path: string, next: string) => Promise<void>;
   deleteEntry: (path: string) => Promise<void>;
@@ -364,7 +310,7 @@ export const useStudio = create<StudioState>()(
   persist(
     (set, get) => ({
       booted: false,
-      cli: null,
+      node: null,
       detecting: false,
       settings: DEFAULT_SETTINGS,
       recent: [],
@@ -381,8 +327,6 @@ export const useStudio = create<StudioState>()(
 
       artifacts: [],
       activeArtifact: null,
-      inspection: null,
-      inspecting: false,
 
       logs: [],
       problems: [],
@@ -391,15 +335,10 @@ export const useStudio = create<StudioState>()(
       sidebarOpen: true,
       bottomOpen: true,
       previewOpen: true,
-      previewRevision: 0,
 
       buildStatus: "idle",
       buildMessage: "",
       lastBuildAt: null,
-      validation: { status: "idle", text: "", at: null },
-      devPid: null,
-      devRunning: false,
-      terminalHistory: [],
 
       cloudServer: "",
       cloudAccount: null,
@@ -430,19 +369,16 @@ export const useStudio = create<StudioState>()(
               set({ settings: { ...get().settings, projectsDir } });
             }
           }
-          const info = await api.detectCli(
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          set({ cli: info, detecting: false });
+          const info = await api.detectNode(get().settings.nodePath);
+          set({ node: info, detecting: false });
           get().appendLog(
             info.ready ? "system" : "stderr",
             info.ready
-              ? `QChat CLI ${info.cliVersion ?? ""} ready\nNode ${info.nodeVersion ?? ""}\n${info.cliPath ?? ""}`
-              : info.error || translate(get().settings.language, "store.cliNotFound"),
+              ? `Node ${info.version ?? ""} ready\n${info.path ?? ""}`
+              : info.error || translate(get().settings.language, "store.nodeNotFound"),
           );
           const last = get().lastProject;
-          if (last && info.ready) {
+          if (last) {
             try {
               await get().openProject(last);
             } catch {
@@ -453,7 +389,7 @@ export const useStudio = create<StudioState>()(
           // offline server must not hold up the editor.
           void get().cloudRestore();
         } catch (error) {
-          set({ detecting: false, cli: null });
+          set({ detecting: false, node: null });
           get().appendLog("stderr", errorMessage(error));
         }
       },
@@ -461,19 +397,16 @@ export const useStudio = create<StudioState>()(
       async detect() {
         set({ detecting: true });
         try {
-          const info = await api.detectCli(
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          set({ cli: info, detecting: false });
+          const info = await api.detectNode(get().settings.nodePath);
+          set({ node: info, detecting: false });
           get().appendLog(
             info.ready ? "system" : "stderr",
             info.ready
-              ? translate(get().settings.language, "store.cliDetected", {
-                  version: info.cliVersion ?? "",
-                  path: info.cliPath ?? "",
+              ? translate(get().settings.language, "store.nodeDetected", {
+                  version: info.version ?? "",
+                  path: info.path ?? "",
                 })
-              : info.error || translate(get().settings.language, "store.cliNotFound"),
+              : info.error || translate(get().settings.language, "store.nodeNotFound"),
           );
           return info;
         } catch (error) {
@@ -501,8 +434,6 @@ export const useStudio = create<StudioState>()(
           const project: Project = {
             path,
             name: workspace.name,
-            manifest: null,
-            isQapp: false,
             mini: workspace.meta,
             binding: workspace.binding,
           };
@@ -518,7 +449,6 @@ export const useStudio = create<StudioState>()(
             tree: workspace.tree,
             treeLoading: false,
             artifacts,
-            inspection: null,
             activeArtifact: artifacts[0]?.path ?? null,
             lastProject: path,
             recent: [
@@ -529,7 +459,6 @@ export const useStudio = create<StudioState>()(
             buildMessage: "",
             lastBuildAt: null,
             problems: [],
-            validation: { status: "idle", text: "", at: null },
           });
           const preferred =
             workspace.tree.find((entry) => entry.relative === "app.json")?.path ||
@@ -550,7 +479,6 @@ export const useStudio = create<StudioState>()(
           tabs: [],
           activePath: null,
           artifacts: [],
-          inspection: null,
           activeArtifact: null,
           lastProject: null,
           buildStatus: "idle",
@@ -600,11 +528,14 @@ export const useStudio = create<StudioState>()(
         }
       },
 
+      setActiveArtifact(path) {
+        set({ activeArtifact: path });
+      },
+
       /**
        * One watcher tick. Files can be edited outside the studio (another
-       * editor, `qapp` on the CLI, git checkout...), so we poll cheap
-       * size+mtime stamps for the open tabs plus manifest.json, and a
-       * structure hash for the explorer.
+       * editor, a git checkout...), so we poll cheap size+mtime stamps for the
+       * open tabs plus app.json, and a structure hash for the explorer.
        *
        * - a clean tab is updated in place and the change is announced;
        * - a tab with unsaved edits is only flagged, never overwritten;
@@ -906,7 +837,6 @@ export const useStudio = create<StudioState>()(
               });
             }
           }
-          get().bumpPreview();
         } catch (error) {
           get().appendLog("stderr", translate(get().settings.language, "store.cannotSave", {
             path,
@@ -994,190 +924,75 @@ export const useStudio = create<StudioState>()(
         }
         const pagePath = joinPath(project.path, `${page.route}.wxml`);
         await get().openFile(pagePath);
-        get().bumpPreview();
       },
 
-      async buildProject(noTypecheck = false) {
+      async buildProject() {
         const project = get().project;
         const language = get().settings.language;
         if (!project) throw new Error(translate(language, "store.openFirst"));
-        if (project.mini) {
-          // WXML projects build with the bundled sidecar: the real compiler,
-          // no qapp CLI. The legacy branch below only serves old TSX folders
-          // until task 9 removes it.
-          if (get().settings.autoSave) await get().saveAllDirty();
-          set({
-            buildStatus: "running",
-            buildMessage: translate(language, "store.buildingWxml"),
-            bottomOpen: true,
-            bottomTab: "output",
-            problems: [],
-          });
-          get().appendLog(
-            "system",
-            translate(language, "build.sidecar", {
-              appId: project.binding?.appId || "—",
-            }),
-          );
-          const started = Date.now();
-          try {
-            const result = await api.buildProject({
-              project: project.path,
-              appId: project.binding?.appId ?? "",
-              name: project.name,
-              node: get().settings.nodePath,
-              timeoutSecs: 120,
-              permissions: project.binding?.permissions ?? [],
-            });
-            if (result.stderr.trim()) get().appendLog("stderr", result.stderr.trim());
-            const parsed = parseSidecarResult(result.stdout);
-            if (!parsed) {
-              const message = translate(language, "store.buildNoResult");
-              set({ buildStatus: "error", buildMessage: message, bottomTab: "problems" });
-              throw new Error(message);
-            }
-            const problems = diagnosticProblems(parsed.diagnostics);
-            applyCompilerDiagnostics(parsed.diagnostics ?? []);
-            if (!parsed.ok || result.code !== 0) {
-              const message = parsed.error?.message || translate(language, "store.buildFailed");
-              get().appendLog(
-                "stderr",
-                `${parsed.error?.code ?? "BUILD_FAILED"}: ${message}`,
-              );
-              set({
-                buildStatus: "error",
-                buildMessage: message,
-                problems,
-                bottomTab: "problems",
-              });
-              throw new Error(message);
-            }
-            const artifacts = await api.listArtifacts(project.path);
-            const built = parsed.outputs?.package;
-            set({
-              artifacts,
-              lastBuildAt: Date.now(),
-              problems,
-              activeArtifact: built ?? artifacts[0]?.path ?? null,
-              sidebarTab: "packages",
-              buildStatus: "success",
-              buildMessage: translate(language, "store.builtWxml", {
-                ms: String(Date.now() - started),
-                name: built ? basename(built) : translate(language, "store.buildCompleted"),
-              }),
-            });
-            if (built) get().appendLog("system", built);
-            get().bumpPreview();
-          } catch (error) {
-            set({
-              buildStatus: "error",
-              buildMessage: errorMessage(error),
-            });
-            throw error;
-          }
-          return;
-        }
-        const cli = get().cli;
-        if (!cli?.ready) {
-          get().appendLog(
-            "stderr",
-            cli?.error || translate(language, "build.hintCli"),
-          );
-          throw new Error(translate(language, "store.cliNotReadyShort"));
-        }
-        // The CLI reads the files from disk: flush unsaved editors first.
+        // The compiler reads the files from disk: flush unsaved editors first.
         if (get().settings.autoSave) await get().saveAllDirty();
         set({
           buildStatus: "running",
-          buildMessage: translate(
-            language,
-            noTypecheck ? "store.bundling" : "store.typechecking",
-          ),
+          buildMessage: translate(language, "store.buildingWxml"),
           bottomOpen: true,
           bottomTab: "output",
+          problems: [],
         });
-
-        // Preflight: explain what will run and fail early with an actionable
-        // message instead of a raw CLI stack trace.
-        get().appendLog("system", translate(language, "build.preflight"));
         get().appendLog(
           "system",
-          translate(language, "build.node", { version: cli.nodeVersion ?? "—" }),
-        );
-        get().appendLog(
-          "system",
-          translate(language, "build.cli", {
-            version: cli.cliVersion ?? cli.cliPath ?? "—",
+          translate(language, "build.sidecar", {
+            appId: project.binding?.appId || "—",
           }),
         );
-        const tree = get().tree;
-        const hasManifest = tree.some((entry) => entry.relative === "manifest.json");
-        const hasEntry = tree.some((entry) => entry.relative === "src/main.tsx");
-        if (!hasManifest) {
-          const message = translate(language, "build.missingManifest");
-          get().appendLog("stderr", message);
-          set({ buildStatus: "error", buildMessage: message });
-          throw new Error(message);
-        }
-        if (!hasEntry) {
-          const message = translate(language, "build.missingEntry");
-          get().appendLog("stderr", message);
-          set({ buildStatus: "error", buildMessage: message });
-          throw new Error(message);
-        }
-
-        const args = ["build", "--dir", project.path];
-        if (noTypecheck) args.push("--no-typecheck");
-        const command = `qapp ${args.join(" ")}`;
-        get().appendLog("system", translate(language, "build.command", { command }));
-        get().appendLog("system", `$ ${command}`);
+        const started = Date.now();
         try {
-          const result = await api.runCli(
-            args,
-            project.path,
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          if (result.stdout) get().appendLog("stdout", result.stdout);
-          if (result.stderr) get().appendLog("stderr", result.stderr);
-          const problems = outputProblems(result.stdout, result.stderr, "build");
-          if (result.code !== 0) {
-            const combined = `${result.stdout}\n${result.stderr}`;
-            if (/cannot find module|ERR_MODULE_NOT_FOUND/i.test(combined)) {
-              get().appendLog("system", translate(language, "build.hintCli"));
-            } else if (/tsc|typescript|TS\d{4}/i.test(combined)) {
-              get().appendLog("system", translate(language, "build.hintTypecheck"));
-            } else if (/ENOENT|not recognized|is not recognized/i.test(combined)) {
-              get().appendLog("system", translate(language, "build.hintNode"));
-            }
+          const result = await api.buildProject({
+            project: project.path,
+            appId: project.binding?.appId ?? "",
+            name: project.name,
+            node: get().settings.nodePath,
+            timeoutSecs: 120,
+            permissions: project.binding?.permissions ?? [],
+          });
+          if (result.stderr.trim()) get().appendLog("stderr", result.stderr.trim());
+          const parsed = parseSidecarResult(result.stdout);
+          if (!parsed) {
+            const message = translate(language, "store.buildNoResult");
+            set({ buildStatus: "error", buildMessage: message, bottomTab: "problems" });
+            throw new Error(message);
+          }
+          const problems = diagnosticProblems(parsed.diagnostics);
+          applyCompilerDiagnostics(parsed.diagnostics ?? []);
+          if (!parsed.ok || result.code !== 0) {
+            const message = parsed.error?.message || translate(language, "store.buildFailed");
+            get().appendLog(
+              "stderr",
+              `${parsed.error?.code ?? "BUILD_FAILED"}: ${message}`,
+            );
             set({
               buildStatus: "error",
-              buildMessage: translate(language, "store.buildFailedCheck"),
+              buildMessage: message,
               problems,
+              bottomTab: "problems",
             });
-            throw new Error(result.stderr.trim() || translate(language, "store.buildFailed"));
+            throw new Error(message);
           }
           const artifacts = await api.listArtifacts(project.path);
-          set({ artifacts, lastBuildAt: Date.now(), problems });
-          const manifest = project.manifest;
-          const expected = manifest
-            ? `dist/${slugify(manifest.name)}-${manifest.version}.japp`.toLowerCase()
-            : "";
-          const match =
-            artifacts.find((item) =>
-              item.path.replace(/\\/g, "/").toLowerCase().endsWith(expected),
-            ) ?? artifacts[0];
-          if (match) {
-            set({ activeArtifact: match.path, sidebarTab: "packages" });
-            await get().inspectArtifact(match.path);
-          }
+          const built = parsed.outputs?.package;
           set({
+            artifacts,
+            lastBuildAt: Date.now(),
+            problems,
+            activeArtifact: built ?? artifacts[0]?.path ?? null,
+            sidebarTab: "packages",
             buildStatus: "success",
-            buildMessage: match
-              ? translate(language, "store.built", { name: match.name })
-              : translate(language, "store.buildCompleted"),
+            buildMessage: translate(language, "store.builtWxml", {
+              ms: String(Date.now() - started),
+              name: built ? basename(built) : translate(language, "store.buildCompleted"),
+            }),
           });
-          get().bumpPreview();
+          if (built) get().appendLog("system", built);
         } catch (error) {
           set({
             buildStatus: "error",
@@ -1197,140 +1012,6 @@ export const useStudio = create<StudioState>()(
         }
       },
 
-      async runTests() {
-        const project = get().project;
-        const language = get().settings.language;
-        if (!project) throw new Error(translate(language, "store.openFirst"));
-        if (project.mini) {
-          throw new Error(
-            "The WXML test path arrives with the build sidecar in M10 task 4.",
-          );
-        }
-        if (get().settings.autoSave) await get().saveAllDirty();
-        set({ bottomOpen: true, bottomTab: "output", buildStatus: "running" });
-        const args = ["test", "--dir", project.path];
-        get().appendLog("system", `$ qapp ${args.join(" ")}`);
-        try {
-          const result = await api.runCli(
-            args,
-            project.path,
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          if (result.stdout) get().appendLog("stdout", result.stdout);
-          if (result.stderr) get().appendLog("stderr", result.stderr);
-          const problems = outputProblems(result.stdout, result.stderr, "test");
-          set({ problems });
-          if (result.code !== 0) {
-            set({ buildStatus: "error", buildMessage: translate(language, "store.testsFailed") });
-            throw new Error(result.stderr.trim() || translate(language, "store.testsFailed"));
-          }
-          set({ buildStatus: "success", buildMessage: translate(language, "store.testPassed") });
-        } catch (error) {
-          set({ buildStatus: "error", buildMessage: errorMessage(error) });
-          throw error;
-        }
-      },
-
-      async validateArtifact(path) {
-        set({
-          bottomOpen: true,
-          bottomTab: "output",
-          validation: { status: "running", text: "", at: null },
-        });
-        get().appendLog("system", `$ qapp validate ${path}`);
-        const result = await api.runCli(
-          ["validate", path],
-          get().project?.path ?? "",
-          get().settings.nodePath,
-          get().settings.cliPath,
-        );
-        if (result.stdout) get().appendLog("stdout", result.stdout);
-        if (result.stderr) get().appendLog("stderr", result.stderr);
-        if (result.code === 0) {
-          set({
-            validation: {
-              status: "pass",
-              text: result.stdout.trim(),
-              at: Date.now(),
-            },
-            problems: outputProblems(result.stdout, result.stderr, "validate"),
-          });
-        } else {
-          const invalidPackage = translate(
-            get().settings.language,
-            "store.invalidPackage",
-          );
-          set({
-            validation: {
-              status: "fail",
-              text: result.stderr.trim() || invalidPackage,
-              at: Date.now(),
-            },
-            problems: outputProblems(result.stdout, result.stderr, "validate"),
-          });
-          throw new Error(result.stderr.trim() || invalidPackage);
-        }
-      },
-
-      async inspectArtifact(path) {
-        if (path.toLowerCase().endsWith(".qxpkg")) {
-          // The local archive is unsigned; the qapp inspector would only say
-          // "signature missing". Say what it is and leave device install to
-          // the signing service (ADR 029).
-          set({ inspection: null, activeArtifact: path, sidebarTab: "packages" });
-          get().appendLog(
-            "system",
-            translate(get().settings.language, "store.unsignedArtifact"),
-          );
-          return;
-        }
-        set({ inspecting: true, activeArtifact: path, sidebarTab: "packages" });
-        try {
-          const inspection = await inspectPackage(
-            get().settings.cliPath,
-            get().settings.nodePath,
-            path,
-          );
-          set({ inspection, inspecting: false });
-        } catch (error) {
-          set({ inspecting: false });
-          get().appendLog("stderr", errorMessage(error));
-          throw error;
-        }
-      },
-
-      async startDev() {
-        const project = get().project;
-        if (!project) throw new Error(translate(get().settings.language, "store.openFirst"));
-        if (project.mini) {
-          throw new Error(
-            "The WXML simulator arrives in M10 task 5. This Studio dev runner still targets the retired qapp CLI.",
-          );
-        }
-        if (get().devRunning) return;
-        if (get().settings.autoSave) await get().saveAllDirty();
-        set({ bottomOpen: true, bottomTab: "output" });
-        get().appendLog("system", `$ qapp dev --dir ${project.path}`);
-        try {
-          const pid = await api.startDev(
-            project.path,
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          set({ devPid: pid, devRunning: true, buildStatus: "running" });
-        } catch (error) {
-          get().appendLog("stderr", errorMessage(error));
-          throw error;
-        }
-      },
-
-      async stopDev() {
-        await api.stopDev();
-        set({ devPid: null, devRunning: false, buildStatus: "idle" });
-        get().appendLog("system", translate(get().settings.language, "store.devStopped"));
-      },
-
       appendLog(stream, text) {
         const lines = text.replace(/\r\n/g, "\n").split("\n");
         while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
@@ -1341,24 +1022,6 @@ export const useStudio = create<StudioState>()(
 
       clearLogs() {
         set({ logs: [] });
-      },
-
-      handleDevLog(event) {
-        const lines = splitLines(event.line);
-        for (const line of lines) get().appendLog(event.stream, line);
-        if (/Built .+ in \d+ ms/.test(event.line)) {
-          window.setTimeout(() => {
-            void get().refreshArtifacts();
-          }, 300);
-        }
-      },
-
-      handleDevExit(event) {
-        set({ devRunning: false, devPid: null });
-        get().appendLog(
-          event.code === 0 ? "system" : "stderr",
-          translate(get().settings.language, "store.devExited", { code: event.code }),
-        );
       },
 
       setBottomTab(tab) {
@@ -1381,56 +1044,8 @@ export const useStudio = create<StudioState>()(
         set({ previewOpen: open });
       },
 
-      bumpPreview() {
-        set({ previewRevision: get().previewRevision + 1 });
-      },
-
       setCursor(line, column) {
         set({ cursor: { line, column } });
-      },
-
-      async runTerminal(command) {
-        const trimmed = command.trim();
-        if (!trimmed) return;
-        const tokens = parseCommandLine(trimmed);
-        if (!tokens.length) return;
-        if (tokens[0] === "qapp" || tokens[0] === "qchat") tokens.shift();
-        if (!tokens.length) {
-          get().appendLog(
-            "stderr",
-            translate(get().settings.language, "store.typeCommand"),
-          );
-          return;
-        }
-        set({
-          terminalHistory: [trimmed, ...get().terminalHistory].slice(0, 30),
-          bottomTab: "output",
-        });
-        get().appendLog("system", `$ qapp ${tokens.join(" ")}`);
-        try {
-          const result = await api.runCli(
-            tokens,
-            get().project?.path ?? "",
-            get().settings.nodePath,
-            get().settings.cliPath,
-          );
-          if (result.stdout) get().appendLog("stdout", result.stdout);
-          if (result.stderr) get().appendLog("stderr", result.stderr);
-          set({ problems: outputProblems(result.stdout, result.stderr, "terminal") });
-          if (tokens[0] === "build" || tokens[0] === "dev" || tokens[0] === "package") {
-            await get().refreshArtifacts();
-          }
-          if (result.code !== 0) {
-            get().appendLog(
-              "system",
-              translate(get().settings.language, "store.processExited", {
-                code: result.code,
-              }),
-            );
-          }
-        } catch (error) {
-          get().appendLog("stderr", errorMessage(error));
-        }
       },
 
       async createEntry(parent, name, directory) {

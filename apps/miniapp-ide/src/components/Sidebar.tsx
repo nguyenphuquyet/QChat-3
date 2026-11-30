@@ -6,28 +6,18 @@ import {
   CircleDashed,
   Clock3,
   Cpu,
-  FileCode2,
   FolderOpen,
   Hammer,
   Package,
   Play,
   RefreshCw,
-  ShieldCheck,
-  Square,
-  Terminal,
   TriangleAlert,
-  Zap,
 } from "lucide-react";
 import { useStudio } from "../lib/store";
 import { api } from "../lib/api";
 import { runAction } from "../lib/feedback";
 import { useI18n } from "../lib/useI18n";
-import {
-  cn,
-  formatBytes,
-  permissionTone,
-  timeAgo,
-} from "../lib/utils";
+import { cn, formatBytes, timeAgo } from "../lib/utils";
 import { ProjectTree } from "./ProjectTree";
 import { CloudSidebar } from "./CloudSidebar";
 import { Spinner } from "./ui";
@@ -86,25 +76,20 @@ function PipelineStep({
 
 export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
   const project = useStudio((state) => state.project);
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const buildStatus = useStudio((state) => state.buildStatus);
   const buildMessage = useStudio((state) => state.buildMessage);
   const lastBuildAt = useStudio((state) => state.lastBuildAt);
-  const devRunning = useStudio((state) => state.devRunning);
   const problems = useStudio((state) => state.problems);
-  const validation = useStudio((state) => state.validation);
   const artifacts = useStudio((state) => state.artifacts);
   const buildProject = useStudio((state) => state.buildProject);
-  const runTests = useStudio((state) => state.runTests);
-  const startDev = useStudio((state) => state.startDev);
-  const stopDev = useStudio((state) => state.stopDev);
   const refreshArtifacts = useStudio((state) => state.refreshArtifacts);
-  const validateArtifact = useStudio((state) => state.validateArtifact);
-  const activeArtifact = useStudio((state) => state.activeArtifact);
   const setSidebarTab = useStudio((state) => state.setSidebarTab);
+  const previewOpen = useStudio((state) => state.previewOpen);
+  const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
   const { t, language } = useI18n();
 
-  const ready = Boolean(project && cli?.ready);
+  const ready = Boolean(project && node?.ready);
   const running = buildStatus === "running";
   const errors = problems.filter((problem) => problem.severity === "error").length;
   const warnings = problems.length - errors;
@@ -176,32 +161,18 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
                 <button
                   className="btn btn-primary h-7 flex-1 px-2 text-[10.5px]"
                   onClick={() =>
-                    void runAction(() => buildProject(false), t("common.packageBuilt"))
+                    void runAction(() => buildProject(), t("common.packageBuilt"))
                   }
                   disabled={!ready || running}
                 >
-                  <Hammer size={11} /> {t("build.buildJapp")}
+                  <Hammer size={11} /> {t("build.buildPackage")}
                 </button>
                 <button
-                  className="btn btn-secondary h-7 px-2 text-[10.5px]"
-                  onClick={() =>
-                    void runAction(() => buildProject(true), t("common.bundleBuilt"))
-                  }
-                  disabled={!ready || running}
-                  title={t("build.skipTypecheck")}
+                  className={cn("btn h-7 px-2 text-[10.5px]", previewOpen ? "btn-secondary" : "btn-ghost")}
+                  onClick={() => setPreviewOpen(!previewOpen)}
+                  title={t("build.simulatorTitle")}
                 >
-                  <Zap size={11} />
-                </button>
-                <button
-                  className={cn("btn h-7 px-2 text-[10.5px]", devRunning ? "btn-danger" : "btn-secondary")}
-                  onClick={() => {
-                    if (devRunning) void stopDev();
-                    else void runAction(() => startDev(), t("common.devStarted"));
-                  }}
-                  disabled={!ready}
-                  title={devRunning ? t("bottom.stopDev") : t("build.watchTitle")}
-                >
-                  {devRunning ? <Square size={10} /> : <Play size={10} />}
+                  <Play size={10} />
                 </button>
               </div>
             </div>
@@ -220,36 +191,25 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
               <div className="space-y-2.5">
                 <PipelineStep
                   state={stepState(0)}
-                  title={t("build.stepTypescript")}
-                  detail={t("build.stepTypescriptDetail")}
+                  title={t("build.stepAppJson")}
+                  detail={t("build.stepAppJsonDetail")}
                 />
                 <PipelineStep
                   state={stepState(1)}
-                  title={t("build.stepEsbuild")}
-                  detail={t("build.stepEsbuildDetail")}
+                  title={t("build.stepTemplates")}
+                  detail={t("build.stepTemplatesDetail")}
                 />
                 <PipelineStep
                   state={stepState(2)}
-                  title={t("build.stepPackage")}
-                  detail={t("build.stepPackageDetail")}
+                  title={t("build.stepService")}
+                  detail={t("build.stepServiceDetail")}
                 />
                 <PipelineStep
                   state={stepState(3)}
-                  title={
-                    buildStatus === "success"
-                      ? t("build.stepVerified")
-                      : t("build.stepVerification")
-                  }
-                  detail={t("build.stepVerifyDetail")}
+                  title={t("build.stepPackage")}
+                  detail={t("build.stepPackageDetail")}
                 />
               </div>
-              <button
-                className="btn btn-secondary mt-3 h-7 w-full text-[10.5px]"
-                onClick={() => void runAction(() => runTests(), t("common.runtimePassed"))}
-                disabled={!ready || running}
-              >
-                <Terminal size={11} /> {t("build.runHostTest")}
-              </button>
             </Card>
 
             <div className="grid grid-cols-2 gap-2">
@@ -286,12 +246,8 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
               {latest ? (
                 <button
                   className="flex w-full items-center gap-2 rounded border border-white/[0.06] bg-black/20 p-2 text-left transition hover:border-white/12"
-                  onClick={() => {
-                    void runAction(
-                      () => useStudio.getState().inspectArtifact(latest.path),
-                      t("common.packageInspected"),
-                    );
-                  }}
+                  onClick={() => void api.reveal(latest.path)}
+                  title={t("packages.reveal")}
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded bg-mint-400/10 text-mint-400">
                     <Package size={14} />
@@ -308,35 +264,9 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
                 </button>
               ) : (
                 <div className="rounded border border-dashed border-white/10 px-3 py-4 text-center text-[10px] text-studio-500">
-                  {t("build.noJapp")}
+                  {t("build.noPackage")}
                 </div>
               )}
-              {validation.status !== "idle" ? (
-                <div
-                  className={cn(
-                    "mt-2 flex items-start gap-2 rounded border p-2 text-[9.5px] leading-4",
-                    validation.status === "pass" && "border-mint-400/20 bg-mint-400/[0.06] text-mint-400",
-                    validation.status === "fail" && "border-rose-400/20 bg-rose-400/[0.06] text-rose-300",
-                    validation.status === "running" && "border-accent-500/20 bg-accent-500/[0.06] text-accent-300",
-                  )}
-                >
-                  {validation.status === "pass" ? <ShieldCheck size={12} /> : <CircleAlert size={12} />}
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-                    {validation.status === "running" ? t("build.validating") : validation.text || validation.status}
-                  </span>
-                </div>
-              ) : null}
-              <button
-                className="btn btn-secondary mt-2 h-7 w-full text-[10px]"
-                disabled={!activeArtifact}
-                onClick={() => {
-                  if (activeArtifact) {
-                    void runAction(() => validateArtifact(activeArtifact), t("common.packageValid"));
-                  }
-                }}
-              >
-                <ShieldCheck size={11} /> {t("build.validateLatest")}
-              </button>
             </Card>
 
             <Card>
@@ -347,7 +277,7 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
                 <span
                   className={cn(
                     "h-1.5 w-1.5 rounded-full",
-                    cli?.ready ? "bg-mint-400" : "bg-amber-400",
+                    node?.ready ? "bg-mint-400" : "bg-amber-400",
                   )}
                 />
               </div>
@@ -356,30 +286,23 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
                   <Cpu size={11} className="text-studio-500" />
                   <span className="w-14 shrink-0">{t("settings.node")}</span>
                   <span className="truncate font-mono text-studio-300">
-                    {cli?.nodeVersion || t("build.notFound")}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-studio-400">
-                  <Terminal size={11} className="text-studio-500" />
-                  <span className="w-14 shrink-0">{t("settings.cli")}</span>
-                  <span className="truncate font-mono text-studio-300">
-                    {cli?.cliVersion || t("build.notFound")}
+                    {node?.version || t("build.notFound")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-studio-400">
                   <FolderOpen size={11} className="text-studio-500" />
-                  <span className="w-14 shrink-0">{t("build.workspace")}</span>
-                  <span className="truncate font-mono text-studio-300" title={cli?.workspace ?? ""}>
-                    {cli?.workspace || "—"}
+                  <span className="w-14 shrink-0">{t("build.nodePath")}</span>
+                  <span className="truncate font-mono text-studio-300" title={node?.path ?? ""}>
+                    {node?.path || "—"}
                   </span>
                 </div>
               </div>
-              {!cli?.ready ? (
+              {!node?.ready ? (
                 <button
                   className="btn btn-secondary mt-2 h-7 w-full text-[10px]"
                   onClick={onSettings}
                 >
-                  {t("build.configureCli")}
+                  {t("build.configureNode")}
                 </button>
               ) : null}
             </Card>
@@ -393,10 +316,7 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
 export function PackagesSidebar() {
   const artifacts = useStudio((state) => state.artifacts);
   const activeArtifact = useStudio((state) => state.activeArtifact);
-  const inspection = useStudio((state) => state.inspection);
-  const inspecting = useStudio((state) => state.inspecting);
-  const inspectArtifact = useStudio((state) => state.inspectArtifact);
-  const validateArtifact = useStudio((state) => state.validateArtifact);
+  const setActiveArtifact = useStudio((state) => state.setActiveArtifact);
   const project = useStudio((state) => state.project);
   const { t, language } = useI18n();
 
@@ -421,141 +341,49 @@ export function PackagesSidebar() {
         ) : (
           <div className="space-y-1.5">
             {artifacts.map((artifact) => (
-              <div key={artifact.path}>
-                <button
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded border p-2 text-left transition",
-                    activeArtifact === artifact.path
-                      ? "border-accent-500/30 bg-accent-500/[0.09]"
-                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/12",
-                  )}
-                  onClick={() => void runAction(() => inspectArtifact(artifact.path))}
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-mint-400/10 text-mint-400">
-                    <Package size={14} />
+              <button
+                key={artifact.path}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded border p-2 text-left transition",
+                  activeArtifact === artifact.path
+                    ? "border-accent-500/30 bg-accent-500/[0.09]"
+                    : "border-white/[0.06] bg-white/[0.02] hover:border-white/12",
+                )}
+                onClick={() => {
+                  setActiveArtifact(artifact.path);
+                  void api.reveal(artifact.path);
+                }}
+                title={artifact.path}
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-mint-400/10 text-mint-400">
+                  <Package size={14} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[10.5px] font-medium text-studio-200">
+                    {artifact.name}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[10.5px] font-medium text-studio-200">
-                      {artifact.name}
-                    </span>
-                    <span className="text-[9px] text-studio-500">
-                      {formatBytes(artifact.size)} · {timeAgo(artifact.modifiedMs, language)}
-                    </span>
+                  <span className="text-[9px] text-studio-500">
+                    {formatBytes(artifact.size)} · {timeAgo(artifact.modifiedMs, language)}
                   </span>
-                  {inspecting && activeArtifact === artifact.path ? (
-                    <Spinner size={11} className="text-accent-300" />
-                  ) : (
-                    <Boxes size={11} className="text-studio-500" />
-                  )}
-                </button>
-              </div>
+                </span>
+                <Boxes size={11} className="text-studio-500" />
+              </button>
             ))}
           </div>
         )}
 
-        {inspection ? (
-          <div className="mt-3 space-y-2.5">
-            <Card>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-[9px] font-semibold tracking-[0.14em] text-studio-500">
-                    {t("packages.inspection")}
-                  </div>
-                  <div className="mt-1 text-[13px] font-semibold text-white">
-                    {inspection.manifest.name}
-                  </div>
-                  <div className="text-[10px] text-studio-400">
-                    v{inspection.manifest.version} · {formatBytes(inspection.size)}
-                  </div>
-                </div>
-                <span className="chip chip-mint">{t("packages.valid")}</span>
-              </div>
-              <div className="mt-3 space-y-1.5 text-[9.5px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-studio-500">{t("packages.sha")}</span>
-                  <span className="max-w-[170px] truncate font-mono text-studio-300" title={inspection.sha256}>
-                    {inspection.sha256}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-studio-500">{t("packages.built")}</span>
-                  <span className="text-studio-300">
-                    {new Date(inspection.metadata.builtAt).toLocaleString(language === "vi" ? "vi-VN" : language === "zh" ? "zh-CN" : "en-US")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-studio-500">{t("packages.runtime")}</span>
-                  <span className="text-studio-300">{inspection.manifest.minRuntimeVersion}</span>
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {(inspection.manifest.requestedPermissions.length
-                  ? inspection.manifest.requestedPermissions
-                  : [t("packages.noPermissions")]
-                ).map((permission) => (
-                  <span key={permission} className={cn("chip", permissionTone(permission) === "mint" && "chip-mint")}>
-                    {permission}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-3 flex gap-1.5">
-                <button
-                  className="btn btn-secondary h-7 flex-1 text-[10px]"
-                  onClick={() => {
-                    if (activeArtifact) {
-                      void runAction(() => validateArtifact(activeArtifact), t("common.packageValid"));
-                    }
-                  }}
-                >
-                  <ShieldCheck size={11} /> {t("packages.validate")}
-                </button>
-                <button
-                  className="btn btn-secondary h-7 px-2"
-                  onClick={() => activeArtifact && void api.reveal(activeArtifact)}
-                  title={t("packages.reveal")}
-                >
-                  <ArrowUpRight size={11} />
-                </button>
-              </div>
-            </Card>
-
-            <Card>
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[9px] font-semibold tracking-[0.14em] text-studio-500">
-                  {t("packages.files")}
-                </span>
-                <span className="text-[9px] text-studio-500">{inspection.files.length}</span>
-              </div>
-              <div className="space-y-1">
-                {inspection.files.map((file) => (
-                  <div
-                    key={file.name}
-                    className="flex items-center gap-2 rounded px-1 py-1 text-[9.5px] hover:bg-white/[0.03]"
-                  >
-                    <FileCode2 size={11} className="shrink-0 text-studio-500" />
-                    <span className="min-w-0 flex-1 truncate font-mono text-studio-300">
-                      {file.name}
-                    </span>
-                    <span className="shrink-0 text-studio-500">{formatBytes(file.size)}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        ) : artifacts.length ? (
-          <div className="mt-3 rounded border border-dashed border-white/10 px-4 py-6 text-center text-[10px] leading-4 text-studio-500">
-            {t("packages.selectHint")}
-          </div>
-        ) : null}
-
         {project ? (
           <button
             className="btn btn-ghost mt-3 h-7 w-full text-[10px]"
-            onClick={() => void api.reveal(`${project.path}/dist`)}
+            onClick={() => void api.reveal(`${project.path}/.qchat/build`)}
           >
-            <FolderOpen size={11} /> {t("packages.openDist")}
+            <FolderOpen size={11} /> {t("packages.openBuildDir")}
           </button>
         ) : null}
+
+        <p className="mt-3 text-[9.5px] leading-4 text-studio-600">
+          {t("packages.unsignedHint")}
+        </p>
       </div>
     </div>
   );

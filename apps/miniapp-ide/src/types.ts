@@ -1,19 +1,18 @@
 import type { ColorScheme } from "@qchat/miniapp-contracts";
 import type { MiniAppProjectMeta, ProjectBinding } from "./lib/miniapp-project";
 
-export interface CliInfo {
+/** The Node runtime detected by the desktop shell. The sidecars need it. */
+export interface NodeInfo {
   ready: boolean;
-  nodePath: string | null;
-  nodeVersion: string | null;
-  cliPath: string | null;
-  cliVersion: string | null;
-  workspace: string | null;
+  path: string | null;
+  version: string | null;
   platform: string;
   arch: string;
   error: string | null;
 }
 
-export interface CliOutput {
+/** One finished sidecar run: the compiler build or a source-archive probe. */
+export interface ProcessOutput {
   code: number;
   stdout: string;
   stderr: string;
@@ -43,48 +42,9 @@ export interface ProjectCandidate {
   version: string | null;
 }
 
-export interface ProjectManifest {
-  schemaVersion: number;
-  format: string;
-  name: string;
-  description?: string;
-  version: string;
-  entry: string;
-  sdkVersion: string;
-  minRuntimeVersion: string;
-  requestedPermissions: string[];
-  source?: string;
-  [key: string]: unknown;
-}
-
-export interface InspectFile {
-  name: string;
-  size: number;
-  sha256: string;
-}
-
-export interface InspectResult {
-  manifest: ProjectManifest;
-  metadata: {
-    formatVersion: number;
-    compilerVersion: string;
-    sdkVersion: string;
-    version: string;
-    entry: string;
-    builtAt: string;
-    appSha256: string;
-    files: { path: string; sha256: string; size: number }[];
-  };
-  sha256: string;
-  size: number;
-  files: InspectFile[];
-}
-
 export interface Project {
   path: string;
   name: string;
-  manifest: ProjectManifest | null;
-  isQapp: boolean;
   /** Present when the folder is a WXML package opened by the workspace. */
   mini: MiniAppProjectMeta | null;
   /** The IDE-only `.qchat/project.json` link to a server app, when present. */
@@ -134,18 +94,8 @@ export interface LogEntry {
   text: string;
 }
 
-export interface DevLog {
-  stream: "stdout" | "stderr";
-  line: string;
-}
-
-export interface DevExit {
-  code: number;
-}
-
 export interface Settings {
   nodePath: string;
-  cliPath: string;
   projectsDir: string;
   autoSave: boolean;
   fontSize: number;
@@ -163,4 +113,3 @@ export interface NewProjectInput {
   appId: string;
   scheme: ColorScheme;
 }
-

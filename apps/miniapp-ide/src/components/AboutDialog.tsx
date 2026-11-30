@@ -19,7 +19,7 @@ export function AboutDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const { t } = useI18n();
   return (
     <Dialog open={open} onClose={onClose} width="max-w-md">
@@ -70,12 +70,12 @@ export function AboutDialog({
 
         <div className="mt-4 rounded border border-white/[0.07] bg-black/20 p-2.5 font-mono text-[9px] leading-4 text-studio-500">
           <div className="flex justify-between gap-3">
-            <span>CLI</span>
-            <span className="truncate text-studio-300">{cli?.cliVersion || t("about.notConnected")}</span>
+            <span>Node</span>
+            <span className="truncate text-studio-300">{node?.version || t("about.notConnected")}</span>
           </div>
           <div className="mt-1 flex justify-between gap-3">
-            <span>Node</span>
-            <span className="truncate text-studio-300">{cli?.nodeVersion || t("about.notConnected")}</span>
+            <span>Compiler</span>
+            <span className="truncate text-studio-300">{t("about.bundledSidecar")}</span>
           </div>
         </div>
 
@@ -84,7 +84,7 @@ export function AboutDialog({
             className="btn btn-secondary h-8 flex-1 text-[10px]"
             onClick={() =>
               void api.openUrl(
-                "https://github.com/nguyenphuquyet/QChat-3/blob/main/docs/MINIAPPS.md",
+                "https://github.com/nguyenphuquyet/QChat-3/blob/main/docs/compatibility.md",
               )
             }
           >

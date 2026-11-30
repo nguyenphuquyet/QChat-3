@@ -5,11 +5,10 @@ import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DEFAULT_PROJECTS_FOLDER, joinPath } from "./utils";
 import type {
   Artifact,
-  CliInfo,
-  CliOutput,
   FileStamp,
   FsEntry,
-  InspectResult,
+  NodeInfo,
+  ProcessOutput,
   ProjectCandidate,
   SourceArchive,
 } from "../types";
@@ -38,36 +37,23 @@ export const api = {
     }
   },
 
-  detectCli(node = "", cli = ""): Promise<CliInfo> {
+  detectNode(node = ""): Promise<NodeInfo> {
     if (!isTauri()) {
       return Promise.resolve({
         ready: false,
-        nodePath: null,
-        nodeVersion: null,
-        cliPath: null,
-        cliVersion: null,
-        workspace: null,
+        path: null,
+        version: null,
         platform: navigator.platform || "browser",
         arch: "",
         error:
-          "Browser preview mode. Start the desktop app with `corepack pnpm tauri dev` to use the CLI.",
+          "Browser preview mode. Start the desktop app with `corepack pnpm tauri dev` to build and run Mini Apps.",
       });
     }
-    return invoke<CliInfo>("detect_cli", { node, cli });
-  },
-
-  runCli(
-    args: string[],
-    cwd = "",
-    node = "",
-    cli = "",
-  ): Promise<CliOutput> {
-    if (!isTauri()) return desktopOnly(undefined as never);
-    return invoke<CliOutput>("run_cli", { args, cwd, node, cli });
+    return invoke<NodeInfo>("detect_node", { node });
   },
 
   /**
-   * Run the bundled build sidecar: the real compiler, no qapp CLI. Rust owns
+   * Run the bundled build sidecar: the real compiler, no external CLI. Rust owns
    * the timeout and the cancel path; the sidecar prints one JSON result.
    */
   buildProject(input: {
@@ -79,9 +65,9 @@ export const api = {
     timeoutSecs?: number;
     node?: string;
     permissions?: readonly string[];
-  }): Promise<CliOutput> {
+  }): Promise<ProcessOutput> {
     if (!isTauri()) return desktopOnly(undefined as never);
-    return invoke<CliOutput>("build_project", {
+    return invoke<ProcessOutput>("build_project", {
       node: input.node ?? "",
       project: input.project,
       appId: input.appId,
@@ -145,16 +131,6 @@ export const api = {
     return invoke<void>("stop_simulator");
   },
 
-  startDev(cwd: string, node = "", cli = ""): Promise<number> {
-    if (!isTauri()) return desktopOnly(undefined as never);
-    return invoke<number>("start_dev", { cwd, node, cli });
-  },
-
-  stopDev(): Promise<void> {
-    if (!isTauri()) return Promise.resolve();
-    return invoke<void>("stop_dev");
-  },
-
   listTree(root: string): Promise<FsEntry[]> {
     if (!isTauri()) return desktopOnly([] as FsEntry[]);
     return invoke<FsEntry[]>("list_tree", { root });
@@ -175,12 +151,6 @@ export const api = {
   readText(path: string): Promise<string> {
     if (!isTauri()) return desktopOnly("");
     return invoke<string>("read_text_file", { path });
-  },
-
-  /** Base64 of a file, used to turn `assets/…` into data URLs for the preview. */
-  readBinary(path: string): Promise<string> {
-    if (!isTauri()) return desktopOnly("");
-    return invoke<string>("read_binary_file", { path });
   },
 
   writeText(path: string, contents: string): Promise<void> {
@@ -245,18 +215,6 @@ export const api = {
     return typeof result === "string" ? result : null;
   },
 
-  async pickPackage(defaultPath?: string): Promise<string | null> {
-    if (!isTauri()) return null;
-    const result = await open({
-      directory: false,
-      multiple: false,
-      defaultPath: defaultPath || undefined,
-      filters: [{ name: "QChat Mini App", extensions: ["japp"] }],
-      title: "Choose a .japp package",
-    });
-    return typeof result === "string" ? result : null;
-  },
-
   /** Native save dialog; returns `null` when the user cancels. */
   async pickSaveFile(
     defaultPath?: string,
@@ -291,17 +249,3 @@ export const api = {
     }
   },
 };
-
-export async function inspectPackage(
-  cliPath: string,
-  nodePath: string,
-  artifact: string,
-): Promise<InspectResult> {
-  const result = await api.runCli(["inspect", artifact], "", nodePath, cliPath);
-  if (result.code !== 0) {
-    throw new Error(result.stderr.trim() || "Package inspection failed");
-  }
-  const start = result.stdout.indexOf("{");
-  if (start < 0) throw new Error("The CLI did not return inspection JSON");
-  return JSON.parse(result.stdout.slice(start)) as InspectResult;
-}

@@ -74,6 +74,19 @@ jobs:
       - name: Build the web frontend
         run: corepack pnpm --filter @qchat/miniapp-ide build:web
 
+      - name: Guard against the legacy qapp surface
+        run: |
+          test ! -e apps/miniapp-ide/scripts/prepare-cli.mjs
+          test ! -e apps/miniapp-ide/src/components/PreviewPanel.tsx
+          test ! -d apps/miniapp-ide/src/lib/qapp
+          test ! -e apps/miniapp-ide/src-tauri/resources/qapp
+          test ! -e apps/miniapp-ide/src-tauri/resources/types
+          if grep -rnE "prepare:cli|detect_cli|run_cli|start_dev|stop_dev|CliInfo|CliOutput|DevState|DevLog|DevExit|\.japp|\bqapp\b|TSX" \
+            apps/miniapp-ide/src apps/miniapp-ide/sidecar apps/miniapp-ide/src-tauri/src apps/miniapp-ide/package.json; then
+            echo "legacy qapp references remain"
+            exit 1
+          fi
+
       - name: Verify the bundled build sidecar
         run: |
           corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar

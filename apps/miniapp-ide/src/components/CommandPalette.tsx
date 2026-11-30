@@ -3,27 +3,20 @@ import { createPortal } from "react-dom";
 import {
   Boxes,
   FilePlus2,
-  FlaskConical,
   FolderOpen,
   FolderTree,
   Hammer,
   PanelBottom,
   PanelRight,
-  Play,
   RefreshCw,
   Search,
   Settings,
-  ShieldCheck,
   Sparkles,
-  Square,
-  TerminalSquare,
   Trash2,
   Wand2,
   X,
-  Zap,
 } from "lucide-react";
 import { useStudio } from "../lib/store";
-import { api } from "../lib/api";
 import { runAction } from "../lib/feedback";
 import { useI18n } from "../lib/useI18n";
 import { cn } from "../lib/utils";
@@ -50,14 +43,8 @@ export function CommandPalette({
   commands: StudioCommands;
 }) {
   const project = useStudio((state) => state.project);
-  const cli = useStudio((state) => state.cli);
-  const devRunning = useStudio((state) => state.devRunning);
-  const activeArtifact = useStudio((state) => state.activeArtifact);
+  const node = useStudio((state) => state.node);
   const buildProject = useStudio((state) => state.buildProject);
-  const runTests = useStudio((state) => state.runTests);
-  const startDev = useStudio((state) => state.startDev);
-  const stopDev = useStudio((state) => state.stopDev);
-  const validateArtifact = useStudio((state) => state.validateArtifact);
   const refreshTree = useStudio((state) => state.refreshTree);
   const clearLogs = useStudio((state) => state.clearLogs);
   const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
@@ -66,14 +53,13 @@ export function CommandPalette({
   const bottomOpen = useStudio((state) => state.bottomOpen);
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const setSidebarOpen = useStudio((state) => state.setSidebarOpen);
-  const setBottomTab = useStudio((state) => state.setBottomTab);
   const { t } = useI18n();
 
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
 
   const all = useMemo<Command[]>(() => {
-    const canBuild = Boolean(project && cli?.ready);
+    const canBuild = Boolean(project && node?.ready);
     return [
       {
         id: "new",
@@ -110,67 +96,16 @@ export function CommandPalette({
         shortcut: "Ctrl B",
         group: t("palette.groupBuild"),
         disabled: !canBuild,
-        run: () => runAction(() => buildProject(false), t("common.packageBuilt")),
+        run: () => runAction(() => buildProject(), t("common.packageBuilt")),
       },
       {
-        id: "quick-build",
-        label: t("palette.quickBuild"),
-        hint: t("palette.quickBuildHint"),
-        icon: <Zap size={14} />,
-        shortcut: "Ctrl ⇧ B",
-        group: t("palette.groupBuild"),
-        disabled: !canBuild,
-        run: () => runAction(() => buildProject(true), t("common.bundleBuilt")),
-      },
-      {
-        id: "test",
-        label: t("palette.test"),
-        hint: t("palette.testHint"),
-        icon: <FlaskConical size={14} />,
-        shortcut: "Ctrl T",
-        group: t("palette.groupBuild"),
-        disabled: !canBuild,
-        run: () => runAction(() => runTests(), t("common.runtimePassed")),
-      },
-      {
-        id: "validate",
-        label: t("palette.validate"),
-        hint: activeArtifact ? t("palette.validateHintSelected") : t("palette.validateHintPick"),
-        icon: <ShieldCheck size={14} />,
-        group: t("palette.groupBuild"),
-        disabled: !canBuild,
-        run: async () => {
-          if (activeArtifact) {
-            await runAction(() => validateArtifact(activeArtifact), t("common.packageValid"));
-            return;
-          }
-          const path = await api.pickPackage(project?.path);
-          if (path) await runAction(() => validateArtifact(path), t("common.packageValid"));
-        },
-      },
-      {
-        id: "dev",
-        label: devRunning ? t("palette.devStop") : t("palette.devStart"),
-        hint: t("palette.devHint"),
-        icon: devRunning ? <Square size={14} /> : <Play size={14} />,
-        shortcut: "F5",
+        id: "preview",
+        label: previewOpen ? t("palette.hideSimulator") : t("palette.showSimulator"),
+        hint: t("palette.previewHint"),
+        icon: <PanelRight size={14} />,
         group: t("palette.groupRun"),
-        disabled: !canBuild,
-        run: () =>
-          devRunning
-            ? stopDev()
-            : runAction(() => startDev(), t("common.devStarted")),
-      },
-      {
-        id: "terminal",
-        label: t("palette.terminal"),
-        hint: t("palette.terminalHint"),
-        icon: <TerminalSquare size={14} />,
-        group: t("palette.groupRun"),
-        run: () => {
-          setBottomOpen(true);
-          setBottomTab("terminal");
-        },
+        disabled: !project,
+        run: () => setPreviewOpen(!previewOpen),
       },
       {
         id: "refresh",
@@ -180,14 +115,6 @@ export function CommandPalette({
         group: t("palette.groupView"),
         disabled: !project,
         run: () => refreshTree(),
-      },
-      {
-        id: "preview",
-        label: previewOpen ? t("palette.hidePreview") : t("palette.showPreview"),
-        hint: t("palette.previewHint"),
-        icon: <PanelRight size={14} />,
-        group: t("palette.groupView"),
-        run: () => setPreviewOpen(!previewOpen),
       },
       {
         id: "bottom",
@@ -231,11 +158,11 @@ export function CommandPalette({
       },
       {
         id: "docs-miniapps",
-        label: t("palette.docsMiniapps"),
-        hint: t("palette.docsMiniappsHint"),
+        label: t("palette.docsCompatibility"),
+        hint: t("palette.docsCompatibilityHint"),
         icon: <Boxes size={14} />,
         group: t("palette.groupHelp"),
-        run: () => studio.docs("miniapps"),
+        run: () => studio.docs("compatibility"),
       },
       {
         id: "docs-studio",
@@ -255,26 +182,19 @@ export function CommandPalette({
       },
     ];
   }, [
-    activeArtifact,
     bottomOpen,
     buildProject,
     clearLogs,
-    devRunning,
     previewOpen,
     project,
     refreshTree,
-    runTests,
     setBottomOpen,
-    setBottomTab,
     setPreviewOpen,
     setSidebarOpen,
     sidebarOpen,
-    startDev,
-    stopDev,
     studio,
     t,
-    validateArtifact,
-    cli?.ready,
+    node?.ready,
   ]);
 
   const filtered = useMemo(() => {

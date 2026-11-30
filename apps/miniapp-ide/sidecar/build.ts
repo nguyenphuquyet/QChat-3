@@ -3,7 +3,7 @@
  *
  * Studio never compiles a Mini App in the renderer. This script is bundled by
  * `scripts/prepare-sidecar.mjs`, runs on the Node runtime the installer ships,
- * and calls the same compiler the server and the qapp CLI use. It writes three
+ * and calls the same compiler the server uses. It writes three
  * artifacts next to each other:
  *
  * - `view.json` — the compiled view bundle the simulator reads (task 5);

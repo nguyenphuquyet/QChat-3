@@ -2,9 +2,7 @@ node_modules
 dist
 src-tauri/target
 src-tauri/gen
-src-tauri/resources/qapp
 src-tauri/resources/node
-src-tauri/resources/types
 src-tauri/resources/sidecar
 public/simulator
 *.local

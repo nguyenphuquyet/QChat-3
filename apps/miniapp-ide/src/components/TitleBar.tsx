@@ -13,9 +13,7 @@ import {
   CircleHelp,
   Command,
   FilePlus2,
-  FlaskConical,
   FolderOpen,
-  FolderTree,
   Hammer,
   Info,
   Languages,
@@ -23,14 +21,12 @@ import {
   PanelBottom,
   PanelLeft,
   PanelRight,
-  Play,
   RefreshCw,
   Save,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
-  Square,
   Sun,
   TerminalSquare,
   Wand2,
@@ -148,11 +144,9 @@ function Item({
 
 export function TitleBar({ commands }: { commands: StudioCommands }) {
   const project = useStudio((state) => state.project);
-  const cli = useStudio((state) => state.cli);
+  const node = useStudio((state) => state.node);
   const settings = useStudio((state) => state.settings);
-  const devRunning = useStudio((state) => state.devRunning);
   const buildStatus = useStudio((state) => state.buildStatus);
-  const activeArtifact = useStudio((state) => state.activeArtifact);
   const sidebarTab = useStudio((state) => state.sidebarTab);
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const bottomOpen = useStudio((state) => state.bottomOpen);
@@ -162,10 +156,6 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
   const setBottomOpen = useStudio((state) => state.setBottomOpen);
   const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
   const buildProject = useStudio((state) => state.buildProject);
-  const runTests = useStudio((state) => state.runTests);
-  const startDev = useStudio((state) => state.startDev);
-  const stopDev = useStudio((state) => state.stopDev);
-  const validateArtifact = useStudio((state) => state.validateArtifact);
   const refreshTree = useStudio((state) => state.refreshTree);
   const clearLogs = useStudio((state) => state.clearLogs);
   const saveActive = useStudio((state) => state.saveActive);
@@ -178,35 +168,11 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
   const theme = settings.theme;
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
-  const canBuild = Boolean(project && !project.mini && cli?.ready);
+  const canBuild = Boolean(project && node?.ready);
   const running = buildStatus === "running";
 
-  const build = (noTypecheck = false) =>
-    void runAction(
-      () => buildProject(noTypecheck),
-      noTypecheck ? t("common.bundleBuilt") : t("common.packageBuilt"),
-    );
-
-  const test = () => void runAction(() => runTests(), t("common.runtimePassed"));
-
-  const toggleDev = () => {
-    if (devRunning) {
-      void stopDev();
-    } else {
-      void runAction(() => startDev(), t("common.devStarted"));
-    }
-  };
-
-  const validate = () => {
-    if (activeArtifact) {
-      void runAction(() => validateArtifact(activeArtifact), t("common.packageValid"));
-      return;
-    }
-    void api.pickPackage(project?.path).then((path) => {
-      if (path)
-        void runAction(() => validateArtifact(path), t("common.packageValid"));
-    });
-  };
+  const build = () =>
+    void runAction(() => buildProject(), t("common.packageBuilt"));
 
   /** Compact icon button used by the title bar tool groups. */
   const tool = (
@@ -275,7 +241,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         <Menu id="view" label={t("menu.view")}>
           <Item icon={<PanelLeft size={13} />} label={t("title.toggleSidebar")} onClick={() => setSidebarOpen(!sidebarOpen)} />
           <Item icon={<PanelBottom size={13} />} label={t("title.toggleOutput")} onClick={() => setBottomOpen(!bottomOpen)} />
-          <Item icon={<PanelRight size={13} />} label={t("title.toggleDevice")} onClick={() => setPreviewOpen(!previewOpen)} />
+          <Item icon={<PanelRight size={13} />} label={t("title.toggleSimulator")} onClick={() => setPreviewOpen(!previewOpen)} />
           <div className="menu-separator" />
           <Item icon={<Boxes size={13} />} label={t("title.projectExplorer")} onClick={() => setSidebarTab("project")} />
           <Item icon={<Hammer size={13} />} label={t("title.buildOverview")} onClick={() => setSidebarTab("build")} />
@@ -289,38 +255,31 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         </Menu>
 
         <Menu id="build" label={t("menu.build")}>
-          <Item icon={<Hammer size={13} />} label={t("title.buildJapp")} shortcut="Ctrl B" onClick={() => build(false)} disabled={!canBuild || running} />
-          <Item icon={<Hammer size={13} />} label={t("title.buildNoTypecheck")} shortcut="Ctrl ⇧ B" onClick={() => build(true)} disabled={!canBuild || running} />
+          <Item icon={<Hammer size={13} />} label={t("title.buildPackage")} shortcut="Ctrl B" onClick={build} disabled={!canBuild || running} />
           <div className="menu-separator" />
-          <Item icon={<FlaskConical size={13} />} label={t("title.testRuntime")} shortcut="Ctrl T" onClick={test} disabled={!canBuild || running} />
-          <Item icon={<ShieldCheck size={13} />} label={t("title.validatePackage")} onClick={validate} disabled={!canBuild} />
-          <div className="menu-separator" />
-          <Item icon={<FolderTree size={13} />} label={t("title.revealDist")} onClick={() => project && void api.reveal(`${project.path}/dist`)} disabled={!project} />
+          <Item icon={<Boxes size={13} />} label={t("title.revealPackages")} onClick={() => project && void api.reveal(`${project.path}/.qchat/build`)} disabled={!project} />
+          <Item icon={<X size={13} />} label={t("title.clearOutput")} onClick={clearLogs} />
         </Menu>
 
         <Menu id="run" label={t("menu.run")}>
           <Item
-            icon={devRunning ? <Square size={13} /> : <Play size={13} />}
-            label={devRunning ? t("title.stopDev") : t("title.startDev")}
-            shortcut="F5"
-            onClick={toggleDev}
-            disabled={!canBuild}
+            icon={<PanelRight size={13} />}
+            label={t("title.toggleSimulator")}
+            onClick={() => setPreviewOpen(!previewOpen)}
           />
-          <Item icon={<TerminalSquare size={13} />} label={t("title.openTerminal")} onClick={() => setBottomOpen(true)} />
-          <Item icon={<RefreshCw size={13} />} label={t("title.redetectCli")} onClick={() => void detect()} />
+          <Item icon={<RefreshCw size={13} />} label={t("title.redetectNode")} onClick={() => void detect()} />
         </Menu>
 
         <Menu id="tools" label={t("menu.tools")}>
-          <Item icon={<Settings size={13} />} label={t("title.cliSettings")} onClick={commands.settings} />
+          <Item icon={<Settings size={13} />} label={t("title.studioSettings")} onClick={commands.settings} />
           <Item icon={<Sparkles size={13} />} label={t("title.projectSettings")} onClick={commands.projectSettings} disabled={!project} />
           <div className="menu-separator" />
           <Item icon={<RefreshCw size={13} />} label={t("title.refreshExplorer")} onClick={() => void refreshTree()} disabled={!project} />
-          <Item icon={<X size={13} />} label={t("title.clearOutput")} onClick={clearLogs} />
         </Menu>
 
         <Menu id="help" label={t("menu.help")}>
           <Item icon={<BookOpen size={13} />} label={t("title.docs")} onClick={() => commands.docs()} />
-          <Item icon={<CircleHelp size={13} />} label={t("title.packageFormat")} onClick={() => commands.docs("miniapps")} />
+          <Item icon={<CircleHelp size={13} />} label={t("title.wxmlReference")} onClick={() => commands.docs("studio-overview")} />
           <div className="menu-separator" />
           <Item icon={<Info size={13} />} label={t("title.about")} onClick={commands.about} />
         </Menu>
@@ -336,14 +295,14 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
           <Search size={11} className="shrink-0" />
           <span className="truncate">
             {project
-              ? `${project.name}${project.mini ? ` · ${t("title.routes", { count: project.mini.routes.length })}` : ""}`
+              ? `${project.name} · ${t("title.routes", { count: project.mini?.routes.length ?? 0 })}`
               : t("title.noProject")}
           </span>
           <span className="kbd ml-1 shrink-0">Ctrl K</span>
         </button>
       </div>
 
-      {/* Build / run tools */}
+      {/* Build / simulator tools */}
       <div className="flex shrink-0 items-center gap-1 px-1">
         <button
           className={cn(
@@ -352,7 +311,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
               ? "bg-accent-500 text-white hover:bg-accent-600"
               : "cursor-not-allowed bg-accent-500/40 text-white/60",
           )}
-          onClick={() => build(false)}
+          onClick={build}
           disabled={!canBuild || running}
           title={t("title.buildTitle")}
         >
@@ -363,27 +322,24 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
           )}
           {t("common.build")}
         </button>
-        {tool("quick", <Hammer size={13} />, t("title.quickBuildTitle"), () => build(true), { disabled: !canBuild || running })}
-        {tool("dev", devRunning ? <Square size={13} /> : <Play size={13} />, devRunning ? t("title.stopDev") : t("title.devTitle"), toggleDev, {
-          disabled: !canBuild,
-          danger: devRunning,
+        {tool("preview", <PanelRight size={13} />, t("title.toggleSimulator"), () => setPreviewOpen(!previewOpen), {
+          active: previewOpen,
+          disabled: !project,
         })}
-        {tool("test", <FlaskConical size={13} />, t("title.testTitle"), test, { disabled: !canBuild || running })}
-        {tool("validate", <ShieldCheck size={13} />, t("title.validatePackage"), validate, { disabled: !canBuild })}
       </div>
 
-      {/* Right side: CLI status, language, theme, layout, settings */}
+      {/* Right side: Node status, language, theme, layout, settings */}
       <div className="flex shrink-0 items-center gap-0.5 pl-1">
         <button
           className="flex h-[26px] items-center gap-1.5 rounded-[3px] px-1.5 text-[10px] text-studio-300 hover:bg-white/[0.08]"
           onClick={commands.settings}
-          title={cli?.error || cli?.cliPath || t("title.cliStatus")}
+          title={node?.error || node?.path || t("title.nodeStatus")}
         >
           <span
-            className={cn("h-2 w-2 rounded-full", cli?.ready ? "bg-mint-400" : "bg-amber-400")}
+            className={cn("h-2 w-2 rounded-full", node?.ready ? "bg-mint-400" : "bg-amber-400")}
           />
           <span className="hidden 2xl:inline">
-            {cli?.ready ? `CLI ${cli.cliVersion?.split(" ")[0] ?? ""}` : t("title.cliMissing")}
+            {node?.ready ? `Node ${node.version?.replace(/^v/, "") ?? ""}` : t("title.nodeMissing")}
           </span>
         </button>
 
@@ -412,7 +368,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         )}
         {tool("sidebar", <PanelLeft size={14} />, t("title.toggleSidebar"), () => setSidebarOpen(!sidebarOpen), { active: sidebarOpen })}
         {tool("panel", <PanelBottom size={14} />, t("title.toggleOutput"), () => setBottomOpen(!bottomOpen), { active: bottomOpen })}
-        {tool("preview", <PanelRight size={14} />, t("title.toggleDeviceTitle"), () => setPreviewOpen(!previewOpen), { active: previewOpen })}
+        {tool("preview", <PanelRight size={14} />, t("title.toggleSimulatorTitle"), () => setPreviewOpen(!previewOpen), { active: previewOpen })}
         {tool("settings", <Settings size={14} />, t("common.settings"), commands.settings)}
         {tool("palette", <Command size={14} />, t("title.paletteTitle"), commands.palette)}
       </div>
