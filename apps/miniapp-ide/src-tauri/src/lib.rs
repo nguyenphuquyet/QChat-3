@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod v1;
+
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
@@ -1470,6 +1472,7 @@ pub fn run() {
         .manage(DevState::default())
         .manage(BuildState::default())
         .manage(SimulatorState::default())
+        .manage(v1::V1State::default())
         .invoke_handler(tauri::generate_handler![
             detect_cli,
             run_cli,
@@ -1478,6 +1481,12 @@ pub fn run() {
             start_simulator,
             send_simulator,
             stop_simulator,
+            v1::v1_login,
+            v1::v1_restore,
+            v1::v1_logout,
+            v1::v1_request,
+            v1::v1_upload_source,
+            v1::v1_download,
             start_dev,
             stop_dev,
             list_tree,
