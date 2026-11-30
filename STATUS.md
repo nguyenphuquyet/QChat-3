@@ -3439,7 +3439,8 @@ Written 2026-11-30:
   would have been a dead preview, so `dev` is now a real fourth channel:
   `RELEASE_CHANNELS` in `apps/server/src/modules/v1/releases/store.ts`, the
   publish zod enum, ADR 030 and ADR 037. It is app-scoped like the others, and
-  the store projection still reads only `stable` (ADR 031).
+  the store projection still reads only `stable` (ADR 031). The v1 Developer
+  Center's channel picker offers `dev` too, so the two clients cannot disagree.
 - **Client.** `src/lib/v1.ts` gains `DeveloperVersion`, `DeveloperRelease`,
   `ReleaseVersionRef`, `ReleaseEvent`, `ReleaseHistory`, `PublishReleaseInput`,
   `listVersions`, `listReleases`, `publishRelease`, `rollbackRelease` and

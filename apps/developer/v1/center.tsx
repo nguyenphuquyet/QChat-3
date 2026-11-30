@@ -130,7 +130,7 @@ type ReleaseVersionRef = { id: string; version: string; status: string };
 type ReleaseView = {
   id: string;
   appId: string;
-  channel: "stable" | "beta" | "canary";
+  channel: "stable" | "beta" | "canary" | "dev";
   version: ReleaseVersionRef;
   previousVersion: ReleaseVersionRef | null;
   rolloutPercent: number;
@@ -2198,6 +2198,7 @@ function ReleasesTab({
                   <option value="stable">stable</option>
                   <option value="beta">beta</option>
                   <option value="canary">canary</option>
+                  <option value="dev">dev</option>
                 </select>
               </Field>
               <Field label="Version">
