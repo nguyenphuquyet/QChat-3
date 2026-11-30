@@ -1,36 +1,32 @@
 # QChat mobile — agent rules
 
 > **Tuyệt đối không dùng ngôn ngữ thiết kế Google Material trong app này.**
-> Never use Google's Material design language in this app. There are exactly two
-> scoped exceptions: a Mini App frame, which draws its own controls with TDesign
-> ([§7](#7-mini-app-frames-tdesign-exception)), and the photo picker page, which
-> is `wechat_assets_picker` ([§8](#8-the-photo-picker-is-the-material-island)).
-> Nothing else may use Material, not even temporarily, behind a flag, or only in
-> tests.
+> Never use Google's Material design language in this app. There is exactly one
+> scoped exception: the photo picker page, which is `wechat_assets_picker`
+> ([§7](#7-the-photo-picker-is-the-material-island)). Nothing else may use
+> Material, not even temporarily, behind a flag, or only in tests.
 
 This file applies to everything under `apps/mobile/`. Read it before adding or
 changing any UI code. If you are about to import `package:flutter/material.dart`,
 stop and use the QChat design system instead — unless you are in the picker file
-named in §8.
+named in §7.
 
 ## 1. Hard rules
 
 1. `apps/mobile/lib` must never import `package:flutter/material.dart`, except
-   `lib/core/media/media_picker_native.dart` (§8).
+   `lib/core/media/media_picker_native.dart` (§7).
 2. The app entry point is `WidgetsApp.router` in `lib/main.dart`. Never reintroduce
    `MaterialApp` (or `MaterialApp.router`).
-3. `uses-material-design: true` ships only for the picker's icon font (§8). Never
+3. `uses-material-design: true` ships only for the picker's icon font (§7). Never
    bundle Roboto, Google Fonts, or a Material widget package beyond
    `wechat_assets_picker`.
 4. Do not use Material widgets, tokens, icons, ripples, elevations or interaction
-   patterns anywhere in `lib` or `test` (see the list below), outside §7 and §8.
-5. Do not add a dependency that brings Material UI, for example `tdesign_flutter`,
+   patterns anywhere in `lib` or `test` (see the list below), outside §7.
+5. Do not add a dependency that brings Material UI, for example
    `google_fonts`, `material_design_icons_flutter`, `flex_color_scheme`, or any
-   package whose widgets are Material-based. `tdesign_flutter` is allowed only
-   for Mini App frames: it is imported by exactly one file,
-   `lib/features/miniapps/qapp/qapp_tdesign.dart` (see §7). `wechat_assets_picker`
-   is allowed only for the photo picker: it is imported by exactly one file,
-   `lib/core/media/media_picker_native.dart` (see §8).
+   package whose widgets are Material-based. `wechat_assets_picker`
+   is the only Material UI package in the app: it is imported by exactly one file,
+   `lib/core/media/media_picker_native.dart` (see §7).
    A plugin that only talks to the platform is fine: `photo_manager` lists the
    photo library, and the desktop fallback picker is drawn with the QChat design
    system.
@@ -44,7 +40,7 @@ named in §8.
 ## 2. Forbidden APIs (non-exhaustive)
 
 Any symbol exported by `package:flutter/material.dart` is forbidden, except in
-the picker file named in §8. The most common traps:
+the picker file named in §7. The most common traps:
 
 | Area | Forbidden | Use instead |
 | --- | --- | --- |
@@ -59,7 +55,7 @@ the picker file named in §8. The most common traps:
 | Icons | `Icons.*`, `AnimatedIcon` | `QChatIcon('name')` |
 | Ink / ripple | `InkWell`, `InkResponse`, `Ink`, `Material` (as ink surface) | `GestureDetector(behavior: HitTestBehavior.opaque)` |
 | Colors | `Colors.*`, Material palette literals (`#6200EE`, `#3700B3`, `#03DAC6`, `#BB86FC`, `#018786`, …) | `QChatColors.*`, `qchatInk/Surface/Fill/Muted/Line/Background` |
-| Localization | `GlobalMaterialLocalizations`, `MaterialLocalizations` | `GlobalWidgetsLocalizations`, `GlobalCupertinoLocalizations` (the picker's `GlobalMaterialLocalizations.delegate` in `main.dart` is part of §8) |
+| Localization | `GlobalMaterialLocalizations`, `MaterialLocalizations` | `GlobalWidgetsLocalizations`, `GlobalCupertinoLocalizations` (the picker's `GlobalMaterialLocalizations.delegate` in `main.dart` is part of §7) |
 
 `Hero`, `Navigator`, `PageRouteBuilder`, `CupertinoPageRoute`, `SafeArea`,
 `MediaQuery`, `LayoutBuilder`, `ListView`, `GridView`, `PageView`, `AnimatedOpacity`,
@@ -70,12 +66,11 @@ Cupertino is allowed: `CupertinoTextField` for inputs, `CupertinoPageRoute` /
 `PageRouteBuilder` for navigation. Cupertino is Apple's language, not Google's.
 
 `tdesign_flutter_icons` is tolerated **only** as a glyph source inside
-`lib/core/design_system/qchat_icons.dart`, plus the Mini App control file
-`lib/features/miniapps/qapp/qapp_tdesign.dart` (§7). Do not import it anywhere
-else, and do not use TDesign widgets outside a Mini App frame.
+`lib/core/design_system/qchat_icons.dart`. Do not import it anywhere else, and
+do not add TDesign widgets to the app.
 
 `wechat_assets_picker` is tolerated **only** inside
-`lib/core/media/media_picker_native.dart` (§8). Do not import it anywhere else,
+`lib/core/media/media_picker_native.dart` (§7). Do not import it anywhere else,
 and do not copy its Material widgets into the rest of the app.
 
 ## 3. Design system reference
@@ -164,12 +159,10 @@ If the name is missing, add a case in `qchat_icons.dart` (Lucide/TIcons glyph or
 - Import `test_app.dart` and use `qchatHarness(child)` or
   `qchatRouterHarness(routerConfig: router)`.
 - Never use `MaterialApp`, `Scaffold`, `Material`, `Colors.*` or `Icons.*` in tests
-  either. The test tree must match the shipped tree. The only tests that may
-  name TDesign types are `qapp_tdesign_smoke_test.dart` and the Mini App
-  renderer tests, and only to prove the scoped exception of §7. No test opens
-  the photo picker: `wechat_assets_picker` needs a real photo library and
-  platform channels, so §8 is exercised on a device.
-- Prefer finders by `QChat*`/`QappT*` type, visible text, or `Key`.
+  either. The test tree must match the shipped tree. No test opens the photo
+  picker: `wechat_assets_picker` needs a real photo library and platform
+  channels, so §7 is exercised on a device.
+- Prefer finders by `QChat*` type, visible text, or `Key`.
 - If a golden image changes because the UI changed, regenerate it and commit the
   new PNG:
   `flutter test --update-goldens test/reference_ui_test.dart`.
@@ -191,49 +184,11 @@ Get-ChildItem apps\mobile\lib -Recurse -Filter *.dart |
   Select-String -Pattern 'package:flutter/material\.dart|MaterialApp|\bScaffold\(|\bColors\.|\bIcons\.|CircularProgressIndicator|InkWell|ThemeData|ColorScheme'
 ```
 
-The only acceptable matches are comments, documentation,
-`lib/features/miniapps/qapp/qapp_tdesign.dart` (§7) and
-`lib/core/media/media_picker_native.dart` (§8). If you find a real match
+The only acceptable matches are comments, documentation and
+`lib/core/media/media_picker_native.dart` (§7). If you find a real match
 anywhere else, fix it before committing.
 
-## 7. Mini App frames: TDesign exception
-
-A Mini App frame is the one place where a different design language is allowed,
-because the UI on screen belongs to the Mini App author, not to QChat. Its leaf
-controls — `Button`, `Tag`, `Badge`, `Checkbox`, `Switch`, `Slider`, `TextField`,
-`ActivityIndicator`, `Icon` and the horizontal `Divider` — are rendered with
-`tdesign_flutter` 1.1.0.
-
-The exception is deliberately one file wide:
-
-- `lib/features/miniapps/qapp/qapp_tdesign.dart` is the **only** file allowed to
-  import `tdesign_flutter` (which re-exports Material). It owns
-  `QappTDesignScope` — the TDesign theme, the Material localizations and a
-  transparent `Material` ink surface — plus a thin `QappT*` wrapper per control.
-- `qapp_renderer.dart` imports that file and nothing else from TDesign. It keeps
-  importing `flutter/cupertino.dart` and the QChat design system.
-- **Motion stays Cupertino.** `CupertinoPageRoute` pushes, plus the iOS scrim
-  fade, sheet slide and dialog scale of `Modal`, `BottomSheet` and `Dialog`.
-  `TabBar` (a `CupertinoTabBar`), `NavBar`, `Avatar` and the vertical `Divider`
-  stay on the QChat/Cupertino side: TDesign has no faithful equivalent.
-- **Typography is the host's, not TDesign's.** `QappTDesignScope` re-points
-  TDesign's `fontFamily` / `fontFamilyMedium` tokens at the family Flutter's
-  `Typography` resolved for the platform (SF, Roboto, Segoe UI), because QChat
-  ships no fonts and TDesign's stock `PingFang SC` → `Microsoft YaHei` chain
-  detaches Vietnamese marks from their letters (`Đặt lại` renders as `Đaṭ lại`).
-  Never bundle a font, and never restore TDesign's stock family.
-- `uses-material-design: true` ships the Material icon font for the photo
-  picker (§8) as well as for TDesign. `flutter test` no longer prints the pub
-  warning. Roboto and Google Fonts are still never bundled: the typeface stays
-  the host's.
-- To add a control, add a `QappT*` wrapper in `qapp_tdesign.dart`. Never import
-  `tdesign_flutter` in another file, and never fall back to a `QChat*` widget
-  inside a Mini App frame.
-- Pin the exception with `test/qapp_tdesign_smoke_test.dart` (controls build in
-  the Material-free `WidgetsApp` host) and the renderer tests (the contract
-  components map to the wrappers).
-
-## 8. The photo picker is the Material island
+## 7. The photo picker is the Material island
 
 The photo picker is the one full page in the app whose widgets are not QChat's.
 It is `wechat_assets_picker` 10.1.3, kept because it is the WeChat-style picker
@@ -261,7 +216,7 @@ system lost that behaviour, so the package stays — behind one file.
   behaviour means a `QChat*` widget or a config flag on `AssetPicker`, never a
   Material widget in the chat, the shell or another screen.
 
-## 9. Sticker background removal: one file, no widgets
+## 8. Sticker background removal: one file, no widgets
 
 Taking the background out of a sticker uses an on-device segmentation model,
 `image_background_remover` (with `flutter_onnxruntime`). The package re-exports

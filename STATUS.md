@@ -3669,11 +3669,12 @@ Conflicts and decisions recorded for this milestone:
   `BLOCKED` on the owner export. No migration is implemented before the
   per-app decision; the removal of the legacy tables is independent because
   `/api/v1` never wrote them.
-- **Material exceptions.** `tdesign_flutter` is removed with the qapp island,
-  so `apps/mobile/AGENTS.md` §7 and the root AGENTS section retire.
+- **Material exceptions.** `tdesign_flutter` was removed with the qapp island
+  in task 8, so `apps/mobile/AGENTS.md` §7 and the root AGENTS section are gone;
+  the remaining mobile sections are renumbered, and the photo picker is §7.
   `tdesign_flutter_icons` stays only as the glyph source in
   `qchat_icons.dart`, and `uses-material-design` stays only for the photo
-  picker (§8). The Material scan must stay clean.
+  picker. The Material scan must stay clean.
 
 ### 22.2 M11 tasks
 
@@ -3687,7 +3688,7 @@ Conflicts and decisions recorded for this milestone:
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Done: `features/miniapps_store/miniapp_library.dart`, `miniapps_library_screen.dart`; store segments and detail/launcher wiring; 12 index + 6 library-screen + 3 store-segment tests; report §22.8 |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Done: `features/miniapps_store/miniapps_routes.dart`, `store_providers.dart`; `main.dart` routes `/miniApps`, `/miniApps/library`, `/miniApps/:appId`; 6 route tests; report §22.9 |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Done: `miniapp_telemetry.dart`, `miniapp_crash_reporter.dart`, `miniapp_reporting.dart`; installer marker `packageSha256`; install/launch/host wiring; 14 telemetry + 8 install-service + 10 host + 8 launcher + 12 library tests; report §22.10 |
-| 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Pending |
+| 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Done: 24 legacy files and 12 tests deleted; `tdesign_flutter` + `flutter_js` and the flutter_js Gradle workaround removed; AGENTS §7 retired and sections renumbered; `flutter analyze` clean; report §22.11 |
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, eight examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Pending |
 | 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Pending |
 | 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Pending |
@@ -4042,9 +4043,55 @@ and `miniapps_routes_test.dart` (6). The full mobile suite was not run.
 Labels: the payload, caps, buffer, drop path, crash body, install/update and
 launch event sites are `VERIFIED` by unit and widget tests. Delivery to a
 deployed `/api/v1` server, the crash ingest on a phone, and any real crash or
-runtime-error report are `BLOCKED` on a deployed server and a real device. CI
-build labels are recorded after this task's push; no iOS code changed, so this
-task spends no macOS minutes.
+runtime-error report are `BLOCKED` on a deployed server and a real device. CI on
+`b1eea5c` is green: Flutter app #349 succeeded in 11m34s (analyze, tests, debug
+APK and web), Server #212 and Mini App Studio #153 succeeded on the pull
+request. No iOS code changed and the iOS jobs were skipped, so this task spends
+no macOS minutes. A green build is `VERIFIED` for "builds" only, not for any
+device behaviour.
+
+### 22.11 Task 8 report — legacy mobile removal
+
+Written 2026-11-30:
+
+- **Deleted tree.** `apps/mobile/lib/features/miniapps/` is gone: the legacy
+  store (`miniapps_screen.dart`, `miniapp_api.dart`, `models.dart`), the legacy
+  runtime (`miniapp_runtime_screen.dart`, `miniapp_bridge.dart`,
+  `miniapp_storage.dart`, `miniapp_cache.dart`) and the whole `qapp/` renderer,
+  QuickJS backend and generated contract. That is 24 files removed.
+- **Deleted tests.** The ten `qapp_*` tests and the two legacy container tests
+  (`miniapps_test.dart`, `miniapp_bridge_test.dart`) are gone. The new surface
+  keeps its own tests: store/detail/library/routes, the installer, the service
+  host, the launcher, telemetry and the library index.
+- **Dependencies.** `tdesign_flutter` 1.1.0 and `flutter_js` 0.8.7 left
+  `pubspec.yaml`; `flutter pub get` also dropped their now-unused transitive
+  packages (`easy_refresh`, `path_drawing`, `path_parsing`). The
+  `android/build.gradle.kts` workaround that pinned `flutter_js`'s Kotlin
+  target is removed. `tdesign_flutter_icons` stays only as the glyph source in
+  `qchat_icons.dart`, and `uses-material-design` stays only for the photo
+  picker.
+- **Rules.** `apps/mobile/AGENTS.md` §7 (the TDesign island) is retired; the
+  photo picker becomes §7 and sticker removal §8, with every internal reference
+  updated. The root `AGENTS.md` section that permitted TDesign controls is
+  removed for the same reason, so both files now name exactly one Material
+  exception, the photo picker.
+- **Material scan.** The AGENTS scan over `apps/mobile/lib` now returns only
+  comments/documentation and `lib/core/media/media_picker_native.dart`; the
+  `qxColorScheme` and `colors` matches are case-insensitive false positives, not
+  Material APIs.
+- **Register.** `docs/qapp-removal.md` rows 1–17, 26, 31, 34 and 53 are done,
+  which is 21/54. The legacy mobile surface is fully removed; rows 18–25,
+  27–30, 32–33, 35–52 and 54 stay for tasks 9–12.
+
+Evidence: `flutter analyze --no-pub` clean after the deletions and the
+dependency change; `miniapps_store_screen_test.dart` + `miniapps_routes_test.dart`
+(15 tests) pass, so the routed store still builds and navigates without the
+deleted tree. The full mobile suite was not run.
+
+Labels: deletion, dependency removal, rules and the routed store are `VERIFIED`
+by analyze and the store/route tests. The Android Gradle build with the removed
+`flutter_js` workaround is checked by CI after the push; a device run remains
+`BLOCKED`. No iOS code changed, so this task expects no macOS minutes.
 
 
 
