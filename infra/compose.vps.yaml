@@ -97,6 +97,54 @@ services:
       redis: {condition: service_healthy}
     restart: unless-stopped
 
+  # ADR 029: the private Ed25519 key never enters the API process. The signer
+  # holds it, the worker asks it to sign. Both are separate containers so a
+  # rebuild or an API redeploy never restarts them mid-build.
+  signer:
+    <<: *backend
+    command: pnpm --filter @qchat/server signer
+    environment:
+      NODE_OPTIONS: --max-old-space-size=192
+      MINIAPP_SIGNER_TOKEN: ${MINIAPP_SIGNER_TOKEN:?Set MINIAPP_SIGNER_TOKEN}
+      MINIAPP_SIGNER_KEYS_FILE: /var/lib/qchat/signer/keys.json
+      MINIAPP_SIGNER_HOST: 0.0.0.0
+      MINIAPP_SIGNER_PORT: '4310'
+    volumes: ['signerkeys:/var/lib/qchat/signer']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # ADR 027: compiles one claimed build at a time. It reads untrusted archives
+  # and never holds a key; without it `/api/v1` builds stay QUEUED.
+  worker:
+    <<: *backend
+    command: pnpm --filter @qchat/server worker
+    environment:
+      NODE_OPTIONS: --max-old-space-size=320
+      REDIS_URL: redis://redis:6379
+      MINIAPP_SIGNER_URL: http://signer:4310
+      MINIAPP_SIGNER_TOKEN: ${MINIAPP_SIGNER_TOKEN:?Set MINIAPP_SIGNER_TOKEN}
+      MINIAPP_BUILD_TIMEOUT_MS: '120000'
+      MINIAPP_STORAGE_DIR: /var/lib/qchat/miniapps
+    volumes: ['miniapps:/var/lib/qchat/miniapps']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      signer: {condition: service_started}
+    restart: unless-stopped
+
+  # ADR 033: a cron entry point, not a daemon. `profiles: [tools]` keeps it out
+  # of `up -d`; the host crontab runs `run --rm prune` once a day.
+  prune:
+    <<: *backend
+    command: pnpm --filter @qchat/server telemetry:prune
+    environment:
+      NODE_OPTIONS: --max-old-space-size=192
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    profiles: [tools]
+    restart: 'no'
+
   gateway:
     image: nginx:1.28-alpine
     ports: ['172.17.0.1:3210:80']
@@ -112,3 +160,4 @@ volumes:
   redis:
   media:
   miniapps:
+  signerkeys:
