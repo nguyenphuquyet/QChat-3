@@ -7,7 +7,12 @@
  * previous version serving the rest of the users. A rollback swaps the two and
  * returns to 100% on the older version.
  *
- *   stable, beta, canary
+ *   stable, beta, canary, dev
+ *
+ * `dev` is the device-preview channel: a developer publishes the build they
+ * want to try, and the phone opens `qchat://miniapp/<appId>?channel=dev`. The
+ * store projection never serves it (ADR 031), so a dev release cannot leak
+ * into the public listing.
  *
  * `rolloutPercent` is 1–100. At 100 the previous version is kept only as a
  * rollback target, so it is never served. Below 100 the previous version must
@@ -27,7 +32,7 @@
 import { ApiError } from "../../../security/errors";
 import { canWriteApps } from "../shared/roles";
 
-export const RELEASE_CHANNELS = ["stable", "beta", "canary"] as const;
+export const RELEASE_CHANNELS = ["stable", "beta", "canary", "dev"] as const;
 export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
 
 export const RELEASE_ACTIONS = ["PUBLISH", "ROLLOUT", "ROLLBACK"] as const;

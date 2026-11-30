@@ -66,8 +66,14 @@ device work (ADR 008/016).
 ### 3. One release per app and channel
 
 `MiniAppChannelRelease` has `@@unique([miniAppId, channel])`. Channels are
-`stable`, `beta` and `canary`; a channel that has never been published has no
-row and therefore no download.
+`stable`, `beta`, `canary` and `dev`; a channel that has never been published
+has no row and therefore no download.
+
+`dev` is the device-preview channel added by M10 task 8: the IDE publishes the
+build a developer wants to try, and the phone opens
+`qchat://miniapp/<appId>?channel=dev`. It is scoped to the app like any other
+channel and is never served by the store projection, which only reads `stable`
+(ADR 031).
 
 A release points at a version and optionally at a `previousVersion`:
 
@@ -130,7 +136,8 @@ releases and the last 50 events.
 | `POST` | `/api/v1/apps/:appId/releases` | non-VIEWER |
 | `POST` | `/api/v1/releases/:id/rollback` | non-VIEWER |
 
-Audit actions: `version.update`, `release.publish`, `release.rollback`.
+`channel` is one of `stable`, `beta`, `canary` and `dev`. Audit actions:
+`version.update`, `release.publish`, `release.rollback`.
 
 Codes: `VERSION_NOT_FOUND`, `VERSION_REVOKED`, `VERSION_IN_RELEASE`,
 `RELEASE_NOT_FOUND`, `RELEASE_CONFLICT`, `RELEASE_UNCHANGED`,
@@ -171,7 +178,8 @@ account scoping, notes edit with audit, viewer read-only, revocation needs a
 reason and is idempotent, `VERSION_IN_RELEASE`, strict body validation, and
 uuid/session checks.
 
-`tests/v1-releases.test.ts` — 17 tests: first publish, first publish of a
+`tests/v1-releases.test.ts` — 18 tests: first publish, a dev-channel
+device-preview publish, first publish of a
 `DRAFT` app, partial rollout with a previous version, same-version rollout
 change, `RELEASE_UNCHANGED`, `ROLLOUT_REQUIRES_PREVIOUS`, stale
 `expectedUpdatedAt`, unknown/revoked version, revoked previous version, rollback

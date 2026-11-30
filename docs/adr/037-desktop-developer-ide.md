@@ -193,8 +193,10 @@ content hash and the build pins one revision.
 The IDE can create a version from a successful build, publish a release to a
 channel with a rollout percentage, and roll back (ADR 030). Device preview uses
 a dev-channel release and a `qchat://miniapp/<appId>?channel=dev` deep link,
-shown as a QR code. The phone install and the deep link are `BLOCKED` on a
-device; the IDE only produces the link and records that it was not opened.
+shown as a QR code. The server's channel set includes `dev` (ADR 030); the store
+projection never reads it, so a preview release cannot leak into the public
+listing. The phone install and the deep link are `BLOCKED` on a device; the IDE
+only produces the link and records that it was not opened.
 
 ### 9. CI
 

@@ -24,19 +24,28 @@ import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import {
   absoluteDownloadUrl,
   describeV1Error,
+  devChannelLink,
   getBuild,
   getBuildPackage,
   isBuildDone,
   listApps,
   listBuilds,
   listProjects,
+  listReleases,
+  listVersions,
   createProject as createCloudProject,
+  publishRelease as publishCloudRelease,
+  rollbackRelease as rollbackCloudRelease,
   toV1Error,
   v1,
   type DeveloperApp,
   type DeveloperBuild,
   type DeveloperPackage,
   type DeveloperProject,
+  type DeveloperRelease,
+  type DeveloperVersion,
+  type ReleaseChannel,
+  type ReleaseEvent,
   type StudioAccount,
 } from "./v1";
 import {
@@ -91,6 +100,15 @@ const DEFAULT_SETTINGS: Settings = {
   confirmDelete: true,
   language: "vi",
   theme: "dark",
+};
+
+/** Cleared when the account or app changes: versions and releases are per app. */
+const EMPTY_RELEASE_STATE = {
+  cloudVersions: [] as DeveloperVersion[],
+  cloudVersionId: null as string | null,
+  cloudReleases: [] as DeveloperRelease[],
+  cloudReleaseEvents: [] as ReleaseEvent[],
+  cloudDevLink: null as string | null,
 };
 
 let logCounter = 0;
@@ -243,6 +261,14 @@ export interface StudioState {
   cloudBuildId: string | null;
   cloudPackage: DeveloperPackage | null;
 
+  /** Versions come from successful builds; releases point a channel at one. */
+  cloudVersions: DeveloperVersion[];
+  cloudVersionId: string | null;
+  cloudReleases: DeveloperRelease[];
+  cloudReleaseEvents: ReleaseEvent[];
+  /** Present once the app has a dev-channel release. */
+  cloudDevLink: string | null;
+
   bootstrap: () => Promise<void>;
   detect: () => Promise<CliInfo | null>;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -318,6 +344,20 @@ export interface StudioState {
   cloudSelectBuild: (buildId: string) => void;
   cloudDownload: () => Promise<void>;
   cloudClearError: () => void;
+
+  /** Load the app's versions and channel releases. */
+  cloudLoadReleaseData: (appId?: string) => Promise<void>;
+  cloudSelectVersion: (versionId: string) => void;
+  /** Publish a version to a channel; a stale `expectedUpdatedAt` conflicts. */
+  cloudPublishRelease: (input: {
+    channel: ReleaseChannel;
+    versionId: string;
+    rolloutPercent: number;
+    note: string;
+  }) => Promise<void>;
+  cloudRollbackRelease: (releaseId: string, note: string) => Promise<void>;
+  /** Publish the selected version to `dev` and produce the phone link. */
+  cloudPublishDevPreview: (versionId: string) => Promise<void>;
 }
 
 export const useStudio = create<StudioState>()(
@@ -373,6 +413,12 @@ export const useStudio = create<StudioState>()(
       cloudBuilds: [],
       cloudBuildId: null,
       cloudPackage: null,
+
+      cloudVersions: [],
+      cloudVersionId: null,
+      cloudReleases: [],
+      cloudReleaseEvents: [],
+      cloudDevLink: null,
 
       async bootstrap() {
         if (get().booted) return;
@@ -1474,6 +1520,7 @@ export const useStudio = create<StudioState>()(
               cloudBuilds: [],
               cloudBuildId: null,
               cloudPackage: null,
+              ...EMPTY_RELEASE_STATE,
             });
             return;
           }
@@ -1497,6 +1544,7 @@ export const useStudio = create<StudioState>()(
                   cloudBuilds: [],
                   cloudBuildId: null,
                   cloudPackage: null,
+                  ...EMPTY_RELEASE_STATE,
                 }
               : {}),
           });
@@ -1546,6 +1594,7 @@ export const useStudio = create<StudioState>()(
             cloudBuilds: [],
             cloudBuildId: null,
             cloudPackage: null,
+            ...EMPTY_RELEASE_STATE,
           });
           toast.info(translate(language, "cloud.signedOut"));
         }
@@ -1564,14 +1613,17 @@ export const useStudio = create<StudioState>()(
             apps[0] ??
             null;
           set({ cloudApps: apps, cloudAppId: selected?.appId ?? null, cloudBusy: false });
-          if (selected) await get().cloudLoadProjects(selected.appId);
-          else
+          if (selected) {
+            await get().cloudLoadProjects(selected.appId);
+            await get().cloudLoadReleaseData(selected.appId);
+          } else
             set({
               cloudProjects: [],
               cloudProjectId: null,
               cloudBuilds: [],
               cloudBuildId: null,
               cloudPackage: null,
+              ...EMPTY_RELEASE_STATE,
             });
         } catch (error) {
           set({ cloudBusy: false, cloudError: describeV1Error(error) });
@@ -1585,8 +1637,12 @@ export const useStudio = create<StudioState>()(
           cloudBuilds: [],
           cloudBuildId: null,
           cloudPackage: null,
+          ...EMPTY_RELEASE_STATE,
         });
-        await get().cloudLoadProjects(appId);
+        await Promise.all([
+          get().cloudLoadProjects(appId),
+          get().cloudLoadReleaseData(appId),
+        ]);
       },
 
       async cloudLoadProjects(appId) {
@@ -1759,6 +1815,13 @@ export const useStudio = create<StudioState>()(
           }
           const pkg = await getBuildPackage(server, build.id);
           set({ cloudPackage: pkg });
+          // A successful build writes the version row; make it the one the
+          // release form offers next.
+          await get().cloudLoadReleaseData();
+          const created = get().cloudVersions.find(
+            (item) => item.version === build.version,
+          );
+          if (created) set({ cloudVersionId: created.id });
           toast.success(translate(language, "cloud.buildSucceeded", { version: build.version }));
         } catch (error) {
           set({ cloudError: describeV1Error(error) });
@@ -1811,6 +1874,140 @@ export const useStudio = create<StudioState>()(
           set({ cloudPackage: pkg });
           toast.success(translate(language, "cloud.downloaded", { path: result.path }));
           await api.reveal(result.path);
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudLoadReleaseData(appId) {
+        const server = get().cloudServer;
+        const target = appId ?? get().cloudAppId;
+        if (!server || !target) return;
+        try {
+          const [versions, history] = await Promise.all([
+            listVersions(server, target),
+            listReleases(server, target),
+          ]);
+          const selected =
+            versions.find((item) => item.id === get().cloudVersionId) ??
+            versions.find((item) => item.status === "PUBLISHED") ??
+            versions[0] ??
+            null;
+          const dev = history.items.find((item) => item.channel === "dev") ?? null;
+          set({
+            cloudVersions: versions,
+            cloudVersionId: selected?.id ?? null,
+            cloudReleases: history.items,
+            cloudReleaseEvents: history.events,
+            cloudDevLink: dev ? devChannelLink(target) : null,
+          });
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+        }
+      },
+
+      cloudSelectVersion(versionId) {
+        set({ cloudVersionId: versionId });
+      },
+
+      async cloudPublishRelease(input) {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        const appId = get().cloudAppId;
+        if (!server || !appId) throw new Error(translate(language, "cloud.signInRequired"));
+        const version = get().cloudVersions.find((item) => item.id === input.versionId);
+        if (!version) throw new Error(translate(language, "release.pickVersion"));
+        if (version.status !== "PUBLISHED") {
+          throw new Error(translate(language, "release.revokedVersion"));
+        }
+        const rolloutPercent = Math.min(100, Math.max(1, Math.round(input.rolloutPercent)));
+        const current =
+          get().cloudReleases.find((item) => item.channel === input.channel) ?? null;
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          await publishCloudRelease(server, appId, {
+            channel: input.channel,
+            versionId: input.versionId,
+            rolloutPercent,
+            expectedUpdatedAt: current?.updatedAt,
+            note: input.note.trim(),
+          });
+          await get().cloudLoadReleaseData(appId);
+          toast.success(
+            translate(language, "release.published", {
+              channel: input.channel,
+              version: version.version,
+            }),
+          );
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudRollbackRelease(releaseId, note) {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        const appId = get().cloudAppId;
+        if (!server || !appId) throw new Error(translate(language, "cloud.signInRequired"));
+        const release = get().cloudReleases.find((item) => item.id === releaseId);
+        if (!release?.previousVersion) {
+          throw new Error(translate(language, "release.noRollback"));
+        }
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          await rollbackCloudRelease(server, releaseId, note.trim());
+          await get().cloudLoadReleaseData(appId);
+          toast.success(
+            translate(language, "release.rolledBack", {
+              channel: release.channel,
+              version: release.previousVersion.version,
+            }),
+          );
+        } catch (error) {
+          set({ cloudError: describeV1Error(error) });
+          throw error;
+        } finally {
+          set({ cloudBusy: false });
+        }
+      },
+
+      async cloudPublishDevPreview(versionId) {
+        const language = get().settings.language;
+        const server = get().cloudServer;
+        const appId = get().cloudAppId;
+        if (!server || !appId) throw new Error(translate(language, "cloud.signInRequired"));
+        const version = get().cloudVersions.find((item) => item.id === versionId);
+        if (!version) throw new Error(translate(language, "release.pickVersion"));
+        if (version.status !== "PUBLISHED") {
+          throw new Error(translate(language, "release.revokedVersion"));
+        }
+        const dev = get().cloudReleases.find((item) => item.channel === "dev") ?? null;
+        // `dev` is one release per app: republishing the same version at 100%
+        // would be `RELEASE_UNCHANGED`, so only move it when it is different.
+        const alreadyCurrent =
+          dev?.version.id === versionId && dev.rolloutPercent === 100;
+        set({ cloudBusy: true, cloudError: null });
+        try {
+          if (!alreadyCurrent) {
+            await publishCloudRelease(server, appId, {
+              channel: "dev",
+              versionId,
+              rolloutPercent: 100,
+              expectedUpdatedAt: dev?.updatedAt,
+              note: translate(language, "release.devNote"),
+            });
+          }
+          await get().cloudLoadReleaseData(appId);
+          set({ cloudDevLink: devChannelLink(appId), cloudVersionId: versionId });
+          toast.success(
+            translate(language, "device.ready", { version: version.version }),
+          );
         } catch (error) {
           set({ cloudError: describeV1Error(error) });
           throw error;

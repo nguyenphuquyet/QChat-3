@@ -389,6 +389,22 @@ test("a first release publishes a draft app", async () => {
   assert.equal(apps.get("acme.notes")!.status, "PUBLISHED");
 });
 
+test("the dev channel takes a device-preview release", async () => {
+  const { route, addVersion, events } = setup();
+  const one = addVersion({ version: "1.0.0" });
+
+  const response = await publish(route, {
+    channel: "dev",
+    versionId: one.id,
+    note: "device preview",
+  });
+  assert.equal(response.status, 200);
+  const body = (await response.json()).data;
+  assert.equal(body.channel, "dev");
+  assert.equal(body.rolloutPercent, 100);
+  assert.equal(events.at(-1)!.channel, "dev");
+});
+
 test("a partial rollout keeps the previous version serving the rest", async () => {
   const { route, addVersion } = setup();
   const one = addVersion({ version: "1.0.0" });

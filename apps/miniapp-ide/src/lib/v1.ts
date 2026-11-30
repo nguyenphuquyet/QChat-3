@@ -7,9 +7,10 @@
  * endpoints, unwraps the `{ data, requestId }` envelope and normalises the error
  * Rust rejects with into one `V1Error` shape for the UI.
  *
- * The endpoints here are the ones Studio needs to bind a folder and ship a
- * build: developer session, apps, projects, source upload, builds and the
- * signed package download. Releases, telemetry and admin stay on the web
+ * The endpoints here are the ones Studio needs to bind a folder, ship a build,
+ * publish it to a channel and hand the phone a dev-channel preview link:
+ * developer session, apps, projects, source upload, builds, the signed package
+ * download, versions and releases. Telemetry and admin stay on the web
  * Developer Center (ADR 035).
  */
 
@@ -110,6 +111,82 @@ export interface DeveloperPackage {
   manifest: unknown;
   createdAt: string;
   download: PackageLocation;
+}
+
+/**
+ * Channels the server accepts (ADR 030). `dev` is the device-preview channel:
+ * the phone opens `qchat://miniapp/<appId>?channel=dev`; the store projection
+ * only ever reads `stable`.
+ */
+export const RELEASE_CHANNELS = ["stable", "beta", "canary", "dev"] as const;
+export type ReleaseChannel = (typeof RELEASE_CHANNELS)[number];
+
+export type ReleaseAction = "PUBLISH" | "ROLLOUT" | "ROLLBACK";
+
+/** The compact version a release points at. */
+export interface ReleaseVersionRef {
+  id: string;
+  version: string;
+  status: string;
+}
+
+/** A version is the publication state of a successful build (ADR 030). */
+export interface DeveloperVersion {
+  id: string;
+  appId: string;
+  packageId: string;
+  version: string;
+  status: "PUBLISHED" | "REVOKED";
+  releaseNotes: string;
+  sha256: string;
+  bytes: number;
+  keyId: string;
+  /** Channels whose current release serves this version. */
+  channels: string[];
+  publishedAt: string;
+  createdAt: string;
+  revokedAt: string | null;
+  revokeReason: string;
+}
+
+export interface DeveloperRelease {
+  id: string;
+  appId: string;
+  channel: ReleaseChannel;
+  version: ReleaseVersionRef;
+  /** Serves `100 - rolloutPercent` of users, and is the rollback target. */
+  previousVersion: ReleaseVersionRef | null;
+  rolloutPercent: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReleaseEvent {
+  id: string;
+  channel: string;
+  action: ReleaseAction;
+  versionId: string;
+  fromVersionId: string | null;
+  rolloutPercent: number;
+  actorId: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface ReleaseHistory {
+  items: DeveloperRelease[];
+  /** The last 50 events, newest first. */
+  events: ReleaseEvent[];
+}
+
+export interface PublishReleaseInput {
+  channel: ReleaseChannel;
+  versionId: string;
+  /** Defaults to 100 on the server. Below 100 needs a previous version. */
+  rolloutPercent?: number;
+  /** The `updatedAt` last seen; a stale value is `RELEASE_CONFLICT`. */
+  expectedUpdatedAt?: string;
+  note?: string;
 }
 
 export interface SourceArchive {
@@ -348,6 +425,75 @@ export async function getBuildPackage(
   );
 }
 
+/** Versions come from successful builds; there is no create route. */
+export async function listVersions(
+  server: string,
+  appId: string,
+): Promise<DeveloperVersion[]> {
+  const result = await request<{ items: DeveloperVersion[] }>(
+    server,
+    "GET",
+    `/api/v1/apps/${encodeURIComponent(appId)}/versions`,
+  );
+  return result.items;
+}
+
+export async function listReleases(
+  server: string,
+  appId: string,
+): Promise<ReleaseHistory> {
+  return request<ReleaseHistory>(
+    server,
+    "GET",
+    `/api/v1/apps/${encodeURIComponent(appId)}/releases`,
+  );
+}
+
+export async function publishRelease(
+  server: string,
+  appId: string,
+  input: PublishReleaseInput,
+): Promise<DeveloperRelease> {
+  return request<DeveloperRelease>(
+    server,
+    "POST",
+    `/api/v1/apps/${encodeURIComponent(appId)}/releases`,
+    {
+      channel: input.channel,
+      versionId: input.versionId,
+      ...(input.rolloutPercent === undefined
+        ? {}
+        : { rolloutPercent: input.rolloutPercent }),
+      ...(input.expectedUpdatedAt
+        ? { expectedUpdatedAt: input.expectedUpdatedAt }
+        : {}),
+      note: input.note ?? "",
+    },
+  );
+}
+
+/** A rollback takes no version: the release's own previous version returns. */
+export async function rollbackRelease(
+  server: string,
+  releaseId: string,
+  note = "",
+): Promise<DeveloperRelease> {
+  return request<DeveloperRelease>(
+    server,
+    "POST",
+    `/api/v1/releases/${encodeURIComponent(releaseId)}/rollback`,
+    { note },
+  );
+}
+
+/**
+ * The phone deep link for the dev channel. The IDE only produces the link; the
+ * phone install and the link being opened are `BLOCKED` on a device (ADR 037).
+ */
+export function devChannelLink(appId: string): string {
+  return `qchat://miniapp/${encodeURIComponent(appId)}?channel=dev`;
+}
+
 /** Absolute URL for a signed download, tolerating a server-relative one. */
 export function absoluteDownloadUrl(server: string, location: PackageLocation): string {
   if (/^https?:\/\//i.test(location.url)) return location.url;
@@ -378,6 +524,11 @@ export const v1 = {
   createBuild,
   getBuild,
   getBuildPackage,
+  listVersions,
+  listReleases,
+  publishRelease,
+  rollbackRelease,
+  devChannelLink,
   absoluteDownloadUrl,
   isBuildDone,
 };

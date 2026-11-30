@@ -2,9 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 7 done (sign-in,
-  app binding, upload, build, download); task 8 (releases and device preview)
-  next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 8 done (releases,
+  rollback and the dev-channel preview link); task 9 (legacy qapp removal) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -33,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–7 done; plan §21; task 8 releases next)
+- **M10:** `IN PROGRESS` (tasks 1–8 done; plan §21; task 9 legacy removal next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3035,7 +3034,7 @@ silently marked `PASS`.
 | 5 | Simulator | Real view/service runtimes in a frame; routes, events, storage, theme, declared permissions; header and status label "Simulator" | Done: `sidecar/simulate.ts` (Service Runtime + compiler in Node), `SimulatorPanel.tsx` (View Runtime in a same-origin iframe), Rust `start_simulator`/`send_simulator`/`stop_simulator`; routes, theme, permissions, console and host modal/toast/loading; labelled **Simulator** |
 | 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Done: harness `tree()`/`renderStats()`/`onApi`/`onRender`/`hostEvent`; sidecar `event`/`api`/`render`/`inspect`; panel **Inspector** with WXML, Data, Storage, API and Render tabs, permission denial + Grant, render counts and timings; reads the same host the view draws |
 | 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Done: Rust `v1.rs` (`v1_login`/`v1_restore`/`v1_logout`/`v1_request`/`v1_upload_source`/`v1_download`, `reqwest` + `keyring`); compiler `createSourceArchive` and `sidecar/source.ts`; IDE `v1.ts`, store actions, **Cloud** panel, save dialog and `cloud.*` i18n; report §21.9 |
-| 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Pending |
+| 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Done: server channel set gains `dev` (ADR 030); IDE `v1.ts` version/release endpoints + `devChannelLink`; store actions; **Cloud** release form, channel/rollout, rollback, release history and dev-preview link/QR (`qrcode`); `release.*`/`device.*` i18n; report §21.10 |
 | 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Pending |
 | 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Pending |
 
@@ -3429,6 +3428,55 @@ macOS installer 3m35s. Run #136 (commit `1d9d31b`, source archive) is green on
 all 4 jobs; macOS installer 2m41s. Run #137 (commit `214764d`, IDE panel) is
 green on all 4 jobs; macOS installer 2m19s. Task 7 used 8m35s of macOS minutes.
 That closes task 7 on code, tests and build.
+
+### 21.10 Task 8 report — releases, rollback and the dev preview
+
+Written 2026-11-30:
+
+- **Contract conflict, resolved.** ADR 037 §8 names a dev-channel release and
+  `qchat://miniapp/<appId>?channel=dev`, while ADR 030 §3 listed only `stable`,
+  `beta` and `canary`. Shipping the link against a channel the server rejects
+  would have been a dead preview, so `dev` is now a real fourth channel:
+  `RELEASE_CHANNELS` in `apps/server/src/modules/v1/releases/store.ts`, the
+  publish zod enum, ADR 030 and ADR 037. It is app-scoped like the others, and
+  the store projection still reads only `stable` (ADR 031).
+- **Client.** `src/lib/v1.ts` gains `DeveloperVersion`, `DeveloperRelease`,
+  `ReleaseVersionRef`, `ReleaseEvent`, `ReleaseHistory`, `PublishReleaseInput`,
+  `listVersions`, `listReleases`, `publishRelease`, `rollbackRelease` and
+  `devChannelLink`. Versions stay read-only: a successful build writes the row.
+- **Store.** `store.ts` keeps the app's versions, releases and last 50 events,
+  selects the newest published version by default, and clears them when the
+  account or app changes. `cloudPublishRelease` sends the release `updatedAt`
+  it saw, so a concurrent publish is `RELEASE_CONFLICT` rather than a silent
+  overwrite; `cloudRollbackRelease` promotes the release's own previous
+  version; `cloudPublishDevPreview` moves the selected version to `dev` at 100%
+  and produces the link (an already-current dev release is not republished,
+  which would be `RELEASE_UNCHANGED`). A successful build reloads the version
+  list and selects the new version.
+- **Panel.** The **Cloud** panel adds a release card (version picker, channel,
+  1–100 rollout, note, publish, current releases with rollback, recent events)
+  and a device-preview card (deep link, copy, inline QR). The QR is generated
+  by `qrcode` 1.5.4 (`toString(..., {type:"svg"})`) from the browser entry; the
+  SVG contains only path geometry. The card states that installing on a phone
+  and opening the link stay `BLOCKED`.
+- **Honesty.** There is no phone handler in this milestone; the IDE only
+  produces the link and records that it was not opened (ADR 037). No route is
+  invented: the server accepts `dev` and the link resolves to a real release.
+
+Evidence: `pnpm test:v1` 224/224 (the releases file is 18 tests, including a
+dev-channel publish); IDE `typecheck` (app + sidecar), root `pnpm typecheck`,
+`build:web` and `pnpm check:miniapp` green; `pnpm test:miniapp` green
+(contracts 64, compiler 140, service-runtime 106, view-runtime 55, view-web 26,
+harness 24 = 415).
+
+Labels: the channel rule, the typed client, the store actions and the panel
+build are `VERIFIED` for "builds" once the Studio CI run below is green. A
+desktop click-through of publish, rollback and the QR is `UNVERIFIED` (no Rust
+toolchain or Tauri window here). Every live publish needs a deployed server,
+database and S3, so those stay `BLOCKED`; the phone install, the deep link
+opening and the QR scan stay `BLOCKED` on a device.
+
+CI: Studio run pending for this task.
 
 
 
