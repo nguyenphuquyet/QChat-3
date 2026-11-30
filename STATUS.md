@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 8 done (releases,
-  rollback and the dev-channel preview link); task 9 (legacy qapp removal) next.
+- **Current milestone:** **M10 — Desktop Developer IDE**, task 9 done (legacy
+  qapp removal); task 10 (M10 report and exit check) next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -32,7 +32,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–8 done; plan §21; task 9 legacy removal next)
+- **M10:** `IN PROGRESS` (tasks 1–9 done; plan §21; task 10 M10 report next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3035,7 +3035,7 @@ silently marked `PASS`.
 | 6 | Inspectors | WXML tree, page data, storage, API/bridge log, permission prompts, render counts and timings; no second runtime | Done: harness `tree()`/`renderStats()`/`onApi`/`onRender`/`hostEvent`; sidecar `event`/`api`/`render`/`inspect`; panel **Inspector** with WXML, Data, Storage, API and Render tabs, permission denial + Grant, render counts and timings; reads the same host the view draws |
 | 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Done: Rust `v1.rs` (`v1_login`/`v1_restore`/`v1_logout`/`v1_request`/`v1_upload_source`/`v1_download`, `reqwest` + `keyring`); compiler `createSourceArchive` and `sidecar/source.ts`; IDE `v1.ts`, store actions, **Cloud** panel, save dialog and `cloud.*` i18n; report §21.9 |
 | 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Done: server channel set gains `dev` (ADR 030); IDE `v1.ts` version/release endpoints + `devChannelLink`; store actions; **Cloud** release form, channel/rollout, rollback, release history and dev-preview link/QR (`qrcode`); `release.*`/`device.*` i18n; report §21.10 |
-| 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Pending |
+| 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Done: qapp lib (6 files), `PreviewPanel.tsx`, `prepare-cli.mjs`, `resources/qapp` + `resources/types` deleted; Rust drops the CLI/dev commands for `detect_node`; the project finder reads `app.json` and artifacts are `.qxpkg`; TSX build/test/validate/inspect/terminal paths and `.japp` scanning gone; i18n 698→527 keys ×3; workflow guard fails on a reappearance; report §21.11 |
 | 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Pending |
 
 ### 21.3 Task 1 report — technology ADR, plan and project scaffold
@@ -3486,6 +3486,73 @@ macOS installer 3m26s. Task 8 used 5m4s of macOS minutes. Server run #198
 (commit `28015b0`) is green in 2m15s and run #199 (commit `3fa6bb5`) in 2m50s,
 so the `dev` channel passes the v1 suite on CI as well. That closes task 8 on
 code, tests and build.
+
+### 21.11 Task 9 report — legacy qapp removal
+
+Written 2026-11-30:
+
+- **Register.** `docs/qapp-removal.md` rows 46–49 are closed. Row 50 (the old
+  `docs/MINIAPPS.md` and `docs/MINIAPP-DEVELOPER-GUIDE.md` files) stays `Open`
+  for M11 and is the only IDE-adjacent legacy item left.
+- **Removed from the Studio.** `src/lib/qapp/` (icons, preview, render, runtime,
+  style, types), `PreviewPanel.tsx`, `scripts/prepare-cli.mjs`,
+  `src-tauri/resources/qapp` and `src-tauri/resources/types`. `package.json`
+  loses `prepare:cli`, `.gitignore` and the README lose the resource paths, and
+  the README is rewritten for WXML projects.
+- **Rust.** `DevState`, `CliInfo`, `CliOutput`, `DevLog`, `DevExit`,
+  `detect_cli`, `run_cli`, `start_dev`, `stop_dev`, the `qapp-dev-log` /
+  `qapp-dev-exit` events, `find_cli`, `find_workspace` and `read_binary_file`
+  are gone. `detect_node` returns `NodeInfo {ready, path, version, platform,
+  arch, error}`; `lib.rs` now exposes only the compiler, Simulator, `/api/v1`,
+  tree/file, artifact and watcher commands.
+- **Project and artifacts.** `Project` drops `manifest` and `isQapp`. The project
+  finder accepts a folder when `app.json` has a `pages` array; the name comes
+  from `window.navigationBarTitleText` (folder name otherwise); a WXML package
+  has no version file. `list_artifacts` reads only `.qchat/build/*.qxpkg`, and
+  `.japp` icon/branch handling is removed.
+- **Store and UI.** The store's `cli` state becomes `node` (fed by
+  `detect_node`), `buildProject()` has no `noTypecheck`, and the
+  `runTests`/`validateArtifact`/`inspectArtifact`/`startDev`/`stopDev`/
+  `runTerminal` actions and the `inspection`/`inspecting`/`validation`/`devPid`/
+  `devRunning`/`terminalHistory`/`previewRevision`/`bumpPreview` state are
+  deleted. `BottomTab` is `output|problems`; `previewOpen`/`setPreviewOpen`
+  remain as the Simulator panel toggle, and `setActiveArtifact` replaces the old
+  preview revision. The title bar, status bar, bottom panel, sidebar, settings,
+  palette, about, editor, activity bar, docs panel, tree and utils now speak
+  Node/WXML/`.qxpkg`.
+- **Docs and i18n.** `src/lib/docs.ts` imports `docs/compatibility.md`,
+  `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`; the legacy `MINIAPPS`/
+  `MINIAPP-DEVELOPER-GUIDE` raw imports and the `studio-live-preview`/
+  `miniapps` groups are gone. i18n is pruned from 698 to 527 keys in vi, zh and
+  en (218 dead keys removed, parity checked), `activity.cli*` becomes
+  `activity.node*`, and TSX/`.japp`/CLI copy is rewritten as WXML/Node/qxpkg. The
+  dynamic prefixes (`new.scheme.*`, `perms.*`, `sim.permission.*`,
+  `sim.inspect.*`, `sim.status.*`, `release.action.*`) and
+  `preview.needsDesktop`/`preview.close` stay.
+- **CI guard.** `.github/workflows/miniapp-ide.yml` gains a step that fails when
+  `prepare:cli`, `detect_cli`, `run_cli`, `start_dev`, `stop_dev`, `CliInfo`,
+  `CliOutput`, `DevState`, `DevLog`, `DevExit`, `.japp`, `qapp`, `TSX`, or the
+  removed files/directories reappear. The Windows/macOS/Linux installer matrix
+  and the `SIDECAR_BUNDLE_NODE=1` sidecar packaging are unchanged.
+
+Evidence: IDE `typecheck` (app + sidecar) and `build:web` green; root
+`pnpm typecheck` green; `pnpm test:miniapp` green (contracts 64, compiler 140,
+service-runtime 106, view-runtime 55, view-web 26, harness 24 = 415); the WebView
+assets were re-synced and `pnpm check:miniapp` passes (11 module roots, 2 assets).
+The Rust/Tauri compile and the installers are built only by CI.
+
+Labels: the deletion, the Rust/TS changes and the workflow guard are `VERIFIED`
+for "builds" by the run below. A desktop click-through of the rewritten Studio is
+`UNVERIFIED` (no Rust toolchain or Tauri window here). The installer size
+reduction is `UNVERIFIED` because the CI artifacts are not downloaded and no Tauri
+build ran locally; the removed resources are the only change to what ships.
+
+CI: Studio run #142 (commit `9de2895`) is green on all 4 jobs — Typecheck and web
+build (including the new guard), Build windows installer 3m44s, Build macos
+installer 2m48s, Build linux installer 3m42s; run total 4m19s. Task 9 used 2m48s
+of macOS minutes. M10 has used 11m10s (task 7) + 5m4s (task 8) + 2m48s (task 9)
+= 19m2s so far. That closes task 9 on code, tests and build.
+
 
 
 
