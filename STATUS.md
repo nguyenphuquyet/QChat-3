@@ -4485,3 +4485,15 @@ layer (`d97c058`), and the worker starts.
 `git push origin d12d80b:main` only reverts the code. A real rollback restores
 the dump above and runs `QCHAT_VERSION=20261126-d12d80b` again, because the
 migration dropped two tables.
+
+**CI on `main` for `dd118c1`**
+
+Legacy guard #9 (9 s), Server #220 (3m44s) and Flutter app #359 (13m30s) passed.
+Mini App Studio #161 failed after 19m22s without a code error: Linux and Windows
+installers were produced and uploaded, then the macOS job was never acquired by
+a runner ("The job was not acquired by Runner of type hosted even after multiple
+attempts", with GitHub's own notice about macOS arm64 capacity) and the workflow
+page also shows an Actions "Internal server error" with a correlation ID. That
+is runner provisioning, not this tree; the same workflow passed on this branch
+(Studio #156-#159) and produced the two artifacts above.
+
