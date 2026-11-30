@@ -39,8 +39,9 @@
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
 - **M11:** `DONE` (code, tests, build; report section 22.15) and **deployed** to the
-  VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`; section
-  22.16); device, store and crash-delivery evidence stays `BLOCKED`
+  VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
+  fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
+  `BLOCKED`
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -4403,6 +4404,8 @@ and asked for the server to be updated. It was running `d12d80b`
 - Commit `dd118c1` (the M11 tree), then `f06d03e` (worker, signer and prune in
   `infra/compose.vps.yaml`) and `d97c058` (the image install layer). The running
   image is `qchat-backend:20261130-d97c058` and `QCHAT_VERSION=20261130-d97c058`.
+  The checkout is then advanced to `353a97c` (docs) and `bb7db65` (gateway
+  resolver); neither changes the image.
 - Nine migrations were applied in order, ending with
   `202611300001_retire_legacy_miniapp_review`. `prisma migrate status` reports
   "Database schema is up to date".
@@ -4459,6 +4462,52 @@ API does not import them, so `next build` and every earlier deploy passed, but
 the new worker died with `MODULE_NOT_FOUND` on `packages/miniapp-compiler/src/package.ts`.
 `infra/docker/Dockerfile` now copies those three manifests into the install
 layer (`d97c058`), and the worker starts.
+
+**502 on the public site after the redeploy**
+
+`https://chat.nguyenphuquyet.online/` and `/api/health` returned 502 while
+`server` was healthy and answered 200 inside its own container. Cause: classic
+nginx behaviour. `proxy_pass http://server:3000` resolves the name once at
+startup and caches that address. The retag recreate (`d97c058`) gave the
+`server` container a new address on the compose network, the gateway kept
+pointing at the old one, and the host's Nginx Proxy Manager could not reach the
+gateway for those routes. `docker compose restart gateway` restored 200
+immediately, which confirmed the diagnosis but was only a workaround: every
+future `up -d` recreate would hit it again.
+
+The permanent fix is `bb7db65` in `infra/nginx/vps.conf`:
+
+```nginx
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+location / {
+  set $qchat_api http://server:3000;
+  proxy_pass $qchat_api;
+  ...
+}
+```
+
+`127.0.0.11` is Docker's embedded DNS. A variable `proxy_pass` with a
+`resolver` makes nginx resolve at request time and re-resolve after the 10 s
+TTL, so a recreated container is picked up without touching the gateway. The
+`socket.io` and `qchat-private` (S3) locations got the same treatment, and both
+keep their original `Host` header and upgrade/buffering settings.
+
+Validation on the VPS: `nginx -t` in a throwaway `nginx:1.28-alpine` container
+passed, the gateway was force-recreated (bind-mounted config is not reloaded by
+`up -d`), and then:
+
+| Check | Result |
+|---|---|
+| `GET /` and `GET /api/health` | 200, body `{"ok":true}` |
+| `GET /socket.io/?EIO=4&transport=polling` | 400 `{"code":0,"message":"Transport unknown"}` from the realtime app, so the upgrade path reaches it |
+| `GET /qchat-private/` | 403 `AccessDenied` XML from RustFS, so signed S3 routing still works |
+| `infra/smoke-test.mjs` | PASS on all six groups again after the gateway change |
+| server container force-recreated without touching the gateway | 200 on `/` and `/api/health` |
+
+A container that keeps the same address does not even exercise the resolver;
+the last row is the evidence that the workaround is gone. `docs/DEPLOYMENT.md`
+no longer tells an operator to restart the gateway.
 
 **Labels**
 
