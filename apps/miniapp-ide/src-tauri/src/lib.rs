@@ -85,6 +85,15 @@ struct CliOutput {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct SourceArchiveOutput {
+    path: String,
+    bytes: u64,
+    sha256: String,
+    files: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct BuildOutput {
     code: i32,
     stdout: String,
@@ -772,6 +781,99 @@ async fn build_project(
             permissions.as_deref(),
             timeout,
         )
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn source_archive_blocking(
+    app: &AppHandle,
+    node: &str,
+    project: &str,
+    out: Option<&str>,
+) -> Result<SourceArchiveOutput, String> {
+    if project.trim().is_empty() {
+        return Err("Open a project before uploading.".into());
+    }
+    if !Path::new(project).is_dir() {
+        return Err(format!("The project folder does not exist: {project}"));
+    }
+    let node_path = find_node(node, app).ok_or_else(|| {
+        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
+            .to_string()
+    })?;
+    let sidecar = find_sidecar(app, "source.mjs").ok_or_else(|| {
+        "The source sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
+    })?;
+
+    let mut command = command_for(&node_path.to_string_lossy());
+    command.arg(&sidecar).arg("--project").arg(project);
+    if let Some(out) = out.filter(|value| !value.trim().is_empty()) {
+        command.arg("--out").arg(out);
+    }
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let output = command
+        .output()
+        .map_err(|error| format!("Could not start the source sidecar: {error}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let line = stdout
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("");
+    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| {
+        format!(
+            "The source sidecar printed no JSON result (exit {}). {}",
+            output.status.code().unwrap_or(-1),
+            stderr.trim()
+        )
+    })?;
+    if !output.status.success() || value.get("ok").and_then(|value| value.as_bool()) != Some(true) {
+        let code = value
+            .pointer("/error/code")
+            .and_then(|value| value.as_str())
+            .unwrap_or("SOURCE_ARCHIVE_FAILED");
+        let message = value
+            .pointer("/error/message")
+            .and_then(|value| value.as_str())
+            .unwrap_or("The source archive failed.");
+        return Err(format!("{code}: {message}"));
+    }
+
+    let path = value
+        .get("out")
+        .and_then(|value| value.as_str())
+        .ok_or_else(|| "The source sidecar did not report an archive path.".to_string())?;
+    Ok(SourceArchiveOutput {
+        path: path.to_string(),
+        bytes: value.get("bytes").and_then(|value| value.as_u64()).unwrap_or(0),
+        sha256: value
+            .get("sha256")
+            .and_then(|value| value.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        files: value
+            .get("files")
+            .and_then(|value| value.as_array())
+            .map(|files| files.len())
+            .unwrap_or(0),
+    })
+}
+
+#[tauri::command]
+async fn create_source_archive(
+    app: AppHandle,
+    node: String,
+    project: String,
+    out: Option<String>,
+) -> Result<SourceArchiveOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        source_archive_blocking(&app, &node, &project, out.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -1477,6 +1579,7 @@ pub fn run() {
             detect_cli,
             run_cli,
             build_project,
+            create_source_archive,
             cancel_build,
             start_simulator,
             send_simulator,

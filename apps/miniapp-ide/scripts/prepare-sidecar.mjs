@@ -24,6 +24,7 @@ const nodeDir = path.join(resourcesDir, "node");
 const entries = [
   { entry: path.join(ideDir, "sidecar", "build.ts"), outfile: path.join(sidecarDir, "build.mjs") },
   { entry: path.join(ideDir, "sidecar", "simulate.ts"), outfile: path.join(sidecarDir, "simulate.mjs") },
+  { entry: path.join(ideDir, "sidecar", "source.ts"), outfile: path.join(sidecarDir, "source.mjs") },
 ];
 
 const withNode =

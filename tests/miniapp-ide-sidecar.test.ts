@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runBuild } from "../apps/miniapp-ide/sidecar/build";
+import { runSourceArchive } from "../apps/miniapp-ide/sidecar/source";
 
 const HELLO = join(process.cwd(), "packages", "miniapp-examples-v2", "qchat-hello");
 
@@ -43,6 +44,25 @@ test("the sidecar builds view.json, a manifest and an unsigned archive", () => {
     const archive = readFileSync(result.outputs.package);
     assert.equal(archive.subarray(0, 2).toString("latin1"), "PK");
     assert.match(result.outputs.package, /qchat\.hello-1\.2\.3\.unsigned\.qxpkg$/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the source sidecar writes a byte-identical archive for the same folder", () => {
+  const out = tempDir("qchat-source-sidecar-");
+  try {
+    const first = runSourceArchive({ project: HELLO, out: join(out, "first.zip") });
+    const second = runSourceArchive({ project: HELLO, out: join(out, "second.zip") });
+    assert.equal(first.ok, true, first.error?.message);
+    assert.equal(second.ok, true, second.error?.message);
+    assert.equal(first.sha256, second.sha256);
+    assert.ok(first.files.length > 0);
+    assert.deepEqual(
+      readFileSync(join(out, "first.zip")),
+      readFileSync(join(out, "second.zip")),
+    );
+    assert.equal(first.bytes, readFileSync(join(out, "first.zip")).length);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
