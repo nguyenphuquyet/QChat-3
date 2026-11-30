@@ -4,6 +4,7 @@
   "private": true,
   "description": "QChat Mini App compiler: WXML/WXSS parsing, diagnostics and render planning",
   "type": "module",
+  "sideEffects": false,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -11,6 +12,8 @@
     "./project": "./src/project.ts",
     "./diagnostics": "./src/diagnostics.ts",
     "./wxml-compiler": "./src/wxml-compiler.ts",
+    "./view-bundle": "./src/view-bundle.ts",
+    "./components": "./src/components.ts",
     "./wxss": "./src/wxss.ts",
     "./wxs": "./src/wxs.ts"
   },

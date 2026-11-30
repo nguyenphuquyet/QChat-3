@@ -1,0 +1,412 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
+import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
+
+/// One command the Dart host sent to the fake bundle.
+class _Command {
+  const _Command(this.name, this.payload);
+
+  final String name;
+  final Map<String, Object?> payload;
+}
+
+/// A fake `__qchatDeviceHost` that speaks the Dart host's command protocol.
+///
+/// It records every command and answers through [responder], so the tests never
+/// need QuickJS, a platform channel or the real bundle.
+class _FakeHost implements MiniAppJsEngine {
+  _FakeHost({this.responder, this.protocol = 1});
+
+  final Map<String, Object?> Function(String name, Map<String, Object?> payload)?
+  responder;
+  final int protocol;
+
+  final List<_Command> commands = <_Command>[];
+  final List<String> sources = <String>[];
+  bool bundleEvaluated = false;
+  bool closed = false;
+
+  @override
+  Future<Object?> evaluate(
+    String source, {
+    String filename = '<eval>',
+    Duration timeout = const Duration(milliseconds: 2000),
+  }) async {
+    sources.add(source);
+    if (source.endsWith('__qchatDeviceHost.version')) {
+      bundleEvaluated = true;
+      return protocol;
+    }
+    final match = RegExp(
+      r'^__qchatDeviceHost\.command\((.*)\)$',
+      dotAll: true,
+    ).firstMatch(source);
+    if (match == null) {
+      throw StateError('Unexpected engine source: $source');
+    }
+    final commandJson = jsonDecode(match.group(1)!);
+    if (commandJson is! String) {
+      throw StateError('The command source is not a JSON string.');
+    }
+    final decoded = jsonDecode(commandJson);
+    final map = decoded as Map<String, Object?>;
+    final name = map['name']! as String;
+    final rawPayload = map['payload'];
+    final payload = rawPayload is Map<String, Object?>
+        ? rawPayload
+        : <String, Object?>{};
+    commands.add(_Command(name, payload));
+    final answer = responder?.call(name, payload);
+    return answer ??
+        <String, Object?>{
+          'ok': true,
+          'messages': <Object?>[],
+          'nextTimer': null,
+        };
+  }
+
+  @override
+  Future<void> close() async {
+    closed = true;
+  }
+
+  List<String> get names => commands.map((command) => command.name).toList();
+}
+
+class _RecordingStorage implements MiniAppStorageSink {
+  final Map<String, Object?> values = <String, Object?>{};
+  final List<String> operations = <String>[];
+
+  @override
+  Future<void> set(String key, Object? value) async {
+    values[key] = value;
+    operations.add('set:$key');
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    values.remove(key);
+    operations.add('remove:$key');
+  }
+
+  @override
+  Future<void> clear() async {
+    values.clear();
+    operations.add('clear');
+  }
+}
+
+class _Harness {
+  _Harness({Map<String, Object?> Function(String, Map<String, Object?>)? responder})
+    : fake = _FakeHost(responder: responder) {
+    host = MiniAppServiceHost(
+      engine: fake,
+      bundle: '/* fake device host bundle */',
+      config: _config,
+      storage: storage,
+    );
+    bridge = MiniAppHostBridge(
+      send: (message) async => sent.add(message),
+      reportError: (code, message) => errors.add('$code: $message'),
+      toast: toasts.add,
+    );
+  }
+
+  final _FakeHost fake;
+  final _RecordingStorage storage = _RecordingStorage();
+  final List<String> sent = <String>[];
+  final List<String> errors = <String>[];
+  final List<String> toasts = <String>[];
+  late final MiniAppServiceHost host;
+  late final MiniAppHostBridge bridge;
+
+  static const MiniAppHostConfig _config = MiniAppHostConfig(
+    appId: 'com.example.hello',
+    appVersion: '1.0.0',
+    runtimeVersion: '1.0.0',
+    baseLibraryVersion: '1.0.0',
+    sessionId: 'session_1',
+    route: 'pages/index/index',
+    pageId: 'p1',
+    theme: 'light',
+    files: <String, String>{'app.json': '{}'},
+    systemInfo: <String, Object?>{'platform': 'ios'},
+  );
+
+  Map<String, Object?> message(int index) =>
+      jsonDecode(sent[index]) as Map<String, Object?>;
+
+  Future<void> dispose() => host.dispose();
+}
+
+Map<String, Object?> _envelope({
+  List<Object?> messages = const <Object?>[],
+  int? nextTimer,
+  Map<String, Object?>? error,
+}) => <String, Object?>{
+  'ok': error == null,
+  'messages': messages,
+  'nextTimer': nextTimer,
+  'error': ?error,
+};
+
+Map<String, Object?> _renderMessage({String kind = 'view.render'}) =>
+    <String, Object?>{
+      'kind': kind,
+      'payload': <String, Object?>{
+        'pageId': 'p1',
+        'seq': 1,
+        'update': <String, Object?>{
+          'kind': 'tree',
+          'tree': <String, Object?>{'type': 'element', 'tag': 'view'},
+          'theme': 'light',
+        },
+      },
+    };
+
+void main() {
+  test('boots with the config and opens the entry page once', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.fake.bundleEvaluated, isTrue);
+    expect(h.fake.names, <String>['boot', 'open']);
+    final boot = h.fake.commands.first.payload;
+    expect(boot['appId'], 'com.example.hello');
+    expect(boot['appVersion'], '1.0.0');
+    expect(boot['sessionId'], 'session_1');
+    expect(boot['theme'], 'light');
+    final open = h.fake.commands[1].payload;
+    expect(open['route'], 'pages/index/index');
+    expect(open['pageId'], 'p1');
+  });
+
+  test('start is idempotent', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.fake.names, <String>['boot', 'open']);
+  });
+
+  test('forwards view.render with the host binding', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(messages: <Object?>[_renderMessage()])
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.sent, hasLength(1));
+    final message = h.message(0);
+    expect(message['v'], 1);
+    expect(message['kind'], 'event');
+    expect(message['appId'], 'com.example.hello');
+    expect(message['sessionId'], 'session_1');
+    expect(message['pageId'], 'p1');
+    expect(message['event'], 'view.render');
+    expect(
+      (message['payload']! as Map<String, Object?>)['pageId'],
+      'p1',
+    );
+  });
+
+  test('routes a page event into the engine', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    await h.host.event(<String, Object?>{
+      'handler': 'onTap',
+      'type': 'tap',
+      'detail': <String, Object?>{'x': 1},
+      'dataset': <String, Object?>{'id': 'a'},
+      'catch': true,
+      'timeStamp': 1234,
+    });
+
+    final event = h.fake.commands.last;
+    expect(event.name, 'event');
+    expect(event.payload['handler'], 'onTap');
+    expect(event.payload['type'], 'tap');
+    expect(event.payload['catch'], isTrue);
+    expect(event.payload['timeStamp'], 1234);
+  });
+
+  test('answers a storage write behind the page', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _renderMessage(),
+                <String, Object?>{
+                  'kind': 'storage.write',
+                  'payload': <String, Object?>{'op': 'set', 'key': 'k', 'value': 'v'},
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.storage.values['k'], 'v');
+    expect(h.storage.operations, <String>['set:k']);
+  });
+
+  test('shows a toast requested by wx.showToast and answers the call', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 's1',
+                    'method': 'wx.showToast',
+                    'params': <String, Object?>{'title': 'Saved'},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.toasts, <String>['Saved']);
+    final respond = h.fake.commands.last;
+    expect(respond.name, 'respond');
+    expect(respond.payload['id'], 's1');
+    expect(
+      (respond.payload['response']! as Map<String, Object?>)['ok'],
+      isTrue,
+    );
+  });
+
+  test('rejects an unsupported host API with API_UNSUPPORTED', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 's2',
+                    'method': 'wx.request',
+                    'params': <String, Object?>{'url': 'https://example.test'},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final respond = h.fake.commands.last;
+    expect(respond.name, 'respond');
+    final response = respond.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_UNSUPPORTED',
+    );
+    expect(h.errors, isEmpty);
+  });
+
+  test('pumps a due timer back into the engine', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(nextTimer: 0)
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(h.fake.names, contains('timers'));
+  });
+
+  test('reports an error envelope with its real code', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              error: <String, Object?>{
+                'code': 'NAVIGATION_INVALID_ROUTE',
+                'message': 'pages/missing/missing is not declared.',
+              },
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+
+    expect(
+      h.errors,
+      <String>['NAVIGATION_INVALID_ROUTE: pages/missing/missing is not declared.'],
+    );
+    await h.dispose();
+  });
+
+  test('rejects a bundle with another protocol', () async {
+    final h = _Harness();
+    final fake = _FakeHost(protocol: 2);
+    final host = MiniAppServiceHost(
+      engine: fake,
+      bundle: '/* fake device host bundle */',
+      config: _Harness._config,
+      storage: h.storage,
+    );
+    final bridge = MiniAppHostBridge(
+      send: (message) async => h.sent.add(message),
+      reportError: (code, message) => h.errors.add('$code: $message'),
+      toast: h.toasts.add,
+    );
+    await host.start(bridge);
+
+    expect(h.errors.single, startsWith('RUNTIME_CRASH:'));
+    expect(fake.commands, isEmpty);
+    await host.dispose();
+  });
+
+  test('dispose destroys the engine once and closes it', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+    await h.dispose();
+    await h.dispose();
+
+    expect(h.fake.names.where((name) => name == 'destroy'), hasLength(1));
+    expect(h.fake.closed, isTrue);
+    expect(h.sent, isEmpty);
+  });
+
+  test('forwards a theme change and ignores an unknown theme', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'theme'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'view.theme',
+                  'payload': <String, Object?>{'theme': 'dark'},
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    await h.host.setTheme('dark');
+    expect(h.fake.commands.last.name, 'theme');
+    expect(h.message(0)['event'], 'view.theme');
+
+    final count = h.fake.commands.length;
+    await h.host.setTheme('sepia');
+    expect(h.fake.commands, hasLength(count));
+  });
+}

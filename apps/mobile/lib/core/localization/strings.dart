@@ -1059,6 +1059,21 @@ const translations = <String, List<String>>{
     'Mini App này cần runtime QChat mới hơn.',
     '此小程序需要更新的 QChat 运行时。',
   ],
+  'miniAppsOpenMobileOnly': [
+    'Mini programs open on Android and iOS.',
+    'Chương trình nhỏ chỉ mở trên Android và iOS.',
+    '小程序只能在 Android 和 iOS 上打开。',
+  ],
+  'miniAppsNotInstalled': [
+    'This mini program is not installed on this device.',
+    'Chương trình nhỏ này chưa được cài trên thiết bị này.',
+    '此小程序尚未安装在此设备上。',
+  ],
+  'miniAppsOpenFailed': [
+    'This mini program could not start.',
+    'Không thể khởi động chương trình nhỏ này.',
+    '无法启动此小程序。',
+  ],
   'miniAppsSupport': ['Support', 'Hỗ trợ', '支持'],
   'miniAppsPrivacy': ['Privacy', 'Quyền riêng tư', '隐私'],
   'permissionToast': ['Show short messages', 'Hiện thông báo ngắn', '显示短消息'],

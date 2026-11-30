@@ -5,6 +5,7 @@ import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
 import '../../core/design_system/components.dart';
 import '../../core/localization/strings.dart';
+import 'miniapp_service_host.dart';
 
 /// One Mini App page, drawn by the system WebView (ADR 011/012/018).
 ///
@@ -26,6 +27,7 @@ class MiniAppHostScreen extends StatefulWidget {
     required this.title,
     this.onReady,
     this.onEvent,
+    this.onDispose,
   });
 
   /// Manifest app id, e.g. `com.example.hello`.
@@ -47,10 +49,21 @@ class MiniAppHostScreen extends StatefulWidget {
   final String title;
 
   /// Called once the page announced `view.ready`.
-  final Future<void> Function(MiniAppWebViewController controller)? onReady;
+  ///
+  /// The bridge is how the on-device service host talks back to this page: it
+  /// sends `view.render` / `view.theme` / `view.destroy`, shows a toast or
+  /// replaces the page with a real error code. Nothing is sent before this call,
+  /// because the platform view drops a message it receives too early.
+  final Future<void> Function(MiniAppHostBridge bridge)? onReady;
 
   /// Every bridge event the page sends, in arrival order.
   final void Function(String event, Map<String, Object?> payload)? onEvent;
+
+  /// Called when the screen is removed, before the platform view is destroyed.
+  ///
+  /// The service host closes its engine here instead of leaving a QuickJS /
+  /// JavaScriptCore context alive for the rest of the process.
+  final Future<void> Function()? onDispose;
 
   @override
   State<MiniAppHostScreen> createState() => _MiniAppHostScreenState();
@@ -73,6 +86,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   @override
   void dispose() {
     // The platform view may already be gone; teardown must never throw here.
+    widget.onDispose?.call().catchError((Object _) {});
     _controller.destroy().catchError((Object _) {});
     _controller.dispose();
     super.dispose();
@@ -100,7 +114,12 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
         setState(() => _ready = true);
         final onReady = widget.onReady;
         if (onReady == null) return;
-        onReady(_controller).catchError((Object error) {
+        final bridge = MiniAppHostBridge(
+          send: _controller.send,
+          reportError: _showError,
+          toast: _showToast,
+        );
+        onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');
         });
       case 'view.error':
@@ -119,6 +138,11 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
       _errorCode = code;
       _errorMessage = message;
     });
+  }
+
+  void _showToast(String message) {
+    if (!mounted) return;
+    showQChatToast(context, message);
   }
 
   void _close() {

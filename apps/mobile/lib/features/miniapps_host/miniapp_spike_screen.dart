@@ -3,11 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:qchat_miniapp_quickjs/qchat_miniapp_quickjs.dart';
-import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
 import '../../core/design_system/components.dart';
 import '../../core/localization/strings.dart';
 import 'miniapp_host_screen.dart';
+import 'miniapp_service_host.dart';
 import 'miniapp_spike_package.dart';
 
 /// The host spike (M1).
@@ -32,7 +32,7 @@ class MiniAppSpikeScreen extends StatefulWidget {
 class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
   final List<String> _log = <String>[];
   final List<String> _serviceLog = <String>[];
-  MiniAppWebViewController? _controller;
+  MiniAppHostBridge? _bridge;
   String _sessionId = '';
   String? _error;
   bool _installing = false;
@@ -42,7 +42,7 @@ class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
 
   @override
   void dispose() {
-    _controller = null;
+    _bridge = null;
     super.dispose();
   }
 
@@ -76,8 +76,8 @@ class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
             sessionId: sessionId,
             pageId: 'p1',
             title: title,
-            onReady: (controller) async {
-              _controller = controller;
+            onReady: (bridge) async {
+              _bridge = bridge;
               _logLine('view.ready');
               await _render();
             },
@@ -94,7 +94,7 @@ class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
           ),
         ),
       );
-      _controller = null;
+      _bridge = null;
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {
@@ -103,8 +103,8 @@ class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
   }
 
   Future<void> _render() async {
-    final controller = _controller;
-    if (controller == null) return;
+    final bridge = _bridge;
+    if (bridge == null) return;
     _seq += 1;
     final message = miniAppSpikeRender(
       appId: miniAppSpikeAppId,
@@ -115,7 +115,7 @@ class _MiniAppSpikeScreenState extends State<MiniAppSpikeScreen> {
       taps: _taps,
     );
     try {
-      await controller.send(message);
+      await bridge.send(message);
       _logLine('sent view.render seq=$_seq taps=$_taps');
     } catch (error) {
       _logLine('send failed: $error');

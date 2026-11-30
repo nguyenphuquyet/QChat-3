@@ -13,4 +13,5 @@ export * from "./package.js";
 export * from "./source-archive.js";
 export * from "./install.js";
 export * from "./project.js";
+export * from "./view-bundle.js";
 export * from "./build.js";

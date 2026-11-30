@@ -74,6 +74,10 @@ flutter:
   # The WeChat emoji artwork is bundled so the emoji panel works offline.
   assets:
     - assets/emoji/wechat/
+    # The on-device Service Runtime bundle (ADR 039). Generated from
+    # packages/miniapp-device-host by `node scripts/build-miniapp-device-host.mjs`;
+    # `pnpm check:miniapp` fails when this copy is stale.
+    - assets/miniapp/service-host.js
   # The photo picker page draws itself with Material widgets, so its icon font
   # has to ship. Everything else is still drawn by the QChat design system and
   # still uses the platform's own typeface, never Roboto.

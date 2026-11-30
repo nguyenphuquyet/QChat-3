@@ -42,6 +42,8 @@ import {
   type WxsInvoker,
 } from "@qchat/miniapp-contracts";
 
+import { invokeWxsEvent, wxsEventDetail } from "./wxs-event.js";
+
 export * from "./engine.js";
 export * from "./node-engine.js";
 export * from "./bridge-client.js";
@@ -59,6 +61,7 @@ export * from "./media.js";
 export * from "./socket.js";
 export * from "./theme-control.js";
 export * from "./transfer.js";
+export * from "./wxs-event.js";
 export * from "./api-host.js";
 
 export interface ServiceTransport {
@@ -198,30 +201,6 @@ function assignPath(target: Record<string, unknown>, segments: readonly (string 
   if (typeof cursor !== "object" || cursor === null || Array.isArray(cursor)) return false;
   (cursor as Record<string, unknown>)[last] = value;
   return true;
-}
-
-/**
- * Deliver a `wxs:` view event to a WXS runtime. The handler receives
- * `(event, ownerInstance)`; `ownerInstance.callMethod(name, data)` is routed
- * back to the page's handler map. A runtime that predates `callEvent` gets the
- * event as the only argument.
- */
-export function invokeWxsEvent(
-  invoker: WxsInvoker,
-  path: string,
-  event: ViewEvent,
-  callMethod: (name: string, data?: unknown) => void,
-  log?: (message: string) => void,
-): unknown {
-  const context = { callMethod, ...(log ? { log } : {}) };
-  return invoker.callEvent ? invoker.callEvent(path, event, context) : invoker.call(path, [event], context);
-}
-
-export function wxsEventDetail(data: unknown): Record<string, unknown> {
-  if (typeof data === "object" && data !== null && !Array.isArray(data)) {
-    return data as Record<string, unknown>;
-  }
-  return data === undefined ? {} : { value: data };
 }
 
 export function createServiceRuntime(options: ServiceRuntimeOptions): ServiceRuntime {

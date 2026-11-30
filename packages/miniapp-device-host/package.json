@@ -1,0 +1,32 @@
+{
+  "name": "@qchat/miniapp-device-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "QChat Mini App device service host: SDK, module loader, WXML renderer and the JSON command surface the Dart host drives",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-miniapp-device-host.mjs",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@qchat/miniapp-compiler": "workspace:*",
+    "@qchat/miniapp-contracts": "workspace:*",
+    "@qchat/miniapp-service-runtime": "workspace:*",
+    "@qchat/miniapp-view-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.27.7",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

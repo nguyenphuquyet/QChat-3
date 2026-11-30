@@ -1,0 +1,757 @@
+/**
+ * The on-device Service Runtime host.
+ *
+ * It is the JavaScript half of ADR 039: the SDK, the module loader, the WXML
+ * renderer and the render diff run inside the isolated engine, and a single
+ * JSON command surface (`__qchatDeviceHost.command`) lets the Dart host drive
+ * them without ever exposing a host object to a Mini App module.
+ *
+ * Each command returns the same envelope:
+ *
+ *   { ok, messages, nextTimer, error? }
+ *
+ * - `messages` are `view.render` / `view.theme` / `view.destroy` events for the
+ *   WebView, `host.request` calls the Dart host must answer, `storage.write`
+ *   write-behind operations and bounded console lines.
+ * - `nextTimer` is how long the Dart side waits before sending the `timers`
+ *   command. QuickJS has no timer queue; the host owns the clock.
+ *
+ * The rendering logic mirrors the Node harness (`createSampleHost`), which is
+ * the tested reference for launch, render, patch and event routing. The
+ * difference is the engine: this host runs inside it, so nothing is awaited and
+ * a thrown script is an error envelope, not a process crash.
+ */
+
+import {
+  VIEW_DESTROY_EVENT,
+  VIEW_RENDER_EVENT,
+  VIEW_THEME_EVENT,
+  bridgeMethodAllowlist,
+  diffRenderTree,
+  isResolvedTheme,
+  miniAppError,
+  resolveTheme,
+  validateRenderNode,
+  type MiniAppError,
+  type ErrorCode,
+  type RenderNode,
+  type RenderPayload,
+  type ResolvedTheme,
+  type ViewEvent,
+} from "@qchat/miniapp-contracts";
+import { formatDiagnostic } from "@qchat/miniapp-compiler/diagnostics";
+import { renderWxml, type ComponentRenderRequest } from "@qchat/miniapp-compiler/wxml-compiler";
+import {
+  createSdkRuntime,
+  type SdkBridgeRequest,
+  type SdkMessage,
+  type SdkRuntime,
+  type SyncApiResult,
+} from "@qchat/miniapp-service-runtime/sdk-runtime";
+import type { EngineEvaluation } from "@qchat/miniapp-service-runtime/engine";
+import { invokeWxsEvent, wxsEventDetail } from "@qchat/miniapp-service-runtime/wxs-event";
+import { createWxsRuntime, type WxsRuntime } from "@qchat/miniapp-view-runtime";
+import { createDeviceEngine } from "./engine.js";
+import { loadDevicePackage, type DevicePackage, type DevicePage } from "./package.js";
+import {
+  installTimers,
+  nextTimerDue,
+  resetTimers,
+  runDueTimers,
+} from "./timers.js";
+
+export interface DeviceHostConfig {
+  appId: string;
+  appVersion: string;
+  runtimeVersion: string;
+  baseLibraryVersion: string;
+  sessionId: string;
+  route: string;
+  pageId: string;
+  query?: Record<string, string>;
+  theme: ResolvedTheme;
+  files: Record<string, string>;
+  storage?: Record<string, unknown>;
+  systemInfo?: Record<string, unknown>;
+}
+
+export interface DeviceRequestMessage {
+  id: string;
+  method: string;
+  params: Record<string, unknown>;
+}
+
+export interface DeviceStorageMessage {
+  op: "set" | "remove" | "clear";
+  key?: string;
+  value?: unknown;
+}
+
+export type DeviceMessage =
+  | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
+  | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
+  | { kind: typeof VIEW_DESTROY_EVENT; payload: Record<string, never> }
+  | { kind: "host.request"; payload: DeviceRequestMessage }
+  | { kind: "storage.write"; payload: DeviceStorageMessage }
+  | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
+
+export interface DeviceEnvelope {
+  ok: boolean;
+  messages: DeviceMessage[];
+  /** Milliseconds until the next timer, or `null` when none is pending. */
+  nextTimer: number | null;
+  error?: MiniAppError;
+}
+
+export interface DeviceHost {
+  readonly appId: string;
+  readonly version: string;
+  readonly sessionId: string;
+  /** Handle one command. Never throws: a failure is an error envelope. */
+  command(name: string, payload?: unknown): DeviceEnvelope;
+}
+
+export class DeviceHostError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DeviceHostError";
+  }
+}
+
+const MESSAGE_KINDS = new Set<string>([
+  "page.open",
+  "page.setData",
+  "page.close",
+  "page.show",
+  "bridge.request",
+  "component.setData",
+  "component.event",
+]);
+
+const PAGE_ID = /^p[0-9]{1,6}$/;
+const CALL_ID = /^s[0-9]{1,9}$/;
+const MAX_MESSAGES = 256;
+
+interface OpenPage {
+  page: DevicePage;
+  data: Record<string, unknown>;
+}
+
+interface ComponentInstance {
+  pageId: string;
+  events: Record<string, { handler: string; catch?: boolean }>;
+}
+
+interface PendingComponentEvent {
+  key: string;
+  name: string;
+  detail: Record<string, unknown>;
+}
+
+function ensure(step: EngineEvaluation, what: string): void {
+  if (step.ok) return;
+  const error = step.error;
+  throw new DeviceHostError(
+    error?.code ?? "RUNTIME_SCRIPT_ERROR",
+    `${what}: ${error?.message ?? "unknown engine error"}`,
+  );
+}
+
+function clone<T>(value: T): T {
+  // QuickJS has no structuredClone; the engine's own JSON round trip is fine for
+  // page data, which the SDK already clones the same way.
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function asObject(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be an object.`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function stringField(value: unknown, what: string, fallback?: string): string {
+  if (typeof value === "string") return value;
+  if (fallback !== undefined) return fallback;
+  throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be a string.`);
+}
+
+function errorOf(cause: unknown): MiniAppError {
+  if (cause instanceof DeviceHostError) return miniAppError(cause.code, cause.message);
+  if (cause instanceof Error) {
+    return miniAppError("RUNTIME_SCRIPT_ERROR", cause.message.slice(0, 2048));
+  }
+  return miniAppError("RUNTIME_SCRIPT_ERROR", String(cause).slice(0, 2048));
+}
+
+/** Split `pages/index/index?tab=home` into a route and its query. */
+export function splitUrl(url: string): { route: string; query: Record<string, string> } {
+  const index = url.indexOf("?");
+  const path = index === -1 ? url : url.slice(0, index);
+  // WeChat URLs may start with `/`; the package declares routes without it.
+  const route = path.startsWith("/") ? path.slice(1) : path;
+  const query: Record<string, string> = {};
+  if (index === -1) return { route, query };
+  for (const part of url.slice(index + 1).split("&")) {
+    if (part.length === 0) continue;
+    const equals = part.indexOf("=");
+    try {
+      const key = decodeURIComponent(equals === -1 ? part : part.slice(0, equals));
+      const value = equals === -1 ? "" : decodeURIComponent(part.slice(equals + 1));
+      if (key.length > 0 && key.length <= 128) query[key] = value.slice(0, 1024);
+    } catch {
+      // A malformed escape sequence is dropped, never partly decoded.
+    }
+  }
+  return { route, query };
+}
+
+export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
+  const query = config.query ?? {};
+  const storage: Record<string, unknown> = { ...(config.storage ?? {}) };
+  const systemInfo = config.systemInfo ?? {};
+
+  const pkg: DevicePackage = (() => {
+    try {
+      return loadDevicePackage(config.files);
+    } catch (cause) {
+      throw new DeviceHostError(
+        "RUNTIME_CRASH",
+        cause instanceof Error ? cause.message.slice(0, 2048) : String(cause).slice(0, 2048),
+      );
+    }
+  })();
+  if (!pkg.pages.has(config.route)) {
+    throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${config.route} is not declared by the package.`);
+  }
+  if (!PAGE_ID.test(config.pageId)) {
+    throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `Invalid page id ${config.pageId}.`);
+  }
+
+  const outbox: DeviceMessage[] = [];
+  const openPages = new Map<string, OpenPage>();
+  const componentInstances = new Map<string, ComponentInstance>();
+  const loadedModules = new Set<string>();
+  const pendingComponentEvents: PendingComponentEvent[] = [];
+  const wxsRuntimes = new WeakMap<object, WxsRuntime>();
+  let currentPageId: string | null = null;
+  let tree: RenderNode | null = null;
+  let sequence = 0;
+  // The Dart host opens the first page itself, so the allocator continues from
+  // that id instead of handing out `p1` a second time.
+  let pageSequence = Number(config.pageId.slice(1)) || 0;
+  let hostTheme: ResolvedTheme = isResolvedTheme(config.theme) ? config.theme : "light";
+  let rendering = false;
+  let pendingRerender = false;
+  let booted = false;
+  let closed = false;
+
+  function push(message: DeviceMessage): void {
+    if (outbox.length >= MAX_MESSAGES) return;
+    outbox.push(message);
+  }
+
+  const engine = createDeviceEngine({
+    onConsole(level, args) {
+      push({ kind: "console", payload: { level, message: args.join(" ").slice(0, 1000) } });
+    },
+  });
+
+  installTimers(globalThis, {
+    onError(cause) {
+      push({ kind: "console", payload: { level: "error", message: `timer: ${errorOf(cause).message.slice(0, 500)}` } });
+    },
+  });
+
+  const tabPages = readTabPages(pkg);
+
+  function wxsFor(page: DevicePage): WxsRuntime | null {
+    if (!page.wxml.wxs) return null;
+    let runtime = wxsRuntimes.get(page.wxml as unknown as object);
+    if (!runtime) {
+      runtime = createWxsRuntime(page.wxml.wxs);
+      wxsRuntimes.set(page.wxml as unknown as object, runtime);
+    }
+    return runtime;
+  }
+
+  function pageTheme(page: DevicePage): ResolvedTheme {
+    const override = page.config.qxColorScheme;
+    const pageScheme =
+      override === "light" || override === "dark" || override === "auto" ? override : pkg.app.qxColorScheme;
+    return resolveTheme({ app: pkg.app.qxColorScheme, page: pageScheme }, hostTheme);
+  }
+
+  function currentTheme(): ResolvedTheme {
+    const record = currentPageId === null ? undefined : openPages.get(currentPageId);
+    return record ? pageTheme(record.page) : resolveTheme({ app: pkg.app.qxColorScheme }, hostTheme);
+  }
+
+  function renderPageTree(pageId: string, record: OpenPage): RenderNode {
+    const seen = new Set<string>();
+    const result = renderWxml(record.page.wxml, record.data, {
+      componentData(request: ComponentRenderRequest): Record<string, unknown> | null {
+        const key = `${pageId}:${request.instanceKey}`;
+        seen.add(key);
+        componentInstances.set(key, { pageId, events: request.events });
+        if (!loadedModules.has(request.path)) {
+          ensure(sdk.loadPage(request.path), `load component ${request.path}`);
+          loadedModules.add(request.path);
+        }
+        const mounted = sdk.componentMount({ key, path: request.path, props: request.props });
+        ensure(mounted, `mount component ${request.path}`);
+        const value = mounted.value as { ok?: boolean; data?: unknown; message?: string } | undefined;
+        if (!value || value.ok !== true || typeof value.data !== "object" || value.data === null) {
+          throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", `component ${request.path}: ${value?.message ?? "no instance data"}`);
+        }
+        return value.data as Record<string, unknown>;
+      },
+      componentHandler(request: { path: string; instanceKey: string; handler: string }): string {
+        return `component:${pageId}:${request.instanceKey}:${request.handler}`;
+      },
+      ...(wxsFor(record.page) ? { wxs: wxsFor(record.page)! } : {}),
+    });
+    if (!result.ok) {
+      const first = result.diagnostics[0];
+      throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", `render: ${first ? formatDiagnostic(first) : "invalid render tree"}`);
+    }
+    if (!validateRenderNode(result.value)) {
+      throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", "render: the compiler produced an invalid tree");
+    }
+    for (const [key, entry] of componentInstances) {
+      if (entry.pageId === pageId && !seen.has(key)) {
+        sdk.componentUnmount(key);
+        componentInstances.delete(key);
+      }
+    }
+    return result.value;
+  }
+
+  function renderFull(pageId: string): void {
+    const record = openPages.get(pageId);
+    if (!record) throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", `render for an unopened page ${pageId}`);
+    rendering = true;
+    try {
+      const next = renderPageTree(pageId, record);
+      currentPageId = pageId;
+      tree = next;
+      sequence += 1;
+      push({
+        kind: VIEW_RENDER_EVENT,
+        payload: { pageId, seq: sequence, update: { kind: "tree", tree: next, theme: pageTheme(record.page) } },
+      });
+    } finally {
+      rendering = false;
+      flushPending();
+    }
+  }
+
+  function renderPatch(pageId: string): void {
+    if (currentPageId !== pageId) return;
+    if (tree === null) {
+      renderFull(pageId);
+      return;
+    }
+    const record = openPages.get(pageId);
+    if (!record) return;
+    rendering = true;
+    try {
+      const next = renderPageTree(pageId, record);
+      const ops = diffRenderTree(tree, next);
+      tree = next;
+      if (ops.length > 0) {
+        sequence += 1;
+        push({
+          kind: VIEW_RENDER_EVENT,
+          payload: { pageId, seq: sequence, update: { kind: "ops", ops, theme: pageTheme(record.page) } },
+        });
+      }
+    } finally {
+      rendering = false;
+      flushPending();
+    }
+  }
+
+  function flushPending(): void {
+    while (pendingComponentEvents.length > 0) {
+      const entry = pendingComponentEvents.shift();
+      if (entry) deliverComponentEvent(entry);
+    }
+    if (pendingRerender) {
+      pendingRerender = false;
+      if (currentPageId !== null) renderPatch(currentPageId);
+    }
+  }
+
+  function deliverComponentEvent(entry: PendingComponentEvent): void {
+    const record = componentInstances.get(entry.key);
+    if (!record || record.pageId !== currentPageId) return;
+    const binding = record.events[entry.name];
+    if (!binding) return;
+    const event: ViewEvent = {
+      handler: binding.handler,
+      type: entry.name,
+      detail: entry.detail,
+      dataset: {},
+      catch: binding.catch ?? false,
+      timeStamp: Date.now(),
+    };
+    ensure(sdk.deliver({ ...event }), `component event ${entry.name}`);
+  }
+
+  function onMessage(message: SdkMessage): void {
+    if (message.kind === "page.open" || message.kind === "page.show") {
+      const pageId = message.payload.pageId;
+      const route = message.payload.route;
+      if (typeof pageId !== "string" || typeof route !== "string") {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${message.kind} without a page.`);
+      }
+      const page = pkg.pages.get(route);
+      if (!page) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${message.kind} for an uncompiled route ${route}.`);
+      openPages.set(pageId, { page, data: clone(asObject(message.payload.data, `${message.kind} data`)) });
+      renderFull(pageId);
+    } else if (message.kind === "page.setData") {
+      const pageId = message.payload.pageId;
+      if (typeof pageId !== "string") throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "page.setData without a page.");
+      const existing = openPages.get(pageId);
+      if (!existing) return;
+      existing.data = clone(asObject(message.payload.data, "page.setData data"));
+      renderPatch(pageId);
+    } else if (message.kind === "page.close") {
+      const pageId = message.payload.pageId;
+      if (typeof pageId !== "string") throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "page.close without a page.");
+      sdk.unmountPageComponents(pageId);
+      for (const [key, entry] of componentInstances) {
+        if (entry.pageId === pageId) componentInstances.delete(key);
+      }
+      openPages.delete(pageId);
+      if (currentPageId === pageId) {
+        currentPageId = null;
+        tree = null;
+      }
+    } else if (message.kind === "component.setData") {
+      const key = message.payload.key;
+      if (typeof key !== "string") throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "component.setData without a key.");
+      if (rendering) pendingRerender = true;
+      else if (currentPageId !== null) renderPatch(currentPageId);
+    } else if (message.kind === "component.event") {
+      const key = message.payload.key;
+      const name = message.payload.name;
+      if (typeof key !== "string" || typeof name !== "string") {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "component.event is malformed.");
+      }
+      const entry: PendingComponentEvent = {
+        key,
+        name,
+        detail: clone(asObject(message.payload.detail ?? {}, "component.event detail")),
+      };
+      if (rendering) pendingComponentEvents.push(entry);
+      else deliverComponentEvent(entry);
+    }
+  }
+
+  function respond(id: string, response: { ok: true; result?: unknown } | { ok: false; error: { code: string; message: string } }): void {
+    ensure(sdk.respond(id, response), `respond ${id}`);
+  }
+
+  function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
+    switch (method) {
+      case "wx.getStorageSync": {
+        const key = String(params.key ?? "");
+        return { ok: true, result: Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : "" };
+      }
+      case "wx.setStorageSync": {
+        const key = String(params.key ?? "");
+        storage[key] = params.data;
+        push({ kind: "storage.write", payload: { op: "set", key, value: params.data } });
+        return { ok: true };
+      }
+      case "wx.removeStorageSync": {
+        const key = String(params.key ?? "");
+        delete storage[key];
+        push({ kind: "storage.write", payload: { op: "remove", key } });
+        return { ok: true };
+      }
+      case "wx.clearStorageSync": {
+        for (const key of Object.keys(storage)) delete storage[key];
+        push({ kind: "storage.write", payload: { op: "clear" } });
+        return { ok: true };
+      }
+      case "wx.getSystemInfoSync":
+        return { ok: true, result: systemInfo };
+      default:
+        return {
+          ok: false,
+          error: { code: "API_UNSUPPORTED", message: `${method} has no synchronous device implementation.` },
+        };
+    }
+  }
+
+  function applyStorageWrite(payload: DeviceStorageMessage): void {
+    if (payload.op === "set" && typeof payload.key === "string") storage[payload.key] = payload.value;
+    else if (payload.op === "remove" && typeof payload.key === "string") delete storage[payload.key];
+    else if (payload.op === "clear") for (const key of Object.keys(storage)) delete storage[key];
+  }
+
+  function navigate(request: SdkBridgeRequest): boolean {
+    const method = request.method;
+    if (method === "wx.navigateBack") {
+      const delta = typeof request.params.delta === "number" ? request.params.delta : 1;
+      const step = sdk.back(delta);
+      respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error! });
+      return true;
+    }
+    const url = typeof request.params.url === "string" ? request.params.url : "";
+    const { route, query: pageQuery } = splitUrl(url);
+    if (!pkg.pages.has(route)) {
+      respond(request.id, {
+        ok: false,
+        error: { code: "NAVIGATION_INVALID_ROUTE", message: `${route} is not declared by the package.` },
+      });
+      return true;
+    }
+    if (!loadedModules.has(`${route}.js`)) {
+      const loaded = sdk.loadPage(route);
+      if (!loaded.ok) {
+        respond(request.id, { ok: false, error: { code: loaded.error?.code ?? "RUNTIME_SCRIPT_ERROR", message: loaded.error?.message ?? "module load failed" } });
+        return true;
+      }
+      loadedModules.add(`${route}.js`);
+    }
+    const kind = method === "wx.redirectTo" ? "redirect" : method === "wx.reLaunch" ? "reLaunch" : method === "wx.switchTab" ? "switchTab" : "open";
+    pageSequence += 1;
+    const step = sdk.navigate(kind, route, pageQuery, `p${pageSequence}`);
+    respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error! });
+    return true;
+  }
+
+  function storageRequest(request: SdkBridgeRequest): boolean {
+    const key = typeof request.params.key === "string" ? request.params.key : "";
+    switch (request.method) {
+      case "wx.setStorage":
+        storage[key] = request.params.data;
+        push({ kind: "storage.write", payload: { op: "set", key, value: request.params.data } });
+        respond(request.id, { ok: true });
+        return true;
+      case "wx.getStorage":
+        respond(request.id, { ok: true, result: { data: Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : "" } });
+        return true;
+      case "wx.removeStorage":
+        delete storage[key];
+        push({ kind: "storage.write", payload: { op: "remove", key } });
+        respond(request.id, { ok: true });
+        return true;
+      case "wx.clearStorage":
+        for (const entry of Object.keys(storage)) delete storage[entry];
+        push({ kind: "storage.write", payload: { op: "clear" } });
+        respond(request.id, { ok: true });
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  function onRequest(request: SdkBridgeRequest): void {
+    try {
+      if (request.method.startsWith("wx.navigate") || request.method === "wx.redirectTo" || request.method === "wx.reLaunch" || request.method === "wx.switchTab") {
+        if (navigate(request)) return;
+      }
+      if (storageRequest(request)) return;
+      // Everything else needs the Dart host: UI, network, device APIs.
+      push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
+    } catch (cause) {
+      const error = errorOf(cause);
+      try {
+        respond(request.id, { ok: false, error: { code: error.code, message: error.message } });
+      } catch {
+        // The runtime is already gone; the error envelope reports the cause.
+      }
+    }
+  }
+
+  const sdk: SdkRuntime = createSdkRuntime({
+    engine,
+    source: { read: (path) => pkg.read(path) },
+    allowlist: bridgeMethodAllowlist(),
+    tabPages,
+    maxPageStack: 10,
+    onMessage,
+    onRequest,
+    onSync: syncApi,
+  });
+
+  function routeEvent(event: ViewEvent): void {
+    if (event.handler.startsWith("wxs:")) {
+      const page = currentPageId === null ? undefined : openPages.get(currentPageId);
+      const runtime = page ? wxsFor(page.page) : null;
+      if (!runtime) throw new DeviceHostError("WXS_RUNTIME_ERROR", `no WXS runtime for ${event.handler}`);
+      invokeWxsEvent(runtime, event.handler.slice("wxs:".length), event, (name, data) => {
+        ensure(
+          sdk.deliver({
+            handler: name,
+            type: event.type,
+            detail: wxsEventDetail(data),
+            dataset: event.dataset,
+            catch: false,
+            timeStamp: Date.now(),
+          }),
+          `WXS callMethod ${name}`,
+        );
+      });
+      return;
+    }
+    if (event.handler.startsWith("component:")) {
+      const parts = event.handler.split(":");
+      if (parts.length < 4) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `malformed component handler ${event.handler}`);
+      const pageId = parts[1];
+      const instanceKey = parts[2];
+      const handler = parts.slice(3).join(":");
+      ensure(sdk.componentDeliver({ key: `${pageId}:${instanceKey}`, handler, event: { ...event } }), `component handler ${handler}`);
+      return;
+    }
+    ensure(sdk.deliver({ ...event }), `handler ${event.handler}`);
+  }
+
+  function boot(): void {
+    if (booted) return;
+    ensure(sdk.install(), "install the SDK");
+    ensure(sdk.loadApp("app.js"), "load app.js");
+    ensure(sdk.appLaunch({ path: config.route, query }), "App.onLaunch");
+    booted = true;
+  }
+
+  function open(payload: Record<string, unknown>): void {
+    const route = stringField(payload.route, "route", config.route);
+    const pageId = stringField(payload.pageId, "pageId", config.pageId);
+    if (!pkg.pages.has(route)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${route} is not declared by the package.`);
+    if (!PAGE_ID.test(pageId)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `Invalid page id ${pageId}.`);
+    boot();
+    if (!loadedModules.has(`${route}.js`)) {
+      ensure(sdk.loadPage(route), `load ${route}`);
+      loadedModules.add(`${route}.js`);
+    }
+    const pageQuery = payload.query === undefined ? query : asObject(payload.query, "query") as Record<string, string>;
+    ensure(sdk.open(route, pageQuery, pageId), `open ${route}`);
+  }
+
+  function event(payload: Record<string, unknown>): void {
+    const handler = stringField(payload.handler, "handler");
+    const type = stringField(payload.type, "type");
+    const detail = payload.detail === undefined ? {} : asObject(payload.detail, "detail");
+    const dataset = payload.dataset === undefined ? {} : asObject(payload.dataset, "dataset");
+    const caught = payload.catch === true;
+    const timeStamp = typeof payload.timeStamp === "number" ? payload.timeStamp : Date.now();
+    if (currentPageId === null) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "an event arrived before a page opened.");
+    routeEvent({
+      handler,
+      type,
+      detail: detail as Record<string, unknown>,
+      dataset: dataset as Record<string, string>,
+      catch: caught,
+      timeStamp,
+    });
+    flushPending();
+  }
+
+  function envelope(ok: boolean, error?: MiniAppError): DeviceEnvelope {
+    const messages = outbox.splice(0, outbox.length);
+    const due = nextTimerDue();
+    const result: DeviceEnvelope = { ok, messages, nextTimer: due === null ? null : Math.max(0, due - Date.now()) };
+    if (error) result.error = error;
+    return result;
+  }
+
+  return {
+    appId: config.appId,
+    version: config.appVersion,
+    sessionId: config.sessionId,
+
+    command(name: string, raw?: unknown): DeviceEnvelope {
+      if (closed) {
+        return envelope(false, miniAppError("RUNTIME_CRASH", "The Mini App runtime is closed."));
+      }
+      try {
+        const payload = raw === undefined || raw === null ? {} : asObject(raw, "payload");
+        switch (name) {
+          case "boot":
+            boot();
+            break;
+          case "open":
+            open(payload);
+            break;
+          case "event":
+            event(payload);
+            break;
+          case "respond": {
+            const id = stringField(payload.id, "id");
+            if (!CALL_ID.test(id)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid call id.");
+            const response = asObject(payload.response, "response");
+            if (response.ok === true) {
+              respond(id, { ok: true, result: response.result ?? null });
+            } else {
+              const error = asObject(response.error, "response.error");
+              respond(id, {
+                ok: false,
+                error: {
+                  code: stringField(error.code, "error.code", "API_FAILED"),
+                  message: stringField(error.message, "error.message", "The API call failed."),
+                },
+              });
+            }
+            break;
+          }
+          case "theme": {
+            const theme = payload.theme;
+            if (!isResolvedTheme(theme)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "theme must be light or dark.");
+            hostTheme = theme;
+            const resolved = currentTheme();
+            push({ kind: VIEW_THEME_EVENT, payload: { theme: resolved } });
+            ensure(sdk.setTheme(resolved), "set the engine theme");
+            break;
+          }
+          case "timers": {
+            const now = typeof payload.now === "number" ? payload.now : Date.now();
+            runDueTimers(now);
+            flushPending();
+            break;
+          }
+          case "storage": {
+            applyStorageWrite(payload as unknown as DeviceStorageMessage);
+            break;
+          }
+          case "destroy": {
+            sdk.rejectCalls();
+            sdk.clearTimers();
+            resetTimers();
+            push({ kind: VIEW_DESTROY_EVENT, payload: {} });
+            closed = true;
+            engine.terminate();
+            break;
+          }
+          default:
+            throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `Unknown command ${JSON.stringify(name)}.`);
+        }
+        return envelope(true);
+      } catch (cause) {
+        return envelope(false, errorOf(cause));
+      }
+    },
+  };
+}
+
+function readTabPages(pkg: DevicePackage): string[] {
+  const tabBar = pkg.app.tabBar;
+  if (typeof tabBar !== "object" || tabBar === null || Array.isArray(tabBar)) return [];
+  const list = (tabBar as Record<string, unknown>).list;
+  if (!Array.isArray(list)) return [];
+  const routes: string[] = [];
+  for (const entry of list) {
+    if (typeof entry === "object" && entry !== null && typeof (entry as Record<string, unknown>).pagePath === "string") {
+      routes.push((entry as Record<string, unknown>).pagePath as string);
+    }
+  }
+  return routes.slice(0, 16);
+}

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../app/providers.dart';
 import '../../core/design_system/components.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_host/miniapp_installer.dart';
+import '../miniapps_host/miniapp_launcher.dart';
 import '../miniapps_host/miniapp_package.dart';
 import 'miniapp_install_service.dart';
 import 'store_api.dart';
@@ -21,9 +23,10 @@ import 'store_labels.dart';
 /// store hash and hands the bytes to the installer; a failure leaves the
 /// previous version installed and shows the real code.
 ///
-/// Opening is a callback: the router supplies it once the on-device service
-/// runtime is wired (task 6). Until then the screen shows the installed state
-/// without promising a page it cannot render.
+/// Opening is a callback: the router or the default mobile launcher supplies it
+/// once the on-device service runtime is wired (ADR 039). A build without a
+/// launcher shows the installed state without promising a page it cannot
+/// render.
 class MiniAppsDetailScreen extends ConsumerStatefulWidget {
   const MiniAppsDetailScreen({
     super.key,
@@ -136,6 +139,16 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
       _installFailure = error;
       _stage = null;
     });
+  }
+
+  Future<void> _openInstalled(StoreAppDetail detail) async {
+    final version = _installedVersion ?? detail.version;
+    await openInstalledMiniApp(
+      context,
+      appId: detail.appId,
+      version: version,
+      title: detail.name,
+    );
   }
 
   @override
@@ -285,6 +298,8 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
     final failure = _installFailure;
     final stage = _stage;
     final children = <Widget>[];
+    final canOpen =
+        widget.onOpen != null || Platform.isAndroid || Platform.isIOS;
     if (!supported) {
       children.add(QChatButton(tr(c, 'miniAppsUnavailable'), onTap: null));
       children.add(const SizedBox(height: 8));
@@ -314,10 +329,13 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
                 onTap: null,
               ),
             ),
-            if (widget.onOpen != null) ...[
+            if (canOpen) ...[
               const SizedBox(width: 10),
               Expanded(
-                child: QChatButton(tr(c, 'miniAppsOpen'), onTap: widget.onOpen),
+                child: QChatButton(
+                  tr(c, 'miniAppsOpen'),
+                  onTap: widget.onOpen ?? () => unawaited(_openInstalled(detail)),
+                ),
               ),
             ],
           ],

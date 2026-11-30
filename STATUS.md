@@ -2,9 +2,9 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M11 — QChat integration and production**, tasks 1–4 done
-  (ADR 038, mobile store client, discovery screen, detail + install/update);
-  task 4b (on-device service host and launch) next.
+- **Current milestone:** **M11 — QChat integration and production**, tasks 1–4b done
+  (ADR 038, mobile store client, discovery screen, detail + install/update,
+  on-device service host and launch); task 5 (library) next.
   **M10 — Desktop Developer IDE** is closed on code, tests and build (report
   §21.12).
   **M9 — Backend platform** is done on code, tests and build
@@ -37,7 +37,7 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
-- **M11:** `IN PROGRESS` (tasks 1–4 done, 4b added; plan §22; ADR 038; service host, library, removal, monitoring and deployment next)
+- **M11:** `IN PROGRESS` (tasks 1–4b done; plan §22; ADR 038/039; library, removal, monitoring and deployment next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3683,7 +3683,7 @@ Conflicts and decisions recorded for this milestone:
 | 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Done: `features/miniapps_store/store_api.dart` (`StoreApi`, `StoreApp`, `StoreAppDetail`, `StoreRelease`, `StorePackage`, `StoreDownload`, `StoreLocation`, `StoreFailure`); 7 unit tests; report §22.4 |
 | 3 | Store discovery screen | `MiniAppsStoreScreen` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call. It is built and tested but not routed yet: the `/miniApps` switch is task 6, so the app keeps the legacy screen until then | Done: `features/miniapps_store/miniapps_store_screen.dart`; 6 widget tests; report §22.5 |
 | 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install; a failure leaves the previous version installed. Launch is split into task 4b because the on-device service runtime is not wired yet | Done: `miniapps_detail_screen.dart`, `miniapp_install_service.dart`; 6 service + 7 widget tests; report §22.6 |
-| 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Pending |
+| 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Done: `packages/miniapp-device-host`, `assets/miniapp/service-host.js`, `miniapp_service_host.dart`, `miniapp_launcher.dart`; 14 device-host + 12 Dart host + 8 launcher tests; report §22.7 |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
@@ -3824,6 +3824,56 @@ Labels: the screen states, the store-hash gate and the failure paths are
 `VERIFIED` by tests. A real signed download from S3, a device install, a real
 `minRuntimeVersion` rejection on a phone and any launch are `BLOCKED` until the
 server is deployed, a device exists and task 4b ships.
+
+### 22.7 Task 4b report — on-device service host and launch
+
+Written 2026-11-30. ADR 039 records the design; this section records what
+shipped.
+
+- **The missing bootstrap.** Task 4 found that the M6/M7 host modules owned the
+  WebView, the bridge and the package/installer, but nothing ever evaluated the
+  Service Runtime on a device. The M6 spike built a fixed tree by hand, so its
+  `view.render` proved the bridge, not a Mini App.
+- **The bundle.** `packages/miniapp-device-host` now packages the existing
+  renderer, SDK, module loader and WXS runtime into one IIFE bundle,
+  `apps/mobile/assets/miniapp/service-host.js` (185,445 bytes). It installs
+  `globalThis.__qchatDeviceHost.command(json)` at protocol 1 and returns
+  `{ok, messages, nextTimer, error?}`. Timers are a queue the Dart host pumps,
+  storage is answered synchronously and written behind the page, and every API
+  the device does not implement becomes `API_UNSUPPORTED`. The compiler and
+  service-runtime packages gained pure subpath exports, so the bundle contains
+  no Node adapter; `scripts/build-miniapp-device-host.mjs` generates it and
+  `scripts/check-miniapp-device-host.mjs` fails CI when it is stale.
+- **The Dart host.** `miniapp_service_host.dart` serializes commands, checks the
+  bundle protocol, sends `boot`/`open`, forwards `view.render`, `view.theme` and
+  `view.destroy` as full bridge events, applies `storage.write`, answers
+  `wx.showToast` and reports the first failure with its real code. Its engine
+  seam is `MiniAppJsEngine`, so the 12 new tests use a fake and never touch
+  QuickJS. Android's `nativeEval` now drains `JS_ExecutePendingJob` inside the
+  same deadline, so SDK promise callbacks finish before Dart reads the envelope.
+- **The launch.** `miniapp_launcher.dart` resolves the installer's version
+  directory, checks `install.json`, reads only `app.json`, `build/view.json` and
+  `.js` files with per-file/total ceilings, loads `storage.json`, and pushes
+  `MiniAppHostScreen`. The host boots on `view.ready` and disposes with the
+  route. `install.json` now records the manifest `entry`, and the detail screen
+  shows **Open** for an installed version (or when a caller injects `onOpen`),
+  passing the installed version rather than the store's latest. Non-mobile builds
+  show an explicit message instead of a view that cannot exist.
+- **The host screen seam.** `onReady` now hands over a `MiniAppHostBridge`
+  (send / report error / toast) and `onDispose` closes the engine before the
+  platform view is torn down. The bridge is only created after `view.ready`, so
+  the native host never drops an early render.
+
+Evidence: `flutter analyze --no-pub` clean; 20 scoped Dart tests pass (12
+`miniapp_service_host_test.dart`, 8 `miniapp_launcher_test.dart`) plus the
+detail, installer and install-service suites (21 tests). The device-host package
+typechecks and passes 14/14 tests; the bundle freshness check passes. The full
+mobile suite was not run in this task.
+
+Labels: the protocol, Dart host, file reading, storage write-behind, toast and
+error paths are `VERIFIED` by tests. Real QuickJS/JavaScriptCore execution on a
+phone, a real signed package install, WebView rendering, theme changes on a
+device and any launch are `BLOCKED` until a phone and a deployed server exist.
 
 
 

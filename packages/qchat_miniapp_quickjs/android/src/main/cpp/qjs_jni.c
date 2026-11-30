@@ -262,6 +262,29 @@ static int qjs_interrupt(JSRuntime *runtime, void *opaque) {
     return monotonic_ms() >= handle->deadline_ms;
 }
 
+/*
+ * Run the promise jobs a script scheduled (the SDK resolves bridge calls with
+ * promises), bounded by both a job count and the script's deadline. A job that
+ * throws is reported to the host once and ends the drain: the command envelope
+ * still describes the command, and an unhandled rejection never spins.
+ */
+static int qjs_drain_jobs(JSContext *context, int max_jobs, int64_t deadline_ms) {
+    JSRuntime *runtime = JS_GetRuntime(context);
+    int ran = 0;
+    while (ran < max_jobs) {
+        if (deadline_ms > 0 && monotonic_ms() >= deadline_ms) break;
+        JSContext *job_context = NULL;
+        int status = JS_ExecutePendingJob(runtime, &job_context);
+        if (status == 0) break;
+        if (status < 0) {
+            JS_FreeValue(context, JS_GetException(context));
+            break;
+        }
+        ran += 1;
+    }
+    return ran;
+}
+
 JNIEXPORT jlong JNICALL
 Java_com_qchat_miniapp_quickjs_QjsRuntime_nativeCreate(
     JNIEnv *env,
@@ -325,7 +348,16 @@ Java_com_qchat_miniapp_quickjs_QjsRuntime_nativeEval(
         source_length,
         filename_utf8 != NULL ? filename_utf8 : "<eval>",
         JS_EVAL_TYPE_GLOBAL);
+    /*
+     * The eval returns before the SDK's promise callbacks run. Drain them now,
+     * inside the same timeout, so a `wx.*` success handler has finished by the
+     * time Dart reads the envelope.
+     */
     int timed_out = handle->deadline_ms > 0 && monotonic_ms() >= handle->deadline_ms;
+    if (!timed_out) {
+        qjs_drain_jobs(handle->context, 256, handle->deadline_ms);
+        timed_out = handle->deadline_ms > 0 && monotonic_ms() >= handle->deadline_ms;
+    }
     handle->deadline_ms = 0;
 
     free(source_utf8);

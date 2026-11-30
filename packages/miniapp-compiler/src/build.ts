@@ -18,23 +18,18 @@ import { join } from "node:path";
 import {
   isInsidePackage,
   isSafeRoute,
-  isWxsBundle,
   miniAppError,
   parseSubPackages,
   subPackageForRoute,
   type MiniAppError,
-  type SubPackage,
-  type WxsBundle,
 } from "@qchat/miniapp-contracts";
 import {
   compileWxml,
   type CompiledWxml,
-  type TemplateNode,
 } from "./wxml-compiler.js";
 import {
   loadComponentRegistry,
   type CompiledComponent,
-  type ComponentStyleIsolation,
 } from "./components.js";
 import { resolvePackagePath } from "./paths.js";
 import { bundleNpmModules } from "./npm.js";
@@ -52,60 +47,17 @@ import {
   type PackageResult,
   type PreparedPackage,
 } from "./package.js";
-
-export const VIEW_BUNDLE_PATH = "build/view.json";
-export const VIEW_BUNDLE_FORMAT = "qchat-view-bundle";
-export const VIEW_BUNDLE_VERSION = 1;
-
-/** `CompiledWxml` with its `templates` map turned into a plain object. */
-export interface SerializedWxml {
-  file: string;
-  nodes: TemplateNode[];
-  templates: Record<string, TemplateNode[]>;
-  /** Local component tag to component path. */
-  componentTags: Record<string, string>;
-  files: string[];
-  /** Compiled page-level WXS modules. */
-  wxs?: WxsBundle;
-}
-
-export interface SerializedComponent {
-  path: string;
-  wxml: SerializedWxml;
-  /** The component's own WXSS, scoped to its wrapper element. */
-  css: string;
-  styleIsolation: ComponentStyleIsolation;
-}
-
-export interface ViewBundlePage {
-  /** Compiled WXML for this route. */
-  wxml: SerializedWxml;
-  /** App WXSS followed by page WXSS, already compiled. */
-  css: string;
-  /** The page's `json` config, or `{}` when the page has none. */
-  config: Record<string, unknown>;
-  /** Set when the page belongs to a subpackage. */
-  package?: { root: string; name?: string; independent: boolean };
-}
-
-export interface ViewBundle {
-  format: typeof VIEW_BUNDLE_FORMAT;
-  formatVersion: typeof VIEW_BUNDLE_VERSION;
-  /** App WXSS on its own, for hosts that apply it to a shared root. */
-  appCss: string;
-  pages: Record<string, ViewBundlePage>;
-  /** Compiled custom component templates, keyed by package path. */
-  components: Record<string, SerializedComponent>;
-  /** The subpackage grouping declared by `app.json`, when there is one. */
-  subPackages?: SubPackage[];
-}
-
-export interface BuiltViewBundle {
-  bundle: ViewBundle;
-  /** Every source file the build read, including `@import` targets. */
-  sources: string[];
-  diagnostics: Diagnostic[];
-}
+import {
+  VIEW_BUNDLE_FORMAT,
+  VIEW_BUNDLE_PATH,
+  VIEW_BUNDLE_VERSION,
+  viewBundleFile,
+  type BuiltViewBundle,
+  type SerializedComponent,
+  type SerializedWxml,
+  type ViewBundle,
+  type ViewBundlePage,
+} from "./view-bundle.js";
 
 export interface AppPackageOptions extends CreatePackageOptions {
   /** Custom components the compiler knows about (M7); unknown tags fail. */
@@ -204,26 +156,6 @@ function serializeComponent(component: CompiledComponent): SerializedComponent {
     css: component.css.css,
     styleIsolation: component.styleIsolation,
   };
-}
-
-/** Turn a bundle page back into the compiler's `CompiledWxml` shape. */
-export function reviveWxml(
-  serialized: SerializedWxml,
-  componentTemplates: Readonly<Record<string, CompiledComponent>> = {},
-): CompiledWxml {
-  if (serialized.wxs !== undefined && !isWxsBundle(serialized.wxs)) {
-    throw new Error(`The view bundle for "${serialized.file}" has a malformed WXS bundle.`);
-  }
-  const compiled: CompiledWxml = {
-    file: serialized.file,
-    nodes: serialized.nodes,
-    templates: new Map(Object.entries(serialized.templates)),
-    componentTags: { ...(serialized.componentTags ?? {}) },
-    componentTemplates,
-    files: serialized.files,
-  };
-  if (serialized.wxs !== undefined) compiled.wxs = serialized.wxs;
-  return compiled;
 }
 
 /**
@@ -453,14 +385,6 @@ export function buildViewBundle(
     ok: true,
     value: { bundle, sources: [...sources].sort(), diagnostics },
     diagnostics,
-  };
-}
-
-/** The package file entry for a built bundle. */
-export function viewBundleFile(bundle: ViewBundle): PackageFileInput {
-  return {
-    path: VIEW_BUNDLE_PATH,
-    bytes: Buffer.from(JSON.stringify(bundle), "utf8"),
   };
 }
 
