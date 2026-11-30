@@ -179,8 +179,10 @@ never holds a private key (ADR 027, ADR 029):
 
 | Process | Command | Purpose |
 |---|---|---|
+| Server | `pnpm --filter @qchat/server start` | `/api/v1` routes, store, analytics ingest, package and source downloads |
 | Worker | `pnpm --filter @qchat/server worker` | claims build ids from Redis, compiles in a child process, stores `.qxpkg` |
 | Signer | `pnpm --filter @qchat/server signer` | holds the Ed25519 keys and signs the canonical manifest |
+| Prune | `pnpm --filter @qchat/server telemetry:prune` | daily cron that deletes analytics and crash rows past their window |
 
 Worker environment:
 
@@ -211,10 +213,33 @@ revoked key separately; until it does, installed packages signed by it still
 verify.
 
 Artifacts live under `artifacts/<appId>/<buildId>/<sha256>.qxpkg` in the same
-bucket or `MINIAPP_STORAGE_DIR` as the legacy builds, so the existing backup
-steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`; without
-the signer, every build fails with `SIGNING_UNAVAILABLE` or `NO_ACTIVE_KEY`
-instead of shipping unsigned.
+bucket or `MINIAPP_STORAGE_DIR` as media and source archives, so the existing
+backup steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`;
+without the signer, every build fails with `SIGNING_UNAVAILABLE` or
+`NO_ACTIVE_KEY` instead of shipping unsigned.
+
+### Upgrade to the M11 shape
+
+M11 removes the legacy Mini App API and the review workflow. The upgrade is one
+migration and one client change, and it is not reversible by image rollback
+alone:
+
+1. Back up PostgreSQL and the storage volume or bucket first.
+2. Apply `202611300001_retire_legacy_miniapp_review`. It drops the two retired
+   review tables and the `format`/`sdkVersion` columns; it does not touch chat,
+   wallet or media rows. Historical `miniapps/<appId>/<uuid>` objects are left
+   in place for the owner export (register row 54); nothing reads them.
+3. Deploy the new image. The legacy Mini App API now answers `404`; any old
+   client, cron or script that still calls it must be removed. The mobile store,
+   the Developer Center at `/developer` and the console at `/admin` use
+   `/api/v1` only.
+4. Keep the worker, signer and prune job running: builds stay `QUEUED` without
+   the worker, fail without the signer, and analytics/crash rows grow without
+   the prune job. No Compose service exists for them yet, so start them with the
+   same environment as the server.
+5. Rollback: restore the pre-upgrade database backup and the previous image
+   together. An image-only rollback would run code that expects the dropped
+   columns.
 
 ### Telemetry retention (`/api/v1`)
 

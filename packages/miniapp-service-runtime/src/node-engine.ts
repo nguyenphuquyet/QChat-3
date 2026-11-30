@@ -50,6 +50,9 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
     });
     // Freeze the primitives the script is allowed to see. `globalThis` stays
     // writable for the SDK's own registration; the bridge is a plain function.
+    // The pruning script is host code, not Mini App code. It gets a bounded
+    // timeout that is generous enough for a cold, loaded CI runner; a 100 ms
+    // cap was observed to flake when the first V8 context is created.
     runInContext(
       `(function () {
         "use strict";
@@ -61,7 +64,7 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
         }
       })();`,
       created,
-      { timeout: 100 },
+      { timeout: 1_000 },
     );
     return created;
   }

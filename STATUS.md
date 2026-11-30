@@ -2,9 +2,10 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M11 — QChat integration and production**, tasks 1–4b done
-  (ADR 038, mobile store client, discovery screen, detail + install/update,
-  on-device service host and launch); task 5 (library) next.
+- **Current milestone:** **M11 - QChat integration and production**, tasks 1-12
+  done. The store, detail, install/update, library, launcher, telemetry, the
+  legacy removal with its mechanical proof and the deployment notes are
+  implemented; the exit check is section 22.15.
   **M10 — Desktop Developer IDE** is closed on code, tests and build (report
   §21.12).
   **M9 — Backend platform** is done on code, tests and build
@@ -37,7 +38,7 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
-- **M11:** `IN PROGRESS` (tasks 1–4b done; plan §22; ADR 038/039; library, removal, monitoring and deployment next)
+- **M11:** `DONE` (code, tests, build; report section 22.15; device, store, crash-delivery and deployment evidence `BLOCKED`)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3692,7 +3693,7 @@ Conflicts and decisions recorded for this milestone:
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, ten TSX examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Done: `packages/miniapp-framework` and `packages/miniapp-examples` deleted with ten tracked `.japp` files; UI contract + generator and four root scripts removed; workspace, lockfile and `tsconfig` excludes clean; Studio resolves its own `esbuild`; `pnpm typecheck` and `check:miniapp` pass; report §22.12 |
 | 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Done: `modules/miniapps.ts`, package/preview services, legacy cookie proxy, both legacy dashboards and `/legacy` pages deleted; review/permission tables and `format`/`sdkVersion` columns dropped by `202611300001_retire_legacy_miniapp_review`; filesystem download moved to `/api/v1/blob`; `pnpm typecheck`, `pnpm test` (267) and the Next route build green; report §22.13 |
 | 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Done: `scripts/check-legacy-removal.mjs` greps every tracked file (989) and allows 70 reasoned references in 46 file/token pairs; `pnpm check:legacy` and `.github/workflows/legacy.yml` run it on every push/PR; both platform guides rewritten, `docs/miniapp-ui-reference.md` deleted, ADRs 007/022/023/030/032/034/035/036/038 updated, the `docs/DEPLOYMENT.md` legacy section replaced and `README.md` refreshed; remote `backup/miniapp-webview-1e88215` deleted; register 53/54; report section 22.14 |
-| 12 | Deployment notes and M11 exit check | New-runtime deployment notes (`/api/v1` worker, signer keys, `/api/v1/blob` storage, migration list); per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
+| 12 | Deployment notes and M11 exit check | New-runtime deployment notes (`/api/v1` worker, signer keys, `/api/v1/blob` storage, migration list); per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Done: `docs/DEPLOYMENT.md` lists server/worker/signer/prune, key rotation, the ordered migrations and the M11 upgrade/rollback path; `test:miniapp` 429/429 after a 1 s host-only `vm` bootstrap timeout; final `git grep` recorded in section 22.15 |
 
 ### 22.3 Task 1 report — boundaries, ADR 038 and the task plan
 
@@ -4278,4 +4279,112 @@ was still running when this report was written. The guard run is `VERIFIED` for
 "the guard ran", never device evidence. Legacy rows or objects that may still
 exist in the production database and object store are `BLOCKED` on the owner
 export (row 54).
+
+### 22.15 Task 12 report - deployment notes and the M11 exit check
+
+Written 2026-11-30.
+
+- **Deployment notes.** `docs/DEPLOYMENT.md` now lists the four processes
+  (server, worker, signer, prune) with their commands, the worker and signer
+  environments, the `artifacts/<appId>/<buildId>/<sha256>.qxpkg` and
+  `sources/` key layout, the HMAC-signed `/api/v1/blob` fallback, the ordered
+  migration list and an "Upgrade to the M11 shape" section: back up PostgreSQL
+  and storage, apply `202611300001_retire_legacy_miniapp_review`, deploy, keep
+  the worker, signer and prune job running, and roll back image and database
+  together. The old `.japp` section is gone; objects under the older
+  `miniapps/<appId>/<uuid>` prefix are kept for the owner export (row 54).
+- **Test reliability.** The first full `test:miniapp` run flaked once: the Node
+  engine's global-pruning bootstrap used a 100 ms `vm` timeout, and a cold,
+  loaded run exceeded it. `packages/miniapp-service-runtime/src/node-engine.ts`
+  now allows 1 s for that host-only script; Mini App code keeps its own limits.
+  The rerun is 429/429 with no failure.
+- **Final proof.** `pnpm check:legacy` scans 989 tracked files and reports 70
+  references, all inside 15 allowlisted files. A plain `git grep` with the
+  register identifiers and the documented exclusions (`docs/adr/**`,
+  `docs/audit/**`, the register, `docs/compatibility.md`, `STATUS.md` and
+  applied migrations) returns the same set:
+  - guards: `.github/workflows/legacy.yml`,
+    `.github/workflows/miniapp-ide.yml`,
+    `scripts/check-miniapp-isolation.mjs`, `scripts/check-legacy-removal.mjs`;
+  - comments that record the removal: `apps/server/prisma/schema.prisma`,
+    `apps/server/src/modules/v1/versions/store.ts`,
+    `apps/server/src/modules/v1/permissions/store.ts`,
+    `apps/server/src/services/miniapp-storage.ts`,
+    `packages/miniapp-service-runtime/src/index.ts`,
+    `docs/security/threat-model.md`;
+  - "removed / not supported" statements in `docs/MINIAPPS.md` and
+    `docs/MINIAPP-DEVELOPER-GUIDE.md`;
+  - tests that assert a removed path is rejected: `tests/v1-projects.test.ts`
+    and `tests/zip.test.ts`.
+
+  No route, import, dependency, script name or package name matches. The
+  negative probe (adding `features/miniapps/` to a tracked file) fails the
+  script with the file and line.
+
+### M11 exit check
+
+| Task | Result | Evidence |
+|---|---|---|
+| 1 | PASS | ADR 038, the boundary table and the task plan in section 22 |
+| 2 | PASS | `StoreApi` over `/api/v1/store/*`; 7 unit tests; report 22.4 |
+| 3 | PASS | Store screen over `StoreApi`; 6 widget tests; report 22.5 |
+| 4 | PASS | Detail, permissions, download/verify/install; 6 service + 7 widget tests; report 22.6 |
+| 4b | PASS | On-device service host and launch; 14 device-host + 12 Dart + 8 launcher tests; report 22.7 |
+| 5 | PASS | `library.json` index, Installed/Updates, cache, uninstall; 12 + 6 + 3 tests; report 22.8 |
+| 6 | PASS | `/miniApps`, `/miniApps/library`, `/miniApps/:appId`; 6 route tests; report 22.9 |
+| 7 | PASS | Six telemetry events, bounded buffer, crash hooks; 14 + 8 + 10 + 8 + 12 tests; report 22.10 |
+| 8 | PASS | Legacy mobile tree, tests, TDesign island and dependency deleted; `flutter analyze` clean; report 22.11 |
+| 9 | PASS | Legacy SDK, ten examples, `.japp` files, UI contract and generator deleted; report 22.12 |
+| 10 | PASS | Legacy server surface, review tables/columns and dashboards deleted; migration on code; report 22.13 |
+| 11 | PASS | `check:legacy` plus `legacy.yml`; register 53/54; report 22.14 |
+| 12 | PASS | This report and `docs/DEPLOYMENT.md` |
+
+Cross-cutting checks:
+
+| Check | Result | Evidence |
+|---|---|---|
+| One client for the store | PASS | `StoreApi` uses `QChatClient.dio`; `check:legacy` finds no legacy API call |
+| Store is read-only | PASS | No write route is invented; the five routes are list, detail, download, permissions and analytics |
+| Install atomicity | PASS | The installer verifies signature, hashes and runtime gate before replacing bytes; interrupted install leaves the previous version |
+| Download provenance | PASS | Signed URL fetched with a bare client; response and manifest must agree (`DOWNLOAD_MISMATCH`) |
+| `qxColorScheme` ownership | PASS (code) | Theme contracts and host tests; a fixed-theme page rejects a host theme event; device rendering `BLOCKED` |
+| Telemetry and crash body | PASS | Six events, bounded buffer, fixed codes, empty stack, no user content; delivery `BLOCKED` |
+| Material rule | PASS (analyze) | `flutter analyze` clean; the only Material import is the photo picker wrapper; device rendering `BLOCKED` |
+| Legacy removal | PASS | Register 53/54; `check:legacy` green; row 54 `BLOCKED` |
+| Builds | PASS | Server #215/#216, Studio #156/#157, Flutter #354; Legacy guard #1/#2 |
+| Store live calls and installs on a phone | BLOCKED | No device and no deployed server |
+| Deep link and cold start on a phone | BLOCKED | No device |
+| Device APIs beyond `wx.showToast` | BLOCKED | Device adapters not shipped (ADR 039) |
+| Telemetry/crash delivery on a phone | BLOCKED | No device and no deployed ingest |
+| PostgreSQL, Redis, S3, worker, signer and migration application | BLOCKED | No production access |
+| Production Mini App migration (row 54) | BLOCKED | Owner export not supplied |
+
+Deviations and conflicts, all recorded:
+
+- Task 4b was added during the milestone: the earlier host modules never shipped
+  the JS bootstrap, so a launch would have rendered a blank page.
+- Removing `/api/miniapps/*` is an accepted breaking change with no shim
+  (ADR 007/022, task 10). `miniapps` stays an `ADMIN_SECTIONS` name because the
+  `/api/v1/admin/*` routes gate on it.
+- `MiniAppVersion`, `MiniAppRelease` and the legacy analytics rows keep
+  historical data that no current code writes; only the review tables and the
+  two obsolete columns were dropped.
+- The Node engine's host-only bootstrap timeout was raised from 100 ms to 1 s
+  after one flake; Mini App script limits are unchanged.
+
+Evidence at this commit: `pnpm typecheck` clean; `pnpm test` 267 pass, 0 fail;
+`pnpm test:miniapp` 429 pass (contracts 64, compiler 140, service runtime 106,
+view runtime 55, view web 26, device host 14, harness 24); `pnpm check:miniapp`
+green (isolation 11 roots, WebView assets 2 files, service-host 185445 bytes);
+`pnpm check:legacy` green (989 files, 70 references, 46 file/token pairs);
+`flutter analyze` finds no issues. The server image build is covered by CI
+(Server #215/#216 green) and was last run locally in task 10, which compiled
+every route and stopped only at Next's security-vulnerability nudge. No iOS
+code changed in M11, so the milestone spends no macOS minutes.
+
+**M11 is done on code, tests and build.** The project definition of done is
+therefore complete for everything that can be built here. Every real-device
+item, the production database/object-store migration and the owner-supplied
+export remain `BLOCKED`; a green CI build is `VERIFIED` for "builds" only, not
+for a phone.
 
