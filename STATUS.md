@@ -3648,7 +3648,7 @@ installed app remain `BLOCKED`.
 | Legacy mobile | `features/miniapps/` (renderer, QuickJS host, TDesign island, legacy store, API, bridge, cache, models) and the ten `qapp_*` tests are deleted; `tdesign_flutter` leaves the app. |
 | Legacy packages | `packages/miniapp-framework`, the ten TSX examples, tracked `.japp` files, the legacy UI contract and its generator are deleted (task 9). |
 | Server surface | `/api/miniapps/*`, the miniapp branch of `app/api/[...path]`, the review queue, the reviewer preview, `MiniAppReview`, `MiniAppPermissionRequest` and the `format`/`sdkVersion` columns go in one migration after the code stops reading them. `/api/v1` is untouched. |
-| Proof | `scripts/check-legacy-removal.mjs` greps the shipped trees with an explicit allowlist and fails CI; the final `git grep` is recorded in the M11 exit report (§22.15). |
+| Proof | `scripts/check-legacy-removal.mjs` greps every tracked file with an explicit, reasoned allowlist and fails on anything else; `pnpm check:legacy` and `.github/workflows/legacy.yml` run it on every push and pull request; the final `git grep` is recorded in the M11 exit report (§22.15). |
 | Deployment | `docs/DEPLOYMENT.md` documents the server/worker/signer/prune set, env names, migration and rollback order. Nothing is deployed; production access stays `BLOCKED`. |
 | Labels | CI green is `VERIFIED` for "builds" only. A Node/Dart test is `VERIFIED` for what it runs. Device installs, store downloads, deep links and crash reports are `BLOCKED`. |
 
@@ -4211,7 +4211,9 @@ Next route table. Applying the migration to a live PostgreSQL, the deployed
 server and the removed legacy routes' 404 behaviour on a deployed host are
 `BLOCKED` on production access. A real file download through
 `/api/v1/blob` on a filesystem host is `UNVERIFIED` until a deployed run; S3
-presigning is unchanged. No iOS code changed, so this task expects no macOS
+presigning is unchanged. CI on `486cc5a` is green: Server #215 succeeded in
+2m40s, Mini App Studio #156 in 5m30s and Flutter app #354 in 21m15s (analyze,
+tests, debug APK and web). No iOS code changed, so this task expects no macOS
 minutes.
 
 
@@ -4269,9 +4271,11 @@ failed with the file and line, and removing it returned the green result above;
 minutes.
 
 Labels: the script, allowlist, workflow file and documentation are
-`VERIFIED` for the tracked files they scan and the commands that ran. The CI
-job is `UNVERIFIED` until the push is observed; once the run is green it is
-`VERIFIED` for "the guard ran", never device evidence. Legacy rows or objects
-that may still exist in the production database and object store are
-`BLOCKED` on the owner export (row 54).
+`VERIFIED` for the tracked files they scan and the commands that ran. CI on
+`6715d52`: Legacy guard #1 (push) and #2 (pull request) succeeded in about 10 s
+each, Server #216 in 3m14s and Mini App Studio #157 in 5m13s; Flutter app #355
+was still running when this report was written. The guard run is `VERIFIED` for
+"the guard ran", never device evidence. Legacy rows or objects that may still
+exist in the production database and object store are `BLOCKED` on the owner
+export (row 54).
 
