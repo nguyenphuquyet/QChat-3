@@ -21,13 +21,18 @@ async function cors(request: Request) {
     );
     response.headers.set(
       "Access-Control-Allow-Methods",
-      "GET, POST, PATCH, DELETE, OPTIONS",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     );
   }
   return response;
 }
 export const GET = cors;
 export const POST = cors;
+/// `PUT /api/v1/projects/:id/source` is the only `PUT` route. Next answers a
+/// method this file does not export with an empty 405 before the router runs,
+/// so every method the route table declares has to be exported here; see
+/// `tests/v1-route-methods.test.ts`.
+export const PUT = cors;
 export const PATCH = cors;
 export const DELETE = cors;
 export const OPTIONS = cors;
