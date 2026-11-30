@@ -169,6 +169,7 @@ void main() {
     final installer = MiniAppInstaller(
       runtimeVersion: '1.0.0',
       trustedKeys: const <String, String>{},
+      signaturePolicy: MiniAppSignaturePolicy.required,
       versionDir: (appId, version) async =>
           p.join(fixtureInstaller.root.path, 'apps', appId, version),
     );
@@ -183,6 +184,26 @@ void main() {
       ).exists(),
       isFalse,
     );
+  });
+
+  test('the store policy installs an untrusted package with a warning', () async {
+    final installer = MiniAppInstaller(
+      runtimeVersion: '1.0.0',
+      trustedKeys: const <String, String>{},
+      versionDir: (appId, version) async =>
+          p.join(fixtureInstaller.root.path, 'apps', appId, version),
+    );
+
+    final result = await installer.install(fixture('1.0.0'));
+
+    expect(result.installed, isTrue);
+    expect(result.signatureWarning, 'PACKAGE_SIGNATURE_INVALID');
+    final marker =
+        jsonDecode(
+              File(p.join(result.versionDir, 'install.json')).readAsStringSync(),
+            )
+            as Map<String, Object?>;
+    expect(marker['signatureWarning'], 'PACKAGE_SIGNATURE_INVALID');
   });
 
   test('a stale staging directory is removed and never listed', () async {

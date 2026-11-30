@@ -209,6 +209,69 @@ void main() {
     );
   });
 
+  test('warn policy returns the signature code instead of refusing', () async {
+    final package = await verifyMiniAppPackage(
+      fixture('1.0.0'),
+      runtimeVersion: runtimeVersion,
+      trustedKeys: const <String, String>{},
+      signaturePolicy: MiniAppSignaturePolicy.warn,
+    );
+
+    expect(package.signatureWarning, 'PACKAGE_SIGNATURE_INVALID');
+    expect(package.files, isNotEmpty);
+    expect(package.manifest.appId, 'qchat.fixture');
+  });
+
+  test('warn policy still refuses a file that fails its hash', () async {
+    final tampered = rewritePackage(
+      fixture('1.0.0'),
+      'app.js',
+      Uint8List.fromList(utf8.encode('App({ hacked: true });')),
+    );
+    expect(
+      await errorCode(
+        verifyMiniAppPackage(
+          tampered,
+          runtimeVersion: runtimeVersion,
+          trustedKeys: trustedKeys(),
+          signaturePolicy: MiniAppSignaturePolicy.warn,
+        ),
+      ),
+      'PACKAGE_HASH_MISMATCH',
+    );
+  });
+
+  test('warn policy reports a missing signature file', () async {
+    final source = ZipDecoder().decodeBytes(fixture('1.0.0'), verify: true);
+    final archive = Archive();
+    for (final file in source.files) {
+      if (!file.isFile) continue;
+      if (file.name == miniAppSignatureName) continue;
+      archive.add(ArchiveFile.bytes(file.name, file.content));
+    }
+    final unsigned = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+
+    expect(
+      await errorCode(
+        verifyMiniAppPackage(
+          unsigned,
+          runtimeVersion: runtimeVersion,
+          trustedKeys: trustedKeys(),
+        ),
+      ),
+      'PACKAGE_FORMAT_UNSUPPORTED',
+    );
+
+    final package = await verifyMiniAppPackage(
+      unsigned,
+      runtimeVersion: runtimeVersion,
+      trustedKeys: trustedKeys(),
+      signaturePolicy: MiniAppSignaturePolicy.warn,
+    );
+    expect(package.signatureWarning, 'PACKAGE_SIGNATURE_MISSING');
+    expect(package.files, isNotEmpty);
+  });
+
   test('a package that needs a newer runtime is refused', () async {
     expect(
       await errorCode(

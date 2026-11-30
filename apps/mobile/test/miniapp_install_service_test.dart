@@ -350,6 +350,7 @@ void main() {
     );
     final untrusted = MiniAppInstaller(
       trustedKeys: const {},
+      signaturePolicy: MiniAppSignaturePolicy.required,
       versionDir: (appId, version) async =>
           p.join(fixture.root.path, 'apps', appId, version),
     );
@@ -370,6 +371,35 @@ void main() {
       ),
     );
     expect(fixture.dir('qchat.fixture', '1.0.0').existsSync(), isFalse);
+  });
+
+  test('the store policy installs an unsigned package with a warning', () async {
+    final bytes = _fixture('1.0.0');
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'data': _downloadJson(
+          appId: 'qchat.fixture',
+          version: '1.0.0',
+          bytes: bytes,
+        ),
+        'requestId': 'req-warn',
+      }),
+    );
+    final service = MiniAppInstallService(
+      api: StoreApi(_dio(adapter)),
+      installer: MiniAppInstaller(
+        trustedKeys: const {},
+        versionDir: (appId, version) async =>
+            p.join(fixture.root.path, 'apps', appId, version),
+      ),
+      fetch: (_, _) async => bytes,
+    );
+
+    final result = await service.install('qchat.fixture');
+
+    expect(result.installed, isTrue);
+    expect(result.signatureWarning, 'PACKAGE_SIGNATURE_INVALID');
+    expect(fixture.dir('qchat.fixture', '1.0.0').existsSync(), isTrue);
   });
 
   test('a failed update leaves the installed version in place', () async {

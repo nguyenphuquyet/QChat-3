@@ -2,16 +2,27 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design_system/components.dart';
+import '../../core/localization/strings.dart';
+import '../miniapps_host/miniapp_installer.dart';
+import '../miniapps_host/miniapp_launcher.dart';
+import '../miniapps_host/miniapp_package.dart';
+import '../miniapps_host/miniapp_reporting.dart';
+import 'miniapp_install_service.dart';
+import 'miniapp_library.dart';
 import 'miniapps_detail_screen.dart';
 import 'miniapps_library_screen.dart';
 import 'miniapps_store_screen.dart';
+import 'store_api.dart';
 import 'store_providers.dart';
 
-/// The `/miniApps` route: the store, with the local Installed/Updates segments
-/// and the library entry point.
+/// The `/miniApps` route: the WeChat-style hub.
 ///
-/// The store hands an app to this route instead of pushing itself, so the route
-/// owns the navigation and the screen stays testable in isolation.
+/// The screen hands a tap back here instead of pushing itself, so the route owns
+/// install-if-needed, the launcher and the failure toasts, and the screen stays
+/// testable in isolation. A tap always opens: an installed app launches
+/// immediately, a missing one is downloaded, verified (with the signature
+/// downgraded to a warning, [MiniAppSignaturePolicy.warn]) and then launched.
 class MiniAppsStoreRoute extends ConsumerWidget {
   const MiniAppsStoreRoute({super.key});
 
@@ -19,10 +30,153 @@ class MiniAppsStoreRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => MiniAppsStoreScreen(
     api: ref.watch(storeApiProvider),
     library: ref.watch(miniAppLibraryProvider),
-    onOpen: (app) => context.push('/miniApps/${app.appId}'),
-    onOpenInstalled: (entry) => context.push('/miniApps/${entry.appId}'),
+    onOpen: (app) => _openStoreApp(context, ref, app),
+    onOpenInstalled: (entry) => _openLibraryEntry(context, ref, entry),
+    onMore: (app) => context.push('/miniApps/${app.appId}'),
     onLibrary: () => context.push('/miniApps/library'),
   );
+
+  Future<void> _openStoreApp(
+    BuildContext context,
+    WidgetRef ref,
+    StoreApp app,
+  ) async {
+    final library = ref.read(miniAppLibraryProvider);
+    try {
+      await library.load();
+    } on Object {
+      // A missing index only means "not installed"; the tap still installs.
+    }
+    if (!context.mounted) return;
+    final entry = library.entry(app.appId);
+    final installed = entry?.installedVersion;
+    if (installed != null) {
+      await _open(
+        context,
+        ref,
+        appId: app.appId,
+        version: installed,
+        title: entry?.name ?? app.name,
+        library: library,
+      );
+      return;
+    }
+    await _installThenOpen(
+      context,
+      ref,
+      appId: app.appId,
+      title: entry?.name ?? app.name,
+      library: library,
+    );
+  }
+
+  Future<void> _openLibraryEntry(
+    BuildContext context,
+    WidgetRef ref,
+    MiniAppLibraryEntry entry,
+  ) async {
+    final library = ref.read(miniAppLibraryProvider);
+    if (!library.isLoaded) {
+      try {
+        await library.load();
+      } on Object {
+        // Fall through to the installer, which writes the real marker.
+      }
+    }
+    if (!context.mounted) return;
+    final installed = library.entry(entry.appId)?.installedVersion;
+    if (installed != null) {
+      await _open(
+        context,
+        ref,
+        appId: entry.appId,
+        version: installed,
+        title: entry.name,
+        library: library,
+      );
+      return;
+    }
+    await _installThenOpen(
+      context,
+      ref,
+      appId: entry.appId,
+      title: entry.name,
+      library: library,
+    );
+  }
+
+  Future<void> _installThenOpen(
+    BuildContext context,
+    WidgetRef ref, {
+    required String appId,
+    required String title,
+    required MiniAppLibrary library,
+  }) async {
+    final service = MiniAppInstallService(
+      api: ref.read(storeApiProvider),
+      installer: MiniAppInstaller(),
+      telemetry: ref.read(miniAppTelemetryProvider),
+    );
+    try {
+      final result = await service.install(appId, update: false);
+      try {
+        await library.recordInstall(result);
+      } on Object {
+        // The installer already wrote the package; the next library load
+        // rescans the markers.
+      }
+      if (!context.mounted) return;
+      // A tolerated signature problem is surfaced once, at install time, and is
+      // also recorded in the installer's marker.
+      if (result.signatureWarning.isNotEmpty) {
+        showQChatToast(
+          context,
+          tr(
+            context,
+            'miniAppsSignatureWarning',
+          ).replaceAll('{code}', result.signatureWarning),
+        );
+      }
+      await _open(
+        context,
+        ref,
+        appId: result.appId,
+        version: result.version,
+        title: title,
+        library: library,
+      );
+    } on MiniAppInstallFailure catch (error) {
+      if (context.mounted) _failed(context, error.code);
+    } on MiniAppPackageError catch (error) {
+      if (context.mounted) _failed(context, error.code);
+    } on StoreFailure catch (error) {
+      if (context.mounted) _failed(context, error.code);
+    }
+  }
+
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref, {
+    required String appId,
+    required String version,
+    required String title,
+    required MiniAppLibrary library,
+  }) async {
+    await openInstalledMiniApp(
+      context,
+      appId: appId,
+      version: version,
+      title: title,
+      telemetry: ref.read(miniAppTelemetryProvider),
+      crashReporter: ref.read(miniAppCrashReporterProvider),
+      onOpened: () => library.recordOpened(appId),
+    );
+  }
+
+  void _failed(BuildContext context, String code) {
+    if (!context.mounted) return;
+    showQChatToast(context, '${tr(context, 'miniAppsOpenFailed')} $code');
+  }
 }
 
 /// One store app: detail, permission disclosure and install/update.

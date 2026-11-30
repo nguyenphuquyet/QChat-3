@@ -26,7 +26,7 @@ implementation is M4/M3.
 | Contract | Entry | Status | Linked test | Notes |
 |---|---|---|---|---|
 | Bridge | Envelope, binding, size limit, unknown keys | Experimental | `packages/miniapp-contracts/test/bridge.test.ts` | Foreign app/session/page rejected |
-| Manifest | `.qxpkg` manifest, pages, files, signature shape | Experimental | `packages/miniapp-contracts/test/manifest.test.ts` | Required `build/view.json`; hashes/signature verified in M5 |
+| Manifest | `.qxpkg` manifest, pages, files, signature shape | Experimental | `packages/miniapp-contracts/test/manifest.test.ts` | Required `build/view.json`; hashes/signature verified in M5; a signature failure warns on the store install path (ADR 040) |
 | Permissions | Declared permissions, unknown rejected | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | One permission gate in the API host (ADR 015); the OS prompt and device adapters stay `BLOCKED`; the server catalog and per-app declarations are ADR 032 |
 | Compatibility endpoint | runtime version, contract versions, package/bridge limits; no feature claims | Experimental | `tests/v1-compatibility.test.ts` | The server reports the runtime-version matrix only; this document remains the measured feature matrix |
 | Components | Registry (P0/P1/P2) | Experimental | `packages/miniapp-contracts/test/contracts.test.ts` | P0/P1 drawn by the View Runtime; P2 statuses in §1.3 and ADR 020 |
@@ -59,7 +59,7 @@ implementation is M4/M3.
 | Expressions | Safe `{{ }}` subset; calls only to declared page WXS exports; no prototype access | Experimental | `packages/miniapp-compiler/test/expression.test.ts`, `packages/miniapp-compiler/test/wxs.test.ts` | Never `eval` |
 | WXSS compiler | `rpx`, `@import`, scoping, theme selectors | Experimental | `packages/miniapp-compiler/test/wxss.test.ts` | `prefers-color-scheme` rejected; Node only |
 | Package builder | `.qxpkg` ZIP, manifest, per-file SHA-256, Ed25519 signature | Experimental | `packages/miniapp-compiler/test/package.test.ts` | Private key is caller-supplied; never shipped |
-| Package verifier | Size, ZIP limits, path/extension, signature, hashes, runtime gate | Experimental | `packages/miniapp-compiler/test/package.test.ts` | Tamper and oversize tests |
+| Package verifier | Size, ZIP limits, path/extension, signature, hashes, runtime gate | Experimental | `packages/miniapp-compiler/test/package.test.ts` | Tamper and oversize tests; the device store path warns on a signature failure instead of refusing (ADR 040) |
 | Installer | Staging, atomic rename, `state.json`, two versions, rollback | Experimental | `packages/miniapp-compiler/test/package.test.ts` | Revoked and downgrade refused |
 | Storage isolation | Per-app directory, key hashing, quota, corruption | Experimental | `packages/miniapp-compiler/test/package.test.ts` | Device storage adapter is host module 3 |
 | Compiled bundle | `build/view.json` read and rendered from an installed package | Experimental | `packages/miniapp-compiler/test/package.test.ts`, `packages/miniapp-test-harness/test/installed.test.ts` | No compiler on the device path |

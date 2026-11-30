@@ -1079,6 +1079,18 @@ const translations = <String, List<String>>{
   'miniAppsLibrary': ['Library', 'Thư viện', '小程序库'],
   'miniAppsStoreTab': ['Store', 'Cửa hàng', '商店'],
   'miniAppsUpdatesTab': ['Updates', 'Cập nhật', '更新'],
+  'miniAppsMyApps': ['My mini programs', 'Chương trình nhỏ của tôi', '我的小程序'],
+  'miniAppsDiscover': [
+    'Discover mini programs',
+    'Khám phá chương trình nhỏ',
+    '发现小程序',
+  ],
+  'miniAppsManage': ['Manage', 'Quản lý', '管理'],
+  'miniAppsSignatureWarning': [
+    'Signature not verified ({code}). The mini program was installed anyway.',
+    'Chữ ký không được xác minh ({code}). Chương trình nhỏ vẫn được cài đặt.',
+    '签名未经验证（{code}）。小程序仍已安装。',
+  ],
   'miniAppsNoInstalled': [
     'No mini programs are installed on this device.',
     'Chưa có chương trình nhỏ nào được cài trên thiết bị này.',

@@ -4704,5 +4704,89 @@ The `ios` job builds an **unsigned** IPA (`--no-codesign`), so an artifact is
 still not installable on the owner's phone without their signing identity or
 TestFlight; CI has no signing step, and that stays `BLOCKED`.
 
+### 22.18 WeChat-style Mini App hub and the warn-only signature policy
 
+Written 2026-12-01. The owner asked for the Mini App panel to look and behave
+like WeChat ("ấn là mở luôn") and for signature verification to stop blocking an
+install ("bỏ xác thực ký"). Asked to choose the exact level, the owner picked
+**signature = warning** and **tap = open now, auto-download when missing**.
 
+**Screen (`miniapps_store_screen.dart`)**
+
+The old store listing (Store / Installed / Updates tabs, category chips and one
+card per app) is gone. The screen is the WeChat panel:
+
+- search field on top; typing filters the listing locally, no extra request;
+- 最近使用 (`miniAppsRecent`) — up to six tiles, newest first, `library.recent`;
+- my apps (`miniAppsMyApps`) — favorites then other installed apps, update dot
+  on the icon, and a manage tile (`miniAppsManage`) that opens the library;
+- discover (`miniAppsDiscover`) — the store listing grouped by translated
+  category, each row showing name, description, category, version and developer.
+
+A tap on a tile or a row calls the route and opens the app. The detail screen,
+with the permission disclosure, moved behind the row's "more" button and a long
+press; it is no longer the only way to start an app. A tile whose open is in
+flight shows a spinner and ignores a second tap. Pull-to-refresh keeps working.
+
+New strings in `strings.dart` (en / vi / zh): `miniAppsMyApps`,
+`miniAppsDiscover`, `miniAppsManage`, `miniAppsSignatureWarning`.
+
+**Route (`miniapps_routes.dart`)**
+
+`MiniAppsStoreRoute` implements the callbacks:
+
+- installed app → `openInstalledMiniApp` with the installed version at once, no
+  network request;
+- not installed → `MiniAppInstallService.install`, `library.recordInstall`, then
+  open the version that was just installed;
+- a tolerated signature warning is shown once, at install time, with its code;
+- a failed install or launch shows `miniAppsOpenFailed` plus the real code.
+
+**Signature policy (ADR 040)**
+
+`verifyMiniAppPackage` gained `MiniAppSignaturePolicy` (`required` remains its
+default); `MiniAppInstaller` defaults to `warn` because the store path is its
+only production caller. Under `warn` a missing `signature.ed25519`, an unknown
+`keyId` or an invalid signature produces `signatureWarning`
+(`PACKAGE_SIGNATURE_MISSING` / `PACKAGE_SIGNATURE_INVALID`) instead of a
+refusal. The warning is copied to `MiniAppInstallResult` and to `install.json`.
+
+Still hard failures under `warn`: archive size and ZIP limits, manifest schema,
+paths and extensions, every file's size and SHA-256, `minRuntimeVersion`, the
+downgrade and revocation rules, and a same-version package with a different
+fingerprint. The pinned `prod-1` key still verifies a good signature, and
+`MiniAppInstaller(signaturePolicy: required)` keeps the ADR 008 gate for callers
+that want it. ADR 008 now points at ADR 040 for the amendment, and
+`docs/compatibility.md` records the same note.
+
+**Tests**
+
+- `miniapps_store_screen_test.dart` rewritten for the hub: store listing and
+  category grouping, local search, failure + Retry, tap opens, long press opens
+  the detail, recents tile opens, my apps + manage, library button.
+- `miniapps_routes_test.dart`: the more action opens the detail and back returns
+  to the hub; an installed app gets a tile and a long press opens its detail.
+- `miniapp_package_test.dart`: `warn` returns the code and the files, still
+  refuses a bad file hash, and reports a missing signature file; `required`
+  still refuses.
+- `miniapp_installer_test.dart`: the store policy installs an untrusted package
+  and records the warning in `install.json`; the hard-refusal test opts into
+  `required`.
+- `miniapp_install_service_test.dart`: the service keeps the package error under
+  `required`, and installs with the warning under the store policy.
+
+`flutter analyze --no-pub`: no issues. The seven targeted files (store screen,
+routes, detail, library screen, library, package, installer, install service)
+pass.
+
+**Labels**
+
+- `VERIFIED`: the hub, the open-now route and the warn policy build and pass
+  `flutter analyze` and the targeted tests above.
+- `UNVERIFIED`: no phone has run the new panel. The installed iOS binary still
+  predates `138f42d`; Android is untested by the owner.
+- `BLOCKED`: real-device evidence, the iOS rebuild/install, and the 4.7.2
+  submission, for the reasons in §22.16.
+- The owner accepted the risk recorded in ADR 040: a compromised store/CDN can
+  deliver JS with the WebView bridge's permissions, and the hash check does not
+  detect it because the attacker also controls the manifest.

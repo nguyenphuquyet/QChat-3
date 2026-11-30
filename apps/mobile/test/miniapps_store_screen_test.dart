@@ -78,9 +78,10 @@ final _apps = <Map<String, dynamic>>[
 
 Widget _harness(
   StoreApi api, {
-  ValueChanged<StoreApp>? onOpen,
+  MiniAppOpenApp? onOpen,
   MiniAppLibrary? library,
-  ValueChanged<MiniAppLibraryEntry>? onOpenInstalled,
+  MiniAppOpenLibraryEntry? onOpenInstalled,
+  ValueChanged<StoreApp>? onMore,
   VoidCallback? onLibrary,
 }) => ProviderScope(
   child: qchatHarness(
@@ -89,6 +90,7 @@ Widget _harness(
       library: library,
       onOpen: onOpen,
       onOpenInstalled: onOpenInstalled,
+      onMore: onMore,
       onLibrary: onLibrary,
     ),
   ),
@@ -106,10 +108,15 @@ void main() {
     await _load(tester);
 
     expect(find.text('Mini programs'), findsOneWidget);
+    expect(find.text('Discover mini programs'), findsOneWidget);
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.text('v1.2.0'), findsNWidgets(2));
-    expect(find.text('By QChat'), findsNWidgets(2));
+    expect(find.textContaining('v1.2.0'), findsNWidgets(2));
+    expect(find.textContaining('By QChat'), findsNWidgets(2));
+
+    // The discover panel groups the listing by category.
+    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Games'), findsOneWidget);
 
     expect(adapter.requests, hasLength(1));
     expect(adapter.requests.single.uri.path, '/api/v1/store/apps');
@@ -129,6 +136,7 @@ void main() {
 
     expect(find.text('Puzzle'), findsOneWidget);
     expect(find.text('Hello'), findsNothing);
+    expect(find.text('Discover mini programs'), findsNothing);
     expect(adapter.requests, hasLength(1));
 
     await tester.enterText(find.byType(QChatTextInput), 'nothing matches');
@@ -136,25 +144,6 @@ void main() {
 
     expect(find.text('No matching mini programs'), findsOneWidget);
     expect(find.text('Puzzle'), findsNothing);
-    expect(adapter.requests, hasLength(1));
-  });
-
-  testWidgets('a category chip narrows the list and clears', (tester) async {
-    final adapter = _FakeAdapter((_, _) => _list(_apps));
-    await tester.pumpWidget(_harness(StoreApi(_dio(adapter))));
-    await _load(tester);
-
-    await tester.tap(find.text('Games').first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.text('Hello'), findsNothing);
-
-    await tester.tap(find.text('Games').first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.text('Hello'), findsOneWidget);
     expect(adapter.requests, hasLength(1));
   });
 
@@ -183,11 +172,11 @@ void main() {
     expect(adapter.requests, hasLength(2));
   });
 
-  testWidgets('tapping an app hands the model to the caller', (tester) async {
+  testWidgets('tapping an app opens it immediately', (tester) async {
     final adapter = _FakeAdapter((_, _) => _list(_apps));
     StoreApp? opened;
     await tester.pumpWidget(
-      _harness(StoreApi(_dio(adapter)), onOpen: (app) => opened = app),
+      _harness(StoreApi(_dio(adapter)), onOpen: (app) async => opened = app),
     );
     await _load(tester);
 
@@ -195,6 +184,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened?.appId, 'qchat.puzzle');
+  });
+
+  testWidgets('a long press opens the detail screen instead', (tester) async {
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+    StoreApp? more;
+    StoreApp? opened;
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        onOpen: (app) async => opened = app,
+        onMore: (app) => more = app,
+      ),
+    );
+    await _load(tester);
+
+    await tester.longPress(find.text('Puzzle'));
+    await tester.pumpAndSettle();
+
+    expect(more?.appId, 'qchat.puzzle');
+    expect(opened, isNull);
   });
 
   testWidgets('an empty store shows the empty state', (tester) async {
@@ -205,41 +214,14 @@ void main() {
     expect(find.text('No mini programs yet'), findsOneWidget);
   });
 
-  testWidgets('the Installed segment lists the local library', (tester) async {
-    final adapter = _FakeAdapter((_, _) => _list(_apps));
-    final library = FakeMiniAppLibrary(
-      entries: [
-        fakeLibraryEntry(appId: 'qchat.hello', name: 'Hello'),
-        fakeLibraryEntry(appId: 'qchat.puzzle', name: 'Puzzle'),
-      ],
-    );
-
-    await tester.pumpWidget(
-      _harness(StoreApi(_dio(adapter)), library: library),
-    );
-    await _load(tester);
-
-    expect(find.text('Store'), findsOneWidget);
-    expect(find.text('Updates'), findsOneWidget);
-
-    await tester.tap(find.text('Installed'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hello'), findsOneWidget);
-    expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.textContaining('v1.0.0'), findsNWidgets(2));
-  });
-
-  testWidgets('the Updates segment shows the old and new version', (
-    tester,
-  ) async {
+  testWidgets('recently used apps get a tile that opens them', (tester) async {
     final adapter = _FakeAdapter((_, _) => _list(_apps));
     final library = FakeMiniAppLibrary(
       entries: [
         fakeLibraryEntry(
-          appId: 'qchat.hello',
-          name: 'Hello',
-          latestVersion: '1.1.0',
+          appId: 'qchat.notes',
+          name: 'Notes',
+          lastOpenedAt: DateTime.utc(2026, 11, 30, 12),
         ),
       ],
     );
@@ -249,20 +231,57 @@ void main() {
       _harness(
         StoreApi(_dio(adapter)),
         library: library,
-        onOpenInstalled: (entry) => opened = entry,
+        onOpenInstalled: (entry) async => opened = entry,
       ),
     );
     await _load(tester);
 
-    await tester.tap(find.text('Updates'));
+    expect(find.text('Recent'), findsOneWidget);
+    // The app is installed, so it has a tile in recents and one in my apps.
+    expect(find.text('Notes'), findsNWidgets(2));
+
+    await tester.tap(find.text('Notes').first);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('v1.0.0 → v1.1.0'), findsOneWidget);
+    expect(opened?.appId, 'qchat.notes');
+  });
 
-    await tester.tap(find.text('Hello'));
+  testWidgets('my apps lists favorites and opens the library', (tester) async {
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(
+          appId: 'qchat.saved',
+          name: 'Saved',
+          installedVersion: '2.0.0',
+          favorite: true,
+        ),
+      ],
+    );
+    MiniAppLibraryEntry? opened;
+    var libraryOpened = false;
+
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        library: library,
+        onOpenInstalled: (entry) async => opened = entry,
+        onLibrary: () => libraryOpened = true,
+      ),
+    );
+    await _load(tester);
+
+    expect(find.text('My mini programs'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Manage'), findsOneWidget);
+
+    await tester.tap(find.text('Saved'));
     await tester.pumpAndSettle();
+    expect(opened?.appId, 'qchat.saved');
 
-    expect(opened?.appId, 'qchat.hello');
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    expect(libraryOpened, isTrue);
   });
 
   testWidgets('the library button is only offered with a library', (

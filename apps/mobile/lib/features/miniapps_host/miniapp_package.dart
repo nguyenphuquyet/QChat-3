@@ -139,16 +139,38 @@ class MiniAppManifest {
 
 /// A package that passed every check, with the verified file bytes.
 class VerifiedMiniAppPackage {
-  const VerifiedMiniAppPackage({required this.manifest, required this.files});
+  const VerifiedMiniAppPackage({
+    required this.manifest,
+    required this.files,
+    this.signatureWarning = '',
+  });
 
   final MiniAppManifest manifest;
 
   /// Every file except `manifest.json` and `signature.ed25519`.
   final Map<String, Uint8List> files;
 
+  /// The signature code that was tolerated, or `''` when the signature
+  /// verified. Only a [MiniAppSignaturePolicy.warn] call can produce one.
+  final String signatureWarning;
+
   /// `build/view.json`, the compiled view bundle the native host reads.
   Uint8List get viewBundle => files['build/view.json']!;
 }
+
+/// How a package whose signature is missing, unknown or wrong is treated.
+///
+/// `required` is the original behaviour: the package is refused with
+/// `PACKAGE_SIGNATURE_INVALID`. `warn` installs it and reports the code through
+/// [VerifiedMiniAppPackage.signatureWarning]; the structural rules, every file
+/// `sha256` and the `minRuntimeVersion` gate still fail hard, so a corrupted or
+/// malformed package is refused either way.
+///
+/// The owner chose `warn` for the store (2026-11-30) so a Mini App opens
+/// without a signing round trip. A package that fails its hash check is still
+/// never installed; what `warn` gives up is the proof that the bytes came from
+/// this server's signer rather than from anyone who can answer for the store.
+enum MiniAppSignaturePolicy { required, warn }
 
 /// Public keys the installer trusts, by `keyId`.
 ///
@@ -166,12 +188,14 @@ const miniAppTrustedPackageKeys = <String, String>{
 ///
 /// [runtimeVersion] is the host runtime version used for the
 /// `minRuntimeVersion` gate. [trustedKeys] maps `keyId` to a base64 Ed25519
-/// public key.
+/// public key. [signaturePolicy] decides whether a missing, unknown or invalid
+/// signature is fatal or reported through `signatureWarning`.
 Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
   Uint8List bytes, {
   required String runtimeVersion,
   Map<String, String> trustedKeys = miniAppTrustedPackageKeys,
   MiniAppPackageLimits limits = miniAppPackageLimits,
+  MiniAppSignaturePolicy signaturePolicy = MiniAppSignaturePolicy.required,
 }) async {
   if (bytes.isEmpty || bytes.length > limits.maxArchiveBytes) {
     throw const MiniAppPackageError(
@@ -244,7 +268,8 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
     );
   }
   final signatureBytes = entries[miniAppSignatureName];
-  if (signatureBytes == null) {
+  if (signatureBytes == null &&
+      signaturePolicy == MiniAppSignaturePolicy.required) {
     throw const MiniAppPackageError(
       'PACKAGE_FORMAT_UNSUPPORTED',
       'signature.ed25519 is missing.',
@@ -269,34 +294,51 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
   final manifest = parseMiniAppManifest(raw);
   final signatureValue = _signatureValue(raw);
 
-  // The detached file is the copy a host reads before parsing the manifest; if
-  // the two disagree, one of them was edited.
-  if (signatureBytes.length != 64 ||
-      base64Encode(signatureBytes) != base64Encode(base64Decode(signatureValue))) {
-    throw const MiniAppPackageError(
-      'PACKAGE_SIGNATURE_INVALID',
-      'signature.ed25519 does not match the manifest signature.',
-    );
+  // A tolerated signature problem is reported, never hidden: the result carries
+  // the code, the install marker records it and the screen says it once.
+  var signatureWarning = '';
+  void tolerate(String code, String message) {
+    if (signaturePolicy == MiniAppSignaturePolicy.required) {
+      throw MiniAppPackageError(code, message);
+    }
+    signatureWarning = code;
   }
 
-  final publicKey = trustedKeys[manifest.keyId];
-  if (publicKey == null) {
-    throw MiniAppPackageError(
-      'PACKAGE_SIGNATURE_INVALID',
-      'The signing key ${manifest.keyId} is not trusted.',
-    );
-  }
-  final signable = Map<String, Object?>.from(raw)..remove('signature');
-  final valid = await _verifyEd25519(
-    utf8.encode(canonicalJson(signable)),
-    signatureBytes,
-    publicKey,
-  );
-  if (!valid) {
-    throw const MiniAppPackageError(
-      'PACKAGE_SIGNATURE_INVALID',
-      'The package signature is not valid.',
-    );
+  if (signatureBytes == null) {
+    signatureWarning = 'PACKAGE_SIGNATURE_MISSING';
+  } else {
+    // The detached file is the copy a host reads before parsing the manifest; if
+    // the two disagree, one of them was edited.
+    if (signatureBytes.length != 64 ||
+        base64Encode(signatureBytes) !=
+            base64Encode(base64Decode(signatureValue))) {
+      tolerate(
+        'PACKAGE_SIGNATURE_INVALID',
+        'signature.ed25519 does not match the manifest signature.',
+      );
+    }
+    if (signatureWarning.isEmpty) {
+      final publicKey = trustedKeys[manifest.keyId];
+      if (publicKey == null) {
+        tolerate(
+          'PACKAGE_SIGNATURE_INVALID',
+          'The signing key ${manifest.keyId} is not trusted.',
+        );
+      } else {
+        final signable = Map<String, Object?>.from(raw)..remove('signature');
+        final valid = await _verifyEd25519(
+          utf8.encode(canonicalJson(signable)),
+          signatureBytes,
+          publicKey,
+        );
+        if (!valid) {
+          tolerate(
+            'PACKAGE_SIGNATURE_INVALID',
+            'The package signature is not valid.',
+          );
+        }
+      }
+    }
   }
 
   final content = <String, Uint8List>{};
@@ -350,7 +392,11 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
     );
   }
 
-  return VerifiedMiniAppPackage(manifest: manifest, files: content);
+  return VerifiedMiniAppPackage(
+    manifest: manifest,
+    files: content,
+    signatureWarning: signatureWarning,
+  );
 }
 
 /// Canonical JSON: object keys sorted, no insignificant whitespace. Two

@@ -124,12 +124,16 @@ void main() {
     expect(find.textContaining('/api/v1'), findsNothing);
   });
 
-  testWidgets('an app opens the detail and back returns to the store', (
+  testWidgets('the more action opens the detail and back returns to the hub', (
     tester,
   ) async {
     await _pump(tester);
 
-    await tester.tap(find.text('Hello'));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is QChatIconButton && widget.icon == 'more',
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Says hello.'), findsOneWidget);
@@ -176,7 +180,9 @@ void main() {
     expect(find.text('Mini programs'), findsOneWidget);
   });
 
-  testWidgets('an installed update row opens the detail', (tester) async {
+  testWidgets('an installed app gets a tile and a long press opens the detail', (
+    tester,
+  ) async {
     final library = FakeMiniAppLibrary(
       entries: [
         fakeLibraryEntry(
@@ -188,11 +194,11 @@ void main() {
     );
     await _pump(tester, library: library);
 
-    await tester.tap(find.text('Updates'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('v1.0.0 → v1.1.0'), findsOneWidget);
+    expect(find.text('My mini programs'), findsOneWidget);
+    // The tile in my apps comes before the discover row.
+    expect(find.text('Hello'), findsNWidgets(2));
 
-    await tester.tap(find.text('Hello'));
+    await tester.longPress(find.text('Hello').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Says hello.'), findsOneWidget);

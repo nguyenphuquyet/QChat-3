@@ -1,6 +1,7 @@
 # ADR 008 — Package format, hashing and signing
 
-- **Status:** ACCEPTED
+- **Status:** ACCEPTED; the device *enforcement* on the store install path is
+  amended by ADR 040 (signature problem = warning), the format and codes stand
 - **Date:** 2026-11-27
 - **Milestone:** M0 (contract in M1, implementation M5)
 

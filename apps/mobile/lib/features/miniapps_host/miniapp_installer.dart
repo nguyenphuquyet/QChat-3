@@ -38,6 +38,7 @@ class MiniAppInstallResult {
     required this.manifest,
     required this.installed,
     this.packageSha256 = '',
+    this.signatureWarning = '',
   });
 
   final String appId;
@@ -52,6 +53,10 @@ class MiniAppInstallResult {
   /// the store returns with a download and the server checks for telemetry and
   /// crash identity (ADR 033 §2); empty for a result built by hand.
   final String packageSha256;
+
+  /// The tolerated signature code (`PACKAGE_SIGNATURE_*`), or `''` when the
+  /// package verified. See [MiniAppSignaturePolicy].
+  final String signatureWarning;
 }
 
 /// Verifies, stages and atomically installs one package.
@@ -62,6 +67,7 @@ class MiniAppInstaller {
   MiniAppInstaller({
     this.runtimeVersion = miniAppHostRuntimeVersion,
     this.trustedKeys = miniAppTrustedPackageKeys,
+    this.signaturePolicy = MiniAppSignaturePolicy.warn,
     MiniAppVersionDir? versionDir,
     this.keepVersions = 2,
   }) : _versionDir =
@@ -74,8 +80,15 @@ class MiniAppInstaller {
   /// The host runtime version used for the `minRuntimeVersion` gate.
   final String runtimeVersion;
 
-  /// Trusted signing keys by `keyId`; empty means every package is refused.
+  /// Trusted signing keys by `keyId`.
   final Map<String, String> trustedKeys;
+
+  /// Whether a missing, unknown or invalid signature refuses the package.
+  ///
+  /// The store installs with `warn` (owner decision, 2026-11-30) so opening a
+  /// Mini App does not depend on the signing service; the file hashes and the
+  /// structural rules still fail hard.
+  final MiniAppSignaturePolicy signaturePolicy;
 
   /// Verified versions kept per app (ADR 008 §4).
   final int keepVersions;
@@ -108,6 +121,7 @@ class MiniAppInstaller {
       bytes,
       runtimeVersion: runtimeVersion,
       trustedKeys: trustedKeys,
+      signaturePolicy: signaturePolicy,
     );
     final manifest = package.manifest;
     final fingerprint = packageFingerprint(package);
@@ -128,6 +142,7 @@ class MiniAppInstaller {
           manifest: manifest,
           installed: false,
           packageSha256: packageSha256,
+          signatureWarning: package.signatureWarning,
         );
       }
       throw MiniAppPackageError(
@@ -175,6 +190,7 @@ class MiniAppInstaller {
           'keyId': manifest.keyId,
           'fingerprint': fingerprint,
           'packageSha256': packageSha256,
+          'signatureWarning': package.signatureWarning,
           'installedAt': DateTime.now().toUtc().toIso8601String(),
           'files': manifest.files.length,
         }),
@@ -204,6 +220,7 @@ class MiniAppInstaller {
       manifest: manifest,
       installed: true,
       packageSha256: packageSha256,
+      signatureWarning: package.signatureWarning,
     );
   }
 
