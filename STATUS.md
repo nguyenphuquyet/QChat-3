@@ -4779,6 +4779,15 @@ that want it. ADR 008 now points at ADR 040 for the amendment, and
 routes, detail, library screen, library, package, installer, install service)
 pass.
 
+**CI**
+
+Flutter app #368 on `b5c390d` is green on every job: `Detect iOS changes`,
+`Analyze and test`, `Build debug APK and test the WebView host`, `Build apk`,
+`Build iOS Simulator app`, `Build unsigned iOS IPA` and `Build web`. Both macOS
+jobs ran because the Dart change hit the widened gate in §22.17, so this is the
+first build that contains the store fix, the pinned key and the hub. Legacy
+guard #30 (`check:legacy`) also passed.
+
 **Labels**
 
 - `VERIFIED`: the hub, the open-now route and the warn policy build and pass
