@@ -50,15 +50,20 @@ WHERE d."userId" IN (SELECT DISTINCT "developerId" FROM "MiniApp")
     WHERE m."developerId" = d."id" AND m."userId" = d."userId"
   );
 
--- 3. Point every app at its owner's developer account.
+-- 3. Drop the `User` foreign key first: the rewrite in step 4 writes a
+--    `Developer` id into a column that still references `User`, so the old
+--    constraint would reject it.
+ALTER TABLE "MiniApp" DROP CONSTRAINT "MiniApp_developerId_fkey";
+
+-- 4. Point every app at its owner's developer account.
 UPDATE "MiniApp" m
 SET "developerId" = d."id"
 FROM "Developer" d
 WHERE d."userId" = m."developerId";
 
--- 4. Replace the foreign key. A row left pointing at a user id fails here
---    instead of silently staying unreachable.
-ALTER TABLE "MiniApp" DROP CONSTRAINT "MiniApp_developerId_fkey";
+-- 5. Re-add the foreign key against `Developer`. A row left pointing at a user
+--    id fails here, inside the migration's transaction, instead of silently
+--    staying unreachable.
 ALTER TABLE "MiniApp"
   ADD CONSTRAINT "MiniApp_developerId_fkey"
   FOREIGN KEY ("developerId") REFERENCES "Developer"("id")
