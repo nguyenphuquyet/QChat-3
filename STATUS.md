@@ -3426,8 +3426,10 @@ install is task 8 and stays `BLOCKED` on a device.
 CI: Studio run #135 (commit `c297427`, Rust client) is green on all 4 jobs;
 macOS installer 3m35s. Run #136 (commit `1d9d31b`, source archive) is green on
 all 4 jobs; macOS installer 2m41s. Run #137 (commit `214764d`, IDE panel) is
-green on all 4 jobs; macOS installer 2m19s. Task 7 used 8m35s of macOS minutes.
-That closes task 7 on code, tests and build.
+green on all 4 jobs; macOS installer 2m19s. Run #138 (commit `8ede7ad`, this
+report and the ADR 037 corrections) is green on all 4 jobs; macOS installer
+2m35s. Task 7 used 11m10s of macOS minutes. That closes task 7 on code, tests
+and build.
 
 ### 21.10 Task 8 report — releases, rollback and the dev preview
 
@@ -3477,7 +3479,13 @@ toolchain or Tauri window here). Every live publish needs a deployed server,
 database and S3, so those stay `BLOCKED`; the phone install, the deep link
 opening and the QR scan stay `BLOCKED` on a device.
 
-CI: Studio run pending for this task.
+CI: Studio run #139 (commit `28015b0`, server `dev` channel and the IDE
+release/rollback/QR work) is green on all 4 jobs; macOS installer 1m38s. Run
+#140 (commit `3fa6bb5`, Developer Center channel picker) is green on all 4 jobs;
+macOS installer 3m26s. Task 8 used 5m4s of macOS minutes. Server run #198
+(commit `28015b0`) is green in 2m15s and run #199 (commit `3fa6bb5`) in 2m50s,
+so the `dev` channel passes the v1 suite on CI as well. That closes task 8 on
+code, tests and build.
 
 
 
