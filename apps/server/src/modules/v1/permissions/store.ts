@@ -12,8 +12,7 @@
  *
  * The module has no mutation route for the runtime grant state: a user grants
  * or revokes a permission on the device, and the host enforces it (ADR 015).
- * The legacy `MiniAppPermissionRequest` approval queue is not used and is
- * dropped with the legacy surface in M11.
+ * The legacy `MiniAppPermissionRequest` approval queue was dropped in M11.
  */
 
 import {

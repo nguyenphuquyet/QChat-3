@@ -16,7 +16,6 @@ import { usersRoute } from "../modules/users";
 import { publicUser } from "./messages";
 import { searchRoute } from "../modules/search";
 import { maybeExpireMoneyTransfers } from "./money-expiry";
-import { miniAppsRoute, miniAppReviewRoute } from "../modules/miniapps";
 import { deleteMediaObjects } from "../modules/media";
 import { deleteBuild } from "./miniapp-storage";
 import { pushReady, sendTestPush } from "./push";
@@ -54,8 +53,8 @@ export async function handle(request: Request) {
       return Response.json({ ok: true });
     }
     // The new platform owns `/api/v1/*` (ADR 007). It parses its own body,
-    // authenticates and rate-limits per route; the legacy switch below is not
-    // involved, so `/api/miniapps/*` keeps its current behaviour until M11.
+    // authenticates and rate-limits per route, so the legacy switch below is
+    // not involved.
     if (path[0] === "v1") return handleV1(request);
     let body: unknown = {};
     if (
@@ -115,16 +114,6 @@ export async function handle(request: Request) {
         break;
       case "wallet":
         result = await walletRoute(userId, method, path, body, url);
-        break;
-      case "miniapps":
-        result = await miniAppsRoute(
-          userId,
-          auth.role,
-          method,
-          path,
-          body,
-          url,
-        );
         break;
       case "auth":
         if (path[1] === "logout" && method === "POST") {
@@ -308,13 +297,6 @@ export async function handle(request: Request) {
                 user: { disabled: false },
                 OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
               },
-            }),
-            totalMiniApps: await db.miniApp.count(),
-            pendingMiniApps: await db.miniAppVersion.count({
-              where: { status: "REVIEWING" },
-            }),
-            pendingMiniAppPermissions: await db.miniAppPermissionRequest.count({
-              where: { status: "PENDING" },
             }),
             me: {
               userId,
@@ -973,124 +955,6 @@ export async function handle(request: Request) {
             }),
           ]);
           result = { ok: true };
-        }
-        if (
-          method === "GET" &&
-          path[1] === "miniapps" &&
-          path[2] === "review"
-        ) {
-          requireCondition(canManage(auth, "miniapps"), 403, "FORBIDDEN");
-          result = await miniAppReviewRoute(
-            userId,
-            "GET",
-            ["miniapps", "review", "queue"],
-            {},
-            url,
-          );
-        }
-        if (method === "GET" && path[1] === "miniapps" && !path[2]) {
-          requireCondition(canManage(auth, "miniapps"), 403, "FORBIDDEN");
-          const page = z.coerce
-            .number()
-            .int()
-            .min(1)
-            .max(100000)
-            .parse(url.searchParams.get("page") ?? 1);
-          const status = url.searchParams.get("status") ?? "";
-          const query = z
-            .string()
-            .max(80)
-            .parse(url.searchParams.get("q") ?? "")
-            .trim();
-          const where = {
-            ...(/^[A-Z_]{3,20}$/.test(status) ? { status } : {}),
-            ...(query
-              ? {
-                  OR: [
-                    { name: { contains: query, mode: "insensitive" as const } },
-                    {
-                      appId: { contains: query, mode: "insensitive" as const },
-                    },
-                    {
-                      developerName: {
-                        contains: query,
-                        mode: "insensitive" as const,
-                      },
-                    },
-                  ],
-                }
-              : {}),
-          };
-          const [items, total] = await Promise.all([
-            db.miniApp.findMany({
-              where,
-              skip: (page - 1) * 20,
-              take: 20,
-              orderBy: { updatedAt: "desc" },
-              select: {
-                id: true,
-                appId: true,
-                name: true,
-                category: true,
-                status: true,
-                currentVersion: true,
-                updatedAt: true,
-                developer: { select: { qchatId: true, nickname: true } },
-                versions: {
-                  take: 1,
-                  orderBy: { createdAt: "desc" },
-                  select: { version: true, status: true, createdAt: true },
-                },
-              },
-            }),
-            db.miniApp.count({ where }),
-          ]);
-          result = { items, total, page, pageSize: 20 };
-        }
-        if (
-          method === "POST" &&
-          path[1] === "miniapps" &&
-          path[2] === "versions" &&
-          path[4] === "decision"
-        ) {
-          requireCondition(canManage(auth, "miniapps"), 403, "FORBIDDEN");
-          result = await miniAppReviewRoute(
-            userId,
-            "POST",
-            ["miniapps", "review", "versions", uuid.parse(path[3]), "decision"],
-            body,
-            url,
-          );
-        }
-        if (method === "POST" && path[1] === "miniapps" && path[2] === "apps") {
-          requireCondition(canManage(auth, "miniapps"), 403, "FORBIDDEN");
-          const action = path[4];
-          requireCondition(
-            action === "suspend" || action === "restore",
-            404,
-            "NOT_FOUND",
-          );
-          result = await miniAppReviewRoute(
-            userId,
-            "POST",
-            ["miniapps", "review", "apps", path[3], action],
-            body,
-            url,
-          );
-        }
-        if (
-          method === "POST" &&
-          path[1] === "miniapps" &&
-          path[2] === "permissions"
-        ) {
-          requireCondition(canManage(auth, "miniapps"), 403, "FORBIDDEN");
-          result = await miniAppReviewRoute(
-            userId,
-            "POST",
-            ["miniapps", "review", "permissions", uuid.parse(path[3])],
-            body,
-            url,
-          );
         }
         if (method === "GET" && path[1] === "links") {
           requireCondition(canManage(auth, "landing"), 403, "FORBIDDEN");

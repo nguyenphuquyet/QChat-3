@@ -3648,7 +3648,7 @@ installed app remain `BLOCKED`.
 | Legacy mobile | `features/miniapps/` (renderer, QuickJS host, TDesign island, legacy store, API, bridge, cache, models) and the ten `qapp_*` tests are deleted; `tdesign_flutter` leaves the app. |
 | Legacy packages | `packages/miniapp-framework`, the ten TSX examples, tracked `.japp` files, the legacy UI contract and its generator are deleted (task 9). |
 | Server surface | `/api/miniapps/*`, the miniapp branch of `app/api/[...path]`, the review queue, the reviewer preview, `MiniAppReview`, `MiniAppPermissionRequest` and the `format`/`sdkVersion` columns go in one migration after the code stops reading them. `/api/v1` is untouched. |
-| Proof | `scripts/check-legacy-removal.mjs` greps the shipped trees with an explicit allowlist and fails CI; a final `git grep` is recorded in §22.13. |
+| Proof | `scripts/check-legacy-removal.mjs` greps the shipped trees with an explicit allowlist and fails CI; the final `git grep` is recorded in the M11 exit report (§22.15). |
 | Deployment | `docs/DEPLOYMENT.md` documents the server/worker/signer/prune set, env names, migration and rollback order. Nothing is deployed; production access stays `BLOCKED`. |
 | Labels | CI green is `VERIFIED` for "builds" only. A Node/Dart test is `VERIFIED` for what it runs. Device installs, store downloads, deep links and crash reports are `BLOCKED`. |
 
@@ -3690,7 +3690,7 @@ Conflicts and decisions recorded for this milestone:
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Done: `miniapp_telemetry.dart`, `miniapp_crash_reporter.dart`, `miniapp_reporting.dart`; installer marker `packageSha256`; install/launch/host wiring; 14 telemetry + 8 install-service + 10 host + 8 launcher + 12 library tests; report §22.10 |
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Done: 24 legacy files and 12 tests deleted; `tdesign_flutter` + `flutter_js` and the flutter_js Gradle workaround removed; AGENTS §7 retired and sections renumbered; `flutter analyze` clean; report §22.11 |
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, ten TSX examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Done: `packages/miniapp-framework` and `packages/miniapp-examples` deleted with ten tracked `.japp` files; UI contract + generator and four root scripts removed; workspace, lockfile and `tsconfig` excludes clean; Studio resolves its own `esbuild`; `pnpm typecheck` and `check:miniapp` pass; report §22.12 |
-| 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Pending |
+| 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Done: `modules/miniapps.ts`, package/preview services, legacy cookie proxy, both legacy dashboards and `/legacy` pages deleted; review/permission tables and `format`/`sdkVersion` columns dropped by `202611300001_retire_legacy_miniapp_review`; filesystem download moved to `/api/v1/blob`; `pnpm typecheck`, `pnpm test` (267) and the Next route build green; report §22.13 |
 | 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Pending |
 | 12 | Deployment notes and M11 exit check | `DEPLOYMENT.md` updated; per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
 
@@ -4145,6 +4145,69 @@ typecheck, `check:miniapp` and a real sidecar bundle. The CI build of every
 package against the new lockfile is checked after the push; a device run and a
 real Studio packaging flow are `BLOCKED` on a device and a deployed server. No
 iOS code changed, so this task expects no macOS minutes.
+
+### 22.13 Task 10 report — server legacy removal and migration
+
+Written 2026-11-30:
+
+- **Module and routes.** `apps/server/src/modules/miniapps.ts` (the store,
+  developer, review, release and upload surface) is deleted. The
+  `case "miniapps"` arm left `src/services/api.ts`, the admin
+  `miniapps/review`/`miniapps`/`versions/:id/decision`/`apps/:id/:action`/
+  `permissions/:id` branches are gone, and the two dashboard counters that read
+  the review tables were removed. The catch-all
+  `app/api/[...path]/route.ts` is now only the legacy chat CORS wrapper: the
+  upload, blob and preview branches and the `X-QChat-Key` header are gone. A
+  request to `/api/miniapps/*` now returns `404`.
+- **Services.** `miniapp-package.ts` (the `.japp` inspector) and
+  `miniapp-preview.ts` (the reviewer token and raw preview) are deleted with
+  their test. `miniapp-storage.ts` keeps the shared S3/filesystem adapter,
+  `deleteBuild` (so deleting a developer account still clears legacy objects)
+  and the HMAC helpers; `putBuild`, `readBuild`, `buildSize` and
+  `buildLocation` are gone. The filesystem download URL is now
+  `/api/v1/blob`, served by `app/api/v1/blob/route.ts`, which reads only
+  `artifacts/…qxpkg` keys.
+- **Dashboards and proxy.** `apps/developer/dashboard.tsx`,
+  `apps/admin/dashboard.tsx`, `app/developer/legacy/page.tsx`,
+  `app/admin/legacy/page.tsx` and the legacy
+  `app/api/developer/[...path]/route.ts` cookie proxy are deleted. The v1
+  centers at `/developer` and `/admin` and their `app/api/*/v1/[...path]`
+  proxies are the only dashboards; the old screens had no other consumer.
+- **Schema.** `MiniAppReview` and `MiniAppPermissionRequest` models and their
+  relations are removed, along with `MiniAppVersion.format` and
+  `MiniAppVersion.sdkVersion`. The migration is
+  `apps/server/prisma/migrations/202611300001_retire_legacy_miniapp_review/`,
+  and the two historical qapp-format migrations stay untouched as the section
+  12.3 exception. `MiniApp` stays the shared registry (`/api/v1` reads and
+  writes it) and `MiniAppAnalyticsEvent` stays the ingest table; the other
+  legacy rows keep historical data and no code writes them.
+- **Contracts and tests.** `packages/contracts/miniapps.ts`,
+  `tests/miniapps.test.ts` and `scripts/miniapps-smoke.mjs` are deleted. The
+  generic ZIP hardening tests moved to `tests/zip.test.ts` (traversal,
+  duplicates, encryption, symlinks, file types, CRC, size caps and the inflate
+  bomb) so the `/api/v1` source upload keeps that coverage. A signed-link test
+  at `/api/v1/blob` was added to `tests/v1-packages.test.ts`, and the source
+  isolation test now asserts artefacts cannot be written under a source key.
+- **Docs.** `docs/adr/028-immutable-packages.md` now names `/api/v1/blob`.
+  `docs/qapp-removal.md` closes rows 27–45; the remaining open rows are 50
+  (legacy docs), 51 (root env/deployment copy), 52 (backup branch) and 54
+  (production apps, `BLOCKED`). `docs/DEPLOYMENT.md`, the legacy docs and the
+  ADR "until M11" notes are task 11/12 work.
+
+Evidence: `pnpm db:generate` clean; `pnpm typecheck` clean; `pnpm test` 267
+tests pass, 0 fail (the v1 suites plus the new `tests/zip.test.ts`); `pnpm
+check:miniapp` green; `pnpm build` compiled every route including
+`/api/v1/blob` and only stopped at Next's security-vulnerability nudge (the
+security upgrade was declined earlier, so it was not run).
+
+Labels: the deletion, the schema/migration, the storage move and the test
+movement are `VERIFIED` by the typecheck, the 267-test run and the compiled
+Next route table. Applying the migration to a live PostgreSQL, the deployed
+server and the removed legacy routes' 404 behaviour on a deployed host are
+`BLOCKED` on production access. A real file download through
+`/api/v1/blob` on a filesystem host is `UNVERIFIED` until a deployed run; S3
+presigning is unchanged. No iOS code changed, so this task expects no macOS
+minutes.
 
 
 

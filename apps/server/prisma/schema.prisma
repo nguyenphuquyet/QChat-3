@@ -471,7 +471,6 @@ model MiniApp {
   releaseEvents MiniAppReleaseEvent[]
   members MiniAppMember[]
   releases MiniAppRelease[]
-  permissionRequests MiniAppPermissionRequest[]
   apiKeys MiniAppApiKey[]
   recents UserRecentMiniApp[]
   favorites UserFavoriteMiniApp[]
@@ -644,8 +643,6 @@ model MiniAppVersion {
   size Int
   manifest Json
   entry String
-  format String @default("qapp")
-  sdkVersion String?
   minRuntimeVersion String @default("1.0.0")
   requestedPermissions String[] @default([])
   status String @default("UPLOADED")
@@ -655,22 +652,10 @@ model MiniAppVersion {
   publishedAt DateTime?
   revokedAt DateTime?
   revokeReason String @default("")
-  reviews MiniAppReview[]
   releases MiniAppRelease[]
   @@unique([miniAppId,version])
   @@index([miniAppId,createdAt])
   @@index([status])
-}
-
-model MiniAppReview {
-  id String @id @default(uuid()) @db.Uuid
-  versionId String @db.Uuid
-  version MiniAppVersion @relation(fields:[versionId],references:[id],onDelete:Cascade)
-  reviewerId String @db.Uuid
-  decision String
-  reason String @default("")
-  createdAt DateTime @default(now())
-  @@index([versionId,createdAt])
 }
 
 model MiniAppRelease {
@@ -685,21 +670,6 @@ model MiniAppRelease {
   note String @default("")
   createdAt DateTime @default(now())
   @@index([miniAppId,createdAt])
-}
-
-model MiniAppPermissionRequest {
-  id String @id @default(uuid()) @db.Uuid
-  miniAppId String @db.Uuid
-  miniApp MiniApp @relation(fields:[miniAppId],references:[id],onDelete:Cascade)
-  permission String
-  reason String
-  status String @default("PENDING")
-  requestedBy String @db.Uuid
-  reviewedBy String? @db.Uuid
-  createdAt DateTime @default(now())
-  reviewedAt DateTime?
-  @@index([miniAppId,createdAt])
-  @@index([status,createdAt])
 }
 
 model MiniAppMember {

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import {
@@ -38,7 +38,9 @@ function root() {
   return resolve(process.env.MINIAPP_STORAGE_DIR ?? join(tmpdir(), "qchat-miniapps"));
 }
 
-/// A compiled package: `miniapps/<appId>/<uuid>.japp`.
+/// A legacy compiled package: `miniapps/<appId>/<uuid>.japp`. Legacy uploads
+/// are gone; the pattern only lets an account deletion remove objects that
+/// earlier builds left behind.
 const BUILD_KEY = /^miniapps\/mp_[a-z0-9]{12,24}\/[A-Za-z0-9._-]{1,80}$/;
 /// A private source archive: `sources/<appId>/<projectId>/r<revision>-<nonce>.zip`.
 const SOURCE_KEY =
@@ -101,18 +103,7 @@ async function readObject(key: string, pattern: RegExp, missing: string) {
   return readFile(diskPath(key, pattern));
 }
 
-export const putBuild = (key: string, bytes: Buffer) =>
-  putObject(key, BUILD_KEY, bytes);
-
 export const deleteBuild = (key: string) => deleteObject(key, BUILD_KEY);
-
-export const readBuild = (key: string) =>
-  readObject(key, BUILD_KEY, "BUILD_NOT_FOUND");
-
-export async function buildSize(key: string) {
-  if (s3Configured()) return null;
-  return (await stat(diskPath(key, BUILD_KEY))).size;
-}
 
 /// Private project source. It shares the bucket and the adapter with builds,
 /// but a different key prefix and a different validator, so a build key can
@@ -144,8 +135,8 @@ function sign(key: string, expiresAt: number) {
 }
 
 /// A short lived download location. S3 uses a presigned GET; the filesystem
-/// adapter uses an HMAC signed URL served by `/api/miniapps/blob`, so internal
-/// paths never reach a client.
+/// adapter uses an HMAC signed URL served by `/api/v1/blob`, so internal paths
+/// never reach a client.
 async function signedLocation(key: string, origin: string, seconds: number) {
   if (s3Configured()) {
     const url = await getSignedUrl(
@@ -162,17 +153,14 @@ async function signedLocation(key: string, origin: string, seconds: number) {
     sig: sign(key, expiresAt),
   });
   return {
-    url: `${origin.replace(/\/$/, "")}/api/miniapps/blob?${query.toString()}`,
+    url: `${origin.replace(/\/$/, "")}/api/v1/blob?${query.toString()}`,
     expiresAt: new Date(expiresAt * 1000).toISOString(),
   };
 }
 
-export const buildLocation = (key: string, origin: string, seconds = 120) =>
-  signedLocation(key, origin, seconds);
-
-/// The signed download for a compiled package. It shares the blob endpoint;
-/// the route dispatches on the key prefix, and the signature covers the whole
-/// key, so a build key cannot be rewritten into an artifact key.
+/// The signed download for a compiled package. The route reads only artifact
+/// keys, and the signature covers the whole key, so the URL cannot be rewritten
+/// into another object.
 export const artifactLocation = (key: string, origin: string, seconds = 120) =>
   signedLocation(key, origin, seconds);
 

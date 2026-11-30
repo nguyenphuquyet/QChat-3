@@ -87,16 +87,16 @@ build exists to someone who cannot see it.
 
 The route returns metadata plus `download: {url, expiresAt}`. The storage key
 never reaches the client. The location is produced by the same `signedLocation`
-used for legacy builds:
+used for source archives:
 
 - S3: a presigned `GetObject` valid for 120 seconds.
-- Filesystem: an HMAC-signed `/api/miniapps/blob` URL valid for 120 seconds. The
-  blob route dispatches on the `artifacts/` prefix and names the file
-  `miniapp.qxpkg`; the signature covers the whole key, so a build key cannot be
-  rewritten into an artifact key (or the reverse).
+- Filesystem: an HMAC-signed `/api/v1/blob` URL valid for 120 seconds. The
+  route reads only compiled artifacts and names the file `miniapp.qxpkg`; the
+  signature covers the whole key, so the URL cannot be rewritten into another
+  object.
 
-`artifacts/` keeps its own key validator, separate from `miniapps/` and
-`sources/`.
+`artifacts/` keeps its own key validator, separate from `miniapps/` (the legacy
+prefix an account deletion still cleans) and `sources/`.
 
 ### 5. Failure and storage rules
 

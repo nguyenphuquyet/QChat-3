@@ -9,6 +9,10 @@ import type {
   PackageRecord,
   PackageStore,
 } from "../apps/server/src/modules/v1/packages/store";
+import {
+  artifactLocation,
+  verifyBlobToken,
+} from "../apps/server/src/services/miniapp-storage";
 import { createV1Router } from "../apps/server/src/modules/v1/router";
 import type {
   V1AuditEntry,
@@ -226,4 +230,48 @@ test("package ids must be uuids and a session is required", async () => {
     new Request(`https://api.qchat.example/api/v1/packages/${pid(1)}`),
   );
   assert.equal(anonymous.status, 401);
+});
+
+test("filesystem artifact links are signed at the v1 blob route and expire", async () => {
+  const previous = {
+    endpoint: process.env.S3_ENDPOINT,
+    access: process.env.S3_ACCESS_KEY,
+    secret: process.env.S3_SECRET_KEY,
+    signing: process.env.MINIAPP_SIGNING_SECRET,
+  };
+  delete process.env.S3_ENDPOINT;
+  delete process.env.S3_ACCESS_KEY;
+  delete process.env.S3_SECRET_KEY;
+  process.env.MINIAPP_SIGNING_SECRET = "test-secret-with-enough-entropy";
+  try {
+    const key = `artifacts/acme.notes/${pid(1)}/${"a".repeat(64)}.qxpkg`;
+    const location = await artifactLocation(key, "https://chat.example.com", 60);
+    const url = new URL(location.url);
+    assert.equal(url.pathname, "/api/v1/blob");
+    assert.equal(url.searchParams.get("key"), key);
+    const exp = url.searchParams.get("exp")!;
+    const sig = url.searchParams.get("sig")!;
+    assert.equal(verifyBlobToken(key, exp, sig), true);
+    assert.equal(
+      verifyBlobToken(
+        key,
+        exp,
+        sig.replace(/^./, (c) => (c === "a" ? "b" : "a")),
+      ),
+      false,
+    );
+    assert.equal(verifyBlobToken(key, String(Number(exp) - 3600), sig), false);
+    assert.equal(verifyBlobToken(`${key}x`, exp, sig), false);
+    assert.equal(verifyBlobToken(key, "not-a-number", sig), false);
+  } finally {
+    for (const [name, value] of Object.entries({
+      S3_ENDPOINT: previous.endpoint,
+      S3_ACCESS_KEY: previous.access,
+      S3_SECRET_KEY: previous.secret,
+      MINIAPP_SIGNING_SECRET: previous.signing,
+    })) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });

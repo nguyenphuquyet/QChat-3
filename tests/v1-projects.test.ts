@@ -23,7 +23,7 @@ import type {
 import { ApiError } from "../apps/server/src/security/errors";
 import {
   deleteSource,
-  putBuild,
+  putArtifact,
   putSource,
   readSource,
 } from "../apps/server/src/services/miniapp-storage";
@@ -605,7 +605,7 @@ test("inspectSource checks pages, subpackages and the archive root", () => {
 
 /* -------------------------------------------------------------- storage ---- */
 
-test("source objects are private, immutable and separate from builds", async () => {
+test("source objects are private, immutable and separate from artifacts", async () => {
   const previous = process.env.MINIAPP_STORAGE_DIR;
   const directory = await mkdtemp(join(tmpdir(), "qchat-source-test-"));
   process.env.MINIAPP_STORAGE_DIR = directory;
@@ -620,7 +620,7 @@ test("source objects are private, immutable and separate from builds", async () 
       /INVALID_STORAGE_KEY/,
     );
     await assert.rejects(
-      () => putBuild(key, bytes),
+      () => putArtifact(key, bytes),
       /INVALID_STORAGE_KEY/,
     );
     await assert.rejects(
