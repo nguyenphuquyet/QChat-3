@@ -32,6 +32,12 @@ export interface DeveloperAuth {
     password: string,
     deviceName: string,
   ): Promise<DeveloperSession>;
+  /** Exchange a refresh secret for a new access token; the secret stays stable. */
+  refresh(refreshToken: string): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    userId: string;
+  }>;
   revoke(sessionId: string): Promise<void>;
 }
 
@@ -41,6 +47,10 @@ const loginBody = z
     password: z.string().min(1).max(128),
     deviceName: z.string().trim().min(1).max(60).default("QChat Developer"),
   })
+  .strict();
+
+const refreshBody = z
+  .object({ refreshToken: z.string().min(32).max(200) })
   .strict();
 
 export function developerAuthRoutes(
@@ -72,6 +82,16 @@ export function developerAuthRoutes(
           developer: identity.developer,
           role: identity.role,
         };
+      },
+    },
+    {
+      method: "POST",
+      pattern: "auth/developer/refresh",
+      access: "public",
+      limit: 20,
+      handler: async (ctx) => {
+        const body = refreshBody.parse(ctx.body);
+        return auth.refresh(body.refreshToken);
       },
     },
     {

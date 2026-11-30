@@ -146,16 +146,18 @@ phone, which stays `BLOCKED` until hardware is available.
 
 ### 6. Sign-in stores the refresh secret in the OS credential store
 
-`POST /api/v1/auth/login` returns a short-lived access token and a refresh
-token (ADR 023). The IDE:
+`POST /api/v1/auth/developer/session` returns a short-lived access token and a
+refresh token (ADR 023); `POST /api/v1/auth/developer/refresh` exchanges the
+refresh secret for a new access token while keeping the secret stable. The IDE:
 
 - keeps the access token in memory only;
 - writes the refresh token through a Tauri credential-store command
   (Windows Credential Manager / macOS Keychain / libsecret), never to
   `localStorage`, a JSON file or the WebView;
-- refreshes in Rust or in a command that returns only the new access token;
-- has one explicit "Sign out" that revokes the session on the server and
-  deletes the stored secret.
+- refreshes in Rust and hands the WebView only the new access token and the
+  account label (server, user id, e-mail, nickname), which is not a secret;
+- has one explicit "Sign out" that revokes the session on the server
+  (`DELETE /api/v1/auth/developer/session`) and deletes the stored secret.
 
 The API key path stays available for headless use but is not the default in the
 UI; a key typed into the IDE is stored the same way and shown once.
@@ -164,12 +166,12 @@ UI; a key typed into the IDE is stored the same way and shown once.
 
 | Studio action | Route |
 |---|---|
-| Sign in / refresh / sign out | `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Sign in / refresh / sign out | `POST /auth/developer/session`, `POST /auth/developer/refresh`, `DELETE /auth/developer/session` |
 | Profile and role | `GET /developers/me` |
 | Apps | `GET/POST /apps`, `GET/PATCH /apps/:appId` |
 | Projects and source | `GET/POST /apps/:appId/projects`, `PUT /projects/:id/source` |
 | Build | `POST /projects/:id/builds`, `GET /builds/:id`, `POST /builds/:id/cancel` |
-| Package download | `GET /packages/:id/download` (or the build's signed URL) |
+| Package download | `GET /builds/:id/package` (signed URL), `GET /packages/:id` |
 | Versions and channels | `GET /apps/:appId/versions`, `POST /releases`, `GET /apps/:appId/releases` |
 | Permissions and compatibility | `GET/POST /apps/:appId/permissions`, `GET /compatibility` |
 

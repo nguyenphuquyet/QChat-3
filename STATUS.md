@@ -3366,7 +3366,10 @@ sidecar protocol and the panel build are `VERIFIED` for "builds" once the Studio
 CI run is green; clicking through the tabs on a desktop is `UNVERIFIED`; any
 device claim stays `BLOCKED`.
 
-CI: pending the first Studio run for the task 6 commit.
+CI: Studio run #133 on PR #5 is green (all 4 Studio jobs, commit `ea978b9`):
+typecheck/web build, Windows, macOS and Linux installers. macOS installer took
+2m14s. The harness seam, the sidecar protocol and the panel build are `VERIFIED`
+for "builds"; clicking through the tabs on a desktop stays `UNVERIFIED`.
 
 
 

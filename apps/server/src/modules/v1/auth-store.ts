@@ -6,6 +6,7 @@
  * summary the IDE needs; the token pair is the same one the mobile app gets.
  */
 
+import { refreshSession } from "../../security/auth";
 import { ApiError } from "../../security/errors";
 import { db } from "../../services/db";
 import { authRoute } from "../auth";
@@ -41,6 +42,17 @@ export const prismaDeveloperAuth: DeveloperAuth = {
         email: user.email,
         role: user.role,
       },
+    };
+  },
+  async refresh(refreshToken) {
+    // Same exchange the mobile app uses: the secret is matched by hash, the
+    // session is checked for revocation/expiry, and the secret itself is kept
+    // so a lost response cannot strand the IDE.
+    const result = await refreshSession(refreshToken);
+    return {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      userId: result.userId,
     };
   },
   async revoke(sessionId) {

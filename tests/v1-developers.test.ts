@@ -245,6 +245,15 @@ function fakeAuth() {
         },
       };
     },
+    async refresh(refreshToken) {
+      if (refreshToken !== "r".repeat(40))
+        throw new ApiError(401, "INVALID_REFRESH");
+      return {
+        accessToken: "fresh-access-token",
+        refreshToken,
+        userId: "u1",
+      };
+    },
     async revoke(sessionId) {
       revoked.push(sessionId);
     },
@@ -328,6 +337,40 @@ test("a wrong password is INVALID_CREDENTIALS", async () => {
   );
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error.code, "INVALID_CREDENTIALS");
+});
+
+test("a refresh secret is exchanged for a fresh access token", async () => {
+  const { route } = setup();
+  const secret = "r".repeat(40);
+  const response = await route(
+    request("/api/v1/auth/developer/refresh", json({ refreshToken: secret })),
+  );
+  assert.equal(response.status, 200);
+  const data = (await response.json()).data;
+  assert.equal(data.accessToken, "fresh-access-token");
+  assert.equal(data.refreshToken, secret);
+  assert.equal(data.userId, "u1");
+});
+
+test("an unknown refresh secret is INVALID_REFRESH", async () => {
+  const { route } = setup();
+  const response = await route(
+    request(
+      "/api/v1/auth/developer/refresh",
+      json({ refreshToken: "x".repeat(40) }),
+    ),
+  );
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, "INVALID_REFRESH");
+});
+
+test("a short refresh secret is a validation error", async () => {
+  const { route } = setup();
+  const response = await route(
+    request("/api/v1/auth/developer/refresh", json({ refreshToken: "short" })),
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
 });
 
 test("a login without a password is a validation error", async () => {
