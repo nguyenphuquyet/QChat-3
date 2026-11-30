@@ -94,6 +94,20 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
       _loading = true;
       _error = null;
     });
+    final library = widget.library;
+    if (library != null) {
+      try {
+        await library.load();
+        final installed = library.entry(widget.appId)?.installedVersion;
+        if (!mounted) return;
+        if (installed != null) {
+          setState(() => _installedVersion = installed);
+        }
+      } on Object {
+        // The local index is a cache; a readable detail still renders without
+        // it, and the next attempt can rescan the installer markers.
+      }
+    }
     try {
       final detail = await _store.detail(widget.appId);
       if (!mounted) return;

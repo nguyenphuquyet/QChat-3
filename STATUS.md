@@ -3685,7 +3685,7 @@ Conflicts and decisions recorded for this milestone:
 | 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install; a failure leaves the previous version installed. Launch is split into task 4b because the on-device service runtime is not wired yet | Done: `miniapps_detail_screen.dart`, `miniapp_install_service.dart`; 6 service + 7 widget tests; report §22.6 |
 | 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Done: `packages/miniapp-device-host`, `assets/miniapp/service-host.js`, `miniapp_service_host.dart`, `miniapp_launcher.dart`; 14 device-host + 12 Dart host + 8 launcher tests; report §22.7 |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Done: `features/miniapps_store/miniapp_library.dart`, `miniapps_library_screen.dart`; store segments and detail/launcher wiring; 12 index + 6 library-screen + 3 store-segment tests; report §22.8 |
-| 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
+| 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Done: `features/miniapps_store/miniapps_routes.dart`, `store_providers.dart`; `main.dart` routes `/miniApps`, `/miniApps/library`, `/miniApps/:appId`; 6 route tests; report §22.9 |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Pending |
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, eight examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Pending |
@@ -3927,10 +3927,60 @@ auto-update success/skip/failure, unsafe path, byte formatting), 6
 segments plus the 6 existing, and the detail/installer suites (15). The full
 mobile suite was not run in this task.
 
+CI for `d645d06` and `a4e8839` failed `pnpm check:miniapp` (and the Flutter
+job's WebView asset step): task 4b rebuilt `packages/miniapp-view-web/dist/
+qchat-view.js` but the copy shipped by `packages/qchat_miniapp_webview/assets`
+was never synced. `259cd58` runs `scripts/sync-miniapp-webview-assets.mjs` and
+commits the copy; the isolation, WebView-asset and device-host checks pass
+locally and the Server/Studio runs for `259cd58` are green. No Dart or iOS code
+changed in that fix, so it spent no macOS minutes.
+
 Labels: the index, rescan, deletion, auto-update and screen states are
 `VERIFIED` by tests. Real directory sizes on a phone, a store-backed update
 download, and a launch recorded as recent are `BLOCKED` on a device and a
 deployed server.
+
+### 22.9 Task 6 report — router, arguments and deep links
+
+Written 2026-11-30:
+
+- **One index per process.** `features/miniapps_store/store_providers.dart`
+  exposes `storeApiProvider` (the authenticated client) and
+  `miniAppLibraryProvider` (a single `MiniAppLibrary`). The store, detail and
+  library routes share both, so an install or favorite on one screen is visible
+  on the next without two instances caching `library.json` separately.
+- **Route widgets.** `features/miniapps_store/miniapps_routes.dart` holds
+  `MiniAppsStoreRoute`, `MiniAppsDetailRoute` and `MiniAppsLibraryRoute`. They
+  supply the callbacks the screens deliberately do not own: the store pushes
+  `/miniApps/:appId` for a store or installed row and `/miniApps/library` for
+  the library button; the library's Browse action pops to the store (or `go`es
+  there on a cold start, where there is nothing to pop).
+- **The router.** `main.dart` now maps `/miniApps` to the store, `/miniApps/
+  library` to the library and `/miniApps/:appId` to the detail. Static routes
+  stay before `:appId`, so `spike` and `library` are never read as app ids. The
+  legacy imports (`miniapps_screen.dart`, `miniapp_runtime_screen.dart`,
+  `models.dart`) left `main.dart`; the `MiniAppSummary` route extra and the
+  bottom-slide `CustomTransitionPage` that wrapped the runtime are gone. The
+  legacy files stay on disk only until task 8 deletes their folder.
+- **Installed state on a cold start.** `MiniAppsDetailScreen._load` now reads
+  the shared index before the store response, so a deep link to an app already
+  installed shows **Open** instead of **Install**. The install path still
+  records the result and the library, so the next detail visit agrees.
+- **Opening an app.** Store rows go to the detail; the library row and the
+  detail's Open action call the launcher, which reads the installed version
+  directory and pushes `MiniAppHostScreen` (task 4b). No route builds a host
+  page from a store model any more.
+
+Evidence: `flutter analyze --no-pub` clean; 6 new route tests pass — cold start
+on `/miniApps`, store → detail → back, cold start on `/miniApps/:appId`,
+`/miniApps/library` not read as an app id, store → library → Browse back, and
+an Installed/Updates row opening the detail. The full mobile suite was not run
+in this task.
+
+Labels: routing, arguments, the back stack and cold-start states are `VERIFIED`
+by widget tests. Real deep links from a notification or an external intent,
+and any launch on a device, are `BLOCKED` until a phone and a deployed server
+exist.
 
 
 

@@ -99,6 +99,9 @@ imply they sync across devices.
 - `/miniApps/:appId` becomes the detail: description, developer, version,
   cohort, `minRuntimeVersion`, the declared permission list with the catalog
   labels, and one primary action — Install, Update, Open, or Unavailable.
+- The route widgets own navigation and one shared `miniAppLibraryProvider`;
+  `/miniApps/library` is a static route registered before `:appId`, and the
+  legacy `MiniAppSummary` route extra no longer exists.
 - `/miniApps/library` (or the library segment) exposes cache size, clear-cache,
   uninstall, auto-update and the recent list.
 - **Cache and updates.** "Cache" means the extra verified versions the installer

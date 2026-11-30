@@ -38,10 +38,8 @@ import 'features/chats/red_packet_design.dart';
 import 'features/payments/money_screen.dart';
 import 'features/payments/wallet_screen.dart';
 import 'features/payments/transfer_screen.dart';
-import 'features/miniapps/miniapps_screen.dart';
-import 'features/miniapps/miniapp_runtime_screen.dart';
-import 'features/miniapps/models.dart';
 import 'features/miniapps_host/miniapp_spike_screen.dart';
+import 'features/miniapps_store/miniapps_routes.dart';
 import 'features/search/search_screen.dart';
 
 GoRoute qchatRoute({
@@ -228,39 +226,25 @@ class _QChatAppState extends ConsumerState<QChatApp> {
           path: '/feature/:kind',
           builder: (_, s) => FeatureScreen(kind: s.pathParameters['kind']!),
         ),
-        qchatRoute(path: '/miniApps', builder: (_, s) => const MiniAppsScreen()),
+        qchatRoute(
+          path: '/miniApps',
+          builder: (_, s) => const MiniAppsStoreRoute(),
+        ),
         // Debug-only Android/iOS diagnostic: the host spike, the page bridge and
-        // the service runtime check. Static route first, so it is never read as
-        // an app id.
+        // the service runtime check. Static routes stay before `:appId`, so
+        // `spike` and `library` are never read as app ids.
         qchatRoute(
           path: '/miniApps/spike',
           builder: (_, s) => const MiniAppSpikeScreen(),
         ),
-        // Mini programs open as a task-style layer over the chat instead of a
-        // page in the navigation stack, so they slide up from the bottom and
-        // slide back down when closed rather than using the sideways push.
-        GoRoute(
+        qchatRoute(
+          path: '/miniApps/library',
+          builder: (_, s) => const MiniAppsLibraryRoute(),
+        ),
+        qchatRoute(
           path: '/miniApps/:appId',
-          pageBuilder: (context, state) => CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: MiniAppRuntimeScreen(
-              appId: state.pathParameters['appId']!,
-              preview: state.extra is MiniAppSummary
-                  ? state.extra as MiniAppSummary
-                  : null,
-            ),
-            transitionDuration: const Duration(milliseconds: 320),
-            reverseTransitionDuration: const Duration(milliseconds: 260),
-            transitionsBuilder: (context, animation, _, child) {
-              final slide = animation.drive(
-                Tween(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).chain(CurveTween(curve: Curves.easeOutCubic)),
-              );
-              return SlideTransition(position: slide, child: child);
-            },
-          ),
+          builder: (_, s) =>
+              MiniAppsDetailRoute(appId: s.pathParameters['appId']!),
         ),
         qchatRoute(
           path: '/sessions',
