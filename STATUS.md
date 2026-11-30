@@ -4546,3 +4546,142 @@ page also shows an Actions "Internal server error" with a correlation ID. That
 is runner provisioning, not this tree; the same workflow passed on this branch
 (Studio #156-#159) and produced the two artifacts above.
 
+### 22.17 Production Mini App store - four defects and a published test app
+
+Written 2026-11-30, after the M11 deployment in §22.16.
+
+The owner reported that Mini Apps on the iOS app showed `HTTP_ERROR` against the
+production server and asked for a real app to be published. Nothing was wrong
+with the store data itself: the production database had no `Developer` row, no
+project and no build, because four separate defects stood between a developer
+and a working store. Each one is proven below with the request that failed.
+
+**Defect 1 - the mobile client asked for `/api/api/v1/...`**
+
+`QChatClient.dio.baseUrl` already ends in `/api`, and `StoreApi.prefix` was
+`/api/v1`, so every store request went to `/api/api/v1/store/apps`. That path
+matches no route, falls through to the legacy catch-all, and the gateway
+answered `401 {"error":"UNAUTHORIZED"}`; `store_api.dart` turns any
+`badResponse` into the string `HTTP_ERROR`, which is what the screen showed. The
+same mistake hid in telemetry and crash reporting. `138f42d` keeps every path
+relative to the client's base (`/v1`, `/v1/analytics/events`, `/v1/crashes`) and
+the tests now build their Dio with a base URL that ends in `/api`, so the test
+assertion is the real join. `b1651a1` did the same for the installer fixture,
+whose expectation had been written against a base URL without `/api`.
+
+**Defect 2 - `MiniApp.developerId` referenced `User`, not `Developer`**
+
+`POST /api/v1/apps` answered `404 {"error":{"code":"NOT_FOUND"}}` on production
+and `GET /api/v1/apps` answered `200 {"items":[]}`. Every `/api/v1` module
+scopes an app by `MiniApp.developerId` and writes the id of the caller's
+`Developer` account (`resolveAppCaller` -> `identity.developer.id`, ADR 024),
+but the column had a foreign key to `User`, so Prisma raised `P2003`, which the
+router maps to 404. Reads filtered by a `Developer` id that no row carried, which
+is why the list was empty instead of failing. The M9 in-memory stores could not
+see this: only PostgreSQL enforces it.
+
+`8f40adf` points the relation at `Developer` (`Developer.apps MiniApp[]`, no
+`User.miniApps`) and adds `202611300002_miniapp_owner_developer`. The migration
+creates the missing developer account and its `OWNER` membership for every
+existing app owner, rewrites `developerId`, and moves the foreign key. The
+admin queries that counted a user's apps moved to `developer: { userId }`.
+
+The first dry-run failed, and that was the point of running it: the `UPDATE`
+wrote a `Developer` id while the old `User` key was still attached, so the
+statement was rejected. `0b61674` drops the key before the rewrite and re-adds
+it afterwards. The second dry-run, inside `BEGIN ... ROLLBACK`, reported
+`UPDATE 2`, both apps on `b5a8f165-...`, and zero rows left pointing at a user id.
+
+**Defect 3 - the public Next route never exported `PUT`**
+
+With defect 2 fixed, `PUT /api/v1/projects/:id/source` still answered an empty
+`405`. `apps/server/app/api/[...path]/route.ts` exported `GET`, `POST`, `PATCH`,
+`DELETE` and `OPTIONS` only, and Next answers a method that a route file does
+not export before the handler runs. Every unit test passed because they call the
+router directly. `6b8fdcf` exports `PUT` and adds `PUT` to the CORS
+allow-methods; `tests/v1-route-methods.test.ts` reads the `/api/v1` modules,
+collects every `method: "X"` they declare, and fails unless the public,
+Developer Center and admin route files each export it. The guard was checked
+against the previous file (`0b61674` did not export `PUT`) and passes on the fix.
+
+Note that the Developer Center proxy already exported `PUT`, so an upload from
+the console worked while the public API could not: the owner published
+`qchat.hello` from a browser session during this deployment (audit seq 3-6,
+`project.source`, `build.create`, `release.publish`, 16:23-16:26 UTC).
+
+**Defect 4 - the mobile trust store was empty**
+
+`miniAppTrustedPackageKeys` was `{}` with the comment "empty until the signing
+service issues the production key", so a downloaded package would have failed
+with `PACKAGE_SIGNATURE_INVALID` on any device even after the three fixes. The
+signer has held `prod-1` since §22.16, so the key is now pinned:
+
+```dart
+const miniAppTrustedPackageKeys = <String, String>{
+  'prod-1': 'MCowBQYDK2VwAyEA6qn4H6D5HfPE2LnkdhkQUFnrf6AwLBCDxloTWSDOkC0=',
+};
+```
+
+`miniapp_package_test.dart` asserts the store pins exactly that key and still
+refuses a package signed with an unknown `keyId`.
+
+**Deployed**
+
+Backup first: `/opt/qchat/backups/qchat-20261130T161701Z.sql.gz` (187 KB,
+`pg_dump` plain SQL) and a copy in `%TEMP%\opencode\vps-backups\`. The checkout
+was moved to `6b8fdcf` and the image rebuilt as `qchat-backend:20261130-6b8fdcf`
+(`QCHAT_VERSION=20261130-6b8fdcf`). The `migrate` service applied
+`202611300002_miniapp_owner_developer`; `prisma migrate status` reports 31
+migrations and "Database schema is up to date". The VPS checkout fetches from
+the `github` remote: its `origin` still points at the retired `QChat-1`
+repository, so `git merge --ff-only origin/main` fails there.
+
+**Published test app**
+
+| Field | Value |
+|---|---|
+| app | `qchat.hello`, "QChat Hello", category `tools` |
+| owner | `quyetguic@gmail.com` through developer account `b5a8f165-970b-4c83-9519-0d3fc3be9e79` |
+| project | slug `hello`, source revision 3 (5,229-byte archive) |
+| builds | `1.0.0` (owner's console) and `1.0.1` (deployment check), both `SUCCEEDED` on attempt 1 |
+| release | channel `stable`, `1.0.1`, rollout 100%, `1.0.0` kept as `previousVersion` |
+| package | 6,500 bytes, signed `prod-1`, entry `pages/index/index`, 2 pages, 11 declared permissions |
+
+**Evidence from the running server**
+
+| Check | Result |
+|---|---|
+| `GET /api/v1/apps` as the owner | 200 with `qchat.hello` and the two legacy `mp_*` apps |
+| `POST /api/v1/apps` | 200 (was 404) |
+| `PUT /api/v1/projects/:id/source` | 200, revision 3 (was an empty 405) |
+| `POST /api/v1/projects/:id/builds` | 200, `QUEUED` -> `SUCCEEDED`, `attempts: 1` |
+| `POST /api/v1/apps/qchat.hello/releases` | 200, stable `1.0.1`, rollout 100 |
+| `GET /api/v1/store/apps` | 200, lists `QChat Hello 1.0.1 [tools]` |
+| `GET /api/v1/store/apps/qchat.hello` | 200, `channel=stable`, entry `pages/index/index`, 2 pages, 11 permissions |
+| `GET /api/v1/store/apps/qchat.hello/download` | 200, `1.0.1`, 6,500 bytes, `prod-1` |
+| fetching the signed URL and hashing it | 200, 6,500 bytes, sha256 matches the download record |
+| `GET /api/v1/store/apps` anonymously | 401, so the store still needs a session |
+| `GET /api/health` | 200 |
+| `prisma migrate status` | up to date (31 migrations) |
+| containers | `server` healthy, `realtime`, `signer`, `worker` up, `gateway`, `postgres`, `redis`, `storage` up |
+
+**Labels**
+
+- `VERIFIED`: the three server defects are fixed and the whole publish path
+  (create app, upload source, build, sign, release, list, detail, download,
+  byte-level sha256) ran on production.
+- `VERIFIED`: `138f42d`, `b1651a1`, `8f40adf`, `0b61674` and `6b8fdcf` pass
+  `pnpm typecheck`, `pnpm test` (270/270) and `check:legacy`, and
+  `flutter analyze` plus the targeted mobile suites pass.
+- `UNVERIFIED`: no phone ran any of this. The installed iOS binary is older than
+  `138f42d` and still asks for `/api/api/v1/store/apps`, so the owner will keep
+  seeing `HTTP_ERROR` until the app is rebuilt and installed; the pinned key is
+  in the same tree. Android is untested by the owner.
+- `BLOCKED`: real-device evidence for iOS and Android, and the 4.7.2 submission,
+  for the reasons in §22.16.
+- The two legacy `mp_*` apps are still `PUBLISHED` with no channel release, so
+  the store lists only `qchat.hello`. Their `.japp` artifacts stay in the
+  `qchat-private` bucket (register row 54 stays `Blocked`); re-publishing them
+  needs a source upload, not a data migration.
+
+

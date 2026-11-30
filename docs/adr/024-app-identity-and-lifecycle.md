@@ -39,6 +39,14 @@ A caller never sees another account's app: a scoped query returns 404, not 403,
 so the route does not confirm that an app id exists. The handler and the store
 both check the role, like the developer routes.
 
+`MiniApp.developerId` therefore stores a `Developer.id`. The column originally
+referenced `User`, so a developer-account id could not be written (`POST /apps`
+failed the foreign key) and every scoped read came back empty. Found on
+production on 2026-11-30; migration `202611300002_miniapp_owner_developer`
+rewrites the column and moves the foreign key to `Developer`. The owner of an
+app is the account, not the person behind it — a membership change inside the
+account does not touch the app's ownership.
+
 ### 3. The status machine
 
 ```

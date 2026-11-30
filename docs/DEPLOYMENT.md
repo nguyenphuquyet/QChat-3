@@ -132,11 +132,14 @@ The Mini App schema is applied by these migrations, in order:
 `202611290002_mini_app_projects`, `202611290003_mini_app_builds`,
 `202611290004_mini_app_packages`, `202611290005_mini_app_versions`,
 `202611290006_mini_app_crashes`, `202611290007_mini_app_audit`,
-`202611290008_admin_controls` and `202611300001_retire_legacy_miniapp_review`.
-They are additive except the last one, which only drops the retired review
-tables and the two obsolete version columns; it does not touch chat, wallet or
-media rows. A rollback to an image built before them leaves the new tables
-unused, which is safe.
+`202611290008_admin_controls`, `202611300001_retire_legacy_miniapp_review` and
+`202611300002_miniapp_owner_developer`. They are additive except the last two:
+`001` only drops the retired review tables and the two obsolete version columns,
+and `002` rewrites `MiniApp.developerId` from user ids to the owning `Developer`
+ids and moves the foreign key with it (it creates the missing developer
+accounts and `OWNER` memberships first). Neither touches chat, wallet or media
+rows. Back up before `002`: it is the only migration that rewrites existing
+`MiniApp` rows.
 
 After deployment, verify the flow with a Developer Center login at `/developer`
 (upload a source ZIP, queue a build, download the signed package, publish a
