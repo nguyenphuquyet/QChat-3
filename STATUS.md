@@ -2,8 +2,9 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M11 — QChat integration and production**, task 1 done
-  (ADR 038, boundaries and the task plan); task 2 (mobile store client) next.
+- **Current milestone:** **M11 — QChat integration and production**, tasks 1–3 done
+  (ADR 038, mobile store client, discovery screen); task 4 (detail, permissions
+  and install/update) next.
   **M10 — Desktop Developer IDE** is closed on code, tests and build (report
   §21.12).
   **M9 — Backend platform** is done on code, tests and build
@@ -36,7 +37,7 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
-- **M11:** `IN PROGRESS` (task 1 done; plan §22; ADR 038; store, removal, monitoring and deployment next)
+- **M11:** `IN PROGRESS` (tasks 1–3 done; plan §22; ADR 038; detail/install, removal, monitoring and deployment next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3680,7 +3681,7 @@ Conflicts and decisions recorded for this milestone:
 |---|---|---|---|
 | 1 | M11 boundaries, ADR 038 and the task plan | ADR 038 accepted; this section; register row 17 points at both new trees | Done: `docs/adr/038-mobile-store-and-legacy-retirement.md`; §22; register note updated |
 | 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Done: `features/miniapps_store/store_api.dart` (`StoreApi`, `StoreApp`, `StoreAppDetail`, `StoreRelease`, `StorePackage`, `StoreDownload`, `StoreLocation`, `StoreFailure`); 7 unit tests; report §22.4 |
-| 3 | Store discovery screen | `/miniApps` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call | Pending |
+| 3 | Store discovery screen | `MiniAppsStoreScreen` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call. It is built and tested but not routed yet: the `/miniApps` switch is task 6, so the app keeps the legacy screen until then | Done: `features/miniapps_store/miniapps_store_screen.dart`; 6 widget tests; report §22.5 |
 | 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install → host launch; failure leaves the previous version | Pending |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
@@ -3731,6 +3732,45 @@ The full mobile suite was not run in this task.
 Labels: the parser and transport mapping are `VERIFIED` by the tests. A live
 listing, a real signed download and any device rendering are `BLOCKED` on a
 deployed server and a phone.
+
+### 22.5 Task 3 report — store discovery screen
+
+Written 2026-11-30:
+
+- **Screen.** `features/miniapps_store/miniapps_store_screen.dart` adds
+  `MiniAppsStoreScreen`, a `ConsumerStatefulWidget` that loads
+  `StoreApi.list()` once and filters the result locally by search text (name,
+  description, developer) and by a category chip built from the loaded apps. It
+  reuses `QChatPage`, `QChatTextInput`, `QChatButton`, `QChatLoading`,
+  `QChatEmptyState`, `QChatRefresh`, `QChatDots`, `QChatIcon` and the
+  `miniApps*` localization keys; the card is plain `Container`/`GestureDetector`
+  with the same press tint as the legacy list, so no Material widget enters the
+  tree. The store search endpoint does not exist (ADR 031 keeps the store
+  read-only), so filtering is local by design.
+- **Injection.** `api` is optional: the route builder (task 6) leaves it null
+  and the screen reads `clientProvider`; tests pass a `StoreApi` over a fake
+  `HttpClientAdapter`. `onOpen` hands the `StoreApp` to the caller instead of
+  pushing a route, so the screen does not own navigation yet.
+- **Errors.** A `StoreFailure` renders the localized message plus the raw code
+  and a Retry that re-requests; the screen never shows an empty store on a
+  failed call. Pull-to-refresh re-requests and shows `QChatDots` while it runs.
+- **Route.** Deliberately not routed in this task: `main.dart` still builds the
+  legacy `MiniAppsScreen` for `/miniApps` until task 6 flips the router, so the
+  app never shows a half-wired screen and the legacy tree stays deletable in
+  one commit.
+
+Evidence: `flutter analyze --no-pub` clean for the whole app; the Material scan
+on `features/miniapps_store` is empty; `test/miniapps_store_screen_test.dart`
+passes 6/6 — listing over `/api/v1/store/apps`, local search without a second
+request, category chip narrow/clear, failure + code + Retry, `onOpen`, and the
+empty state. Every recorded request path is asserted to stay under
+`/api/v1/store/` and to contain no `miniapps` segment, which pins the "no legacy
+API call" requirement to a check rather than a comment. The full mobile suite
+was not run in this task.
+
+Labels: the rendering, filtering and error paths are `VERIFIED` by widget tests
+on the in-process harness. A live store on a phone, real icons over the network
+and a signed-in session are `BLOCKED` on a deployed server and a device.
 
 
 
