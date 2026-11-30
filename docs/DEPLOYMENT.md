@@ -90,18 +90,20 @@ previous image.
 
 ## Mini Apps
 
-Mini App builds are immutable `.japp` packages and are not reproducible from
-Git, so they must be backed up together with PostgreSQL. Two storage modes exist
-and the server picks one automatically:
+A Mini App package is an immutable `.qxpkg` object: its bytes, SHA-256 and
+signature never change. Packages are not reproducible from Git alone, so back up
+both the database and the package objects. Two storage modes exist and the
+server picks one automatically:
 
-- **S3 (default when configured)** — if `S3_ENDPOINT`, `S3_ACCESS_KEY` and
-  `S3_SECRET_KEY` are set, builds are written to the private bucket
-  (`S3_BUCKET`, default `qchat-private`) under `miniapps/<appId>/<uuid>.japp`.
-  The client receives a presigned URL valid for 120 seconds.
-- **Filesystem** — without S3 credentials, builds are written to
-  `MINIAPP_STORAGE_DIR` and served through the HMAC-signed
-  `/api/miniapps/blob` endpoint. `MINIAPP_SIGNING_SECRET` must be a long random
-  value; rotating it invalidates outstanding download links only.
+- **S3** — when `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` are set,
+  artifacts are written to the private bucket (`S3_BUCKET`, default
+  `qchat-private`) under `artifacts/<appId>/<buildId>/<sha256>.qxpkg` and source
+  archives under `sources/<appId>/<projectId>/r<revision>-<nonce>.zip`. Downloads
+  are short-lived presigned URLs.
+- **Filesystem** — without S3 credentials, objects are written under
+  `MINIAPP_STORAGE_DIR` and served through the HMAC-signed `/api/v1/blob`
+  endpoint. `MINIAPP_SIGNING_SECRET` must be a long random value; rotating it
+  invalidates outstanding download links only.
 
 The VPS compose file mounts the named volume `miniapps` at
 `/var/lib/qchat/miniapps` and sets `MINIAPP_STORAGE_DIR` accordingly, so the
@@ -115,12 +117,10 @@ cd /opt/qchat
 #   MINIAPP_STORAGE_DIR=/var/lib/qchat/miniapps
 #   MINIAPP_SIGNING_SECRET=<long random secret>
 
-# Apply the Mini App schema. `migrate` runs on every `up`, so this is only
-# needed to confirm the migration folder exists before deploying:
+# Confirm the migration folder is current. `migrate` applies it on every `up`.
 docker compose --env-file .env -f infra/compose.vps.yaml run --rm migrate \
   npx prisma migrate status --schema apps/server/prisma/schema.prisma
 
-# Build and deploy as usual, then restart the gateway (upstream address change).
 docker compose --env-file .env -f infra/compose.vps.yaml build server
 docker compose --env-file .env -f infra/compose.vps.yaml up -d --no-build
 docker compose --env-file .env -f infra/compose.vps.yaml restart gateway
@@ -128,51 +128,49 @@ docker compose --env-file .env -f infra/compose.vps.yaml ps -a
 curl --fail https://chat.nguyenphuquyet.online/api/health
 ```
 
-The migrations that add Mini App support are
-`apps/server/prisma/migrations/202610240002_mini_apps` (tables and indexes),
-`202610260001_qapp_format` (native package columns) and
-`202610260002_qapp_only_default` (default format). They are additive: they do not
-rewrite existing message, wallet or media rows. A rollback to an image built
-before these migrations leaves the new tables unused, which is safe; dropping
-them is a separate, destructive operation.
+The Mini App schema is applied by these migrations, in order:
+`202610240002_mini_apps`, `202611290001_developer_accounts`,
+`202611290002_mini_app_projects`, `202611290003_mini_app_builds`,
+`202611290004_mini_app_packages`, `202611290005_mini_app_versions`,
+`202611290006_mini_app_crashes`, `202611290007_mini_app_audit`,
+`202611290008_admin_controls` and `202611300001_retire_legacy_miniapp_review`.
+They are additive except the last one, which only drops the retired review
+tables and the two obsolete version columns; it does not touch chat, wallet or
+media rows. A rollback to an image built before them leaves the new tables
+unused, which is safe.
 
-After deployment, verify the flow with a Developer Center login at
-`/developer` (upload, submit, admin approve, release) or run the API smoke
-script against the public origin:
+After deployment, verify the flow with a Developer Center login at `/developer`
+(upload a source ZIP, queue a build, download the signed package, publish a
+release, install from the store) and with the `tests/v1-*.test.ts` suites
+against the running image. The legacy Mini App smoke script was removed with the
+legacy surface, so a smoke run against a deployed server stays a `BLOCKED`
+deployment item until production access exists.
 
-```sh
-cd /opt/qchat
-docker compose --env-file .env -f infra/compose.vps.yaml exec -T server \
-  env BASE_URL=http://127.0.0.1:3000 node scripts/miniapps-smoke.mjs
-```
-
-The smoke script creates its own throwaway developer account, promotes it to
-ADMIN directly in the database to exercise the review console, runs the whole
-upload → review → release → download → rollback → revoke flow, then deletes its
-records. It therefore needs the same `DATABASE_URL` as the server and should be
-run only against a disposable or freshly backed-up environment. Run it from the
-host instead (with `BASE_URL=https://chat.nguyenphuquyet.online` and the
-production `DATABASE_URL`) if the script is not present in the image.
-
-Back up builds with the database:
+Back up packages with the database:
 
 ```sh
-# PostgreSQL (includes app, version, review, release and API-key rows)
+# PostgreSQL (apps, projects, builds, packages, versions, releases, events)
 docker compose --env-file .env -f infra/compose.vps.yaml exec -T postgres \
   pg_dump -U qchat -Fc qchat > qchat.dump
 
-# Filesystem fallback, when used
+# Filesystem adapter, when used
 docker run --rm -v qchat_miniapps:/data -v "$PWD":/backup alpine \
   tar czf /backup/miniapps.tgz -C /data .
 
-# S3 mode: use an S3 client with the private credentials
-# aws --endpoint-url "$S3_ENDPOINT" s3 sync s3://qchat-private/miniapps ./miniapps
+# S3 adapter: sync the private prefix with the credentials the server uses
+# aws --endpoint-url "$S3_ENDPOINT" s3 sync s3://qchat-private ./miniapps
 ```
 
-Restore the database first, then the build objects with their original keys;
-`MiniAppVersion.storageKey` points at those keys, so renaming or flattening the
+Restore the database first, then the objects with their original keys:
+`MiniAppPackage.storageKey` points at `artifacts/...` and
+`MiniAppProject.storageKey` at `sources/...`, so renaming or flattening the
 prefix breaks downloads. Validate one released app end-to-end before switching
 traffic back.
+
+Objects under the older `miniapps/<appId>/<uuid>` prefix belong to builds of
+the retired system. The current platform does not read them; keep them until the
+production Mini App export (register row 54) is resolved, because the owner's
+decision may still need the original bytes.
 
 ### Build worker and signing service (`/api/v1`)
 

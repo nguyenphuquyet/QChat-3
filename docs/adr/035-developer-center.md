@@ -10,8 +10,8 @@
 ## Context
 
 The legacy Developer Center (`apps/developer/dashboard.tsx`, 139 KB) talks to
-`/api/developer/*`, which proxies the legacy `/api/miniapps/*` surface. That
-surface is read-only from M9 and is removed in M11. Everything task 13 needs —
+`/api/developer/*`, which proxied the legacy `/api/miniapps/*` surface. That
+surface was read-only from M9 and was removed in M11. Everything task 13 needs -
 apps, projects, source uploads, builds, packages, versions, releases,
 permissions, analytics and crashes — now exists only under `/api/v1`.
 
@@ -87,12 +87,11 @@ The UI hides write controls when the account role is `VIEWER`, but every route
 still resolves the caller and the store repeats `canWriteApps`. A hand-crafted
 request from a VIEWER gets `403 FORBIDDEN`, not a hidden button.
 
-### 5. The legacy dashboard moves to `/developer/legacy`
+### 5. The legacy dashboard was retired
 
-`/developer` now renders the v1 center. `apps/server/app/developer/legacy/page.tsx`
-re-exports the old dashboard unchanged, so the legacy review flow stays
-reachable until M11 removes `/api/miniapps/*`. It is not linked from the v1
-navigation: it is a compatibility door, not a second product.
+`/developer` renders the v1 center. M11 task 10 removed
+`apps/developer/dashboard.tsx` and the `/developer/legacy` page together with
+`/api/miniapps/*`, so there is no compatibility door and no second product.
 
 ## Consequences
 
@@ -102,8 +101,8 @@ navigation: it is a compatibility door, not a second product.
   the session secret.
 - `RELEASE_CONFLICT` is visible and recoverable: the form sends the timestamp it
   read, and the user refreshes.
-- The legacy dashboard stays deployed and unmaintained until M11. That is a
-  deliberate, dated exception, not a permanent dual surface.
+- The legacy dashboard stayed deployed and unmaintained until M11 task 10, which
+  deleted it with the legacy API; there is now one Developer Center.
 - The UI is untested by the Node suite; it is type-checked and built by
   `pnpm build`. Browser evidence is `UNVERIFIED` until a real session runs
   against a deployed server with PostgreSQL, Redis and the worker.

@@ -199,19 +199,9 @@ until a real low-end device is named. Targets are confirmed as the M0 baseline.
 | Memory above host idle baseline | ≤ 200 MB peak | — | Blocked (no device) |
 | Install 2 MB package incl. verification | ≤ 3 s | — | Blocked (no device) |
 
-## Part 2 — Legacy QApp inventory (informational only)
+## Part 2 — Legacy QApp system
 
-This part describes what the legacy system does today. It supports no claim
-about the new runtime and is deleted in M11 with the legacy system.
-
-| Area | Legacy behaviour |
-|---|---|
-| Source format | TSX compiled with esbuild to `app.js`; `@mna/qchat` hooks and components |
-| UI | A JSON virtual tree mapped to Flutter widgets; TDesign leaf controls; Cupertino overlay motion |
-| Logic | QuickJS (`flutter_js`) inside the Flutter process; `__qchatNative` JSON bridge; timers via host wake |
-| Package | `.japp` ZIP: `manifest.json`, `app.js`, `metadata.json`, `permissions.json`, `assets/` |
-| APIs | `getAppInfo`, `getSystemInfo`, `getUserInfo`, `chooseImage`, `share`, navigation, toast, storage, `request`, `fetch` |
-| Server | `/api/miniapps/*` store/developer/review/release; manual review; `.japp` storage |
-| IDE | Tauri Studio with Monaco TSX and the qapp CLI |
-| Theme | No per-app `qxColorScheme`; the legacy renderer follows the host palette |
-| Compatibility | Measured only by the repository's own contract tests; no WeChat comparison |
+The legacy QApp system no longer exists: the TSX SDK, `.japp` packages, the
+QuickJS-in-Flutter runtime, the review queue and the `/api/miniapps/*` surface
+were removed in M11. It is not a compatibility target. Every removed file and
+the proof for it are recorded in [`docs/qapp-removal.md`](qapp-removal.md).

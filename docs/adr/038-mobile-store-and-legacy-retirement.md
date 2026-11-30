@@ -1,6 +1,7 @@
 # ADR 038 — The mobile store reads `/api/v1` and the legacy QApp runtime is retired with proof
 
-- **Status:** ACCEPTED (M11 task 1)
+- **Status:** ACCEPTED (M11 task 1); implemented through task 10. Task 11 adds
+  the mechanical `check:legacy` proof and task 12 the deployment notes.
 - **Date:** 2026-11-30
 - **Milestone:** M11 (QChat integration and production)
 - **Implements:** the "QChat integration and production" row of the V8.7
@@ -146,7 +147,7 @@ The milestone removes in dependency order, one commit per stop:
 2. store, detail and library screens;
 3. router switch and the delete of the legacy mobile tree, its ten `qapp_*`
    tests, the TDesign island and the `tdesign_flutter` dependency;
-4. `packages/miniapp-framework`, the eight legacy examples, tracked `.japp`
+4. `packages/miniapp-framework`, the ten legacy examples, tracked `.japp`
    files, the legacy UI contract and its generator;
 5. the server legacy surface: `/api/miniapps/*`, the `app/api/[...path]`
    miniapp branch, the review queue, the reviewer preview, `MiniAppReview`,
@@ -156,14 +157,22 @@ The milestone removes in dependency order, one commit per stop:
    branch and the TDesign rule in `apps/mobile/AGENTS.md` §7 and the root
    `AGENTS.md`.
 
-Proof is a script, not a claim: `scripts/check-legacy-removal.mjs` greps the
-shipped trees for `features/miniapps/`, `qapp_`, `MiniAppRuntimeScreen`,
-`tdesign_flutter`, `/api/miniapps`, `miniapp-framework`, `.japp` and the retired
-script names, and fails on a match outside the allowlist (this ADR, the removal
-register, `STATUS.md`, historical migrations and test fixtures that assert the
-absence). `pnpm check:legacy` runs it and CI runs `pnpm check:legacy` next to
-the existing isolation and asset checks. A final `git grep` with the same
-patterns is recorded in the exit report.
+Proof is a script, not a claim: `scripts/check-legacy-removal.mjs` greps every
+tracked file for the identifiers in `docs/qapp-removal.md` (`qapp`, `.japp`,
+`@mna/qchat`, `FlutterJsQappRuntime`, `__qchatNative`, `MiniAppRuntimeScreen`,
+`features/miniapps/`, `/api/miniapps`, `miniapp-framework`, the legacy examples,
+the UI contract and generator, `MiniAppReview`, `MiniAppPermissionRequest`, the
+removed smoke script and Studio resource names) and fails on a match outside an
+explicit exception. The exceptions are historical records (this ADR, the audit,
+the removal register, `docs/compatibility.md`, `STATUS.md`) and applied
+migrations; a current file that must name a removed item is listed in `ALLOW`
+with the exact tokens it may contain and a reason, and an entry that no longer
+matches is itself a failure. `pnpm check:legacy` runs it and
+`.github/workflows/legacy.yml` runs it on every push and pull request with no
+path filter, so no change can skip it. The mobile Material/TDesign rule is
+separate: it is enforced by `flutter analyze` and the mobile `AGENTS.md`, not by
+this grep, because the photo picker imports a Material-based package. A final
+`git grep` with the same patterns is recorded in the exit report.
 
 ### 7. Server data migration
 

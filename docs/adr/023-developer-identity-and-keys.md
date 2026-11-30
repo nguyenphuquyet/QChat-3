@@ -94,17 +94,17 @@ create, list, rotate and revoke; no request is authenticated by a key.
 
 ### 6. Relationship to the legacy `MiniAppApiKey`
 
-`DeveloperApiKey` is account-scoped. The legacy `MiniAppApiKey` stays the
-per-app key of `/api/miniapps/*` until that surface is replaced (register rows
-29 and 40). Task 4 decides whether an app restriction is a scope on the
-developer key or a join row; it does not silently duplicate the legacy table.
-The legacy table is dropped with the legacy surface in M11, not before, because
-the legacy route still reads it.
+`DeveloperApiKey` is account-scoped. The legacy `MiniAppApiKey` was the per-app
+key of `/api/miniapps/*` while that surface existed (register rows 29 and 40).
+Task 4 decided that an app restriction is not a scope on the developer key; it
+did not duplicate the legacy table. The legacy route stopped reading the table
+when M11 task 10 removed the surface, so it keeps only its historical rows and
+no code writes a new key.
 
 This is the one register conflict in task 3: row 29 says "API keys" adapt in
-M9, while row 35 keeps `MiniAppApiKey` under ADAPT until M11. The split above
-resolves it — account keys are new, the legacy per-app table is untouched and
-its removal stays with row 40.
+M9, while row 35 keeps `MiniAppApiKey` under ADAPT. The split above resolved it:
+account keys are new, the legacy per-app table was left untouched and its
+surface was removed with row 40.
 
 ## Consequences
 
@@ -112,9 +112,10 @@ its removal stays with row 40.
   session the mobile app uses.
 - Owner protection and the double role check make an ownerless account and a
   privilege bypass impossible through the new routes.
-- Two key tables exist until M11. They have different scopes and different
-  routes, and the register records both, so this is a deliberate transition
-  rather than an accidental duplicate.
+- The two key tables had different scopes and different routes until M11, when
+  the legacy surface (and the route that read `MiniAppApiKey`) was removed; the
+  register records both, so the coexistence was a deliberate transition rather
+  than an accidental duplicate.
 - The PostgreSQL implementation of these rules is written but not executed
   here; integration evidence is `BLOCKED` on production access. The 26 route
   tests run against the in-memory store, which implements the same interface.

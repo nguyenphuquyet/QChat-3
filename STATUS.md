@@ -3691,8 +3691,8 @@ Conflicts and decisions recorded for this milestone:
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Done: 24 legacy files and 12 tests deleted; `tdesign_flutter` + `flutter_js` and the flutter_js Gradle workaround removed; AGENTS §7 retired and sections renumbered; `flutter analyze` clean; report §22.11 |
 | 9 | Legacy packages and artifacts removal | `miniapp-framework`, ten TSX examples, `.japp` files, legacy UI contract and generator deleted; workspace and lockfile clean | Done: `packages/miniapp-framework` and `packages/miniapp-examples` deleted with ten tracked `.japp` files; UI contract + generator and four root scripts removed; workspace, lockfile and `tsconfig` excludes clean; Studio resolves its own `esbuild`; `pnpm typecheck` and `check:miniapp` pass; report §22.12 |
 | 10 | Server legacy removal and migration | Legacy routes, review queue, preview, two tables and two columns removed; migration applied on code; `/api/v1` suites still green | Done: `modules/miniapps.ts`, package/preview services, legacy cookie proxy, both legacy dashboards and `/legacy` pages deleted; review/permission tables and `format`/`sdkVersion` columns dropped by `202611300001_retire_legacy_miniapp_review`; filesystem download moved to `/api/v1/blob`; `pnpm typecheck`, `pnpm test` (267) and the Next route build green; report §22.13 |
-| 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Pending |
-| 12 | Deployment notes and M11 exit check | `DEPLOYMENT.md` updated; per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
+| 11 | Root cleanup and proof | Root scripts/env/docs, legacy docs, backup branch and the root AGENTS section removed; `check:legacy` green; register rows closed | Done: `scripts/check-legacy-removal.mjs` greps every tracked file (989) and allows 70 reasoned references in 46 file/token pairs; `pnpm check:legacy` and `.github/workflows/legacy.yml` run it on every push/PR; both platform guides rewritten, `docs/miniapp-ui-reference.md` deleted, ADRs 007/022/023/030/032/034/035/036/038 updated, the `docs/DEPLOYMENT.md` legacy section replaced and `README.md` refreshed; remote `backup/miniapp-webview-1e88215` deleted; register 53/54; report section 22.14 |
+| 12 | Deployment notes and M11 exit check | New-runtime deployment notes (`/api/v1` worker, signer keys, `/api/v1/blob` storage, migration list); per-item `PASS`/`BLOCKED`; section 12.4 proof recorded | Pending |
 
 ### 22.3 Task 1 report — boundaries, ADR 038 and the task plan
 
@@ -4090,8 +4090,11 @@ deleted tree. The full mobile suite was not run.
 
 Labels: deletion, dependency removal, rules and the routed store are `VERIFIED`
 by analyze and the store/route tests. The Android Gradle build with the removed
-`flutter_js` workaround is checked by CI after the push; a device run remains
-`BLOCKED`. No iOS code changed, so this task expects no macOS minutes.
+`flutter_js` workaround is checked by CI: Flutter app #351 on `a1d198f`
+succeeded in 11m36s (analyze, tests, debug APK and web), so removing the
+workaround did not break the Android build. A green build is `VERIFIED` for
+"builds" only; a device run remains `BLOCKED`, and no iOS code changed, so this
+task spent no macOS minutes.
 
 ### 22.12 Task 9 report — legacy packages and artifacts removal
 
@@ -4141,10 +4144,12 @@ legacy importer.
 
 Labels: the deletions, the workspace/lockfile/`tsconfig` cleanup, the root
 script removal and the sidecar resolution are `VERIFIED` by the lockfile, the
-typecheck, `check:miniapp` and a real sidecar bundle. The CI build of every
-package against the new lockfile is checked after the push; a device run and a
-real Studio packaging flow are `BLOCKED` on a device and a deployed server. No
-iOS code changed, so this task expects no macOS minutes.
+typecheck, `check:miniapp` and a real sidecar bundle. CI on `2fc73b3` is green:
+Server #214 succeeded in 2m44s, Mini App Studio #155 in 5m45s and Flutter app
+#353 in 12m26s, so every package builds against the new lockfile. A green build
+is `VERIFIED` for "builds" only; a device run and a real Studio packaging flow
+are `BLOCKED` on a device and a deployed server. No iOS code changed, so this
+task spent no macOS minutes.
 
 ### 22.13 Task 10 report — server legacy removal and migration
 
@@ -4213,4 +4218,60 @@ minutes.
 
 
 
+
+### 22.14 Task 11 report - root cleanup and mechanical proof
+
+Written 2026-11-30.
+
+- **Check script.** `scripts/check-legacy-removal.mjs` greps every tracked file
+  for the identifiers in `docs/qapp-removal.md`: `qapp`, `.japp`,
+  `@mna/qchat`, `FlutterJsQappRuntime`, `__qchatNative`,
+  `MiniAppRuntimeScreen`, `features/miniapps/`, `/api/miniapps`,
+  `miniapp-framework`, `miniapp-examples` (excluding the current
+  `-v2` package), `miniapp-ui.contract.json`, `miniapp-ui-reference`,
+  `generate-miniapp-ui`, `MiniAppReview`, `MiniAppPermissionRequest`,
+  `miniapps-smoke`, `prepare-cli.mjs`, `qchat-sdk.generated.ts` and
+  `miniapp-preview`.
+- **Allowlist.** The script exits non-zero with the file, line, matched token
+  and a reason. ADRs, the audit, the register, `docs/compatibility.md`,
+  `STATUS.md` and applied migrations are excluded as historical records. A
+  current file that must name a removed item is listed in `ALLOW` with the
+  exact tokens it may contain and why; a token not listed for that file still
+  fails, and an entry whose file no longer matches fails too. Current result:
+  989 tracked files scanned, 70 allowlisted references in 46 file/token pairs.
+- **CI.** `package.json` has `check:legacy`; `.github/workflows/legacy.yml`
+  runs `node scripts/check-legacy-removal.mjs` on every push and pull request
+  with no path filter, so a mobile-only, Studio-only or docs-only change cannot
+  skip the guard. The job needs only the preinstalled Node and the checkout.
+- **Branch.** `git push origin --delete backup/miniapp-webview-1e88215`
+  deleted the earlier WebView branch; `git ls-remote --heads origin` now shows
+  only `feat/miniapp-webview`, which is left untouched because it may hold
+  user work.
+- **Docs and root files.** `docs/MINIAPPS.md` and
+  `docs/MINIAPP-DEVELOPER-GUIDE.md` are rewritten in English for the
+  WXML/`.qxpkg` platform and defer to `docs/compatibility.md` and
+  `packages/miniapp-contracts` for exact status. `docs/miniapp-ui-reference.md`
+  is deleted; `docs/compatibility.md` Part 2 is a short "no longer exists"
+  note; ADRs 007, 022, 023, 030, 032, 034, 035, 036 and 038 now describe the
+  removal in the past tense. The `docs/DEPLOYMENT.md` Mini App section now
+  documents `.qxpkg` artifacts, `/api/v1/blob`, the migration list and the
+  backup rule, and `README.md` names the QChat design system and the current
+  Studio. `.env.example` has only the two live variables and both AGENTS files
+  keep only the photo-picker exception.
+- **Register.** Rows 50 (legacy documentation), 51 (root scripts and env) and
+  52 (earlier WebView branch) are `Done`; the total is 53/54 with row 54
+  `Blocked` on the owner-supplied production export.
+
+Evidence: the negative probe (adding `features/miniapps/` to a tracked file)
+failed with the file and line, and removing it returned the green result above;
+`pnpm check:legacy` and `node scripts/check-legacy-removal.mjs` agree;
+`git diff --check` is clean. No iOS code changed, so this task expects no macOS
+minutes.
+
+Labels: the script, allowlist, workflow file and documentation are
+`VERIFIED` for the tracked files they scan and the commands that ran. The CI
+job is `UNVERIFIED` until the push is observed; once the run is green it is
+`VERIFIED` for "the guard ran", never device evidence. Legacy rows or objects
+that may still exist in the production database and object store are
+`BLOCKED` on the owner export (row 54).
 

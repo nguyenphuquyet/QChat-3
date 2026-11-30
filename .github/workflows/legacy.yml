@@ -1,0 +1,32 @@
+name: Legacy guard
+
+# Mechanical proof that the retired QApp system has not come back.
+#
+# `scripts/check-legacy-removal.mjs` greps every tracked file for the identifiers
+# listed in `docs/qapp-removal.md` and fails on anything outside an explicit,
+# reasoned exception. It has no dependencies beyond git and Node, so it runs as
+# its own job on every push and pull request instead of being attached to a
+# build with narrower path filters. That way a mobile-only or docs-only change
+# cannot skip it.
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check:legacy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: node scripts/check-legacy-removal.mjs

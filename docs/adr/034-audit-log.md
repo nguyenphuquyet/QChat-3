@@ -13,7 +13,7 @@ Since task 2 the router has written one audit row after every audited mutation
 through `V1Deps.audit`, and a failed write is a hard `500 AUDIT_FAILED`. That
 seam was deliberately minimal: the legacy `AuditLog` row is
 `(actorId, action, targetId, createdAt)`, has no request id, and the legacy
-`/api/miniapps/*` surface still writes it.
+chat/admin API still writes it.
 
 Task 12 needs four things the legacy row cannot give:
 
@@ -30,10 +30,11 @@ The route map lists exactly two audit routes, `GET /api/v1/audit` and
 
 ### 1. A new table, not the legacy one
 
-`MiniAppAuditEvent` is the v1 audit record. The legacy `AuditLog` stays for the
-legacy surface until M11, when that surface is dropped and the two can be
-folded together. Reading only the new table is honest: the v1 audit view does
-not claim to show legacy actions it never recorded.
+`MiniAppAuditEvent` is the v1 audit record. The legacy `AuditLog` remains the
+chat/admin audit row and is not folded into the new one; M11 removed the
+Mini App surface that also wrote it, but the two records have different shapes
+and lifetimes. Reading only the new table is honest: the v1 audit view does not
+claim to show legacy actions it never recorded.
 
 A row has no foreign key to the actor. An audit record must outlive the account
 it names; a cascading delete would erase the history of the account's own
@@ -152,7 +153,7 @@ be granted without the ability to change apps, which is the point of the split.
   database console.
 - A direct `UPDATE`/`DELETE` fails at the trigger; an edit made by disabling the
   trigger still breaks the chain and is reported.
-- The audit view is v1-only until M11; legacy actions are not shown there.
+- The audit view is `/api/v1` only; legacy `AuditLog` actions are not shown there.
 - Audit rows are kept forever. They are small and the retention policy (ADR
   033) does not apply; an export is the off-host copy.
 - The residual non-atomicity is a known limitation with a named follow-up, not

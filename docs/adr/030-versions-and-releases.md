@@ -13,10 +13,11 @@ A `.qxpkg` is immutable: its bytes, digest and signature never change (ADR
 points at. The specification asks for that publication state, channels, a
 percentage rollout, a rollback and no manual review.
 
-The legacy `.japp` path already has `MiniAppVersion` and `MiniAppRelease` rows
+The legacy `.japp` path already had `MiniAppVersion` and `MiniAppRelease` rows
 with a review workflow and an `UPLOADED`/`PUBLISHED` status. Reusing them would
-mean teaching an old table about a new package format and leaving a review step
-the platform no longer has. They stay read-only until M11.
+have meant teaching an old table about a new package format and leaving a review
+step the platform no longer has. They stayed read-only and no `.qxpkg` code
+reads or writes them; M11 task 10 removed the legacy review tables and columns.
 
 ## Decision
 
@@ -147,12 +148,13 @@ Codes: `VERSION_NOT_FOUND`, `VERSION_REVOKED`, `VERSION_IN_RELEASE`,
 Every read is scoped through `MiniApp.developerId`: another account's version or
 release is a 404, never a confirmation that it exists.
 
-### 7. The legacy rows stay separate
+### 7. The legacy rows stayed separate
 
-`MiniAppVersion`, `MiniAppRelease` and `MiniAppReview` keep their existing data
-and routes until M11. No M9 code reads or writes them. The new tables are the
-only source of truth for a `.qxpkg` version, and the drop is part of the legacy
-removal with proof.
+`MiniAppVersion`, `MiniAppRelease` and `MiniAppReview` kept their existing data
+and routes through M10. No M9 code read or wrote them. The new tables are the
+only source of truth for a `.qxpkg` version; M11 task 10 removed the legacy
+routes and dropped `MiniAppReview`, while the old version/release rows keep
+historical data that no code writes.
 
 ## Consequences
 

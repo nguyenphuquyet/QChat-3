@@ -95,8 +95,9 @@ registered only when its handler is real; there are no stubs.
 - A new route is one table entry plus its handler and tests; matching, auth,
   body limits, rate limiting, CORS and the envelope are not re-implemented.
 - Clients branch on HTTP status and `error.code`, never on prose.
-- The legacy `/api/miniapps/*` behaviour is unchanged until M11, including its
-  bare-JSON responses; the two contracts coexist and are documented separately.
+- The legacy `/api/miniapps/*` surface kept its bare-JSON responses through
+  M9-M10; M11 task 10 removed it, so `/api/v1` is the only Mini App API and an
+  old URL is a 404.
 - The router's unit tests need no database: `V1Deps` injects `authenticate`,
   `rateLimit`, `isManager` and `audit`.
 

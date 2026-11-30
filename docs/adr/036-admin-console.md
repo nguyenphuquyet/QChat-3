@@ -20,9 +20,9 @@ POST /admin/keys/:id/revoke
 ```
 
 The legacy console (`apps/admin/dashboard.tsx`, 125 KB) still talks to
-`/api/admin/*`, which proxies the legacy `/api/miniapps/*` surface and keeps an
-access token in `sessionStorage`. That surface is removed in M11, and the
-legacy console has no path to the v1 crash data or the v1 audit chain.
+`/api/admin/*`, which proxied the legacy `/api/miniapps/*` surface and kept an
+access token in `sessionStorage`. That surface was removed in M11, and the
+legacy console had no path to the v1 crash data or the v1 audit chain.
 
 Three constraints shape this task:
 
@@ -125,7 +125,7 @@ a cookie name; the admin call adds `manager: true`, so a non-manager is
 refused before a route runs. The CSRF header, public-origin forwarding and
 `Cache-Control: no-store` rules are unchanged (ADR 035).
 
-### 7. A new console at `/admin`, the legacy one at `/admin/legacy`
+### 7. The console at `/admin` replaced the legacy one
 
 `apps/admin/v1/console.tsx` is one client component with four sections:
 
@@ -140,10 +140,10 @@ refused before a route runs. The CSRF header, public-origin forwarding and
   `after`, `verify=1` chain check, and the CSV export opened as a download.
 
 Sections are hidden when the account lacks `miniapps` or `audit`; the API and
-the store still enforce the rule. `/admin` renders the new console and
-`/admin/legacy` re-exports the old dashboard unchanged until M11 removes
-`/api/miniapps/*`. The legacy console is a compatibility door, not a second
-product.
+the store still enforce the rule. `/admin` renders the console. M11 task 10
+removed `apps/admin/dashboard.tsx` and the `/admin/legacy` page together with
+`/api/miniapps/*`; `miniapps` remains an `ADMIN_SECTIONS` name because the v1
+admin routes gate on it.
 
 ## Consequences
 
@@ -153,8 +153,8 @@ product.
   use the console even if the UI is bypassed.
 - `statusReason` is now part of the developer `AppView`; it is additive and
   read-only.
-- Two consoles are deployed until M11. That is a dated exception, recorded here
-  and in `STATUS.md`.
+- The two consoles coexisted through M10 as a dated exception; M11 task 10
+  deleted the legacy one, so there is one console.
 - The UI has no automated browser test. It is type-checked and built; a live
   sign-in, suspend/revoke and crash detail against PostgreSQL are `UNVERIFIED`
   and `BLOCKED` on production access.
@@ -167,6 +167,5 @@ required reasons and unknown fields, key revocation and secret omission, crash
 grouping, app narrowing and crash detail.
 
 `pnpm typecheck` covers the module, both proxies, the session route and the
-console. `pnpm build` proves `/admin`, `/admin/legacy`,
-`/api/admin/session` and `/api/admin/v1/[...path]` compile and prerender or
-stay dynamic as expected.
+console. `pnpm build` proves `/admin`, `/api/admin/session` and
+`/api/admin/v1/[...path]` compile and prerender or stay dynamic as expected.

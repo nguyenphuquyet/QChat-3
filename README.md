@@ -1,8 +1,8 @@
 # QChat
 
-Flutter + TDesign messaging application with a Next.js REST backend, PostgreSQL/Prisma, Redis, a standalone Socket.IO gateway, and private S3/MinIO media. Source is implemented in this workspace; no fake chat API or seeded user conversations are used.
+Flutter messaging application drawn by the QChat design system, with a Next.js REST backend, PostgreSQL/Prisma, Redis, a standalone Socket.IO gateway, and private S3/MinIO media. It also hosts the QChat Mini App platform: WeChat-style WXML/WXSS/JavaScript apps packaged as signed `.qxpkg` files, run in an isolated JavaScript engine and a system WebView. Source is implemented in this workspace; no fake chat API or seeded user conversations are used.
 
-**Status: incomplete, not production-ready.** Read [implementation and verification status](docs/STATUS.md) before deployment.
+**Status: incomplete, not production-ready.** Read [implementation and verification status](STATUS.md) before deployment.
 
 ## Requirements
 
@@ -87,10 +87,15 @@ their respective paths, or manually from **Actions → Run workflow**:
   pass `pnpm --filter @qchat/realtime start` as the container command. Supply the
   backend environment and service connections at runtime as with local deployment.
 - **Mini App Studio** (`.github/workflows/miniapp-ide.yml`): Node 24 / pnpm 10.11.0,
-  framework and IDE typechecks, frontend build and CLI resource verification, then
-  Tauri installers on Windows (NSIS + MSI), macOS (DMG) and Ubuntu (DEB/AppImage). Download
-  `qchat-miniapp-studio-<os>-<commit>`. Installers bundle the framework CLI, esbuild,
-  TypeScript and a Node runtime; they are unsigned.
+  IDE typecheck, web build, bundled build-sidecar verification and a legacy-surface
+  guard, then Tauri installers on Windows (NSIS + MSI), macOS (DMG) and Ubuntu
+  (DEB/AppImage). Download `qchat-miniapp-studio-<os>-<commit>`. Installers bundle the
+  compiler sidecar and, when the build passes `--with-node`, a Node runtime; they
+  are unsigned.
+- **Legacy guard** (`.github/workflows/legacy.yml`): runs
+  `node scripts/check-legacy-removal.mjs` on every push and pull request. It greps
+  all tracked files for the retired Mini App runtime identifiers and fails on any
+  reference outside the reasoned allowlist in the script.
 
 In **Settings → Secrets and variables → Actions → Variables**, set `API_URL`
 (including `/api`) and `REALTIME_URL` to your reachable backend URLs before building
@@ -140,7 +145,8 @@ media files or guarantee a first-ever browser page load without internet.
 - `apps/server`: Next.js API, domain modules, Prisma schema and SQL migration.
 - `apps/realtime`: authenticated gateway and transactional outbox delivery.
 - `apps/admin`: admin interface served through Next.js `/admin`.
-- `apps/miniapp-ide`: Tauri desktop Studio for qapp projects; see `apps/miniapp-ide/README.md`.
+- `apps/miniapp-ide`: Tauri desktop Studio for WXML Mini App projects; see `apps/miniapp-ide/README.md`.
+- `packages/miniapp-*`: Mini App contracts, compiler, service and view runtimes, device host and test harness. See `docs/MINIAPPS.md` and `docs/MINIAPP-DEVELOPER-GUIDE.md`.
 - `packages/contracts`: strict shared Zod schemas.
 - `infra`: Dockerfiles, Compose, HTTPS/WSS reverse proxy.
 - `tests`: contract/security unit tests and real-service integration scenario.

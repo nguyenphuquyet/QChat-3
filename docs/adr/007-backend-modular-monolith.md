@@ -31,8 +31,8 @@ domain.
    keys, rotation and revocation. The API process never holds the private key.
 6. **No manual review.** Automated validation decides; `suspended` and `revoked`
    are operator controls. The legacy review workflow is `REMOVE` in the register.
-7. The legacy `/api/miniapps/*` endpoints stay until M11 for production
-   continuity and are removed with the legacy system.
+7. The legacy `/api/miniapps/*` endpoints stayed through M9-M10 for production
+   continuity and were removed with the legacy system in M11 task 10.
 
 ## Implementation map (M9 task 1, 2026-11-29)
 
@@ -41,7 +41,8 @@ Confirmed against `apps/server` before the first M9 module is written:
 - **Dispatch.** `src/services/api.ts` strips `/api/`, so the new branch is
   `path[0] === "v1"` and runs before the legacy switch. A `/api/v1` request
   never reaches `miniAppsRoute`. The legacy `/api/miniapps/*` proxy in
-  `app/api/[...path]/route.ts` is not edited in M9.
+  `app/api/[...path]/route.ts` was not edited in M9; M11 task 10 deleted the
+  mini-app branches and the route now only wraps the legacy chat CORS.
 - **Modules.** `src/modules/v1/<domain>/index.ts`, one folder per domain, each
   exporting a `route(ctx)`; shared helpers (`ids`, `page`, `envelope`, `audit`)
   live in `src/modules/v1/shared/`. No module imports another module's file
@@ -57,7 +58,7 @@ Confirmed against `apps/server` before the first M9 module is written:
   never a second list in the server.
 - **Review.** The `/api/v1` code path never creates `MiniAppReview`. Automated
   checks publish a version; `suspended` and `revoked` are operator-only. The
-  legacy table stays read-only until M11 drops it.
+  legacy table stayed read-only and was dropped in M11 task 10.
 - **Processes.** The build worker is `apps/server/src/worker/` with its own
   entry point and no signing key. The signing service is
   `apps/server/src/signing/`, reachable only through an internal authenticated

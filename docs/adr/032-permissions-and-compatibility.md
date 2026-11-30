@@ -19,8 +19,8 @@ three answers:
 3. whether a host runtime version is one the platform serves.
 
 The legacy system answered (1) and (2) with a manual `MiniAppPermissionRequest`
-approval queue. ADR 007 removes manual review, and the queue is read-only from
-M9 and dropped in M11.
+approval queue. ADR 007 removed manual review; the queue was read-only from M9
+and was dropped in M11 task 10.
 
 The task table also says "operator revoke", but the authoritative route map has
 no per-permission revoke route. The only revocation controls it lists are the
@@ -86,8 +86,8 @@ this ADR does not invent one. An operator revokes an app
 stops new installs; a developer revokes a version (task 8), which stops new
 downloads of that version. A user's runtime grant state is revoked on the
 device and enforced by the host, not stored as a server mutation. The legacy
-`MiniAppPermissionRequest` queue is never written and is dropped with the
-legacy surface in M11.
+`MiniAppPermissionRequest` queue was never written and was dropped with the
+legacy surface in M11 task 10.
 
 This resolves the task-table wording without adding an unmapped route; the
 conflict is recorded in `STATUS.md` §20.

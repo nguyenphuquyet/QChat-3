@@ -52,7 +52,13 @@ Removal progress is reported in every phase report (section 12.2B).
 - **M11 task 10:** 50/54 done (rows 1–49, 53). The legacy server module, review
   queue, preview, cookie proxy, two tables and two columns are gone, the two
   legacy dashboards and their `/legacy` pages are deleted, and the filesystem
-  download moved to `/api/v1/blob`. Rows 50–52 and 54 remain for tasks 11–12.
+  download moved to `/api/v1/blob`. Rows 50-52 remained for tasks 11-12 and row 54 stays blocked.
+- **M11 task 11:** 53/54 done (rows 1-53). The two platform guides are
+  rewritten, the stale UI reference is deleted, the root README and deployment
+  notes describe only the current platform, and the earlier WebView backup
+  branch is deleted. `pnpm check:legacy` now greps every tracked file for the
+  identifiers below and runs in CI. Row 54 stays `Blocked` on the
+  owner-supplied production export.
 
 ## Register
 
@@ -107,9 +113,9 @@ Removal progress is reported in every phase report (section 12.2B).
 | 47 | IDE TSX tooling | `apps/miniapp-ide/src/lib/qapp/*`, `qchat-sdk.generated.ts`, `templates.ts`, `PreviewPanel.tsx` | IDE audit | Studio users | TSX projects | REPLACE | M10 | Done (M10 task 9) | `qapp/*`, `PreviewPanel.tsx`, `qchat-sdk.generated.ts` and `templates.ts` removed; the WXML/WXSS/WXS language service, JSON schemas, `SimulatorPanel.tsx` and the WXML simulator remain; task 9 also dropped `Project.manifest`, `isQapp`, inspection, validation, dev and terminal state |
 | 48 | IDE bundled qapp resources | `apps/miniapp-ide/src-tauri/resources/qapp/*`, `prepare-cli.mjs` | IDE audit | Studio build | Bundled legacy SDK | REMOVE | M10 | Done (M10 task 9) | `resources/qapp`, `resources/types` and `prepare-cli.mjs` deleted; `resources/sidecar` (`build.mjs`, `simulate.mjs`, `source.mjs`) is the only bundled runtime; `.gitignore` and `package.json` no longer mention the legacy resources |
 | 49 | IDE CI | `.github/workflows/miniapp-ide.yml` | CI audit | CI | Installer builds | ADAPT | M10 | Done (M10 task 9) | Path filters and the WXML sidecar build/source probes stay; task 9 added a guard that fails when `prepare-cli.mjs`, `resources/qapp`, `resources/types`, `src/lib/qapp`, `PreviewPanel.tsx` or legacy CLI identifiers reappear; the installer matrix still bundles the sidecar (`SIDECAR_BUNDLE_NODE=1`) |
-| 50 | Legacy documentation | `docs/MINIAPPS.md`, `docs/MINIAPP-DEVELOPER-GUIDE.md`, `docs/miniapp-ui-reference.md` | docs audit | developers, agents | None | REPLACE | M9 | Open | New platform docs; `miniapp-ui-reference.md` is removed |
-| 51 | Legacy root scripts and env | `package.json` (`qapp`, `test:qapp`, `contract:*`), `.env.example` miniapp vars, `docs/DEPLOYMENT.md` miniapp section, `README.md` mentions | root audit | CI, developers | None | REMOVE | M11 | Open (scripts done, task 9) | `qapp`, `test:qapp`, `contract:generate` and `contract:check` are removed; the env example, deployment section and README copy stay for task 11 |
-| 52 | Earlier WebView branch | `backup/miniapp-webview-1e88215` | `git branch -a` | none | None | REMOVE | M11 | Open | Delete after the new runtime is verified; no merge |
+| 50 | Legacy documentation | `docs/MINIAPPS.md`, `docs/MINIAPP-DEVELOPER-GUIDE.md`, `docs/miniapp-ui-reference.md` | docs audit | developers, agents | None | REPLACE | M9 | Done (M11 task 11) | Both guides are rewritten in English for the WXML/`.qxpkg` platform and point to `docs/compatibility.md` and `packages/miniapp-contracts` as the authority; `miniapp-ui-reference.md` is deleted; `README.md` and the ADRs describe the current platform only |
+| 51 | Legacy root scripts and env | `package.json` (`qapp`, `test:qapp`, `contract:*`), `.env.example` miniapp vars, `docs/DEPLOYMENT.md` miniapp section, `README.md` mentions | root audit | CI, developers | None | REMOVE | M11 | Done (M11 task 11) | `qapp`, `test:qapp`, `contract:generate` and `contract:check` were removed in task 9; `.env.example` has only `MINIAPP_STORAGE_DIR` and `MINIAPP_SIGNING_SECRET`; the deployment section now documents `.qxpkg`, `/api/v1/blob` and the `20261129*` migrations; README copy is current; `pnpm check:legacy` is the proof |
+| 52 | Earlier WebView branch | `backup/miniapp-webview-1e88215` | `git branch -a` | none | None | REMOVE | M11 | Done (M11 task 11) | Deleted on the remote with `git push origin --delete`; `feat/miniapp-webview` is left untouched because it may hold user work |
 | 53 | Mini App TDesign repo rule | `apps/mobile/AGENTS.md` §7 | rule audit | contributors | None | REMOVE | M11 | Done (M11 task 8) | The new view is web content; §7 is gone, the remaining sections are renumbered and both AGENTS files keep only the photo picker exception |
 | 54 | Production Mini Apps (names/users unknown) | production database and storage | section 12.5 | users | Unknown | BLOCKED | M11 | Blocked | Needs the owner-supplied export (name, owner, users, features, size) |
 
@@ -157,9 +163,31 @@ schemaVersion": 2
 changelogs, ADRs, this register, backups under the approved retention period,
 and the phase reports that quote them. The CI check excludes
 `docs/adr/**`, `docs/qapp-removal.md`, `docs/compatibility.md`, `STATUS.md`,
-`apps/server/prisma/migrations/**` and `.git/**`.
+`docs/audit/**`, `apps/server/prisma/migrations/**` and `.git/**`.
 
 This section contains only legacy identifiers. It deliberately does not contain
 new-runtime identifiers (`WebViewAssetLoader`, `addWebMessageListener`,
 `WKScriptMessageHandler`, `qxpkg`) or host UI-rule identifiers (Material,
 TDesign, photo picker packages).
+
+## Automatic check
+
+`pnpm check:legacy` runs `scripts/check-legacy-removal.mjs`, and
+`.github/workflows/legacy.yml` runs the same command on every push and pull
+request (it has no path filter, so a mobile-only or docs-only change cannot skip
+it). The script greps every tracked file for the identifiers above, case
+insensitively where the name is a word, and fails on a match outside an explicit
+exception.
+
+- The exclusions are the list above: ADRs, the audit, this register,
+  `docs/compatibility.md`, `STATUS.md` and applied migrations.
+- A current file that must name a removed item (a guard, a comment that records
+  the removal, a test that asserts rejection) is listed in `ALLOW` with the
+  exact tokens it may contain and a reason. Listing one token does not allow a
+  different one in the same file.
+- An allowlist entry whose file no longer matches is a failure too, so the list
+  cannot quietly grow into a blanket exclusion.
+
+The check proves that no code, route, package or CI file references the legacy
+system. It cannot prove that a production database or object store holds no
+legacy rows or objects; that is row 54, `Blocked` on the owner export.
