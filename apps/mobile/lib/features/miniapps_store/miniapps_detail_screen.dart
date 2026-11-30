@@ -11,6 +11,7 @@ import '../miniapps_host/miniapp_installer.dart';
 import '../miniapps_host/miniapp_launcher.dart';
 import '../miniapps_host/miniapp_package.dart';
 import 'miniapp_install_service.dart';
+import 'miniapp_library.dart';
 import 'store_api.dart';
 import 'store_app_icon.dart';
 import 'store_labels.dart';
@@ -34,6 +35,7 @@ class MiniAppsDetailScreen extends ConsumerStatefulWidget {
     this.api,
     this.installService,
     this.installedVersion,
+    this.library,
     this.onOpen,
     this.onInstalled,
   });
@@ -47,6 +49,9 @@ class MiniAppsDetailScreen extends ConsumerStatefulWidget {
 
   /// The version already on this device, from the local library index.
   final String? installedVersion;
+
+  /// The local index, when the caller has one. Installs and opens update it.
+  final MiniAppLibrary? library;
 
   /// Called when the caller can actually open an installed version.
   final VoidCallback? onOpen;
@@ -96,6 +101,7 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
         _detail = detail;
         _loading = false;
       });
+      await _mergeLibrary(detail);
     } on StoreFailure catch (error) {
       if (!mounted) return;
       setState(() {
@@ -123,6 +129,7 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
         _installedVersion = result.version;
         _stage = null;
       });
+      await _recordInstall(result);
       widget.onInstalled?.call(result);
     } on MiniAppInstallFailure catch (error) {
       _fail(error);
@@ -141,6 +148,29 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
     });
   }
 
+  Future<void> _mergeLibrary(StoreAppDetail detail) async {
+    final library = widget.library;
+    if (library == null) return;
+    try {
+      await library.load();
+      await library.mergeStoreDetail(detail);
+    } on Object {
+      // The detail screen renders the store response; the local index is a
+      // cache and cannot turn a readable detail into an error.
+    }
+  }
+
+  Future<void> _recordInstall(MiniAppInstallResult result) async {
+    final library = widget.library;
+    if (library == null) return;
+    try {
+      await library.recordInstall(result);
+    } on Object {
+      // The installer already wrote the package. A failed index write leaves
+      // the app installed; the next library load rescans the markers.
+    }
+  }
+
   Future<void> _openInstalled(StoreAppDetail detail) async {
     final version = _installedVersion ?? detail.version;
     await openInstalledMiniApp(
@@ -148,6 +178,9 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
       appId: detail.appId,
       version: version,
       title: detail.name,
+      onOpened: widget.library == null
+          ? null
+          : () => widget.library!.recordOpened(detail.appId),
     );
   }
 

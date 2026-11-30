@@ -3684,7 +3684,7 @@ Conflicts and decisions recorded for this milestone:
 | 3 | Store discovery screen | `MiniAppsStoreScreen` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call. It is built and tested but not routed yet: the `/miniApps` switch is task 6, so the app keeps the legacy screen until then | Done: `features/miniapps_store/miniapps_store_screen.dart`; 6 widget tests; report §22.5 |
 | 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install; a failure leaves the previous version installed. Launch is split into task 4b because the on-device service runtime is not wired yet | Done: `miniapps_detail_screen.dart`, `miniapp_install_service.dart`; 6 service + 7 widget tests; report §22.6 |
 | 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Done: `packages/miniapp-device-host`, `assets/miniapp/service-host.js`, `miniapp_service_host.dart`, `miniapp_launcher.dart`; 14 device-host + 12 Dart host + 8 launcher tests; report §22.7 |
-| 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
+| 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Done: `features/miniapps_store/miniapp_library.dart`, `miniapps_library_screen.dart`; store segments and detail/launcher wiring; 12 index + 6 library-screen + 3 store-segment tests; report §22.8 |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
 | 8 | Legacy mobile removal | `features/miniapps/` and the ten `qapp_*` tests deleted; TDesign island and `tdesign_flutter` removed; AGENTS §7 retired; Material scan clean | Pending |
@@ -3874,6 +3874,63 @@ Labels: the protocol, Dart host, file reading, storage write-behind, toast and
 error paths are `VERIFIED` by tests. Real QuickJS/JavaScriptCore execution on a
 phone, a real signed package install, WebView rendering, theme changes on a
 device and any launch are `BLOCKED` until a phone and a deployed server exist.
+
+### 22.8 Task 5 report — library, cache and settings
+
+Written 2026-11-30:
+
+- **The index.** `features/miniapps_store/miniapp_library.dart` owns
+  `<support>/miniapps/library.json`, the same root the native host derives from
+  `filesDir`/Application Support (ADR 011). It records per app the name, icon,
+  category, developer, latest known store version, installed version,
+  installed-at, last-opened-at and favorite flag, and per kept version the
+  installer fingerprint, the measured directory size and the directory. The
+  write is a temp file + rename, with delete + rename on Windows; a corrupt or
+  missing index is rebuilt by scanning `<root>/apps/<appId>/versions/<version>/
+  install.json`, and a marker whose directory names disagree is not trusted. The
+  installer marker now also stores `name`, so a rescan keeps the real app name
+  instead of falling back to the app id.
+- **No second copy of a package.** `recordInstall` reads the installer's marker
+  and measures the version directory; it never writes package bytes. Opening,
+  favoriting and installing update the index at most, and `_save` serializes
+  writes through a nullable chain so the first write starts in the caller's zone
+  (a future created at construction inside `testWidgets` would otherwise keep
+  the write in the fake-async zone).
+- **Library screen.** `miniapps_library_screen.dart` shows updates, installed,
+  favorites and recent rows, a per-row sheet (Open, Favorite, Uninstall), cache
+  size and clear-cache, and the global auto-update switch. Every list carries
+  the per-device note; an empty library offers the store. Uninstall confirms,
+  deletes `<root>/apps/<appId>` and drops the entry. Clear-cache reports the
+  bytes freed and keeps only the installed version, while the installer may keep
+  a second one.
+- **Store segments and deep wiring.** `MiniAppsStoreScreen` gained optional
+  `library`, `onOpenInstalled` and `onLibrary`: with a library it shows
+  Store/Installed/Updates and the app bar offers the library. The list-only test
+  tree is unchanged because the segments appear only when a library is supplied.
+  `MiniAppsDetailScreen` merges its detail response into the index, records an
+  install and records an open through the launcher's new `onOpened` callback,
+  awaited after the files load and before the route is pushed.
+- **Auto-update.** It is one global setting. Enabling it or opening the library
+  runs one pass bounded to ten apps, only for versions the runtime satisfies; a
+  failure is recorded by code and leaves the current version installed. The
+  screen reports the pass, never a silent success.
+- **Widget-test seam.** `test/fake_miniapp_library.dart` is an in-memory
+  `MiniAppLibrary` for `testWidgets`: the real index is plain-`test` behaviour
+  (`miniapp_library_test.dart`), so the screen tests never open `library.json`
+  inside the fake-async zone.
+
+Evidence: `flutter analyze --no-pub` clean for the whole app; 33 scoped tests
+pass — 12 `miniapp_library_test.dart` (atomic index, rescan/mismatch/staging,
+corrupt repair, recent/favorites, merge, uninstall, clear-cache, settings,
+auto-update success/skip/failure, unsafe path, byte formatting), 6
+`miniapps_library_screen_test.dart`, 3 new `miniapps_store_screen_test.dart`
+segments plus the 6 existing, and the detail/installer suites (15). The full
+mobile suite was not run in this task.
+
+Labels: the index, rescan, deletion, auto-update and screen states are
+`VERIFIED` by tests. Real directory sizes on a phone, a store-backed update
+download, and a launch recorded as recent are `BLOCKED` on a device and a
+deployed server.
 
 
 

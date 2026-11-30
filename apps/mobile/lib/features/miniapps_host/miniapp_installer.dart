@@ -162,6 +162,7 @@ class MiniAppInstaller {
           'formatVersion': 1,
           'appId': manifest.appId,
           'version': manifest.version,
+          'name': manifest.name,
           'entry': manifest.entry,
           'keyId': manifest.keyId,
           'fingerprint': fingerprint,

@@ -215,6 +215,7 @@ Future<void> openInstalledMiniApp(
   required String appId,
   required String version,
   String? title,
+  Future<void> Function()? onOpened,
 }) async {
   if (!Platform.isAndroid && !Platform.isIOS) {
     showQChatToast(context, tr(context, 'miniAppsOpenMobileOnly'));
@@ -234,6 +235,8 @@ Future<void> openInstalledMiniApp(
     final storage = MiniAppAppStorage(directory: installed.appDirectory);
     final loaded = await storage.load();
     final bundle = await rootBundle.loadString(miniAppDeviceHostAsset);
+    if (!context.mounted) return;
+    await onOpened?.call();
     if (!context.mounted) return;
 
     final sessionId =

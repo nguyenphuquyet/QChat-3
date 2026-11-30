@@ -6,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/core/design_system/components.dart';
+import 'package:qchat/features/miniapps_store/miniapp_library.dart';
 import 'package:qchat/features/miniapps_store/miniapps_store_screen.dart';
 import 'package:qchat/features/miniapps_store/store_api.dart';
 
+import 'fake_miniapp_library.dart';
 import 'test_app.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
@@ -74,10 +76,23 @@ final _apps = <Map<String, dynamic>>[
   _app(appId: 'qchat.puzzle', name: 'Puzzle', category: 'games'),
 ];
 
-Widget _harness(StoreApi api, {ValueChanged<StoreApp>? onOpen}) =>
-    ProviderScope(
-      child: qchatHarness(MiniAppsStoreScreen(api: api, onOpen: onOpen)),
-    );
+Widget _harness(
+  StoreApi api, {
+  ValueChanged<StoreApp>? onOpen,
+  MiniAppLibrary? library,
+  ValueChanged<MiniAppLibraryEntry>? onOpenInstalled,
+  VoidCallback? onLibrary,
+}) => ProviderScope(
+  child: qchatHarness(
+    MiniAppsStoreScreen(
+      api: api,
+      library: library,
+      onOpen: onOpen,
+      onOpenInstalled: onOpenInstalled,
+      onLibrary: onLibrary,
+    ),
+  ),
+);
 
 Future<void> _load(WidgetTester tester) async {
   await tester.pump();
@@ -188,5 +203,97 @@ void main() {
     await _load(tester);
 
     expect(find.text('No mini programs yet'), findsOneWidget);
+  });
+
+  testWidgets('the Installed segment lists the local library', (tester) async {
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(appId: 'qchat.hello', name: 'Hello'),
+        fakeLibraryEntry(appId: 'qchat.puzzle', name: 'Puzzle'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _harness(StoreApi(_dio(adapter)), library: library),
+    );
+    await _load(tester);
+
+    expect(find.text('Store'), findsOneWidget);
+    expect(find.text('Updates'), findsOneWidget);
+
+    await tester.tap(find.text('Installed'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Puzzle'), findsOneWidget);
+    expect(find.textContaining('v1.0.0'), findsNWidgets(2));
+  });
+
+  testWidgets('the Updates segment shows the old and new version', (
+    tester,
+  ) async {
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(
+          appId: 'qchat.hello',
+          name: 'Hello',
+          latestVersion: '1.1.0',
+        ),
+      ],
+    );
+    MiniAppLibraryEntry? opened;
+
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        library: library,
+        onOpenInstalled: (entry) => opened = entry,
+      ),
+    );
+    await _load(tester);
+
+    await tester.tap(find.text('Updates'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('v1.0.0 → v1.1.0'), findsOneWidget);
+
+    await tester.tap(find.text('Hello'));
+    await tester.pumpAndSettle();
+
+    expect(opened?.appId, 'qchat.hello');
+  });
+
+  testWidgets('the library button is only offered with a library', (
+    tester,
+  ) async {
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+    var opened = false;
+
+    await tester.pumpWidget(_harness(StoreApi(_dio(adapter))));
+    await _load(tester);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is QChatIconButton && widget.icon == 'download',
+      ),
+      findsNothing,
+    );
+
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        library: FakeMiniAppLibrary(),
+        onLibrary: () => opened = true,
+      ),
+    );
+    await _load(tester);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is QChatIconButton && widget.icon == 'download',
+      ),
+    );
+    expect(opened, isTrue);
   });
 }

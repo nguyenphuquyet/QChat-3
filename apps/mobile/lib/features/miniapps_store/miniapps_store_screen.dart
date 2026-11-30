@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../core/design_system/components.dart';
 import '../../core/design_system/qchat_animations.dart';
 import '../../core/localization/strings.dart';
+import 'miniapp_library.dart';
 import 'store_api.dart';
 import 'store_app_icon.dart';
 import 'store_labels.dart';
@@ -18,12 +19,30 @@ import 'store_labels.dart';
 /// and hands the selected app to the caller. The detail, install and library
 /// surfaces are separate screens; this one only answers "what is in the store".
 class MiniAppsStoreScreen extends ConsumerStatefulWidget {
-  const MiniAppsStoreScreen({super.key, this.api, this.onOpen});
+  const MiniAppsStoreScreen({
+    super.key,
+    this.api,
+    this.library,
+    this.onOpen,
+    this.onOpenInstalled,
+    this.onLibrary,
+  });
 
   /// Injected in tests; the route builder leaves it null and the screen reads
   /// the authenticated client from the provider.
   final StoreApi? api;
+
+  /// The local index. When supplied, the screen shows the Installed and Updates
+  /// segments; without it the screen is the store listing only.
+  final MiniAppLibrary? library;
+
   final ValueChanged<StoreApp>? onOpen;
+
+  /// Opens one installed library row (the caller pushes the detail or host).
+  final ValueChanged<MiniAppLibraryEntry>? onOpenInstalled;
+
+  /// Opens the full library screen (recent, favorites, settings).
+  final VoidCallback? onLibrary;
 
   @override
   ConsumerState<MiniAppsStoreScreen> createState() =>
@@ -40,6 +59,9 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   List<StoreApp> _apps = const [];
   String _query = '';
   String _category = '';
+  int _segment = 0;
+
+  MiniAppLibrary? get _library => widget.library;
 
   StoreApi get _store =>
       _api ??= widget.api ?? StoreApi(ref.read(clientProvider).dio);
@@ -65,8 +87,24 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
         _error = null;
       });
     }
+    final library = _library;
+    if (library != null) {
+      try {
+        await library.load();
+      } on Object {
+        // The store listing must still render when the local index cannot be
+        // read; the library screen shows the local error by itself.
+      }
+    }
     try {
       final apps = await _store.list();
+      if (library != null) {
+        try {
+          await library.mergeStore(apps);
+        } on Object {
+          // Same rule: a local index write is not a store failure.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _apps = apps;
@@ -115,30 +153,98 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     return QChatPage(
       title: tr(context, 'miniAppsTitle'),
       glassHeader: false,
+      trailingWidth: widget.onLibrary == null ? 64 : 100,
       leading: QChatIconButton(
         'back',
         label: tr(context, 'back'),
         onTap: () => Navigator.of(context).maybePop(),
       ),
-      trailing: QChatIconButton(
-        'refresh',
-        label: tr(context, 'miniAppsRefresh'),
-        onTap: () => unawaited(_load(pull: true)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.onLibrary != null)
+            QChatIconButton(
+              'download',
+              label: tr(context, 'miniAppsLibrary'),
+              onTap: widget.onLibrary,
+            ),
+          QChatIconButton(
+            'refresh',
+            label: tr(context, 'miniAppsRefresh'),
+            onTap: () => unawaited(_load(pull: true)),
+          ),
+        ],
       ),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: QChatTextInput(
-              controller: _search,
-              hint: tr(context, 'miniAppsSearchHint'),
-              onChanged: (value) => setState(() => _query = value),
+          if (_library != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: QChatTabBar(
+                labels: [
+                  tr(context, 'miniAppsStoreTab'),
+                  tr(context, 'miniAppsInstalled'),
+                  tr(context, 'miniAppsUpdatesTab'),
+                ],
+                index: _segment,
+                onChanged: (value) => setState(() => _segment = value),
+              ),
             ),
-          ),
-          if (_categories.isNotEmpty) _categoryBar(context),
-          Container(height: .5, color: ink(context).withValues(alpha: .07)),
+            Container(height: .5, color: ink(context).withValues(alpha: .07)),
+          ],
+          if (_segment == 0) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: QChatTextInput(
+                controller: _search,
+                hint: tr(context, 'miniAppsSearchHint'),
+                onChanged: (value) => setState(() => _query = value),
+              ),
+            ),
+            if (_categories.isNotEmpty) _categoryBar(context),
+            Container(height: .5, color: ink(context).withValues(alpha: .07)),
+          ],
           Expanded(child: _content(context)),
         ],
+      ),
+    );
+  }
+
+  Widget _localContent(BuildContext c) {
+    final library = _library;
+    if (library == null) return const SizedBox.shrink();
+    if (!library.isLoaded && _loading) {
+      return Center(child: QChatLoading(label: tr(c, 'miniAppsLoading')));
+    }
+    final entries = _segment == 1 ? library.installed : library.updates;
+    if (entries.isEmpty) {
+      return QChatEmptyState(
+        tr(c, _segment == 1 ? 'miniAppsNoInstalled' : 'miniAppsNoUpdates'),
+        icon: 'miniApps',
+      );
+    }
+    return QChatRefresh(
+      onRefresh: () => _load(pull: true),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 28),
+        itemCount: entries.length + (_refreshing ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= entries.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(child: QChatDots()),
+            );
+          }
+          final entry = entries[index];
+          return _LocalAppRow(
+            entry: entry,
+            update: _segment == 2,
+            onTap: widget.onOpenInstalled == null
+                ? null
+                : () => widget.onOpenInstalled!(entry),
+          );
+        },
       ),
     );
   }
@@ -165,6 +271,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   );
 
   Widget _content(BuildContext c) {
+    if (_segment != 0) return _localContent(c);
     if (_loading) {
       return Center(child: QChatLoading(label: tr(c, 'miniAppsLoading')));
     }
@@ -435,3 +542,116 @@ class _CategoryPill extends StatelessWidget {
 
 Color _pressedSurface(BuildContext c) =>
     qchatDark(c) ? const Color(0xff262626) : const Color(0xfff2f2f2);
+
+/// One installed app inside the Installed/Updates segment.
+///
+/// The row is local-data only: no store request, no server model. The update
+/// segment compares the installed version with the latest version the store
+/// last advertised and says both.
+class _LocalAppRow extends StatelessWidget {
+  const _LocalAppRow({
+    required this.entry,
+    required this.update,
+    required this.onTap,
+  });
+
+  final MiniAppLibraryEntry entry;
+  final bool update;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final installed = entry.installedVersion;
+    final latest = entry.latestVersion;
+    final subtitle = update && installed != null && latest != null
+        ? 'v$installed → v$latest'
+        : installed == null
+        ? entry.appId
+        : 'v$installed · ${formatMiniAppBytes(entry.installedBytes)}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: surface(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: ink(context).withValues(alpha: .06),
+          width: .5,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Row(
+            children: [
+              StoreAppIcon(
+                appId: entry.appId,
+                name: entry.name,
+                iconUrl: entry.iconUrl,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                        color: ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      entry.category.isEmpty
+                          ? subtitle
+                          : '$subtitle · '
+                                '${storeCategoryLabel(context, entry.category)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: QChatColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (update)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: QChatColors.green.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    tr(context, 'miniAppsUpdate'),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: QChatColors.green,
+                    ),
+                  ),
+                )
+              else
+                const QChatIcon(
+                  'chevronRight',
+                  size: 16,
+                  color: QChatColors.muted,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

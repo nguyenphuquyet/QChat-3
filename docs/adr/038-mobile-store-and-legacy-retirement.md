@@ -101,6 +101,13 @@ imply they sync across devices.
   labels, and one primary action — Install, Update, Open, or Unavailable.
 - `/miniApps/library` (or the library segment) exposes cache size, clear-cache,
   uninstall, auto-update and the recent list.
+- **Cache and updates.** "Cache" means the extra verified versions the installer
+  keeps (at most two per app): clear-cache deletes every version except the one
+  the launcher opens. Uninstall removes `<root>/apps/<appId>` and the index
+  entry. Auto-update is one global setting; enabling it or opening the library
+  runs one bounded pass (ten apps), skips a package whose `minRuntimeVersion` the
+  host does not satisfy, and records a failure code without changing the
+  installed version.
 - Opening an app always goes through `MiniAppHostScreen` with the installed
   version directory. The legacy `MiniAppRuntimeScreen`, its route arguments and
   its `MiniAppSummary`-as-`extra` path are removed.
