@@ -33,7 +33,9 @@ class _FakeAdapter implements HttpClientAdapter {
 }
 
 Dio _dio(_FakeAdapter adapter) {
-  final dio = Dio(BaseOptions(baseUrl: 'https://chat.example'));
+  // The real client's base URL already ends in `/api`; the paths below are
+  // relative to it.
+  final dio = Dio(BaseOptions(baseUrl: 'https://chat.example/api'));
   dio.httpClientAdapter = adapter;
   return dio;
 }
