@@ -3679,7 +3679,7 @@ Conflicts and decisions recorded for this milestone:
 | # | Task | Done when | State |
 |---|---|---|---|
 | 1 | M11 boundaries, ADR 038 and the task plan | ADR 038 accepted; this section; register row 17 points at both new trees | Done: `docs/adr/038-mobile-store-and-legacy-retirement.md`; §22; register note updated |
-| 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Pending |
+| 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Done: `features/miniapps_store/store_api.dart` (`StoreApi`, `StoreApp`, `StoreAppDetail`, `StoreRelease`, `StorePackage`, `StoreDownload`, `StoreLocation`, `StoreFailure`); 7 unit tests; report §22.4 |
 | 3 | Store discovery screen | `/miniApps` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call | Pending |
 | 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install → host launch; failure leaves the previous version | Pending |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
@@ -3701,6 +3701,36 @@ register row 17 note now names `features/miniapps_host` and
 The plan keeps the M9/M10 rule: a task is done when the code, tests and build it
 touches are green, a device or deployment claim is never inferred, and every
 session ends with a push.
+
+### 22.4 Task 2 report — mobile store client and models
+
+Written 2026-11-30:
+
+- **Client.** `features/miniapps_store/store_api.dart` adds `StoreApi` over the
+  authenticated `QChatClient.dio`. It calls only `GET /api/v1/store/apps`,
+  `GET /api/v1/store/apps/:appId` and `GET …/download`; it unwraps the
+  `{data, requestId}` envelope, encodes the app id in the path and never caches
+  a response (the legacy `client.get()` cache is not used).
+- **Models.** `StoreApp`, `StoreRelease`, `StorePackage`, `StoreAppDetail`,
+  `StoreLocation` and `StoreDownload` mirror the server projection exactly,
+  including the rollout `cohort` and the fact that `detail.version` may differ
+  from `release.version`.
+- **Errors.** `StoreFailure` keeps the server `error.code` and status, and maps
+  Dio transport failures to `NETWORK`, `CANCELLED`, `HTTP_ERROR` or `TLS_ERROR`.
+  A missing envelope or a malformed field is `INVALID_RESPONSE`, never an empty
+  row: corrupt data must be visible while it is developed.
+- **Download.** The signed URL is returned untouched. Fetching it is the
+  caller's job with a bare client; the QChat bearer must not reach the storage
+  host.
+
+Evidence: `flutter analyze` clean for the whole app; the new
+`test/miniapps_store_api_test.dart` passes 7/7 (list, detail/cohort, signed
+download, `APP_NOT_FOUND`, missing envelope, malformed item, encoded app id).
+The full mobile suite was not run in this task.
+
+Labels: the parser and transport mapping are `VERIFIED` by the tests. A live
+listing, a real signed download and any device rendering are `BLOCKED` on a
+deployed server and a phone.
 
 
 

@@ -1,0 +1,214 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qchat/features/miniapps_store/store_api.dart';
+
+class _FakeAdapter implements HttpClientAdapter {
+  _FakeAdapter(this.respond);
+
+  final ResponseBody Function(RequestOptions options) respond;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return respond(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Dio _dio(_FakeAdapter adapter) {
+  final dio = Dio(BaseOptions(baseUrl: 'https://chat.example'));
+  dio.httpClientAdapter = adapter;
+  return dio;
+}
+
+ResponseBody _json(Object body, {int status = 200}) => ResponseBody.fromString(
+  body is String ? body : jsonEncode(body),
+  status,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+Map<String, dynamic> _appJson() => {
+  'appId': 'qchat.hello',
+  'name': 'Hello',
+  'description': 'A sample',
+  'iconUrl': 'https://cdn.example/hello.png',
+  'category': 'utility',
+  'developerName': 'QChat',
+  'version': '1.2.0',
+  'minRuntimeVersion': '1.0.0',
+  'permissions': ['user.info'],
+  'updatedAt': '2026-11-30T00:00:00.000Z',
+};
+
+Map<String, dynamic> _packageJson() => {
+  'minRuntimeVersion': '1.0.0',
+  'entry': 'pages/index/index',
+  'pages': ['pages/index/index'],
+  'permissions': ['user.info'],
+};
+
+Map<String, dynamic> _detailJson() => {
+  ..._appJson(),
+  'supportUrl': 'https://qchat.example/help',
+  'privacyUrl': 'https://qchat.example/privacy',
+  'release': {
+    'channel': 'stable',
+    'version': '1.2.0',
+    'previousVersion': '1.1.0',
+    'rolloutPercent': 50,
+    'updatedAt': '2026-11-30T00:00:00.000Z',
+  },
+  'version': '1.1.0',
+  'cohort': 'previous',
+  'package': _packageJson(),
+  'downloadPath': '/api/v1/store/apps/qchat.hello/download',
+};
+
+Map<String, dynamic> _downloadJson() => {
+  'appId': 'qchat.hello',
+  'channel': 'stable',
+  'version': '1.2.0',
+  'cohort': 'current',
+  'sha256': 'a' * 64,
+  'bytes': 2048,
+  'keyId': 'key-1',
+  'package': _packageJson(),
+  'download': {
+    'url': 'https://s3.example/signed/hello.qxpkg?x=1',
+    'expiresAt': '2026-11-30T00:05:00.000Z',
+  },
+};
+
+void main() {
+  test('lists the store and unwraps the data envelope', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'data': {
+          'items': [_appJson()],
+        },
+        'requestId': 'req-1',
+      }),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    final apps = await api.list();
+
+    expect(apps, hasLength(1));
+    expect(apps.single.appId, 'qchat.hello');
+    expect(apps.single.version, '1.2.0');
+    expect(apps.single.permissions, ['user.info']);
+    expect(adapter.requests.single.method, 'GET');
+    expect(adapter.requests.single.uri.path, '/api/v1/store/apps');
+  });
+
+  test('reads the detail cohort and the package disclosure', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({'data': _detailJson(), 'requestId': 'req-2'}),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    final detail = await api.detail('qchat.hello');
+
+    expect(detail.version, '1.1.0');
+    expect(detail.cohort, 'previous');
+    expect(detail.release.rolloutPercent, 50);
+    expect(detail.release.previousVersion, '1.1.0');
+    expect(detail.package.entry, 'pages/index/index');
+    expect(detail.package.permissions, ['user.info']);
+    expect(adapter.requests.single.uri.path, '/api/v1/store/apps/qchat.hello');
+  });
+
+  test('reads the signed download location without caching it', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({'data': _downloadJson(), 'requestId': 'req-3'}),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    final download = await api.download('qchat.hello');
+
+    expect(download.sha256, 'a' * 64);
+    expect(download.bytes, 2048);
+    expect(download.download.url, startsWith('https://s3.example/'));
+    expect(
+      adapter.requests.single.uri.path,
+      '/api/v1/store/apps/qchat.hello/download',
+    );
+  });
+
+  test('maps a server error code and status', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'error': {'code': 'APP_NOT_FOUND'},
+        'requestId': 'req-4',
+      }, status: 404),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    await expectLater(
+      api.detail('qchat.hello'),
+      throwsA(
+        isA<StoreFailure>()
+            .having((e) => e.code, 'code', 'APP_NOT_FOUND')
+            .having((e) => e.statusCode, 'status', 404),
+      ),
+    );
+  });
+
+  test('rejects a payload without the data envelope', () async {
+    final adapter = _FakeAdapter((_) => _json({'requestId': 'req-5'}));
+    final api = StoreApi(_dio(adapter));
+
+    await expectLater(
+      api.list(),
+      throwsA(
+        isA<StoreFailure>().having((e) => e.code, 'code', 'INVALID_RESPONSE'),
+      ),
+    );
+  });
+
+  test('rejects a malformed app instead of returning an empty row', () async {
+    final malformed = Map<String, dynamic>.from(_appJson())..remove('name');
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'data': {
+          'items': [malformed],
+        },
+        'requestId': 'req-6',
+      }),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    await expectLater(
+      api.list(),
+      throwsA(
+        isA<StoreFailure>().having((e) => e.code, 'code', 'INVALID_RESPONSE'),
+      ),
+    );
+  });
+
+  test('encodes the app id in the path', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({'data': _detailJson(), 'requestId': 'req-7'}),
+    );
+    final api = StoreApi(_dio(adapter));
+
+    await api.detail('qchat.hello/world');
+
+    expect(
+      adapter.requests.single.uri.path,
+      '/api/v1/store/apps/qchat.hello%2Fworld',
+    );
+  });
+}
