@@ -127,7 +127,17 @@ void main() {
   });
 
   test('an unknown key id is refused, never treated as the only key', () async {
-    expect(miniAppTrustedPackageKeys, isEmpty);
+    // The shipped trust store pins the production key and nothing else, so a
+    // package signed with any other `keyId` is refused.
+    expect(miniAppTrustedPackageKeys.keys, <String>['prod-1']);
+    expect(
+      miniAppTrustedPackageKeys['prod-1'],
+      'MCowBQYDK2VwAyEA6qn4H6D5HfPE2LnkdhkQUFnrf6AwLBCDxloTWSDOkC0=',
+    );
+    expect(
+      miniAppTrustedPackageKeys.containsKey('fixture-test-key'),
+      isFalse,
+    );
     expect(
       await errorCode(
         verifyMiniAppPackage(

@@ -152,10 +152,14 @@ class VerifiedMiniAppPackage {
 
 /// Public keys the installer trusts, by `keyId`.
 ///
-/// Empty until the signing service issues the production key (M10): an empty
-/// map means every package fails with `PACKAGE_SIGNATURE_INVALID`, which is the
-/// safe default, not a fallback. Tests pass the fixture key explicitly.
-const miniAppTrustedPackageKeys = <String, String>{};
+/// `prod-1` is the key the signing service issues packages with on the
+/// production server (`/var/lib/qchat/signer/keys.json`, ADR 029). The public
+/// half of an Ed25519 key is not a secret; pinning it is what makes a package
+/// from anywhere else fail with `PACKAGE_SIGNATURE_INVALID`. A key rotation
+/// needs a new entry here and a build, which is the point of pinning.
+const miniAppTrustedPackageKeys = <String, String>{
+  'prod-1': 'MCowBQYDK2VwAyEA6qn4H6D5HfPE2LnkdhkQUFnrf6AwLBCDxloTWSDOkC0=',
+};
 
 /// Verify [bytes] and return the manifest and file bytes, or throw
 /// [MiniAppPackageError].
