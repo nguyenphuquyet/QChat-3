@@ -95,6 +95,12 @@ imply they sync across devices.
 
 ### 4. Screens, navigation and permissions
 
+> Amended 2026-12-01 by ADR 040: `/miniApps` is now the WeChat-style hub —
+> search, 最近使用, my apps and a discover list grouped by category. A tap
+> installs the app when needed and opens it; the detail screen below is reached
+> through the row's "more" action or a long press. The Installed and Updates
+> segments moved into `/miniApps/library`.
+
 - `/miniApps` becomes the store: search, categories, the stable listing, and
   segments for **Installed** and **Updates**.
 - `/miniApps/:appId` becomes the detail: description, developer, version,
