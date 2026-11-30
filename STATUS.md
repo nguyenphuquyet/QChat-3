@@ -4299,7 +4299,7 @@ Written 2026-11-30.
   now allows 1 s for that host-only script; Mini App code keeps its own limits.
   The rerun is 429/429 with no failure.
 - **Final proof.** `pnpm check:legacy` scans 989 tracked files and reports 70
-  references, all inside 15 allowlisted files. A plain `git grep` with the
+  references, all inside 14 allowlisted files. A plain `git grep` with the
   register identifiers and the documented exclusions (`docs/adr/**`,
   `docs/audit/**`, the register, `docs/compatibility.md`, `STATUS.md` and
   applied migrations) returns the same set:

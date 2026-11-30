@@ -174,8 +174,9 @@ decision may still need the original bytes.
 
 ### Build worker and signing service (`/api/v1`)
 
-M9 adds two processes beside the Next.js server. The API never compiles and
-never holds a private key (ADR 027, ADR 029):
+M9 added the build worker and the signing service; the prune job is a cron entry
+point. None of them is in the Next.js request path, and the API never compiles
+and never holds a private key (ADR 027, ADR 029):
 
 | Process | Command | Purpose |
 |---|---|---|
