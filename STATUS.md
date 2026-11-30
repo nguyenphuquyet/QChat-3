@@ -2,8 +2,8 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M10 — Desktop Developer IDE**, task 9 done (legacy
-  qapp removal); task 10 (M10 report and exit check) next.
+- **Current milestone:** **M10 — Desktop Developer IDE is closed on code, tests
+  and build** (report §21.12); **M11 — QChat integration and production** is next.
   **M9 — Backend platform** is done on code, tests and build
   (report §20.18); deployment evidence stays `BLOCKED`. **M8 — iOS host** is
   closed on code, builds and the signing decision, with its device items
@@ -21,6 +21,7 @@
 - **M7 exit check:** `PASS` (Node-verifiable items, report §17); every device item is `BLOCKED`, never passed
 - **M8 exit check:** `PASS` (code, builds, decision; report §19); the iPhone run, signing and the device adapters are `BLOCKED`
 - **M9 exit check:** `PASS` (code, tests, build; report §20.18); PostgreSQL/Redis/S3, the deployed worker/signer and the browser flows are `BLOCKED`
+- **M10 exit check:** `PASS` (code, tests, build; report §21.12); the desktop click-through and installer launch are `UNVERIFIED`, and the phone preview, live cloud session and deployment are `BLOCKED`
 - **PLAN:** `DONE`
 - **M0:** `DONE`
 - **M1:** `DONE` (device evidence `BLOCKED`)
@@ -32,7 +33,7 @@
 - **M7:** `DONE` (Node; report §17; device evidence `BLOCKED`)
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
-- **M10:** `IN PROGRESS` (tasks 1–9 done; plan §21; task 10 M10 report next)
+- **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3036,7 +3037,7 @@ silently marked `PASS`.
 | 7 | Sign-in and app binding | `/api/v1` login with the refresh secret in the OS store; app list; bind a folder to a project; source upload; build and download | Done: Rust `v1.rs` (`v1_login`/`v1_restore`/`v1_logout`/`v1_request`/`v1_upload_source`/`v1_download`, `reqwest` + `keyring`); compiler `createSourceArchive` and `sidecar/source.ts`; IDE `v1.ts`, store actions, **Cloud** panel, save dialog and `cloud.*` i18n; report §21.9 |
 | 8 | Releases and device preview | Version from a build, channel publish with rollout, rollback, dev-channel deep link and QR; the phone step is `BLOCKED` | Done: server channel set gains `dev` (ADR 030); IDE `v1.ts` version/release endpoints + `devChannelLink`; store actions; **Cloud** release form, channel/rollout, rollback, release history and dev-preview link/QR (`qrcode`); `release.*`/`device.*` i18n; report §21.10 |
 | 9 | Legacy qapp removal | `docs/qapp-removal.md` rows 46–49 closed; qapp lib/templates/resources/CLI script deleted; workflow rewritten; installer shrinks | Done: qapp lib (6 files), `PreviewPanel.tsx`, `prepare-cli.mjs`, `resources/qapp` + `resources/types` deleted; Rust drops the CLI/dev commands for `detect_node`; the project finder reads `app.json` and artifacts are `.qxpkg`; TSX build/test/validate/inspect/terminal paths and `.japp` scanning gone; i18n 698→527 keys ×3; workflow guard fails on a reappearance; report §21.11 |
-| 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Pending |
+| 10 | M10 report and exit check | Per-item `PASS`/`BLOCKED`; build, typecheck, compiler and IDE checks recorded; device items `BLOCKED` | Done: report §21.12; per-task and cross-cutting tables; `typecheck`, `build:web`, `test:miniapp` 415, `check:miniapp`, `test:v1` 224/224; Studio #142 green on 4 jobs; desktop/device items `UNVERIFIED`/`BLOCKED` |
 
 ### 21.3 Task 1 report — technology ADR, plan and project scaffold
 
@@ -3552,6 +3553,71 @@ build (including the new guard), Build windows installer 3m44s, Build macos
 installer 2m48s, Build linux installer 3m42s; run total 4m19s. Task 9 used 2m48s
 of macOS minutes. M10 has used 11m10s (task 7) + 5m4s (task 8) + 2m48s (task 9)
 = 19m2s so far. That closes task 9 on code, tests and build.
+
+### 21.12 Task 10 report — M10 report and exit check
+
+Written 2026-11-30.
+
+**M10 exit check: PASS for code, tests and build.** Every item that needs a
+phone, a live server with PostgreSQL/S3, or a Tauri window on this host is
+`BLOCKED` or `UNVERIFIED`, never `PASS`. M10 is closed on the repository and CI;
+device and deployment evidence stay open.
+
+| # | Task | Result | Evidence |
+|---|---|---|---|
+| 1 | Technology ADR, plan and scaffold | PASS | ADR 037; §21.1–21.2; compiler `project.ts` (layout, new-project files, new-page patch) with 8 tests |
+| 2 | Workspace and project model | PASS | `miniapp-project.ts` and `workspace.ts`; open/create/page/settings wired; TSX templates and qapp SDK types removed |
+| 3 | Language services | PASS | WXML/WXSS/WXS grammar and markers; JS/TS/JSON workers; registry completion; compiler diagnostics as markers; `app.json` schemas |
+| 4 | Build sidecar | PASS | Bundled Node runs `@qchat/miniapp-compiler`; `.qxpkg` + `view.json` + `manifest.json`; JSON diagnostics; 120 s timeout and cancel |
+| 5 | Simulator | PASS (code) | Real `miniapp-view-runtime` in an iframe and `miniapp-service-runtime` in Node; routes, theme, permissions, console, host modal/toast; labelled **Simulator** |
+| 6 | Inspectors | PASS (code) | Harness `tree()`/`renderStats()`/`onApi`/`onRender`/`hostEvent`; sidecar `event`/`api`/`render`/`inspect`; WXML/Data/Storage/API/Render tabs |
+| 7 | Sign-in, binding and the cloud loop | PASS (code) | Rust `v1_*` commands over `reqwest` + `keyring`; deterministic source ZIP; Cloud panel; report §21.9 |
+| 8 | Releases and device preview | PASS (code) | Real `dev` channel; publish/rollout/rollback/history; deep link + QR; report §21.10 |
+| 9 | Legacy qapp removal | PASS | qapp lib, PreviewPanel, `prepare-cli.mjs`, bundled resources, CLI/dev Rust commands and TSX paths deleted; CI guard; report §21.11 |
+| 10 | M10 report and exit check | PASS | This section |
+
+Cross-cutting checks:
+
+| Check | Result | Evidence |
+|---|---|---|
+| One build path | PASS | `sidecar/build.ts` calls `prepareAppPackageFromDirectory`/`writeUnsignedPackage` from `@qchat/miniapp-compiler`; the IDE contains no second WXML/WXSS/WXS parser |
+| `/api/v1` only | PASS | No `api/miniapps` reference in `apps/miniapp-ide`; every Rust cloud command targets `/api/v1` |
+| Credentials | PASS | Access token lives in Rust memory only; the refresh secret goes to the OS credential store (`keyring`, service `qchat-miniapp-studio`); persisted state holds settings plus the non-secret account label/server, never a token |
+| Simulator honesty | PASS | The panel and README say **Simulator**, name the desktop runtimes and state that it is not device evidence; `sim.title` is `Simulator` in vi/zh/en |
+| Legacy surface | PASS | `docs/qapp-removal.md` rows 46–49 closed; the workflow fails when a legacy path or CLI identifier returns; row 50 stays `Open` for M11 |
+| Desktop click-through | UNVERIFIED | No Rust toolchain or Tauri window on this host; only CI compiles the shell |
+| Installer install/launch | UNVERIFIED | CI builds the Windows/macOS/Linux installers; none was installed or launched here |
+| Installer size reduction | UNVERIFIED | CI artifacts were not downloaded; the removed resources are the only packaging change |
+| Phone install and deep link | BLOCKED | No Android/iOS device; the IDE produces the link and QR but cannot open them |
+| Live cloud session, DB and S3 | BLOCKED | No deployed server, PostgreSQL, S3 or signer; the Rust client and panels only build |
+
+Deviations and conflicts, all recorded:
+
+- Task 8 found ADR 037's `dev` channel missing on the server; `dev` became a real
+  fourth channel in ADR 030/037, the publish enum and both clients.
+- Task 7 corrected ADR 037 to the real developer-session routes, the signed
+  package download and the fact that only the account label is persisted; there
+  is no `GET /developers/me` row and API-key sign-in is not offered in M10.
+- Task 9 kept the legacy documentation files for M11 (row 50); the IDE docs
+  panel now reads `compatibility.md`, `ARCHITECTURE.md` and `DEPLOYMENT.md`.
+- ADR 037 promised an installer shrink; the code change is real, but the byte
+  difference is `UNVERIFIED` without downloading a CI artifact.
+
+Evidence run at `4c7e9d1`: IDE `typecheck` (app + sidecar) and `build:web`
+green; root `pnpm typecheck` green; `pnpm test:miniapp` 415 (contracts 64,
+compiler 140, service-runtime 106, view-runtime 55, view-web 26, harness 24);
+`pnpm check:miniapp` green after the WebView asset sync; `pnpm test:v1` 224/224.
+CI: Studio #135–#138 (task 7), #139–#140 (task 8) and #142 (task 9) all green on
+4 jobs each; Server #198/#199 green for the `dev` channel. M10 used 19m2s of
+macOS minutes in total.
+
+**M10 is done on code, tests and build.** What remains is the M11 work the
+specification assigns there plus every blocked evidence item: completing the
+legacy removal (row 1 and row 50), migrating production apps, store/discovery
+surfaces, monitoring, deployment and rollback, and all device runs. The desktop
+preview link is produced; a phone opening it, a real cloud session and any
+installed app remain `BLOCKED`.
+
 
 
 
