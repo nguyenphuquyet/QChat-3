@@ -8,6 +8,8 @@ import '../../core/design_system/components.dart';
 import '../../core/design_system/qchat_animations.dart';
 import '../../core/localization/strings.dart';
 import 'store_api.dart';
+import 'store_app_icon.dart';
+import 'store_labels.dart';
 
 /// Discover tab of the Mini App store, reading `/api/v1/store/apps`.
 ///
@@ -239,17 +241,6 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   }
 }
 
-/// Localized category name, falling back to the raw value for a category this
-/// build does not translate yet.
-String storeCategoryLabel(BuildContext context, String category) {
-  if (category.isEmpty) return '';
-  final key = 'miniAppsCat${category[0].toUpperCase()}${category.substring(1)}';
-  final label = tr(context, key);
-  return label == key
-      ? '${category[0].toUpperCase()}${category.substring(1)}'
-      : label;
-}
-
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
     required this.label,
@@ -343,7 +334,11 @@ class _StoreAppCardState extends State<_StoreAppCard> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StoreAppIcon(app: app),
+              StoreAppIcon(
+                appId: app.appId,
+                name: app.name,
+                iconUrl: app.iconUrl,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -440,80 +435,3 @@ class _CategoryPill extends StatelessWidget {
 
 Color _pressedSurface(BuildContext c) =>
     qchatDark(c) ? const Color(0xff262626) : const Color(0xfff2f2f2);
-
-const _appTints = [
-  Color(0xff07c160),
-  Color(0xff168fe5),
-  Color(0xfff5a33a),
-  Color(0xffef6269),
-  Color(0xff7970da),
-  Color(0xff16b8bb),
-];
-
-class _StoreAppIcon extends StatelessWidget {
-  const _StoreAppIcon({required this.app});
-
-  final StoreApp app;
-
-  /// One size on the discovery list; a larger icon belongs to the detail
-  /// screen, which has its own header.
-  static const double size = 52;
-
-  Color get _tint {
-    var hash = 7;
-    for (final unit in '${app.appId}${app.name}'.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return _appTints[hash % _appTints.length];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(size * .25);
-    final base = _tint;
-    final hsl = HSLColor.fromColor(base);
-    final fallback = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            base,
-            hsl.withLightness((hsl.lightness - .09).clamp(0.0, 1.0)).toColor(),
-          ],
-        ),
-        borderRadius: radius,
-      ),
-      child: Text(
-        app.name.isEmpty ? '?' : app.name.characters.first.toUpperCase(),
-        style: TextStyle(
-          fontSize: size * .4,
-          height: 1,
-          fontWeight: FontWeight.w600,
-          color: QChatColors.white,
-        ),
-      ),
-    );
-    if (app.iconUrl.isEmpty) return fallback;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(
-          color: ink(context).withValues(alpha: .06),
-          width: .5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.network(
-        app.iconUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      ),
-    );
-  }
-}

@@ -21,6 +21,14 @@ import 'miniapp_package.dart';
 typedef MiniAppVersionDir =
     Future<String> Function(String appId, String version);
 
+/// The host runtime version the installer gates `minRuntimeVersion` against.
+///
+/// It is the version the shipped View Runtime and Service Runtime implement,
+/// not the store release's version. Bumping it is a deliberate runtime change;
+/// the store detail screen compares against the same constant so a package it
+/// shows as installable cannot be refused later by the gate.
+const String miniAppHostRuntimeVersion = '1.0.0';
+
 /// What the installer wrote, for the screen that opens the page.
 class MiniAppInstallResult {
   const MiniAppInstallResult({
@@ -46,7 +54,7 @@ class MiniAppInstallResult {
 /// reads it, and only after [install] returned.
 class MiniAppInstaller {
   MiniAppInstaller({
-    this.runtimeVersion = '1.0.0',
+    this.runtimeVersion = miniAppHostRuntimeVersion,
     this.trustedKeys = miniAppTrustedPackageKeys,
     MiniAppVersionDir? versionDir,
     this.keepVersions = 2,

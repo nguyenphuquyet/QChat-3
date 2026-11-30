@@ -1019,6 +1019,48 @@ const translations = <String, List<String>>{
   'miniAppsCatGames': ['Games', 'Trò chơi', '游戏'],
   'miniAppsCatNews': ['News', 'Tin tức', '资讯'],
   'miniAppsCatTravel': ['Travel', 'Du lịch', '旅行'],
+  'miniAppsInstall': ['Install', 'Cài đặt', '安装'],
+  'miniAppsInstalling': ['Installing…', 'Đang cài đặt…', '正在安装…'],
+  'miniAppsInstalled': ['Installed', 'Đã cài đặt', '已安装'],
+  'miniAppsUpdate': ['Update', 'Cập nhật', '更新'],
+  'miniAppsNoPermissions': [
+    'This Mini App requests no permissions.',
+    'Mini App này không yêu cầu quyền nào.',
+    '此小程序未请求任何权限。',
+  ],
+  'miniAppsPermissionsNote': [
+    'Installing grants these permissions to the Mini App.',
+    'Cài đặt sẽ cấp các quyền này cho Mini App.',
+    '安装后即授予此小程序这些权限。',
+  ],
+  'miniAppsMinRuntime': [
+    'Minimum runtime',
+    'Runtime tối thiểu',
+    '最低运行时',
+  ],
+  'miniAppsDeveloper': ['Developer', 'Nhà phát triển', '开发者'],
+  'miniAppsInstalledVersion': [
+    'Installed version',
+    'Phiên bản đã cài',
+    '已安装版本',
+  ],
+  'miniAppsDownloadFailed': [
+    'The package could not be downloaded.',
+    'Không thể tải gói cài đặt.',
+    '无法下载安装包。',
+  ],
+  'miniAppsInstallFailed': [
+    'The package could not be installed.',
+    'Không thể cài đặt gói.',
+    '无法安装安装包。',
+  ],
+  'miniAppsUnsupportedNote': [
+    'This Mini App needs a newer QChat runtime.',
+    'Mini App này cần runtime QChat mới hơn.',
+    '此小程序需要更新的 QChat 运行时。',
+  ],
+  'miniAppsSupport': ['Support', 'Hỗ trợ', '支持'],
+  'miniAppsPrivacy': ['Privacy', 'Quyền riêng tư', '隐私'],
   'permissionToast': ['Show short messages', 'Hiện thông báo ngắn', '显示短消息'],
   'permissionUserProfile': [
     'Read your nickname, QChat ID and avatar',

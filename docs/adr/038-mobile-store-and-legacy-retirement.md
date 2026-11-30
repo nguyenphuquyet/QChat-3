@@ -192,3 +192,19 @@ a deep link on a phone are `BLOCKED` until a device exists.
   removal register can be closed against a mechanical check instead of a memory.
 - The production-app migration and every device run remain `BLOCKED`, not
   silently passed.
+
+## Amendment (M11 task 4): launch needs a service bootstrap
+
+Writing the detail and install screen exposed a gap in the M6/M7 host modules:
+the WebView host serves the document, the bridge and the renderer, and
+`packages/miniapp-service-runtime` is a TypeScript runtime for Node and the IDE,
+but nothing on the device boots that runtime for an installed version. The M6
+spike sends a hand-built tree, and the app ships no service-runtime asset. Wiring
+the store's Open action to `MiniAppHostScreen` today would show a page that never
+receives `view.render`.
+
+Task 4 therefore ships the detail screen with an `onOpen` seam and no Open button
+unless a caller supplies a working launcher. Booting the Service Runtime on the
+device (device JavaScript bundle plus the Dart glue over `QjsRuntime` and
+`MiniAppWebViewController`) becomes **task 4b** with ADR 039. This keeps the
+removal order unchanged: the router does not flip until that launch path exists.

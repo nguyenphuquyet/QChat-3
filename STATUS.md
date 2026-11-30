@@ -2,9 +2,9 @@
 
 - **Specification:** QChat Mini App Platform — Engineering Specification **V8.7**
   (`QChat_MiniApp_Spec_V8_7.md`, supplied 2026-11-27).
-- **Current milestone:** **M11 — QChat integration and production**, tasks 1–3 done
-  (ADR 038, mobile store client, discovery screen); task 4 (detail, permissions
-  and install/update) next.
+- **Current milestone:** **M11 — QChat integration and production**, tasks 1–4 done
+  (ADR 038, mobile store client, discovery screen, detail + install/update);
+  task 4b (on-device service host and launch) next.
   **M10 — Desktop Developer IDE** is closed on code, tests and build (report
   §21.12).
   **M9 — Backend platform** is done on code, tests and build
@@ -37,7 +37,7 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
-- **M11:** `IN PROGRESS` (tasks 1–3 done; plan §22; ADR 038; detail/install, removal, monitoring and deployment next)
+- **M11:** `IN PROGRESS` (tasks 1–4 done, 4b added; plan §22; ADR 038; service host, library, removal, monitoring and deployment next)
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -3682,7 +3682,8 @@ Conflicts and decisions recorded for this milestone:
 | 1 | M11 boundaries, ADR 038 and the task plan | ADR 038 accepted; this section; register row 17 points at both new trees | Done: `docs/adr/038-mobile-store-and-legacy-retirement.md`; §22; register note updated |
 | 2 | Mobile store client and models | `StoreApi` over `/api/v1/store/*` with envelope/error mapping, typed list/detail/download models and unit tests | Done: `features/miniapps_store/store_api.dart` (`StoreApi`, `StoreApp`, `StoreAppDetail`, `StoreRelease`, `StorePackage`, `StoreDownload`, `StoreLocation`, `StoreFailure`); 7 unit tests; report §22.4 |
 | 3 | Store discovery screen | `MiniAppsStoreScreen` lists, searches and filters the stable store through `StoreApi`; QChat shell and design system; no legacy API call. It is built and tested but not routed yet: the `/miniApps` switch is task 6, so the app keeps the legacy screen until then | Done: `features/miniapps_store/miniapps_store_screen.dart`; 6 widget tests; report §22.5 |
-| 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install → host launch; failure leaves the previous version | Pending |
+| 4 | Detail, permissions and install/update | Detail screen with permission disclosure and compatibility; download → verify → install; a failure leaves the previous version installed. Launch is split into task 4b because the on-device service runtime is not wired yet | Done: `miniapps_detail_screen.dart`, `miniapp_install_service.dart`; 6 service + 7 widget tests; report §22.6 |
+| 4b | On-device service host and launch | Boot the real Service Runtime for an installed version and send `view.render` through `MiniAppHostScreen`; the detail screen's Open action is wired; ADR 039. Added during task 4: the M6/M7 host modules never shipped the JS bootstrap, so a launch would render a blank page | Pending |
 | 5 | Library: recent, installed, updates, cache, settings | `miniapps/library.json` index; Installed/Updates segments; uninstall, clear cache, auto-update and per-device recent/favorites copy | Pending |
 | 6 | Router, arguments and deep links | `/miniApps` and `/miniApps/:appId` use the new screens; `MiniAppRuntimeScreen` and the legacy route extra are gone; back stack and cold start tested | Pending |
 | 7 | Telemetry and crash reporting | Six events with package identity; bounded buffer/flush; `FlutterError`/zone/host crash hooks; unit tests for the payload and the drop path | Pending |
@@ -3771,6 +3772,58 @@ was not run in this task.
 Labels: the rendering, filtering and error paths are `VERIFIED` by widget tests
 on the in-process harness. A live store on a phone, real icons over the network
 and a signed-in session are `BLOCKED` on a deployed server and a device.
+
+### 22.6 Task 4 report — detail, permission disclosure and install/update
+
+Written 2026-11-30:
+
+- **Detail screen.** `features/miniapps_store/miniapps_detail_screen.dart` reads
+  `GET /api/v1/store/apps/:appId` and shows the icon, name, developer, category,
+  description, release version, `minRuntimeVersion`, support/privacy URLs and
+  every declared permission with its catalog label (an unknown id is shown
+  as-is, never hidden). The action is derived from state: **Install** when no
+  version is installed, **Update** when the installed version is older,
+  **Installed** (plus **Open** when a launcher is supplied) when it is current,
+  and **Unavailable** when the package needs a newer runtime. The compatibility
+  check compares the signed manifest's `minRuntimeVersion` with
+  `miniAppHostRuntimeVersion`, the same constant the installer gates on, so the
+  screen cannot offer an install the installer would refuse.
+- **Install pipeline.** `features/miniapps_store/miniapp_install_service.dart`
+  asks the store for the signed download, fetches that URL with a **bare** Dio
+  client (no interceptor, so the QChat bearer never reaches the storage host),
+  enforces the 32 MB contract ceiling while streaming, compares the declared
+  length and `sha256`, then calls `MiniAppInstaller.install`, which re-verifies
+  the Ed25519 signature, every file hash and the runtime gate and writes the
+  version atomically. The response and the signed manifest must agree on app id
+  and version; a disagreement is `DOWNLOAD_MISMATCH`, not a silent install. A
+  failure at any stage leaves the previous version untouched.
+- **Observable stages.** `MiniAppInstallerFlow` exposes downloading → verifying
+  → installing, so the screen says what is happening and the widget tests can
+  assert the sequence without touching the filesystem.
+- **Launch is split out as task 4b.** Reading the host modules for this task
+  showed that the device host is not complete: the WebView host owns the
+  document and the bridge, but nothing boots the Service Runtime — the M6 spike
+  sends a fixed tree by hand, `packages/miniapp-service-runtime` is TypeScript
+  for Node and the IDE, and the app ships no runtime bundle asset. Pushing
+  `MiniAppHostScreen` today would show a page that never receives `view.render`,
+  which is exactly the half-working frame the specification forbids. So this
+  task does not ship an Open button that lies: `onOpen` is a seam, the router
+  wires it in task 4b once the JS bootstrap exists (ADR 039), and the missing
+  piece is recorded as task 4b instead of being hidden in a PASS.
+
+Evidence: `flutter analyze --no-pub` clean for the whole app; the Material scan
+on `features/miniapps_store` is empty; 51 scoped tests pass — the 6 new
+`miniapp_install_service_test.dart` cases (install, wrong hash, short body,
+wrong app id, unsigned package, failed update keeps the old version), the 7 new
+`miniapps_detail_screen_test.dart` cases (facts and permission labels, stage
+sequence to Installed, Update, Installed + Open, Unavailable, package failure,
+download failure) and the store/API/installer/package suites they build on. The
+full mobile suite was not run in this task.
+
+Labels: the screen states, the store-hash gate and the failure paths are
+`VERIFIED` by tests. A real signed download from S3, a device install, a real
+`minRuntimeVersion` rejection on a phone and any launch are `BLOCKED` until the
+server is deployed, a device exists and task 4b ships.
 
 
 
