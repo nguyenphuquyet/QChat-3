@@ -185,7 +185,15 @@ and never holds a private key (ADR 027, ADR 029):
 | Signer | `pnpm --filter @qchat/server signer` | holds the Ed25519 keys and signs the canonical manifest |
 | Prune | `pnpm --filter @qchat/server telemetry:prune` | daily cron that deletes analytics and crash rows past their window |
 
-Worker environment:
+`infra/compose.vps.yaml` runs `signer` and `worker` as services beside `server`
+and `realtime`, so `up -d` starts them and a redeploy restarts them. `prune` is
+a one-shot service under the `tools` profile: `up -d` never starts it, and the
+host crontab runs it once a day. The worker image installs
+`@qchat/miniapp-compiler` with its `@qchat/miniapp-contracts` and
+`@qchat/miniapp-view-runtime` links; without those manifests in the install
+layer the worker exits with `MODULE_NOT_FOUND`.
+
+Worker environment (set by the compose service):
 
 ```
 REDIS_URL=redis://redis:6379
@@ -194,7 +202,7 @@ MINIAPP_SIGNER_URL=http://signer:4310
 MINIAPP_SIGNER_TOKEN=<shared secret, >=16 chars>
 ```
 
-Signer environment:
+Signer environment (set by the compose service):
 
 ```
 MINIAPP_SIGNER_TOKEN=<the same shared secret>
@@ -203,10 +211,12 @@ MINIAPP_SIGNER_HOST=0.0.0.0               # default 127.0.0.1
 MINIAPP_SIGNER_PORT=4310
 ```
 
-Create the key file once with
-`pnpm --filter @qchat/server signer:keygen prod-1`, put the record in
-`{"keys":[...]}` and set its status to `ACTIVE`. The file contains private keys:
-mode 0600, owned by the signer, backed up encrypted and never baked into an
+The key file lives on the `signerkeys` volume, mode 0600, owned by uid 1000 so
+the `node` user in the image can read it and persist a rotation. Create it once
+with `pnpm --filter @qchat/server signer:keygen prod-1`, put the record in
+`{"keys":[...]}` and set its status to `ACTIVE`; on the VPS that is one
+`docker compose run --rm --no-deps --user root --entrypoint sh signer` call.
+The file contains private keys: back it up encrypted and never bake it into an
 image. Add a key as `RETIRED`, restart the signer, then activate it with
 `POST /internal/keys/<id>/rotate`; `POST /internal/keys/<id>/revoke` refuses a
 key forever. Both calls need the bearer token. A host trust store must drop a
@@ -236,8 +246,8 @@ alone:
    `/api/v1` only.
 4. Keep the worker, signer and prune job running: builds stay `QUEUED` without
    the worker, fail without the signer, and analytics/crash rows grow without
-   the prune job. No Compose service exists for them yet, so start them with the
-   same environment as the server.
+   the prune job. `signer` and `worker` start with `up -d`; `prune` runs from
+   the host crontab.
 5. Rollback: restore the pre-upgrade database backup and the previous image
    together. An image-only rollback would run code that expects the dropped
    columns.
@@ -248,8 +258,8 @@ Analytics and crash rows are pruned by a cron entry point, not by a request
 (ADR 033). Run it once a day from the host or a scheduler:
 
 ```
-# crontab -e (as the user that can reach the database)
-17 3 * * * cd /srv/qchat && pnpm --filter @qchat/server telemetry:prune >> /var/log/qchat/telemetry-prune.log 2>&1
+# crontab -e on the VPS host
+15 3 * * * cd /opt/qchat && docker compose --env-file .env -f infra/compose.vps.yaml run --rm --no-deps -T prune >> /home/ubuntu/qchat-prune.log 2>&1
 ```
 
 It deletes analytics rows older than 90 days and crash rows older than 180 days,
@@ -280,8 +290,12 @@ The export is oldest first and capped at 5,000 rows per request; use the
 `after` cursor on the JSON route for older history. Audit rows are kept
 indefinitely and are not part of the telemetry prune.
 
-No Compose service for the worker, the signer or the prune job exists yet, and
-none of this has been deployed: that is `BLOCKED` on production access.
+The VPS runs this shape since 2026-11-30 (`/opt/qchat`, image
+`qchat-backend:20261130-d97c058` built from `d97c058`): `signer`, `worker` and
+the daily `prune` cron are live beside `server` and `realtime`, and the signer
+holds `prod-1` as its active key on the `signerkeys` volume. The developer
+account for the Developer Center and the first end-to-end build still need a
+real upload from the owner; no automated check covers that.
 
 ## Original standalone TLS example
 

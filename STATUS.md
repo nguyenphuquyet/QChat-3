@@ -38,7 +38,9 @@
 - **M8:** `DONE` (code, builds, decision; report §19; device evidence and signing `BLOCKED`)
 - **M9:** `DONE` (code, tests, build; report §20.18; deployment evidence `BLOCKED`)
 - **M10:** `DONE` (code, tests, build; report §21.12; device preview/desktop click-through `UNVERIFIED`, deployment and device evidence `BLOCKED`)
-- **M11:** `DONE` (code, tests, build; report section 22.15; device, store, crash-delivery and deployment evidence `BLOCKED`)
+- **M11:** `DONE` (code, tests, build; report section 22.15) and **deployed** to the
+  VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`; section
+  22.16); device, store and crash-delivery evidence stays `BLOCKED`
 - **Last updated:** 2026-11-30
 
 ## 1. Where the work stands
@@ -4388,3 +4390,98 @@ item, the production database/object-store migration and the owner-supplied
 export remain `BLOCKED`; a green CI build is `VERIFIED` for "builds" only, not
 for a phone.
 
+### 22.16 Production deployment - 2026-11-30
+
+Written 2026-11-30.
+
+The owner supplied SSH access to the VPS (`ubuntu@18.138.228.21`, `/opt/qchat`)
+and asked for the server to be updated. It was running `d12d80b`
+(`qchat-backend:20261126-d12d80b`) on branch `main`; it now runs the M11 code.
+
+**What was deployed**
+
+- Commit `dd118c1` (the M11 tree), then `f06d03e` (worker, signer and prune in
+  `infra/compose.vps.yaml`) and `d97c058` (the image install layer). The running
+  image is `qchat-backend:20261130-d97c058` and `QCHAT_VERSION=20261130-d97c058`.
+- Nine migrations were applied in order, ending with
+  `202611300001_retire_legacy_miniapp_review`. `prisma migrate status` reports
+  "Database schema is up to date".
+- The destructive part of that migration ran on production: `MiniAppReview` and
+  `MiniAppPermissionRequest` are dropped and `MiniAppVersion` no longer has
+  `format` or `sdkVersion`. Every row that existed is inside the dump below.
+
+**Backups taken before the migration**
+
+- `/opt/qchat/backups/qchat-20261130-222003-pre-dd118c1.dump` (273 KB,
+  `pg_restore --list` reads 261 entries) and a copy at
+  `%TEMP%\\opencode\\vps-backups\\qchat-20261130-222003-pre-dd118c1.dump` on the
+  operator machine.
+- `qchat_media-20261130-222003.tgz` (110 MB), `qchat_miniapps-20261130-222003.tgz`
+  (the volume is empty because artifacts go to S3).
+- `.env.bak-20261130-222003-before-dd118c1`; the previous image
+  `qchat-backend:20261126-d12d80b` was kept for an image rollback.
+
+**New processes**
+
+- `signer` and `worker` are now compose services; `prune` is a `tools`-profile
+  one-shot job run by the host crontab at 03:15 daily.
+- The signer holds `prod-1` as its active key on the `signerkeys` volume
+  (`/var/lib/qchat/signer/keys.json`, mode 0600, uid 1000). Public key:
+  `MCowBQYDK2VwAyEA6qn4H6D5HfPE2LnkdhkQUFnrf6AwLBCDxloTWSDOkC0=`. This is the key a
+  host trust store must pin; `MINIAPP_SIGNER_TOKEN` was generated on the server
+  and lives only in `/opt/qchat/.env`.
+- `/tmp/opencode` note: the token is not in git, not in this file and not in the
+  agent log.
+
+**Evidence from the running server**
+
+| Check | Result |
+|---|---|
+| `GET /api/health` | 200 `{"ok":true}` |
+| `GET /developer`, `GET /admin` | 200 |
+| `GET /api/miniapps` | 401 `UNAUTHORIZED`, byte-identical to an unknown `/api/*` path, so no legacy handler exists |
+| `GET /api/v1/store/apps` without a session | 401 with `{'error':{'code':'UNAUTHORIZED'},'requestId':...}` |
+| `infra/smoke-test.mjs` in the server container | PASS on HTTPS/DB/Redis, registration and login, friendship and chat plus WebSocket delivery, private media upload and access denial, avatars/unread/history clearing/forwarding/dissolution, moments visibility, admin authorization and session revocation; temporary rows removed |
+| `prisma migrate status` | up to date |
+| signer `GET /health` | `{"ok":true,"activeKeyId":"prod-1"}` |
+| signer `GET /internal/keys` | one `ACTIVE` key `prod-1` with its public key |
+| signer `POST /internal/sign` | `{'status':200,'keyId':'prod-1','algorithm':'Ed25519','signatureVerified':true}` (signature checked with `crypto.verify`) |
+| worker log | `signing through http://signer:4310`, `started (timeout 120000 ms, queue redis://redis:6379)` |
+| prune run | `{"analytics":0,"crashes":0}` with the 90/180 day cutoffs |
+| containers | `server` healthy, `realtime`, `signer` and `worker` up, `postgres` and `redis` healthy, `storage` up |
+
+**Defect found and fixed in this deployment**
+
+The image installed only `apps/server` and `apps/realtime` manifests before
+`pnpm install`, so the workspace links for `@qchat/miniapp-compiler`,
+`@qchat/miniapp-contracts` and `@qchat/miniapp-view-runtime` never existed. The
+API does not import them, so `next build` and every earlier deploy passed, but
+the new worker died with `MODULE_NOT_FOUND` on `packages/miniapp-compiler/src/package.ts`.
+`infra/docker/Dockerfile` now copies those three manifests into the install
+layer (`d97c058`), and the worker starts.
+
+**Labels**
+
+- `VERIFIED`: the migration list and the applied schema, the public endpoints
+  above, the smoke test, the signer key and a verified signature, the worker
+  process starting and connecting to Redis and the signer, and the prune run.
+- `VERIFIED` for "the platform runs": the API, realtime and the Mini App build
+  and signing processes are live on the VPS.
+- `UNVERIFIED`: nothing exercised the Mini App *user* flow on production. There
+  are zero `Developer`, `MiniAppProject` and `MiniAppBuild` rows, and the
+  Developer Center has no self-signup route, so the first developer account, the
+  first uploaded project, the first build, the first release and a mobile
+  install from the store all require an owner upload. They were not run.
+- `BLOCKED`: the mobile app is not rebuilt against this server, no phone ran it,
+  and the iOS/Android device evidence is unchanged.
+- Historical `MiniApp`, `MiniAppVersion` (4 rows), `MiniAppRelease` (4 rows),
+  `MiniAppApiKey`, `MiniAppMember`, `UserFavoriteMiniApp`,
+  `UserRecentMiniApp` and `MiniAppAnalyticsEvent` rows are untouched, and the
+  `miniapps/mp_*/<uuid>.japp` objects are still in the `qchat-private` bucket
+  (register row 54 stays `Blocked`).
+
+**Rollback**
+
+`git push origin d12d80b:main` only reverts the code. A real rollback restores
+the dump above and runs `QCHAT_VERSION=20261126-d12d80b` again, because the
+migration dropped two tables.
