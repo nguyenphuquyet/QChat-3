@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
@@ -13,6 +14,12 @@ import 'miniapp_service_host.dart';
 /// teardown. It never renders Mini App content itself: the page tree arrives as
 /// a `view.render` bridge event from the service runtime.
 ///
+/// Chrome is WeChat's, not QChat's: the page is full screen, edge to edge, with
+/// no title bar. The only host control is the capsule in the top-right corner —
+/// `···` opens the session menu and `◎` closes the Mini App. While the page is
+/// loading, the capsule floats over a white screen that shows the app icon and
+/// its name, which is what WeChat shows between the tap and the first frame.
+///
 /// The page host is implemented on Android and iOS (ADR 011/018); the platform
 /// view itself is selected by `MiniAppWebView`. Building on another platform is
 /// an error, not a silent fallback.
@@ -25,6 +32,8 @@ class MiniAppHostScreen extends StatefulWidget {
     required this.sessionId,
     required this.pageId,
     required this.title,
+    this.icon,
+    this.onAbout,
     this.onReady,
     this.onEvent,
     this.onDispose,
@@ -45,8 +54,17 @@ class MiniAppHostScreen extends StatefulWidget {
   /// Host page id (`p1`, `p2`, ...).
   final String pageId;
 
-  /// Title shown in the QChat app bar.
+  /// App name, shown under the icon while the page starts and in the menu.
   final String title;
+
+  /// The app icon shown while the page starts. The launcher passes the store
+  /// tile so the loading screen and the hub cannot disagree about it; a caller
+  /// without one gets the generic Mini App glyph.
+  final Widget? icon;
+
+  /// Opens the app's detail page. WeChat's capsule menu links to the mini
+  /// program profile; null hides that item.
+  final VoidCallback? onAbout;
 
   /// Called once the page announced `view.ready`.
   ///
@@ -150,46 +168,196 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
     if (navigator.canPop()) navigator.pop();
   }
 
+  /// The capsule's `···` menu: the app profile and the WeChat close action.
+  void _showMenu() {
+    qchatSheet(context, [
+      if (widget.onAbout != null)
+        (tr(context, 'miniAppsAbout'), widget.onAbout!),
+      (tr(context, 'miniAppsClose'), _close),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final background = qchatBackground(context);
-    return QChatPage(
-      title: widget.title,
-      leading: QChatIconButton(
-        'back',
-        label: tr(context, 'back'),
-        onTap: _close,
+    final dark = qchatDark(context);
+    final background = qchatSurface(context);
+    final brightness = qchatBrightnessOfColor(background);
+    final topInset = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: QChatColors.transparent,
+        systemNavigationBarColor: QChatColors.transparent,
+        systemNavigationBarDividerColor: QChatColors.transparent,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
+        statusBarBrightness: brightness,
+        statusBarIconBrightness: brightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarIconBrightness: dark
+            ? Brightness.light
+            : Brightness.dark,
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(
-            color: background,
-            child: MiniAppWebView(
+      child: ColoredBox(
+        color: background,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            MiniAppWebView(
               request: _request,
               controller: _controller,
               onMessage: _onMessage,
               onError: _showError,
             ),
-          ),
-          if (_errorCode != null)
-            _HostError(
-              code: _errorCode!,
-              message: _errorMessage!,
-              background: background,
-              onClose: _close,
-            )
-          else if (!_ready)
-            ColoredBox(
-              color: background,
-              child: Center(
-                child: QChatLoading(label: tr(context, 'miniappHostStarting')),
+            if (_errorCode != null)
+              _HostError(
+                code: _errorCode!,
+                message: _errorMessage!,
+                background: background,
+                onClose: _close,
+              )
+            else if (!_ready)
+              _StartingView(
+                title: widget.title,
+                background: background,
+                icon: widget.icon,
+              ),
+            // The capsule is host chrome: it stays above every surface, so a
+            // page that paints its own header can never hide the close button.
+            Positioned(
+              top: topInset + 6,
+              right: 12,
+              child: QChatCapsule(
+                menuLabel: tr(context, 'miniAppsMoreActions'),
+                closeLabel: tr(context, 'miniAppsClose'),
+                onMenu: _showMenu,
+                onClose: _close,
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// The white screen WeChat shows while a Mini App starts: a ringed app icon, a
+/// pulsing dot under it and the name in the middle of the screen.
+class _StartingView extends StatelessWidget {
+  const _StartingView({
+    required this.title,
+    required this.background,
+    this.icon,
+  });
+
+  final String title;
+  final Color background;
+  final Widget? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = icon;
+    return ColoredBox(
+      color: background,
+      child: Align(
+        // WeChat places the starting block above the middle of the screen: the
+        // icon sits at about 40% of the height, not on the centre line.
+        alignment: const Alignment(0, -.2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 108,
+                height: 108,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: qchatFill(context),
+                          border: Border.all(
+                            color: qchatLine(context),
+                            width: .5,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: glyph == null
+                            ? const QChatIcon(
+                                'miniApps',
+                                size: 46,
+                                color: QChatColors.green,
+                              )
+                            : SizedBox.square(
+                                dimension: 68,
+                                child: Center(child: glyph),
+                              ),
+                      ),
+                    ),
+                    const Positioned(left: 18, bottom: 4, child: _PulseDot()),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text(
+                title,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  color: ink(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small green dot of WeChat's starting screen: a slow breathe, not a
+/// spinner, so the icon stays at the centre of the frame.
+class _PulseDot extends StatefulWidget {
+  const _PulseDot();
+
+  @override
+  State<_PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<_PulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 8,
+    height: 8,
+    child: FadeTransition(
+      opacity: Tween<double>(begin: .2, end: 1).animate(_controller),
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          color: QChatColors.green,
+          shape: BoxShape.circle,
+        ),
+      ),
+    ),
+  );
 }
 
 /// A host or page failure, shown with the real code instead of a generic
@@ -213,11 +381,17 @@ class _HostError extends StatelessWidget {
     return ColoredBox(
       color: background,
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 72),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const QChatIcon(
+                'miniApps',
+                size: 46,
+                color: QChatColors.muted,
+              ),
+              const SizedBox(height: 18),
               Text(
                 tr(context, 'miniappHostError'),
                 textAlign: TextAlign.center,

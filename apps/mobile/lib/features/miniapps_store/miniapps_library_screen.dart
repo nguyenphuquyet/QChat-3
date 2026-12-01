@@ -132,6 +132,7 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
       appId: entry.appId,
       version: version,
       title: entry.name,
+      iconUrl: entry.iconUrl,
       telemetry: ref.read(miniAppTelemetryProvider),
       crashReporter: ref.read(miniAppCrashReporterProvider),
       onOpened: () async {

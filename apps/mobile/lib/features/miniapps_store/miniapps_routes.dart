@@ -57,6 +57,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
         appId: app.appId,
         version: installed,
         title: entry?.name ?? app.name,
+        iconUrl: app.iconUrl,
         library: library,
       );
       return;
@@ -66,6 +67,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
       ref,
       appId: app.appId,
       title: entry?.name ?? app.name,
+      iconUrl: app.iconUrl,
       library: library,
     );
   }
@@ -92,6 +94,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
         appId: entry.appId,
         version: installed,
         title: entry.name,
+        iconUrl: entry.iconUrl,
         library: library,
       );
       return;
@@ -101,6 +104,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
       ref,
       appId: entry.appId,
       title: entry.name,
+      iconUrl: entry.iconUrl,
       library: library,
     );
   }
@@ -110,6 +114,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
     WidgetRef ref, {
     required String appId,
     required String title,
+    required String iconUrl,
     required MiniAppLibrary library,
   }) async {
     final service = MiniAppInstallService(
@@ -143,6 +148,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
         appId: result.appId,
         version: result.version,
         title: title,
+        iconUrl: iconUrl,
         library: library,
       );
     } on MiniAppInstallFailure catch (error) {
@@ -160,13 +166,20 @@ class MiniAppsStoreRoute extends ConsumerWidget {
     required String appId,
     required String version,
     required String title,
+    required String iconUrl,
     required MiniAppLibrary library,
   }) async {
+    // The capsule menu's "About" opens the store detail over the session. The
+    // `from=session` marker keeps its Open button from starting a second
+    // WebView: it returns to the session already running underneath.
+    final router = GoRouter.of(context);
     await openInstalledMiniApp(
       context,
       appId: appId,
       version: version,
       title: title,
+      iconUrl: iconUrl,
+      onAbout: () => router.push('/miniApps/$appId?from=session'),
       telemetry: ref.read(miniAppTelemetryProvider),
       crashReporter: ref.read(miniAppCrashReporterProvider),
       onOpened: () => library.recordOpened(appId),
@@ -190,11 +203,22 @@ class MiniAppsDetailRoute extends ConsumerWidget {
   final String appId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MiniAppsDetailScreen(
-    appId: appId,
-    api: ref.watch(storeApiProvider),
-    library: ref.watch(miniAppLibraryProvider),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Pushed from a running session's capsule menu: "Open" then returns to the
+    // session instead of starting a second WebView over it.
+    final fromSession =
+        GoRouterState.of(context).uri.queryParameters['from'] == 'session';
+    return MiniAppsDetailScreen(
+      appId: appId,
+      api: ref.watch(storeApiProvider),
+      library: ref.watch(miniAppLibraryProvider),
+      onOpen: fromSession
+          ? () {
+              if (context.canPop()) context.pop();
+            }
+          : null,
+    );
+  }
 }
 
 /// The library: updates, installed apps, favorites, recent, cache and settings.

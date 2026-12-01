@@ -111,10 +111,10 @@ void main() {
     expect(find.text('Discover mini programs'), findsOneWidget);
     expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.textContaining('v1.2.0'), findsNWidgets(2));
-    expect(find.textContaining('By QChat'), findsNWidgets(2));
+    expect(find.text('Hello description'), findsOneWidget);
+    expect(find.text('Puzzle description'), findsOneWidget);
 
-    // The discover panel groups the listing by category.
+    // The discover panel groups the listing by category, one card each.
     expect(find.text('Tools'), findsOneWidget);
     expect(find.text('Games'), findsOneWidget);
 
@@ -126,12 +126,39 @@ void main() {
     }
   });
 
+  testWidgets('a category card lists two apps and its chevron the rest', (
+    tester,
+  ) async {
+    final apps = <Map<String, dynamic>>[
+      _app(appId: 'qchat.hello', name: 'Hello', category: 'tools'),
+      _app(appId: 'qchat.puzzle', name: 'Puzzle', category: 'tools'),
+      _app(appId: 'qchat.notes', name: 'Notes', category: 'tools'),
+    ];
+    final adapter = _FakeAdapter((_, _) => _list(apps));
+    await tester.pumpWidget(_harness(StoreApi(_dio(adapter))));
+    await _load(tester);
+
+    // The panel shows the first two rows of a category, like WeChat.
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Puzzle'), findsOneWidget);
+    expect(find.text('Notes'), findsNothing);
+
+    await tester.tap(find.text('Tools'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Puzzle'), findsNWidgets(2));
+  });
+
   testWidgets('search filters locally without another request', (tester) async {
     final adapter = _FakeAdapter((_, _) => _list(_apps));
     await tester.pumpWidget(_harness(StoreApi(_dio(adapter))));
     await _load(tester);
 
-    await tester.enterText(find.byType(QChatTextInput), 'puz');
+    await tester.enterText(
+      find.byKey(const Key('miniAppsSearchField')),
+      'puz',
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Puzzle'), findsOneWidget);
@@ -139,7 +166,10 @@ void main() {
     expect(find.text('Discover mini programs'), findsNothing);
     expect(adapter.requests, hasLength(1));
 
-    await tester.enterText(find.byType(QChatTextInput), 'nothing matches');
+    await tester.enterText(
+      find.byKey(const Key('miniAppsSearchField')),
+      'nothing matches',
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('No matching mini programs'), findsOneWidget);
@@ -273,13 +303,12 @@ void main() {
 
     expect(find.text('My mini programs'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('Manage'), findsOneWidget);
 
     await tester.tap(find.text('Saved'));
     await tester.pumpAndSettle();
     expect(opened?.appId, 'qchat.saved');
 
-    await tester.tap(find.text('Manage'));
+    await tester.tap(find.text('My mini programs'));
     await tester.pumpAndSettle();
     expect(libraryOpened, isTrue);
   });
@@ -294,7 +323,7 @@ void main() {
     await _load(tester);
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is QChatIconButton && widget.icon == 'download',
+        (widget) => widget is QChatIconButton && widget.icon == 'me',
       ),
       findsNothing,
     );
@@ -310,7 +339,7 @@ void main() {
 
     await tester.tap(
       find.byWidgetPredicate(
-        (widget) => widget is QChatIconButton && widget.icon == 'download',
+        (widget) => widget is QChatIconButton && widget.icon == 'me',
       ),
     );
     expect(opened, isTrue);

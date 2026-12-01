@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -21,19 +21,23 @@ typedef MiniAppOpenApp = Future<void> Function(StoreApp app);
 typedef MiniAppOpenLibraryEntry =
     Future<void> Function(MiniAppLibraryEntry entry);
 
-/// The Mini App hub, reading `/api/v1/store/apps` and the local library.
+/// The Mini App hub, drawn as WeChat's Mini Program panel.
 ///
-/// It is laid out like WeChat's Mini Program panel instead of a store page:
+/// The page is the grey WeChat background with white rounded cards stacked on
+/// it, not a store page:
 ///
-/// * a search field,
-/// * 最近使用 — the apps this device opened last,
-/// * my apps — favorites and installed apps, with a manage tile,
-/// * discover — the store listing grouped by category.
+/// * the search field sits under the header,
+/// * 最近使用 (recent) is one card with a chevron in its title row,
+/// * 我的常用 (frequently used) is one card whose title row links to the
+///   library ("My mini programs ›"),
+/// * 发现小程序 (discover) is a small grey label over one card per category,
+///   each with a title row and up to two app rows.
 ///
 /// A tap opens: [onOpen] / [onOpenInstalled] download and launch as needed, and
 /// the tile shows a spinner until the caller returns. The detail screen (with
-/// the permission disclosure) stays behind the row's "more" action and a long
-/// press, because opening must not require a detour through it.
+/// the permission disclosure) stays behind a long press, because opening must
+/// not require a detour through it. The capsule menu inside a session is the
+/// WeChat route to the same detail screen.
 class MiniAppsStoreScreen extends ConsumerStatefulWidget {
   const MiniAppsStoreScreen({
     super.key,
@@ -49,8 +53,8 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
   /// the authenticated client from the provider.
   final StoreApi? api;
 
-  /// The local index behind 最近使用 and my apps. Without it the screen is the
-  /// store listing only.
+  /// The local index behind 最近使用 and 我的常用. Without it the screen is the
+  /// discover panel only.
   final MiniAppLibrary? library;
 
   /// Tap on a store app: install if needed, then open.
@@ -59,10 +63,11 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
   /// Tap on a local entry: open the installed version, or install it first.
   final MiniAppOpenLibraryEntry? onOpenInstalled;
 
-  /// The "more" action and long press: the detail screen with permissions.
+  /// A long press on an app: the detail screen with permissions.
   final ValueChanged<StoreApp>? onMore;
 
-  /// Opens the library (management, updates, cache, settings).
+  /// Opens the library (management, updates, cache, settings). WeChat puts it
+  /// on the header's person icon and on 我的常用's "My mini programs" link.
   final VoidCallback? onLibrary;
 
   @override
@@ -91,13 +96,20 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   @override
   void initState() {
     super.initState();
+    _search.addListener(_onSearchChanged);
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _search.removeListener(_onSearchChanged);
     _search.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    if (!mounted) return;
+    setState(() => _query = _search.text);
   }
 
   Future<void> _load({bool pull = false}) async {
@@ -114,7 +126,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       try {
         await library.load();
       } on Object {
-        // The store listing must still render when the local index cannot be
+        // The discover panel must still render when the local index cannot be
         // read; the library screen shows the local error by itself.
       }
     }
@@ -210,7 +222,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     for (final entry in [...library.favorites, ...library.installed]) {
       if (seen.add(entry.appId)) list.add(entry);
     }
-    return list.take(7).toList(growable: false);
+    return list.take(8).toList(growable: false);
   }
 
   /// Store apps grouped by category, translated, with the uncategorized group
@@ -243,40 +255,28 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canOpenLibrary = widget.onLibrary != null;
     return QChatPage(
       title: tr(context, 'miniAppsTitle'),
       glassHeader: false,
-      trailingWidth: widget.onLibrary == null ? 64 : 100,
+      trailingWidth: canOpenLibrary ? 56 : 0,
       leading: QChatIconButton(
         'back',
         label: tr(context, 'back'),
         onTap: () => Navigator.of(context).maybePop(),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.onLibrary != null)
-            QChatIconButton(
-              'download',
+      trailing: canOpenLibrary
+          ? QChatIconButton(
+              'me',
               label: tr(context, 'miniAppsLibrary'),
               onTap: widget.onLibrary,
-            ),
-          QChatIconButton(
-            'refresh',
-            label: tr(context, 'miniAppsRefresh'),
-            onTap: () => unawaited(_load(pull: true)),
-          ),
-        ],
-      ),
+            )
+          : null,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
-            child: QChatTextInput(
-              controller: _search,
-              hint: tr(context, 'miniAppsSearchHint'),
-              onChanged: (value) => setState(() => _query = value),
-            ),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: _PanelSearch(controller: _search),
           ),
           Expanded(child: _content(context)),
         ],
@@ -300,9 +300,13 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
         onRefresh: () => _load(pull: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
+          padding: const EdgeInsets.only(bottom: 28),
           children: [
-            for (final app in results) _discoverRow(c, app),
+            _HubCard(
+              children: [
+                for (final app in results) _discoverRow(c, app),
+              ],
+            ),
             if (_refreshing) _refreshDots(),
           ],
         ),
@@ -312,94 +316,97 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     final library = _library;
     final children = <Widget>[];
     if (library != null) {
-      final recents = library.recent.take(6).toList(growable: false);
+      final recents = library.recent.take(8).toList(growable: false);
       if (recents.isNotEmpty) {
-        children.add(_SectionTitle(tr(c, 'miniAppsRecent')));
         children.add(
-          SizedBox(
-            height: 94,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-              itemCount: recents.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (_, index) {
-                final entry = recents[index];
-                return _AppTile(
-                  appId: entry.appId,
-                  name: entry.name,
-                  iconUrl: entry.iconUrl,
-                  busy: _busy.contains(entry.appId),
-                  badge: entry.hasUpdate,
-                  onTap: () => unawaited(_openEntry(entry)),
-                  onLongPress: () => _moreEntry(entry),
-                );
-              },
-            ),
+          _HubCard(
+            children: [
+              _CardHeader(
+                title: tr(c, 'miniAppsRecent'),
+                onTrailing: widget.onLibrary,
+              ),
+              _TileGrid(
+                children: [
+                  for (final entry in recents)
+                    _HubTile(
+                      appId: entry.appId,
+                      name: entry.name,
+                      iconUrl: entry.iconUrl,
+                      busy: _busy.contains(entry.appId),
+                      badge: entry.hasUpdate,
+                      onTap: () => unawaited(_openEntry(entry)),
+                      onLongPress: () => _moreEntry(entry),
+                    ),
+                ],
+              ),
+            ],
           ),
         );
       }
 
-      children.add(_SectionTitle(tr(c, 'miniAppsMyApps')));
       final mine = _mine(library);
-      if (mine.isEmpty && widget.onLibrary == null) {
+      if (mine.isNotEmpty || widget.onLibrary != null) {
         children.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-            child: Text(
-              tr(c, 'miniAppsLibraryEmpty'),
-              style: const TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: QChatColors.muted,
+          _HubCard(
+            children: [
+              _CardHeader(
+                title: tr(c, 'miniAppsFrequent'),
+                action: widget.onLibrary == null
+                    ? null
+                    : tr(c, 'miniAppsMyApps'),
+                onTrailing: widget.onLibrary,
               ),
-            ),
-          ),
-        );
-      } else {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-            child: Wrap(
-              children: [
-                for (final entry in mine)
-                  _AppTile(
-                    appId: entry.appId,
-                    name: entry.name,
-                    iconUrl: entry.iconUrl,
-                    busy: _busy.contains(entry.appId),
-                    badge: entry.hasUpdate,
-                    onTap: () => unawaited(_openEntry(entry)),
-                    onLongPress: () => _moreEntry(entry),
+              if (mine.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+                  child: Text(
+                    tr(c, 'miniAppsLibraryEmpty'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: QChatColors.muted,
+                    ),
                   ),
-                if (widget.onLibrary != null)
-                  _ManageTile(
-                    label: tr(c, 'miniAppsManage'),
-                    onTap: widget.onLibrary!,
-                  ),
-              ],
-            ),
+                )
+              else
+                _TileGrid(
+                  children: [
+                    for (final entry in mine)
+                      _HubTile(
+                        appId: entry.appId,
+                        name: entry.name,
+                        iconUrl: entry.iconUrl,
+                        busy: _busy.contains(entry.appId),
+                        badge: entry.hasUpdate,
+                        onTap: () => unawaited(_openEntry(entry)),
+                        onLongPress: () => _moreEntry(entry),
+                      ),
+                  ],
+                ),
+            ],
           ),
         );
       }
-      children.add(
-        Container(
-          height: .5,
-          margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          color: ink(c).withValues(alpha: .07),
-        ),
-      );
     }
 
     if (_apps.isEmpty) {
       children.add(QChatEmptyState(tr(c, 'miniAppsEmpty'), icon: 'miniApps'));
     } else {
-      children.add(_SectionTitle(tr(c, 'miniAppsDiscover')));
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          child: Text(
+            tr(c, 'miniAppsDiscover'),
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.2,
+              color: QChatColors.muted,
+            ),
+          ),
+        ),
+      );
       for (final (label, apps) in _grouped(_apps)) {
-        children.add(_CategoryHeader(label: label, count: apps.length));
-        for (final app in apps) {
-          children.add(_discoverRow(c, app));
-        }
+        children.add(_categoryCard(c, label, apps));
       }
     }
     if (_refreshing) children.add(_refreshDots());
@@ -414,6 +421,23 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     );
   }
 
+  /// One discover card: the category title row and the first two apps.
+  ///
+  /// WeChat's title row is a link to the category page; here it opens a sheet
+  /// with every app in the category, because the hub has no second route.
+  Widget _categoryCard(BuildContext c, String label, List<StoreApp> apps) {
+    final rows = apps.take(2).toList(growable: false);
+    return _HubCard(
+      children: [
+        _CardHeader(
+          title: label,
+          onTrailing: () => _showCategory(c, label, apps),
+        ),
+        for (final app in rows) _discoverRow(c, app),
+      ],
+    );
+  }
+
   Widget _discoverRow(BuildContext c, StoreApp app) {
     final library = _library;
     return _DiscoverRow(
@@ -423,9 +447,56 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       busy: _busy.contains(app.appId),
       onTap: () => unawaited(_open(widget.onOpen, app)),
       onLongPress: widget.onMore == null ? null : () => widget.onMore!(app),
-      onMore: widget.onMore == null ? null : () => widget.onMore!(app),
     );
   }
+
+  Future<void> _showCategory(
+    BuildContext c,
+    String label,
+    List<StoreApp> apps,
+  ) => showQChatSheet<void>(
+    c,
+    (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: ink(sheetContext),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final app in apps)
+          _DiscoverRow(
+            app: app,
+            installed: _library?.entry(app.appId)?.isInstalled ?? false,
+            update: _library?.entry(app.appId)?.hasUpdate ?? false,
+            busy: _busy.contains(app.appId),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              unawaited(_open(widget.onOpen, app));
+            },
+            onLongPress: widget.onMore == null
+                ? null
+                : () {
+                    Navigator.pop(sheetContext);
+                    widget.onMore!(app);
+                  },
+          ),
+      ],
+    ),
+  );
 
   void _moreEntry(MiniAppLibraryEntry entry) {
     final onMore = widget.onMore;
@@ -483,67 +554,263 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+/// The panel's search field: a white pill with the magnifier and the hint
+/// centred as one group while it is empty, WeChat's layout.
+class _PanelSearch extends StatefulWidget {
+  const _PanelSearch({required this.controller});
 
-  final String text;
+  final TextEditingController controller;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-        color: ink(context),
+  State<_PanelSearch> createState() => _PanelSearchState();
+}
+
+class _PanelSearchState extends State<_PanelSearch> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PanelSearch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_changed);
+      widget.controller.addListener(_changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final empty = widget.controller.text.isEmpty;
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: surface(c),
+        borderRadius: BorderRadius.circular(8),
       ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CupertinoTextField(
+            key: const Key('miniAppsSearchField'),
+            controller: widget.controller,
+            padding: EdgeInsets.fromLTRB(empty ? 14 : 36, 9, 36, 9),
+            placeholder: '',
+            cursorColor: QChatColors.green,
+            textAlign: TextAlign.start,
+            style: TextStyle(fontSize: 16, height: 1.2, color: ink(c)),
+            decoration: const BoxDecoration(color: QChatColors.transparent),
+          ),
+          if (empty)
+            IgnorePointer(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const QChatIcon(
+                    'search',
+                    size: 19,
+                    color: QChatColors.muted,
+                  ),
+                  const SizedBox(width: 9),
+                  Text(
+                    tr(c, 'miniAppsSearchHint'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.2,
+                      color: QChatColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Positioned(
+              left: 12,
+              child: IgnorePointer(
+                child: QChatIcon(
+                  'search',
+                  size: 19,
+                  color: QChatColors.muted,
+                ),
+              ),
+            ),
+          if (!empty)
+            Positioned(
+              right: 4,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.controller.clear,
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: QChatIcon(
+                    'close',
+                    size: 17,
+                    color: QChatColors.muted,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One white rounded card of the panel.
+class _HubCard extends StatelessWidget {
+  const _HubCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+    decoration: BoxDecoration(
+      color: surface(context),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     ),
   );
 }
 
-class _CategoryHeader extends StatelessWidget {
-  const _CategoryHeader({required this.label, required this.count});
+/// A card title row: the section name on the left, an optional chevron (and a
+/// grey action label) on the right. The whole row is the tap target.
+class _CardHeader extends StatefulWidget {
+  const _CardHeader({required this.title, this.action, this.onTrailing});
 
-  final String label;
-  final int count;
+  final String title;
+
+  /// Grey label before the chevron, e.g. "My mini programs".
+  final String? action;
+
+  /// Null hides the chevron and makes the row inert.
+  final VoidCallback? onTrailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.2,
-              fontWeight: FontWeight.w500,
-              color: QChatColors.muted,
+  State<_CardHeader> createState() => _CardHeaderState();
+}
+
+class _CardHeaderState extends State<_CardHeader> {
+  bool _pressed = false;
+
+  void _press(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final action = widget.action;
+    final row = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 15, 12, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                height: 1.2,
+                fontWeight: FontWeight.w600,
+                color: ink(context),
+              ),
             ),
           ),
-        ),
-        Text(
-          '$count',
-          style: const TextStyle(
-            fontSize: 11,
-            height: 1.2,
-            color: QChatColors.muted,
-          ),
-        ),
-      ],
-    ),
-  );
+          if (action != null) ...[
+            Text(
+              action,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.2,
+                color: QChatColors.muted,
+              ),
+            ),
+            const SizedBox(width: 2),
+          ],
+          if (widget.onTrailing != null)
+            const QChatIcon(
+              'chevronRight',
+              size: 16,
+              color: QChatColors.muted,
+            ),
+        ],
+      ),
+    );
+    final onTap = widget.onTrailing;
+    if (onTap == null) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _press(true),
+      onTapUp: (_) => _press(false),
+      onTapCancel: () => _press(false),
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: qchatDuration(context),
+        opacity: _pressed ? .55 : 1,
+        child: row,
+      ),
+    );
+  }
 }
 
-/// One icon tile in 最近使用 or my apps: icon on top, name below, like WeChat's
-/// Mini Program panel.
-class _AppTile extends StatefulWidget {
-  const _AppTile({
+/// Four tiles per row, the rest on the next row. A partial row keeps the same
+/// cell width as a full one, like WeChat's panel.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const perRow = 4;
+    final rows = <Widget>[];
+    for (var start = 0; start < children.length; start += perRow) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < perRow; index++)
+                Expanded(
+                  child: start + index < children.length
+                      ? children[start + index]
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(children: rows),
+    );
+  }
+}
+
+/// One icon tile: icon on top, name below, like WeChat's Mini Program panel.
+class _HubTile extends StatefulWidget {
+  const _HubTile({
     required this.appId,
     required this.name,
     required this.iconUrl,
@@ -565,10 +832,10 @@ class _AppTile extends StatefulWidget {
   final VoidCallback? onLongPress;
 
   @override
-  State<_AppTile> createState() => _AppTileState();
+  State<_HubTile> createState() => _HubTileState();
 }
 
-class _AppTileState extends State<_AppTile> {
+class _HubTileState extends State<_HubTile> {
   bool _pressed = false;
 
   void _press(bool value) {
@@ -577,158 +844,78 @@ class _AppTileState extends State<_AppTile> {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 78,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _press(true),
-      onTapUp: (_) => _press(false),
-      onTapCancel: () => _press(false),
-      onTap: widget.busy ? null : widget.onTap,
-      onLongPress: widget.onLongPress,
-      child: AnimatedOpacity(
-        duration: qchatDuration(context),
-        opacity: _pressed ? .6 : 1,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  StoreAppIcon(
-                    appId: widget.appId,
-                    name: widget.name,
-                    iconUrl: widget.iconUrl,
-                    size: 56,
-                  ),
-                  if (widget.busy)
-                    Positioned.fill(
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0x66000000),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const QChatDots(size: 18),
-                      ),
-                    ),
-                  if (widget.badge && !widget.busy)
-                    Positioned(
-                      top: 1,
-                      right: 1,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: QChatColors.danger,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: surface(context),
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.name,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.2,
-                  color: ink(context),
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTapDown: (_) => _press(true),
+    onTapUp: (_) => _press(false),
+    onTapCancel: () => _press(false),
+    onTap: widget.busy ? null : widget.onTap,
+    onLongPress: widget.onLongPress,
+    child: AnimatedOpacity(
+      duration: qchatDuration(context),
+      opacity: _pressed ? .6 : 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                StoreAppIcon(
+                  appId: widget.appId,
+                  name: widget.name,
+                  iconUrl: widget.iconUrl,
+                  size: 56,
                 ),
+                if (widget.busy)
+                  Positioned.fill(
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0x66000000),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const QChatDots(size: 18),
+                    ),
+                  ),
+                if (widget.badge && !widget.busy)
+                  Positioned(
+                    top: 1,
+                    right: 1,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: QChatColors.danger,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: surface(context), width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Text(
+              widget.name,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.2,
+                color: ink(context),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// The "manage" tile that ends my apps and opens the library.
-class _ManageTile extends StatefulWidget {
-  const _ManageTile({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  State<_ManageTile> createState() => _ManageTileState();
-}
-
-class _ManageTileState extends State<_ManageTile> {
-  bool _pressed = false;
-
-  void _press(bool value) {
-    if (_pressed == value || !mounted) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 78,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _press(true),
-      onTapUp: (_) => _press(false),
-      onTapCancel: () => _press(false),
-      onTap: widget.onTap,
-      child: AnimatedOpacity(
-        duration: qchatDuration(context),
-        opacity: _pressed ? .6 : 1,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: qchatFill(context),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: ink(context).withValues(alpha: .07),
-                    width: .5,
-                  ),
-                ),
-                child: const QChatIcon(
-                  'more',
-                  size: 20,
-                  color: QChatColors.muted,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.label,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  height: 1.2,
-                  color: QChatColors.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// One app in the discover list: tap opens, the more button and a long press
-/// reach the detail screen.
+/// One app in a discover card: tap opens, a long press reaches the detail
+/// screen.
 class _DiscoverRow extends StatefulWidget {
   const _DiscoverRow({
     required this.app,
@@ -737,7 +924,6 @@ class _DiscoverRow extends StatefulWidget {
     required this.busy,
     required this.onTap,
     this.onLongPress,
-    this.onMore,
   });
 
   final StoreApp app;
@@ -746,7 +932,6 @@ class _DiscoverRow extends StatefulWidget {
   final bool busy;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  final VoidCallback? onMore;
 
   @override
   State<_DiscoverRow> createState() => _DiscoverRowState();
@@ -763,137 +948,108 @@ class _DiscoverRowState extends State<_DiscoverRow> {
   @override
   Widget build(BuildContext context) {
     final app = widget.app;
-    final category = storeCategoryLabel(context, app.category);
-    final meta = [
-      if (category.isNotEmpty) category,
-      'v${app.version}',
-      '${tr(context, 'miniAppsBy')} ${app.developerName}',
-    ].join(' · ');
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      decoration: BoxDecoration(
-        color: _pressed ? _pressedSurface(context) : surface(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: ink(context).withValues(alpha: .06),
-          width: .5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.busy ? null : (_) => _press(true),
-        onTapUp: widget.busy ? null : (_) => _press(false),
-        onTapCancel: widget.busy ? null : () => _press(false),
-        onTap: widget.busy ? null : widget.onTap,
-        onLongPress: widget.onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          child: Row(
-            children: [
-              Stack(
-                children: [
-                  StoreAppIcon(
-                    appId: app.appId,
-                    name: app.name,
-                    iconUrl: app.iconUrl,
-                    size: 46,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: widget.busy ? null : (_) => _press(true),
+      onTapUp: widget.busy ? null : (_) => _press(false),
+      onTapCancel: widget.busy ? null : () => _press(false),
+      onTap: widget.busy ? null : widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: AnimatedContainer(
+        duration: qchatDuration(context),
+        color: _pressed ? _pressedSurface(context) : QChatColors.transparent,
+        padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+        child: Row(
+          children: [
+            Stack(
+              children: [
+                StoreAppIcon(
+                  appId: app.appId,
+                  name: app.name,
+                  iconUrl: app.iconUrl,
+                  size: 56,
+                ),
+                if (widget.busy)
+                  Positioned.fill(
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0x66000000),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const QChatDots(size: 16),
+                    ),
                   ),
-                  if (widget.busy)
-                    Positioned.fill(
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0x66000000),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const QChatDots(size: 16),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      app.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.2,
-                        fontWeight: FontWeight.w600,
-                        color: ink(context),
-                      ),
-                    ),
-                    if (app.description.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        app.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.3,
-                          color: QChatColors.muted,
+              ],
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          app.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.2,
+                            fontWeight: FontWeight.w500,
+                            color: ink(context),
+                          ),
                         ),
                       ),
+                      if (widget.update)
+                        Container(
+                          margin: const EdgeInsets.only(left: 7),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: QChatColors.green.withValues(alpha: .12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            tr(context, 'miniAppsUpdate'),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: QChatColors.green,
+                            ),
+                          ),
+                        )
+                      else if (widget.installed)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 5),
+                          child: QChatIcon(
+                            'select',
+                            size: 13,
+                            color: QChatColors.muted,
+                          ),
+                        ),
                     ],
+                  ),
+                  if (app.description.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      meta,
+                      app.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 10.5,
-                        height: 1.2,
+                        fontSize: 13.5,
+                        height: 1.3,
                         color: QChatColors.muted,
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
-              if (widget.update)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: QChatColors.green.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    tr(context, 'miniAppsUpdate'),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: QChatColors.green,
-                    ),
-                  ),
-                )
-              else if (widget.installed)
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: QChatIcon(
-                    'select',
-                    size: 13,
-                    color: QChatColors.muted,
-                  ),
-                ),
-              if (widget.onMore != null)
-                QChatIconButton(
-                  'more',
-                  label: tr(context, 'miniAppsMoreActions'),
-                  size: 18,
-                  onTap: widget.onMore,
-                )
-              else
-                const SizedBox(width: 8),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

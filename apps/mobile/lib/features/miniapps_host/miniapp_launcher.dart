@@ -18,6 +18,7 @@ import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
 import '../../core/design_system/components.dart';
 import '../../core/localization/strings.dart';
+import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
 import 'miniapp_crash_reporter.dart';
 import 'miniapp_host_screen.dart';
@@ -219,11 +220,19 @@ String _entryRoute(String appText, Object? markerEntry) {
 /// Android and iOS only: the page host is a platform view, so another platform
 /// gets an explicit message instead of a runtime that cannot render. The caller
 /// owns the navigation route; this function returns when the app is closed.
+///
+/// The session is a full-screen route that slides up from the bottom, which is
+/// how WeChat opens a Mini Program: it covers the hub completely and the only
+/// way back is the capsule's close half. [iconUrl] is the store icon shown on
+/// the starting screen, and [onAbout] reaches the detail page from the capsule
+/// menu.
 Future<void> openInstalledMiniApp(
   BuildContext context, {
   required String appId,
   required String version,
   String? title,
+  String? iconUrl,
+  Future<void> Function()? onAbout,
   Future<void> Function()? onOpened,
   MiniAppTelemetry? telemetry,
   MiniAppCrashReporter? crashReporter,
@@ -262,18 +271,20 @@ Future<void> openInstalledMiniApp(
         'session_${DateTime.now().microsecondsSinceEpoch.toString()}';
     final name = title?.trim();
     await Navigator.of(context).push<void>(
-      CupertinoPageRoute<void>(
-        builder: (_) => _MiniAppSessionScreen(
+      _miniAppSessionRoute(
+        _MiniAppSessionScreen(
           appId: installed.appId,
           version: installed.version,
           route: installed.entry,
           sessionId: sessionId,
           title: name != null && name.isNotEmpty ? name : installed.appId,
+          iconUrl: iconUrl ?? '',
+          onAbout: onAbout,
           files: installed.files,
           storage: storage,
           storedValues: loaded.values,
           bundle: bundle,
-          identity: identity!,
+          identity: identity,
           telemetry: telemetry,
           crashReporter: crashReporter,
         ),
@@ -310,6 +321,38 @@ Future<void> openInstalledMiniApp(
   }
 }
 
+/// The name this route registers, so a session is recognisable in logs and
+/// tests instead of being an anonymous page.
+const String miniAppSessionRouteName = 'miniAppSession';
+
+/// A Mini App opens as a full-screen cover that slides up from the bottom.
+///
+/// That is WeChat's motion: the hub stays underneath, the page starts at the
+/// bottom edge and covers the status bar, and the capsule is the way out. A
+/// [PageRouteBuilder] keeps the transition ours instead of taking Material's
+/// `MaterialPageRoute` (forbidden in this app); `fullscreenDialog` marks the
+/// route as a modal cover for semantics and the iOS back gesture.
+Route<void> _miniAppSessionRoute(Widget screen) => PageRouteBuilder<void>(
+  fullscreenDialog: true,
+  settings: const RouteSettings(name: miniAppSessionRouteName),
+  transitionDuration: const Duration(milliseconds: 320),
+  reverseTransitionDuration: const Duration(milliseconds: 260),
+  pageBuilder: (_, _, _) => screen,
+  transitionsBuilder: (_, animation, _, child) => SlideTransition(
+    position: Tween<Offset>(
+      begin: const Offset(0, 1),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    ),
+    child: child,
+  ),
+);
+
 class _MiniAppSessionScreen extends StatefulWidget {
   const _MiniAppSessionScreen({
     required this.appId,
@@ -317,11 +360,13 @@ class _MiniAppSessionScreen extends StatefulWidget {
     required this.route,
     required this.sessionId,
     required this.title,
+    required this.iconUrl,
     required this.files,
     required this.storage,
     required this.storedValues,
     required this.bundle,
     required this.identity,
+    this.onAbout,
     this.telemetry,
     this.crashReporter,
   });
@@ -331,6 +376,8 @@ class _MiniAppSessionScreen extends StatefulWidget {
   final String route;
   final String sessionId;
   final String title;
+  final String iconUrl;
+  final VoidCallback? onAbout;
   final Map<String, String> files;
   final MiniAppAppStorage storage;
   final Map<String, Object?> storedValues;
@@ -435,6 +482,13 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       sessionId: widget.sessionId,
       pageId: 'p1',
       title: widget.title,
+      icon: StoreAppIcon(
+        appId: widget.appId,
+        name: widget.title,
+        iconUrl: widget.iconUrl,
+        size: 68,
+      ),
+      onAbout: widget.onAbout,
       onReady: _onReady,
       onEvent: (event, payload) {
         if (event != 'view.error') return;

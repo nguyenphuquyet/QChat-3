@@ -124,16 +124,12 @@ void main() {
     expect(find.textContaining('/api/v1'), findsNothing);
   });
 
-  testWidgets('the more action opens the detail and back returns to the hub', (
+  testWidgets('a long press on an app opens the detail and back returns', (
     tester,
   ) async {
     await _pump(tester);
 
-    await tester.tap(
-      find.byWidgetPredicate(
-        (widget) => widget is QChatIconButton && widget.icon == 'more',
-      ),
-    );
+    await tester.longPress(find.text('Hello'));
     await tester.pumpAndSettle();
 
     expect(find.text('Says hello.'), findsOneWidget);
@@ -166,7 +162,7 @@ void main() {
 
     await tester.tap(
       find.byWidgetPredicate(
-        (widget) => widget is QChatIconButton && widget.icon == 'download',
+        (widget) => widget is QChatIconButton && widget.icon == 'me',
       ),
     );
     await tester.pumpAndSettle();

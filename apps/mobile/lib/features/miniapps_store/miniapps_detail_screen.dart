@@ -198,6 +198,7 @@ class _MiniAppsDetailScreenState extends ConsumerState<MiniAppsDetailScreen> {
       appId: detail.appId,
       version: version,
       title: detail.name,
+      iconUrl: detail.iconUrl,
       telemetry: ref.read(miniAppTelemetryProvider),
       crashReporter: ref.read(miniAppCrashReporterProvider),
       onOpened: widget.library == null
