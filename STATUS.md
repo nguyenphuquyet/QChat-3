@@ -5519,3 +5519,40 @@ Written 2026-12-01, after the owner asked for the server to be updated.
   container, health, the smoke test and the authenticated store listing.
 - `UNVERIFIED`: the owner's phone. The 61 s wait was the client's retry
   budget, and the APK built from `ab03cdc` still has to be installed.
+
+### 22.28 A Mini App never pinch-zooms
+
+Written 2026-12-01, after the owner asked for the two-finger zoom to be
+blocked inside the Mini App WebView.
+
+**The host document pins the scale**
+
+- Android (`MiniAppWebViewHost.hostPage()`) and iOS (`MiniAppHostPage.html`)
+  now declare `width=device-width, initial-scale=1, maximum-scale=1,
+  user-scalable=no, viewport-fit=cover` and add
+  `html,body{touch-action:pan-x pan-y}`. Panning still works; pinch and
+  double-tap zoom do not, and a page cannot re-enable zoom through its own
+  markup.
+- Android already called `setSupportZoom(false)` and disabled the built-in
+  zoom controls. The document rule also covers a WebView whose accessibility
+  "force enable zoom" preference overrides that setting, because the
+  preference ignores the viewport but not `touch-action`.
+- iOS has no `setSupportZoom`: `MiniAppWebView` now disables
+  `scrollView.pinchGestureRecognizer` and pins `minimumZoomScale` and
+  `maximumZoomScale` to 1, so neither the gesture nor a programmatic zoom can
+  scale the page.
+
+**Recorded in**
+
+- `docs/MINIAPPS.md`, On the phone → View: the page is a fixed canvas.
+- ADR 018's amendment note (the iOS half).
+
+**Labels**
+
+- `VERIFIED`: the host-page markup and the WKWebView settings are in the two
+  sources every platform build reads; no Dart changed, so `flutter analyze`
+  and the Dart tests are unaffected.
+- `UNVERIFIED`: the gesture on a device. This machine has no Gradle cache and
+  no macOS toolchain, so the Android module and the iOS target are compiled
+  by CI, and the owner needs the APK built from this commit. Two fingers
+  should pan the page and leave it at 100%.

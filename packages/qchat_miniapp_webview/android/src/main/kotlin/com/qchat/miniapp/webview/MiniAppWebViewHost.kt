@@ -114,6 +114,10 @@ internal class MiniAppWebViewHost(
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(false)
+        // A Mini App is a fixed canvas: the host chrome never scales with the
+        // page. `setSupportZoom(false)` turns off the WebView's pinch handling,
+        // and the host document repeats the rule in its viewport and
+        // `touch-action` so a page cannot re-enable zoom through its own markup.
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
@@ -443,7 +447,8 @@ internal class MiniAppWebViewHost(
         <html lang="en">
         <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+        <style>html,body{touch-action:pan-x pan-y}</style>
         <title>QChat Mini App</title>
         <script src="${MiniAppOrigin.HOST_ASSET_PREFIX}qchat-components.js"></script>
         <script src="${MiniAppOrigin.HOST_ASSET_PREFIX}qchat-view.js"></script>

@@ -3,7 +3,9 @@
 - **Status:** ACCEPTED (the host is written in M7 module 5; the macOS build and
   every device claim are still open). Amended 2026-12-01: every scheme response
   carries `Content-Type`, without which the first device run never loaded the
-  document (`STATUS.md` §22.19).
+  document (`STATUS.md` §22.19). Amended again 2026-12-01: the host document
+  pins the scale and the WKWebView pinch recognizer is disabled, so a Mini App
+  cannot be zoomed with two fingers (`STATUS.md` §22.28).
 - **Date:** 2026-11-28
 - **Milestone:** M8 (host module 5)
 - **Implements:** the iOS half of ADR 011 §3 and the transport of ADR 012.

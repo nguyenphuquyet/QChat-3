@@ -136,6 +136,12 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         webView.allowsLinkPreview = false
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // A Mini App is a fixed canvas: the page never zooms under the host
+        // chrome. Disabling the recognizer stops the two-finger gesture, and
+        // pinning the zoom scales keeps a programmatic zoom at the fit size.
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
 
         channel.setMethodCallHandler { [weak self] call, result in
             self?.handle(call, result: result)
