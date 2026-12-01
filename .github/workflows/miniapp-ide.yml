@@ -109,7 +109,7 @@ jobs:
             --project "$probe" --app-id qchat.probe --out "$out" | tee "$RUNNER_TEMP/sidecar.json"
           grep -q '"ok":true' "$RUNNER_TEMP/sidecar.json"
           test -f "$out/view.json"
-          test -f "$out/qchat.probe-0.0.0-local.unsigned.qxpkg"
+          test -f "$out/qchat.probe-0.0.0-local.qxpkg"
           node apps/miniapp-ide/src-tauri/resources/sidecar/source.mjs \
             --project "$probe" --out "$RUNNER_TEMP/source.zip" | tee "$RUNNER_TEMP/source.json"
           grep -q '"ok":true' "$RUNNER_TEMP/source.json"

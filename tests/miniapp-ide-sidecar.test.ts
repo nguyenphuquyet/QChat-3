@@ -43,7 +43,7 @@ test("the sidecar builds view.json, a manifest and an unsigned archive", () => {
 
     const archive = readFileSync(result.outputs.package);
     assert.equal(archive.subarray(0, 2).toString("latin1"), "PK");
-    assert.match(result.outputs.package, /qchat\.hello-1\.2\.3\.unsigned\.qxpkg$/);
+    assert.match(result.outputs.package, /qchat\.hello-1\.2\.3\.qxpkg$/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
