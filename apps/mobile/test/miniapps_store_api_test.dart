@@ -213,4 +213,65 @@ void main() {
       '/api/v1/store/apps/qchat.hello%2Fworld',
     );
   });
+
+  test('retries a dropped connection', () async {
+    var calls = 0;
+    final adapter = _FakeAdapter((options) {
+      calls++;
+      if (calls == 1) {
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        );
+      }
+      return _json({
+        'data': {
+          'items': [_appJson()],
+        },
+        'requestId': 'req-8',
+      });
+    });
+    final api = StoreApi(_dio(adapter), retryDelays: const [Duration.zero]);
+
+    final apps = await api.list();
+
+    expect(apps.single.appId, 'qchat.hello');
+    expect(adapter.requests, hasLength(2));
+  });
+
+  test('gives up after the retry budget, reporting NETWORK', () async {
+    final adapter = _FakeAdapter(
+      (options) => throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'offline',
+      ),
+    );
+    final api = StoreApi(
+      _dio(adapter),
+      retryDelays: const [Duration.zero, Duration.zero],
+    );
+
+    await expectLater(
+      api.list(),
+      throwsA(isA<StoreFailure>().having((e) => e.code, 'code', 'NETWORK')),
+    );
+    // One request and two retries, never a loop.
+    expect(adapter.requests, hasLength(3));
+  });
+
+  test('does not retry a server answer', () async {
+    final adapter = _FakeAdapter(
+      (_) => _json({
+        'error': {'code': 'UNAVAILABLE'},
+        'requestId': 'req-9',
+      }, status: 503),
+    );
+    final api = StoreApi(_dio(adapter), retryDelays: const [Duration.zero]);
+
+    await expectLater(
+      api.list(),
+      throwsA(isA<StoreFailure>().having((e) => e.code, 'code', 'UNAVAILABLE')),
+    );
+    expect(adapter.requests, hasLength(1));
+  });
 }

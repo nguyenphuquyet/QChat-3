@@ -5018,6 +5018,15 @@ fixed 164 x 160 box that clipped a translated label.
   overwrite rows the store already delivered.
 - A successful listing writes the cache; the write is fire-and-forget, and the
   cache's own failures are swallowed.
+- A transport failure is retried twice inside `StoreApi` (0.4 s and 1 s apart,
+  `retryDelays`), because the first request after a cold start races the
+  session restore and a phone switching between Wi-Fi and mobile data drops the
+  occasional connection. A server answer is never retried. The owner's report
+  ("load danh sách app thôi mà load đi load lại mấy lần mới được") is this
+  budget: the panel now heals itself instead of asking for taps.
+- `miniAppsFrequent` is "Thường dùng" in Vietnamese: the longer
+  "Dùng thường xuyên" ran out of the card title row next to
+  `miniAppsMyApps` and was drawn as "Dùng thường xuy…" on the owner's phone.
 
 **Correct: the panel never blanks, and the loading UI is inline
 (`miniapps_store_screen.dart`)**
@@ -5053,17 +5062,32 @@ fixed 164 x 160 box that clipped a translated label.
 
 - `miniapps_store_screen_test.dart`: a failed listing keeps the local cards and
   reports inline; cached rows paint before the store answers (a `_DelayedAdapter`
-  holds the request open) and survive a failure with the stale line; a successful
-  listing is written to the cache (`_FakeCache`).
+  holds the request open) and survive a failure with the stale line; a dropped
+  connection is retried without the user; a successful listing is written to the
+  cache (`_FakeCache`).
+- `miniapps_store_api_test.dart`: the retry budget (a dropped connection
+  succeeds on the second attempt, two failures end in `NETWORK` after three
+  requests) and a 503 is never retried.
 - `store_cache_test.dart` (new): round-trip through the file, `savedAt`, no file,
   corrupt JSON, one malformed row, `clear`, and a write that cannot create its
   directory.
 - `miniapp_host_screen_test.dart`: the starting dot travels around the icon ring
   and stays 26–32 pt from the centre.
 - `flutter analyze --no-pub`: no issues. Targeted files pass:
-  `miniapps_store_screen_test`, `miniapps_routes_test`, `miniapp_host_screen_test`,
-  `miniapps_library_screen_test`, `miniapps_detail_screen_test`, `qchat_header_test`,
-  `store_cache_test`, `reference_ui_test`.
+  `miniapps_store_screen_test`, `miniapps_store_api_test`, `miniapps_routes_test`,
+  `miniapp_host_screen_test`, `miniapps_library_screen_test`,
+  `miniapps_detail_screen_test`, `qchat_header_test`, `store_cache_test`,
+  `reference_ui_test`.
+
+**CI**
+
+The first push (`49f2df7`) ran the Flutter app workflow twice. Run
+`46600193182` is green on every job. Run `46600202727` failed only in
+`Build iOS Simulator app` and `Build unsigned iOS IPA`, both with
+`builtin-RegisterExecutionPolicyException … .bundle` on the plugin resource
+bundles and no other error; the same commit built both on the other runner, and
+GitHub does not serve job logs to an unauthenticated caller, so the failure is
+recorded as a transient macOS runner/toolchain fault, not a code change.
 
 **Labels**
 

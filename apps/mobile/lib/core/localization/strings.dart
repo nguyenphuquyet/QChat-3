@@ -1085,7 +1085,7 @@ const translations = <String, List<String>>{
   'miniAppsStoreTab': ['Store', 'Cửa hàng', '商店'],
   'miniAppsUpdatesTab': ['Updates', 'Cập nhật', '更新'],
   'miniAppsMyApps': ['My mini programs', 'Chương trình nhỏ của tôi', '我的小程序'],
-  'miniAppsFrequent': ['Frequently used', 'Dùng thường xuyên', '我的常用'],
+  'miniAppsFrequent': ['Frequently used', 'Thường dùng', '我的常用'],
   'miniAppsAbout': ['About this mini program', 'Giới thiệu chương trình nhỏ', '关于小程序'],
   'miniAppsDiscover': [
     'Discover mini programs',

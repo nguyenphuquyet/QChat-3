@@ -239,13 +239,19 @@ class StoreDownload {
 /// URL is returned as-is: fetching it is the caller's job, with a bare client,
 /// because the QChat bearer must not travel to the storage host.
 class StoreApi {
-  StoreApi(this._dio);
+  StoreApi(this._dio, {List<Duration>? retryDelays})
+    : retryDelays =
+          retryDelays ??
+          const [Duration(milliseconds: 400), Duration(seconds: 1)];
 
   /// Relative to the client, whose `baseUrl` already ends in `/api`
   /// (`QChatClient.dio`). Dio concatenates instead of resolving, so a prefix of
   /// `/api/v1` here asks for `/api/api/v1/...` and the legacy catch-all answers
   /// 401 `{"error":"UNAUTHORIZED"}` — reported to the user as `HTTP_ERROR`.
   static const String prefix = '/v1';
+
+  /// The pause before each retry; its length is the retry budget.
+  final List<Duration> retryDelays;
 
   final Dio _dio;
 
@@ -272,14 +278,35 @@ class StoreApi {
     await _get('$prefix/store/apps/${Uri.encodeComponent(appId)}/download'),
   );
 
+  /// GET with a small retry budget for transport failures.
+  ///
+  /// The first request after a cold start races the session restore, and a
+  /// phone switching between Wi-Fi and mobile data drops the occasional
+  /// connection. A listing is idempotent, so two extra attempts (0.4 s and
+  /// 1 s apart) turn "tap Retry until it works" into one panel load. A server
+  /// answer (4xx/5xx) is never retried: it would only repeat.
   Future<Map<String, dynamic>> _get(String path) async {
-    try {
-      final response = await _dio.get<Object?>(path);
-      return _envelope(response.data);
-    } on DioException catch (error) {
-      throw _failure(error);
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final response = await _dio.get<Object?>(path);
+        return _envelope(response.data);
+      } on DioException catch (error) {
+        if (attempt < retryDelays.length && _retryable(error)) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw _failure(error);
+      }
     }
   }
+
+  static bool _retryable(DioException error) => switch (error.type) {
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.connectionError => true,
+    _ => false,
+  };
 
   Map<String, dynamic> _envelope(Object? body) {
     if (body is Map) {

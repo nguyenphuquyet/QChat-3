@@ -384,6 +384,26 @@ void main() {
     expect(opened, isTrue);
   });
 
+  testWidgets('a dropped connection is retried without the user', (tester) async {
+    final adapter = _FakeAdapter(
+      (options, call) => call == 1
+          ? throw DioException.connectionError(
+              requestOptions: options,
+              reason: 'offline',
+            )
+          : _list(_apps),
+    );
+    await tester.pumpWidget(
+      _harness(StoreApi(_dio(adapter), retryDelays: const [Duration.zero])),
+    );
+    await _load(tester);
+
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Puzzle'), findsOneWidget);
+    expect(find.text('Could not load mini programs'), findsNothing);
+    expect(adapter.requests, hasLength(2));
+  });
+
   testWidgets('a failed listing keeps the local cards and reports inline', (
     tester,
   ) async {
