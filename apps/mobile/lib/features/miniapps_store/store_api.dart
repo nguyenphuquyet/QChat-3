@@ -1,3 +1,5 @@
+import 'dart:io' show IOException;
+
 import 'package:dio/dio.dart';
 
 /// The `/api/v1` store, as the mobile app sees it.
@@ -300,13 +302,22 @@ class StoreApi {
     }
   }
 
-  static bool _retryable(DioException error) => switch (error.type) {
-    DioExceptionType.connectionTimeout ||
-    DioExceptionType.sendTimeout ||
-    DioExceptionType.receiveTimeout ||
-    DioExceptionType.connectionError => true,
-    _ => false,
-  };
+  static bool _retryable(DioException error) {
+    // A connection that dies mid-handshake is wrapped as `unknown` on some
+    // platforms (`HttpException: Connection closed before full header was
+    // received`), which is exactly the failure a phone switching between
+    // Wi-Fi and mobile data produces. A decoding fault is not retried.
+    if (error.type == DioExceptionType.unknown) {
+      return error.error is IOException;
+    }
+    return switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.connectionError => true,
+      _ => false,
+    };
+  }
 
   Map<String, dynamic> _envelope(Object? body) {
     if (body is Map) {

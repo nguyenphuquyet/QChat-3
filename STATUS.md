@@ -5021,7 +5021,10 @@ fixed 164 x 160 box that clipped a translated label.
 - A transport failure is retried twice inside `StoreApi` (0.4 s and 1 s apart,
   `retryDelays`), because the first request after a cold start races the
   session restore and a phone switching between Wi-Fi and mobile data drops the
-  occasional connection. A server answer is never retried. The owner's report
+  occasional connection. A connection that dies mid-handshake — `unknown` with
+  an `IOException`, the common case on a phone that switches network — counts
+  as transport as well; a decoding fault does not. A server answer is never
+  retried. The owner's report
   ("load danh sách app thôi mà load đi load lại mấy lần mới được") is this
   budget: the panel now heals itself instead of asking for taps.
 - `miniAppsFrequent` is "Thường dùng" in Vietnamese: the longer
@@ -5067,7 +5070,8 @@ fixed 164 x 160 box that clipped a translated label.
   cache (`_FakeCache`).
 - `miniapps_store_api_test.dart`: the retry budget (a dropped connection
   succeeds on the second attempt, two failures end in `NETWORK` after three
-  requests) and a 503 is never retried.
+  requests, an `unknown`/`HttpException` mid-handshake is retried, an
+  `unknown`/`FormatException` is not) and a 503 is never retried.
 - `store_cache_test.dart` (new): round-trip through the file, `savedAt`, no file,
   corrupt JSON, one malformed row, `clear`, and a write that cannot create its
   directory.

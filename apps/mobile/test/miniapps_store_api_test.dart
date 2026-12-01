@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show HttpException;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -271,6 +272,51 @@ void main() {
     await expectLater(
       api.list(),
       throwsA(isA<StoreFailure>().having((e) => e.code, 'code', 'UNAVAILABLE')),
+    );
+    expect(adapter.requests, hasLength(1));
+  });
+
+  test('retries a connection that dies mid-handshake', () async {
+    var calls = 0;
+    final adapter = _FakeAdapter((options) {
+      calls++;
+      if (calls == 1) {
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.unknown,
+          error: const HttpException(
+            'Connection closed before full header was received',
+          ),
+        );
+      }
+      return _json({
+        'data': {
+          'items': [_appJson()],
+        },
+        'requestId': 'req-10',
+      });
+    });
+    final api = StoreApi(_dio(adapter), retryDelays: const [Duration.zero]);
+
+    final apps = await api.list();
+
+    expect(apps.single.appId, 'qchat.hello');
+    expect(adapter.requests, hasLength(2));
+  });
+
+  test('does not retry a decoding fault', () async {
+    final adapter = _FakeAdapter(
+      (options) => throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.unknown,
+        error: const FormatException('unexpected character'),
+      ),
+    );
+    final api = StoreApi(_dio(adapter), retryDelays: const [Duration.zero]);
+
+    await expectLater(
+      api.list(),
+      throwsA(isA<StoreFailure>().having((e) => e.code, 'code', 'NETWORK')),
     );
     expect(adapter.requests, hasLength(1));
   });
