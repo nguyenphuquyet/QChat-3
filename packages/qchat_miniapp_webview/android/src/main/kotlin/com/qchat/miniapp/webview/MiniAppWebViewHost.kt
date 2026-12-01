@@ -144,10 +144,10 @@ internal class MiniAppWebViewHost(
                 HostAssetPathHandler(hostAssets),
             )
             .addPathHandler(
-                binding.basePath,
+                MiniAppOrigin.APP_PATH_PREFIX,
                 MiniAppAssetPathHandler(
                     rootDir = request.rootDir,
-                    urlPrefix = binding.basePath,
+                    versionPrefix = "${binding.appId}/${binding.version}/",
                     hostPage = { hostPage() },
                 ),
             )
@@ -241,9 +241,20 @@ internal class MiniAppWebViewHost(
             .put("sessionId", binding.sessionId)
             .put("pageId", binding.pageId)
             .toString()
-        webView.evaluateJavascript(
-            "window.__qchatView.start(${JSONObject.quote(startJson)})",
-        ) { raw ->
+        // A bare `window.__qchatView.start(...)` answers `null` both when the
+        // host bundle did not load and when `start` throws, which is why the
+        // first device build only said "did not answer start". The wrapper turns
+        // both cases into a code and a message the screen can show.
+        val script = "(function(){" +
+            "var v=window.__qchatView;" +
+            "if(!v||typeof v.start!=='function'){" +
+            "return JSON.stringify({ok:false,error:{code:'RUNTIME_CRASH'," +
+            "message:'The view bundle is not loaded.'}});}" +
+            "try{return v.start(${JSONObject.quote(startJson)});}" +
+            "catch(e){return JSON.stringify({ok:false,error:{code:'RUNTIME_CRASH'," +
+            "message:'The view start threw: '+((e&&e.message)||String(e))}});}" +
+            "})()"
+        webView.evaluateJavascript(script) { raw ->
             if (disposed) return@evaluateJavascript
             val result = decodeJsString(raw)
             if (result == null) {

@@ -21,18 +21,38 @@ internal object MiniAppAssetPaths {
     )
 
     /**
-     * Turn a request path into a path relative to the installed directory.
-     * Returns null for another prefix, an empty path, an encoded traversal, a
-     * backslash, a drive letter or a dot segment.
+     * Strip the app/version segment WebViewAssetLoader leaves on the suffix,
+     * then apply [relativePath].
+     *
+     * The handler is registered on `/qchat/`, not on the versioned path. The
+     * loader removes the registered prefix with a regular-expression replace,
+     * so a semver build suffix (`1.0.0+build`) would make that expression fail
+     * to match and leave the full path here. `versionPrefix` is compared
+     * literally instead: `qchat.hello/1.0.0/`.
      */
-    fun relativePath(path: String, prefix: String): String? {
-        if (!path.startsWith(prefix)) return null
-        val raw = path.substring(prefix.length)
-        if (raw.isEmpty()) return null
+    fun relativeToVersion(path: String, versionPrefix: String): String? {
+        if (!path.startsWith(versionPrefix)) return null
+        return relativePath(path.substring(versionPrefix.length))
+    }
+
+    /**
+     * Turn the suffix path WebViewAssetLoader hands a [PathHandler] into a path
+     * relative to the installed directory.
+     *
+     * `WebViewAssetLoader` strips the registered prefix before calling the
+     * handler (`PathHandler.handle` receives the suffix path). A leading slash
+     * therefore means a caller passed the full URL path by mistake, and is
+     * refused rather than silently served.
+     *
+     * Returns null for an empty path, an encoded traversal, a backslash, a
+     * colon or a dot segment.
+     */
+    fun relativePath(path: String): String? {
+        if (path.isEmpty()) return null
 
         val decoded = try {
             // Keep a literal '+' intact; URLDecoder would turn it into a space.
-            URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8.name())
+            URLDecoder.decode(path.replace("+", "%2B"), Charsets.UTF_8.name())
         } catch (_: IllegalArgumentException) {
             return null
         }

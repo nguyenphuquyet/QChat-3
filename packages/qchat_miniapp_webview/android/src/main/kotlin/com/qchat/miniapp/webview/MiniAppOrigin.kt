@@ -21,6 +21,15 @@ internal object MiniAppOrigin {
     /** Scripts and the host HTML live here, outside every app directory. */
     const val HOST_ASSET_PREFIX = "/qchat-host/"
 
+    /**
+     * Every installed app lives under this prefix. Path handlers are registered
+     * on it rather than on the versioned path: WebViewAssetLoader removes the
+     * registered prefix with a regular-expression replace, and a version with
+     * build metadata (`1.0.0+build`) would not match a versioned prefix. The
+     * handler strips the literal app/version segment itself.
+     */
+    const val APP_PATH_PREFIX = "/qchat/"
+
     /** The host-owned document. A package file with this name is shadowed. */
     const val VIEW_PAGE_NAME = "__qchat_view.html"
 

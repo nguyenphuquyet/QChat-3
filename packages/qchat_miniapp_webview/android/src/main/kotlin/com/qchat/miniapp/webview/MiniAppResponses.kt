@@ -66,17 +66,22 @@ internal object MiniAppResponses {
 /** The installed directory of one app version, or the host scripts. */
 internal class MiniAppAssetPathHandler(
     private val rootDir: File,
-    private val urlPrefix: String,
+    private val versionPrefix: String,
     private val hostPage: () -> String,
 ) : WebViewAssetLoader.PathHandler {
+
+    /**
+     * [path] is the suffix under the registered `/qchat/` prefix —
+     * `qchat.hello/1.0.0/__qchat_view.html`,
+     * `qchat.hello/1.0.0/assets/logo.png` — never a full URL path.
+     */
     override fun handle(path: String): WebResourceResponse {
-        val relative = MiniAppAssetPaths.relativePath(path, urlPrefix)
+        val relative = MiniAppAssetPaths.relativeToVersion(path, versionPrefix)
             ?: return MiniAppResponses.notFound()
 
         // Host-owned names are reserved: a package cannot shadow the document.
-        // `path` is the URL path here, not the absolute URL.
         if (relative.startsWith("__qchat_")) {
-            return if (path == urlPrefix + MiniAppOrigin.VIEW_PAGE_NAME) {
+            return if (relative == MiniAppOrigin.VIEW_PAGE_NAME) {
                 MiniAppResponses.html(hostPage())
             } else {
                 MiniAppResponses.notFound()
@@ -98,13 +103,16 @@ internal class MiniAppAssetPathHandler(
 internal class HostAssetPathHandler(
     private val assets: HostAssets,
 ) : WebViewAssetLoader.PathHandler {
+    /**
+     * [path] is the suffix under `/qchat-host/`, with the prefix already
+     * removed by `WebViewAssetLoader` — `qchat-view.js`, not
+     * `/qchat-host/qchat-view.js`.
+     */
     override fun handle(path: String): WebResourceResponse {
-        if (!path.startsWith(MiniAppOrigin.HOST_ASSET_PREFIX)) return MiniAppResponses.notFound()
-        val name = path.removePrefix(MiniAppOrigin.HOST_ASSET_PREFIX)
-        if (name.isEmpty() || name.contains('/') || name.contains('\\') || name.contains("..")) {
+        if (path.isEmpty() || path.contains('/') || path.contains('\\') || path.contains("..")) {
             return MiniAppResponses.notFound()
         }
-        val stream = assets.open(name) ?: return MiniAppResponses.notFound()
-        return MiniAppResponses.asset(MiniAppAssetPaths.mimeType(name), stream)
+        val stream = assets.open(path) ?: return MiniAppResponses.notFound()
+        return MiniAppResponses.asset(MiniAppAssetPaths.mimeType(path), stream)
     }
 }

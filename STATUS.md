@@ -5103,3 +5103,68 @@ recorded as a transient macOS runner/toolchain fault, not a code change.
   circled icons and the orbit look on a real display.
 - `BLOCKED`: the owner's rebuild/install for that judgement, plus the 22.16 and
   22.19 items.
+
+### 22.22 Android: the view never loaded because the asset handlers wanted the full path
+
+Written 2026-12-01, after the owner tapped `QChat Hello` on Android and got
+`Máy chủ Mini App đã dừng` / `RUNTIME_CRASH` / `The view did not answer start.`
+The hub and the install were fine; the page never ran a line of script.
+
+**Root cause**
+
+`WebViewAssetLoader.PathHandler.handle(path)` receives the path **with the
+registered prefix removed** (`WebViewAssetLoader` calls it with
+`PathMatcher.getSuffixPath`). Both Android handlers were written as if they got
+the full URL path:
+
+- `HostAssetPathHandler` required `path.startsWith("/qchat-host/")`, so the
+  request for `qchat-view.js` arrived as `qchat-view.js` and was answered 404;
+- `MiniAppAssetPathHandler` called `relativePath(path, binding.basePath)`, so
+  `__qchat_view.html` and every `assets/…` request were answered 404 too.
+
+A 404 from `shouldInterceptRequest` is a normal HTTP response, not a frame
+error, so `onReceivedError` stayed silent. The document was a plain `Not Found`
+body, `qchat-view.js` never defined `window.__qchatView`, and the start call
+`window.__qchatView.start(...)` evaluated to `undefined` — `evaluateJavascript`
+answers `null` and the host reported "The view did not answer start."
+
+Android could not have the iOS defect of §22.19 (`WebResourceResponse` takes the
+MIME type in its constructor), but it had this one since the host was written.
+No WebView test ever exercised a handler: the JVM tests covered the path rules,
+which encoded the same wrong assumption.
+
+**Fix**
+
+- `MiniAppAssetPaths.relativePath(path)` no longer takes or strips a prefix; it
+  is the suffix from `PathHandler` and still refuses a leading slash, `..`, an
+  encoded traversal, a backslash, a colon and a NUL.
+- `MiniAppAssetPathHandler` is registered on `/qchat/` instead of the versioned
+  path and strips the literal `<appId>/<version>/` segment with
+  `relativeToVersion`; `urlPrefix` is gone from its constructor. Registering on
+  the versioned path would have left a second trap: the loader strips with a
+  regular-expression `replaceFirst`, and a semver build suffix (`1.0.0+build`)
+  is not a regex literal.
+- `MiniAppAssetPathHandler` matches the host document as `__qchat_view.html`
+  and treats everything else as a suffix under the installed directory.
+- `HostAssetPathHandler` takes `qchat-view.js` and `qchat-components.js` as they
+  arrive, without a second `removePrefix`.
+- The start call is wrapped: a missing bundle becomes
+  `RUNTIME_CRASH: The view bundle is not loaded.`, and a thrown `start` becomes
+  `RUNTIME_CRASH: The view start threw: <message>` instead of a silent `null`.
+  A future failure of this kind names its layer on the card.
+
+**Tests and docs**
+
+- `MiniAppAssetPathsTest` now encodes the suffix contract (a full URL path is
+  refused) and keeps the traversal, plus, extension and resolution cases.
+- ADR 011 §3 records the suffix rule and the symptom of getting it wrong.
+
+**Labels**
+
+- `VERIFIED`: the suffix rule is covered by `MiniAppAssetPathsTest`, which the
+  `Build debug APK and test the WebView host` job runs. This machine has no
+  Android SDK (`flutter build apk` stops at "No Android SDK found"), so the
+  Kotlin compile evidence is that CI job, not a local build.
+- `UNVERIFIED`: that the page now paints on the owner's Android phone. Only a
+  device build can show it; `STATUS.md` §5.4 stays the checklist.
+- `BLOCKED`: the owner's rebuild/install, plus the 22.16 and 22.19 items.

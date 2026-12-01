@@ -1,7 +1,8 @@
 # ADR 011 — Installed layout, compiled view bundle and the Android host seam
 
 - **Status:** ACCEPTED (Android host written in M7; CI build and device evidence
-  still open). The iOS counterpart is ADR 018.
+  still open). The iOS counterpart is ADR 018. Amended 2026-12-01: the
+  `PathHandler` suffix contract in §3.
 - **Date:** 2026-11-28
 - **Milestone:** M5
 - **Supersedes:** nothing. Fills in the host and artifact details ADR 008 left
@@ -99,6 +100,17 @@ rejects a missing or mismatched bundle, and runs the existing engine and view.
   inside the version. Only view assets (images, fonts, audio, video) are served
   from the installed directory; the service code is never readable by page
   script.
+- **PathHandler paths are suffixes:** `WebViewAssetLoader.shouldInterceptRequest`
+  strips the registered prefix before it calls `PathHandler.handle`, so the
+  handler for `/qchat-host/` receives `qchat-view.js`. The installed-directory
+  handler is registered on `/qchat/` rather than on the versioned path, because
+  the loader strips with a regular-expression replace and a version containing
+  `+` (build metadata) would not match; it strips the literal
+  `<appId>/<version>/` segment itself. The path rules reject a leading slash,
+  `..`, an encoded traversal, a backslash and a colon. A handler that expects
+  the full path answers 404 for every request, which is a blank document and no
+  `window.__qchatView` — the first Android build did exactly that
+  (STATUS.md §22.22).
 - **CSS:** the host reads the page's compiled `css` from `build/view.json` and
   injects it as a `<style>` element before `start`; the bundle's `formatVersion`
   is checked and an unknown version is refused.

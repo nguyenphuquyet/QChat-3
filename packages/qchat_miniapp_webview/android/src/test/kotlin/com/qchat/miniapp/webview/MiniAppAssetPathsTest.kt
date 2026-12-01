@@ -15,17 +15,50 @@ class MiniAppAssetPathsTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val prefix = "/qchat/com.example.hello/1.0.0/"
+    private val fullPath = "/qchat/com.example.hello/1.0.0/"
+    private val versionPrefix = "com.example.hello/1.0.0/"
 
     @Test
-    fun `maps a prefixed path to a path under the installed directory`() {
+    fun `strips the literal app and version segment from the loader suffix`() {
         assertEquals(
             "assets/logo.png",
-            MiniAppAssetPaths.relativePath("${prefix}assets/logo.png", prefix),
+            MiniAppAssetPaths.relativeToVersion("${versionPrefix}assets/logo.png", versionPrefix),
+        )
+        assertEquals(
+            "__qchat_view.html",
+            MiniAppAssetPaths.relativeToVersion("${versionPrefix}__qchat_view.html", versionPrefix),
+        )
+        // A build suffix is compared literally; WebViewAssetLoader would treat
+        // the '+' as a quantifier if the handler were registered on this path.
+        assertEquals(
+            "assets/logo.png",
+            MiniAppAssetPaths.relativeToVersion(
+                "com.example.hello/1.0.0+build/assets/logo.png",
+                "com.example.hello/1.0.0+build/",
+            ),
+        )
+
+        assertNull(
+            MiniAppAssetPaths.relativeToVersion(
+                "com.example.other/1.0.0/assets/logo.png",
+                versionPrefix,
+            ),
+        )
+        assertNull(MiniAppAssetPaths.relativeToVersion(versionPrefix, versionPrefix))
+        assertNull(
+            MiniAppAssetPaths.relativeToVersion("${versionPrefix}../secret.png", versionPrefix),
+        )
+    }
+
+    @Test
+    fun `maps a suffix path to a path under the installed directory`() {
+        assertEquals(
+            "assets/logo.png",
+            MiniAppAssetPaths.relativePath("assets/logo.png"),
         )
         assertEquals(
             "pages/index/photo one.png",
-            MiniAppAssetPaths.relativePath("${prefix}pages/index/photo%20one.png", prefix),
+            MiniAppAssetPaths.relativePath("pages/index/photo%20one.png"),
         )
     }
 
@@ -33,28 +66,30 @@ class MiniAppAssetPathsTest {
     fun `keeps a literal plus in a file name`() {
         assertEquals(
             "assets/a+b.png",
-            MiniAppAssetPaths.relativePath("${prefix}assets/a+b.png", prefix),
+            MiniAppAssetPaths.relativePath("assets/a+b.png"),
         )
     }
 
     @Test
-    fun `rejects another prefix or an empty path`() {
-        assertNull(MiniAppAssetPaths.relativePath("/qchat/other/1.0.0/assets/logo.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath(prefix, prefix))
-        assertNull(MiniAppAssetPaths.relativePath("/qchat-host/qchat-view.js", prefix))
+    fun `rejects a full URL path or an empty path`() {
+        // WebViewAssetLoader already removed the prefix; a full path means the
+        // caller bypassed it and must not be served.
+        assertNull(MiniAppAssetPaths.relativePath("${fullPath}assets/logo.png"))
+        assertNull(MiniAppAssetPaths.relativePath("/qchat-host/qchat-view.js"))
+        assertNull(MiniAppAssetPaths.relativePath(""))
     }
 
     @Test
     fun `rejects every traversal spelling`() {
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}../secret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}%2e%2e/secret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}..%2Fsecret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}assets/../../secret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}assets%5Csecret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}assets/./logo.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}assets//logo.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}C:/secret.png", prefix))
-        assertNull(MiniAppAssetPaths.relativePath("${prefix}assets/%00.png", prefix))
+        assertNull(MiniAppAssetPaths.relativePath("../secret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("%2e%2e/secret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("..%2Fsecret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("assets/../../secret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("assets%5Csecret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("assets/./logo.png"))
+        assertNull(MiniAppAssetPaths.relativePath("assets//logo.png"))
+        assertNull(MiniAppAssetPaths.relativePath("C:/secret.png"))
+        assertNull(MiniAppAssetPaths.relativePath("assets/%00.png"))
     }
 
     @Test
