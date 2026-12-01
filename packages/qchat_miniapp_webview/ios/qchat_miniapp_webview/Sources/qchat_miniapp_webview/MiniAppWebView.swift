@@ -446,10 +446,7 @@ extension MiniAppWebView: WKNavigationDelegate {
         didFail navigation: WKNavigation!,
         withError error: Error
     ) {
-        reportError(
-            MiniAppErrorCodes.runtimeCrash,
-            "The view document failed to load: \(error.localizedDescription)"
-        )
+        reportError(MiniAppErrorCodes.runtimeCrash, loadFailure(error))
     }
 
     func webView(
@@ -457,10 +454,20 @@ extension MiniAppWebView: WKNavigationDelegate {
         didFailProvisionalNavigation navigation: WKNavigation!,
         withError error: Error
     ) {
-        reportError(
-            MiniAppErrorCodes.runtimeCrash,
-            "The view document failed to load: \(error.localizedDescription)"
-        )
+        reportError(MiniAppErrorCodes.runtimeCrash, loadFailure(error))
+    }
+
+    /// The document load failure, with the underlying domain and code.
+    ///
+    /// `localizedDescription` alone is not enough on a release build: a device in
+    /// Vietnamese reports WebKitErrorDomain 102 as "Tải khung bị gián đoạn",
+    /// which names neither the layer nor the cause. The domain and code are the
+    /// only diagnostics the screen can carry to a support request.
+    private func loadFailure(_ error: Error) -> String {
+        let failure = error as NSError
+        return "The view document failed to load: "
+            + "\(failure.localizedDescription) "
+            + "(\(failure.domain) \(failure.code))"
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

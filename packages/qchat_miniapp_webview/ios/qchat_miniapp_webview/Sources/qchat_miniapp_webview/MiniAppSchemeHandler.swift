@@ -166,6 +166,7 @@ final class MiniAppSchemeHandler: NSObject, WKURLSchemeHandler {
             url: url,
             status: status,
             mime: mime,
+            length: body.count,
             cacheable: cacheable
         ) else {
             task.didFailWithError(
