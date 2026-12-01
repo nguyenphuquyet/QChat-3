@@ -1,6 +1,8 @@
 # ADR 039 — The installed Mini App boots a real on-device Service Runtime
 
-- **Status:** ACCEPTED (M11 task 4b)
+- **Status:** ACCEPTED (M11 task 4b). Amended 2026-12-01: §7 also records the
+  inbound `view.event` route, which the first device run was missing
+  (`STATUS.md` §22.31).
 - **Date:** 2026-11-30
 - **Milestone:** M11 (QChat integration and production)
 - **Implements:** the launch half of `docs/qapp-removal.md` rows 1–4 and 17–20;
@@ -134,6 +136,11 @@ success, and a command envelope that is not an object is a crash, not a default.
   single-threaded and QuickJS is not re-entrant across an `await`;
 - forwards `view.render` / `view.theme` / `view.destroy` as full bridge events
   (`v`, `kind`, `appId`, `sessionId`, `pageId`, `event`, `payload`);
+- routes every inbound `view.event` back into the engine as the `event`
+  command (`handler`, `type`, `detail`, `dataset`, `catch`, `timeStamp`), which
+  is what runs a page handler; the route is `routeSessionEvent` in
+  `miniapp_launcher.dart`, so a test proves it without a WebView (`STATUS.md`
+  §22.31);
 - turns `storage.write` into the app store, `host.request` into a toast or an
   `API_UNSUPPORTED` response, and `console` into a bounded log callback;
 - reports the first failure with its real `code` and stops the timer, so the

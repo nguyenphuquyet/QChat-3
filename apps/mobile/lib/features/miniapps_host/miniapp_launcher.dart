@@ -353,6 +353,33 @@ Route<void> _miniAppSessionRoute(Widget screen) => PageRouteBuilder<void>(
   ),
 );
 
+/// Route one bridge event from the WebView to the session that owns the page.
+///
+/// `view.event` is what the page sends for a tap, an input or a component
+/// event. The service host runs the page handler for it, so a dropped
+/// `view.event` leaves the page drawn but dead: nothing responds to a touch
+/// (`STATUS.md` §22.31). `view.error` is the page rejecting a host message and
+/// only feeds telemetry.
+///
+/// This is a top-level function rather than a closure so the routing can be
+/// tested without a WebView: the session screen needs the native engine and a
+/// platform view, neither of which a widget test has.
+@visibleForTesting
+Future<void> routeSessionEvent(
+  MiniAppServiceHost? host,
+  String event,
+  Map<String, Object?> payload,
+  void Function(String code) onRuntimeError,
+) async {
+  if (event == 'view.event') {
+    await host?.event(payload);
+    return;
+  }
+  if (event != 'view.error') return;
+  final code = payload['code'];
+  onRuntimeError(code is String && code.isNotEmpty ? code : 'RUNTIME_CRASH');
+}
+
 class _MiniAppSessionScreen extends StatefulWidget {
   const _MiniAppSessionScreen({
     required this.appId,
@@ -491,12 +518,14 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       onAbout: widget.onAbout,
       onReady: _onReady,
       onEvent: (event, payload) {
-        if (event != 'view.error') return;
-        final code = payload['code'];
-        widget.telemetry?.recordEvent(
-          MiniAppTelemetryEventName.runtimeError,
-          widget.identity,
-          errorCode: code is String && code.isNotEmpty ? code : 'RUNTIME_CRASH',
+        unawaited(
+          routeSessionEvent(_host, event, payload, (code) {
+            widget.telemetry?.recordEvent(
+              MiniAppTelemetryEventName.runtimeError,
+              widget.identity,
+              errorCode: code,
+            );
+          }),
         );
       },
       onDispose: _onDispose,

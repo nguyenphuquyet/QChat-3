@@ -5603,3 +5603,30 @@ Written 2026-12-01, after the `Mini App IDE` run failed at
 - `VERIFIED`: the sidecar test locally, and a repo-wide search finds no other
   `.unsigned.qxpkg` reference.
 - `UNVERIFIED`: the green workflow run, which starts from the next push.
+
+### 22.31 The page received no events at all
+
+Written 2026-12-01, after the owner opened `qchat.demo` on the phone and nothing
+responded to a tap.
+
+- The WebView half was fine: the page drew, the bridge delivered `view.event`
+  for every tap, and `MiniAppHostScreen` forwarded each event to the launcher's
+  `onEvent`. The launcher only recorded telemetry for `view.error` and dropped
+  everything else, so `MiniAppServiceHost.event` — the method that turns one
+  event into the engine's `event` command and runs the page handler — was never
+  called. The demo therefore looked painted but dead: no tab switch, no add, no
+  toggle, no navigation.
+- `_MiniAppSessionScreen` now routes every page event through
+  `routeSessionEvent` (`miniapp_launcher.dart`): `view.event` goes to the
+  service host, `view.error` still only feeds telemetry.
+- `apps/mobile/test/miniapp_session_event_test.dart` proves the route with the
+  same fake engine the service host tests use: a `view.event` becomes an
+  `event` command carrying its handler, detail and dataset; a `view.error`
+  reports its code; an event with no session is dropped instead of throwing.
+
+**Labels**
+
+- `VERIFIED`: `flutter analyze` clean, and the three Mini App host test files
+  pass (19 tests, 3 of them new).
+- `UNVERIFIED`: the phone. The APK must be rebuilt from this commit; the server
+  does not change.
