@@ -163,16 +163,29 @@ export const COMPONENTS_SOURCE = String.raw`
       connectedCallback() {
         if (!this.__qchatBuilt) {
           this.__qchatBuilt = true;
-          var root = this.attachShadow({ mode: "open" });
-          var style = document.createElement("style");
-          style.textContent = css;
-          root.appendChild(style);
-          build.call(this, root);
+          this.__qchatRoot = this.attachShadow({ mode: "open" });
+          // The build function owns the shadow content and most components
+          // replace it with root.innerHTML, which drops anything appended
+          // before it. Build first, then attach the stylesheet, so the :host
+          // rules that give wx-view its block box and wx-text its inline box
+          // always exist (STATUS.md 22.32).
+          build.call(this, this.__qchatRoot);
+          this.__qchatStyle = document.createElement("style");
+          this.__qchatStyle.textContent = css;
+          this.__qchatRoot.appendChild(this.__qchatStyle);
         }
         if (update) update.call(this);
+        this.__qchatKeepStyle();
       }
       attributeChangedCallback() {
         if (this.__qchatBuilt && update) update.call(this);
+        this.__qchatKeepStyle();
+      }
+      /** Reattach the stylesheet if a later update replaced the shadow content. */
+      __qchatKeepStyle() {
+        var root = this.__qchatRoot;
+        var style = this.__qchatStyle;
+        if (root && style && root.childNodes.indexOf(style) < 0) root.appendChild(style);
       }
       disconnectedCallback() {
         if (this.__qchatCleanup) this.__qchatCleanup();

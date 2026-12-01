@@ -209,6 +209,12 @@ hidden app exists.
   The page draws no scrollbar: Android disables the WebView's scrollbars, iOS
   hides the scroll indicators, and the host document hides the CSS scrollbar
   (`scrollbar-width` and `::-webkit-scrollbar`).
+- **Components.** Each `wx-*` component builds its shadow content first and
+  attaches its stylesheet last, because a component's own `build` replaces that
+  content with `innerHTML`. The `:host` rules in that sheet are what make
+  `wx-view` a block box with `border-box` sizing and `wx-text` an inline box, so
+  a component without it lays out as an unknown inline element and ignores the
+  page's padding (`STATUS.md` §22.32).
 
 The on-device Service Runtime answers `wx.showToast`; every other host API is
 `API_UNSUPPORTED` until its device adapter ships (ADR 039). A phone shows a real

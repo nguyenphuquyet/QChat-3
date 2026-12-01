@@ -104,6 +104,38 @@ test("COMPONENTS_SOURCE registers every web component and is idempotent", () => 
   vm.runInContext(COMPONENTS_SOURCE, context);
 });
 
+test("every web component keeps its shadow stylesheet after it is built", () => {
+  // Each component replaces its shadow content with `root.innerHTML` in
+  // `build`, so a stylesheet appended before the build would be dropped and the
+  // `:host` rules would never apply: `wx-view` stayed inline, the page's
+  // padding was ignored and `.tile { width: 48.5% }` wrapped to one column
+  // (STATUS.md §22.32).
+  const { make } = setup();
+  for (const definition of WEB_COMPONENTS) {
+    const element = make(definition.tag);
+    const root = element.shadowRoot;
+    assert.ok(root, `${definition.tag} has no shadow root`);
+    const styles = root.childNodes.filter((node: any) => node.tagName === "style");
+    assert.equal(styles.length, 1, `${definition.tag} lost its stylesheet while building`);
+    assert.match(
+      styles[0].textContent,
+      /:host\{/,
+      `${definition.tag} kept a stylesheet without its :host rules`,
+    );
+  }
+});
+
+test("a wx-view is a block box and a wx-text is inline", () => {
+  const { make } = setup();
+  const styles = (tag: string): string =>
+    make(tag)
+      .shadowRoot.childNodes.filter((node: any) => node.tagName === "style")
+      .map((node: any) => node.textContent)
+      .join("");
+  assert.match(styles("wx-view"), /:host\{display:block;box-sizing:border-box\}/);
+  assert.match(styles("wx-text"), /:host\{display:inline/);
+});
+
 test("the bootstrap has no bridge, network or storage access", () => {
   assert.doesNotMatch(COMPONENTS_SOURCE, /\bfetch\s*\(|XMLHttpRequest|WebSocket|localStorage|__qchatCall|__qchatResponse/);
 });

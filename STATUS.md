@@ -5630,3 +5630,42 @@ responded to a tap.
   pass (19 tests, 3 of them new).
 - `UNVERIFIED`: the phone. The APK must be rebuilt from this commit; the server
   does not change.
+
+### 22.32 Every web component threw away its own stylesheet
+
+Written 2026-12-01, after the owner sent a screenshot of `qchat.demo` on the
+phone: the page was painted but the layout was wrong. No left padding, the
+greeting sat under the status-bar clock, cards ran to the screen edge and the
+two-column grid drew one tile per row.
+
+- The compiled WXSS was correct (`.pane{padding:8rpx 28rpx}`, `.tile{width:48.5%}`)
+  and the render tree was correct (`wx-view.app > wx-view.top`, `wx-view.pane >
+  wx-view.card`), with `padding-top: 47px` on `.top` from `statusBarHeight`.
+- The bug was in the component bootstrap, `base()` in
+  `packages/miniapp-view-runtime/src/components.ts`: it appended the shadow
+  `<style>` and then called `build`, and every `build` replaces the shadow
+  content with `root.innerHTML = ...`. The stylesheet was deleted a moment
+  after it was created, so no `:host` rule ever applied.
+- Without `:host{display:block}` every `wx-*` element fell back to the
+  unknown-element default, `display: inline`. `.pane` and `.top` became inline
+  boxes, so their padding no longer contained anything: block children
+  (`.card`) sized against `body` and reached the screen edge, `padding-top` on
+  an inline box painted nothing, and `.tile { width: 48.5% }` lost
+  `box-sizing: border-box` from the same stylesheet, so 48.5% + 22rpx padding
+  per tile was wider than half the row and every tile wrapped.
+- `base()` now builds first and attaches the stylesheet afterwards, and
+  re-attaches it if a later update replaces the shadow content.
+- Reproduced and fixed in a desktop Chromium with the real compiled page CSS,
+  the real `qchat-components.js` and the real render tree: before the fix
+  `getComputedStyle($('.pane')).display` was `inline` and the tiles measured
+  544px in a 1000px grid; after it `.pane` is `block`, the avatar sits at the
+  status-bar offset and six tiles draw as three rows of two.
+
+**Labels**
+
+- `VERIFIED`: two new tests in `packages/miniapp-view-runtime/test/components.test.ts`
+  fail on the old bootstrap and pass now (57/57 in the package);
+  `pnpm --filter @qchat/miniapp-view-web build` + `scripts/sync-miniapp-webview-assets.mjs`
+  + `scripts/check-miniapp-webview-assets.mjs` are clean.
+- `UNVERIFIED`: the phone. The fix is a WebView asset, so the APK must be
+  rebuilt and the demo republished; the server does not change.
