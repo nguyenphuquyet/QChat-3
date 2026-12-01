@@ -24,10 +24,9 @@ export type PackageView = {
   appId: string;
   buildId: string;
   version: string;
-  /** SHA-256 of the `.qxpkg`; also recorded inside the signed manifest. */
+  /** SHA-256 of the `.qxpkg`; also recorded inside the manifest. */
   sha256: string;
   bytes: number;
-  keyId: string;
   manifest: unknown;
   createdAt: string;
 };
@@ -47,6 +46,9 @@ export type PackageLocationResolver = (
 
 export interface PackageStore {
   /** The package a build produced, or `null` while the build has none. */
-  byBuild(caller: PackageCaller, buildId: string): Promise<PackageRecord | null>;
+  byBuild(
+    caller: PackageCaller,
+    buildId: string,
+  ): Promise<PackageRecord | null>;
   get(caller: PackageCaller, packageId: string): Promise<PackageRecord>;
 }

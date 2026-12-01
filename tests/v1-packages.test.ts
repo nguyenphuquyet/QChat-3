@@ -97,7 +97,6 @@ function memoryPackages() {
         storageKey: `artifacts/acme.notes/${pid(100 + sequence)}/${"a".repeat(64)}.qxpkg`,
         sha256: "a".repeat(64),
         bytes: 4096,
-        keyId: "prod-1",
         manifest: MANIFEST,
         createdAt: NOW,
         developerId: options.developerId ?? "dev-u1",
@@ -154,7 +153,9 @@ test("a build's package is returned with a signed download", async () => {
   const { route, add, locations } = setup();
   const row = add();
 
-  const response = await route(request(`/api/v1/builds/${row.buildId}/package`));
+  const response = await route(
+    request(`/api/v1/builds/${row.buildId}/package`),
+  );
   assert.equal(response.status, 200);
   const body = (await response.json()).data;
 
@@ -164,7 +165,6 @@ test("a build's package is returned with a signed download", async () => {
   assert.equal(body.version, "1.0.0");
   assert.equal(body.sha256, row.sha256);
   assert.equal(body.bytes, row.bytes);
-  assert.equal(body.keyId, "prod-1");
   assert.deepEqual(body.manifest, MANIFEST);
   assert.equal(body.createdAt, NOW);
   assert.equal(body.storageKey, undefined);
@@ -245,7 +245,11 @@ test("filesystem artifact links are signed at the v1 blob route and expire", asy
   process.env.MINIAPP_SIGNING_SECRET = "test-secret-with-enough-entropy";
   try {
     const key = `artifacts/acme.notes/${pid(1)}/${"a".repeat(64)}.qxpkg`;
-    const location = await artifactLocation(key, "https://chat.example.com", 60);
+    const location = await artifactLocation(
+      key,
+      "https://chat.example.com",
+      60,
+    );
     const url = new URL(location.url);
     assert.equal(url.pathname, "/api/v1/blob");
     assert.equal(url.searchParams.get("key"), key);

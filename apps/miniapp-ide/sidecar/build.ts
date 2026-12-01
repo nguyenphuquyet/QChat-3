@@ -3,14 +3,13 @@
  *
  * Studio never compiles a Mini App in the renderer. This script is bundled by
  * `scripts/prepare-sidecar.mjs`, runs on the Node runtime the installer ships,
- * and calls the same compiler the server uses. It writes three
- * artifacts next to each other:
+ * and calls the same compiler the server uses. It writes three artifacts next
+ * to each other:
  *
  * - `view.json` — the compiled view bundle the simulator reads (task 5);
- * - `manifest.json` — the signable manifest, for inspection;
- * - `<appId>-<version>.unsigned.qxpkg` — the unsigned archive. The host
- *   verifier refuses it by design; device installation always goes through the
- *   signing service.
+ * - `manifest.json` — the package manifest, for inspection;
+ * - `<appId>-<version>.qxpkg` — the archive itself. Packages are unsigned
+ *   (ADR 042); only the build worker produces the ones the store serves.
  *
  * The process prints one JSON object on stdout and exits 0 (built), 1 (build
  * diagnostics) or 2 (usage/internal error). Rust owns the timeout and the
@@ -22,8 +21,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isAppId, type Permission } from "@qchat/miniapp-contracts";
 import {
-  prepareAppPackageFromDirectory,
-  writeUnsignedPackage,
+  createAppPackageFromDirectory,
   type Diagnostic,
 } from "@qchat/miniapp-compiler";
 
@@ -65,11 +63,15 @@ const DEFAULT_MIN_RUNTIME = "1.0.0";
 
 function appTitle(project: string): string | undefined {
   try {
-    const app = JSON.parse(readFileSync(join(project, "app.json"), "utf8")) as Record<string, unknown>;
+    const app = JSON.parse(
+      readFileSync(join(project, "app.json"), "utf8"),
+    ) as Record<string, unknown>;
     const window = app.window;
     if (typeof window !== "object" || window === null) return undefined;
     const title = (window as Record<string, unknown>).navigationBarTitleText;
-    return typeof title === "string" && title.trim() !== "" ? title.trim() : undefined;
+    return typeof title === "string" && title.trim() !== ""
+      ? title.trim()
+      : undefined;
   } catch {
     return undefined;
   }
@@ -98,57 +100,48 @@ export function runBuild(input: BuildInput): BuildResult {
       durationMs: Date.now() - started,
       error: {
         code: "MANIFEST_INVALID",
-        message: "An app id starts with a letter and uses lowercase dot or dash segments.",
+        message:
+          "An app id starts with a letter and uses lowercase dot or dash segments.",
       },
     };
   }
 
-  const prepared = prepareAppPackageFromDirectory(project, {
+  const built = createAppPackageFromDirectory(project, {
     appId,
     version,
     name: input.name?.trim() || appTitle(project) || appId,
     minRuntimeVersion: input.minRuntimeVersion?.trim() || DEFAULT_MIN_RUNTIME,
     permissions: input.permissions ?? [],
   });
-  if (!prepared.ok || !prepared.prepared || !prepared.bundle) {
+  if (!built.ok || !built.created || !built.bundle) {
     return {
       ...base,
       durationMs: Date.now() - started,
-      diagnostics: prepared.diagnostics,
-      error: prepared.error ?? {
+      diagnostics: built.diagnostics,
+      error: built.error ?? {
         code: "COMPILER_DIAGNOSTIC",
         message: "The build failed without a diagnostic.",
       },
     };
   }
 
-  const unsigned = writeUnsignedPackage(prepared.prepared);
-  if (!unsigned.ok) {
-    return {
-      ...base,
-      durationMs: Date.now() - started,
-      diagnostics: prepared.diagnostics,
-      error: unsigned.error,
-    };
-  }
-
-  const packageFile = join(out, `${appId}-${version}.unsigned.qxpkg`);
+  const packageFile = join(out, `${appId}-${version}.qxpkg`);
   const viewFile = join(out, "view.json");
   const manifestFile = join(out, "manifest.json");
   mkdirSync(out, { recursive: true });
-  writeFileSync(viewFile, `${JSON.stringify(prepared.bundle, null, 2)}\n`, "utf8");
+  writeFileSync(viewFile, `${JSON.stringify(built.bundle, null, 2)}\n`, "utf8");
   writeFileSync(
     manifestFile,
-    `${JSON.stringify(prepared.prepared.signable, null, 2)}\n`,
+    `${JSON.stringify(built.created.manifest, null, 2)}\n`,
     "utf8",
   );
-  writeFileSync(packageFile, unsigned.value.bytes);
+  writeFileSync(packageFile, built.created.bytes);
 
   return {
     ...base,
     ok: true,
     durationMs: Date.now() - started,
-    diagnostics: prepared.diagnostics,
+    diagnostics: built.diagnostics,
     outputs: { view: viewFile, manifest: manifestFile, package: packageFile },
   };
 }
@@ -230,7 +223,9 @@ function main(argv: readonly string[]): number {
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     process.stderr.write(`${message}\n`);
-    process.stdout.write(`${JSON.stringify({ ok: false, error: { code: "USAGE", message } })}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, error: { code: "USAGE", message } })}\n`,
+    );
     return 2;
   }
 
@@ -241,7 +236,9 @@ function main(argv: readonly string[]): number {
   if (!args.project || !args.appId) {
     const message = "Both --project and --app-id are required.";
     process.stderr.write(`${message}\n`);
-    process.stdout.write(`${JSON.stringify({ ok: false, error: { code: "USAGE", message } })}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok: false, error: { code: "USAGE", message } })}\n`,
+    );
     return 2;
   }
 
@@ -252,8 +249,12 @@ function main(argv: readonly string[]): number {
       ...(args.out ? { out: args.out } : {}),
       ...(args.version ? { version: args.version } : {}),
       ...(args.name ? { name: args.name } : {}),
-      ...(args.minRuntimeVersion ? { minRuntimeVersion: args.minRuntimeVersion } : {}),
-      ...(args.permissions ? { permissions: args.permissions as Permission[] } : {}),
+      ...(args.minRuntimeVersion
+        ? { minRuntimeVersion: args.minRuntimeVersion }
+        : {}),
+      ...(args.permissions
+        ? { permissions: args.permissions as Permission[] }
+        : {}),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (!result.ok) {

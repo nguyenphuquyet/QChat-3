@@ -1,41 +1,19 @@
 /**
  * Generate the committed `.qxpkg` fixtures the Flutter verifier tests read.
  *
- * The fixture key is a fixed RFC 8032 seed, so the archives are reproducible:
- * running this script twice must not change a byte, and a diff means the
- * package format or the compiler changed. The key is a test key only; it is
- * absent from `miniAppTrustedPackageKeys`, which stays empty until the signing
- * service issues the production key (ADR 016).
+ * Packages are unsigned (ADR 042), so the archives are deterministic: running
+ * this script twice must not change a byte, and a diff means the package format
+ * or the compiler changed.
  *
  *   pnpm --filter @qchat/miniapp-compiler fixture:miniapp
  */
 
-import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createAppPackage, type PackageFileInput } from "../src/index.js";
-
-/** RFC 8032 §7.1 test-vector seed: a 32-byte Ed25519 private key. */
-const SEED = Buffer.from(
-  "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
-  "hex",
-);
-
-const KEY_ID = "fixture-test-key";
-
-/**
- * PKCS#8 wraps a raw Ed25519 seed in a 16-byte prefix; Node only imports the
- * DER form, so the seed is dressed here instead of relying on a PEM file.
- */
-function ed25519PrivateKey(seed: Buffer) {
-  const der = Buffer.concat([
-    Buffer.from("302e020100300506032b657004220420", "hex"),
-    seed,
-  ]);
-  return createPrivateKey({ key: der, format: "der", type: "pkcs8" });
-}
+import { createAppPackage } from "../src/index.js";
 
 const SOURCES: Record<string, string> = {
   "app.json": JSON.stringify({
@@ -53,7 +31,7 @@ const SOURCES: Record<string, string> = {
 
 /**
  * A package with a subpackage exercises the merged route table and the
- * `subPackages` field on the signed manifest.
+ * `subPackages` field on the manifest.
  */
 const SUBPACKAGE_SOURCES: Record<string, string> = {
   ...SOURCES,
@@ -90,19 +68,16 @@ const FIXTURES: readonly Fixture[] = [
       "app.js": "App({alternative: true});",
     },
   },
-  { file: "fixture-subpackages", version: "2.0.0", sources: SUBPACKAGE_SOURCES },
+  {
+    file: "fixture-subpackages",
+    version: "2.0.0",
+    sources: SUBPACKAGE_SOURCES,
+  },
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..", "..");
 const outDir = join(repoRoot, "apps", "mobile", "test", "fixtures", "miniapp");
-
-const privateKey = ed25519PrivateKey(SEED);
-const publicJwk = createPublicKey(privateKey).export({ format: "jwk" });
-if (typeof publicJwk.x !== "string") {
-  throw new Error("The fixture key has no JWK x coordinate.");
-}
-const publicKeyBase64 = Buffer.from(publicJwk.x, "base64url").toString("base64");
 
 mkdirSync(outDir, { recursive: true });
 
@@ -114,34 +89,20 @@ for (const { file, version, sources } of FIXTURES) {
       version,
       name: "Fixture",
       minRuntimeVersion: "0.1.0",
-      keyId: KEY_ID,
-      privateKey,
     },
   );
   if (!result.ok || !result.created) {
-    throw new Error(`fixture ${file}: ${result.error?.message ?? "no package"}`);
+    throw new Error(
+      `fixture ${file}: ${result.error?.message ?? "no package"}`,
+    );
   }
   const target = join(outDir, `${file}.qxpkg`);
   writeFileSync(target, result.created.bytes);
   console.log(
-    `${target} ${result.created.bytes.length} bytes sha256=${createHash("sha256")
+    `${target} ${result.created.bytes.length} bytes sha256=${createHash(
+      "sha256",
+    )
       .update(result.created.bytes)
       .digest("hex")}`,
   );
 }
-
-const keyFile = join(outDir, "fixture-key.json");
-writeFileSync(
-  keyFile,
-  `${JSON.stringify(
-    {
-      keyId: KEY_ID,
-      publicKeyBase64,
-      seedHex: SEED.toString("hex"),
-      note: "Test key only. It is not in miniAppTrustedPackageKeys; the tests pass it explicitly.",
-    },
-    null,
-    2,
-  )}\n`,
-);
-console.log(`${keyFile} keyId=${KEY_ID} publicKey=${publicKeyBase64}`);

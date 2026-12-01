@@ -10,11 +10,7 @@ import { Prisma } from "@prisma/client";
 
 import { ApiError } from "../../../security/errors";
 import { db } from "../../../services/db";
-import type {
-  PackageCaller,
-  PackageRecord,
-  PackageStore,
-} from "./store";
+import type { PackageCaller, PackageRecord, PackageStore } from "./store";
 
 const SELECT = {
   id: true,
@@ -23,7 +19,6 @@ const SELECT = {
   storageKey: true,
   sha256: true,
   bytes: true,
-  keyId: true,
   manifest: true,
   createdAt: true,
   miniApp: { select: { appId: true } },
@@ -36,7 +31,6 @@ type Row = {
   storageKey: string;
   sha256: string;
   bytes: number;
-  keyId: string;
   manifest: Prisma.JsonValue;
   createdAt: Date;
   miniApp: { appId: string };
@@ -51,7 +45,6 @@ function record(row: Row): PackageRecord {
     storageKey: row.storageKey,
     sha256: row.sha256,
     bytes: row.bytes,
-    keyId: row.keyId,
     manifest: row.manifest,
     createdAt: row.createdAt.toISOString(),
   };

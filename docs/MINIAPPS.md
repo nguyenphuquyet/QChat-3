@@ -1,7 +1,7 @@
 # QChat Mini Apps
 
 QChat Mini Apps are third-party apps written in the native WeChat source format
-(WXML, WXSS, WXS and JavaScript), built into a signed `.qxpkg` package and run
+(WXML, WXSS, WXS and JavaScript), built into a `.qxpkg` package and run
 inside QChat on Android and iOS. A Mini App never runs as a Flutter widget and
 never shares QChat's process: its logic runs in an isolated JavaScript engine,
 its UI is drawn by the system WebView, and the two talk over a typed bridge.
@@ -21,7 +21,7 @@ the production release App Store build are not verified; see
 | Piece | Location | Role |
 |---|---|---|
 | Contracts | `packages/miniapp-contracts` | Manifest, APIs, components, lifecycle, theme, permissions, errors, WXS and renderer types. One source for the compiler, the runtimes and this document. |
-| Compiler | `packages/miniapp-compiler` | Compiles WXML, WXSS and WXS once at build time, produces `build/view.json`, checks the package and signs it. |
+| Compiler | `packages/miniapp-compiler` | Compiles WXML, WXSS and WXS once at build time, produces `build/view.json` and writes the `.qxpkg`. |
 | Service Runtime | `packages/miniapp-service-runtime` | Runs `app.js` and page/component scripts in an isolated engine, owns page data, `setData`, navigation and the `wx.*` policy. |
 | View Runtime | `packages/miniapp-view-runtime`, `packages/miniapp-view-web` | Draws the typed render tree as `wx-*` web components in the WebView; sends input events back. |
 | Device host | `packages/miniapp-device-host` | The on-device bundle: one script that boots the Service Runtime, answers host requests and drives timers. |
@@ -31,14 +31,13 @@ the production release App Store build are not verified; see
 | Mobile store | `apps/mobile/lib/features/miniapps_store` | Store, detail, install/update, library, favorites, recents and cache over `/api/v1`. |
 | Server | `apps/server/src/modules/v1` | Apps, projects, builds, packages, versions, releases, store, permissions, compatibility, analytics, crashes, audit and admin. |
 | Studio | `apps/miniapp-ide` | Desktop IDE: WXML project editing, real compiler, simulator, cloud builds and releases. |
-| Signing service | `apps/server/worker` + `src/services/miniapp-signer` | Holds the Ed25519 private key and signs a prepared manifest. The build worker never sees the key. |
 
 A full source-to-screen path is:
 
 ```
 source ZIP -> server project -> Redis build queue -> build worker
   -> compiler (WXML/WXSS/WXS -> build/view.json, manifest.json, .qxpkg)
-  -> signing service (Ed25519) -> immutable artifact
+  -> immutable artifact
   -> release on a channel -> store download -> phone install -> launch
   -> Service Runtime (JavaScript) <-> bridge <-> View Runtime (WebView)
 ```
@@ -65,12 +64,13 @@ source ZIP -> server project -> Redis build queue -> build worker
   itself; it hosts the WebView and the engine.
 
 The trust boundary is the package. Nothing in a package is executed before the
-manifest is parsed, the signature verified, every file hash checked and the
-`minRuntimeVersion` gate passed.
+manifest is parsed, every file hash checked and the `minRuntimeVersion` gate
+passed. Packages are unsigned (ADR 042); provenance rests on the store and the
+build worker, not on a per-package key.
 
 ## Package format `.qxpkg`
 
-A `.qxpkg` is a ZIP with an Ed25519-signed `manifest.json` at the root:
+A `.qxpkg` is a ZIP with a `manifest.json` at the root:
 
 ```
 app.json            page list, window/tabBar, qxColorScheme
@@ -79,15 +79,16 @@ app.wxss            global styles (optional)
 pages/index/index.wxml|.wxss|.js|.json
 components/...      custom components (optional)
 build/view.json     compiled WXML/WXSS bundle read by the device
-manifest.json       metadata, file hashes and signature
+manifest.json       metadata and file hashes
 assets/ or any packaged image/font/media file
 ```
 
 The manifest names `appId`, `version`, `name`, `minRuntimeVersion`, the entry
 route, all pages (including subpackages), declared permissions, `qxColorScheme`
-and one SHA-256 plus size for every other file. It also carries the signature:
-`{algorithm: "Ed25519", value, keyId}` over the canonical JSON of the manifest
-without `signature`.
+and one SHA-256 plus size for every other file. Packages are unsigned (ADR 042):
+there is no signature object and no `keyId`. A legacy `signature` key in an old
+manifest and a legacy `signature.ed25519` entry are accepted and ignored, so
+archives built before ADR 042 still install.
 
 Limits enforced by the contracts and verifier:
 
@@ -103,10 +104,8 @@ The device reads `build/view.json`, never WXML or WXSS source. Source files stay
 in the package for traceability and rebuilds; the compiler is never shipped to
 a phone.
 
-The server signs a *prepared* package. The build worker calls the signing
-service over HTTP with a shared token; the signing service adds the signature
-and returns the key id. A missing or unavailable signer fails the build with
-`SIGNING_UNAVAILABLE` or `NO_ACTIVE_KEY`; there is no unsigned fallback.
+The build worker compiles the archive and stores it directly; there is no
+separate signing step and no key material anywhere in the pipeline (ADR 042).
 
 ## Lifecycle
 
@@ -151,7 +150,7 @@ A source upload is one `application/zip` body of at most 8 MiB, validated
 structurally before it is stored. A build pins the source revision, writes a
 job and enqueues its id; with Redis unavailable the request fails `503
 QUEUE_UNAVAILABLE` instead of leaving a `QUEUED` row nothing will pick up. The
-API never compiles and never signs.
+API never compiles.
 
 A version is created by a successful build, never by a route. `PATCH
 /versions/:id` edits release notes or revokes the version once, and a
@@ -171,8 +170,8 @@ full rollout. Publishing is optimistic: an `expectedUpdatedAt` mismatch is
 `RELEASE_CONFLICT`, never a silent overwrite. Every change appends
 `MiniAppReleaseEvent` (`PUBLISH`, `ROLLOUT`, `ROLLBACK`).
 
-`GET store/apps/:appId/download` returns the package view from the signed
-manifest, the exact `sha256` and size, the key id and a short-lived signed URL.
+`GET store/apps/:appId/download` returns the package view from the manifest,
+the exact `sha256` and size, and a short-lived signed URL.
 A suspended or revoked app is `APP_NOT_FOUND`; the store never confirms that a
 hidden app exists.
 
@@ -184,8 +183,8 @@ hidden app exists.
 - **Install and update.** The detail screen downloads through the signed URL
   with a bare HTTP client, because the QChat bearer must never travel to the
   storage host. It checks the declared size and `sha256`, then
-  `MiniAppInstaller` re-verifies the Ed25519 signature, every file hash and the
-  runtime gate and writes the version atomically. A failure at any stage leaves
+  `MiniAppInstaller` re-verifies every file hash, the paths and the runtime gate
+  and writes the version atomically. A failure at any stage leaves
   the previous version in place. A download/manifest disagreement is
   `DOWNLOAD_MISMATCH`.
 - **Library.** The installer owns the package bytes. One atomically written
@@ -215,10 +214,10 @@ Studio simulator is not device evidence.
 (`app.json`, `app.js`, `app.wxss`, pages under `pages/*`); Studio writes only
 its own `.qchat/project.json` (`appId`, `projectId`, permission declarations)
 and `.qchat/build/` artifacts. Build runs the real compiler through a bundled
-sidecar and writes `build/view.json`, `manifest.json` and an unsigned `.qxpkg`.
+sidecar and writes `build/view.json`, `manifest.json` and a `.qxpkg`.
 The simulator runs the Service Runtime in Node and the View Runtime in an
 iframe over the same bridge a device uses. The Cloud panel signs in to
-`/api/v1`, uploads a source ZIP, queues builds, downloads the signed package,
+`/api/v1`, uploads a source ZIP, queues builds, downloads the built package,
 publishes releases and shows the dev-channel deep link.
 
 See [`apps/miniapp-ide/README.md`](../apps/miniapp-ide/README.md) for the
@@ -245,8 +244,8 @@ Theme behaviour, performance targets and the OS permission prompts are
   test harness are covered by `pnpm test:miniapp`; `pnpm check:miniapp` checks
   module isolation, the WebView assets and the service-host bundle.
 - The server suites `tests/v1-*.test.ts` exercise the `/api/v1` handlers in
-  process; a deployed server, PostgreSQL, Redis, S3 and the signer are
-  `BLOCKED` on production access.
+  process; a deployed server, PostgreSQL, Redis and S3 are `BLOCKED` on
+  production access.
 - A green CI build is `VERIFIED` for "builds" only. `pnpm typecheck` and the
   tests are `VERIFIED` for the code paths they run. Any "runs on a phone" claim
   is `UNVERIFIED` until a real device run, and it is `BLOCKED` when no device is

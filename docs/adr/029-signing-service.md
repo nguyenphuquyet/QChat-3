@@ -1,6 +1,7 @@
 # ADR 029 — The signing service holds every private key
 
-- **Status:** ACCEPTED (implemented in M9 task 7)
+- **Status:** SUPERSEDED by ADR 042. Packages are unsigned and the signing
+  service, its keys and its volume are removed.
 - **Date:** 2026-11-29
 - **Milestone:** M9 (signing service)
 - **Implements:** the signing half of ADR 008 (package format), ADR 026 (builds)

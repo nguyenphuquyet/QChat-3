@@ -2,14 +2,22 @@
 /**
  * Bundles the build sidecar and, optionally, the Node runtime the installer
  * ships. The sidecar is the only build path in Studio: it runs the real
- * `@qchat/miniapp-compiler` and writes `view.json`, `manifest.json` and an
- * unsigned `.qxpkg` (tasks 4 and 5 of the M10 plan).
+ * `@qchat/miniapp-compiler` and writes `view.json`, `manifest.json` and a
+ * `.qxpkg` (tasks 4 and 5 of the M10 plan). Packages are unsigned (ADR 042).
  *
  * Usage:
  *   node scripts/prepare-sidecar.mjs
  *   node scripts/prepare-sidecar.mjs --with-node   # bundle the running Node
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -30,13 +38,23 @@ const esbuildRoots = [
   repoRoot,
 ];
 const entries = [
-  { entry: path.join(ideDir, "sidecar", "build.ts"), outfile: path.join(sidecarDir, "build.mjs") },
-  { entry: path.join(ideDir, "sidecar", "simulate.ts"), outfile: path.join(sidecarDir, "simulate.mjs") },
-  { entry: path.join(ideDir, "sidecar", "source.ts"), outfile: path.join(sidecarDir, "source.mjs") },
+  {
+    entry: path.join(ideDir, "sidecar", "build.ts"),
+    outfile: path.join(sidecarDir, "build.mjs"),
+  },
+  {
+    entry: path.join(ideDir, "sidecar", "simulate.ts"),
+    outfile: path.join(sidecarDir, "simulate.mjs"),
+  },
+  {
+    entry: path.join(ideDir, "sidecar", "source.ts"),
+    outfile: path.join(sidecarDir, "source.mjs"),
+  },
 ];
 
 const withNode =
-  process.argv.includes("--with-node") || process.env.SIDECAR_BUNDLE_NODE === "1";
+  process.argv.includes("--with-node") ||
+  process.env.SIDECAR_BUNDLE_NODE === "1";
 
 function fail(message) {
   console.error(`\nprepare-sidecar: ${message}\n`);
@@ -105,7 +123,10 @@ function copyNodeRuntime() {
   }
 
   rmSync(path.join(nodeDir, "README.txt"), { force: true });
-  const target = path.join(nodeDir, process.platform === "win32" ? "node.exe" : "node");
+  const target = path.join(
+    nodeDir,
+    process.platform === "win32" ? "node.exe" : "node",
+  );
   cpSync(process.execPath, target);
   return { path: target, version: process.version };
 }
@@ -117,15 +138,24 @@ async function main() {
   const node = copyNodeRuntime();
 
   const compiler = JSON.parse(
-    readFileSync(path.join(repoRoot, "packages", "miniapp-compiler", "package.json"), "utf8"),
+    readFileSync(
+      path.join(repoRoot, "packages", "miniapp-compiler", "package.json"),
+      "utf8",
+    ),
   );
   console.log("");
   for (const { name, bytes } of sizes) {
-    console.log(`  sidecar bundle  ${name} ${formatSize(bytes)} · compiler ${compiler.version}`);
+    console.log(
+      `  sidecar bundle  ${name} ${formatSize(bytes)} · compiler ${compiler.version}`,
+    );
   }
-  console.log(`  node runtime    ${node ? `${node.version} (${node.path})` : "not bundled"}`);
+  console.log(
+    `  node runtime    ${node ? `${node.version} (${node.path})` : "not bundled"}`,
+  );
   console.log(`  resources       ${resourcesDir}`);
   console.log("");
 }
 
-main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
+main().catch((error) =>
+  fail(error instanceof Error ? error.message : String(error)),
+);

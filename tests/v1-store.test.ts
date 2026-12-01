@@ -41,7 +41,6 @@ type Package = StorePackageView & {
   storageKey: string;
   sha256: string;
   bytes: number;
-  keyId: string;
 };
 
 type App = {
@@ -86,7 +85,9 @@ function memoryStore() {
     return {
       cohort: cohort.cohort,
       target:
-        cohort.cohort === "previous" && app.previous ? app.previous : app.current!,
+        cohort.cohort === "previous" && app.previous
+          ? app.previous
+          : app.current!,
     };
   };
 
@@ -161,7 +162,6 @@ function memoryStore() {
         cohort,
         sha256: target.sha256,
         bytes: target.bytes,
-        keyId: target.keyId,
         package: {
           minRuntimeVersion: target.minRuntimeVersion,
           entry: target.entry,
@@ -196,7 +196,6 @@ function memoryStore() {
           storageKey: `artifacts/${appId}/b1/${"a".repeat(64)}.qxpkg`,
           sha256: "a".repeat(64),
           bytes: 8192,
-          keyId: "prod-1",
         },
         previous: null,
         rolloutPercent: 100,
@@ -296,9 +295,7 @@ test("a download returns the exact signed URL for the cohort", async () => {
   const { route, add, locations } = setup();
   const app = add();
 
-  const response = await route(
-    get(`/api/v1/store/apps/${app.appId}/download`),
-  );
+  const response = await route(get(`/api/v1/store/apps/${app.appId}/download`));
   assert.equal(response.status, 200);
   const body = (await response.json()).data;
 
@@ -308,7 +305,6 @@ test("a download returns the exact signed URL for the cohort", async () => {
   assert.equal(body.cohort, "current");
   assert.equal(body.sha256, app.current!.sha256);
   assert.equal(body.bytes, 8192);
-  assert.equal(body.keyId, "prod-1");
   assert.deepEqual(body.package, PKG);
   assert.deepEqual(body.download, {
     url: `https://download.example/${app.current!.sha256}.qxpkg`,
@@ -341,7 +337,6 @@ test("a partial rollout sends each cohort to its version", async () => {
       storageKey: `artifacts/acme.notes/b0/${"b".repeat(64)}.qxpkg`,
       sha256: "b".repeat(64),
       bytes: 4096,
-      keyId: "prod-1",
     },
   });
 
@@ -385,9 +380,7 @@ test("a suspended, revoked or unknown app is APP_NOT_FOUND", async () => {
     assert.equal(detail.status, 404);
     assert.equal((await detail.json()).error.code, "APP_NOT_FOUND");
 
-    const download = await route(
-      get(`/api/v1/store/apps/${appId}/download`),
-    );
+    const download = await route(get(`/api/v1/store/apps/${appId}/download`));
     assert.equal(download.status, 404);
     assert.equal((await download.json()).error.code, "APP_NOT_FOUND");
   }
@@ -402,10 +395,7 @@ test("a corrupt manifest fails loudly", async () => {
 
   const response = await route(get("/api/v1/store/apps/acme.corrupt"));
   assert.equal(response.status, 500);
-  assert.equal(
-    (await response.json()).error.code,
-    "PACKAGE_MANIFEST_INVALID",
-  );
+  assert.equal((await response.json()).error.code, "PACKAGE_MANIFEST_INVALID");
 });
 
 test("the store needs a QChat session and a valid app id", async () => {

@@ -1,6 +1,8 @@
 # ADR 027 — The build worker is a separate process with a killable compile
 
-- **Status:** ACCEPTED (implemented in M9 task 5)
+- **Status:** ACCEPTED (implemented in M9 task 5). Amended 2026-12-01: the
+  worker no longer signs; packages are unsigned (ADR 042) and the worker stores
+  the archive the compiler produced.
 - **Date:** 2026-11-29
 - **Milestone:** M9 (builds and the isolated worker)
 - **Implements:** the worker half of the build plan in `STATUS.md` §20, on top

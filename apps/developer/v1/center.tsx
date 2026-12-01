@@ -128,7 +128,6 @@ type VersionView = {
   releaseNotes: string;
   sha256: string;
   bytes: number;
-  keyId: string;
   channels: string[];
   publishedAt: string;
   createdAt: string;

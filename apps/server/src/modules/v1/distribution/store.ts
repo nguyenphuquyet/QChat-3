@@ -85,7 +85,6 @@ export type StoreDownload = {
   cohort: "current" | "previous";
   sha256: string;
   bytes: number;
-  keyId: string;
   package: StorePackageView;
   download: StoreLocation;
 };

@@ -21,8 +21,9 @@ import 'store_providers.dart';
 /// The screen hands a tap back here instead of pushing itself, so the route owns
 /// install-if-needed, the launcher and the failure toasts, and the screen stays
 /// testable in isolation. A tap always opens: an installed app launches
-/// immediately, a missing one is downloaded, verified (with the signature
-/// downgraded to a warning, [MiniAppSignaturePolicy.warn]) and then launched.
+/// immediately, a missing one is downloaded, verified and then launched.
+/// Packages are unsigned (ADR 042), so verification is the ZIP structure, the
+/// manifest schema and every file hash.
 class MiniAppsStoreRoute extends ConsumerWidget {
   const MiniAppsStoreRoute({super.key});
 
@@ -132,17 +133,6 @@ class MiniAppsStoreRoute extends ConsumerWidget {
         // rescans the markers.
       }
       if (!context.mounted) return;
-      // A tolerated signature problem is surfaced once, at install time, and is
-      // also recorded in the installer's marker.
-      if (result.signatureWarning.isNotEmpty) {
-        showQChatToast(
-          context,
-          tr(
-            context,
-            'miniAppsSignatureWarning',
-          ).replaceAll('{code}', result.signatureWarning),
-        );
-      }
       await _open(
         context,
         ref,

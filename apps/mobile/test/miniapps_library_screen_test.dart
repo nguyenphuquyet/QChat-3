@@ -71,7 +71,6 @@ MiniAppInstallResult _result(String appId, String version, {String? name}) =>
         files: [
           MiniAppManifestFile(path: 'app.json', sha256: 'f' * 64, bytes: 12),
         ],
-        keyId: 'test',
       ),
       installed: true,
     );

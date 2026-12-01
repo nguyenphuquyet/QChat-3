@@ -1,7 +1,9 @@
 # ADR 008 — Package format, hashing and signing
 
-- **Status:** ACCEPTED; the device *enforcement* on the store install path is
-  amended by ADR 040 (signature problem = warning), the format and codes stand
+- **Status:** SUPERSEDED by ADR 042 for §3 (the signature over the canonical
+  manifest): packages are unsigned. The container, the per-file SHA-256
+  manifest, the archive limits and the error codes stand. §3 was first amended
+  by ADR 040 (signature problem = warning) before it was removed.
 - **Date:** 2026-11-27
 - **Milestone:** M0 (contract in M1, implementation M5)
 

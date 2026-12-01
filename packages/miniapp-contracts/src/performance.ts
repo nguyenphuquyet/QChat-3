@@ -44,7 +44,8 @@ export const METRICS: readonly MetricDefinition[] = [
     aggregate: "median",
     target: 2500,
     note: "Package installed, runtime not loaded.",
-    method: "Host timestamp at entry tap minus the first `page.ready` paint acknowledgement from the View Runtime; median of 10 launches after a forced runtime unload.",
+    method:
+      "Host timestamp at entry tap minus the first `page.ready` paint acknowledgement from the View Runtime; median of 10 launches after a forced runtime unload.",
   },
   {
     id: "warmStart",
@@ -54,7 +55,8 @@ export const METRICS: readonly MetricDefinition[] = [
     aggregate: "median",
     target: 1000,
     note: "Runtime already loaded.",
-    method: "Same markers as cold start, without unloading the runtime; median of 10 launches.",
+    method:
+      "Same markers as cold start, without unloading the runtime; median of 10 launches.",
   },
   {
     id: "setDataToPaint",
@@ -64,7 +66,8 @@ export const METRICS: readonly MetricDefinition[] = [
     aggregate: "median",
     target: 100,
     note: "Median.",
-    method: "Service sends a 20 KB `setData`; the View Runtime acknowledges after the next animation frame that painted it; median of 50 updates.",
+    method:
+      "Service sends a 20 KB `setData`; the View Runtime acknowledges after the next animation frame that painted it; median of 50 updates.",
   },
   {
     id: "scroll500",
@@ -74,7 +77,8 @@ export const METRICS: readonly MetricDefinition[] = [
     aggregate: "median",
     target: 50,
     note: "Median; no frame stall over 200 ms.",
-    method: "Programmatic scroll over the list for 10 s while recording frame timestamps; median frame rate and the longest gap are reported.",
+    method:
+      "Programmatic scroll over the list for 10 s while recording frame timestamps; median frame rate and the longest gap are reported.",
   },
   {
     id: "memoryPeak",
@@ -84,7 +88,8 @@ export const METRICS: readonly MetricDefinition[] = [
     aggregate: "peak",
     target: 200,
     note: "Peak.",
-    method: "Host idle resident set sampled before launch; peak resident set of the host process during a scripted 5-minute session; difference reported.",
+    method:
+      "Host idle resident set sampled before launch; peak resident set of the host process during a scripted 5-minute session; difference reported.",
   },
   {
     id: "install2MB",
@@ -93,8 +98,9 @@ export const METRICS: readonly MetricDefinition[] = [
     comparison: "max",
     aggregate: "median",
     target: 3000,
-    note: "Including signature and per-file hash verification.",
-    method: "Host timestamp before reading the archive minus the timestamp after the package is verified and atomically committed; median of 5 installs.",
+    note: "Including per-file hash verification.",
+    method:
+      "Host timestamp before reading the archive minus the timestamp after the package is verified and atomically committed; median of 5 installs.",
   },
 ] as const;
 
@@ -130,23 +136,38 @@ export interface MetricResult {
 }
 
 export function median(samples: readonly number[]): number {
-  if (samples.length === 0) throw new RangeError("median needs at least one sample");
+  if (samples.length === 0)
+    throw new RangeError("median needs at least one sample");
   const sorted = [...samples].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  return sorted.length % 2 === 1
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 /**
  * Judge one metric. A miss without two optimization attempts is not a valid
  * result: it is an unfinished measurement, not a known limitation.
  */
-export function judgeMetric(sample: MetricSample, attempts: string[] = [], knownLimitation?: string): MetricResult {
+export function judgeMetric(
+  sample: MetricSample,
+  attempts: string[] = [],
+  knownLimitation?: string,
+): MetricResult {
   const definition = METRICS.find((metric) => metric.id === sample.metric);
   if (!definition) throw new RangeError(`unknown metric ${sample.metric}`);
-  const measured = definition.aggregate === "median" ? median(sample.samples) : Math.max(...sample.samples);
-  const pass = definition.comparison === "max" ? measured <= definition.target : measured >= definition.target;
+  const measured =
+    definition.aggregate === "median"
+      ? median(sample.samples)
+      : Math.max(...sample.samples);
+  const pass =
+    definition.comparison === "max"
+      ? measured <= definition.target
+      : measured >= definition.target;
   if (!pass && attempts.length < 2) {
-    throw new RangeError(`metric ${sample.metric} missed its target and needs two documented optimization attempts`);
+    throw new RangeError(
+      `metric ${sample.metric} missed its target and needs two documented optimization attempts`,
+    );
   }
   return {
     metric: sample.metric,
@@ -161,7 +182,13 @@ export function judgeMetric(sample: MetricSample, attempts: string[] = [], known
 
 /** Human-readable one-line summary used in reports. */
 export function formatMetricResult(result: MetricResult): string {
-  const value = result.unit === "ms" ? `${result.measured.toFixed(0)} ms` : `${result.measured.toFixed(1)} ${result.unit}`;
-  const target = result.unit === "ms" ? `${result.target} ms` : `${result.target} ${result.unit}`;
+  const value =
+    result.unit === "ms"
+      ? `${result.measured.toFixed(0)} ms`
+      : `${result.measured.toFixed(1)} ${result.unit}`;
+  const target =
+    result.unit === "ms"
+      ? `${result.target} ms`
+      : `${result.target} ${result.unit}`;
   return `${result.metric}: ${value} (target ${target}) ${result.pass ? "PASS" : "MISS"}`;
 }

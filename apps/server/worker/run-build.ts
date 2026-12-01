@@ -14,7 +14,6 @@
 import type { BuildAbort } from "./abort";
 import { artifactKey, type CompileOutcome } from "./compile";
 import type { CompileRunner } from "./compile-runner";
-import type { SignerConfig } from "../src/services/miniapp-signer";
 import type { WorkerBuildStore } from "./store";
 
 export type RunBuildDeps = {
@@ -22,10 +21,6 @@ export type RunBuildDeps = {
   compile: CompileRunner;
   readSource(key: string): Promise<Buffer>;
   putArtifact(key: string, bytes: Buffer): Promise<void>;
-  /** Where the signing service listens; `null` when the process was started
-   * without one, and every build then fails with `SIGNING_UNAVAILABLE` instead
-   * of waiting forever. The worker holds no private key (ADR 029). */
-  signer: SignerConfig | null;
   timeoutMs: number;
   cancelPollMs: number;
   logLimit: number;
@@ -100,12 +95,6 @@ export async function runBuild(
     return failed("APP_REVOKED", "The app is revoked and cannot be built.");
   if (!job.sourceKey)
     return failed("SOURCE_REQUIRED", "The project has no source revision.");
-  if (!deps.signer)
-    return failed(
-      "SIGNING_UNAVAILABLE",
-      "The build worker has no signing service configured.",
-    );
-
   let source: Buffer;
   try {
     source = await deps.readSource(job.sourceKey);
@@ -157,7 +146,6 @@ export async function runBuild(
         name: job.name,
         version: job.version,
         permissions: job.permissions,
-        signer: deps.signer,
       },
       controller.signal,
     );
@@ -183,7 +171,9 @@ export async function runBuild(
     return failed(outcome.code, outcome.message, outcome.diagnostics);
   }
 
-  log.add(`compiled ${outcome.bytes.length} bytes in ${clock() - startedAt} ms`);
+  log.add(
+    `compiled ${outcome.bytes.length} bytes in ${clock() - startedAt} ms`,
+  );
 
   // The compile finished after a cancel arrived; the artifact is not wanted.
   if (await deps.store.cancelRequested(buildId).catch(() => false)) {
@@ -211,7 +201,6 @@ export async function runBuild(
     artifactKey: key,
     sha256: outcome.sha256,
     bytes: outcome.bytes.length,
-    keyId: outcome.keyId,
     manifest: outcome.manifest,
     log: log.text(),
     diagnostics: outcome.diagnostics,
@@ -219,10 +208,13 @@ export async function runBuild(
   if (!finished) {
     // The row left RUNNING while the artifact was written. The bytes stay in
     // storage under a digest key and are unreferenced; nothing reports success.
-    console.error("Mini App build result discarded: the row is no longer RUNNING", {
-      buildId,
-      artifactKey: key,
-    });
+    console.error(
+      "Mini App build result discarded: the row is no longer RUNNING",
+      {
+        buildId,
+        artifactKey: key,
+      },
+    );
     return "SKIPPED";
   }
   return "SUCCEEDED";

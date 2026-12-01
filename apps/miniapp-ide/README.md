@@ -72,16 +72,16 @@ server records it.
   `tree_signature` in Rust) keeps tabs, the explorer, artifacts and `app.json`
   in step with edits made by other editors or git.
 - Build (`Ctrl+B` or `F5`): the bundled sidecar runs the real compiler and
-  writes `.qchat/build/view.json`, `manifest.json` and an unsigned `.qxpkg`.
+  writes `.qchat/build/view.json`, `manifest.json` and a `.qxpkg`.
   Builds time out after 120 seconds and can be cancelled.
 - Simulator: the Service Runtime runs in Node, the View Runtime in a same-origin
   iframe. It navigates declared routes, switches host theme, toggles declared
   permissions and shows console output. The Inspector has WXML, Data, Storage,
   API and Render tabs over the live `SampleHost`.
-- Packages panel lists `.qchat/build/*.qxpkg` and says plainly that they are
-  unsigned; installing on a device goes through the signing service.
+- Packages panel lists `.qchat/build/*.qxpkg`. Packages are unsigned (ADR 042);
+  the store serves archives built by the server's build worker.
 - Cloud panel signs in to `/api/v1` through Rust, uploads a deterministic source
-  ZIP, queues builds, downloads signed packages, publishes releases to
+  ZIP, queues builds, downloads built packages, publishes releases to
   `stable|beta|canary|dev`, rolls back, and shows a dev-channel deep link with a
   QR code. Refresh secrets stay in the OS credential store; access tokens never
   reach the WebView.
@@ -147,16 +147,16 @@ same way if a branded header is wanted.
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm --filter @qchat/miniapp-ide dev` | Vite frontend in a browser |
-| `pnpm --filter @qchat/miniapp-ide tauri dev` | Full desktop app with hot reload |
-| `pnpm --filter @qchat/miniapp-ide typecheck` | TypeScript checks (app + sidecar) |
-| `pnpm --filter @qchat/miniapp-ide build` | Typecheck and build the web bundle |
-| `pnpm --filter @qchat/miniapp-ide tauri build` | Native installers in `src-tauri/target/release/bundle` |
-| `pnpm --filter @qchat/miniapp-ide bundle:windows` | NSIS `.exe` + MSI installers (Windows only) |
-| `pnpm --filter @qchat/miniapp-ide prepare:sidecar` | Bundle the build/simulator/source sidecars |
-| `python scripts/generate-icons.py <png>` | Regenerate every app/installer icon from one PNG |
+| Command                                            | Purpose                                                |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| `pnpm --filter @qchat/miniapp-ide dev`             | Vite frontend in a browser                             |
+| `pnpm --filter @qchat/miniapp-ide tauri dev`       | Full desktop app with hot reload                       |
+| `pnpm --filter @qchat/miniapp-ide typecheck`       | TypeScript checks (app + sidecar)                      |
+| `pnpm --filter @qchat/miniapp-ide build`           | Typecheck and build the web bundle                     |
+| `pnpm --filter @qchat/miniapp-ide tauri build`     | Native installers in `src-tauri/target/release/bundle` |
+| `pnpm --filter @qchat/miniapp-ide bundle:windows`  | NSIS `.exe` + MSI installers (Windows only)            |
+| `pnpm --filter @qchat/miniapp-ide prepare:sidecar` | Bundle the build/simulator/source sidecars             |
+| `python scripts/generate-icons.py <png>`           | Regenerate every app/installer icon from one PNG       |
 
 Windows builds produce both an NSIS `setup.exe` and an MSI package. macOS builds
 a `.dmg` and Linux builds `.deb`/AppImage. macOS builds need Xcode command-line

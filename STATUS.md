@@ -5314,3 +5314,78 @@ Writing a real app exercised paths the samples had not:
 **Tests** - `npx tsx --test tests/v1-apps.test.ts`: 12/12. Root `pnpm typecheck`
 is clean; `center.tsx` and `i18n.ts` were formatted with Prettier.
 
+
+### 22.25 Package signing is removed end to end
+
+ADR 042 supersedes ADR 008 §3, 016, 029 and 040: a `.qxpkg` carries no
+signature, and the device verifies integrity against the manifest instead of a
+key. The per-file SHA-256, ZIP/archive-bomb limits, path and extension rules,
+the `minRuntimeVersion` gate, the downgrade/revocation rules and the atomic
+install are unchanged.
+
+**Format and contracts**
+
+- `packages/miniapp-contracts/src/manifest.ts` no longer defines a `signature`
+  object and `performance.ts` drops the signer timings. `parseManifest` still
+  accepts a legacy `signature` key and discards it, and
+  `PACKAGE_SIGNATURE_INVALID` stays in the error catalog for old clients and
+  stored logs even though nothing emits it.
+- `packages/miniapp-compiler/src/package.ts` was rewritten unsigned:
+  `createPackage` writes the archive, `verifyPackage({ runtimeVersion, limits })`
+  ignores a legacy `signature.ed25519` entry, and the sign/prepare/finalize
+  helpers and the crypto import are gone. `install.ts` drops `publicKeys` and
+  `build.ts` only exposes `createAppPackageFromDirectory`.
+- The local build and the server worker both write `<appId>-<version>.qxpkg`;
+  the `.unsigned` suffix is gone because there is no signed variant left.
+
+**Server**
+
+- `apps/server/signer/`, `src/services/miniapp-signer.ts`, the `signer` and
+  `signer:keygen` scripts and `tests/v1-signer.test.ts` are deleted.
+- The worker (`compile.ts`, `run-build.ts`, `compile-runner.ts`,
+  `compile-child.ts`, `store.ts`, `build-worker.ts`) compiles and stores the
+  archive directly; no signer call and no key.
+- `MiniAppPackage.keyId` is dropped by the migration
+  `202612010001_unsigned_packages`; the package, version and distribution
+  stores and their API projections no longer return a key id.
+- `infra/compose.vps.yaml` loses the `signer` service, the `MINIAPP_SIGNER_*`
+  environment and the `signerkeys` volume; the worker no longer depends on it.
+
+**Mobile**
+
+- `miniapp_package.dart` drops `cryptography`, the trust store and the
+  signature policy; `miniAppLegacySignatureName` names the ignored legacy
+  entry and `canonicalJson` stays for `packageFingerprint`.
+- `miniapp_installer.dart`, `miniapps_routes.dart`, `store_api.dart` and
+  `strings.dart` lose `trustedKeys`, `signaturePolicy`, `signatureWarning`,
+  `keyId` and the warning toast. The `cryptography` dependency is removed from
+  `apps/mobile/pubspec.yaml`.
+- The five committed fixtures were regenerated unsigned and
+  `test/fixtures/miniapp/fixture-key.json` is deleted.
+
+**Old packages keep installing.** Both parsers accept and discard a legacy
+`signature` key, and `signature.ed25519` remains an allowed archive entry that
+the verifier skips, so archives built before ADR 042 still install; the device
+simply no longer checks provenance.
+
+**Tests**
+
+- `@qchat/miniapp-compiler`: 141/141. `@qchat/miniapp-contracts`: 28/28.
+  `@qchat/miniapp-test-harness`: 32/32.
+- Root `pnpm typecheck` is clean. `tests/v1-build-worker.test.ts` 13/13;
+  `v1-packages`/`v1-store`/`v1-versions` 36/36 together.
+- `apps/mobile`: `flutter analyze` clean; the seven targeted Mini App test
+  files pass (69/69), including a legacy-signature archive that still
+  verifies and a tampered archive that still fails `PACKAGE_HASH_MISMATCH`.
+- `apps/miniapp-ide`: `tsc --noEmit` and the sidecar tsconfig are clean; the
+  sidecars were regenerated with `prepare-sidecar.mjs`.
+
+**Labels**
+
+- `VERIFIED`: the unsigned format, the worker path, the store and installer
+  checks, and the legacy-archive compatibility are covered by tests.
+- `UNVERIFIED`: installing a regenerated package on a real phone; the device
+  verifier is exercised by Dart tests, not by a phone run.
+- `BLOCKED`: the running VPS image still contains the retired signer until the
+  next deploy; stopping it and deleting the `signerkeys` volume needs the
+  owner's server access.

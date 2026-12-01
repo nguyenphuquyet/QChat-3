@@ -554,9 +554,8 @@ model MiniAppPackage {
   storageKey String
   sha256 String
   bytes Int
-  /// The key that signed the manifest; the host resolves it by id.
-  keyId String
-  /// The signed manifest exactly as the compiler wrote it.
+  /// The manifest exactly as the compiler wrote it. Packages are unsigned
+  /// (ADR 042); there is no key id.
   manifest Json
   createdAt DateTime @default(now())
   versionState MiniAppVersionState?

@@ -1,10 +1,16 @@
-/// The `.qxpkg` verifier (ADR 008 §3, ADR 016).
+/// The `.qxpkg` verifier (ADR 042).
 ///
 /// A package is verified before a single byte of it reaches the installed
-/// directory, the WebView or the service runtime. The order is fixed by ADR 008:
+/// directory, the WebView or the service runtime:
 ///
-///   size → ZIP structure and limits → manifest schema → signature over the
-///   manifest → per-file SHA-256 and size → path checks.
+///   size -> ZIP structure and limits -> manifest schema -> per-file SHA-256
+///   and size -> path checks.
+///
+/// Packages are not signed. There is no signature to check and no key to pin;
+/// a `signature.ed25519` entry left in an archive from before ADR 042 is
+/// accepted and ignored. The build worker is the only producer of the packages
+/// the store serves, and the manifest's per-file SHA-256 still catches a
+/// corrupted download.
 ///
 /// Nothing here writes to disk; [MiniAppInstaller] takes the verified bytes.
 library;
@@ -14,11 +20,13 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:cryptography/cryptography.dart';
 
-/// `manifest.json` and `signature.ed25519` at the archive root.
+/// `manifest.json` at the archive root.
 const miniAppManifestName = 'manifest.json';
-const miniAppSignatureName = 'signature.ed25519';
+
+/// The detached signature of pre-ADR-041 packages. It is read, counted and
+/// ignored; nothing produces it any more.
+const miniAppLegacySignatureName = 'signature.ed25519';
 
 const miniAppPackageFormat = 'qxpkg';
 const miniAppPackageFormatVersion = 1;
@@ -115,7 +123,6 @@ class MiniAppManifest {
     required this.permissions,
     required this.qxColorScheme,
     required this.files,
-    required this.keyId,
     this.subPackages = const [],
   });
 
@@ -131,71 +138,28 @@ class MiniAppManifest {
 
   /// Subpackage grouping; every subpackage route is also in [pages].
   final List<MiniAppSubPackage> subPackages;
-
-  /// The `keyId` the package was signed with; the caller decides whether it is
-  /// trusted, and an unknown id is never "the only key".
-  final String keyId;
 }
 
 /// A package that passed every check, with the verified file bytes.
 class VerifiedMiniAppPackage {
-  const VerifiedMiniAppPackage({
-    required this.manifest,
-    required this.files,
-    this.signatureWarning = '',
-  });
+  const VerifiedMiniAppPackage({required this.manifest, required this.files});
 
   final MiniAppManifest manifest;
 
-  /// Every file except `manifest.json` and `signature.ed25519`.
+  /// Every package file except `manifest.json` (and a legacy signature entry).
   final Map<String, Uint8List> files;
-
-  /// The signature code that was tolerated, or `''` when the signature
-  /// verified. Only a [MiniAppSignaturePolicy.warn] call can produce one.
-  final String signatureWarning;
 
   /// `build/view.json`, the compiled view bundle the native host reads.
   Uint8List get viewBundle => files['build/view.json']!;
 }
 
-/// How a package whose signature is missing, unknown or wrong is treated.
-///
-/// `required` is the original behaviour: the package is refused with
-/// `PACKAGE_SIGNATURE_INVALID`. `warn` installs it and reports the code through
-/// [VerifiedMiniAppPackage.signatureWarning]; the structural rules, every file
-/// `sha256` and the `minRuntimeVersion` gate still fail hard, so a corrupted or
-/// malformed package is refused either way.
-///
-/// The owner chose `warn` for the store (2026-11-30) so a Mini App opens
-/// without a signing round trip. A package that fails its hash check is still
-/// never installed; what `warn` gives up is the proof that the bytes came from
-/// this server's signer rather than from anyone who can answer for the store.
-enum MiniAppSignaturePolicy { required, warn }
-
-/// Public keys the installer trusts, by `keyId`.
-///
-/// `prod-1` is the key the signing service issues packages with on the
-/// production server (`/var/lib/qchat/signer/keys.json`, ADR 029). The public
-/// half of an Ed25519 key is not a secret; pinning it is what makes a package
-/// from anywhere else fail with `PACKAGE_SIGNATURE_INVALID`. A key rotation
-/// needs a new entry here and a build, which is the point of pinning.
-const miniAppTrustedPackageKeys = <String, String>{
-  'prod-1': 'MCowBQYDK2VwAyEA6qn4H6D5HfPE2LnkdhkQUFnrf6AwLBCDxloTWSDOkC0=',
-};
-
 /// Verify [bytes] and return the manifest and file bytes, or throw
-/// [MiniAppPackageError].
-///
-/// [runtimeVersion] is the host runtime version used for the
-/// `minRuntimeVersion` gate. [trustedKeys] maps `keyId` to a base64 Ed25519
-/// public key. [signaturePolicy] decides whether a missing, unknown or invalid
-/// signature is fatal or reported through `signatureWarning`.
+/// [MiniAppPackageError]. [runtimeVersion] is the host runtime version used for
+/// the `minRuntimeVersion` gate.
 Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
   Uint8List bytes, {
   required String runtimeVersion,
-  Map<String, String> trustedKeys = miniAppTrustedPackageKeys,
   MiniAppPackageLimits limits = miniAppPackageLimits,
-  MiniAppSignaturePolicy signaturePolicy = MiniAppSignaturePolicy.required,
 }) async {
   if (bytes.isEmpty || bytes.length > limits.maxArchiveBytes) {
     throw const MiniAppPackageError(
@@ -267,14 +231,6 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
       'manifest.json is missing.',
     );
   }
-  final signatureBytes = entries[miniAppSignatureName];
-  if (signatureBytes == null &&
-      signaturePolicy == MiniAppSignaturePolicy.required) {
-    throw const MiniAppPackageError(
-      'PACKAGE_FORMAT_UNSUPPORTED',
-      'signature.ed25519 is missing.',
-    );
-  }
 
   final Object? raw;
   try {
@@ -292,58 +248,11 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
     );
   }
   final manifest = parseMiniAppManifest(raw);
-  final signatureValue = _signatureValue(raw);
-
-  // A tolerated signature problem is reported, never hidden: the result carries
-  // the code, the install marker records it and the screen says it once.
-  var signatureWarning = '';
-  void tolerate(String code, String message) {
-    if (signaturePolicy == MiniAppSignaturePolicy.required) {
-      throw MiniAppPackageError(code, message);
-    }
-    signatureWarning = code;
-  }
-
-  if (signatureBytes == null) {
-    signatureWarning = 'PACKAGE_SIGNATURE_MISSING';
-  } else {
-    // The detached file is the copy a host reads before parsing the manifest; if
-    // the two disagree, one of them was edited.
-    if (signatureBytes.length != 64 ||
-        base64Encode(signatureBytes) !=
-            base64Encode(base64Decode(signatureValue))) {
-      tolerate(
-        'PACKAGE_SIGNATURE_INVALID',
-        'signature.ed25519 does not match the manifest signature.',
-      );
-    }
-    if (signatureWarning.isEmpty) {
-      final publicKey = trustedKeys[manifest.keyId];
-      if (publicKey == null) {
-        tolerate(
-          'PACKAGE_SIGNATURE_INVALID',
-          'The signing key ${manifest.keyId} is not trusted.',
-        );
-      } else {
-        final signable = Map<String, Object?>.from(raw)..remove('signature');
-        final valid = await _verifyEd25519(
-          utf8.encode(canonicalJson(signable)),
-          signatureBytes,
-          publicKey,
-        );
-        if (!valid) {
-          tolerate(
-            'PACKAGE_SIGNATURE_INVALID',
-            'The package signature is not valid.',
-          );
-        }
-      }
-    }
-  }
 
   final content = <String, Uint8List>{};
   for (final entry in entries.entries) {
-    if (entry.key == miniAppManifestName || entry.key == miniAppSignatureName) {
+    if (entry.key == miniAppManifestName ||
+        entry.key == miniAppLegacySignatureName) {
       continue;
     }
     content[entry.key] = entry.value;
@@ -392,28 +301,7 @@ Future<VerifiedMiniAppPackage> verifyMiniAppPackage(
     );
   }
 
-  return VerifiedMiniAppPackage(
-    manifest: manifest,
-    files: content,
-    signatureWarning: signatureWarning,
-  );
-}
-
-/// Canonical JSON: object keys sorted, no insignificant whitespace. Two
-/// implementations must produce the same bytes or a signature verifies in one
-/// place and not the other; `canonicalJson` in
-/// `packages/miniapp-contracts/src/manifest.ts` is the other one.
-String canonicalJson(Object? value) {
-  if (value == null) return 'null';
-  if (value is String || value is num || value is bool) return jsonEncode(value);
-  if (value is List) {
-    return '[${value.map(canonicalJson).join(',')}]';
-  }
-  if (value is Map) {
-    final keys = value.keys.map((key) => key as String).toList()..sort();
-    return '{${keys.map((key) => '${jsonEncode(key)}:${canonicalJson(value[key])}').join(',')}}';
-  }
-  throw ArgumentError.value(value, 'value', 'Canonical JSON cannot encode this value.');
+  return VerifiedMiniAppPackage(manifest: manifest, files: content);
 }
 
 /// True for a path the installer may write: relative, `/`-separated, no empty,
@@ -457,59 +345,29 @@ bool satisfiesRuntimeVersion(String minimum, String current) {
   return true;
 }
 
-Future<bool> _verifyEd25519(
-  List<int> message,
-  List<int> signature,
-  String publicKeyBase64,
-) async {
-  try {
-    final key = SimplePublicKey(
-      base64Decode(publicKeyBase64),
-      type: KeyPairType.ed25519,
-    );
-    return await Ed25519().verify(
-      message,
-      signature: Signature(signature, publicKey: key),
-    );
-  } catch (_) {
-    // A verifier exception is a failed check, never a pass.
-    return false;
+/// Canonical JSON: object keys sorted, no insignificant whitespace. The
+/// installer hashes it into the package fingerprint, so two runs over the same
+/// value must produce the same bytes. `canonicalJson` in
+/// `packages/miniapp-contracts/src/manifest.ts` is the other implementation.
+String canonicalJson(Object? value) {
+  if (value == null) return 'null';
+  if (value is String || value is num || value is bool) return jsonEncode(value);
+  if (value is List) {
+    return '[${value.map(canonicalJson).join(',')}]';
   }
+  if (value is Map) {
+    final keys = value.keys.map((key) => key as String).toList()..sort();
+    return '{${keys.map((key) => '${jsonEncode(key)}:${canonicalJson(value[key])}').join(',')}}';
+  }
+  throw ArgumentError.value(value, 'value', 'Canonical JSON cannot encode this value.');
 }
 
-String _signatureValue(Map<String, Object?> raw) {
-  final signature = raw['signature'];
-  if (signature is! Map<String, Object?>) {
-    throw const MiniAppPackageError('MANIFEST_INVALID', 'signature is malformed.');
-  }
-  final value = signature['value'];
-  if (value is! String || value.isEmpty || value.length > 512) {
-    throw const MiniAppPackageError(
-      'MANIFEST_INVALID',
-      'signature.value is required.',
-    );
-  }
-  try {
-    if (base64Decode(value).length != 64) {
-      throw const MiniAppPackageError(
-        'PACKAGE_SIGNATURE_INVALID',
-        'An Ed25519 signature must be 64 bytes.',
-      );
-    }
-  } on FormatException {
-    throw const MiniAppPackageError(
-      'PACKAGE_SIGNATURE_INVALID',
-      'The signature is not base64.',
-    );
-  }
-  return value;
-}
-
-/// Parse the manifest object without checking its signature.
+/// Parse the manifest object.
 ///
-/// [verifyMiniAppPackage] calls this first and only returns a package after the
-/// Ed25519 check, so a manifest from this function is untrusted input: never
-/// install or run a package because this parser accepted it.
+/// A manifest from this function is untrusted input: never install or run a
+/// package because this parser accepted it. [verifyMiniAppPackage] is the entry
+/// point that also checks every file hash. A legacy `signature` object is
+/// accepted and discarded so a pre-ADR-041 package still parses.
 MiniAppManifest parseMiniAppManifest(Map<String, Object?> raw) {
   const allowed = <String>{
     'format', 'formatVersion', 'appId', 'version', 'name', 'minRuntimeVersion',
@@ -734,22 +592,6 @@ MiniAppManifest parseMiniAppManifest(Map<String, Object?> raw) {
     }
   }
 
-  final signature = raw['signature'];
-  if (signature is! Map<String, Object?> ||
-      signature['algorithm'] != 'Ed25519') {
-    throw const MiniAppPackageError(
-      'MANIFEST_INVALID',
-      'signature.algorithm must be Ed25519.',
-    );
-  }
-  final keyId = signature['keyId'];
-  if (keyId is! String || keyId.isEmpty || keyId.length > 64) {
-    throw const MiniAppPackageError(
-      'MANIFEST_INVALID',
-      'signature.keyId is required.',
-    );
-  }
-
   return MiniAppManifest(
     appId: appId,
     version: version,
@@ -760,12 +602,11 @@ MiniAppManifest parseMiniAppManifest(Map<String, Object?> raw) {
     permissions: List.unmodifiable(permissions),
     qxColorScheme: qxColorScheme,
     files: List.unmodifiable(files),
-    keyId: keyId,
     subPackages: List.unmodifiable(subPackages),
   );
 }
 
-/// Validate `subPackages` from a signed manifest.
+/// Validate `subPackages` from a manifest.
 ///
 /// Mirrors `parseSubPackages` in `packages/miniapp-contracts/src/subpackages.ts`:
 /// a subpackage root is a safe package directory, no two roots nest, and every

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { generateKeyPairSync, type KeyObject } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,16 +10,11 @@ import {
   verifyPackage,
 } from "../src/index.js";
 
-const keys = generateKeyPairSync("ed25519");
-const PUBLIC: Record<string, KeyObject> = { "test-key": keys.publicKey };
-
 const OPTIONS = {
   appId: "qchat.target",
   version: "1.0.0",
   name: "Target",
   minRuntimeVersion: "0.1.0",
-  keyId: "test-key",
-  privateKey: keys.privateKey,
 };
 
 function write(root: string, path: string, text: string): void {
@@ -49,7 +43,6 @@ function build(root: string) {
   const result = createAppPackageFromDirectory(root, OPTIONS);
   assert.equal(result.ok, true, result.error?.message);
   const verified = verifyPackage(result.created!.bytes, {
-    publicKeys: PUBLIC,
     runtimeVersion: "0.1.0",
   });
   assert.equal(verified.ok, true, verified.ok ? "" : verified.error.message);
@@ -63,7 +56,9 @@ test("a native project with miniprogramRoot builds from that directory", () => {
   });
   try {
     assert.deepEqual(
-      (({ target, root: sourceRoot }) => ({ target, root: sourceRoot }))(detectSourceTarget(root)),
+      (({ target, root: sourceRoot }) => ({ target, root: sourceRoot }))(
+        detectSourceTarget(root),
+      ),
       { target: "native", root: "miniprogram" },
     );
     const files = build(root);

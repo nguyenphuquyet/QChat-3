@@ -10,7 +10,9 @@ import {
 
 const sha = "a".repeat(64);
 
-function manifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function manifest(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
   return {
     format: "qxpkg",
     formatVersion: 1,
@@ -31,7 +33,6 @@ function manifest(overrides: Record<string, unknown> = {}): Record<string, unkno
       { path: "packageA/pages/cat.js", sha256: sha, bytes: 10 },
       { path: "packageA/pages/cat.wxml", sha256: sha, bytes: 10 },
     ],
-    signature: { algorithm: "Ed25519", value: "c2ln", keyId: "k1" },
     ...overrides,
   };
 }
@@ -49,7 +50,12 @@ test("subpackages: roots and full routes are validated", () => {
   const result = parseSubPackages(
     [
       { root: "packageA", pages: ["pages/cat", "pages/dog"] },
-      { root: "packageB", pages: ["pages/home"], independent: true, name: "Shop B" },
+      {
+        root: "packageB",
+        pages: ["pages/home"],
+        independent: true,
+        name: "Shop B",
+      },
     ],
     ["pages/index/index"],
   );
@@ -69,9 +75,10 @@ test("subpackages: roots and full routes are validated", () => {
 });
 
 test("subpackages: a route may not collide with a main page", () => {
-  const withMain = parseSubPackages([{ root: "packageA", pages: ["pages/index/index"] }], [
-    "packageA/pages/index/index",
-  ]);
+  const withMain = parseSubPackages(
+    [{ root: "packageA", pages: ["pages/index/index"] }],
+    ["packageA/pages/index/index"],
+  );
   assert.equal(withMain.ok, false);
   if (!withMain.ok) assert.match(withMain.message, /collides/);
 });
@@ -102,10 +109,14 @@ test("subpackages: unsafe routes, duplicates and the entry page are rejected", (
     false,
   );
   assert.equal(
-    parseSubPackages([{ root: "packageA", pages: ["pages/a", "pages/a"] }], []).ok,
+    parseSubPackages([{ root: "packageA", pages: ["pages/a", "pages/a"] }], [])
+      .ok,
     false,
   );
-  assert.equal(parseSubPackages([{ root: "packageA", pages: [] }], []).ok, false);
+  assert.equal(
+    parseSubPackages([{ root: "packageA", pages: [] }], []).ok,
+    false,
+  );
   assert.equal(
     parseSubPackages(
       Array.from({ length: MAX_SUBPACKAGES + 1 }, (_, index) => ({
@@ -120,11 +131,17 @@ test("subpackages: unsafe routes, duplicates and the entry page are rejected", (
 
 test("subpackages: an unknown key or a non-boolean independent is rejected", () => {
   assert.equal(
-    parseSubPackages([{ root: "packageA", pages: ["pages/a"], extra: true }], []).ok,
+    parseSubPackages(
+      [{ root: "packageA", pages: ["pages/a"], extra: true }],
+      [],
+    ).ok,
     false,
   );
   assert.equal(
-    parseSubPackages([{ root: "packageA", pages: ["pages/a"], independent: "yes" }], []).ok,
+    parseSubPackages(
+      [{ root: "packageA", pages: ["pages/a"], independent: "yes" }],
+      [],
+    ).ok,
     false,
   );
 });
@@ -135,10 +152,16 @@ test("isInsidePackage and subPackageForRoute map files to an owner", () => {
   assert.equal(isInsidePackage("packageAB/pages/cat.js", "packageA"), false);
   assert.equal(isInsidePackage("pages/index/index.js", "packageA"), false);
 
-  const result = parseSubPackages([{ root: "packageA", pages: ["pages/cat"] }], []);
+  const result = parseSubPackages(
+    [{ root: "packageA", pages: ["pages/cat"] }],
+    [],
+  );
   assert.equal(result.ok, true);
   if (!result.ok) return;
-  assert.equal(subPackageForRoute(result.packages, "packageA/pages/cat")?.root, "packageA");
+  assert.equal(
+    subPackageForRoute(result.packages, "packageA/pages/cat")?.root,
+    "packageA",
+  );
   assert.equal(subPackageForRoute(result.packages, "pages/index/index"), null);
 });
 
@@ -165,7 +188,8 @@ test("a manifest carries subpackages and keeps entry in the main package", () =>
     }),
   );
   assert.equal(entryInPackage.ok, false);
-  if (!entryInPackage.ok) assert.match(entryInPackage.error.message ?? "", /main-package/);
+  if (!entryInPackage.ok)
+    assert.match(entryInPackage.error.message ?? "", /main-package/);
 });
 
 test("a manifest without subpackages stays byte-identical", () => {

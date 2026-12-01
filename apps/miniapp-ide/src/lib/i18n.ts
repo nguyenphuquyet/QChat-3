@@ -93,7 +93,8 @@ const vi = {
   "title.switchToDark": "Chuyển sang nền tối",
 
   "settings.title": "Cài đặt Studio",
-  "settings.subtitle": "Đường dẫn công cụ, tùy chọn trình soạn thảo và mặc định không gian làm việc.",
+  "settings.subtitle":
+    "Đường dẫn công cụ, tùy chọn trình soạn thảo và mặc định không gian làm việc.",
   "settings.appearance": "Giao diện & ngôn ngữ",
   "settings.language": "Ngôn ngữ giao diện",
   "settings.languageHint": "Tiếng Việt là ngôn ngữ mặc định.",
@@ -104,10 +105,12 @@ const vi = {
   "settings.nodeExe": "Tệp thực thi Node.js",
   "settings.nodePlaceholder": "Tự động dò (node trên PATH hoặc runtime đi kèm)",
   "settings.defaultLocation": "Thư mục dự án mặc định",
-  "settings.defaultLocationPlaceholder": "Documents/QChat Mini App Studio Project",
+  "settings.defaultLocationPlaceholder":
+    "Documents/QChat Mini App Studio Project",
   "settings.editor": "Trình soạn thảo",
   "settings.autoSave": "Tự động lưu",
-  "settings.autoSaveDesc": "Ghi tệp đã thay đổi sau một khoảng ngắn, khi cửa sổ mất tiêu điểm và trước mỗi lần build.",
+  "settings.autoSaveDesc":
+    "Ghi tệp đã thay đổi sau một khoảng ngắn, khi cửa sổ mất tiêu điểm và trước mỗi lần build.",
 
   // Tên dự án: nội dung gõ vào được giữ nguyên, slug chỉ là bản rút gọn.
   "new.slugPreview": "Thư mục: {slug}",
@@ -126,7 +129,8 @@ const vi = {
 
   // Tài liệu phát triển trong IDE.
   "docs.title": "Tài liệu phát triển",
-  "docs.subtitle": "Hướng dẫn xây dựng mini app WXML và vận hành QChat Mini App Studio.",
+  "docs.subtitle":
+    "Hướng dẫn xây dựng mini app WXML và vận hành QChat Mini App Studio.",
   "docs.search": "Tìm tài liệu...",
   "docs.empty": "Không tìm thấy tài liệu phù hợp.",
   "docs.groupStudio": "Studio",
@@ -145,7 +149,8 @@ const vi = {
   "settings.detected": "Công cụ đã phát hiện",
   "settings.node": "Node",
   "settings.platform": "Nền tảng",
-  "settings.browserWarning": "Bản xem trước trên trình duyệt không thể truy cập hệ thống tệp hoặc chạy build.",
+  "settings.browserWarning":
+    "Bản xem trước trên trình duyệt không thể truy cập hệ thống tệp hoặc chạy build.",
   "settings.resetTitle": "Đặt lại mặc định",
   "settings.applyDetect": "Áp dụng & dò",
   "settings.save": "Lưu cài đặt",
@@ -182,10 +187,11 @@ const vi = {
   "build.statusRunning": "Đang biên dịch WXML…",
   "build.statusError": "Build cần được chú ý",
   "build.statusIdle": "Sẵn sàng build",
-  "build.pipelineHint": "Đọc app.json, biên dịch WXML/WXSS/WXS và ghi gói .qxpkg chưa ký.",
+  "build.pipelineHint":
+    "Đọc app.json, biên dịch WXML/WXSS/WXS và ghi gói .qxpkg.",
   "build.pipelineTitle": "QUY TRÌNH",
   "build.stepPackage": "Đóng gói cục bộ",
-  "build.stepPackageDetail": "Manifest và .qxpkg chưa ký",
+  "build.stepPackageDetail": "Manifest và .qxpkg",
   "build.errors": "Lỗi",
   "build.warnings": "Cảnh báo",
   "build.latestPackage": "GÓI MỚI NHẤT",
@@ -202,21 +208,24 @@ const vi = {
   "welcome.badge": "NỀN TẢNG MINI APP QCHAT · SDK 1.0",
   "welcome.hero1": "Xây dựng mini app.",
   "welcome.hero2": "Chạy native.",
-  "welcome.desc": "Studio máy tính cho mini app WXML. Biên dịch bằng @qchat/miniapp-compiler, chạy Simulator bằng Service Runtime + View Runtime thật và phát hành qua /api/v1.",
+  "welcome.desc":
+    "Studio máy tính cho mini app WXML. Biên dịch bằng @qchat/miniapp-compiler, chạy Simulator bằng Service Runtime + View Runtime thật và phát hành qua /api/v1.",
   "welcome.new": "Mini app mới",
   "welcome.open": "Mở dự án",
   "welcome.commands": "Lệnh",
   "welcome.recent": "DỰ ÁN GẦN ĐÂY",
   "welcome.savedCount": "{count} đã lưu",
-  "welcome.noRecent": "Chưa có dự án gần đây. Tạo mini app đầu tiên để thấy ở đây.",
+  "welcome.noRecent":
+    "Chưa có dự án gần đây. Tạo mini app đầu tiên để thấy ở đây.",
   "welcome.status": "TRẠNG THÁI KHÔNG GIAN LÀM VIỆC",
   "welcome.detecting": "Đang dò",
   "welcome.ready": "Sẵn sàng",
   "welcome.needsSetup": "Cần thiết lập",
   "welcome.node": "Node runtime",
   "welcome.packages": "Gói",
-  "welcome.packagesValue": ".qxpkg · chưa ký",
-  "welcome.browserWarning": "Bản xem trước trình duyệt. Khởi động runtime máy tính bằng corepack pnpm tauri dev để kết nối hệ thống tệp và build.",
+  "welcome.packagesValue": "gói .qxpkg",
+  "welcome.browserWarning":
+    "Bản xem trước trình duyệt. Khởi động runtime máy tính bằng corepack pnpm tauri dev để kết nối hệ thống tệp và build.",
   "welcome.configure": "Cấu hình",
   "welcome.detect": "Dò tìm",
   "welcome.steps": "Ba bước để phát hành",
@@ -243,7 +252,8 @@ const vi = {
   "editor.buildProject": "Build dự án",
 
   "new.title": "Mini app mới",
-  "new.subtitle": "Tạo dự án WXML thật (app.json, app.js, app.wxss và một trang), rồi mở trong trình soạn thảo.",
+  "new.subtitle":
+    "Tạo dự án WXML thật (app.json, app.js, app.wxss và một trang), rồi mở trong trình soạn thảo.",
   "new.whatHappens": "Điều gì sẽ xảy ra",
   "new.what1": "app.json khai báo trang đầu tiên",
   "new.what2": "app.wxss giữ giao diện chung",
@@ -271,16 +281,19 @@ const vi = {
   "new.createdToast": "Đã tạo {name}",
 
   "psettings.title": "Cài đặt dự án",
-  "psettings.subtitle": "Chỉnh sửa app.json ngay trong studio: tiêu đề, bảng màu và danh sách trang.",
+  "psettings.subtitle":
+    "Chỉnh sửa app.json ngay trong studio: tiêu đề, bảng màu và danh sách trang.",
   "psettings.name": "Tiêu đề hiển thị",
   "psettings.routes": "Trang đã khai báo",
-  "psettings.serverNote": "App ID và phiên bản thuộc về ứng dụng trên máy chủ; Studio chỉ sửa tệp nguồn. Tải mã nguồn lên và build để phát hành thay đổi.",
+  "psettings.serverNote":
+    "App ID và phiên bản thuộc về ứng dụng trên máy chủ; Studio chỉ sửa tệp nguồn. Tải mã nguồn lên và build để phát hành thay đổi.",
   "psettings.changesNote": "Thay đổi được ghi vào app.json",
   "psettings.save": "Lưu app.json",
   "psettings.updated": "Đã cập nhật app.json",
 
   "preview.close": "Đóng bảng thiết bị",
-  "preview.needsDesktop": "Simulator cần bản desktop của QChat Mini App Studio; bản web không chạy được runtime.",
+  "preview.needsDesktop":
+    "Simulator cần bản desktop của QChat Mini App Studio; bản web không chạy được runtime.",
 
   "bottom.output": "Đầu ra",
   "bottom.problems": "Vấn đề",
@@ -325,7 +338,8 @@ const vi = {
   "palette.settings": "Cài đặt Studio",
   "palette.settingsHint": "Đường dẫn Node và tùy chọn trình soạn thảo",
   "palette.docs": "Mở tài liệu phát triển",
-  "palette.docsHint": "Tài liệu trong IDE: studio, mini app, kiến trúc, triển khai",
+  "palette.docsHint":
+    "Tài liệu trong IDE: studio, mini app, kiến trúc, triển khai",
   "palette.docsStudio": "Tài liệu đóng gói & phát hành Studio",
   "palette.docsStudioHint": "Icon, NSIS, tiếng Việt, lệnh build",
   "palette.about": "Giới thiệu QChat Studio",
@@ -352,7 +366,8 @@ const vi = {
   "status.spaces": "Khoảng trắng: 2",
 
   "about.version": "Phiên bản 1.0.0 · Tauri + React + TypeScript",
-  "about.desc": "IDE máy tính cho nền tảng mini app QChat. Viết WXML/WXSS/WXS, biên dịch bằng @qchat/miniapp-compiler và chạy Simulator bằng runtime thật.",
+  "about.desc":
+    "IDE máy tính cho nền tảng mini app QChat. Viết WXML/WXSS/WXS, biên dịch bằng @qchat/miniapp-compiler và chạy Simulator bằng runtime thật.",
   "about.compiler": "Compiler WXML",
   "about.compilerDetail": "SDK 1.0 · schema v2",
   "about.runtime": "Runtime",
@@ -360,12 +375,10 @@ const vi = {
   "about.target": "Mục tiêu",
   "about.targetDetail": "QChat 1.0",
   "about.packages": "Gói",
-  "about.packagesDetail": ".qxpkg chưa ký",
+  "about.packagesDetail": "Gói .qxpkg",
   "about.docs": "Tài liệu",
   "about.repo": "Mã nguồn",
   "about.notConnected": "chưa kết nối",
-
-
 
   "store.cannotOpen": "Không thể mở {path}: {error}",
   "store.cannotSave": "Không thể lưu {path}: {error}",
@@ -383,14 +396,17 @@ const vi = {
   "store.cancelBuild": "Huỷ build",
 
   "chooser.title": "Chọn dự án để mở",
-  "chooser.subtitle": "Thư mục đã chọn chứa nhiều Mini App. Chọn một dự án bên dưới.",
+  "chooser.subtitle":
+    "Thư mục đã chọn chứa nhiều Mini App. Chọn một dự án bên dưới.",
   "chooser.openFolder": "Mở thư mục này",
-  "chooser.hint": "Mẹo: chọn thẳng thư mục dự án, hoặc thư mục cha để Studio tự tìm.",
+  "chooser.hint":
+    "Mẹo: chọn thẳng thư mục dự án, hoặc thư mục cha để Studio tự tìm.",
 
   "build.sidecar": "Build sidecar · app {appId}",
 
   "sim.title": "Simulator",
-  "sim.subtitle": "Service Runtime và View Runtime thật, trong một khung mô phỏng.",
+  "sim.subtitle":
+    "Service Runtime và View Runtime thật, trong một khung mô phỏng.",
   "sim.status.idle": "Chưa chạy",
   "sim.status.starting": "Đang khởi động",
   "sim.status.running": "Đang chạy",
@@ -445,14 +461,16 @@ const vi = {
   "perms.storage": "Lưu trữ",
 
   "psettings.permissions": "Quyền khai báo",
-  "psettings.permissionsHint": "Quyền được ghi vào manifest ở lần build kế tiếp. Trên thiết bị, người dùng vẫn được hỏi với quyền không ngầm định.",
+  "psettings.permissionsHint":
+    "Quyền được ghi vào manifest ở lần build kế tiếp. Trên thiết bị, người dùng vẫn được hỏi với quyền không ngầm định.",
 
   "activity.cloud": "Đám mây & phát hành",
   "cloud.title": "CLOUD",
   "cloud.refresh": "Làm mới",
   "cloud.desktopOnly": "Bảng cloud chỉ chạy trong ứng dụng desktop.",
   "cloud.signInTitle": "Đăng nhập QChat",
-  "cloud.signInHint": "Studio đăng nhập bằng tài khoản QChat và lưu refresh token trong kho thông tin xác thực của hệ điều hành. Mật khẩu không được lưu.",
+  "cloud.signInHint":
+    "Studio đăng nhập bằng tài khoản QChat và lưu refresh token trong kho thông tin xác thực của hệ điều hành. Mật khẩu không được lưu.",
   "cloud.server": "Máy chủ",
   "cloud.serverPlaceholder": "https://chat.example.com",
   "cloud.identifier": "Email hoặc QChat ID",
@@ -465,7 +483,8 @@ const vi = {
   "cloud.signedOut": "Đã đăng xuất.",
   "cloud.restoring": "Đang khôi phục phiên…",
   "cloud.apps": "Ứng dụng",
-  "cloud.noApps": "Tài khoản này chưa có ứng dụng nào. Tạo ứng dụng trên Developer Center trước.",
+  "cloud.noApps":
+    "Tài khoản này chưa có ứng dụng nào. Tạo ứng dụng trên Developer Center trước.",
   "cloud.projects": "Dự án",
   "cloud.noProjects": "Ứng dụng chưa có dự án.",
   "cloud.bind": "Liên kết thư mục",
@@ -497,14 +516,17 @@ const vi = {
   "cloud.dismiss": "Bỏ qua",
   "cloud.noProject": "Mở một dự án để liên kết với máy chủ.",
   "cloud.bindingTitle": "Liên kết dự án",
-  "cloud.uploadHint": "Studio tạo kho lưu trữ nguồn tất định rồi tải lên /api/v1.",
+  "cloud.uploadHint":
+    "Studio tạo kho lưu trữ nguồn tất định rồi tải lên /api/v1.",
   "cloud.refreshBuilds": "Làm mới build",
 
   "release.title": "Phát hành kênh",
   "release.versionsHint": "Phiên bản được tạo từ một build thành công.",
-  "release.noVersions": "Chưa có phiên bản nào. Build một phiên bản trên máy chủ trước.",
+  "release.noVersions":
+    "Chưa có phiên bản nào. Build một phiên bản trên máy chủ trước.",
   "release.pickVersion": "Chọn một phiên bản trước.",
-  "release.revokedVersion": "Phiên bản này đã bị thu hồi và không thể phát hành.",
+  "release.revokedVersion":
+    "Phiên bản này đã bị thu hồi và không thể phát hành.",
   "release.version": "Phiên bản",
   "release.channel": "Kênh",
   "release.rollout": "Tỷ lệ phát hành (%)",
@@ -525,7 +547,8 @@ const vi = {
   "release.action.ROLLOUT": "đổi tỷ lệ",
   "release.action.ROLLBACK": "quay lại",
   "device.title": "Xem trước trên thiết bị",
-  "device.hint": "Phát hành bản đã chọn lên kênh dev, rồi mở liên kết trên điện thoại QChat.",
+  "device.hint":
+    "Phát hành bản đã chọn lên kênh dev, rồi mở liên kết trên điện thoại QChat.",
   "device.publishDev": "Phát hành dev & tạo QR",
   "device.ready": "Đã phát hành {version} lên kênh dev.",
   "device.noDev": "Chưa có bản phát hành kênh dev.",
@@ -534,7 +557,8 @@ const vi = {
   "device.copied": "Đã sao chép liên kết.",
   "device.copyFailed": "Không sao chép được liên kết.",
   "device.qrFailed": "Không tạo được mã QR.",
-  "device.blocked": "Cài đặt trên điện thoại và mở liên kết vẫn BLOCKED: chưa có thiết bị.",
+  "device.blocked":
+    "Cài đặt trên điện thoại và mở liên kết vẫn BLOCKED: chưa có thiết bị.",
   "title.buildPackage": "Build gói WXML",
   "title.revealPackages": "Mở thư mục gói",
   "title.toggleSimulator": "Bật/tắt Simulator",
@@ -548,7 +572,8 @@ const vi = {
   "status.nodeReady": "Node {version}",
   "status.nodeMissing": "Thiếu Node.js",
   "status.simulatorEngine": "Simulator",
-  "store.nodeNotFound": "Không tìm thấy Node.js. Cài Node 20 trở lên hoặc đặt đường dẫn trong Cài đặt.",
+  "store.nodeNotFound":
+    "Không tìm thấy Node.js. Cài Node 20 trở lên hoặc đặt đường dẫn trong Cài đặt.",
   "store.nodeDetected": "Đã phát hiện Node {version} tại {path}",
   "build.buildPackage": "Build gói",
   "build.simulatorTitle": "Mở Simulator",
@@ -562,15 +587,18 @@ const vi = {
   "build.nodePath": "Đường dẫn Node",
   "build.configureNode": "Cấu hình Node.js",
   "packages.openBuildDir": "Mở .qchat/build",
-  "packages.unsignedHint": "Gói cục bộ chưa được ký; cài lên máy thật cần qua signing service.",
+  "packages.unsignedHint":
+    "Gói không có chữ ký. Cửa hàng phục vụ gói do build worker của máy chủ tạo.",
   "settings.nodeConnected": "Đã kết nối",
   "settings.nodeNotConnected": "Chưa kết nối",
-  "settings.nodeHint": "Studio dùng Node.js để chạy compiler và Service Runtime. Để trống để tự dò.",
+  "settings.nodeHint":
+    "Studio dùng Node.js để chạy compiler và Service Runtime. Để trống để tự dò.",
   "settings.nodeConnectedToast": "Đã kết nối Node.js",
   "settings.nodeNotFoundToast": "Không tìm thấy Node.js",
   "settings.resolvedNode": "Node đang dùng",
   "settings.bundledRuntime": "Runtime đi kèm",
-  "settings.bundledRuntimeDesc": "Sidecar build và simulator được đóng gói sẵn trong bản cài.",
+  "settings.bundledRuntimeDesc":
+    "Sidecar build và simulator được đóng gói sẵn trong bản cài.",
   "settings.copySidecarPath": "Sao chép đường dẫn sidecar",
   "palette.hideSimulator": "Ẩn Simulator",
   "palette.showSimulator": "Hiện Simulator",
@@ -582,7 +610,6 @@ const vi = {
   "welcome.serviceRuntimeValue": "@qchat/miniapp-service-runtime",
   "welcome.nodeMissing": "Cần Node.js 20 trở lên để build và chạy Simulator.",
   "about.bundledSidecar": "Đi kèm (sidecar)",
-
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -672,10 +699,12 @@ const zh: Record<MessageKey, string> = {
   "settings.nodeExe": "Node.js 可执行文件",
   "settings.nodePlaceholder": "自动检测（PATH 中的 node 或内置运行时）",
   "settings.defaultLocation": "默认项目位置",
-  "settings.defaultLocationPlaceholder": "Documents/QChat Mini App Studio Project",
+  "settings.defaultLocationPlaceholder":
+    "Documents/QChat Mini App Studio Project",
   "settings.editor": "编辑器",
   "settings.autoSave": "自动保存",
-  "settings.autoSaveDesc": "短暂延迟后、窗口失去焦点时以及每次构建前写入已更改的文件。",
+  "settings.autoSaveDesc":
+    "短暂延迟后、窗口失去焦点时以及每次构建前写入已更改的文件。",
 
   "new.slugPreview": "文件夹：{slug}",
   "new.nameRequired": "请输入小应用名称。",
@@ -747,10 +776,10 @@ const zh: Record<MessageKey, string> = {
   "build.statusRunning": "正在编译 WXML…",
   "build.statusError": "构建需要处理",
   "build.statusIdle": "可以构建",
-  "build.pipelineHint": "读取 app.json，编译 WXML/WXSS/WXS 并写出未签名的 .qxpkg 包。",
+  "build.pipelineHint": "读取 app.json，编译 WXML/WXSS/WXS 并写入 .qxpkg 包。",
   "build.pipelineTitle": "流程",
   "build.stepPackage": "本地打包",
-  "build.stepPackageDetail": "清单与未签名 .qxpkg",
+  "build.stepPackageDetail": "清单和 .qxpkg",
   "build.errors": "错误",
   "build.warnings": "警告",
   "build.latestPackage": "最新安装包",
@@ -767,7 +796,8 @@ const zh: Record<MessageKey, string> = {
   "welcome.badge": "QCHAT 小程序平台 · SDK 1.0",
   "welcome.hero1": "构建小程序。",
   "welcome.hero2": "原生运行。",
-  "welcome.desc": "面向 WXML 小程序的桌面 Studio。使用 @qchat/miniapp-compiler 编译，以真实的 Service Runtime + View Runtime 运行模拟器，并通过 /api/v1 发布。",
+  "welcome.desc":
+    "面向 WXML 小程序的桌面 Studio。使用 @qchat/miniapp-compiler 编译，以真实的 Service Runtime + View Runtime 运行模拟器，并通过 /api/v1 发布。",
   "welcome.new": "新建小程序",
   "welcome.open": "打开项目",
   "welcome.commands": "命令",
@@ -780,8 +810,9 @@ const zh: Record<MessageKey, string> = {
   "welcome.needsSetup": "需要设置",
   "welcome.node": "Node 运行时",
   "welcome.packages": "安装包",
-  "welcome.packagesValue": ".qxpkg · 未签名",
-  "welcome.browserWarning": "浏览器预览。使用 corepack pnpm tauri dev 启动桌面运行时以连接文件系统和构建。",
+  "welcome.packagesValue": ".qxpkg 包",
+  "welcome.browserWarning":
+    "浏览器预览。使用 corepack pnpm tauri dev 启动桌面运行时以连接文件系统和构建。",
   "welcome.configure": "配置",
   "welcome.detect": "检测",
   "welcome.steps": "发布三步",
@@ -808,7 +839,8 @@ const zh: Record<MessageKey, string> = {
   "editor.buildProject": "构建项目",
 
   "new.title": "新建小程序",
-  "new.subtitle": "创建真实的 WXML 项目（app.json、app.js、app.wxss 和一个页面），然后在编辑器中打开。",
+  "new.subtitle":
+    "创建真实的 WXML 项目（app.json、app.js、app.wxss 和一个页面），然后在编辑器中打开。",
   "new.whatHappens": "将执行以下操作",
   "new.what1": "app.json 声明第一个页面",
   "new.what2": "app.wxss 保存全局样式",
@@ -839,13 +871,15 @@ const zh: Record<MessageKey, string> = {
   "psettings.subtitle": "在 Studio 中编辑 app.json：标题、配色和已声明的页面。",
   "psettings.name": "显示标题",
   "psettings.routes": "已声明页面",
-  "psettings.serverNote": "App ID 和版本属于服务器上的应用；Studio 只修改源文件。上传源码并构建以发布更改。",
+  "psettings.serverNote":
+    "App ID 和版本属于服务器上的应用；Studio 只修改源文件。上传源码并构建以发布更改。",
   "psettings.changesNote": "更改将写入 app.json",
   "psettings.save": "保存 app.json",
   "psettings.updated": "app.json 已更新",
 
   "preview.close": "关闭设备面板",
-  "preview.needsDesktop": "模拟器需要桌面版 QChat Mini App Studio；网页版无法运行运行时。",
+  "preview.needsDesktop":
+    "模拟器需要桌面版 QChat Mini App Studio；网页版无法运行运行时。",
 
   "bottom.output": "输出",
   "bottom.problems": "问题",
@@ -917,7 +951,8 @@ const zh: Record<MessageKey, string> = {
   "status.spaces": "空格：2",
 
   "about.version": "版本 1.0.0 · Tauri + React + TypeScript",
-  "about.desc": "面向 QChat 小程序平台的桌面 IDE。编写 WXML/WXSS/WXS，使用 @qchat/miniapp-compiler 编译，并以真实运行时运行模拟器。",
+  "about.desc":
+    "面向 QChat 小程序平台的桌面 IDE。编写 WXML/WXSS/WXS，使用 @qchat/miniapp-compiler 编译，并以真实运行时运行模拟器。",
   "about.compiler": "WXML 编译器",
   "about.compilerDetail": "SDK 1.0 · schema v2",
   "about.runtime": "运行时",
@@ -925,12 +960,10 @@ const zh: Record<MessageKey, string> = {
   "about.target": "目标",
   "about.targetDetail": "QChat 1.0",
   "about.packages": "安装包",
-  "about.packagesDetail": "未签名 .qxpkg",
+  "about.packagesDetail": ".qxpkg 包",
   "about.docs": "文档",
   "about.repo": "代码仓库",
   "about.notConnected": "未连接",
-
-
 
   "store.cannotOpen": "无法打开 {path}：{error}",
   "store.cannotSave": "无法保存 {path}：{error}",
@@ -950,7 +983,8 @@ const zh: Record<MessageKey, string> = {
   "chooser.title": "选择要打开的项目",
   "chooser.subtitle": "所选文件夹包含多个 Mini App。请在下面选择一个项目。",
   "chooser.openFolder": "打开此文件夹",
-  "chooser.hint": "提示：直接选择项目文件夹，或选择父文件夹让 Studio 自动查找。",
+  "chooser.hint":
+    "提示：直接选择项目文件夹，或选择父文件夹让 Studio 自动查找。",
 
   "build.sidecar": "构建 sidecar · 应用 {appId}",
 
@@ -1010,14 +1044,16 @@ const zh: Record<MessageKey, string> = {
   "perms.storage": "存储",
 
   "psettings.permissions": "声明的权限",
-  "psettings.permissionsHint": "权限会写入下一次构建的 manifest。在设备上，非隐式权限仍会询问用户。",
+  "psettings.permissionsHint":
+    "权限会写入下一次构建的 manifest。在设备上，非隐式权限仍会询问用户。",
 
   "activity.cloud": "云端与发布",
   "cloud.title": "云端",
   "cloud.refresh": "刷新",
   "cloud.desktopOnly": "云端面板仅在桌面应用中可用。",
   "cloud.signInTitle": "登录 QChat",
-  "cloud.signInHint": "Studio 使用 QChat 账号登录，并将刷新令牌保存在操作系统凭据库中，不会保存密码。",
+  "cloud.signInHint":
+    "Studio 使用 QChat 账号登录，并将刷新令牌保存在操作系统凭据库中，不会保存密码。",
   "cloud.server": "服务器",
   "cloud.serverPlaceholder": "https://chat.example.com",
   "cloud.identifier": "邮箱或 QChat ID",
@@ -1113,7 +1149,8 @@ const zh: Record<MessageKey, string> = {
   "status.nodeReady": "Node {version}",
   "status.nodeMissing": "缺少 Node.js",
   "status.simulatorEngine": "模拟器",
-  "store.nodeNotFound": "未找到 Node.js。请安装 Node 20 或更高版本，或在设置中指定路径。",
+  "store.nodeNotFound":
+    "未找到 Node.js。请安装 Node 20 或更高版本，或在设置中指定路径。",
   "store.nodeDetected": "已在 {path} 检测到 Node {version}",
   "build.buildPackage": "构建包",
   "build.simulatorTitle": "打开模拟器",
@@ -1127,10 +1164,11 @@ const zh: Record<MessageKey, string> = {
   "build.nodePath": "Node 路径",
   "build.configureNode": "配置 Node.js",
   "packages.openBuildDir": "打开 .qchat/build",
-  "packages.unsignedHint": "本地包未签名；安装到真机需经过签名服务。",
+  "packages.unsignedHint": "包不签名。商店提供由服务器构建工作器生成的包。",
   "settings.nodeConnected": "已连接",
   "settings.nodeNotConnected": "未连接",
-  "settings.nodeHint": "Studio 使用 Node.js 运行编译器和 Service Runtime。留空则自动检测。",
+  "settings.nodeHint":
+    "Studio 使用 Node.js 运行编译器和 Service Runtime。留空则自动检测。",
   "settings.nodeConnectedToast": "Node.js 已连接",
   "settings.nodeNotFoundToast": "未找到 Node.js",
   "settings.resolvedNode": "正在使用的 Node",
@@ -1147,7 +1185,6 @@ const zh: Record<MessageKey, string> = {
   "welcome.serviceRuntimeValue": "@qchat/miniapp-service-runtime",
   "welcome.nodeMissing": "需要 Node.js 20 或更高版本才能构建并运行模拟器。",
   "about.bundledSidecar": "内置（sidecar）",
-
 };
 
 const en: Record<MessageKey, string> = {
@@ -1224,7 +1261,8 @@ const en: Record<MessageKey, string> = {
   "title.switchToDark": "Switch to dark theme",
 
   "settings.title": "Studio settings",
-  "settings.subtitle": "Toolchain paths, editor preferences and workspace defaults.",
+  "settings.subtitle":
+    "Toolchain paths, editor preferences and workspace defaults.",
   "settings.appearance": "Appearance & language",
   "settings.language": "Interface language",
   "settings.languageHint": "Vietnamese is the default language.",
@@ -1235,15 +1273,18 @@ const en: Record<MessageKey, string> = {
   "settings.nodeExe": "Node.js executable",
   "settings.nodePlaceholder": "Auto-detect (node on PATH or bundled runtime)",
   "settings.defaultLocation": "Default project location",
-  "settings.defaultLocationPlaceholder": "Documents/QChat Mini App Studio Project",
+  "settings.defaultLocationPlaceholder":
+    "Documents/QChat Mini App Studio Project",
   "settings.editor": "Editor",
   "settings.autoSave": "Auto save",
-  "settings.autoSaveDesc": "Write changed files after a short delay, when the window loses focus and before every build.",
+  "settings.autoSaveDesc":
+    "Write changed files after a short delay, when the window loses focus and before every build.",
 
   "new.slugPreview": "Folder: {slug}",
   "new.nameRequired": "Enter a name for the mini app.",
 
-  "sync.conflict": "The file changed outside the Studio while you have unsaved edits.",
+  "sync.conflict":
+    "The file changed outside the Studio while you have unsaved edits.",
   "sync.conflictShort": "Changed on disk",
   "sync.missing": "The file is gone from disk (deleted or moved).",
   "sync.missingShort": "Missing file",
@@ -1251,7 +1292,8 @@ const en: Record<MessageKey, string> = {
   "sync.saveAgain": "Save again",
   "sync.keepMine": "Keep my edits",
   "sync.reloaded": "Updated {name} from disk",
-  "sync.manifestReloaded": "app.json changed outside the studio: project reloaded",
+  "sync.manifestReloaded":
+    "app.json changed outside the studio: project reloaded",
 
   "docs.title": "Developer docs",
   "docs.subtitle": "Building WXML mini apps and running QChat Mini App Studio.",
@@ -1273,7 +1315,8 @@ const en: Record<MessageKey, string> = {
   "settings.detected": "Detected toolchain",
   "settings.node": "Node",
   "settings.platform": "Platform",
-  "settings.browserWarning": "Browser preview cannot access the filesystem or run builds.",
+  "settings.browserWarning":
+    "Browser preview cannot access the filesystem or run builds.",
   "settings.resetTitle": "Reset to defaults",
   "settings.applyDetect": "Apply & detect",
   "settings.save": "Save settings",
@@ -1304,16 +1347,18 @@ const en: Record<MessageKey, string> = {
 
   "build.panelTitle": "BUILD & TEST",
   "build.refreshPackages": "Refresh packages",
-  "build.noProject": "Open a mini app project to build, test and inspect packages.",
+  "build.noProject":
+    "Open a mini app project to build, test and inspect packages.",
   "build.pipeline": "PACKAGE PIPELINE",
   "build.statusSuccess": "Package ready",
   "build.statusRunning": "Compiling WXML…",
   "build.statusError": "Build needs attention",
   "build.statusIdle": "Ready to build",
-  "build.pipelineHint": "Reads app.json, compiles WXML/WXSS/WXS and writes an unsigned .qxpkg package.",
+  "build.pipelineHint":
+    "Reads app.json, compiles WXML/WXSS/WXS and writes a .qxpkg package.",
   "build.pipelineTitle": "PIPELINE",
   "build.stepPackage": "Local package",
-  "build.stepPackageDetail": "Manifest and unsigned .qxpkg",
+  "build.stepPackageDetail": "Manifest and .qxpkg",
   "build.errors": "Errors",
   "build.warnings": "Warnings",
   "build.latestPackage": "LATEST PACKAGE",
@@ -1330,21 +1375,24 @@ const en: Record<MessageKey, string> = {
   "welcome.badge": "QCHAT MINI APP PLATFORM · SDK 1.0",
   "welcome.hero1": "Build mini apps.",
   "welcome.hero2": "Run them natively.",
-  "welcome.desc": "A desktop studio for WXML mini apps. Compile with @qchat/miniapp-compiler, run the Simulator on the real Service Runtime + View Runtime, and ship through /api/v1.",
+  "welcome.desc":
+    "A desktop studio for WXML mini apps. Compile with @qchat/miniapp-compiler, run the Simulator on the real Service Runtime + View Runtime, and ship through /api/v1.",
   "welcome.new": "New mini app",
   "welcome.open": "Open project",
   "welcome.commands": "Commands",
   "welcome.recent": "RECENT PROJECTS",
   "welcome.savedCount": "{count} saved",
-  "welcome.noRecent": "No recent projects yet. Create your first mini app to see it here.",
+  "welcome.noRecent":
+    "No recent projects yet. Create your first mini app to see it here.",
   "welcome.status": "WORKSPACE STATUS",
   "welcome.detecting": "Detecting",
   "welcome.ready": "Ready",
   "welcome.needsSetup": "Needs setup",
   "welcome.node": "Node runtime",
   "welcome.packages": "Packages",
-  "welcome.packagesValue": ".qxpkg · unsigned",
-  "welcome.browserWarning": "Browser preview. Start the desktop runtime with corepack pnpm tauri dev to connect the filesystem and builds.",
+  "welcome.packagesValue": ".qxpkg packages",
+  "welcome.browserWarning":
+    "Browser preview. Start the desktop runtime with corepack pnpm tauri dev to connect the filesystem and builds.",
   "welcome.configure": "Configure",
   "welcome.detect": "Detect",
   "welcome.steps": "Three steps to ship",
@@ -1366,12 +1414,14 @@ const en: Record<MessageKey, string> = {
   "editor.save": "Save (Ctrl+S)",
   "editor.format": "Format document",
   "editor.noEditor": "No editor open",
-  "editor.choose": "Choose a file from the explorer or open the app entry point.",
+  "editor.choose":
+    "Choose a file from the explorer or open the app entry point.",
   "editor.openMain": "Open app.json",
   "editor.buildProject": "Build project",
 
   "new.title": "New mini app",
-  "new.subtitle": "Create a real WXML project (app.json, app.js, app.wxss and one page), then open it in the editor.",
+  "new.subtitle":
+    "Create a real WXML project (app.json, app.js, app.wxss and one page), then open it in the editor.",
   "new.whatHappens": "What happens",
   "new.what1": "app.json declares the first page",
   "new.what2": "app.wxss holds the shared styles",
@@ -1390,7 +1440,8 @@ const en: Record<MessageKey, string> = {
   "new.browse": "Browse for a folder",
   "new.createsOne": "Creates one folder: {path}",
   "new.noDestination": "No destination selected",
-  "new.desktopRequired": "Creating a project requires the QChat Studio desktop app.",
+  "new.desktopRequired":
+    "Creating a project requires the QChat Studio desktop app.",
   "new.creating": "Creating…",
   "new.create": "Create project",
   "new.creatingTitle": "Creating {name}…",
@@ -1399,16 +1450,19 @@ const en: Record<MessageKey, string> = {
   "new.createdToast": "{name} created",
 
   "psettings.title": "Project settings",
-  "psettings.subtitle": "Edit app.json in the studio: title, color scheme and declared pages.",
+  "psettings.subtitle":
+    "Edit app.json in the studio: title, color scheme and declared pages.",
   "psettings.name": "Display title",
   "psettings.routes": "Declared pages",
-  "psettings.serverNote": "The app id and version belong to the server app; the studio only edits source files. Upload the source and build to release changes.",
+  "psettings.serverNote":
+    "The app id and version belong to the server app; the studio only edits source files. Upload the source and build to release changes.",
   "psettings.changesNote": "Changes are written to app.json",
   "psettings.save": "Save app.json",
   "psettings.updated": "app.json updated",
 
   "preview.close": "Close device panel",
-  "preview.needsDesktop": "The Simulator needs the desktop QChat Mini App Studio; the web build cannot run the runtime.",
+  "preview.needsDesktop":
+    "The Simulator needs the desktop QChat Mini App Studio; the web build cannot run the runtime.",
 
   "bottom.output": "Output",
   "bottom.problems": "Problems",
@@ -1453,7 +1507,8 @@ const en: Record<MessageKey, string> = {
   "palette.settings": "Studio settings",
   "palette.settingsHint": "Node path and editor preferences",
   "palette.docs": "Open developer documentation",
-  "palette.docsHint": "Docs inside the IDE: studio, mini apps, architecture, deployment",
+  "palette.docsHint":
+    "Docs inside the IDE: studio, mini apps, architecture, deployment",
   "palette.docsStudio": "Studio packaging & release docs",
   "palette.docsStudioHint": "Icons, NSIS, Vietnamese, build commands",
   "palette.about": "About QChat Studio",
@@ -1480,7 +1535,8 @@ const en: Record<MessageKey, string> = {
   "status.spaces": "Spaces: 2",
 
   "about.version": "Version 1.0.0 · Tauri + React + TypeScript",
-  "about.desc": "A desktop IDE for the QChat mini app platform. Write WXML/WXSS/WXS, compile with @qchat/miniapp-compiler and run the Simulator on the real runtimes.",
+  "about.desc":
+    "A desktop IDE for the QChat mini app platform. Write WXML/WXSS/WXS, compile with @qchat/miniapp-compiler and run the Simulator on the real runtimes.",
   "about.compiler": "WXML compiler",
   "about.compilerDetail": "SDK 1.0 · schema v2",
   "about.runtime": "Runtime",
@@ -1488,12 +1544,10 @@ const en: Record<MessageKey, string> = {
   "about.target": "Target",
   "about.targetDetail": "QChat 1.0",
   "about.packages": "Packages",
-  "about.packagesDetail": "Unsigned .qxpkg",
+  "about.packagesDetail": ".qxpkg packages",
   "about.docs": "Documentation",
   "about.repo": "Repository",
   "about.notConnected": "not connected",
-
-
 
   "store.cannotOpen": "Cannot open {path}: {error}",
   "store.cannotSave": "Cannot save {path}: {error}",
@@ -1511,14 +1565,17 @@ const en: Record<MessageKey, string> = {
   "store.cancelBuild": "Cancel build",
 
   "chooser.title": "Choose a project to open",
-  "chooser.subtitle": "The folder you picked contains several Mini Apps. Pick one below.",
+  "chooser.subtitle":
+    "The folder you picked contains several Mini Apps. Pick one below.",
   "chooser.openFolder": "Open this folder",
-  "chooser.hint": "Tip: pick the project folder directly, or a parent folder and Studio will find it.",
+  "chooser.hint":
+    "Tip: pick the project folder directly, or a parent folder and Studio will find it.",
 
   "build.sidecar": "Build sidecar · app {appId}",
 
   "sim.title": "Simulator",
-  "sim.subtitle": "The real Service Runtime and View Runtime, in a simulator frame.",
+  "sim.subtitle":
+    "The real Service Runtime and View Runtime, in a simulator frame.",
   "sim.status.idle": "Not running",
   "sim.status.starting": "Starting",
   "sim.status.running": "Running",
@@ -1573,14 +1630,16 @@ const en: Record<MessageKey, string> = {
   "perms.storage": "Storage",
 
   "psettings.permissions": "Declared permissions",
-  "psettings.permissionsHint": "Permissions are written to the next build's manifest. On a device, non-implicit permissions still prompt the user.",
+  "psettings.permissionsHint":
+    "Permissions are written to the next build's manifest. On a device, non-implicit permissions still prompt the user.",
 
   "activity.cloud": "Cloud & releases",
   "cloud.title": "CLOUD",
   "cloud.refresh": "Refresh",
   "cloud.desktopOnly": "The cloud panel runs in the desktop app only.",
   "cloud.signInTitle": "Sign in to QChat",
-  "cloud.signInHint": "Studio signs in with a QChat account and stores the refresh token in the OS credential store. The password is never saved.",
+  "cloud.signInHint":
+    "Studio signs in with a QChat account and stores the refresh token in the OS credential store. The password is never saved.",
   "cloud.server": "Server",
   "cloud.serverPlaceholder": "https://chat.example.com",
   "cloud.identifier": "Email or QChat ID",
@@ -1593,7 +1652,8 @@ const en: Record<MessageKey, string> = {
   "cloud.signedOut": "Signed out.",
   "cloud.restoring": "Restoring the session…",
   "cloud.apps": "Apps",
-  "cloud.noApps": "This account has no apps yet. Create one in the Developer Center first.",
+  "cloud.noApps":
+    "This account has no apps yet. Create one in the Developer Center first.",
   "cloud.projects": "Projects",
   "cloud.noProjects": "This app has no projects yet.",
   "cloud.bind": "Bind folder",
@@ -1625,7 +1685,8 @@ const en: Record<MessageKey, string> = {
   "cloud.dismiss": "Dismiss",
   "cloud.noProject": "Open a project before binding it to the server.",
   "cloud.bindingTitle": "Project binding",
-  "cloud.uploadHint": "Studio writes a deterministic source archive, then uploads it to /api/v1.",
+  "cloud.uploadHint":
+    "Studio writes a deterministic source archive, then uploads it to /api/v1.",
   "cloud.refreshBuilds": "Refresh builds",
 
   "release.title": "Channel releases",
@@ -1653,7 +1714,8 @@ const en: Record<MessageKey, string> = {
   "release.action.ROLLOUT": "rollout",
   "release.action.ROLLBACK": "rolled back",
   "device.title": "Device preview",
-  "device.hint": "Publish the selected version to the dev channel, then open the link on a QChat phone.",
+  "device.hint":
+    "Publish the selected version to the dev channel, then open the link on a QChat phone.",
   "device.publishDev": "Publish dev & make QR",
   "device.ready": "Released {version} to the dev channel.",
   "device.noDev": "No dev-channel release yet.",
@@ -1662,7 +1724,8 @@ const en: Record<MessageKey, string> = {
   "device.copied": "Link copied.",
   "device.copyFailed": "Could not copy the link.",
   "device.qrFailed": "Could not generate the QR code.",
-  "device.blocked": "Installing on a phone and opening the link stay BLOCKED: no device.",
+  "device.blocked":
+    "Installing on a phone and opening the link stay BLOCKED: no device.",
   "title.buildPackage": "Build WXML package",
   "title.revealPackages": "Reveal packages folder",
   "title.toggleSimulator": "Toggle Simulator",
@@ -1676,7 +1739,8 @@ const en: Record<MessageKey, string> = {
   "status.nodeReady": "Node {version}",
   "status.nodeMissing": "Node.js missing",
   "status.simulatorEngine": "Simulator",
-  "store.nodeNotFound": "Node.js was not found. Install Node 20 or newer, or set its path in settings.",
+  "store.nodeNotFound":
+    "Node.js was not found. Install Node 20 or newer, or set its path in settings.",
   "store.nodeDetected": "Detected Node {version} at {path}",
   "build.buildPackage": "Build package",
   "build.simulatorTitle": "Open Simulator",
@@ -1690,27 +1754,31 @@ const en: Record<MessageKey, string> = {
   "build.nodePath": "Node path",
   "build.configureNode": "Configure Node.js",
   "packages.openBuildDir": "Open .qchat/build",
-  "packages.unsignedHint": "The local package is unsigned; installing on a device goes through the signing service.",
+  "packages.unsignedHint":
+    "Packages are unsigned. The store serves archives built by the server's build worker.",
   "settings.nodeConnected": "Connected",
   "settings.nodeNotConnected": "Not connected",
-  "settings.nodeHint": "Studio uses Node.js to run the compiler and Service Runtime. Leave empty to auto-detect.",
+  "settings.nodeHint":
+    "Studio uses Node.js to run the compiler and Service Runtime. Leave empty to auto-detect.",
   "settings.nodeConnectedToast": "Node.js connected",
   "settings.nodeNotFoundToast": "Node.js not found",
   "settings.resolvedNode": "Resolved Node",
   "settings.bundledRuntime": "Bundled runtime",
-  "settings.bundledRuntimeDesc": "The build sidecar and simulator ship inside the installer.",
+  "settings.bundledRuntimeDesc":
+    "The build sidecar and simulator ship inside the installer.",
   "settings.copySidecarPath": "Copy sidecar path",
   "palette.hideSimulator": "Hide Simulator",
   "palette.showSimulator": "Show Simulator",
   "palette.docsCompatibility": "Runtime compatibility",
-  "palette.docsCompatibilityHint": "Open the Mini App runtime compatibility matrix",
+  "palette.docsCompatibilityHint":
+    "Open the Mini App runtime compatibility matrix",
   "welcome.compiler": "Compiler",
   "welcome.compilerValue": "@qchat/miniapp-compiler (sidecar)",
   "welcome.serviceRuntime": "Service Runtime",
   "welcome.serviceRuntimeValue": "@qchat/miniapp-service-runtime",
-  "welcome.nodeMissing": "Node.js 20 or newer is required to build and run the Simulator.",
+  "welcome.nodeMissing":
+    "Node.js 20 or newer is required to build and run the Simulator.",
   "about.bundledSidecar": "Bundled (sidecar)",
-
 };
 
 const DICTIONARIES: Record<Language, Record<MessageKey, string>> = {
@@ -1733,6 +1801,8 @@ export function translate(
     key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    Object.prototype.hasOwnProperty.call(vars, name)
+      ? String(vars[name])
+      : match,
   );
 }

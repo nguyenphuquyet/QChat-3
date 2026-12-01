@@ -1,7 +1,9 @@
 # ADR 014 — Source targets: subpackages, npm, UniApp and Taro
 
 - **Status:** ACCEPTED (implemented in M7 task 4; Node and Dart tests pass,
-  every device claim is `UNVERIFIED`)
+  every device claim is `UNVERIFIED`). Amended 2026-12-01: packages are
+  unsigned (ADR 042), so the source-target rules are checked without a
+  signature.
 - **Date:** 2026-11-29
 - **Milestone:** M7 (task 4)
 - **Implements:** section 6 of the specification. Extends ADR 008 (package),

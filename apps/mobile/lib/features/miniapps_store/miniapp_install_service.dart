@@ -51,13 +51,14 @@ abstract interface class MiniAppInstallerFlow {
 /// 1. this class fetches the short-lived signed URL with a **bare** HTTP client,
 ///    because the QChat bearer must never travel to the storage host, and checks
 ///    the declared size and `sha256` before the bytes reach the installer;
-/// 2. `MiniAppInstaller` re-verifies the Ed25519 signature, every file hash and
-///    the `minRuntimeVersion` gate, then writes the version atomically.
+/// 2. `MiniAppInstaller` re-verifies the ZIP structure, the manifest schema,
+///    every file hash and the `minRuntimeVersion` gate, then writes the version
+///    atomically. Packages are unsigned (ADR 042).
 ///
 /// A failure at either stage installs nothing and leaves the previously
-/// installed version in place. The download response and the signed manifest
-/// must agree on the app id and version; a disagreement is a server bug surfaced
-/// as `DOWNLOAD_MISMATCH`, not something to paper over.
+/// installed version in place. The download response and the manifest must
+/// agree on the app id and version; a disagreement is a server bug surfaced as
+/// `DOWNLOAD_MISMATCH`, not something to paper over.
 class MiniAppInstallService implements MiniAppInstallerFlow {
   MiniAppInstallService({
     required StoreApi api,

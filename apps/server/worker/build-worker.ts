@@ -4,10 +4,9 @@
  *   pnpm --filter @qchat/server worker
  *
  * A separate process from the API on purpose: it reads untrusted archives and
- * runs CPU-heavy compiles, and it talks to the signing service instead of
- * holding a key (ADR 029). It claims ids from the same
- * Redis list the API enqueues to, compiles one at a time, and writes the result
- * back to the row.
+ * runs CPU-heavy compiles. It claims ids from the same Redis list the API
+ * enqueues to, compiles one at a time, and writes the result back to the row.
+ * Packages are unsigned (ADR 042); there is no key in this process or elsewhere.
  *
  * The process never exits because one build failed; it exits when the queue is
  * unavailable only after logging, and it stops cleanly on SIGINT/SIGTERM after
@@ -19,7 +18,6 @@ import Redis from "ioredis";
 import { redisBuildQueue } from "../src/modules/v1/builds/queue";
 import { db } from "../src/services/db";
 import { putArtifact, readSource } from "../src/services/miniapp-storage";
-import { signerFromEnv } from "../src/services/miniapp-signer";
 import { childCompileRunner } from "./compile-runner";
 import { runBuild, type RunBuildDeps } from "./run-build";
 import { prismaWorkerStore } from "./store";
@@ -44,17 +42,9 @@ function envMs(name: string, fallback: number): number {
 
 const timeoutMs = envMs("MINIAPP_BUILD_TIMEOUT_MS", 120_000);
 
-const signer = signerFromEnv();
-if (!signer)
-  console.error(
-    "build worker: MINIAPP_SIGNER_URL and MINIAPP_SIGNER_TOKEN are not set; every build will fail with SIGNING_UNAVAILABLE",
-  );
-else console.log(`build worker: signing through ${signer.url}`);
-
-const redis = new Redis(
-  process.env.REDIS_URL ?? "redis://localhost:6379",
-  { maxRetriesPerRequest: 2 },
-);
+const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379", {
+  maxRetriesPerRequest: 2,
+});
 // ioredis emits `error` on every reconnect; log the code once per event and let
 // `claim` decide what to do. Without a listener the event is reported as
 // unhandled, which reads like a crash in the process log.
@@ -71,7 +61,6 @@ const deps: RunBuildDeps = {
   compile: childCompileRunner(),
   readSource,
   putArtifact,
-  signer,
   timeoutMs,
   cancelPollMs: CANCEL_POLL_MS,
   logLimit: LOG_LIMIT,
@@ -95,7 +84,9 @@ async function sweep(): Promise<void> {
   if (sweeping) return;
   sweeping = true;
   try {
-    const queued = await store.staleQueued(new Date(Date.now() - STALE_QUEUED_MS));
+    const queued = await store.staleQueued(
+      new Date(Date.now() - STALE_QUEUED_MS),
+    );
     for (const id of queued) {
       try {
         await queue.enqueue(id);
@@ -120,7 +111,8 @@ async function sweep(): Promise<void> {
   }
 }
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function main(): Promise<void> {
   console.log(

@@ -1,6 +1,7 @@
 # ADR 040 — Signature verification is a warning on the store install path
 
-- **Status:** ACCEPTED
+- **Status:** SUPERSEDED by ADR 042. There is no signature left to warn about;
+  the store install path keeps the hash, structure and runtime checks.
 - **Date:** 2026-11-30
 - **Supersedes:** the *enforcement* half of ADR 008 §3 on the store install path
   (the format, the check and its error codes are unchanged)

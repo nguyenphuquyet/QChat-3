@@ -23,14 +23,8 @@ import {
   subPackageForRoute,
   type MiniAppError,
 } from "@qchat/miniapp-contracts";
-import {
-  compileWxml,
-  type CompiledWxml,
-} from "./wxml-compiler.js";
-import {
-  loadComponentRegistry,
-  type CompiledComponent,
-} from "./components.js";
+import { compileWxml, type CompiledWxml } from "./wxml-compiler.js";
+import { loadComponentRegistry, type CompiledComponent } from "./components.js";
 import { resolvePackagePath } from "./paths.js";
 import { bundleNpmModules } from "./npm.js";
 import { scanRequires } from "./require-scan.js";
@@ -40,12 +34,10 @@ import type { CompileResult, Diagnostic } from "./diagnostics.js";
 import {
   createPackage,
   isAllowedPackageFile,
-  preparePackage,
-  type CreatePackageOptions,
   type CreatedPackage,
   type PackageFileInput,
+  type PackageMetadata,
   type PackageResult,
-  type PreparedPackage,
 } from "./package.js";
 import {
   VIEW_BUNDLE_FORMAT,
@@ -59,21 +51,12 @@ import {
   type ViewBundlePage,
 } from "./view-bundle.js";
 
-export interface AppPackageOptions extends CreatePackageOptions {
+export interface AppPackageOptions extends PackageMetadata {
   /** Custom components the compiler knows about (M7); unknown tags fail. */
   components?: readonly string[];
   /** Extra files (images, fonts, media) to ship verbatim. */
   assets?: readonly PackageFileInput[];
 }
-
-/** The same options without signing material, for an external signer. */
-export type AppPackageMetadataOptions = Omit<
-  CreatePackageOptions,
-  "keyId" | "privateKey"
-> & {
-  components?: readonly string[];
-  assets?: readonly PackageFileInput[];
-};
 
 export interface AppPackageResult {
   ok: boolean;
@@ -83,16 +66,11 @@ export interface AppPackageResult {
   diagnostics: Diagnostic[];
 }
 
-/** A compiled, unsigned package: sign `prepared.canonical`, then finalize. */
-export interface PreparedAppPackageResult {
-  ok: boolean;
-  prepared?: PreparedPackage;
-  bundle?: ViewBundle;
-  error?: MiniAppError;
-  diagnostics: Diagnostic[];
-}
-
-function at(file: string, message: string, code: Diagnostic["code"] = "COMPILER_DIAGNOSTIC"): Diagnostic {
+function at(
+  file: string,
+  message: string,
+  code: Diagnostic["code"] = "COMPILER_DIAGNOSTIC",
+): Diagnostic {
   return { code, message, file, line: 1, column: 1 };
 }
 
@@ -108,13 +86,16 @@ function resolveRequireTarget(
   if (request.startsWith(".")) {
     const path = resolvePackagePath(from, request);
     if (!path) return null;
-    return { kind: "package", path: path.endsWith(".js") ? path : `${path}.js` };
+    return {
+      kind: "package",
+      path: path.endsWith(".js") ? path : `${path}.js`,
+    };
   }
   if (
-    request.startsWith("/")
-    || request.includes("\\")
-    || request.includes("\0")
-    || /^[A-Za-z]:/.test(request)
+    request.startsWith("/") ||
+    request.includes("\\") ||
+    request.includes("\0") ||
+    /^[A-Za-z]:/.test(request)
   ) {
     return null;
   }
@@ -124,7 +105,9 @@ function resolveRequireTarget(
 function parseJsonObject(
   text: string,
   file: string,
-): { ok: true; value: Record<string, unknown> } | { ok: false; diagnostic: Diagnostic } {
+):
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; diagnostic: Diagnostic } {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -132,7 +115,10 @@ function parseJsonObject(
     return { ok: false, diagnostic: at(file, "The file is not valid JSON.") };
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return { ok: false, diagnostic: at(file, "The top level must be an object.") };
+    return {
+      ok: false,
+      diagnostic: at(file, "The top level must be an object."),
+    };
   }
   return { ok: true, value: value as Record<string, unknown> };
 }
@@ -182,30 +168,66 @@ export function buildViewBundle(
 
   const mainPages = app.pages;
   if (!Array.isArray(mainPages) || mainPages.length === 0) {
-    return { ok: false, diagnostics: [at("app.json", "pages must be a non-empty array.")] };
+    return {
+      ok: false,
+      diagnostics: [at("app.json", "pages must be a non-empty array.")],
+    };
   }
   const seenRoutes = new Set<string>();
   for (const route of mainPages) {
-    if (typeof route !== "string" || !isSafeRoute(route) || route.includes("..")) {
-      return { ok: false, diagnostics: [at("app.json", `Unsafe page route ${JSON.stringify(route)}.`)] };
+    if (
+      typeof route !== "string" ||
+      !isSafeRoute(route) ||
+      route.includes("..")
+    ) {
+      return {
+        ok: false,
+        diagnostics: [
+          at("app.json", `Unsafe page route ${JSON.stringify(route)}.`),
+        ],
+      };
     }
     if (seenRoutes.has(route)) {
-      return { ok: false, diagnostics: [at("app.json", `Page route "${route}" is declared twice.`)] };
+      return {
+        ok: false,
+        diagnostics: [
+          at("app.json", `Page route "${route}" is declared twice.`),
+        ],
+      };
     }
     seenRoutes.add(route);
   }
 
   if (app.subPackages !== undefined && app.subpackages !== undefined) {
-    return { ok: false, diagnostics: [at("app.json", "Use subPackages or subpackages, not both.")] };
+    return {
+      ok: false,
+      diagnostics: [
+        at("app.json", "Use subPackages or subpackages, not both."),
+      ],
+    };
   }
-  const parsedSubPackages = parseSubPackages(app.subPackages ?? app.subpackages, mainPages as string[]);
+  const parsedSubPackages = parseSubPackages(
+    app.subPackages ?? app.subpackages,
+    mainPages as string[],
+  );
   if (!parsedSubPackages.ok) {
-    return { ok: false, diagnostics: [at("app.json", parsedSubPackages.message)] };
+    return {
+      ok: false,
+      diagnostics: [at("app.json", parsedSubPackages.message)],
+    };
   }
   const subPackages = parsedSubPackages.packages;
   const routes = [...(mainPages as string[]), ...parsedSubPackages.routes];
   if (routes.length > 64) {
-    return { ok: false, diagnostics: [at("app.json", "An app may declare at most 64 pages, subpackages included.")] };
+    return {
+      ok: false,
+      diagnostics: [
+        at(
+          "app.json",
+          "An app may declare at most 64 pages, subpackages included.",
+        ),
+      ],
+    };
   }
 
   if (read("app.js") === null) {
@@ -240,7 +262,12 @@ export function buildViewBundle(
 
     const wxmlSource = read(`${route}.wxml`);
     if (wxmlSource === null) {
-      return { ok: false, diagnostics: [at(`${route}.wxml`, "A declared page is missing its WXML.")] };
+      return {
+        ok: false,
+        diagnostics: [
+          at(`${route}.wxml`, "A declared page is missing its WXML."),
+        ],
+      };
     }
     sources.add(`${route}.wxml`);
 
@@ -250,7 +277,14 @@ export function buildViewBundle(
       ...(!independent && app.usingComponents !== undefined
         ? { appUsingComponents: app.usingComponents as Record<string, unknown> }
         : {}),
-      ...(config.usingComponents !== undefined ? { pageUsingComponents: config.usingComponents as Record<string, unknown> } : {}),
+      ...(config.usingComponents !== undefined
+        ? {
+            pageUsingComponents: config.usingComponents as Record<
+              string,
+              unknown
+            >,
+          }
+        : {}),
     });
     diagnostics.push(...registry.diagnostics);
     if (!registry.ok) return { ok: false, diagnostics };
@@ -275,7 +309,9 @@ export function buildViewBundle(
     let pageWxss: CompiledWxss = { file: `${route}.wxss`, css: "", files: [] };
     if (pageWxssSource !== null) {
       sources.add(`${route}.wxss`);
-      const compiled = compileWxss(pageWxssSource, `${route}.wxss`, { loadFile: read });
+      const compiled = compileWxss(pageWxssSource, `${route}.wxss`, {
+        loadFile: read,
+      });
       diagnostics.push(...compiled.diagnostics);
       if (!compiled.ok) return { ok: false, diagnostics };
       pageWxss = compiled.value;
@@ -283,7 +319,12 @@ export function buildViewBundle(
     }
 
     if (read(`${route}.js`) === null) {
-      return { ok: false, diagnostics: [at(`${route}.js`, "A declared page is missing its JavaScript.")] };
+      return {
+        ok: false,
+        diagnostics: [
+          at(`${route}.js`, "A declared page is missing its JavaScript."),
+        ],
+      };
     }
     sources.add(`${route}.js`);
 
@@ -302,7 +343,10 @@ export function buildViewBundle(
           return {
             ok: false,
             diagnostics: [
-              at("app.json", `Independent subpackage "${owner.root}" may not use "${file}" outside its root.`),
+              at(
+                "app.json",
+                `Independent subpackage "${owner.root}" may not use "${file}" outside its root.`,
+              ),
             ],
           };
         }
@@ -321,7 +365,10 @@ export function buildViewBundle(
           return {
             ok: false,
             diagnostics: [
-              at(file, `Independent subpackage "${owner.root}" may not use a dynamic require().`),
+              at(
+                file,
+                `Independent subpackage "${owner.root}" may not use a dynamic require().`,
+              ),
             ],
           };
         }
@@ -330,7 +377,12 @@ export function buildViewBundle(
           if (target === null) {
             return {
               ok: false,
-              diagnostics: [at(file, `Unsafe require("${request}") in an independent subpackage.`)],
+              diagnostics: [
+                at(
+                  file,
+                  `Unsafe require("${request}") in an independent subpackage.`,
+                ),
+              ],
             };
           }
           if (target.kind === "bare") {
@@ -348,7 +400,10 @@ export function buildViewBundle(
             return {
               ok: false,
               diagnostics: [
-                at(file, `Independent subpackage "${owner.root}" may not require "${target.path}" outside its root.`),
+                at(
+                  file,
+                  `Independent subpackage "${owner.root}" may not require "${target.path}" outside its root.`,
+                ),
               ],
             };
           }
@@ -389,10 +444,10 @@ export function buildViewBundle(
 }
 
 /**
- * Compile a source tree and sign it as one `.qxpkg`. `read` returns a file's
- * text or `null`; every path it is asked for is package-relative and safe.
- * Binary assets are supplied through `assets`, because a text reader cannot see
- * them.
+ * Compile a source tree into one `.qxpkg`. `read` returns a file's text or
+ * `null`; every path it is asked for is package-relative and safe. Binary
+ * assets are supplied through `assets`, because a text reader cannot see them.
+ * The package is unsigned (ADR 042).
  */
 export function createAppPackage(
   read: (path: string) => string | null,
@@ -411,7 +466,10 @@ export function createAppPackage(
 function failedBuild(diagnostics: Diagnostic[]): AppPackageResult {
   return {
     ok: false,
-    error: miniAppError("COMPILER_DIAGNOSTIC", diagnostics[0]?.message ?? "The build failed."),
+    error: miniAppError(
+      "COMPILER_DIAGNOSTIC",
+      diagnostics[0]?.message ?? "The build failed.",
+    ),
     diagnostics,
   };
 }
@@ -420,7 +478,9 @@ function collectFiles(
   built: BuiltViewBundle,
   options: { assets?: readonly PackageFileInput[] },
   readBytes: (path: string) => Buffer | null,
-): { ok: true; files: PackageFileInput[] } | { ok: false; result: AppPackageResult } {
+):
+  | { ok: true; files: PackageFileInput[] }
+  | { ok: false; result: AppPackageResult } {
   const files: PackageFileInput[] = [];
   for (const path of built.sources) {
     const bytes = readBytes(path);
@@ -429,7 +489,10 @@ function collectFiles(
         ok: false,
         result: {
           ok: false,
-          error: miniAppError("COMPILER_DIAGNOSTIC", `A build input disappeared: ${path}.`),
+          error: miniAppError(
+            "COMPILER_DIAGNOSTIC",
+            `A build input disappeared: ${path}.`,
+          ),
           diagnostics: [at(path, "The file disappeared during the build.")],
         },
       };
@@ -451,82 +514,18 @@ function assemble(
   const collected = collectFiles(built, options, readBytes);
   if (!collected.ok) return collected.result;
 
-  const created: PackageResult<CreatedPackage> = createPackage(collected.files, options);
-  if (!created.ok) return { ok: false, error: created.error, diagnostics: built.diagnostics };
+  const created: PackageResult<CreatedPackage> = createPackage(
+    collected.files,
+    options,
+  );
+  if (!created.ok)
+    return { ok: false, error: created.error, diagnostics: built.diagnostics };
   return {
     ok: true,
     created: created.value,
     bundle: built.bundle,
     diagnostics: built.diagnostics,
   };
-}
-
-function prepare(
-  built: BuiltViewBundle,
-  options: AppPackageMetadataOptions,
-  readBytes: (path: string) => Buffer | null,
-): PreparedAppPackageResult {
-  const collected = collectFiles(built, options, readBytes);
-  if (!collected.ok) return collected.result;
-  const prepared = preparePackage(collected.files, options);
-  if (!prepared.ok) return { ok: false, error: prepared.error, diagnostics: built.diagnostics };
-  return {
-    ok: true,
-    prepared: prepared.value,
-    bundle: built.bundle,
-    diagnostics: built.diagnostics,
-  };
-}
-
-/**
- * Compile a source tree into an unsigned package. The caller signs
- * `prepared.canonical` and calls `finalizePackage`, which lets the signing key
- * live in a separate service (ADR 029).
- */
-export function prepareAppPackage(
-  read: (path: string) => string | null,
-  options: AppPackageMetadataOptions,
-): PreparedAppPackageResult {
-  const built = buildViewBundle(read, {
-    ...(options.components ? { components: options.components } : {}),
-  });
-  if (!built.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", built.diagnostics[0]?.message ?? "The build failed."), diagnostics: built.diagnostics };
-  return prepare(built.value, options, (path) => {
-    const text = read(path);
-    return text === null ? null : Buffer.from(text, "utf8");
-  });
-}
-
-/** `prepareAppPackage` for a directory. */
-export function prepareAppPackageFromDirectory(
-  root: string,
-  options: AppPackageMetadataOptions,
-): PreparedAppPackageResult {
-  const detected = detectSourceTarget(root);
-  if (!detected.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", detected.diagnostics[0]?.message ?? "The build failed."), diagnostics: detected.diagnostics };
-  const sourceRoot = detected.root === "" ? root : join(root, detected.root);
-
-  const input = readDirectory(sourceRoot);
-  const npm = bundleNpmModules(sourceRoot, input, root);
-  if (!npm.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", npm.diagnostics[0]?.message ?? "The build failed."), diagnostics: npm.diagnostics };
-  const files = npm.files;
-
-  const read = (path: string): string | null => files.get(path)?.toString("utf8") ?? null;
-  const built = buildViewBundle(read, {
-    ...(options.components ? { components: options.components } : {}),
-  });
-  if (!built.ok) return { ok: false, error: miniAppError("COMPILER_DIAGNOSTIC", built.diagnostics[0]?.message ?? "The build failed."), diagnostics: built.diagnostics };
-
-  const sources = new Set(built.value.sources);
-  const assets: PackageFileInput[] = [];
-  for (const [path, bytes] of files) {
-    if (sources.has(path) || path === VIEW_BUNDLE_PATH) continue;
-    assets.push({ path, bytes });
-  }
-  return prepare(built.value, { ...options, assets: [...(options.assets ?? []), ...assets] }, (path) => {
-    const bytes = files.get(path);
-    return bytes ?? null;
-  });
 }
 
 /** Directories that are never part of a Mini App package. */
@@ -562,7 +561,8 @@ function readDirectory(root: string): Map<string, Buffer> {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
       if (entry.isDirectory()) {
-        if (SKIP_DIRECTORIES.has(entry.name) || entry.name.startsWith(".")) continue;
+        if (SKIP_DIRECTORIES.has(entry.name) || entry.name.startsWith("."))
+          continue;
         walk(path);
         continue;
       }
@@ -584,7 +584,10 @@ function readDirectory(root: string): Map<string, Buffer> {
  * treated as absent, never read. `build/` is regenerated here, so a stale
  * bundle on disk is not shipped.
  */
-export function createAppPackageFromDirectory(root: string, options: AppPackageOptions): AppPackageResult {
+export function createAppPackageFromDirectory(
+  root: string,
+  options: AppPackageOptions,
+): AppPackageResult {
   const detected = detectSourceTarget(root);
   if (!detected.ok) return failedBuild(detected.diagnostics);
   const sourceRoot = detected.root === "" ? root : join(root, detected.root);
@@ -594,7 +597,8 @@ export function createAppPackageFromDirectory(root: string, options: AppPackageO
   if (!npm.ok) return failedBuild(npm.diagnostics);
   const files = npm.files;
 
-  const read = (path: string): string | null => files.get(path)?.toString("utf8") ?? null;
+  const read = (path: string): string | null =>
+    files.get(path)?.toString("utf8") ?? null;
   const built = buildViewBundle(read, {
     ...(options.components ? { components: options.components } : {}),
   });
@@ -606,8 +610,12 @@ export function createAppPackageFromDirectory(root: string, options: AppPackageO
     if (sources.has(path) || path === VIEW_BUNDLE_PATH) continue;
     assets.push({ path, bytes });
   }
-  return assemble(built.value, { ...options, assets: [...(options.assets ?? []), ...assets] }, (path) => {
-    const bytes = files.get(path);
-    return bytes ?? null;
-  });
+  return assemble(
+    built.value,
+    { ...options, assets: [...(options.assets ?? []), ...assets] },
+    (path) => {
+      const bytes = files.get(path);
+      return bytes ?? null;
+    },
+  );
 }

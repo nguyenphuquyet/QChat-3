@@ -14,7 +14,7 @@
 |---|---|
 | Host files, credentials, database, native objects | A Mini App must never reach them (section 4.1) |
 | Other Mini Apps' code and storage | Cross-app reads or writes break isolation |
-| Package integrity and signing keys | A forged package runs attacker code; a leaked private key signs it |
+| Package integrity | A corrupted or forged package runs the wrong code (packages are unsigned, ADR 042) |
 | Page data and user input | Rendered as text, never as HTML or script |
 | The bridge channel | A confused deputy: any extra method or origin is an attack surface |
 | Network destinations and headers | Data exfiltration, credential leaks, SSRF |
@@ -25,7 +25,7 @@
 | Adversary | Capability |
 |---|---|
 | **Malicious developer** | Ships any WXML/WXSS/JS, declares permissions, chooses URLs and domains |
-| **Compromised build or signing service** | Can sign a package that the developer did not write |
+| **Compromised store, CDN or build worker** | Can deliver a package the developer did not write; the device has no signature to check |
 | **Network attacker** | Modifies HTTP(S) traffic, DNS, proxies, captive portals |
 | **Malicious page content** | Data values, URLs, event payloads, storage values |
 | **Another installed Mini App** | Runs its own code and storage on the same device |
@@ -38,7 +38,7 @@
 
 | # | Threat | Mitigation | Evidence |
 |---|---|---|---|
-| P1 | Forged manifest or files | Ed25519 over the canonical manifest; per-file SHA-256 and size; unknown key id rejected; detached `signature.ed25519` must equal the manifest signature | `packages/miniapp-compiler/src/package.ts`; `test/package.test.ts` ("wrong key", "tampered") |
+| P1 | Manifest or files changed after build | Per-file SHA-256 and size against the manifest; a mismatch is `PACKAGE_HASH_MISMATCH`. Packages are unsigned (ADR 042), so this proves consistency with the manifest, not who wrote it | `packages/miniapp-compiler/src/package.ts`; `test/package.test.ts` ("tampered") |
 | P2 | Path traversal or absolute path | `isSafePackagePath` on every entry and manifest path; `..`, backslashes, drive letters and empty segments rejected | `package.ts`; "unsafe paths" test |
 | P3 | Executable or native library in a package | Extension allowlist; `.exe`, `.so`, `.dll`, `.wasm` and unknown types rejected | `package.ts`; "executables" test |
 | P4 | Archive bomb or oversized archive | Archive, entry, total and entry-count limits; inflate output capped while inflating | `package.ts`; "oversized archive" test |
@@ -47,7 +47,7 @@
 | P7 | Package built for another runtime | `minRuntimeVersion` gate before install | "newer runtime" test |
 | P8 | Revoked or downgraded version | `PackageStore` refuses `PACKAGE_REVOKED` and `PACKAGE_DOWNGRADE_BLOCKED` unless policy allows | `install.ts`; "downgrade and revoked" test |
 | P9 | Half-written install | Verify → staging → one rename → `state.json`; a failed state write restores the old directory | `install.ts`; install/rollback test |
-| P10 | Device verifier differs from the reference | Fixed vectors and the same manifest/bundle format; the Dart/Android Ed25519 choice is still `UNVERIFIED` | ADR 008; `BLOCKED` |
+| P10 | Device verifier differs from the reference | The same manifest/bundle format and fixed hash fixtures on both sides; the Dart/Android verifier is `UNVERIFIED` on a device | ADR 042; `BLOCKED` |
 | P11 | Compiler on the device | `build/view.json` is required; `loadInstalledPackage` refuses a missing or mismatched bundle | `build.ts`; `installed.test.ts` |
 
 ### 3.2 Bridge and view
@@ -93,8 +93,9 @@
    the origin string or the listener scope would bypass B1/B7. The client
    refuses a foreign binding and a second `start` in Node, but M6 must test a
    foreign origin, a foreign frame and a closed page on a real WebView.
-2. **Device Ed25519** is `UNVERIFIED`; a wrong implementation could accept a bad
-   signature or reject a good one. Fixed vectors and a device test are required.
+2. **Device verification** is `UNVERIFIED`; a wrong hash or archive check could
+   accept a bad package or reject a good one. Fixed fixtures and a device test
+   are required.
 3. **QuickJS JNI** memory safety and teardown are unverified; a crash must
    terminate the app, not the host.
 4. **TLS, proxy and captive portal** behaviour is unverified; the Node adapter
@@ -104,8 +105,9 @@
 6. **No fuzzing** of the ZIP reader, manifest parser or WXML parser yet.
 7. **No rate limit** on bridge messages or storage writes in the Node reference;
    the device host must bound queues and per-app CPU.
-8. **Signing key custody** is M9; a compromised signing service can sign a
-   malicious package that passes every client check.
+8. **Provenance** is gone by design (ADR 042): a compromised store, CDN or build
+   worker can deliver a package that passes every client check, because the
+   device verifies integrity against a manifest that travels with the archive.
 9. **`setData` cost in the WebView** is a full tree clone plus a diff per ops
    batch. It is portable and tested, but the 100 ms target on a low-end device is
    unmeasured; M6/M7 must profile it and replace it with a direct DOM patch if it
@@ -115,8 +117,8 @@
 
 | Area | Test file | What it proves |
 |---|---|---|
-| Package | `packages/miniapp-compiler/test/package.test.ts` | Signature, hashes, ZIP64/encryption/symlink, limits, install/rollback, revocation, storage |
-| Manifest | `packages/miniapp-contracts/test/manifest.test.ts` | Schema, required files, page routes, signature shape |
+| Package | `packages/miniapp-compiler/test/package.test.ts` | Hashes, unsigned format, ZIP64/encryption/symlink, limits, install/rollback, revocation, storage |
+| Manifest | `packages/miniapp-contracts/test/manifest.test.ts` | Schema, required files, page routes, legacy signature key ignored |
 | Bridge | `packages/miniapp-contracts/test/bridge.test.ts` | Envelope, size, binding, unknown keys |
 | Bridge client | `packages/miniapp-service-runtime/test/bridge-client.test.ts` | Allowlist, ids, timeout, cancel, close |
 | Engine | `packages/miniapp-service-runtime/test/engine.test.ts` | No host globals, no dynamic code, time limit |

@@ -45,7 +45,6 @@ export type VersionView = {
   releaseNotes: string;
   sha256: string;
   bytes: number;
-  keyId: string;
   /** Channels whose current release serves this version. */
   channels: string[];
   publishedAt: string;

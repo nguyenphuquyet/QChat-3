@@ -90,9 +90,9 @@ previous image.
 
 ## Mini Apps
 
-A Mini App package is an immutable `.qxpkg` object: its bytes, SHA-256 and
-signature never change. Packages are not reproducible from Git alone, so back up
-both the database and the package objects. Two storage modes exist and the
+A Mini App package is an immutable `.qxpkg` object: its bytes and SHA-256 never
+change. Packages are unsigned (ADR 042). They are not reproducible from Git
+alone, so back up both the database and the package objects. Two storage modes exist and the
 server picks one automatically:
 
 - **S3** — when `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` are set,
@@ -142,7 +142,7 @@ rows. Back up before `002`: it is the only migration that rewrites existing
 `MiniApp` rows.
 
 After deployment, verify the flow with a Developer Center login at `/developer`
-(upload a source ZIP, queue a build, download the signed package, publish a
+(upload a source ZIP, queue a build, download the built package, publish a
 release, install from the store) and with the `tests/v1-*.test.ts` suites
 against the running image. The legacy Mini App smoke script was removed with the
 legacy surface, so a smoke run against a deployed server stays a `BLOCKED`
@@ -174,21 +174,20 @@ the retired system. The current platform does not read them; keep them until the
 production Mini App export (register row 54) is resolved, because the owner's
 decision may still need the original bytes.
 
-### Build worker and signing service (`/api/v1`)
+### Build worker (`/api/v1`)
 
-M9 added the build worker and the signing service; the prune job is a cron entry
-point. None of them is in the Next.js request path, and the API never compiles
-and never holds a private key (ADR 027, ADR 029):
+M9 added the build worker; the prune job is a cron entry point. Neither is in the
+Next.js request path, and the API never compiles (ADR 027). Packages are
+unsigned (ADR 042), so there is no signing service and no key material:
 
 | Process | Command | Purpose |
 |---|---|---|
 | Server | `pnpm --filter @qchat/server start` | `/api/v1` routes, store, analytics ingest, package and source downloads |
 | Worker | `pnpm --filter @qchat/server worker` | claims build ids from Redis, compiles in a child process, stores `.qxpkg` |
-| Signer | `pnpm --filter @qchat/server signer` | holds the Ed25519 keys and signs the canonical manifest |
 | Prune | `pnpm --filter @qchat/server telemetry:prune` | daily cron that deletes analytics and crash rows past their window |
 
-`infra/compose.vps.yaml` runs `signer` and `worker` as services beside `server`
-and `realtime`, so `up -d` starts them and a redeploy restarts them. `prune` is
+`infra/compose.vps.yaml` runs `worker` as a service beside `server` and
+`realtime`, so `up -d` starts it and a redeploy restarts it. `prune` is
 a one-shot service under the `tools` profile: `up -d` never starts it, and the
 host crontab runs it once a day. The worker image installs
 `@qchat/miniapp-compiler` with its `@qchat/miniapp-contracts` and
@@ -200,36 +199,11 @@ Worker environment (set by the compose service):
 ```
 REDIS_URL=redis://redis:6379
 MINIAPP_BUILD_TIMEOUT_MS=120000          # optional
-MINIAPP_SIGNER_URL=http://signer:4310
-MINIAPP_SIGNER_TOKEN=<shared secret, >=16 chars>
 ```
-
-Signer environment (set by the compose service):
-
-```
-MINIAPP_SIGNER_TOKEN=<the same shared secret>
-MINIAPP_SIGNER_KEYS_FILE=/var/lib/qchat/signer/keys.json
-MINIAPP_SIGNER_HOST=0.0.0.0               # default 127.0.0.1
-MINIAPP_SIGNER_PORT=4310
-```
-
-The key file lives on the `signerkeys` volume, mode 0600, owned by uid 1000 so
-the `node` user in the image can read it and persist a rotation. Create it once
-with `pnpm --filter @qchat/server signer:keygen prod-1`, put the record in
-`{"keys":[...]}` and set its status to `ACTIVE`; on the VPS that is one
-`docker compose run --rm --no-deps --user root --entrypoint sh signer` call.
-The file contains private keys: back it up encrypted and never bake it into an
-image. Add a key as `RETIRED`, restart the signer, then activate it with
-`POST /internal/keys/<id>/rotate`; `POST /internal/keys/<id>/revoke` refuses a
-key forever. Both calls need the bearer token. A host trust store must drop a
-revoked key separately; until it does, installed packages signed by it still
-verify.
 
 Artifacts live under `artifacts/<appId>/<buildId>/<sha256>.qxpkg` in the same
 bucket or `MINIAPP_STORAGE_DIR` as media and source archives, so the existing
-backup steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`;
-without the signer, every build fails with `SIGNING_UNAVAILABLE` or
-`NO_ACTIVE_KEY` instead of shipping unsigned.
+backup steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`.
 
 ### Upgrade to the M11 shape
 
@@ -246,10 +220,9 @@ alone:
    client, cron or script that still calls it must be removed. The mobile store,
    the Developer Center at `/developer` and the console at `/admin` use
    `/api/v1` only.
-4. Keep the worker, signer and prune job running: builds stay `QUEUED` without
-   the worker, fail without the signer, and analytics/crash rows grow without
-   the prune job. `signer` and `worker` start with `up -d`; `prune` runs from
-   the host crontab.
+4. Keep the worker and prune job running: builds stay `QUEUED` without the
+   worker, and analytics/crash rows grow without the prune job. `worker` starts
+   with `up -d`; `prune` runs from the host crontab.
 5. Rollback: restore the pre-upgrade database backup and the previous image
    together. An image-only rollback would run code that expects the dropped
    columns.
@@ -292,12 +265,14 @@ The export is oldest first and capped at 5,000 rows per request; use the
 `after` cursor on the JSON route for older history. Audit rows are kept
 indefinitely and are not part of the telemetry prune.
 
-The VPS runs this shape since 2026-11-30 (`/opt/qchat`, image
-`qchat-backend:20261130-d97c058` built from `d97c058`): `signer`, `worker` and
-the daily `prune` cron are live beside `server` and `realtime`, and the signer
-holds `prod-1` as its active key on the `signerkeys` volume. The developer
-account for the Developer Center and the first end-to-end build still need a
-real upload from the owner; no automated check covers that.
+The VPS has run this shape since 2026-11-30 (`/opt/qchat`, image
+`qchat-backend:20261130-d97c058` built from `d97c058`): `worker` and the daily
+`prune` cron are live beside `server` and `realtime`. That image predates ADR
+042 and still carries the retired `signer` service and its `signerkeys` volume;
+the next deploy removes both, and the signer can be stopped and its volume
+deleted once no image in rotation reads it. The developer account for the
+Developer Center and the first end-to-end build still need a real upload from
+the owner; no automated check covers that.
 
 ## Original standalone TLS example
 

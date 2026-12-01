@@ -96,7 +96,6 @@ MiniAppInstallResult _result() => MiniAppInstallResult(
     permissions: const [],
     qxColorScheme: 'light',
     files: const [],
-    keyId: 'fixture',
   ),
   installed: true,
 );

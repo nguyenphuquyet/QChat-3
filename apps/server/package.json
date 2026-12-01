@@ -6,8 +6,6 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "worker": "tsx worker/build-worker.ts",
-    "signer": "tsx signer/main.ts",
-    "signer:keygen": "tsx signer/keygen.ts",
     "telemetry:prune": "tsx telemetry-prune.ts"
   }
 }

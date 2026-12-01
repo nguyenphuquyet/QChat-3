@@ -24,12 +24,12 @@ the device network stack are `UNVERIFIED`; see the last section.
    with a letter (for example `com.example.counter`). The id is immutable.
 3. Studio writes a minimal project (below) and opens it in Monaco.
 4. Press **Ctrl+B** (or **F5**) to build. The bundled sidecar runs the real
-   compiler and writes `.qchat/build/view.json`, `manifest.json` and an
-   unsigned `.qxpkg`.
+   compiler and writes `.qchat/build/view.json`, `manifest.json` and a
+   `.qxpkg`.
 5. Open the Simulator. It runs the Service Runtime in Node and the View Runtime
    in a same-origin iframe over the real bridge.
 6. Sign in through the Cloud panel to upload the source, queue a server build,
-   download the signed package and publish a release.
+   download the built package and publish a release.
 
 ### Command line (CI or scripted)
 
@@ -46,8 +46,10 @@ Options: `--out <dir>`, `--version <semver>`, `--name <name>`,
 prints one JSON result and exits `0` when it built, `1` for diagnostics and `2`
 for a usage error. `--help` prints the usage block.
 
-A local build produces an **unsigned** package. Only the server signing service
-produces an installable `.qxpkg`; the private key never leaves it.
+A local build produces the same `.qxpkg` the server worker produces: packages
+are unsigned (ADR 042), and the verifier checks the archive structure, the
+manifest and every file hash rather than a key. A package built in Studio can be
+installed on a device without a server round trip.
 
 ### Minimal project
 
@@ -372,8 +374,8 @@ declared but not delivered.
 ```
 
 Limits: 16 subpackages, 64 pages each, no nested roots, unique routes across the
-app. The manifest's `pages` is the merged route table and `subPackages` is
-signed. An `independent` subpackage may not use `app.wxss`, app-level
+app. The manifest's `pages` is the merged route table and `subPackages` is listed in
+the manifest. An `independent` subpackage may not use `app.wxss`, app-level
 `usingComponents`, files or literal `require`s outside its root; npm modules are
 outside it.
 
@@ -493,7 +495,7 @@ The ones authors see most:
 | Code | Meaning |
 |---|---|
 | `MANIFEST_INVALID`, `MANIFEST_VERSION_UNSUPPORTED` | The package manifest is malformed or from a newer format. |
-| `PACKAGE_SIGNATURE_INVALID`, `PACKAGE_HASH_MISMATCH`, `PACKAGE_UNSAFE_PATH` | The package failed verification; nothing is installed. |
+| `PACKAGE_HASH_MISMATCH`, `PACKAGE_UNSAFE_PATH` | The package failed verification; nothing is installed. |
 | `PACKAGE_TOO_LARGE`, `PACKAGE_FORMAT_UNSUPPORTED` | Size or format is outside the contract. |
 | `THEME_INVALID_VALUE`, `THEME_EVENT_FORBIDDEN` | `qxColorScheme` is not `light`/`dark`/`auto`, or a fixed page received a host theme event. |
 | `WXML_PARSE_ERROR`, `WXML_INVALID_DIRECTIVE`, `WXML_UNKNOWN_COMPONENT` | Build-time WXML diagnostics. |
@@ -507,16 +509,16 @@ The ones authors see most:
 `docs/MINIAPPS.md` describes the host-side consequences (telemetry, crash
 reporting, install atomicity).
 
-## 13. Build, sign and publish
+## 13. Build and publish
 
-The server never compiles and never signs. The path is:
+The server never compiles; the worker does. The path is:
 
 1. `PUT /api/v1/projects/:id/source` with one `application/zip` body (at most
    8 MiB). It is inspected structurally before it is stored; the response
    carries the source `sha256`.
 2. `POST /api/v1/projects/:id/builds` with `{ "version": "1.2.3" }`. The build
    pins the current source revision and is enqueued in Redis.
-3. The worker compiles, verifies and calls the signing service. `GET
+3. The worker compiles, verifies and stores the archive. `GET
    /api/v1/builds/:id` reports the state and any diagnostics; `POST
    /api/v1/builds/:id/retry` retries the same row.
 4. `GET /api/v1/builds/:id/package` returns the metadata and a short-lived
@@ -543,16 +545,10 @@ serving part of the users and requires a previous `PUBLISHED` version. Publishin
 accepts `expectedUpdatedAt`; a mismatch is `RELEASE_CONFLICT`. A rollout change
 and a rollback are audited like every other mutation.
 
-A build fails loudly when the signer is unavailable (`SIGNING_UNAVAILABLE`,
-`NO_ACTIVE_KEY`); there is no unsigned release path.
-
-### Signing keys
-
-The signing service holds the Ed25519 private keys in a keys file
-(`MINIAPP_SIGNER_KEYS_FILE`), not in the build worker or the repository. Generate
-a key with `pnpm --filter @qchat/server signer:keygen <keyId>`, store the record
-with `0600` permissions, back it up encrypted, and retire a key before replacing
-it. `docs/DEPLOYMENT.md` has the environment variables and rotation procedure.
+Packages are unsigned (ADR 042). There is no signing service, no key file and no
+rotation procedure: the worker stores the archive the compiler produced and the
+device verifies the archive structure, the manifest and every file hash. The
+build no longer has a signing failure mode.
 
 ## 14. Testing and debugging
 

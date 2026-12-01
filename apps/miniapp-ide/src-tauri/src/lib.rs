@@ -1117,7 +1117,7 @@ fn collect_artifacts(dir: &Path, extension: &str, out: &mut Vec<Artifact>) {
 fn list_artifacts(project: String) -> Result<Vec<Artifact>, String> {
     let root = PathBuf::from(&project);
     let mut artifacts = Vec::new();
-    // The sidecar writes one unsigned `.qxpkg` under `.qchat/build` per build.
+    // The sidecar writes one `.qxpkg` under `.qchat/build` per build.
     collect_artifacts(&root.join(".qchat").join("build"), ".qxpkg", &mut artifacts);
     artifacts.sort_by(|left, right| right.modified_ms.cmp(&left.modified_ms));
     Ok(artifacts)

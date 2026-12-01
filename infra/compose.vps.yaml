@@ -12,7 +12,7 @@ x-backend: &backend
   init: true
   logging:
     driver: json-file
-    options: {max-size: '10m', max-file: '3'}
+    options: { max-size: "10m", max-file: "3" }
 
 services:
   postgres:
@@ -21,10 +21,10 @@ services:
       POSTGRES_DB: qchat
       POSTGRES_USER: qchat
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    volumes: ['postgres:/var/lib/postgresql/data']
+    volumes: ["postgres:/var/lib/postgresql/data"]
     networks: [private]
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U qchat -d qchat']
+      test: ["CMD-SHELL", "pg_isready -U qchat -d qchat"]
       interval: 5s
       retries: 20
     restart: unless-stopped
@@ -32,10 +32,10 @@ services:
   redis:
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy noeviction
-    volumes: ['redis:/data']
+    volumes: ["redis:/data"]
     networks: [private]
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 20
     restart: unless-stopped
@@ -46,10 +46,10 @@ services:
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
-      RUSTFS_ADDRESS: ':9000'
-      RUSTFS_CONSOLE_ENABLE: 'false'
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "false"
       RUSTFS_OBS_LOGGER_LEVEL: warn
-    volumes: ['media:/data']
+    volumes: ["media:/data"]
     networks: [private]
     restart: unless-stopped
 
@@ -64,23 +64,29 @@ services:
     <<: *backend
     command: pnpm db:migrate
     depends_on:
-      postgres: {condition: service_healthy}
+      postgres: { condition: service_healthy }
 
   server:
     <<: *backend
     environment:
       NODE_OPTIONS: --max-old-space-size=384
-      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: "1"
       # Used only when S3 is not configured; keep builds across container
       # recreation and include this volume in backups.
       MINIAPP_STORAGE_DIR: /var/lib/qchat/miniapps
-    volumes: ['miniapps:/var/lib/qchat/miniapps']
+    volumes: ["miniapps:/var/lib/qchat/miniapps"]
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-      storage-init: {condition: service_completed_successfully}
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      storage-init: { condition: service_completed_successfully }
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 30s
       timeout: 10s
       start_period: 30s
@@ -93,44 +99,26 @@ services:
     environment:
       NODE_OPTIONS: --max-old-space-size=256
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-    restart: unless-stopped
-
-  # ADR 029: the private Ed25519 key never enters the API process. The signer
-  # holds it, the worker asks it to sign. Both are separate containers so a
-  # rebuild or an API redeploy never restarts them mid-build.
-  signer:
-    <<: *backend
-    command: pnpm --filter @qchat/server signer
-    environment:
-      NODE_OPTIONS: --max-old-space-size=192
-      MINIAPP_SIGNER_TOKEN: ${MINIAPP_SIGNER_TOKEN:?Set MINIAPP_SIGNER_TOKEN}
-      MINIAPP_SIGNER_KEYS_FILE: /var/lib/qchat/signer/keys.json
-      MINIAPP_SIGNER_HOST: 0.0.0.0
-      MINIAPP_SIGNER_PORT: '4310'
-    volumes: ['signerkeys:/var/lib/qchat/signer']
-    depends_on:
-      migrate: {condition: service_completed_successfully}
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     restart: unless-stopped
 
   # ADR 027: compiles one claimed build at a time. It reads untrusted archives
-  # and never holds a key; without it `/api/v1` builds stay QUEUED.
+  # and stores the archive it built; packages are unsigned (ADR 042), so there is
+  # no signing service and no key material. Without the worker `/api/v1` builds
+  # stay QUEUED.
   worker:
     <<: *backend
     command: pnpm --filter @qchat/server worker
     environment:
       NODE_OPTIONS: --max-old-space-size=320
       REDIS_URL: redis://redis:6379
-      MINIAPP_SIGNER_URL: http://signer:4310
-      MINIAPP_SIGNER_TOKEN: ${MINIAPP_SIGNER_TOKEN:?Set MINIAPP_SIGNER_TOKEN}
-      MINIAPP_BUILD_TIMEOUT_MS: '120000'
+      MINIAPP_BUILD_TIMEOUT_MS: "120000"
       MINIAPP_STORAGE_DIR: /var/lib/qchat/miniapps
-    volumes: ['miniapps:/var/lib/qchat/miniapps']
+    volumes: ["miniapps:/var/lib/qchat/miniapps"]
     depends_on:
-      migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
-      signer: {condition: service_started}
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     restart: unless-stopped
 
   # ADR 033: a cron entry point, not a daemon. `profiles: [tools]` keeps it out
@@ -141,14 +129,14 @@ services:
     environment:
       NODE_OPTIONS: --max-old-space-size=192
     depends_on:
-      migrate: {condition: service_completed_successfully}
+      migrate: { condition: service_completed_successfully }
     profiles: [tools]
-    restart: 'no'
+    restart: "no"
 
   gateway:
     image: nginx:1.28-alpine
-    ports: ['172.17.0.1:3210:80']
-    volumes: ['./nginx/vps.conf:/etc/nginx/conf.d/default.conf:ro']
+    ports: ["172.17.0.1:3210:80"]
+    volumes: ["./nginx/vps.conf:/etc/nginx/conf.d/default.conf:ro"]
     networks: [private]
     depends_on: [server, realtime, storage]
     restart: unless-stopped
@@ -160,4 +148,3 @@ volumes:
   redis:
   media:
   miniapps:
-  signerkeys:

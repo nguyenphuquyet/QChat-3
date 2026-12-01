@@ -31,8 +31,7 @@ export type BuildSuccess = {
   artifactKey: string;
   sha256: string;
   bytes: number;
-  keyId: string;
-  /** The signed manifest, stored verbatim on the package. */
+  /** The manifest, stored verbatim on the package. */
   manifest: unknown;
   log: string;
   diagnostics: unknown[];
@@ -155,7 +154,6 @@ export function prismaWorkerStore(): WorkerBuildStore {
                 storageKey: result.artifactKey,
                 sha256: result.sha256,
                 bytes: result.bytes,
-                keyId: result.keyId,
                 manifest: result.manifest as Prisma.InputJsonValue,
               },
             })

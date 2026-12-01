@@ -1,6 +1,7 @@
 # ADR 016 — Ed25519 verification in the Dart installer
 
-- **Status:** ACCEPTED
+- **Status:** SUPERSEDED by ADR 042. The Dart installer no longer verifies an
+  Ed25519 signature; it keeps the structural, per-file hash and runtime checks.
 - **Date:** 2026-11-28
 - **Milestone:** host module 3 (Android installer; the same Dart code runs on iOS)
 

@@ -31,7 +31,7 @@ const STUDIO_OVERVIEW = `QChat Mini App Studio (\`apps/miniapp-ide\`, gói \`@qc
 | Giao diện | React 19 + Vite 8 + TypeScript | Explorer, tab Monaco, panel build, hộp thoại |
 | Trình soạn thảo | Monaco Editor 0.57 | WXML, WXSS, WXS, JS/TS/JSON; danh mục ngôn ngữ sinh từ contracts |
 | Trạng thái | Zustand 5 | \`useStudio\` — một store duy nhất, persist vào \`localStorage\` |
-| Build | \`@qchat/miniapp-compiler\` trong sidecar Node (\`sidecar/build.ts\`) | Phân tích WXML/WXSS/WXS/JS, ghi \`view.json\`, \`manifest.json\`, \`.qxpkg\` chưa ký |
+| Build | \`@qchat/miniapp-compiler\` trong sidecar Node (\`sidecar/build.ts\`) | Phân tích WXML/WXSS/WXS/JS, ghi \`view.json\`, \`manifest.json\`, \`.qxpkg\` |
 | Simulator | \`@qchat/miniapp-service-runtime\` + \`@qchat/miniapp-view-web\` (\`sidecar/simulate.ts\`) | Chạy Service Runtime trong Node và View Runtime trong iframe cùng origin, nối bằng đúng bridge envelope của thiết bị |
 
 Luồng dữ liệu một chiều: React gọi \`lib/api.ts\` → \`invoke\` lệnh Rust → Rust chạy \`node build.mjs ...\` → sidecar in **một dòng JSON** → store cập nhật panel, chẩn đoán thành marker Monaco. Simulator dùng kênh thứ hai: Rust giữ tiến trình \`simulate.mjs\`, chuyển từng dòng JSON giữa nó và React, còn React chuyển tiếp message giữa sidecar và iframe.
@@ -79,14 +79,14 @@ Ctrl+B → buildProject()
   → api.buildProject({ project, appId, node, timeoutSecs: 120, permissions })
   → Rust build_project → node sidecar/build.mjs --project … --app-id … --permissions …
   → @qchat/miniapp-compiler: đọc app.json + phân tích từng trang
-  → .qchat/build/view.json, manifest.json, <appId>-<version>.unsigned.qxpkg
+  → .qchat/build/view.json, manifest.json, <appId>-<version>.qxpkg
   → chẩn đoán → marker Monaco + tab Problems
   → listArtifacts() → panel Packages
 \`\`\`
 
 \`permissions\` lấy từ hộp thoại **Cài đặt dự án** và được ghi vào \`.qchat/project.json\`, không phải \`app.json\`. Chúng chỉ trở thành một phần gói ở lần build kế tiếp; sửa danh sách mà không build lại thì manifest cũ vẫn nguyên.
 
-\`appId\` lấy từ \`.qchat/project.json\` (do Studio ghi, không nằm trong gói). Gói cục bộ **không có chữ ký**: \`writeUnsignedPackage\` bỏ hẳn khối \`signature.ed25519\` và host verifier từ chối nó theo thiết kế; muốn cài lên máy thật phải qua signing service. Panel Packages chỉ hiện gói và ghi rõ "chưa ký", không giả vờ inspect được.
+\`appId\` lấy từ \`.qchat/project.json\` (do Studio ghi, không nằm trong gói). Gói **không có chữ ký** (ADR 042): Studio và build worker của máy chủ dùng cùng một định dạng, và host verifier chỉ kiểm tra cấu trúc ZIP, manifest cùng SHA-256 của từng tệp. Panel Packages hiện gói đã build để kiểm tra; bản phát hành cho cửa hàng do build worker tạo.
 
 Build chạy tối đa **120 giây**; nút **Huỷ build** trong BottomPanel gọi \`cancel_build\`, giết cả cây tiến trình, và lần build sau bắt đầu sạch. Sidecar in đúng một dòng JSON (\`ok\`, \`diagnostics\`, \`outputs\`, \`error\`) trên stdout; exit code 0 khi thành công, 1 khi dự án có lỗi, 2 khi tham số sai.
 

@@ -30,14 +30,14 @@ const BASE_SELECT = {
   revokedAt: true,
   revokeReason: true,
   miniApp: { select: { appId: true } },
-  package: { select: { sha256: true, bytes: true, keyId: true } },
+  package: { select: { sha256: true, bytes: true } },
   releases: { select: { channel: true } },
 } as const;
 
 const DETAIL_SELECT = {
   ...BASE_SELECT,
   package: {
-    select: { sha256: true, bytes: true, keyId: true, manifest: true },
+    select: { sha256: true, bytes: true, manifest: true },
   },
 } as const;
 
@@ -52,7 +52,7 @@ type Row = {
   revokedAt: Date | null;
   revokeReason: string;
   miniApp: { appId: string };
-  package: { sha256: string; bytes: number; keyId: string };
+  package: { sha256: string; bytes: number };
   releases: { channel: string }[];
 };
 
@@ -68,7 +68,6 @@ function view(row: Row): VersionView {
     releaseNotes: row.releaseNotes,
     sha256: row.package.sha256,
     bytes: row.package.bytes,
-    keyId: row.package.keyId,
     channels: row.releases.map((release) => release.channel),
     publishedAt: row.publishedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),

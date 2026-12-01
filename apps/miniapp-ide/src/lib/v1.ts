@@ -107,7 +107,6 @@ export interface DeveloperPackage {
   version: string;
   sha256: string;
   bytes: number;
-  keyId: string;
   manifest: unknown;
   createdAt: string;
   download: PackageLocation;
@@ -140,7 +139,6 @@ export interface DeveloperVersion {
   releaseNotes: string;
   sha256: string;
   bytes: number;
-  keyId: string;
   /** Channels whose current release serves this version. */
   channels: string[];
   publishedAt: string;
@@ -228,7 +226,9 @@ export function toV1Error(error: unknown): V1Error {
         code: value.code,
         message: value.message,
         status: typeof value.status === "number" ? value.status : 0,
-        ...(typeof value.requestId === "string" ? { requestId: value.requestId } : {}),
+        ...(typeof value.requestId === "string"
+          ? { requestId: value.requestId }
+          : {}),
         ...(value.details !== undefined ? { details: value.details } : {}),
       };
     }
@@ -329,7 +329,11 @@ async function download(
 /* -------------------------------------------------------------------------- */
 
 export async function listApps(server: string): Promise<DeveloperApp[]> {
-  const result = await request<{ items: DeveloperApp[] }>(server, "GET", "/api/v1/apps");
+  const result = await request<{ items: DeveloperApp[] }>(
+    server,
+    "GET",
+    "/api/v1/apps",
+  );
   return result.items;
 }
 
@@ -495,7 +499,10 @@ export function devChannelLink(appId: string): string {
 }
 
 /** Absolute URL for a signed download, tolerating a server-relative one. */
-export function absoluteDownloadUrl(server: string, location: PackageLocation): string {
+export function absoluteDownloadUrl(
+  server: string,
+  location: PackageLocation,
+): string {
   if (/^https?:\/\//i.test(location.url)) return location.url;
   return `${server.replace(/\/+$/, "")}${location.url.startsWith("/") ? "" : "/"}${location.url}`;
 }

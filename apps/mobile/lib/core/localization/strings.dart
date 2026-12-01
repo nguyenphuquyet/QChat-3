@@ -1093,11 +1093,6 @@ const translations = <String, List<String>>{
     '发现小程序',
   ],
   'miniAppsManage': ['Manage', 'Quản lý', '管理'],
-  'miniAppsSignatureWarning': [
-    'Signature not verified ({code}). The mini program was installed anyway.',
-    'Chữ ký không được xác minh ({code}). Chương trình nhỏ vẫn được cài đặt.',
-    '签名未经验证（{code}）。小程序仍已安装。',
-  ],
   'miniAppsNoInstalled': [
     'No mini programs are installed on this device.',
     'Chưa có chương trình nhỏ nào được cài trên thiết bị này.',

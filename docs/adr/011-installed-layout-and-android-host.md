@@ -2,7 +2,8 @@
 
 - **Status:** ACCEPTED (Android host written in M7; CI build and device evidence
   still open). The iOS counterpart is ADR 018. Amended 2026-12-01: the
-  `PathHandler` suffix contract in §3.
+  `PathHandler` suffix contract in §3. The Ed25519 step is removed by ADR 042;
+  the layout, the bundle and the other install checks stand.
 - **Date:** 2026-11-28
 - **Milestone:** M5
 - **Supersedes:** nothing. Fills in the host and artifact details ADR 008 left

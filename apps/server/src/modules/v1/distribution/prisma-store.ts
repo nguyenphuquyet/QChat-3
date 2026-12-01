@@ -38,7 +38,6 @@ import {
 const PACKAGE_SELECT = {
   sha256: true,
   bytes: true,
-  keyId: true,
   storageKey: true,
   manifest: true,
 } as const;
@@ -46,7 +45,6 @@ const PACKAGE_SELECT = {
 type PackageRow = {
   sha256: string;
   bytes: number;
-  keyId: string;
   storageKey: string;
   manifest: unknown;
 };
@@ -91,7 +89,9 @@ const DETAIL_SELECT = {
     select: {
       rolloutPercent: true,
       updatedAt: true,
-      version: { select: { version: true, package: { select: PACKAGE_SELECT } } },
+      version: {
+        select: { version: true, package: { select: PACKAGE_SELECT } },
+      },
       previousVersion: {
         select: { version: true, package: { select: PACKAGE_SELECT } },
       },
@@ -149,9 +149,7 @@ async function load(appId: string) {
   return detail;
 }
 
-export function prismaStoreStore(
-  location: StoreLocationResolver,
-): StoreStore {
+export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
   return {
     async list() {
       const rows = await db.miniApp.findMany({
@@ -247,7 +245,6 @@ export function prismaStoreStore(
         cohort,
         sha256: target.package.sha256,
         bytes: target.package.bytes,
-        keyId: target.package.keyId,
         package: pkg,
         download,
       } satisfies StoreDownload;

@@ -1,11 +1,10 @@
 /**
  * The compile half of the build worker (ADR 027).
  *
- * Everything here is pure: an archive and a signer address in, bytes and a
- * diagnostic list out. The private key stays in the signing service (ADR 029).
- * The caller owns the job row, the timeout and the artifact store, so the
- * compiler can be tested without a database and can run in a child process that
- * is killed when it overruns.
+ * Everything here is pure: an archive in, bytes and a diagnostic list out. The
+ * caller owns the job row, the timeout and the artifact store, so the compiler
+ * can be tested without a database and can run in a child process that is
+ * killed when it overruns.
  *
  * The archive was already inspected on upload, but it is re-read here: the
  * object is untrusted input to this process, and a revision could have been
@@ -19,19 +18,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
 import {
-  finalizePackage,
-  prepareAppPackageFromDirectory,
+  createAppPackageFromDirectory,
   type Diagnostic,
   type PackageMetadata,
 } from "@qchat/miniapp-compiler";
 
 import { extractSource, SourceError } from "../src/services/miniapp-source";
-import {
-  httpSigner,
-  SignerError,
-  type Signer,
-  type SignerConfig,
-} from "../src/services/miniapp-signer";
 
 /** The oldest runtime a fresh build may target. Older versions exist only for
  * already-installed packages, which keep their own manifest. */
@@ -44,18 +36,14 @@ export type CompileInput = {
   name: string;
   version: string;
   permissions: readonly string[];
-  /** Where the signing service listens; the worker holds no private key. */
-  signer: SignerConfig;
 };
 
 export type CompileSuccess = {
   ok: true;
   bytes: Buffer;
   sha256: string;
-  /** The key the signer chose; the package row records it. */
-  keyId: string;
-  /** The signed manifest exactly as the compiler wrote it. It is JSON, so it
-   * crosses the process boundary and is stored verbatim. */
+  /** The manifest exactly as the compiler wrote it. It is JSON, so it crosses
+   * the process boundary and is stored verbatim. */
   manifest: unknown;
   diagnostics: Diagnostic[];
 };
@@ -76,7 +64,6 @@ export type WireCompileOutcome =
       ok: true;
       bytes: Uint8Array;
       sha256: string;
-      keyId: string;
       manifest: unknown;
       diagnostics: Diagnostic[];
     }
@@ -91,18 +78,17 @@ function failure(
 }
 
 /**
- * Compile one source archive into a signed `.qxpkg`.
+ * Compile one source archive into a `.qxpkg`.
  *
  * The archive is unpacked under a fresh directory in the OS temp area, never
  * under the storage root, and the directory is removed on every path out. A
  * file that would escape it is refused before it is written.
  *
- * The package is prepared here, signed by the separate signing service (ADR
- * 029), then finalized: the private key never enters this process.
+ * Packages are unsigned (ADR 042): this process is the only producer of the
+ * archives the store serves, and the installer checks structure and hashes.
  */
 export async function compileSource(
   input: CompileInput,
-  signer: Signer = httpSigner(input.signer),
 ): Promise<CompileOutcome> {
   let directory: string;
   try {
@@ -135,7 +121,7 @@ export async function compileSource(
       await writeFile(target, bytes, { mode: 0o600 });
     }
 
-    const result = prepareAppPackageFromDirectory(directory, {
+    const result = createAppPackageFromDirectory(directory, {
       appId: input.appId,
       name: input.name,
       version: input.version,
@@ -146,7 +132,7 @@ export async function compileSource(
       permissions: input.permissions as PackageMetadata["permissions"],
     });
 
-    if (!result.ok || !result.prepared) {
+    if (!result.ok || !result.created) {
       return failure(
         result.error?.code ?? "COMPILER_DIAGNOSTIC",
         result.error?.message ?? "The build failed.",
@@ -154,31 +140,12 @@ export async function compileSource(
       );
     }
 
-    let signed: Awaited<ReturnType<Signer["sign"]>>;
-    try {
-      signed = await signer.sign(result.prepared.canonical);
-    } catch (error) {
-      if (error instanceof SignerError)
-        return failure(error.code, error.message, result.diagnostics);
-      throw error;
-    }
-
-    const finalized = finalizePackage(result.prepared, signed.signature, signed.keyId);
-    if (!finalized.ok) {
-      return failure(
-        finalized.error.code,
-        finalized.error.message,
-        result.diagnostics,
-      );
-    }
-
-    const bytes = Buffer.from(finalized.value.bytes);
+    const bytes = Buffer.from(result.created.bytes);
     return {
       ok: true,
       bytes,
       sha256: createHash("sha256").update(bytes).digest("hex"),
-      keyId: signed.keyId,
-      manifest: finalized.value.manifest,
+      manifest: result.created.manifest,
       diagnostics: result.diagnostics,
     };
   } catch (error) {

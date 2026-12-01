@@ -79,12 +79,14 @@ function memoryVersions() {
         throw new ApiError(404, "VERSION_NOT_FOUND");
 
       if (patch.status === "REVOKED" && row.status !== "REVOKED") {
-        if (inRelease.has(row.id)) throw new ApiError(409, "VERSION_IN_RELEASE");
+        if (inRelease.has(row.id))
+          throw new ApiError(409, "VERSION_IN_RELEASE");
         row.status = "REVOKED";
         row.revokedAt = NOW;
         row.revokeReason = patch.reason ?? "";
       }
-      if (patch.releaseNotes !== undefined) row.releaseNotes = patch.releaseNotes;
+      if (patch.releaseNotes !== undefined)
+        row.releaseNotes = patch.releaseNotes;
       return { ...row };
     },
   };
@@ -96,13 +98,15 @@ function memoryVersions() {
     rows,
     setCaller: (userId: string, caller: VersionCaller) =>
       callers.set(userId, caller),
-    add: (options: {
-      developerId?: string;
-      version?: string;
-      status?: VersionStatus;
-      channels?: string[];
-      releaseNotes?: string;
-    } = {}) => {
+    add: (
+      options: {
+        developerId?: string;
+        version?: string;
+        status?: VersionStatus;
+        channels?: string[];
+        releaseNotes?: string;
+      } = {},
+    ) => {
       const id = pid(++sequence);
       const row: Row = {
         id,
@@ -113,7 +117,6 @@ function memoryVersions() {
         releaseNotes: options.releaseNotes ?? "",
         sha256: "a".repeat(64),
         bytes: 4096,
-        keyId: "prod-1",
         channels: options.channels ?? [],
         publishedAt: NOW,
         createdAt: NOW,
@@ -157,10 +160,7 @@ function setup() {
   return {
     ...memory,
     audits,
-    route: createV1Router(
-      versionRoutes(memory.store, memory.resolve),
-      deps,
-    ),
+    route: createV1Router(versionRoutes(memory.store, memory.resolve), deps),
   };
 }
 
@@ -193,7 +193,6 @@ test("versions are listed with their package identity", async () => {
   assert.equal(first.version, "1.0.0");
   assert.equal(first.packageId, one.packageId);
   assert.equal(first.sha256, one.sha256);
-  assert.equal(first.keyId, "prod-1");
   assert.deepEqual(first.channels, ["stable"]);
   assert.equal(first.manifest, undefined);
   assert.equal(
@@ -284,7 +283,10 @@ test("a revocation needs a reason and is one-way", async () => {
     }),
   );
   assert.equal(again.status, 200);
-  assert.equal((await again.json()).data.revokeReason, "signing key compromised");
+  assert.equal(
+    (await again.json()).data.revokeReason,
+    "signing key compromised",
+  );
 });
 
 test("a version in a release cannot be revoked", async () => {

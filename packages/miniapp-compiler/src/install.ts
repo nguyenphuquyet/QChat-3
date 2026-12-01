@@ -4,9 +4,10 @@
  * The store verifies a package before writing, extracts it into a staging
  * directory, moves that directory into place with one rename, and only then
  * updates the small `state.json` that names the current and previous versions.
- * A failed install leaves the previous version untouched. Android and iOS
- * implement the same layout and rules; the Node store is what the tests and the
- * desktop simulator use.
+ * A failed install leaves the previous version untouched. Verification is the
+ * unsigned contract of ADR 042: structure, manifest schema and every file hash.
+ * Android and iOS implement the same layout and rules; the Node store is what
+ * the tests and the desktop simulator use.
  */
 
 import {
@@ -21,7 +22,11 @@ import {
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { miniAppError, type MiniAppError, type MiniAppManifest } from "@qchat/miniapp-contracts";
+import {
+  miniAppError,
+  type MiniAppError,
+  type MiniAppManifest,
+} from "@qchat/miniapp-contracts";
 import {
   MANIFEST_FILE,
   PackageError,
@@ -33,8 +38,6 @@ import {
 } from "./package.js";
 
 export interface PackageStoreOptions {
-  /** Public keys by key id; the private key never reaches the app. */
-  publicKeys: Readonly<Record<string, string | import("node:crypto").KeyObject>>;
   /** The runtime version used for `minRuntimeVersion`. */
   runtimeVersion: string;
   /** `appId@version` entries that may not be installed. */
@@ -89,7 +92,10 @@ function emptyState(): AppState {
 export class PackageStore {
   private readonly options: PackageStoreOptions;
 
-  constructor(readonly root: string, options: PackageStoreOptions) {
+  constructor(
+    readonly root: string,
+    options: PackageStoreOptions,
+  ) {
     this.options = options;
   }
 
@@ -109,8 +115,10 @@ export class PackageStore {
   readState(appId: string): AppState {
     const state = readJsonFile<AppState>(this.statePath(appId));
     if (!state) return emptyState();
-    if (typeof state.current !== "string" && state.current !== null) throw fail("PACKAGE_INSTALL_FAILED");
-    if (typeof state.previous !== "string" && state.previous !== null) throw fail("PACKAGE_INSTALL_FAILED");
+    if (typeof state.current !== "string" && state.current !== null)
+      throw fail("PACKAGE_INSTALL_FAILED");
+    if (typeof state.previous !== "string" && state.previous !== null)
+      throw fail("PACKAGE_INSTALL_FAILED");
     return { current: state.current, previous: state.previous };
   }
 
@@ -127,23 +135,30 @@ export class PackageStore {
   install(bytes: Uint8Array): PackageResult<InstalledPackage> {
     try {
       const verified = verifyPackage(bytes, {
-        publicKeys: this.options.publicKeys,
         runtimeVersion: this.options.runtimeVersion,
         limits: this.options.limits,
       });
       if (!verified.ok) return verified;
       const { manifest, files } = verified.value;
       const appId = manifest.appId;
-      if (this.isRevoked(appId, manifest.version)) throw fail("PACKAGE_REVOKED");
+      if (this.isRevoked(appId, manifest.version))
+        throw fail("PACKAGE_REVOKED");
 
       const state = this.readState(appId);
-      if (state.current !== null && compareVersions(manifest.version, state.current) < 0 && !this.options.allowDowngrade) {
+      if (
+        state.current !== null &&
+        compareVersions(manifest.version, state.current) < 0 &&
+        !this.options.allowDowngrade
+      ) {
         throw fail("PACKAGE_DOWNGRADE_BLOCKED");
       }
 
       const versions = this.versionsDir(appId);
       mkdirSync(versions, { recursive: true });
-      const staging = join(this.appDir(appId), `.staging-${randomBytes(8).toString("hex")}`);
+      const staging = join(
+        this.appDir(appId),
+        `.staging-${randomBytes(8).toString("hex")}`,
+      );
       mkdirSync(staging, { recursive: true });
       try {
         for (const [path, content] of files) {
@@ -151,13 +166,20 @@ export class PackageStore {
           mkdirSync(join(target, ".."), { recursive: true });
           writeFileSync(target, content);
         }
-        writeFileSync(join(staging, MANIFEST_FILE), JSON.stringify(manifest), "utf8");
+        writeFileSync(
+          join(staging, MANIFEST_FILE),
+          JSON.stringify(manifest),
+          "utf8",
+        );
 
         const target = join(versions, manifest.version);
         let trash: string | null = null;
         try {
           if (existsSync(target)) {
-            trash = join(this.appDir(appId), `.trash-${randomBytes(8).toString("hex")}`);
+            trash = join(
+              this.appDir(appId),
+              `.trash-${randomBytes(8).toString("hex")}`,
+            );
             renameSync(target, trash);
             renameSync(staging, target);
           } else {
@@ -165,12 +187,14 @@ export class PackageStore {
           }
         } catch (cause) {
           // Put the previous version back before reporting the failure.
-          if (trash !== null && !existsSync(target) && existsSync(trash)) renameSync(trash, target);
+          if (trash !== null && !existsSync(target) && existsSync(trash))
+            renameSync(trash, target);
           throw cause;
         }
         const next: AppState = {
           current: manifest.version,
-          previous: state.current === manifest.version ? state.previous : state.current,
+          previous:
+            state.current === manifest.version ? state.previous : state.current,
         };
         try {
           this.writeState(appId, next);
@@ -191,7 +215,10 @@ export class PackageStore {
     } catch (cause) {
       return {
         ok: false,
-        error: cause instanceof PackageError ? cause.error : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)),
+        error:
+          cause instanceof PackageError
+            ? cause.error
+            : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)),
       };
     }
   }
@@ -201,9 +228,14 @@ export class PackageStore {
     const state = this.readState(appId);
     if (state.current === null) return null;
     const directory = join(this.versionsDir(appId), state.current);
-    const manifest = readJsonFile<MiniAppManifest>(join(directory, MANIFEST_FILE));
+    const manifest = readJsonFile<MiniAppManifest>(
+      join(directory, MANIFEST_FILE),
+    );
     if (!manifest || manifest.version !== state.current) {
-      throw fail("PACKAGE_INSTALL_FAILED", "The current version is missing or corrupt.");
+      throw fail(
+        "PACKAGE_INSTALL_FAILED",
+        "The current version is missing or corrupt.",
+      );
     }
     return { manifest, directory };
   }
@@ -212,19 +244,31 @@ export class PackageStore {
   rollback(appId: string): PackageResult<InstalledPackage> {
     try {
       const state = this.readState(appId);
-      if (state.previous === null) throw fail("PACKAGE_INSTALL_FAILED", "There is no previous version.");
+      if (state.previous === null)
+        throw fail("PACKAGE_INSTALL_FAILED", "There is no previous version.");
       const directory = join(this.versionsDir(appId), state.previous);
-      const manifest = readJsonFile<MiniAppManifest>(join(directory, MANIFEST_FILE));
+      const manifest = readJsonFile<MiniAppManifest>(
+        join(directory, MANIFEST_FILE),
+      );
       if (!manifest || manifest.version !== state.previous) {
-        throw fail("PACKAGE_INSTALL_FAILED", "The previous version is missing or corrupt.");
+        throw fail(
+          "PACKAGE_INSTALL_FAILED",
+          "The previous version is missing or corrupt.",
+        );
       }
-      const next: AppState = { current: state.previous, previous: state.current };
+      const next: AppState = {
+        current: state.previous,
+        previous: state.current,
+      };
       this.writeState(appId, next);
       return { ok: true, value: { manifest, directory } };
     } catch (cause) {
       return {
         ok: false,
-        error: cause instanceof PackageError ? cause.error : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)),
+        error:
+          cause instanceof PackageError
+            ? cause.error
+            : miniAppError("PACKAGE_INSTALL_FAILED", String(cause)),
       };
     }
   }
@@ -248,10 +292,17 @@ export class PackageStore {
   }
 
   private prune(appId: string, state: AppState): void {
-    const keep = new Set([state.current, state.previous].filter((value): value is string => value !== null));
+    const keep = new Set(
+      [state.current, state.previous].filter(
+        (value): value is string => value !== null,
+      ),
+    );
     for (const version of this.versions(appId)) {
       if (!keep.has(version)) {
-        rmSync(join(this.versionsDir(appId), version), { recursive: true, force: true });
+        rmSync(join(this.versionsDir(appId), version), {
+          recursive: true,
+          force: true,
+        });
       }
     }
   }
@@ -268,7 +319,8 @@ export class FileStorageAdapter {
 
   constructor(root: string, appId: string, quotaBytes = 10 * 1024 * 1024) {
     checkAppId(appId);
-    if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 0) throw new RangeError("invalid storage quota");
+    if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 0)
+      throw new RangeError("invalid storage quota");
     this.directory = join(root, "storage", appId);
     this.quota = quotaBytes;
   }
@@ -278,7 +330,12 @@ export class FileStorageAdapter {
   }
 
   private checkKey(key: string): void {
-    if (typeof key !== "string" || key.length === 0 || key.length > 256 || /[\u0000-\u001f]/.test(key)) {
+    if (
+      typeof key !== "string" ||
+      key.length === 0 ||
+      key.length > 256 ||
+      /[\u0000-\u001f]/.test(key)
+    ) {
       throw new PackageError(miniAppError("STORAGE_KEY_INVALID"));
     }
   }
@@ -288,8 +345,12 @@ export class FileStorageAdapter {
     const path = this.file(key);
     if (!existsSync(path)) return null;
     try {
-      const record = JSON.parse(readFileSync(path, "utf8")) as { key?: unknown; value?: unknown };
-      if (record.key !== key || typeof record.value !== "string") throw new Error("record");
+      const record = JSON.parse(readFileSync(path, "utf8")) as {
+        key?: unknown;
+        value?: unknown;
+      };
+      if (record.key !== key || typeof record.value !== "string")
+        throw new Error("record");
       return record.value;
     } catch {
       throw new PackageError(miniAppError("STORAGE_CORRUPT"));
@@ -298,13 +359,17 @@ export class FileStorageAdapter {
 
   write(key: string, value: string): void {
     this.checkKey(key);
-    if (typeof value !== "string") throw new PackageError(miniAppError("API_INVALID_ARGUMENT"));
+    if (typeof value !== "string")
+      throw new PackageError(miniAppError("API_INVALID_ARGUMENT"));
     mkdirSync(this.directory, { recursive: true });
     const path = this.file(key);
     const previous = existsSync(path) ? statSync(path).size : 0;
-    const used = this.entriesRaw().reduce((total, entry) => total + entry.bytes, 0) - previous;
+    const used =
+      this.entriesRaw().reduce((total, entry) => total + entry.bytes, 0) -
+      previous;
     const bytes = Buffer.byteLength(JSON.stringify({ key, value }), "utf8");
-    if (used + bytes > this.quota) throw new PackageError(miniAppError("STORAGE_QUOTA_EXCEEDED"));
+    if (used + bytes > this.quota)
+      throw new PackageError(miniAppError("STORAGE_QUOTA_EXCEEDED"));
     writeJsonAtomic(path, { key, value });
   }
 
@@ -328,9 +393,17 @@ export class FileStorageAdapter {
       if (!name.endsWith(".json")) continue;
       const path = join(this.directory, name);
       try {
-        const record = JSON.parse(readFileSync(path, "utf8")) as { key?: unknown; value?: unknown };
-        if (typeof record.key !== "string" || typeof record.value !== "string") continue;
-        result.push({ key: record.key, value: record.value, bytes: statSync(path).size });
+        const record = JSON.parse(readFileSync(path, "utf8")) as {
+          key?: unknown;
+          value?: unknown;
+        };
+        if (typeof record.key !== "string" || typeof record.value !== "string")
+          continue;
+        result.push({
+          key: record.key,
+          value: record.value,
+          bytes: statSync(path).size,
+        });
       } catch {
         continue;
       }

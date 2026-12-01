@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import type { AddressInfo } from "node:net";
 
 import { verifyPackage } from "@qchat/miniapp-compiler";
 
@@ -14,13 +12,6 @@ import {
   putArtifact,
   readArtifact,
 } from "../apps/server/src/services/miniapp-storage";
-import {
-  signerFromEnv,
-  SignerError,
-  type SignerConfig,
-} from "../apps/server/src/services/miniapp-signer";
-import { createKeyRegistry } from "../apps/server/signer/registry";
-import { createSignerServer } from "../apps/server/signer/server";
 import {
   compileSource,
   type CompileInput,
@@ -56,7 +47,9 @@ function zip(files: { name: string; data: string | Buffer }[]): Buffer {
   const centrals: Buffer[] = [];
   let offset = 0;
   for (const file of files) {
-    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+    const data = Buffer.isBuffer(file.data)
+      ? file.data
+      : Buffer.from(file.data);
     const name = Buffer.from(file.name, "utf8");
     const checksum = crc(data);
     const local = Buffer.alloc(30);
@@ -97,51 +90,15 @@ const sourceZip = (prefix = "") =>
   zip([
     {
       name: `${prefix}app.json`,
-      data: JSON.stringify({ pages: ["pages/index/index"], qxColorScheme: "dark" }),
+      data: JSON.stringify({
+        pages: ["pages/index/index"],
+        qxColorScheme: "dark",
+      }),
     },
     { name: `${prefix}app.js`, data: "App({})" },
     { name: `${prefix}pages/index/index.wxml`, data: "<view>hi</view>" },
     { name: `${prefix}pages/index/index.js`, data: "Page({})" },
   ]);
-
-const keys = generateKeyPairSync("ed25519");
-const PUBLIC_KEY = keys.publicKey;
-const PRIVATE_PEM = keys.privateKey.export({
-  type: "pkcs8",
-  format: "pem",
-}) as string;
-const KEY_ID = "test-key";
-
-/* A real signing service on an ephemeral port: the compile calls it over HTTP,
- * exactly as the worker does in production (ADR 029). It starts in a `before`
- * hook because the test runner loads this file as CommonJS. */
-const SIGNER_TOKEN = "test-signer-token-0123456789";
-const SIGNER: SignerConfig = { url: "", token: SIGNER_TOKEN };
-const signerRegistry = createKeyRegistry({
-  document: {
-    keys: [
-      {
-        id: KEY_ID,
-        privateKey: PRIVATE_PEM,
-        status: "ACTIVE",
-        createdAt: "2026-11-29T00:00:00.000Z",
-        rotatedAt: null,
-        revokedAt: null,
-      },
-    ],
-  },
-});
-const signerServer = createSignerServer({
-  registry: signerRegistry,
-  token: SIGNER_TOKEN,
-});
-test.before(async () => {
-  await new Promise<void>((resolve) =>
-    signerServer.listen(0, "127.0.0.1", () => resolve()),
-  );
-  SIGNER.url = `http://127.0.0.1:${(signerServer.address() as AddressInfo).port}`;
-});
-test.after(() => new Promise<void>((resolve) => signerServer.close(() => resolve())));
 
 const input = (source: Buffer = sourceZip()): CompileInput => ({
   source,
@@ -149,7 +106,6 @@ const input = (source: Buffer = sourceZip()): CompileInput => ({
   name: "Notes",
   version: "1.0.0",
   permissions: [],
-  signer: SIGNER,
 });
 
 const BUILD_ID = "11111111-1111-4111-8111-111111111111";
@@ -175,7 +131,8 @@ function memoryStore(
       appId: "acme.notes",
       name: "Notes",
       version: "1.0.0",
-      sourceKey: "sources/acme.notes/22222222-2222-4222-8222-222222222222/r1-abcdef12.zip",
+      sourceKey:
+        "sources/acme.notes/22222222-2222-4222-8222-222222222222/r1-abcdef12.zip",
       permissions: [],
       attempts: 0,
       appRevoked: false,
@@ -241,7 +198,6 @@ const successCompile: CompileRunner = async () => ({
   ok: true,
   bytes: compiled,
   sha256: SHA,
-  keyId: KEY_ID,
   manifest: MANIFEST,
   diagnostics: [],
 });
@@ -255,7 +211,6 @@ function deps(
     compile: successCompile,
     readSource: async () => Buffer.from("source archive"),
     putArtifact: async () => {},
-    signer: SIGNER,
     timeoutMs: 5_000,
     cancelPollMs: 10,
     logLimit: 4_096,
@@ -277,7 +232,7 @@ test("extractSource removes the shared top-level folder", () => {
   assert.match(extracted.files.get("app.json")!.toString("utf8"), /pages/);
 });
 
-test("a source archive compiles into a signed, verifiable package", async () => {
+test("a source archive compiles into an unsigned, verifiable package", async () => {
   const outcome = await compileSource(input());
   assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.message);
   if (!outcome.ok) return;
@@ -285,13 +240,13 @@ test("a source archive compiles into a signed, verifiable package", async () => 
   assert.equal(outcome.bytes.subarray(0, 2).toString("utf8"), "PK");
   assert.equal(outcome.sha256.length, 64);
   const verified = verifyPackage(outcome.bytes, {
-    publicKeys: { [KEY_ID]: PUBLIC_KEY },
     runtimeVersion: "1.0.0",
   });
   assert.equal(verified.ok, true, verified.ok ? "" : verified.error.message);
   if (!verified.ok) return;
 
   const manifest = verified.value.manifest;
+  assert.equal("signature" in manifest, false);
   assert.deepEqual(outcome.manifest, manifest);
   assert.equal(manifest.appId, "acme.notes");
   assert.equal(manifest.version, "1.0.0");
@@ -313,10 +268,13 @@ test("a source archive without app.json is refused, not compiled", async () => {
 test("the child process produces the same package", async () => {
   const runner = childCompileRunner(process.execArgv);
   const outcome = await runner(input(), AbortSignal.timeout(60_000));
-  assert.equal(outcome.ok, true, outcome.ok ? "" : `${outcome.code}: ${outcome.message}`);
+  assert.equal(
+    outcome.ok,
+    true,
+    outcome.ok ? "" : `${outcome.code}: ${outcome.message}`,
+  );
   if (!outcome.ok) return;
   const verified = verifyPackage(outcome.bytes, {
-    publicKeys: { [KEY_ID]: PUBLIC_KEY },
     runtimeVersion: "1.0.0",
   });
   assert.equal(verified.ok, true, verified.ok ? "" : verified.error.message);
@@ -338,43 +296,6 @@ test("only the TypeScript loader survives into the child", () => {
     "--import",
     "file:///repo/node_modules/tsx/dist/loader.mjs",
   ]);
-});
-
-test("the signing service address is read from the environment or refused", () => {
-  assert.equal(signerFromEnv({}), null);
-  const config = signerFromEnv({
-    MINIAPP_SIGNER_URL: "http://127.0.0.1:4310/",
-    MINIAPP_SIGNER_TOKEN: "test-token-0123456789",
-  });
-  assert.equal(config?.url, "http://127.0.0.1:4310");
-  assert.equal(config?.token, "test-token-0123456789");
-  assert.throws(
-    () => signerFromEnv({ MINIAPP_SIGNER_URL: "http://127.0.0.1:4310" }),
-    /MINIAPP_SIGNER_TOKEN/,
-  );
-  assert.throws(
-    () => signerFromEnv({ MINIAPP_SIGNER_TOKEN: "test-token-0123456789" }),
-    /MINIAPP_SIGNER_URL/,
-  );
-  assert.throws(
-    () =>
-      signerFromEnv({
-        MINIAPP_SIGNER_URL: "ftp://127.0.0.1:4310",
-        MINIAPP_SIGNER_TOKEN: "test-token-0123456789",
-      }),
-    /http/,
-  );
-});
-
-test("an unreachable signing service fails the compile with its code", async () => {
-  const outcome = await compileSource(input(), {
-    sign: async () => {
-      throw new SignerError("SIGNING_UNAVAILABLE", "down");
-    },
-  });
-  assert.equal(outcome.ok, false);
-  if (outcome.ok) return;
-  assert.equal(outcome.code, "SIGNING_UNAVAILABLE");
 });
 
 /* ---------------------------------------------------------------- run build */
@@ -402,7 +323,6 @@ test("a successful build stores the artifact and marks the row", async () => {
   assert.equal(row.artifact?.bytes, compiled.length);
   assert.equal(row.artifact?.miniAppId, "33333333-3333-4333-8333-333333333333");
   assert.equal(row.artifact?.version, "1.0.0");
-  assert.equal(row.artifact?.keyId, KEY_ID);
   assert.deepEqual(row.artifact?.manifest, MANIFEST);
   assert.match(row.artifact!.log, /artifact stored/);
 });
@@ -417,7 +337,13 @@ test("a compile failure is recorded with its code and diagnostics", async () => 
         code: "COMPILER_DIAGNOSTIC",
         message: "Unexpected tag <foo>.",
         diagnostics: [
-          { code: "COMPILER_DIAGNOSTIC", message: "Unexpected tag <foo>.", file: "pages/index/index.wxml", line: 1, column: 1 },
+          {
+            code: "COMPILER_DIAGNOSTIC",
+            message: "Unexpected tag <foo>.",
+            file: "pages/index/index.wxml",
+            line: 1,
+            column: 1,
+          },
         ],
       }),
     }),
@@ -437,7 +363,13 @@ test("a cancel request stops a running build", async () => {
     new Promise((settle) => {
       signal.addEventListener(
         "abort",
-        () => settle({ ok: false, code: "BUILD_CANCELLED", message: "stopped", diagnostics: [] }),
+        () =>
+          settle({
+            ok: false,
+            code: "BUILD_CANCELLED",
+            message: "stopped",
+            diagnostics: [],
+          }),
         { once: true },
       );
     });
@@ -454,7 +386,13 @@ test("a build that overruns its timeout fails instead of hanging", async () => {
     new Promise((settle) => {
       signal.addEventListener(
         "abort",
-        () => settle({ ok: false, code: "BUILD_TIMEOUT", message: "too slow", diagnostics: [] }),
+        () =>
+          settle({
+            ok: false,
+            code: "BUILD_TIMEOUT",
+            message: "too slow",
+            diagnostics: [],
+          }),
         { once: true },
       );
     });
@@ -475,7 +413,13 @@ test("a build another worker claimed is skipped, not compiled", async () => {
     deps(store, {
       compile: async () => {
         called = true;
-        return { ok: true, bytes: compiled, sha256: SHA, keyId: KEY_ID, manifest: MANIFEST, diagnostics: [] };
+        return {
+          ok: true,
+          bytes: compiled,
+          sha256: SHA,
+          manifest: MANIFEST,
+          diagnostics: [],
+        };
       },
     }),
   );
@@ -483,20 +427,10 @@ test("a build another worker claimed is skipped, not compiled", async () => {
   assert.equal(called, false);
 });
 
-test("a build without source or without a signer fails with a clear code", async () => {
+test("a build without source or with a revoked app fails with a clear code", async () => {
   const missingSource = memoryStore({ job: { sourceKey: "" } });
-  assert.equal(
-    await runBuild(BUILD_ID, deps(missingSource.store)),
-    "FAILED",
-  );
+  assert.equal(await runBuild(BUILD_ID, deps(missingSource.store)), "FAILED");
   assert.equal(missingSource.row.failure?.code, "SOURCE_REQUIRED");
-
-  const noSigner = memoryStore();
-  assert.equal(
-    await runBuild(BUILD_ID, deps(noSigner.store, { signer: null })),
-    "FAILED",
-  );
-  assert.equal(noSigner.row.failure?.code, "SIGNING_UNAVAILABLE");
 
   const revoked = memoryStore({ job: { appRevoked: true } });
   assert.equal(await runBuild(BUILD_ID, deps(revoked.store)), "FAILED");

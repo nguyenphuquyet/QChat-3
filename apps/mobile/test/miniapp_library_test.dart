@@ -28,7 +28,6 @@ MiniAppManifest _manifest(
   files: [
     MiniAppManifestFile(path: 'app.json', sha256: 'a' * 64, bytes: 12),
   ],
-  keyId: 'test',
 );
 
 StoreApp _storeApp(
@@ -86,7 +85,6 @@ Future<MiniAppInstallResult> _install(
       'version': version,
       'name': name,
       'entry': 'pages/index/index',
-      'keyId': 'test',
       'fingerprint': fingerprint * (fingerprint.length == 64 ? 1 : 64),
       'installedAt': _now.toIso8601String(),
       'files': 1,

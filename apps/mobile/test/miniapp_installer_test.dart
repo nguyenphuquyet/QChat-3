@@ -12,15 +12,6 @@ import 'package:qchat/features/miniapps_host/miniapp_package.dart';
 Uint8List fixture(String version) =>
     File('test/fixtures/miniapp/fixture-$version.qxpkg').readAsBytesSync();
 
-Map<String, String> trustedKeys() {
-  final key = jsonDecode(
-    File('test/fixtures/miniapp/fixture-key.json').readAsStringSync(),
-  ) as Map<String, Object?>;
-  return <String, String>{
-    key['keyId']! as String: key['publicKeyBase64']! as String,
-  };
-}
-
 /// One temporary install root per test; the callback mirrors the layout the
 /// Android host derives from its own `filesDir`.
 class FixtureInstaller {
@@ -30,7 +21,6 @@ class FixtureInstaller {
     final root = await Directory.systemTemp.createTemp('qchat-miniapp-test-');
     final installer = MiniAppInstaller(
       runtimeVersion: '1.0.0',
-      trustedKeys: trustedKeys(),
       versionDir: (appId, version) async =>
           p.join(root.path, 'apps', appId, version),
     );
@@ -92,7 +82,6 @@ void main() {
     expect(marker['formatVersion'], 1);
     expect(marker['appId'], 'qchat.fixture');
     expect(marker['version'], '1.0.0');
-    expect(marker['keyId'], 'fixture-test-key');
     expect((marker['fingerprint']! as String).length, 64);
     expect((marker['packageSha256']! as String).length, 64);
     expect(result.packageSha256, marker['packageSha256']);
@@ -168,15 +157,15 @@ void main() {
   test('a failed verification leaves no directory behind', () async {
     final installer = MiniAppInstaller(
       runtimeVersion: '1.0.0',
-      trustedKeys: const <String, String>{},
-      signaturePolicy: MiniAppSignaturePolicy.required,
       versionDir: (appId, version) async =>
           p.join(fixtureInstaller.root.path, 'apps', appId, version),
     );
 
     expect(
-      await errorCode(installer.install(fixture('1.0.0'))),
-      'PACKAGE_SIGNATURE_INVALID',
+      await errorCode(
+        installer.install(Uint8List.fromList(utf8.encode('not a zip'))),
+      ),
+      'PACKAGE_FORMAT_UNSUPPORTED',
     );
     expect(
       await Directory(
@@ -184,26 +173,6 @@ void main() {
       ).exists(),
       isFalse,
     );
-  });
-
-  test('the store policy installs an untrusted package with a warning', () async {
-    final installer = MiniAppInstaller(
-      runtimeVersion: '1.0.0',
-      trustedKeys: const <String, String>{},
-      versionDir: (appId, version) async =>
-          p.join(fixtureInstaller.root.path, 'apps', appId, version),
-    );
-
-    final result = await installer.install(fixture('1.0.0'));
-
-    expect(result.installed, isTrue);
-    expect(result.signatureWarning, 'PACKAGE_SIGNATURE_INVALID');
-    final marker =
-        jsonDecode(
-              File(p.join(result.versionDir, 'install.json')).readAsStringSync(),
-            )
-            as Map<String, Object?>;
-    expect(marker['signatureWarning'], 'PACKAGE_SIGNATURE_INVALID');
   });
 
   test('a stale staging directory is removed and never listed', () async {

@@ -86,7 +86,6 @@ Map<String, dynamic> _downloadJson() => {
   'cohort': 'current',
   'sha256': 'a' * 64,
   'bytes': 2048,
-  'keyId': 'key-1',
   'package': _packageJson(),
   'download': {
     'url': 'https://s3.example/signed/hello.qxpkg?x=1',

@@ -206,7 +206,6 @@ class StoreDownload {
     required this.cohort,
     required this.sha256,
     required this.bytes,
-    required this.keyId,
     required this.package,
     required this.download,
   });
@@ -218,7 +217,6 @@ class StoreDownload {
     cohort: _string(json, 'cohort'),
     sha256: _string(json, 'sha256'),
     bytes: _int(json, 'bytes'),
-    keyId: _string(json, 'keyId'),
     package: StorePackage.fromJson(_map(json, 'package')),
     download: StoreLocation.fromJson(_map(json, 'download')),
   );
@@ -229,7 +227,6 @@ class StoreDownload {
   final String cohort;
   final String sha256;
   final int bytes;
-  final String keyId;
   final StorePackage package;
   final StoreLocation download;
 }

@@ -1,32 +1,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { generateKeyPairSync, type KeyObject } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   FileStorageAdapter,
+  MANIFEST_FILE,
   PackageStore,
   createAppPackage,
   createAppPackageFromDirectory,
   createPackage,
-  prepareAppPackage,
+  crc32,
+  makeZip,
   renderWxml,
   reviveWxml,
   verifyPackage,
-  writeUnsignedPackage,
   type AppPackageResult,
   type PackageFileInput,
   type ViewBundle,
 } from "../src/index.js";
 
-const keys = generateKeyPairSync("ed25519");
-const other = generateKeyPairSync("ed25519");
-const PUBLIC: Record<string, KeyObject> = { "test-key": keys.publicKey };
 const HELLO = join(process.cwd(), "..", "miniapp-examples-v2", "qchat-hello");
 
 const SOURCES: Record<string, string> = {
-  "app.json": JSON.stringify({ pages: ["pages/index/index"], qxColorScheme: "light" }),
+  "app.json": JSON.stringify({
+    pages: ["pages/index/index"],
+    qxColorScheme: "light",
+  }),
   "app.js": "App({});",
   "app.wxss": ".page{color:#000}",
   "pages/index/index.wxml": '<view class="page">{{title}}</view>',
@@ -40,8 +47,6 @@ const OPTIONS = {
   version: "1.0.0",
   name: "Hello",
   minRuntimeVersion: "0.1.0",
-  keyId: "test-key",
-  privateKey: keys.privateKey,
 };
 
 function read(path: string): string | null {
@@ -49,10 +54,15 @@ function read(path: string): string | null {
 }
 
 function sourceFiles(): PackageFileInput[] {
-  return Object.entries(SOURCES).map(([path, text]) => ({ path, bytes: Buffer.from(text, "utf8") }));
+  return Object.entries(SOURCES).map(([path, text]) => ({
+    path,
+    bytes: Buffer.from(text, "utf8"),
+  }));
 }
 
-function unwrap<T>(result: { ok: true; value: T } | { ok: false; error: { message: string } }): T {
+function unwrap<T>(
+  result: { ok: true; value: T } | { ok: false; error: { message: string } },
+): T {
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 }
@@ -74,7 +84,10 @@ function createApp(overrides: Partial<typeof OPTIONS> = {}): AppPackageResult {
   return result;
 }
 
-function build(files: PackageFileInput[], overrides: Partial<typeof OPTIONS> = {}) {
+function build(
+  files: PackageFileInput[],
+  overrides: Partial<typeof OPTIONS> = {},
+) {
   return unwrap(createPackage(files, { ...OPTIONS, ...overrides }));
 }
 
@@ -88,63 +101,89 @@ test("a compiled package round-trips through create and verify", () => {
   assert.equal(created.manifest.format, "qxpkg");
   assert.equal(created.manifest.appId, "qchat.hello");
   assert.equal(created.manifest.entry, "pages/index/index");
-  assert.ok(created.manifest.files.some((file) => file.path === "build/view.json"));
+  assert.ok(
+    created.manifest.files.some((file) => file.path === "build/view.json"),
+  );
 
-  const verified = unwrap(verifyPackage(created.bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" }));
+  const verified = unwrap(
+    verifyPackage(created.bytes, { runtimeVersion: "0.1.0" }),
+  );
   assert.deepEqual(verified.manifest, created.manifest);
-  assert.equal(verified.files.get("app.json")?.toString("utf8"), SOURCES["app.json"]);
+  assert.equal(
+    verified.files.get("app.json")?.toString("utf8"),
+    SOURCES["app.json"],
+  );
   assert.equal(verified.files.size, created.manifest.files.length);
 
-  const bundle = JSON.parse(verified.files.get("build/view.json")!.toString("utf8")) as ViewBundle;
+  const bundle = JSON.parse(
+    verified.files.get("build/view.json")!.toString("utf8"),
+  ) as ViewBundle;
   assert.equal(bundle.format, "qchat-view-bundle");
   assert.equal(bundle.formatVersion, 1);
   assert.deepEqual(Object.keys(bundle.pages), ["pages/index/index"]);
   assert.match(bundle.pages["pages/index/index"].css, /16 \* var\(--qchat-rpx/);
 
-  const rendered = renderWxml(reviveWxml(bundle.pages["pages/index/index"].wxml), { title: "Hello" });
+  const rendered = renderWxml(
+    reviveWxml(bundle.pages["pages/index/index"].wxml),
+    { title: "Hello" },
+  );
   assert.equal(rendered.ok, true);
   assert.match(JSON.stringify(rendered.ok ? rendered.value : null), /Hello/);
 });
 
-test("an unsigned archive carries the manifest but no signature", () => {
-  const prepared = prepareAppPackage(read, {
-    appId: OPTIONS.appId,
-    version: OPTIONS.version,
-    name: OPTIONS.name,
-    minRuntimeVersion: OPTIONS.minRuntimeVersion,
-  });
-  assert.equal(prepared.ok, true, prepared.error?.message);
-  assert.ok(prepared.prepared);
-
-  const unsigned = unwrap(writeUnsignedPackage(prepared.prepared));
-  const bytes = Buffer.from(unsigned.bytes);
-  assert.equal(bytes.subarray(0, 2).toString("latin1"), "PK");
-  const text = bytes.toString("latin1");
+test("a built archive carries the manifest but no signature", () => {
+  const created = createApp().created!;
+  const text = created.bytes.toString("latin1");
   assert.match(text, /manifest\.json/);
   assert.equal(text.includes("signature.ed25519"), false);
   assert.equal(text.includes('"signature"'), false);
-
-  const refused = verifyPackage(bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
-  assert.equal(refused.ok, false);
-  assert.equal(!refused.ok && refused.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
+  assert.equal("signature" in created.manifest, false);
 });
 
-test("a wrong key or a tampered package is rejected", () => {
+test("a legacy signature entry and manifest key are ignored", () => {
   const created = createApp().created!;
-  const wrong = verifyPackage(created.bytes, { publicKeys: { "test-key": other.publicKey }, runtimeVersion: "0.1.0" });
-  assert.equal(wrong.ok, false);
-  assert.equal(!wrong.ok && wrong.error.code, "PACKAGE_SIGNATURE_INVALID");
+  const verified = unwrap(
+    verifyPackage(created.bytes, { runtimeVersion: "0.1.0" }),
+  );
+  const manifest = {
+    ...verified.manifest,
+    signature: { algorithm: "Ed25519", value: "c2ln", keyId: "retired" },
+  };
+  const entry = (name: string, bytes: Buffer) => ({
+    name,
+    bytes,
+    method: 0,
+    crc: crc32(bytes),
+  });
+  const archive = makeZip([
+    entry(MANIFEST_FILE, Buffer.from(JSON.stringify(manifest), "utf8")),
+    entry("signature.ed25519", Buffer.alloc(64, 1)),
+    ...[...verified.files].map(([path, bytes]) => entry(path, bytes)),
+  ]);
+  const result = verifyPackage(archive, { runtimeVersion: "0.1.0" });
+  assert.equal(result.ok, true, result.ok ? "" : result.error.message);
+  if (result.ok) {
+    assert.equal("signature" in result.value.manifest, false);
+    assert.equal(result.value.files.has("signature.ed25519"), false);
+    assert.equal(result.value.files.size, result.value.manifest.files.length);
+  }
+});
 
+test("a tampered package is rejected", () => {
+  const created = createApp().created!;
   // Flip one byte near the end of the archive: the central directory or a
-  // stored entry no longer matches its CRC, hash or signature.
+  // stored entry no longer matches its CRC or hash.
   const tampered = Buffer.from(created.bytes);
   tampered[tampered.length - 60] ^= 0xff;
-  const result = verifyPackage(tampered, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+  const result = verifyPackage(tampered, { runtimeVersion: "0.1.0" });
   assert.equal(result.ok, false);
   // The ZIP CRC is checked before the manifest hash, so either layer may catch
   // the edit; both mean the package is refused.
   assert.ok(
-    !result.ok && ["PACKAGE_HASH_MISMATCH", "PACKAGE_FORMAT_UNSUPPORTED"].includes(result.error.code),
+    !result.ok &&
+      ["PACKAGE_HASH_MISMATCH", "PACKAGE_FORMAT_UNSUPPORTED"].includes(
+        result.error.code,
+      ),
     !result.ok ? result.error.code : "verified",
   );
 });
@@ -155,41 +194,68 @@ test("ZIP64, encrypted entries and symbolic links are refused", () => {
 
   const zip64 = Buffer.from(archive);
   zip64.writeUInt32LE(0xffffffff, eocd + 16);
-  const zip64Result = verifyPackage(zip64, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+  const zip64Result = verifyPackage(zip64, { runtimeVersion: "0.1.0" });
   assert.equal(zip64Result.ok, false);
-  assert.equal(!zip64Result.ok && zip64Result.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
+  assert.equal(
+    !zip64Result.ok && zip64Result.error.code,
+    "PACKAGE_FORMAT_UNSUPPORTED",
+  );
 
   const encrypted = Buffer.from(archive);
-  encrypted.writeUInt16LE(encrypted.readUInt16LE(central + 8) | 0x1, central + 8);
-  const encryptedResult = verifyPackage(encrypted, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+  encrypted.writeUInt16LE(
+    encrypted.readUInt16LE(central + 8) | 0x1,
+    central + 8,
+  );
+  const encryptedResult = verifyPackage(encrypted, { runtimeVersion: "0.1.0" });
   assert.equal(encryptedResult.ok, false);
-  assert.equal(!encryptedResult.ok && encryptedResult.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
+  assert.equal(
+    !encryptedResult.ok && encryptedResult.error.code,
+    "PACKAGE_FORMAT_UNSUPPORTED",
+  );
 
   const symlink = Buffer.from(archive);
   symlink.writeUInt32LE(0xa1ff0000, central + 38);
-  const symlinkResult = verifyPackage(symlink, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+  const symlinkResult = verifyPackage(symlink, { runtimeVersion: "0.1.0" });
   assert.equal(symlinkResult.ok, false);
-  assert.equal(!symlinkResult.ok && symlinkResult.error.code, "PACKAGE_UNSAFE_PATH");
+  assert.equal(
+    !symlinkResult.ok && symlinkResult.error.code,
+    "PACKAGE_UNSAFE_PATH",
+  );
 });
 
 test("a package that needs a newer runtime is rejected", () => {
   const created = createApp({ minRuntimeVersion: "2.0.0" }).created!;
-  const result = verifyPackage(created.bytes, { publicKeys: PUBLIC, runtimeVersion: "1.9.9" });
+  const result = verifyPackage(created.bytes, { runtimeVersion: "1.9.9" });
   assert.equal(result.ok, false);
   assert.equal(!result.ok && result.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
 });
 
 test("unsafe paths, executables and a missing page file are rejected at build time", () => {
-  const bundle = createApp().created!.manifest.files.find((file) => file.path === "build/view.json")!;
+  const bundle = createApp().created!.manifest.files.find(
+    (file) => file.path === "build/view.json",
+  )!;
   const view = { path: bundle.path, bytes: Buffer.from("{}") };
 
-  const unsafe = createPackage([...sourceFiles(), view, { path: "../evil.js", bytes: Buffer.from("x") }], OPTIONS);
+  const unsafe = createPackage(
+    [...sourceFiles(), view, { path: "../evil.js", bytes: Buffer.from("x") }],
+    OPTIONS,
+  );
   assert.equal(unsafe.ok, false);
   assert.equal(!unsafe.ok && unsafe.error.code, "PACKAGE_UNSAFE_PATH");
 
-  const executable = createPackage([...sourceFiles(), view, { path: "tools/run.exe", bytes: Buffer.from("MZ") }], OPTIONS);
+  const executable = createPackage(
+    [
+      ...sourceFiles(),
+      view,
+      { path: "tools/run.exe", bytes: Buffer.from("MZ") },
+    ],
+    OPTIONS,
+  );
   assert.equal(executable.ok, false);
-  assert.equal(!executable.ok && executable.error.code, "PACKAGE_FORMAT_UNSUPPORTED");
+  assert.equal(
+    !executable.ok && executable.error.code,
+    "PACKAGE_FORMAT_UNSUPPORTED",
+  );
 
   const missing = createAppPackage(
     (path) => (path === "pages/index/index.wxml" ? null : read(path)),
@@ -202,26 +268,44 @@ test("unsafe paths, executables and a missing page file are rejected at build ti
 test("install, upgrade, rollback and version retention", () => {
   const root = tempRoot();
   try {
-    const store = new PackageStore(root, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+    const store = new PackageStore(root, { runtimeVersion: "0.1.0" });
     const first = unwrap(store.install(createApp().created!.bytes));
     assert.equal(first.manifest.version, "1.0.0");
     assert.equal(store.current("qchat.hello")?.manifest.version, "1.0.0");
 
-    const second = unwrap(store.install(createApp({ version: "1.1.0" }).created!.bytes));
+    const second = unwrap(
+      store.install(createApp({ version: "1.1.0" }).created!.bytes),
+    );
     assert.equal(second.manifest.version, "1.1.0");
-    assert.deepEqual(store.readState("qchat.hello"), { current: "1.1.0", previous: "1.0.0" });
+    assert.deepEqual(store.readState("qchat.hello"), {
+      current: "1.1.0",
+      previous: "1.0.0",
+    });
     assert.deepEqual(store.versions("qchat.hello"), ["1.1.0", "1.0.0"]);
 
     const rollback = store.rollback("qchat.hello");
     assert.equal(rollback.ok, true);
     assert.equal(store.current("qchat.hello")?.manifest.version, "1.0.0");
-    assert.deepEqual(store.readState("qchat.hello"), { current: "1.0.0", previous: "1.1.0" });
+    assert.deepEqual(store.readState("qchat.hello"), {
+      current: "1.0.0",
+      previous: "1.1.0",
+    });
 
     const installed = store.current("qchat.hello")!;
-    const content = readFileSync(join(installed.directory, "pages/index/index.js"), "utf8");
+    const content = readFileSync(
+      join(installed.directory, "pages/index/index.js"),
+      "utf8",
+    );
     assert.equal(content, SOURCES["pages/index/index.js"]);
-    const bundle = JSON.parse(readFileSync(join(installed.directory, "build/view.json"), "utf8")) as ViewBundle;
-    assert.equal(renderWxml(reviveWxml(bundle.pages["pages/index/index"].wxml), { title: "Installed" }).ok, true);
+    const bundle = JSON.parse(
+      readFileSync(join(installed.directory, "build/view.json"), "utf8"),
+    ) as ViewBundle;
+    assert.equal(
+      renderWxml(reviveWxml(bundle.pages["pages/index/index"].wxml), {
+        title: "Installed",
+      }).ok,
+      true,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -230,19 +314,28 @@ test("install, upgrade, rollback and version retention", () => {
 test("a downgrade and a revoked version are refused", () => {
   const root = tempRoot();
   try {
-    const store = new PackageStore(root, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
-    assert.equal(store.install(createApp({ version: "1.1.0" }).created!.bytes).ok, true);
+    const store = new PackageStore(root, { runtimeVersion: "0.1.0" });
+    assert.equal(
+      store.install(createApp({ version: "1.1.0" }).created!.bytes).ok,
+      true,
+    );
 
-    const downgrade = store.install(createApp({ version: "1.0.0" }).created!.bytes);
+    const downgrade = store.install(
+      createApp({ version: "1.0.0" }).created!.bytes,
+    );
     assert.equal(downgrade.ok, false);
-    assert.equal(!downgrade.ok && downgrade.error.code, "PACKAGE_DOWNGRADE_BLOCKED");
+    assert.equal(
+      !downgrade.ok && downgrade.error.code,
+      "PACKAGE_DOWNGRADE_BLOCKED",
+    );
 
     const revoked = new PackageStore(root, {
-      publicKeys: PUBLIC,
       runtimeVersion: "0.1.0",
       revoked: ["qchat.hello@1.2.0"],
     });
-    const blocked = revoked.install(createApp({ version: "1.2.0" }).created!.bytes);
+    const blocked = revoked.install(
+      createApp({ version: "1.2.0" }).created!.bytes,
+    );
     assert.equal(blocked.ok, false);
     assert.equal(!blocked.ok && blocked.error.code, "PACKAGE_REVOKED");
   } finally {
@@ -253,7 +346,6 @@ test("a downgrade and a revoked version are refused", () => {
 test("an oversized archive is rejected before reading its directory", () => {
   const created = createApp().created!;
   const result = verifyPackage(created.bytes, {
-    publicKeys: PUBLIC,
     runtimeVersion: "0.1.0",
     limits: { maxArchiveBytes: 16 },
   });
@@ -268,7 +360,11 @@ test("per-app storage is isolated, quota-limited and corruption-aware", () => {
     const second = new FileStorageAdapter(root, "qchat.two", 64);
     first.write("profile", '{"name":"Ada"}');
     assert.equal(first.read("profile"), '{"name":"Ada"}');
-    assert.equal(second.read("profile"), null, "another app cannot read the key");
+    assert.equal(
+      second.read("profile"),
+      null,
+      "another app cannot read the key",
+    );
     assert.deepEqual(first.entries(), [["profile", '{"name":"Ada"}']]);
 
     assert.throws(() => first.write("big", `"${"x".repeat(80)}"`), /quota/i);
@@ -301,15 +397,21 @@ test("a directory package ships binary assets and ignores stale build output", (
       mkdirSync(join(sourceRoot, path, ".."), { recursive: true });
       writeFileSync(join(sourceRoot, path), text);
     }
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3,
+    ]);
     writeFileSync(join(sourceRoot, "assets/icon.png"), png);
-    writeFileSync(join(sourceRoot, "build/view.json"), "{\"stale\":true}");
+    writeFileSync(join(sourceRoot, "build/view.json"), '{"stale":true}');
 
     const result = createAppPackageFromDirectory(sourceRoot, OPTIONS);
     assert.equal(result.ok, true, result.error?.message);
-    const verified = unwrap(verifyPackage(result.created!.bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" }));
+    const verified = unwrap(
+      verifyPackage(result.created!.bytes, { runtimeVersion: "0.1.0" }),
+    );
     assert.deepEqual(verified.files.get("assets/icon.png"), png);
-    const bundle = JSON.parse(verified.files.get("build/view.json")!.toString("utf8")) as ViewBundle;
+    const bundle = JSON.parse(
+      verified.files.get("build/view.json")!.toString("utf8"),
+    ) as ViewBundle;
     assert.equal(bundle.format, "qchat-view-bundle");
     assert.equal(Object.hasOwn(bundle, "stale"), false);
   } finally {
@@ -326,11 +428,16 @@ test("the qchat-hello sample compiles, installs and renders from the installed b
       name: "QChat Hello",
     });
     assert.equal(result.ok, true, result.error?.message);
-    assert.deepEqual(Object.keys(result.bundle!.pages), ["pages/index/index", "pages/about/about"]);
+    assert.deepEqual(Object.keys(result.bundle!.pages), [
+      "pages/index/index",
+      "pages/about/about",
+    ]);
 
-    const store = new PackageStore(root, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" });
+    const store = new PackageStore(root, { runtimeVersion: "0.1.0" });
     const installed = unwrap(store.install(result.created!.bytes));
-    const bundle = JSON.parse(readFileSync(join(installed.directory, "build/view.json"), "utf8")) as ViewBundle;
+    const bundle = JSON.parse(
+      readFileSync(join(installed.directory, "build/view.json"), "utf8"),
+    ) as ViewBundle;
     const page = bundle.pages["pages/index/index"];
     assert.match(page.css, /--qchat-rpx/);
 
@@ -341,7 +448,11 @@ test("the qchat-hello sample compiles, installs and renders from the installed b
       hasSaved: true,
       saved: 2,
     });
-    assert.equal(rendered.ok, true, rendered.ok ? "" : rendered.diagnostics[0]?.message);
+    assert.equal(
+      rendered.ok,
+      true,
+      rendered.ok ? "" : rendered.diagnostics[0]?.message,
+    );
     const tree = rendered.ok ? rendered.value : null;
     assert.match(JSON.stringify(tree), /Count: 2/);
     assert.match(JSON.stringify(tree), /Tapped 2 time\(s\)/);
@@ -350,12 +461,14 @@ test("the qchat-hello sample compiles, installs and renders from the installed b
   }
 });
 
-test("a package with subpackages signs the merged route table", () => {
+test("a package with subpackages carries the merged route table", () => {
   const sources: Record<string, string> = {
     ...SOURCES,
     "app.json": JSON.stringify({
       pages: ["pages/index/index"],
-      subPackages: [{ root: "packageA", pages: ["pages/cat"], independent: true }],
+      subPackages: [
+        { root: "packageA", pages: ["pages/cat"], independent: true },
+      ],
       qxColorScheme: "light",
     }),
     "packageA/pages/cat.js": "Page({});",
@@ -364,15 +477,20 @@ test("a package with subpackages signs the merged route table", () => {
   const result = createAppPackage((path) => sources[path] ?? null, OPTIONS);
   assert.equal(result.ok, true, result.error?.message);
   const created = result.created!;
-  assert.deepEqual(created.manifest.pages, ["pages/index/index", "packageA/pages/cat"]);
+  assert.deepEqual(created.manifest.pages, [
+    "pages/index/index",
+    "packageA/pages/cat",
+  ]);
   assert.deepEqual(created.manifest.subPackages, [
     { root: "packageA", pages: ["pages/cat"], independent: true },
   ]);
 
   const verified = unwrap(
-    verifyPackage(created.bytes, { publicKeys: PUBLIC, runtimeVersion: "0.1.0" }),
+    verifyPackage(created.bytes, { runtimeVersion: "0.1.0" }),
   );
-  const bundle = JSON.parse(verified.files.get("build/view.json")!.toString("utf8")) as ViewBundle;
+  const bundle = JSON.parse(
+    verified.files.get("build/view.json")!.toString("utf8"),
+  ) as ViewBundle;
   assert.deepEqual(bundle.pages["packageA/pages/cat"].package, {
     root: "packageA",
     independent: true,
