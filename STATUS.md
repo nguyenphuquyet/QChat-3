@@ -4861,13 +4861,19 @@ which is why the gap survived its unit tests and the simulator build.
   the screen now carries `(WebKitErrorDomain 102)` to the next support request.
 - ADR 018 §2 records the rule and the reason.
 
+**CI**
+
+Flutter app #370 on `bc5bef2` is green on every job, including both macOS ones
+(`Build iOS Simulator app`, `Build unsigned iOS IPA`) — the Swift change compiles
+because `packages/*/ios/` is in the iOS gate. `Legacy guard #36` and the server
+build also passed. https://github.com/nguyenphuquyet/QChat-3/actions/runs/46588124949
+
 **Labels**
 
+- `VERIFIED`: the response now carries a type on every path (host document, host
+  scripts, view assets, 404s) and the change compiles in both iOS jobs above.
 - `UNVERIFIED`: the fix has not run on a phone. It is the only way to confirm it:
   the iOS host has no runnable test target (the Swift package needs the Flutter
   iOS toolchain), and a simulator run cannot be started from this machine.
-- `VERIFIED` (after CI): the change compiles in the `Build iOS Simulator app`
-  and `Build unsigned iOS IPA` jobs, because `packages/*/ios/` is in the iOS
-  gate.
 - `BLOCKED`: installing the new build on the owner's iPhone and the 4.7.2
   submission, for the reasons in §22.16.
