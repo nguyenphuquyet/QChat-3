@@ -5581,3 +5581,25 @@ Written 2026-12-01, same request as §22.28: the scrollbar is gone too.
   platform build reads; no Dart changed.
 - `UNVERIFIED`: the screen on a device until the APK built from this commit
   is installed. CI compiles the Kotlin and the Swift.
+
+### 22.30 The IDE workflow expected the old package name
+
+Written 2026-12-01, after the `Mini App IDE` run failed at
+"Verify the bundled build sidecar".
+
+- ADR 042 renamed the local artifact from `<appId>-<version>.unsigned.qxpkg`
+  to `<appId>-<version>.qxpkg`, but two checks still named the old file:
+  `.github/workflows/miniapp-ide.yml` (`test -f
+  "$out/qchat.probe-0.0.0-local.unsigned.qxpkg"`) and
+  `tests/miniapp-ide-sidecar.test.ts` (the `assert.match` on
+  `result.outputs.package`). The probe build itself succeeded and printed
+  `"ok":true`; only the `test -f` failed, which is why the log showed a
+  successful build followed by exit code 1.
+- Both now expect `qchat.probe-0.0.0-local.qxpkg` and
+  `qchat.hello-1.2.3.qxpkg`. `tests/miniapp-ide-sidecar.test.ts`: 4/4.
+
+**Labels**
+
+- `VERIFIED`: the sidecar test locally, and a repo-wide search finds no other
+  `.unsigned.qxpkg` reference.
+- `UNVERIFIED`: the green workflow run, which starts from the next push.
