@@ -101,3 +101,21 @@ publish it through the Developer Center first:
 
 Only apps that have been published and released are visible to the store and the
 Mini App hub.
+
+## Build it in Mini App Studio
+
+The package ships `.qchat/project.json` with `"appId": "qchat.demo"`, so opening
+this folder as a project and pressing Build works without a cloud binding. If
+Studio reports `Both --project and --app-id are required.`, the folder was
+opened before that file existed (or the file is missing): reopen the project, or
+bind it to an app in the cloud panel. From a terminal the same build is:
+
+```powershell
+node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs `
+  --project packages/miniapp-examples-v2/qchat-demo `
+  --app-id qchat.demo `
+  --out "$env:TEMP/qchat-demo-build"
+```
+
+The output is an unsigned `.qxpkg`, `view.json` and `manifest.json`; the
+Developer Center signs the package on upload.

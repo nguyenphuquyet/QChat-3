@@ -5269,6 +5269,11 @@ Writing a real app exercised paths the samples had not:
 - `docs/MINIAPP-DEVELOPER-GUIDE.md` now shows the dual dataset read and states
   that page methods live on the instance; `docs/compatibility.md` gains a Demo
   Mini App row and updates the SDK, timers and custom-component rows.
+- The package ships `.qchat/project.json` (`"appId": "qchat.demo"`), so Mini App
+  Studio can build it without a cloud binding. Without that file the Build button
+  reports `Both --project and --app-id are required.`, because the Studio passes
+  an empty app id straight to the sidecar. The sidecar build of the demo returns
+  `ok: true` with no diagnostics.
 
 **Labels**
 
