@@ -4973,6 +4973,14 @@ and the server tests are unaffected. The iOS gate widened in §22.17 still count
 `apps/mobile/**` as an iOS change, so both macOS jobs run again; that is desirable
 here because the new session chrome is compiled into the iOS build too.
 
+**CI**
+
+Flutter app #372 on `14c4c7c` is green on every job: `Detect iOS changes`,
+`Analyze and test`, `Build debug APK and test the WebView host`, `Build apk`,
+`Build iOS Simulator app`, `Build unsigned iOS IPA` and `Build web`. Legacy
+guard #44 also passed; the server workflow does not run for a mobile-only change.
+https://github.com/nguyenphuquyet/QChat-3/actions/runs/46593839363
+
 **Labels**
 
 - `VERIFIED`: the panel, the slide-up session, the capsule menu, the
