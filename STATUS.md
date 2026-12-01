@@ -5289,3 +5289,28 @@ Writing a real app exercised paths the samples had not:
   must be registered, built and released in the Developer Center first.
 - `BLOCKED`: that publish step needs the owner's Developer Center session.
 
+### 22.24 Developer Center: Vietnamese UI, app icons and delete
+
+`apps/developer/v1/center.tsx` was English-only and listed apps as text rows.
+
+- `apps/developer/v1/i18n.ts` adds the `vi`/`en` dictionaries. The English
+  source string is the key, so a string without a translation still renders
+  instead of showing a raw key. `LangContext` + `useI18n()` provide `t()`,
+  `fill()` for `{name}` placeholders and `dateLocale()` for `Intl`.
+- Vietnamese is the default; the EN/VI switch sits in the sidebar (and on the
+  sign-in card) and the choice is stored in `localStorage` under
+  `qchat.developer.lang`. The stored value is read after mount, so the server
+  and client render the same first paint.
+- `AppIcon` shows `iconUrl` in the sidebar and the workspace header, falling
+  back to a tinted initial tile when the URL is empty or fails to load.
+  `OverviewTab` now edits `iconUrl`, which `PATCH apps/:appId` already accepted.
+- `DeleteAppCard` (OWNER only) requires typing the app id, then calls the new
+  `DELETE /api/v1/apps/:appId`. The route is audited as `app.delete`;
+  `AppStore.remove` relies on the `onDelete: Cascade` relations, so projects,
+  builds, packages, versions, releases, memberships and telemetry go with the
+  app. `tests/v1-apps.test.ts` covers a forbidden ADMIN, the 404 afterwards and
+  the app leaving every list.
+
+**Tests** - `npx tsx --test tests/v1-apps.test.ts`: 12/12. Root `pnpm typecheck`
+is clean; `center.tsx` and `i18n.ts` were formatted with Prettier.
+

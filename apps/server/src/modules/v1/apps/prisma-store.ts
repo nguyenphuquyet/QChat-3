@@ -151,5 +151,16 @@ export function prismaAppStore(resolve: CallerResolver): AppStore {
         await db.miniApp.findUniqueOrThrow({ where: { id: row.id } }),
       );
     },
+
+    async remove(caller, appId) {
+      requireOwner(caller);
+      const row = await scoped(appId, caller.developerId);
+      // Every child table references MiniApp with `onDelete: Cascade`, so one
+      // delete removes projects, builds, packages, versions, releases, the
+      // store memberships and the telemetry that belongs to this app. The
+      // package and source bytes stay in the object store: they are addressed
+      // by key, and a later build cannot collide with a deleted id.
+      await db.miniApp.delete({ where: { id: row.id } });
+    },
   };
 }

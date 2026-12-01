@@ -6,9 +6,9 @@
  * the app row, so this module adapts it instead of adding a second one.
  *
  * Visibility follows the developer account: every member may read, every role
- * except VIEWER may create or edit, and only the OWNER may transfer an app to
- * another account. The store is an interface so the routes can be tested
- * without PostgreSQL.
+ * except VIEWER may create or edit, and only the OWNER may transfer or delete
+ * an app. The store is an interface so the routes can be tested without
+ * PostgreSQL.
  */
 
 import type { AppStatus } from "../shared/app-status";
@@ -80,4 +80,6 @@ export interface AppStore {
   get(caller: AppCaller, appId: string): Promise<AppView>;
   update(caller: AppCaller, appId: string, patch: AppPatch): Promise<AppView>;
   transfer(caller: AppCaller, appId: string, email: string): Promise<AppView>;
+  /** Delete the app and everything hanging off it (owner only). */
+  remove(caller: AppCaller, appId: string): Promise<void>;
 }

@@ -115,6 +115,17 @@ export function appRoutes(
       },
     },
     {
+      method: "DELETE",
+      pattern: "apps/:appId",
+      access: "user",
+      audit: {
+        action: "app.delete",
+        target: (ctx) => ctx.params.appId,
+      },
+      handler: async (ctx) =>
+        store.remove(await caller(ctx.auth!.userId), ctx.params.appId),
+    },
+    {
       method: "POST",
       pattern: "apps/:appId/transfer",
       access: "user",

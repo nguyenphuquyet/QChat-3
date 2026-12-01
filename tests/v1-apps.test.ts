@@ -100,6 +100,11 @@ function memoryApps() {
       apps.set(appId, next);
       return { ...next };
     },
+    async remove(caller, appId) {
+      if (!canTransferApps(caller.role)) throw new ApiError(403, "FORBIDDEN");
+      const app = await store.get(caller, appId);
+      apps.delete(app.appId);
+    },
   };
 
   return {
@@ -367,6 +372,51 @@ test("an admin cannot transfer, and a transfer to self is refused", async () => 
   );
   assert.equal(self.status, 400);
   assert.equal((await self.json()).error.code, "CANNOT_TRANSFER_TO_SELF");
+});
+
+test("only the owner deletes an app, and it leaves every list", async () => {
+  const { route, setCaller, audits } = setup();
+  await route(
+    request("/api/v1/apps", json({ appId: "acme.notes", name: "Notes" }, "good")),
+  );
+  await route(
+    request("/api/v1/apps", json({ appId: "acme.other", name: "Other" }, "good")),
+  );
+
+  // An ADMIN is a writer but not the owner.
+  setCaller("u2", {
+    developerId: "dev-u1",
+    displayName: "u2",
+    contactEmail: "u2@example.com",
+    role: "ADMIN",
+  });
+  const forbidden = await route(
+    request("/api/v1/apps/acme.notes", { headers: auth("u2"), method: "DELETE" }),
+  );
+  assert.equal(forbidden.status, 403);
+
+  const removed = await route(
+    request("/api/v1/apps/acme.notes", { headers: auth(), method: "DELETE" }),
+  );
+  assert.equal(removed.status, 200);
+  assert.equal(audits.at(-1)?.action, "app.delete");
+
+  const gone = await route(
+    request("/api/v1/apps/acme.notes", { headers: auth() }),
+  );
+  assert.equal(gone.status, 404);
+
+  const list = await route(request("/api/v1/apps", { headers: auth() }));
+  const items = (await list.json()).data.items as { appId: string }[];
+  assert.deepEqual(
+    items.map((item) => item.appId),
+    ["acme.other"],
+  );
+
+  const again = await route(
+    request("/api/v1/apps/acme.notes", { headers: auth(), method: "DELETE" }),
+  );
+  assert.equal(again.status, 404);
 });
 
 test("a revoked app cannot be transferred", async () => {
