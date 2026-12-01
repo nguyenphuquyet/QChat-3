@@ -4877,3 +4877,109 @@ build also passed. https://github.com/nguyenphuquyet/QChat-3/actions/runs/465881
   iOS toolchain), and a simulator run cannot be started from this machine.
 - `BLOCKED`: installing the new build on the owner's iPhone and the 4.7.2
   submission, for the reasons in §22.16.
+
+### 22.20 The panel is WeChat's, and a Mini App opens as a full-screen session
+
+Written 2026-12-01, from three WeChat screenshots the owner sent: the Mini
+Program panel, the starting screen and a running session. §22.18 had made the hub
+a WeChat-*ish* store (tabs, category chips, one card per app, a "more" button per
+row); the owner asked for the real panel and for the WeChat way of opening an
+app. ADR 041 records the rules.
+
+**Hub (`miniapps_store_screen.dart`)**
+
+The screen is the panel now, not a store page:
+
+- grey `QChatColors.background` page, white cards with margin 12 and radius 12;
+- the search field is a white pill with the magnifier and hint centred as one
+  group while empty (`miniAppsSearchHint`, key `miniAppsSearchField`), and a
+  clear button once there is text; typing filters locally, no extra request;
+- 最近使用 (`miniAppsRecent`): up to eight `library.recent` entries, four tiles
+  per row, icon 56 with the name under it; the card title row carries the chevron
+  and opens the library;
+- 我的常用 (`miniAppsFrequent`, new string): favorites then other installed apps,
+  the title row carries the grey `miniAppsMyApps` label plus the chevron and opens
+  the library; an empty library shows `miniAppsLibraryEmpty` inside the card;
+- 发现小程序 (`miniAppsDiscover`): a grey label over one card per translated
+  category. A card shows the category title row and the first **two** apps (icon,
+  name, description, update dot, installed tick). The title row opens a
+  `showQChatSheet` listing the whole category, because the hub has no second
+  route.
+- The header's trailing control is the person icon (`me`) → library.
+- The per-row "more" button is gone (WeChat has none). The detail screen, with
+  the permission disclosure, is reached by a **long press** on a row and from the
+  session's capsule menu; a sheet row also closes the sheet before opening.
+
+Tiles and rows keep the in-flight spinner (`QChatDots` over the icon) and ignore
+a second tap; pull-to-refresh still reloads the listing and the local index.
+
+**Session (`miniapp_host_screen.dart`, `miniapp_launcher.dart`)**
+
+`openInstalledMiniApp` now pushes a full-screen cover instead of a
+`CupertinoPageRoute`:
+
+- `PageRouteBuilder`, `fullscreenDialog: true`, `miniAppSessionRouteName`,
+  320 ms in / 260 ms out, `Offset(0, 1)` → zero with `easeOutCubic`;
+- no `QChatPage`, no `QChatAppBar`, no title bar: a `Stack` of `MiniAppWebView`,
+  the error/starting overlay and the capsule;
+- `QChatCapsule` at `top: padding.top + 6, right: 12` — `···` opens a `qchatSheet`
+  with *About this mini program* (`miniAppsAbout`, only when `onAbout` was
+  supplied) and *Close mini program*; `◎` pops the route;
+- an `AnnotatedRegion` sets transparent status/navigation bars and icon contrast
+  from the resolved background;
+- while the page has not sent `view.ready`, `_StartingView` draws WeChat's
+  starting screen: the app icon in a 108 pt ring (`qchatFill`, hairline border), a
+  breathing green dot at the ring's lower left, the name at 21 px w600, the block
+  at `Alignment(0, -.2)` so it sits above the centre line as in the screenshot.
+  The store tile (`StoreAppIcon`, 68 pt) is threaded from the hub as `icon`, so
+  both surfaces show the same icon.
+
+**Route (`miniapps_routes.dart`)**
+
+`iconUrl` and `onAbout` are threaded from the hub, the library and the detail
+screen into the launcher. `onAbout` pushes `/miniApps/:appId?from=session`, and
+`MiniAppsDetailRoute` reads `from` and passes
+`onOpen: () => context.pop()`: the detail page's Open button then returns to the
+session already running underneath instead of starting a second WebView over it.
+
+**Strings**
+
+`miniAppsFrequent` (Frequently used / Dùng thường xuyên / 我的常用) and
+`miniAppsAbout` (About this mini program) are new; `miniAppsMyApps` and
+`miniAppsClose` are reused. en / vi / zh all present.
+
+**Tests**
+
+- `miniapps_store_screen_test.dart`: the panel (search key, category cards,
+  description rows, `me` icon), plus a new test that a category card shows two
+  apps and its title row's sheet lists the third.
+- `miniapps_routes_test.dart`: the more button is replaced by a long press; the
+  library is reached through the `me` icon.
+- `miniapp_host_screen_test.dart` (new): a starting session is full screen, has
+  no `QChatAppBar`, shows the icon and the name, and the capsule's left half opens
+  the menu whose About action fires. It mocks `SystemChannels.platform_views` and
+  sets `debugDefaultTargetPlatformOverride` to Android, resetting it inside the
+  test body.
+- `qchat_header_test.dart` and the rest of the target list still pass.
+
+`flutter analyze --no-pub`: no issues. Both surfaces were also rendered to
+temporary goldens and compared by eye with the screenshots (the goldens and their
+throwaway test files were deleted before committing; no new golden ships).
+
+**Desktop and CI**
+
+Only Dart under `apps/mobile` plus documentation changed, so the root typecheck
+and the server tests are unaffected. The iOS gate widened in §22.17 still counts
+`apps/mobile/**` as an iOS change, so both macOS jobs run again; that is desirable
+here because the new session chrome is compiled into the iOS build too.
+
+**Labels**
+
+- `VERIFIED`: the panel, the slide-up session, the capsule menu, the
+  `from=session` rule and the starting screen build, pass `flutter analyze`, and
+  pass the targeted test files above.
+- `UNVERIFIED`: no phone has shown the new panel or the new session. The layout
+  was matched against the owner's screenshots on a rendered test surface, which is
+  not the same as the device's type metrics and safe areas.
+- `BLOCKED`: installing the build on the owner's iPhone/Android and the 4.7.2
+  submission, for the reasons in §22.16 and §22.19.
