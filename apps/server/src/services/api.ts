@@ -36,8 +36,10 @@ export async function handle(request: Request) {
   try {
     // Unclaimed money goes back to the sender after 24 hours. The sweep is
     // throttled to one run per minute and the timer in instrumentation.ts is
-    // the primary trigger, so this stays cheap on the request path.
-    await maybeExpireMoneyTransfers();
+    // the primary trigger. It is maintenance, not part of the answer: awaiting
+    // a backlog here would add its latency to a user request, so it runs beside
+    // the request and never delays it.
+    void maybeExpireMoneyTransfers();
     const url = new URL(request.url),
       path = url.pathname.replace(/^\/api\//, "").split("/"),
       method = request.method;

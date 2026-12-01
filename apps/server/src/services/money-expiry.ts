@@ -20,7 +20,10 @@ async function refundTransfer(transferId: string, now: Date) {
       where: { id: transferId },
       include: {
         message: { select: { id: true, conversationId: true } },
-        claims: { where: { status: "PENDING" }, select: { userId: true, amount: true } },
+        claims: {
+          where: { status: "PENDING" },
+          select: { userId: true, amount: true },
+        },
       },
     });
     if (!transfer || transfer.status !== "PENDING") return null;
@@ -44,7 +47,10 @@ async function refundTransfer(transferId: string, now: Date) {
       where: { transferId, status: "REFUNDED" },
       select: { amount: true },
     });
-    const refundedAmount = refundedClaims.reduce((sum, claim) => sum + claim.amount, 0);
+    const refundedAmount = refundedClaims.reduce(
+      (sum, claim) => sum + claim.amount,
+      0,
+    );
 
     const settled = await tx.moneyTransfer.updateMany({
       where: { id: transferId, status: "PENDING" },
@@ -63,7 +69,10 @@ async function refundTransfer(transferId: string, now: Date) {
         ? (transfer.recipientId ?? transfer.claims[0]?.userId ?? null)
         : null;
     const peer = peerId
-      ? await tx.user.findUnique({ where: { id: peerId }, select: { nickname: true } })
+      ? await tx.user.findUnique({
+          where: { id: peerId },
+          select: { nickname: true },
+        })
       : null;
     await tx.walletTransaction.create({
       data: {
@@ -154,9 +163,11 @@ const sweepState = globalThis as unknown as {
 export function startMoneyExpirySweep() {
   if (sweepState.qchatMoneyExpiryTimer) return;
   const run = () => {
-    void expireMoneyTransfers().catch((error) =>
-      console.error("[money-expiry] sweep failed", error),
-    );
+    // Force the shared throttle so the request path and the timer never run
+    // two sweeps beside each other, and a request right after a timer tick
+    // finds the work already done.
+    lastSweep = 0;
+    void maybeExpireMoneyTransfers();
   };
   const timer = setInterval(run, sweepIntervalMs);
   timer.unref?.();

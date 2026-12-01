@@ -4,7 +4,9 @@
 - **Date:** 2026-12-01
 - **Amended:** 2026-12-01 — §7 (ring 66 pt, 50 pt circular icons, orbiting dot),
   §9 (catalog cache) and §10 (inline loading/error states) after the owner
-  reviewed the first build.
+  reviewed the first build. Amended again 2026-12-01: §9 gets a bounded request
+  budget (8 s per attempt, 20 s in total, fresh sockets between attempts) after
+  the owner reported that the listing could take over a minute.
 - **Related:** ADR 038 (mobile store), ADR 039 (device service host), ADR 040
   (warn-only signature and open-now), ADR 011/012/018 (page host)
 
@@ -86,6 +88,10 @@ here instead of being inferred from the widget file.
    network call. A successful listing writes the cache; a failed one keeps the
    cached rows, marks them stale (`miniAppsStale` + the real code + Retry) and
    never blanks the panel. A corrupt or unreadable cache is simply "no cache".
+   The request itself is bounded: `StoreApi` gives one attempt 8 s and the whole
+   call 20 s, and drops the client's pooled sockets before a retry, so a
+   half-open connection left by a network switch is not reused until it times
+   out again. Three 20 s receive timeouts used to hold the panel for 61 s.
 10. **The panel's loading and error states are part of the panel, not overlays.**
    A first-ever load shows a bare `QChatLoading()` spinner inside the discover
    area; a failed first load shows a compact card (message, code, Retry) in the

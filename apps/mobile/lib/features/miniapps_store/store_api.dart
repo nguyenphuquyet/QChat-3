@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show IOException;
 
 import 'package:dio/dio.dart';
@@ -238,10 +239,15 @@ class StoreDownload {
 /// URL is returned as-is: fetching it is the caller's job, with a bare client,
 /// because the QChat bearer must not travel to the storage host.
 class StoreApi {
-  StoreApi(this._dio, {List<Duration>? retryDelays})
-    : retryDelays =
-          retryDelays ??
-          const [Duration(milliseconds: 400), Duration(seconds: 1)];
+  StoreApi(
+    this._dio, {
+    List<Duration>? retryDelays,
+    this.attemptTimeout = const Duration(seconds: 8),
+    this.totalTimeout = const Duration(seconds: 20),
+    this.onTransportFailure,
+  }) : retryDelays =
+           retryDelays ??
+           const [Duration(milliseconds: 400), Duration(seconds: 1)];
 
   /// Relative to the client, whose `baseUrl` already ends in `/api`
   /// (`QChatClient.dio`). Dio concatenates instead of resolving, so a prefix of
@@ -251,6 +257,30 @@ class StoreApi {
 
   /// The pause before each retry; its length is the retry budget.
   final List<Duration> retryDelays;
+
+  /// The longest one attempt may spend connecting or waiting for a byte.
+  ///
+  /// A phone that kept a half-open socket after switching between Wi-Fi and
+  /// mobile data receives nothing until the transport timeout. Eight seconds
+  /// is long enough for a slow mobile network and short enough to retry on a
+  /// fresh connection instead of holding the panel for the client's
+  /// twenty-second default.
+  final Duration attemptTimeout;
+
+  /// The longest the whole call may take, retries included.
+  ///
+  /// Three receive timeouts used to add up to sixty-one seconds before the
+  /// panel admitted the failure. The caller now gets an answer in at most this
+  /// long, and cached rows stay on screen while it waits.
+  final Duration totalTimeout;
+
+  /// Called before a retry so the caller can drop pooled connections.
+  ///
+  /// A stalled attempt can leave a half-open socket in the client's pool; the
+  /// app passes `resetIdleConnections`, which opens a fresh one for the retry.
+  /// The default client does nothing, which keeps the unit tests independent
+  /// of the platform.
+  final void Function()? onTransportFailure;
 
   final Dio _dio;
 
@@ -281,23 +311,67 @@ class StoreApi {
   ///
   /// The first request after a cold start races the session restore, and a
   /// phone switching between Wi-Fi and mobile data drops the occasional
-  /// connection. A listing is idempotent, so two extra attempts (0.4 s and
-  /// 1 s apart) turn "tap Retry until it works" into one panel load. A server
-  /// answer (4xx/5xx) is never retried: it would only repeat.
+  /// connection. A listing is idempotent, so two extra attempts turn "tap Retry
+  /// until it works" into one panel load. A server answer (4xx/5xx) is never
+  /// retried: it would only repeat.
+  ///
+  /// Every attempt is bounded by [attemptTimeout] and the whole call by
+  /// [totalTimeout]. Without that cap, three receive timeouts kept the panel
+  /// waiting for sixty-one seconds; a stalled connection now fails in eight
+  /// and the next attempt starts on a fresh socket.
   Future<Map<String, dynamic>> _get(String path) async {
+    final deadline = DateTime.now().add(totalTimeout);
     for (var attempt = 0; ; attempt++) {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        throw const StoreFailure(
+          'NETWORK',
+          message: 'The store did not answer in time',
+        );
+      }
+      final cancel = CancelToken();
+      var expired = false;
+      final timer = Timer(remaining, () {
+        expired = true;
+        cancel.cancel('store-deadline');
+      });
       try {
-        final response = await _dio.get<Object?>(path);
+        final timeout = _shorter(attemptTimeout, remaining);
+        final response = await _dio.get<Object?>(
+          path,
+          cancelToken: cancel,
+          options: Options(
+            connectTimeout: timeout,
+            receiveTimeout: timeout,
+            sendTimeout: timeout,
+          ),
+        );
         return _envelope(response.data);
       } on DioException catch (error) {
-        if (attempt < retryDelays.length && _retryable(error)) {
+        final transport = expired || _retryable(error);
+        if (transport) onTransportFailure?.call();
+        final left = deadline.difference(DateTime.now());
+        if (!expired &&
+            attempt < retryDelays.length &&
+            transport &&
+            retryDelays[attempt] < left) {
           await Future<void>.delayed(retryDelays[attempt]);
           continue;
         }
+        if (expired) {
+          throw const StoreFailure(
+            'NETWORK',
+            message: 'The store did not answer in time',
+          );
+        }
         throw _failure(error);
+      } finally {
+        timer.cancel();
       }
     }
   }
+
+  static Duration _shorter(Duration a, Duration b) => a < b ? a : b;
 
   static bool _retryable(DioException error) {
     // A connection that dies mid-handshake is wrapped as `unknown` on some

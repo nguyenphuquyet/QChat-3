@@ -152,6 +152,7 @@ async function load(appId: string) {
 export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
   return {
     async list() {
+      const started = Date.now();
       const rows = await db.miniApp.findMany({
         where: {
           status: "PUBLISHED",
@@ -180,6 +181,14 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
           },
         },
       });
+      // The listing is the first screen a user opens, and a slow database is
+      // invisible from the phone: the client only sees its own timeout. A
+      // one-line warning makes the difference between a slow query and a slow
+      // network obvious in the container log.
+      const elapsed = Date.now() - started;
+      if (elapsed >= 500) {
+        console.warn(`[store] listing query took ${elapsed}ms`);
+      }
 
       return rows.map((row): StoreAppView => {
         const release = row.channelReleases[0];

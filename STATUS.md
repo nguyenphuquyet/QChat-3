@@ -5389,3 +5389,76 @@ simply no longer checks provenance.
 - `BLOCKED`: the running VPS image still contains the retired signer until the
   next deploy; stopping it and deleting the `signerkeys` volume needs the
   owner's server access.
+
+### 22.26 The store listing cannot hold the panel for a minute
+
+Written 2026-12-01, after the owner reported that the Mini App list could take
+over a minute to load. The request was `GET /api/v1/store/apps`: the server
+answers an unauthenticated or invalid-token call in about 0.2 s from this
+machine, so the wait was not the query. It was the client's retry budget:
+three attempts with the client's 20 s receive timeout and two short delays add
+up to about 61 s, and the panel had no other way out.
+
+**The request is bounded, and a stalled attempt gets a fresh socket
+(`store_api.dart`, `connection_reset_native.dart`)**
+
+- `StoreApi` gains `attemptTimeout` (8 s, applied to connect, send and
+  receive) and `totalTimeout` (20 s for the whole call, retries included). A
+  `CancelToken` plus a timer enforces the total, so a transport that ignores
+  its own timeout still ends. The last retry is only started when its delay
+  fits in the remaining budget.
+- A transport failure now calls `onTransportFailure` before the retry. The
+  app wires it to `resetIdleConnections`, which replaces Dio's IO adapter and
+  closes the old one with `force: false`: the retry opens a new socket while
+  a request already in flight finishes on the old one. A phone that kept a
+  half-open connection after switching Wi-Fi/mobile data no longer reuses it
+  until it times out again. Web is a no-op (`connection_reset_web.dart`).
+- A deadline that expires is reported as `NETWORK`; the panel's existing
+  error card (message, code, Retry) replaces the spinner instead of waiting
+  for a fourth attempt. Cached rows stay on screen.
+
+**The request path no longer waits for maintenance
+(`services/api.ts`, `services/money-expiry.ts`)**
+
+- `maybeExpireMoneyTransfers()` was awaited before every request, including
+  `/api/v1/*` and `/api/health`. A backlog of expired transfers therefore
+  added its refund transactions to whichever request arrived first. It is now
+  fire-and-forget; the function already catches its own errors.
+- `startMoneyExpirySweep` now runs through the same throttle as the request
+  path (`lastSweep = 0; void maybeExpireMoneyTransfers();`) instead of calling
+  `expireMoneyTransfers` directly. The timer and a request can no longer run
+  two sweeps beside each other, and a request right after a timer tick finds
+  the work already done.
+
+**The server says when the query is the slow part
+(`distribution/prisma-store.ts`)**
+
+- `list()` measures its `findMany` and logs
+  `[store] listing query took <n>ms` when it reaches 500 ms. The client only
+  sees its own timeout, so this line is what distinguishes a slow database
+  from a slow network in the container log.
+
+**Tests**
+
+- `apps/mobile/test/miniapps_store_api_test.dart`: 16/16. New cases cover the
+  per-attempt timeouts on the request, a hanging adapter bounded by the total
+  budget (one request, under 2 s), a receive timeout that retries once and
+  calls the reset hook, and a retry that is skipped because its delay cannot
+  fit in the remaining budget.
+- `miniapps_store_screen_test`, `miniapps_routes_test`,
+  `miniapps_library_screen_test`, `store_cache_test`: 32/32.
+- Root `pnpm typecheck` is clean. `tests/money-expiry.test.ts`,
+  `tests/v1-store.test.ts` and `tests/v1-router.test.ts`: 37/37.
+- `flutter analyze --no-pub`: no issues.
+
+**Labels**
+
+- `VERIFIED`: the bounded client budget, the connection reset, the
+  fire-and-forget sweep and the query timing log are covered by unit tests and
+  typecheck.
+- `UNVERIFIED`: the actual wait on the owner's phone. The server was never the
+  measured bottleneck from this machine; if the phone still stalls, the new
+  `[store] listing query took ...` line says whether the database or the
+  network is responsible.
+- `BLOCKED`: reproducing the owner's mobile network and the APK that carries
+  this change; the phone still needs a rebuild/install.
