@@ -206,6 +206,9 @@ hidden app exists.
   `maximum-scale=1, user-scalable=no` and `touch-action: pan-x pan-y`, Android
   sets `setSupportZoom(false)`, and iOS disables the WKWebView pinch recognizer
   and pins both zoom scales to 1. Two fingers pan the page; they never zoom it.
+  The page draws no scrollbar: Android disables the WebView's scrollbars, iOS
+  hides the scroll indicators, and the host document hides the CSS scrollbar
+  (`scrollbar-width` and `::-webkit-scrollbar`).
 
 The on-device Service Runtime answers `wx.showToast`; every other host API is
 `API_UNSUPPORTED` until its device adapter ships (ADR 039). A phone shows a real

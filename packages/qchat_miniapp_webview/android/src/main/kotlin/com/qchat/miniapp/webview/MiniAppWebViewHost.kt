@@ -102,6 +102,10 @@ internal class MiniAppWebViewHost(
         val binding = request.binding
         webView.setBackgroundColor(Color.TRANSPARENT)
         webView.overScrollMode = View.OVER_SCROLL_NEVER
+        // The page is the chrome: WeChat never draws a scrollbar over it, and a
+        // native one would sit on top of the app's own content while it scrolls.
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
 
         val settings = webView.settings
         settings.javaScriptEnabled = true
@@ -448,7 +452,7 @@ internal class MiniAppWebViewHost(
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-        <style>html,body{touch-action:pan-x pan-y}</style>
+        <style>html,body{touch-action:pan-x pan-y}html{scrollbar-width:none}*::-webkit-scrollbar{width:0;height:0;display:none}</style>
         <title>QChat Mini App</title>
         <script src="${MiniAppOrigin.HOST_ASSET_PREFIX}qchat-components.js"></script>
         <script src="${MiniAppOrigin.HOST_ASSET_PREFIX}qchat-view.js"></script>

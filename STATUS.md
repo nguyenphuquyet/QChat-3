@@ -5556,3 +5556,28 @@ blocked inside the Mini App WebView.
   no macOS toolchain, so the Android module and the iOS target are compiled
   by CI, and the owner needs the APK built from this commit. Two fingers
   should pan the page and leave it at 100%.
+
+### 22.29 The Mini App page draws no scrollbar
+
+Written 2026-12-01, same request as §22.28: the scrollbar is gone too.
+
+- Android (`MiniAppWebViewHost.configure`): `isVerticalScrollBarEnabled` and
+  `isHorizontalScrollBarEnabled` are false, so the native WebView scrollbar
+  never paints over the page.
+- iOS (`MiniAppWebView`): `scrollView.showsVerticalScrollIndicator` and
+  `showsHorizontalScrollIndicator` are false.
+- The host document hides the CSS scrollbar as well:
+  `html{scrollbar-width:none}` and
+  `*::-webkit-scrollbar{width:0;height:0;display:none}`. On Chromium (the
+  Android WebView) that also covers an inner scroll area of a page. WebKit on
+  iOS does not style `::-webkit-scrollbar`; there the page indicator is the
+  native one disabled above, and an inner overlay indicator stays a system
+  detail.
+- `docs/MINIAPPS.md`, On the phone → View, records the rule.
+
+**Labels**
+
+- `VERIFIED`: the settings and the host-page style are in the sources every
+  platform build reads; no Dart changed.
+- `UNVERIFIED`: the screen on a device until the APK built from this commit
+  is installed. CI compiles the Kotlin and the Swift.
