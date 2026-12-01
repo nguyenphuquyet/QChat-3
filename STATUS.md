@@ -5462,3 +5462,60 @@ up to about 61 s, and the panel had no other way out.
   network is responsible.
 - `BLOCKED`: reproducing the owner's mobile network and the APK that carries
   this change; the phone still needs a rebuild/install.
+
+### 22.27 Production runs ab03cdc and the signer container is gone
+
+Written 2026-12-01, after the owner asked for the server to be updated.
+
+**What was deployed**
+
+- `/opt/qchat` was a shallow clone at `3544da5` running
+  `qchat-backend:20261130-6b8fdcf` (`QCHAT_VERSION=20261130-6b8fdcf`). It
+  fetched `qchat3` unshallowed, fast-forwarded to `ab03cdc`, set
+  `QCHAT_VERSION=20261201-ab03cdc`, rebuilt the backend image and ran
+  `up -d --no-build --remove-orphans`.
+- `migrate` applied `202612010001_unsigned_packages` (32 migrations,
+  `Exited (0)`), which drops `MiniAppPackage.keyId`. `server`, `realtime` and
+  `worker` run the new image; `server` is healthy and `storage-init` exited 0.
+- `--remove-orphans` removed `qchat-signer-1`, because
+  `infra/compose.vps.yaml` no longer defines `signer`. The `qchat_signerkeys`
+  volume is the only signing remnant left (see below).
+
+**Backup taken before the migration**
+
+- `/opt/qchat/backups/qchat-db-20261201-203041-pre-ab03cdc.sql.gz` (195 KB,
+  gzip valid, contains the `PostgreSQL database dump complete` marker and
+  6,575 SQL lines) plus a copy at `%TEMP%\opencode\vps-backups\` on the
+  operator machine.
+- `.env.bak-20261201-203041-before-ab03cdc`. The previous image
+  `qchat-backend:20261130-6b8fdcf` was kept for rollback; four older images
+  were removed, leaving 13 GB free.
+
+**Verification**
+
+- `GET /api/health`: 200 in 33 ms on the Docker bridge and 325 ms through the
+  public URL.
+- `GET /api/v1/store/apps` without a token: 401 in 58 ms.
+- `infra/smoke-test.mjs` inside `server`: every PASS (HTTPS, database, Redis,
+  registration and login, friendship, chat history, WebSocket delivery and
+  deduplication, private media, avatars, pin/unread, moments, admin,
+  refresh/logout revocation). "Temporary test data removed".
+- A temporary QChat user listed the store: 2 apps (`qchat.demo` v1.0.0 and
+  `qchat.hello` v1.0.1) in 70 ms, detail in 17 ms; the user was deleted
+  afterwards. No `[store] listing query took` line was logged.
+
+**Rollback and leftovers**
+
+- Rollback: set `QCHAT_VERSION=20261130-6b8fdcf` in `.env` and run
+  `up -d --no-build --remove-orphans`; that image is still present. Restore
+  the dump if the dropped `keyId` column matters.
+- `qchat_signerkeys` holds the retired Ed25519 key. Only the rollback image
+  still reads it; delete it with `docker volume rm qchat_signerkeys` once
+  `6b8fdcf` leaves rotation.
+
+**Labels**
+
+- `VERIFIED`: the deployed image, the migration, the removed signer
+  container, health, the smoke test and the authenticated store listing.
+- `UNVERIFIED`: the owner's phone. The 61 s wait was the client's retry
+  budget, and the APK built from `ab03cdc` still has to be installed.

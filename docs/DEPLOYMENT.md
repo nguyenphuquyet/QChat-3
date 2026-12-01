@@ -267,12 +267,16 @@ indefinitely and are not part of the telemetry prune.
 
 The VPS has run this shape since 2026-11-30 (`/opt/qchat`, image
 `qchat-backend:20261130-d97c058` built from `d97c058`): `worker` and the daily
-`prune` cron are live beside `server` and `realtime`. That image predates ADR
-042 and still carries the retired `signer` service and its `signerkeys` volume;
-the next deploy removes both, and the signer can be stopped and its volume
-deleted once no image in rotation reads it. The developer account for the
-Developer Center and the first end-to-end build still need a real upload from
-the owner; no automated check covers that.
+`prune` cron are live beside `server` and `realtime`. On 2026-12-01 the checkout
+moved to `ab03cdc` and the stack to `qchat-backend:20261201-ab03cdc`, the first
+image built after ADR 042 removed signing: `up -d --remove-orphans` removed the
+`qchat-signer-1` container and the migration
+`202612010001_unsigned_packages` dropped `MiniAppPackage.keyId`. The
+`qchat_signerkeys` volume is the only signing remnant; keep it until
+`qchat-backend:20261130-6b8fdcf` (the rollback image, which still signs) leaves
+rotation, then `docker volume rm qchat_signerkeys`. The developer account for
+the Developer Center and the first end-to-end build still need a real upload
+from the owner; no automated check covers that.
 
 ## Original standalone TLS example
 
