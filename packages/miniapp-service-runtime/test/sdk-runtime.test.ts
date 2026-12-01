@@ -40,6 +40,15 @@ const SOURCES: Record<string, string> = {
       onUnload: function () { globalThis.__unloaded = true; }
     });
   `,
+  "pages/self/self.js": `
+    Page({
+      data: { ready: false, count: 0 },
+      onLoad: function () { this.seed(); },
+      seed: function () { this.setData({ ready: true }); },
+      onAdd: function () { this.bump(); },
+      bump: function () { this.setData({ count: this.data.count + 2 }); }
+    });
+  `,
   "pages/evil/evil.js": `
     require("../../../../secret");
     Page({ data: {}, render: function () {} });
@@ -107,6 +116,24 @@ test("opens a page, receives setData and closes it", () => {
   assert.equal(runtime.closePage("p1").ok, true);
   assert.equal(engine.evaluate("globalThis.__unloaded === true", "check.js").value, true);
   assert.equal(messages[3].kind, "page.close");
+});
+
+test("a page method lives on the instance, so onLoad and handlers can call it", () => {
+  const { runtime, messages } = setup();
+  runtime.loadApp();
+  assert.equal(runtime.loadPage("pages/self/self").ok, true);
+
+  // onLoad ran this.seed() before the page opened, so its setData is in the
+  // page.open payload and not a separate page.setData message.
+  const opened = runtime.open("pages/self/self", {}, "p1");
+  assert.equal(opened.ok, true, JSON.stringify(opened.error));
+  assert.deepEqual(messages[0].kind, "page.open");
+  assert.deepEqual(messages[0].payload.data, { ready: true, count: 0 });
+
+  const delivered = runtime.deliver({ handler: "onAdd" });
+  assert.equal(delivered.ok, true, JSON.stringify(delivered.error));
+  const update = messages.filter((message) => message.kind === "page.setData").pop();
+  assert.deepEqual(update?.payload.patch, { count: 2 });
 });
 
 test("an unknown handler is reported, never ignored", () => {

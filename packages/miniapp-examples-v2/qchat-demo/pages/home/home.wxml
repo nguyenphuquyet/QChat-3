@@ -1,0 +1,198 @@
+<view class="app">
+  <view class="top" style="padding-top: {{statusBar}}px">
+    <view class="top-row">
+      <view class="brand">
+        <view class="avatar">{{initials}}</view>
+        <view class="brand-text">
+          <text class="brand-name">{{greeting}}, {{name}}</text>
+          <text class="brand-meta">{{today}} · {{clock}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ---------------------------------------------------------- Home -->
+  <view class="pane" wx:if="{{tab === 'home'}}">
+    <view class="card hero">
+      <view class="hero-row">
+        <view class="hero-main">
+          <text class="eyebrow">TODAY</text>
+          <text class="hero-title">{{stats.active === 0 ? 'All clear' : stats.active + ' tasks left'}}</text>
+          <text class="hero-sub">{{doneLabel}} · {{streak}} day streak</text>
+        </view>
+        <view class="hero-badge">
+          <text class="hero-percent">{{stats.percent}}%</text>
+        </view>
+      </view>
+      <view class="bar">
+        <view class="bar-fill" style="width: {{stats.percent}}%"></view>
+      </view>
+      <view class="hero-foot">
+        <text class="hero-note">{{stats.done}} done</text>
+        <text class="hero-note">{{stats.active}} open</text>
+        <text class="hero-note">{{stats.total}} total</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="card-title">Quick add</text>
+      <text class="card-note">New tasks land at the top of your list.</text>
+      <input class="field" value="{{draft}}" maxlength="80" placeholder="What needs doing?" bindinput="onDraftInput" bindconfirm="onAddTask" />
+      <view class="tag-row">
+        <view class="tag {{draftTag === item ? 'tag-on' : ''}}" wx:for="{{tags}}" wx:key="*this" data-tag="{{item}}" bindtap="onPickTag">{{item}}</view>
+      </view>
+      <view class="primary-btn add-task {{draft ? '' : 'primary-btn-off'}}" bindtap="onAddTask">Add task</view>
+    </view>
+
+    <view class="section">
+      <view class="section-head">
+        <text class="section-title">Suggested</text>
+        <text class="section-note">Tap to add</text>
+      </view>
+      <view class="grid">
+        <view class="tile" wx:for="{{catalog}}" wx:key="id" data-id="{{item.id}}" bindtap="onTemplateTap">
+          <view class="tile-badge tone-{{item.tone}}">{{item.badge}}</view>
+          <text class="tile-title">{{item.title}}</text>
+          <text class="tile-meta">{{item.minutes}} min · {{item.tag}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-head">
+        <text class="section-title">Your list</text>
+        <text class="section-link" bindtap="onGoTasks">See all</text>
+      </view>
+      <task-row wx:for="{{preview}}" wx:key="id" taskid="{{item.id}}" title="{{item.title}}" tag="{{item.tag}}" time="{{item.time}}" minutes="{{item.minutes}}" done="{{item.done}}" bind:toggle="onToggleTask" bind:open="onOpenTask" bind:remove="onRemoveTask" />
+      <view class="empty" wx:if="{{preview.length === 0}}">
+        <text class="empty-title">Nothing here yet</text>
+        <text class="empty-sub">Add your first task above.</text>
+      </view>
+    </view>
+
+    <view class="card tip" bindtap="onNextTip">
+      <text class="eyebrow">TIP</text>
+      <text class="tip-title">{{tip.title}}</text>
+      <text class="tip-body">{{tip.body}}</text>
+      <text class="tip-more">Tap for another tip</text>
+    </view>
+  </view>
+
+  <!-- --------------------------------------------------------- Tasks -->
+  <view class="pane" wx:if="{{tab === 'tasks'}}">
+    <view class="chips">
+      <view class="chip-tab {{filter === item.key ? 'chip-on' : ''}}" wx:for="{{filters}}" wx:key="key" data-key="{{item.key}}" bindtap="onFilterTap">
+        <text class="chip-label">{{item.label}}</text>
+        <text class="chip-count">{{item.count}}</text>
+      </view>
+    </view>
+
+    <task-row wx:for="{{visible}}" wx:key="id" taskid="{{item.id}}" title="{{item.title}}" tag="{{item.tag}}" time="{{item.time}}" minutes="{{item.minutes}}" done="{{item.done}}" bind:toggle="onToggleTask" bind:open="onOpenTask" bind:remove="onRemoveTask" />
+
+    <view class="empty card" wx:if="{{visible.length === 0}}">
+      <text class="empty-title">{{emptyTitle}}</text>
+      <text class="empty-sub">{{emptySub}}</text>
+    </view>
+
+    <view class="actions-row">
+      <view class="ghost-btn" bindtap="onClearDone">Clear done ({{stats.done}})</view>
+      <view class="ghost-btn danger" bindtap="onAskReset">Reset demo</view>
+    </view>
+  </view>
+
+  <!-- ------------------------------------------------------------ Me -->
+  <view class="pane" wx:if="{{tab === 'me'}}">
+    <view class="card profile">
+      <view class="avatar big">{{initials}}</view>
+      <view class="profile-text">
+        <text class="profile-name">{{name}}</text>
+        <text class="profile-sub">{{subtitle}}</text>
+        <view class="pill">{{streak}} day streak</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="row-between">
+        <view class="setting-text">
+          <text class="card-title">Daily goal</text>
+          <text class="card-note">How many tasks a day you aim for</text>
+        </view>
+        <view class="stepper">
+          <view class="step" data-delta="-1" bindtap="onGoal">−</view>
+          <text class="step-value">{{goal}}</text>
+          <view class="step" data-delta="1" bindtap="onGoal">+</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="row-between setting-row">
+        <view class="setting-text">
+          <text class="card-title">Reminders</text>
+          <text class="card-note">A nudge later in the day</text>
+        </view>
+        <view class="toggle {{reminders ? 'toggle-on' : ''}}" data-name="reminders" bindtap="onToggleSetting">
+          <view class="knob"></view>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="row-between setting-row">
+        <view class="setting-text">
+          <text class="card-title">Compact rows</text>
+          <text class="card-note">Show the list with less breathing room</text>
+        </view>
+        <view class="toggle {{compact ? 'toggle-on' : ''}}" data-name="compact" bindtap="onToggleSetting">
+          <view class="knob"></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="row-between cell" bindtap="onOpenAbout">
+        <view class="setting-text">
+          <text class="card-title">About this demo</text>
+          <text class="card-note">Features, limits and the API matrix</text>
+        </view>
+        <text class="chevron">›</text>
+      </view>
+      <view class="divider"></view>
+      <view class="row-between cell" bindtap="onAskReset">
+        <view class="setting-text">
+          <text class="card-title">Reset demo data</text>
+          <text class="card-note">Restores the four sample tasks</text>
+        </view>
+        <text class="chevron">↺</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="eyebrow">HOST</text>
+      <text class="tip-body">Everything here is local. Tasks and settings live in this Mini App's own storage, and nothing is sent anywhere.</text>
+    </view>
+  </view>
+
+  <!-- ------------------------------------------------------- overlays -->
+  <view class="toast" wx:if="{{toastVisible}}">{{toast}}</view>
+
+  <block wx:if="{{sheetVisible}}">
+    <view class="scrim" bindtap="onCloseSheet"></view>
+    <view class="sheet">
+      <view class="sheet-grip"></view>
+      <text class="sheet-title">{{sheetTitle}}</text>
+      <text class="sheet-body">{{sheetBody}}</text>
+      <view class="sheet-actions">
+        <view class="sheet-btn" bindtap="onCloseSheet">Cancel</view>
+        <view class="sheet-btn sheet-danger" bindtap="onConfirmSheet">{{sheetConfirm}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- ---------------------------------------------------------- tabbar -->
+  <view class="tabbar">
+    <view class="tab {{tab === item.key ? 'act' : ''}}" wx:for="{{tabs}}" wx:key="key" data-key="{{item.key}}" bindtap="onTabTap">
+      <view class="tab-ico {{item.icon}}"></view>
+      <text class="tab-label">{{item.label}}</text>
+      <view class="tab-badge" wx:if="{{item.badge}}">{{item.badge}}</view>
+    </view>
+  </view>
+</view>

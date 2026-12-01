@@ -1,0 +1,6 @@
+{
+  "usingComponents": {
+    "task-row": "../../components/task-row/task-row"
+  },
+  "navigationBarTitleText": "QChat Demo"
+}

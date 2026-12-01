@@ -1,0 +1,44 @@
+<view class="about" style="padding-top: {{statusBar}}px">
+  <view class="nav">
+    <view class="back" bindtap="onBack" aria-role="button" aria-label="Back">
+      <view class="chevron"></view>
+    </view>
+    <text class="nav-label">About</text>
+  </view>
+
+  <view class="pane">
+    <view class="hero">
+      <view class="app-icon">
+        <view class="app-icon-core">D</view>
+        <view class="app-icon-dot"></view>
+      </view>
+      <text class="app-name">QChat Demo</text>
+      <text class="app-version">Version {{version}}</text>
+      <text class="app-tagline">A complete sample Mini App: tabs, a custom component, real navigation, storage and a timer.</text>
+    </view>
+
+    <view class="card">
+      <text class="eyebrow">WHAT IT DOES</text>
+      <view class="feature" wx:for="{{features}}" wx:key="id">
+        <text class="feature-title">{{item.title}}</text>
+        <text class="feature-body">{{item.body}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="eyebrow">API MATRIX</text>
+      <text class="card-note">What this build of the phone host answers today.</text>
+      <view class="matrix-row" wx:for="{{matrix}}" wx:key="id">
+        <text class="matrix-name">{{item.name}}</text>
+        <text class="matrix-tag tag-{{item.status}}">{{item.label}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="eyebrow">HONEST LIMITS</text>
+      <text class="limit-body">Dialogs are drawn in-page because wx.showModal is not answered by the host yet. The demo never falls back to a fake success: where an API is missing, the screen replaces it with something local and says so here.</text>
+    </view>
+
+    <text class="foot">Built for the QChat Mini App runtime.</text>
+  </view>
+</view>

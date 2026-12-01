@@ -1,0 +1,89 @@
+<view class="detail" style="padding-top: {{statusBar}}px">
+  <view class="nav">
+    <view class="back" bindtap="onBack" aria-role="button" aria-label="Back">
+      <view class="chevron"></view>
+    </view>
+    <text class="nav-label">Task</text>
+  </view>
+
+  <view class="pane" wx:if="{{found}}">
+    <view class="headline">
+      <view class="headline-top">
+        <text class="tag-pill">{{tag}}</text>
+        <text class="state {{done ? 'state-done' : ''}}">{{done ? 'Done' : 'Open'}}</text>
+      </view>
+      <text class="headline-title">{{title}}</text>
+      <text class="headline-meta">{{minutes}} min · added {{time}}</text>
+    </view>
+
+    <view class="card">
+      <view class="primary-btn toggle-done" bindtap="onToggleDone">{{done ? 'Reopen task' : 'Mark as done'}}</view>
+      <view class="ghost-btn danger wide task-delete" bindtap="onAskRemove">Delete task</view>
+    </view>
+
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <text class="eyebrow">FOCUS</text>
+          <text class="focus-time">{{focusLabel}}</text>
+        </view>
+        <text class="focus-note">{{focusRunning ? 'Running' : (focusLeft === focusTotal ? 'Ready when you are' : 'Paused')}}</text>
+      </view>
+      <view class="bar focus-bar">
+        <view class="bar-fill" style="width: {{focusProgress}}%"></view>
+      </view>
+      <view class="focus-actions">
+        <view class="ghost-btn focus-toggle" bindtap="onFocusToggle">{{focusRunning ? 'Pause' : 'Start'}}</view>
+        <view class="ghost-btn focus-reset" bindtap="onFocusReset">Reset</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="card-title">Notes</text>
+      <text class="card-note">Saved in this Mini App's own storage.</text>
+      <textarea class="note" value="{{noteDraft}}" maxlength="280" placeholder="Anything worth remembering?" bindinput="onNoteInput"></textarea>
+      <view class="primary-btn note-save" bindtap="onSaveNote">Save note</view>
+    </view>
+
+    <view class="card">
+      <text class="eyebrow">DETAILS</text>
+      <view class="meta-row">
+        <text class="meta-key">Tag</text>
+        <text class="meta-value">{{tag}}</text>
+      </view>
+      <view class="meta-row">
+        <text class="meta-key">Estimate</text>
+        <text class="meta-value">{{minutes}} minutes</text>
+      </view>
+      <view class="meta-row">
+        <text class="meta-key">Added</text>
+        <text class="meta-value">{{created}}</text>
+      </view>
+      <view class="meta-row">
+        <text class="meta-key">Day</text>
+        <text class="meta-value">{{time}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="pane" wx:else>
+    <view class="card">
+      <text class="empty-title">Task not found</text>
+      <text class="empty-sub">It may have been deleted. Go back to the list.</text>
+      <view class="primary-btn" bindtap="onBack">Back to the list</view>
+    </view>
+  </view>
+
+  <block wx:if="{{sheetVisible}}">
+    <view class="scrim" bindtap="onCloseSheet"></view>
+    <view class="sheet">
+      <view class="sheet-grip"></view>
+      <text class="sheet-title">Delete this task?</text>
+      <text class="sheet-body">“{{title}}” is removed from the demo. This cannot be undone.</text>
+      <view class="sheet-actions">
+        <view class="sheet-btn" bindtap="onCloseSheet">Cancel</view>
+        <view class="sheet-btn sheet-danger" bindtap="onConfirmRemove">Delete</view>
+      </view>
+    </view>
+  </block>
+</view>

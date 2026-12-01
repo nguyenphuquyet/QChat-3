@@ -21,7 +21,7 @@ import {
   type ServiceEngine,
 } from "./engine.js";
 
-const ALLOWED_GLOBALS = ["globalThis", "JSON", "Math", "Date", "String", "Number", "Boolean", "Array", "Object", "Map", "Set", "Promise", "RegExp", "Error", "TypeError", "RangeError", "Symbol", "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "setTimeout", "clearTimeout"] as const;
+const ALLOWED_GLOBALS = ["globalThis", "JSON", "Math", "Date", "String", "Number", "Boolean", "Array", "Object", "Map", "Set", "Promise", "RegExp", "Error", "TypeError", "RangeError", "Symbol", "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] as const;
 
 function describe(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`;
@@ -41,9 +41,12 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
       error: (...args: unknown[]) => options.onConsole?.("error", args),
     });
     // Timers are host-provided but bounded: the SDK wraps them so a Mini App
-    // cannot keep the host alive after close.
+    // cannot keep the host alive after close. Intervals use the same ceiling as
+    // one-shot timers and are cleared by `host.close()`.
     sandbox.setTimeout = (handler: () => void, timeout?: number) => setTimeout(handler, Math.min(Number(timeout) || 0, 60_000));
     sandbox.clearTimeout = (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>);
+    sandbox.setInterval = (handler: () => void, ms?: number) => setInterval(handler, Math.max(1, Math.min(Number(ms) || 0, 60_000)));
+    sandbox.clearInterval = (handle: unknown) => clearInterval(handle as ReturnType<typeof setInterval>);
     const created = createContext(sandbox, {
       name: "qchat-miniapp",
       codeGeneration: { strings: false, wasm: false },
@@ -58,7 +61,7 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
         "use strict";
         var allowed = ${JSON.stringify(ALLOWED_GLOBALS)};
         for (var key of Object.getOwnPropertyNames(globalThis)) {
-          if (allowed.indexOf(key) === -1 && key !== "console" && key !== "setTimeout" && key !== "clearTimeout") {
+          if (allowed.indexOf(key) === -1 && key !== "console" && key !== "setTimeout" && key !== "clearTimeout" && key !== "setInterval" && key !== "clearInterval") {
             try { delete globalThis[key]; } catch (e) {}
           }
         }

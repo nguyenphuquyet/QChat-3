@@ -5189,3 +5189,92 @@ jobs. They are recorded as the recurring macOS runner fault, not as this fix.
 - `UNVERIFIED`: that the page now paints on the owner's Android phone. Only a
   device build can show it; `STATUS.md` §5.4 stays the checklist.
 - `BLOCKED`: the owner's rebuild/install, plus the 22.16 and 22.19 items.
+
+### 22.23 The demo Mini App, and the three runtime gaps it exposed
+
+Written 2026-12-01, after the owner asked for "full 1 mini app demo có đầy đủ
+tính năng, có header, tabbar". The answer is a package, not a mock-up:
+`packages/miniapp-examples-v2/qchat-demo` (app id `qchat.demo`), in the native
+WeChat source format, with a README, a Node harness suite and an About screen
+that states the API matrix for the reader holding the phone.
+
+**What ships**
+
+- `pages/home/home` is the shell: a greeting with the live clock, a progress
+  card, quick add with a tag picker, six one-tap suggestions, the newest four
+  tasks and a rotating tip, switched between Home / Tasks / Me by `setData` +
+  `wx:if`. Tasks has All/Active/Done filters, clear-done and reset with an
+  in-page confirm sheet; Me has a profile, a goal stepper, two switches and the
+  About entry.
+- `pages/detail/detail` opens through `wx.navigateTo("pages/detail/detail?id=…")`
+  and edits the same task object the list renders: tick/reopen, note, a focus
+  timer, metadata, delete-then-pop.
+- `components/task-row` takes only primitive properties (`taskid`, `title`,
+  `tag`, `time`, `minutes`, `done`) and emits `open` / `toggle` / `remove` with
+  the task id, because the bridge stringifies object and array properties.
+- `app.js` owns every task and setting and writes through `wx.setStorageSync`;
+  pages read `getApp()` and keep no second copy. The seed runs once: an empty
+  stored array is a real empty list, not a missing one.
+- `app.json` declares `qxColorScheme: "auto"`; the palette is CSS
+  `[data-theme]` tokens with a dark block, no `wx.onThemeChange` and no
+  `qchat.setColorScheme`.
+
+**Why it looks the way it does**
+
+- The host capsule floats over the top-right corner and there is no authorable
+  `navigation-bar` tag (`<navigation-bar>` is `WXML_UNKNOWN_COMPONENT`; the
+  host-drawn `wx-navigation-bar` is not a page element). Each page therefore
+  draws its own header, pads by `wx.getSystemInfoSync().statusBarHeight` and
+  reserves `padding-right: 104px` for the capsule.
+- WeChat's tab bar is a route-level feature the host does not expose to a page,
+  so the shell draws a fixed bar and keeps `navigateTo` free for the real second
+  page.
+- `wx.showModal`, `wx.request`, `wx.showLoading` and `qchat.setColorScheme` are
+  `API_UNSUPPORTED` on the device host; the demo replaces the first with an
+  in-page sheet and simply does not use the others. It never fakes success.
+- The page helpers read both `event.dataset` (what this host sends) and
+  `event.currentTarget.dataset` (what the developer guide documents), so the
+  same source runs on either shape.
+
+**Three runtime gaps the demo found**
+
+Writing a real app exercised paths the samples had not:
+
+1. Page instances carried only `setData`, so `this.refresh()` from `onLoad`
+   threw `TypeError: this.refresh is not a function`. `openPage` now copies every
+   function member of the `Page` definition onto the instance; lifecycles are
+   still read from the definition. Covered by
+   `sdk-runtime.test.ts` → "a page method lives on the instance".
+2. Component methods were reachable through `componentDeliver` but not on the
+   instance, so one method could not call another. `mountComponent` now copies
+   `def.methods`. Covered by `components.test.ts` → "a method can call another
+   method on its own instance".
+3. The Node engine's sandbox had `setTimeout`/`clearTimeout` but no
+   `setInterval`/`clearInterval`, so any page with an interval threw
+   `nativeSetInterval is not a function` in the harness. Both are now in
+   `ALLOWED_GLOBALS` and on the sandbox, bounded to 60 s like the one-shot
+   timer. The device QuickJS/JSC hosts already provided both, which is why a
+   device-only test would not have caught it.
+
+**Tests**
+
+- `packages/miniapp-test-harness/test/demo.test.ts`: 8 tests — compile and WXSS
+  scoping; launch + seed + storage; empty stored list stays empty; tabs and
+  filters; quick add + component toggle/remove + storage; detail edit/note/
+  focus/back; delete-then-back; auto dark theme + About matrix. 8/8 pass and
+  the suite exits cleanly (`t.after(() => host.close())`).
+- `@qchat/miniapp-test-harness`: 32/32. `@qchat/miniapp-service-runtime`:
+  108/108. `pnpm check:miniapp`: isolation, WebView assets and the regenerated
+  `service-host.js` all match. Root `pnpm typecheck` is clean.
+- `docs/MINIAPP-DEVELOPER-GUIDE.md` now shows the dual dataset read and states
+  that page methods live on the instance; `docs/compatibility.md` gains a Demo
+  Mini App row and updates the SDK, timers and custom-component rows.
+
+**Labels**
+
+- `VERIFIED`: the demo compiles and runs end to end in Node, and the three
+  runtime fixes are covered by tests.
+- `UNVERIFIED`: the demo on a phone. Source does not appear in the store; it
+  must be registered, built and released in the Developer Center first.
+- `BLOCKED`: that publish step needs the owner's Developer Center session.
+

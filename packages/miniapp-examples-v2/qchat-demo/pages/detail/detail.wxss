@@ -1,0 +1,156 @@
+/* QChat Demo — one task. Shared tokens and cards live in app.wxss. */
+
+.nav {
+  display: flex;
+  align-items: center;
+  padding: 8rpx 28rpx;
+  /* The host capsule covers the top-right corner. */
+  padding-right: 104px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 32rpx;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.chevron {
+  width: 16rpx;
+  height: 16rpx;
+  margin-left: 6rpx;
+  border-left: 4rpx solid var(--ink);
+  border-bottom: 4rpx solid var(--ink);
+  transform: rotate(45deg);
+}
+
+.nav-label {
+  margin-left: 18rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.headline {
+  padding: 16rpx 4rpx 24rpx;
+}
+
+.headline-top {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14rpx;
+}
+
+.tag-pill {
+  padding: 6rpx 20rpx;
+  border-radius: 24rpx;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.state {
+  margin-left: 14rpx;
+  padding: 6rpx 20rpx;
+  border-radius: 24rpx;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.state-done {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.headline-title {
+  display: block;
+  font-size: 46rpx;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.headline-meta {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: var(--muted);
+}
+
+.wide {
+  margin-top: 16rpx;
+}
+
+.focus-time {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 56rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+  color: var(--ink);
+}
+
+.focus-note {
+  flex: none;
+  max-width: 46%;
+  text-align: right;
+  font-size: 22rpx;
+  color: var(--muted);
+}
+
+.focus-bar {
+  margin: 18rpx 0 22rpx;
+}
+
+.focus-actions {
+  display: flex;
+}
+
+.focus-actions .ghost-btn {
+  flex: 1;
+  margin-right: 16rpx;
+}
+
+.focus-actions .ghost-btn:last-child {
+  margin-right: 0;
+}
+
+.note {
+  display: block;
+  margin: 8rpx 0 20rpx;
+}
+
+.meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.meta-row:last-child {
+  border-bottom: 0;
+}
+
+.meta-key {
+  font-size: 24rpx;
+  color: var(--muted);
+}
+
+.meta-value {
+  max-width: 62%;
+  text-align: right;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--ink);
+}

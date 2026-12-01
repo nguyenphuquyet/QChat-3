@@ -2720,6 +2720,16 @@ true;`;
         throw { code: "API_UNSUPPORTED", message: "createSelectorQuery is not available in a component." };
       };
       componentInstances[key] = instance;
+      // Component methods belong to the instance too, so an instance can call
+      // this.onTap() from another method and from a lifetime, as the docs show.
+      var methods = def.methods && typeof def.methods === "object" ? def.methods : {};
+      for (var method in methods) {
+        if (Object.prototype.hasOwnProperty.call(methods, method) &&
+          typeof methods[method] === "function" &&
+          !Object.prototype.hasOwnProperty.call(instance, method)) {
+          instance[method] = methods[method];
+        }
+      }
     }
 
     var incoming = message.props && typeof message.props === "object" ? message.props : {};
@@ -2939,6 +2949,16 @@ true;`;
       if (previous && typeof pageOptions(previous).onHide === "function") pageOptions(previous).onHide.call(previous);
     }
     var page = { pageId: pageId, route: route, data: clone(options.data || {}) };
+    // WeChat gives the page instance its own methods, so onLoad can call
+    // this.refresh(). The lifecycle callbacks still come from pageDefs, so a
+    // module that overwrites a page does not change the instance identity.
+    for (var member in options) {
+      if (Object.prototype.hasOwnProperty.call(options, member) &&
+        typeof options[member] === "function" &&
+        !Object.prototype.hasOwnProperty.call(page, member)) {
+        page[member] = options[member];
+      }
+    }
     page.setData = setData;
     stack.push(page);
     try {

@@ -1,0 +1,337 @@
+/* QChat Demo — tokens, resets and the pieces both pages share. */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: #f4f6f8;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+}
+
+#qchat-root {
+  min-height: 100vh;
+}
+
+.app {
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --card-2: #f8fafc;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --line: #e6eaf0;
+  --accent: #0e9f6e;
+  --accent-strong: #047857;
+  --accent-soft: #e6f6ef;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --shadow: 0 18rpx 48rpx rgba(15, 23, 42, 0.07);
+  --radius: 24rpx;
+  /* The host's input/textarea focus ring reads this custom property. */
+  --qchat-primary: #0e9f6e;
+  position: relative;
+  min-height: 100vh;
+  padding-bottom: 168rpx;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 28rpx;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] body {
+  background: #0b1220;
+  color: #e8eef8;
+}
+
+[data-theme="dark"] .app {
+  --bg: #0b1220;
+  --card: #141c2b;
+  --card-2: #1a2437;
+  --ink: #e8eef8;
+  --muted: #93a4bd;
+  --faint: #6f81a0;
+  --line: #223049;
+  --accent: #34d399;
+  --accent-strong: #6ee7b7;
+  --accent-soft: #10312a;
+  --danger: #f87171;
+  --danger-soft: #3a1214;
+  --warn: #fbbf24;
+  --warn-soft: #3a2a09;
+  --shadow: 0 18rpx 48rpx rgba(0, 0, 0, 0.35);
+  --qchat-primary: #34d399;
+}
+
+.pane {
+  padding: 8rpx 28rpx 24rpx;
+}
+
+.card {
+  display: block;
+  margin-bottom: 24rpx;
+  padding: 28rpx;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.section {
+  display: block;
+  margin: 8rpx 0 24rpx;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.section-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.section-note {
+  font-size: 24rpx;
+  color: var(--faint);
+}
+
+.primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84rpx;
+  padding: 0 34rpx;
+  border-radius: 42rpx;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.primary-btn-off {
+  opacity: 0.45;
+}
+
+.ghost-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72rpx;
+  padding: 0 28rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 36rpx;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.ghost-btn.danger {
+  border-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.link-btn {
+  display: block;
+  padding: 18rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.empty {
+  display: block;
+  padding: 44rpx 20rpx;
+  text-align: center;
+}
+
+.empty-title {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.empty-sub {
+  display: block;
+  font-size: 24rpx;
+  color: var(--muted);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 210rpx;
+  z-index: 60;
+  max-width: 560rpx;
+  padding: 18rpx 30rpx;
+  border-radius: 40rpx;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 26rpx;
+  line-height: 1.35;
+  text-align: center;
+  transform: translateX(-50%);
+  animation: toast-in 160ms ease-out;
+}
+
+[data-theme="dark"] .toast {
+  background: rgba(226, 235, 248, 0.94);
+  color: #0b1220;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 70;
+  background: rgba(8, 14, 26, 0.45);
+}
+
+.sheet {
+  position: fixed;
+  left: 16rpx;
+  right: 16rpx;
+  bottom: 16rpx;
+  z-index: 71;
+  padding: 20rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  border-radius: 32rpx;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  animation: sheet-in 180ms ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(40rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-grip {
+  width: 72rpx;
+  height: 8rpx;
+  margin: 0 auto 20rpx;
+  border-radius: 4rpx;
+  background: var(--line);
+}
+
+.sheet-title {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sheet-body {
+  display: block;
+  margin-bottom: 28rpx;
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.sheet-btn {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 84rpx;
+  border-radius: 42rpx;
+  background: var(--card-2);
+  color: var(--ink);
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.sheet-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.bar {
+  height: 12rpx;
+  overflow: hidden;
+  border-radius: 6rpx;
+  background: var(--line);
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6rpx;
+  background: var(--accent);
+  transition: width 220ms ease;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8rpx 18rpx;
+  border-radius: 24rpx;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 28rpx;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 800;
+}

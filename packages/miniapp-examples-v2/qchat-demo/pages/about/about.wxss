@@ -1,0 +1,187 @@
+/* QChat Demo — about. Shared tokens and cards live in app.wxss. */
+
+.nav {
+  display: flex;
+  align-items: center;
+  padding: 8rpx 28rpx;
+  padding-right: 104px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 32rpx;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.chevron {
+  width: 16rpx;
+  height: 16rpx;
+  margin-left: 6rpx;
+  border-left: 4rpx solid var(--ink);
+  border-bottom: 4rpx solid var(--ink);
+  transform: rotate(45deg);
+}
+
+.nav-label {
+  margin-left: 18rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16rpx 20rpx 32rpx;
+  text-align: center;
+}
+
+.app-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176rpx;
+  height: 176rpx;
+  margin-bottom: 22rpx;
+  border: 3rpx solid var(--accent-soft);
+  border-radius: 88rpx;
+}
+
+.app-icon-core {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 124rpx;
+  height: 124rpx;
+  border-radius: 62rpx;
+  background: linear-gradient(150deg, var(--accent), var(--accent-strong));
+  color: #ffffff;
+  font-size: 54rpx;
+  font-weight: 800;
+}
+
+.app-icon-dot {
+  position: absolute;
+  top: 4rpx;
+  right: 18rpx;
+  width: 22rpx;
+  height: 22rpx;
+  border: 5rpx solid var(--bg);
+  border-radius: 11rpx;
+  background: var(--accent);
+}
+
+.app-name {
+  font-size: 40rpx;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.app-version {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+  color: var(--faint);
+}
+
+.app-tagline {
+  margin-top: 14rpx;
+  max-width: 560rpx;
+  font-size: 25rpx;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.feature {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.feature:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.feature-title {
+  display: block;
+  margin-bottom: 4rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.feature-body {
+  display: block;
+  font-size: 24rpx;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.matrix-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.matrix-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.matrix-name {
+  flex: 1;
+  padding-right: 20rpx;
+  font-size: 24rpx;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.matrix-tag {
+  flex: none;
+  padding: 6rpx 16rpx;
+  border-radius: 20rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.tag-yes {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.tag-inline {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.tag-no {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.limit-body {
+  display: block;
+  font-size: 25rpx;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.foot {
+  display: block;
+  padding: 16rpx 0 40rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--faint);
+}

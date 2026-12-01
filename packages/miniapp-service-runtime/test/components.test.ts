@@ -34,6 +34,7 @@ const SOURCES: Record<string, string> = {
           this.setData({ taps: this.data.taps + 1 });
           this.triggerEvent("change", { taps: this.data.taps });
         },
+        onDoubleTap: function () { this.onTap(); this.onTap(); },
         onEcho: function (event) { this.setData({ echoed: event.detail }); }
       }
     });
@@ -158,6 +159,31 @@ test("a method runs with its event and can set data and trigger an event", () =>
   runtime.componentDeliver({ key: "p1:0", handler: "onEcho", event: { detail: { text: "hi" } } });
   const echo = messages.filter((message) => message.kind === "component.setData").pop();
   assert.deepEqual((echo?.payload.data as Record<string, unknown>).echoed, { text: "hi" });
+});
+
+test("a method can call another method on its own instance", () => {
+  const { runtime, messages } = setup();
+  runtime.loadPage(CARD);
+  mount(runtime, "p1:0", CARD, { count: 1 });
+  messages.length = 0;
+
+  // onDoubleTap is `this.onTap(); this.onTap();`. Before the instance carried
+  // its methods this threw "this.onTap is not a function".
+  const delivered = runtime.componentDeliver({
+    key: "p1:0",
+    handler: "onDoubleTap",
+    event: { type: "tap", detail: {} },
+  });
+  assert.equal(delivered.ok, true, JSON.stringify(delivered.error));
+  assert.equal(delivered.error, undefined);
+  assert.deepEqual(
+    messages.map((message) => message.kind),
+    ["component.setData", "component.event", "component.setData", "component.event"],
+  );
+  const taps = messages
+    .filter((message) => message.kind === "component.setData")
+    .map((message) => (message.payload.data as Record<string, unknown>).taps);
+  assert.deepEqual(taps, [1, 2]);
 });
 
 test("an unknown method is reported, never silently dropped", () => {

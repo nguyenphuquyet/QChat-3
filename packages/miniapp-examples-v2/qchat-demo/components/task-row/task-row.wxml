@@ -1,0 +1,17 @@
+<view class="row {{done ? 'row-done' : ''}}">
+  <view class="check {{done ? 'check-on' : ''}}" bindtap="onToggle" aria-role="checkbox" aria-checked="{{done}}">
+    <view class="check-dot" wx:if="{{done}}"></view>
+  </view>
+  <view class="body" bindtap="onOpen">
+    <text class="title">{{title}}</text>
+    <view class="meta">
+      <text class="chip">{{tag}}</text>
+      <text class="fine">{{minutes}} min</text>
+      <text class="fine">{{time}}</text>
+    </view>
+  </view>
+  <view class="remove" bindtap="onRemove" aria-role="button" aria-label="Remove task">
+    <view class="remove-line remove-a"></view>
+    <view class="remove-line remove-b"></view>
+  </view>
+</view>

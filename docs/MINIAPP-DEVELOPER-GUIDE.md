@@ -168,6 +168,11 @@ The runtime delivers `onLoad`, `onShow`, `onHide` and `onUnload`. `onReady`,
 are not delivered in this runtime version; a page that relies on them must not
 ship until they are. The status is tracked in `docs/compatibility.md`.
 
+Every method on the `Page` object is copied onto the page instance, so `onLoad`
+can call `this.refresh()` and a handler can call another method, exactly as on
+WeChat. The lifecycle callbacks themselves are still read from the page
+definition, so replacing a method on the instance does not change the definition.
+
 ### `setData`
 
 `setData(patch)` merges into `this.data` using dot paths:
@@ -229,11 +234,27 @@ Two-way binding (`model:value`) is rejected with
 <button data-id="{{item.id}}" bindtap="onSelect">Open</button>
 ```
 
-The handler name is resolved on the page; `data-*` values arrive as
-`event.currentTarget.dataset` (lower-cased) and the payload as `event.detail`.
-`input`, `textarea` and `picker` details carry the value the control produced;
-`scroll-view` carries scroll offsets; `image` carries `width`/`height` or an
-error.
+The handler name is resolved on the page; `data-*` values arrive lower-cased,
+and the payload as `event.detail`. `input`, `textarea` and `picker` details
+carry the value the control produced; `scroll-view` carries scroll offsets;
+`image` carries `width`/`height` or an error.
+
+The safe way to read `data-*` in this runtime is to accept both shapes:
+
+```js
+function datasetOf(event) {
+  if (event && event.dataset) return event.dataset;
+  if (event && event.currentTarget && event.currentTarget.dataset) {
+    return event.currentTarget.dataset;
+  }
+  return {};
+}
+```
+
+WeChat documents `event.currentTarget.dataset`, while the QChat service bridge
+delivers the same map at the top level as `event.dataset`. Reading only
+`currentTarget` works on WeChat but breaks here, so the samples use the helper
+above.
 
 Event handlers run in the Service Runtime, so a handler that reads the DOM or
 expects a native event object will not work. Use `detail` and `dataset`.
