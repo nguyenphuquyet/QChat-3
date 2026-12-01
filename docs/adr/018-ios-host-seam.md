@@ -1,7 +1,9 @@
 # ADR 018 — iOS host seam
 
 - **Status:** ACCEPTED (the host is written in M7 module 5; the macOS build and
-  every device claim are still open)
+  every device claim are still open). Amended 2026-12-01: every scheme response
+  carries `Content-Type`, without which the first device run never loaded the
+  document (`STATUS.md` §22.19).
 - **Date:** 2026-11-28
 - **Milestone:** M8 (host module 5)
 - **Implements:** the iOS half of ADR 011 §3 and the transport of ADR 012.
@@ -63,6 +65,16 @@ or dot segment is refused, and a package file named `__qchat_view.html` is
 shadowed by the host document. A request for another path is 404. A stopped
 `WKURLSchemeTask` is removed from the active set before any reply, because
 `didFinish` after `stop` is an exception.
+
+Every reply carries `Content-Type` and `Content-Length` (amended 2026-12-01; the
+first device run failed without them). WebKit reads a frame's MIME type from the
+`Content-Type` header alone — `HTTPURLResponse` has no type of its own — and on
+iOS a response without one is coerced to `application/octet-stream`, which makes
+WebKit interrupt the main-frame load with `WebKitErrorDomain` 102 ("Frame load
+interrupted"; see `STATUS.md` §22.19). The header also carries
+`charset=utf-8` for text types, because it overrides the document's own
+`<meta charset>`. Android needs none of this: `WebResourceResponse` takes the
+type as a constructor argument.
 
 ### 3. Bridge
 

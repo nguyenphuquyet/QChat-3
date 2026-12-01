@@ -4799,3 +4799,75 @@ guard #30 (`check:legacy`) also passed.
 - The owner accepted the risk recorded in ADR 040: a compromised store/CDN can
   deliver JS with the WebView bridge's permissions, and the hash check does not
   detect it because the attacker also controls the manifest.
+
+### 22.19 The iOS view never loaded: a scheme response without `Content-Type`
+
+Written 2026-12-01, after the owner installed a build with the store fix and
+tapped `QChat Hello`. The hub opened, the install ran, the page screen appeared
+and then showed `Máy chủ Mini App đã dừng` / `RUNTIME_CRASH` /
+`The view document failed to load: Tải khung bị gián đoạn`.
+
+**Reading the message**
+
+That sentence is the `didFail` / `didFailProvisionalNavigation` text in
+`MiniAppWebView.swift`. "Tải khung bị gián đoạn" is WebKit's Vietnamese for
+*Frame load interrupted*, `WebKitErrorDomain` code 102
+(`WebKitErrorFrameLoadInterruptedByPolicyChange`). It is not a missing file, a
+failed script or a bridge rejection: WebKit declined to display the main
+document, so the load stopped before `didFinish` and before any page script ran.
+Everything before that step was already proven: the binding validated, the
+installed version directory existed under Application Support, and
+`build/view.json` parsed with the requested route.
+
+**Root cause**
+
+`MiniAppSchemeHandler` computed a MIME type for every reply and passed it into
+`MiniAppResponses.response`, which used it for one thing only: deciding whether
+to attach the CSP. It never wrote a `Content-Type` header. The response headers
+were `X-Content-Type-Options`, `Referrer-Policy`, `Cache-Control` and, for HTML,
+`Content-Security-Policy`.
+
+`HTTPURLResponse` has no MIME type of its own; WebKit parses
+`URLResponse.mimeType` out of `Content-Type`. So every document, host script,
+image, font and media file arrived untyped, and with `X-Content-Type-Options:
+nosniff` on top:
+
+- the host document was not HTML as far as WebKit was concerned. iOS coerces a
+  typeless response to `application/octet-stream` (WebKit bug 239591 records the
+  same coercion for local files) and a main-frame response WebKit cannot show is
+  interrupted with 102 — the owner's screenshot;
+- even a document that had been displayed would have run nothing: a `nosniff`
+  script without a JavaScript MIME type is refused, so `qchat-view.js` would
+  have been dead code and `window.__qchatView.start` would have failed next.
+
+Android cannot have this defect: `WebResourceResponse(mime, "utf-8", …)` takes
+the type as a constructor argument, so the Android host has been sending it since
+M7. The iOS host had never served a document on a device before this build,
+which is why the gap survived its unit tests and the simulator build.
+
+**Fix (`bc5bef2`)**
+
+- `MiniAppResponses.response` now always sends `Content-Type` and
+  `Content-Length`, with `charset=utf-8` for `text/html`, `text/javascript`,
+  `text/css`, `text/plain`, `application/json` and `image/svg+xml`. The charset
+  matters on its own: the header overrides the document's `<meta charset>`, so an
+  unlabelled response would decode the Vietnamese and Chinese strings as
+  Latin-1.
+- `MiniAppSchemeHandler` passes `body.count` as the length; the 404 path is
+  typed `text/plain` like the rest.
+- `MiniAppWebView` appends the underlying domain and code to the load-failure
+  message. On a release build `localizedDescription` alone ("Frame load
+  interrupted" in the device's language) named neither the layer nor the cause;
+  the screen now carries `(WebKitErrorDomain 102)` to the next support request.
+- ADR 018 §2 records the rule and the reason.
+
+**Labels**
+
+- `UNVERIFIED`: the fix has not run on a phone. It is the only way to confirm it:
+  the iOS host has no runnable test target (the Swift package needs the Flutter
+  iOS toolchain), and a simulator run cannot be started from this machine.
+- `VERIFIED` (after CI): the change compiles in the `Build iOS Simulator app`
+  and `Build unsigned iOS IPA` jobs, because `packages/*/ios/` is in the iOS
+  gate.
+- `BLOCKED`: installing the new build on the owner's iPhone and the 4.7.2
+  submission, for the reasons in §22.16.
