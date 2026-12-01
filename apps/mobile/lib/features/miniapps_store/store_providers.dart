@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import 'miniapp_library.dart';
 import 'store_api.dart';
+import 'store_cache.dart';
 
 /// The authenticated `/api/v1` store client, shared by every Mini App screen.
 ///
@@ -11,6 +12,12 @@ import 'store_api.dart';
 /// itself.
 final storeApiProvider = Provider<StoreApi>(
   (ref) => StoreApi(ref.read(clientProvider).dio),
+);
+
+/// The last successful store listing, so the panel paints before the network
+/// answers (ADR 041 §9).
+final storeCatalogCacheProvider = Provider<StoreCatalogCache>(
+  (ref) => StoreCatalogCache(),
 );
 
 /// The single per-device index (`miniapps/library.json`).

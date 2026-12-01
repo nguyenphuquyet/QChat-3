@@ -30,6 +30,7 @@ class MiniAppsStoreRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => MiniAppsStoreScreen(
     api: ref.watch(storeApiProvider),
     library: ref.watch(miniAppLibraryProvider),
+    cache: ref.watch(storeCatalogCacheProvider),
     onOpen: (app) => _openStoreApp(context, ref, app),
     onOpenInstalled: (entry) => _openLibraryEntry(context, ref, entry),
     onMore: (app) => context.push('/miniApps/${app.appId}'),

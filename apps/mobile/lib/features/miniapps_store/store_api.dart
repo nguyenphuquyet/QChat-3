@@ -62,6 +62,21 @@ class StoreApp {
   final String minRuntimeVersion;
   final List<String> permissions;
   final String updatedAt;
+
+  /// The same shape [StoreApp.fromJson] reads, so the hub's cache can store the
+  /// listing and paint it before the next request answers.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'appId': appId,
+    'name': name,
+    'description': description,
+    'iconUrl': iconUrl,
+    'category': category,
+    'developerName': developerName,
+    'version': version,
+    'minRuntimeVersion': minRuntimeVersion,
+    'permissions': permissions,
+    'updatedAt': updatedAt,
+  };
 }
 
 class StoreRelease {

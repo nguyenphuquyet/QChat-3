@@ -6,9 +6,10 @@ import '../../core/design_system/components.dart';
 /// initial otherwise.
 ///
 /// The tint is derived from the app id and name so a listing without icons stays
-/// readable instead of showing the same green square for every row. Both the
-/// discovery list and the detail header use this widget, so the two surfaces can
-/// never disagree about an app's icon.
+/// readable instead of showing the same green square for every row. The tile is
+/// always a **circle**: the hub, the detail header and the starting screen draw
+/// the same widget, so a Mini App's icon cannot change shape between the panel
+/// and the session.
 class StoreAppIcon extends StatelessWidget {
   const StoreAppIcon({
     super.key,
@@ -42,7 +43,6 @@ class StoreAppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(size * .25);
     final base = _tint;
     final hsl = HSLColor.fromColor(base);
     final fallback = Container(
@@ -58,7 +58,7 @@ class StoreAppIcon extends StatelessWidget {
             hsl.withLightness((hsl.lightness - .09).clamp(0.0, 1.0)).toColor(),
           ],
         ),
-        borderRadius: radius,
+        shape: BoxShape.circle,
       ),
       child: Text(
         name.isEmpty ? '?' : name.characters.first.toUpperCase(),
@@ -75,7 +75,7 @@ class StoreAppIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: radius,
+        shape: BoxShape.circle,
         border: Border.all(
           color: ink(context).withValues(alpha: .06),
           width: .5,

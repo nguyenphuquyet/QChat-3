@@ -2,6 +2,9 @@
 
 - **Status:** ACCEPTED
 - **Date:** 2026-12-01
+- **Amended:** 2026-12-01 — §7 (ring 66 pt, 50 pt circular icons, orbiting dot),
+  §9 (catalog cache) and §10 (inline loading/error states) after the owner
+  reviewed the first build.
 - **Related:** ADR 038 (mobile store), ADR 039 (device service host), ADR 040
   (warn-only signature and open-now), ADR 011/012/018 (page host)
 
@@ -62,16 +65,34 @@ here instead of being inferred from the widget file.
    passes `onOpen: () => context.pop()`, so the detail page's Open button returns
    to the running session instead of starting a second WebView on top of it.
 7. **The starting screen is WeChat's, not a spinner.** Until `view.ready`
-   arrives, the host covers the page with the app icon in a 108 pt ring
-   (`qchatFill` + hairline), a breathing green dot at the ring's lower left, and
-   the app name at 21 px w600, the block aligned at `Alignment(0, -.2)` to sit
-   above the centre line as in the reference. The store tile (`StoreAppIcon`,
-   68 pt) is passed down as `icon`, so the panel and the session cannot disagree
-   about an app's icon. The dot animates forever: tests pump fixed durations and
-   never `pumpAndSettle` on this screen.
+   arrives, the host covers the page with the app icon in a 66 pt ring
+   (`qchatFill` + hairline), a 4.5 pt green dot travelling around the ring (one
+   turn per 1500 ms, starting at the lower left as in the reference, frozen when
+   `MediaQuery.disableAnimationsOf`), and the app name at 21 px w600, the block
+   aligned at `Alignment(0, -.2)` to sit above the centre line as in the
+   reference. The icon is 50 pt (`StoreAppIcon(size: 50)`) and every app icon is
+   a circle — hub tiles, discover rows, detail page and starting screen — because
+   WeChat never draws a rounded square. The dot animates forever: tests pump
+   fixed durations and never `pumpAndSettle` on this screen.
 8. **The launcher, not the screen, owns the motion.** `openInstalledMiniApp`
    gained `iconUrl` and `onAbout` and keeps every caller — hub, library, detail —
    on the same route, so no surface can open a Mini App with different chrome.
+9. **The hub paints from the device, then from the network.** `StoreCatalogCache`
+   (`miniApps/store-cache.json`, one process-wide instance behind
+   `storeCatalogCacheProvider`) keeps the last successful listing. On open the
+   hub paints its local index (最近使用 / 我的常用) and the cached listing
+   immediately, with the request already in flight; the cache never gates the
+   request, so a slow disk or a slow provider does not add its latency to the
+   network call. A successful listing writes the cache; a failed one keeps the
+   cached rows, marks them stale (`miniAppsStale` + the real code + Retry) and
+   never blanks the panel. A corrupt or unreadable cache is simply "no cache".
+10. **The panel's loading and error states are part of the panel, not overlays.**
+   A first-ever load shows a bare `QChatLoading()` spinner inside the discover
+   area; a failed first load shows a compact card (message, code, Retry) in the
+   same place, with the local cards still above it. The dark "opening" HUD is
+   never shown on the hub — it belongs to the install path. `QChatLoading(label:)`
+   grows to fit its label (`minWidth 160`/`maxWidth 232`/`minHeight 150`, label
+   centred, `maxLines: 3`) so a translation cannot be clipped.
 
 ## Why not the alternatives
 
@@ -108,7 +129,11 @@ here instead of being inferred from the widget file.
   a real code (ADR 018, §22.19).
 - Golden and widget tests rely on the capsule geometry (`kQChatCapsuleWidth` /
   `kQChatCapsuleHeight`) and on the platform-view mock; the starting screen's
-  pulse rules out `pumpAndSettle`.
+  orbiting dot rules out `pumpAndSettle`.
+- The cached listing can be older than the store. It is a paint aid, not a
+  source of truth: a successful request always replaces it, and a stale cache is
+  labelled instead of silently served. The cache holds public catalog metadata
+  only — no package, no permission, no user data.
 
 ## Cost and effort to reverse
 

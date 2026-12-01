@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -242,7 +243,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
 }
 
 /// The white screen WeChat shows while a Mini App starts: a ringed app icon, a
-/// pulsing dot under it and the name in the middle of the screen.
+/// small green dot travelling around the ring, and the name under it.
 class _StartingView extends StatelessWidget {
   const _StartingView({
     required this.title,
@@ -253,6 +254,11 @@ class _StartingView extends StatelessWidget {
   final String title;
   final Color background;
   final Widget? icon;
+
+  /// The ring's diameter. WeChat's starting icon is about 15 % of the screen
+  /// width (≈65–72 pt on a 430 pt phone), not the oversized badge a store page
+  /// would use.
+  static const double ring = 66;
 
   @override
   Widget build(BuildContext context) {
@@ -269,8 +275,8 @@ class _StartingView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 108,
-                height: 108,
+                width: ring,
+                height: ring,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -288,20 +294,20 @@ class _StartingView extends StatelessWidget {
                         child: glyph == null
                             ? const QChatIcon(
                                 'miniApps',
-                                size: 46,
+                                size: 28,
                                 color: QChatColors.green,
                               )
                             : SizedBox.square(
-                                dimension: 68,
+                                dimension: 50,
                                 child: Center(child: glyph),
                               ),
                       ),
                     ),
-                    const Positioned(left: 18, bottom: 4, child: _PulseDot()),
+                    const Positioned.fill(child: _OrbitDot()),
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 16),
               Text(
                 title,
                 maxLines: 2,
@@ -322,21 +328,36 @@ class _StartingView extends StatelessWidget {
   }
 }
 
-/// The small green dot of WeChat's starting screen: a slow breathe, not a
-/// spinner, so the icon stays at the centre of the frame.
-class _PulseDot extends StatefulWidget {
-  const _PulseDot();
+/// The green dot of WeChat's starting screen: it travels around the icon ring
+/// instead of pulsing, so the screen is visibly alive while the icon stays put.
+class _OrbitDot extends StatefulWidget {
+  const _OrbitDot();
 
   @override
-  State<_PulseDot> createState() => _PulseDotState();
+  State<_OrbitDot> createState() => _OrbitDotState();
 }
 
-class _PulseDotState extends State<_PulseDot>
+class _OrbitDotState extends State<_OrbitDot>
     with SingleTickerProviderStateMixin {
+  /// Where the dot sits when the screen first appears: the lower left of the
+  /// ring, which is the frame the reference screenshot shows.
+  static const double _startTurns = .625;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
+    duration: const Duration(milliseconds: 1500),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion freezes the dot on its first frame instead of orbiting.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -345,15 +366,29 @@ class _PulseDotState extends State<_PulseDot>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 8,
-    height: 8,
-    child: FadeTransition(
-      opacity: Tween<double>(begin: .2, end: 1).animate(_controller),
-      child: const DecoratedBox(
-        decoration: BoxDecoration(
-          color: QChatColors.green,
-          shape: BoxShape.circle,
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Transform.rotate(
+        angle: (_controller.value + _startTurns) * 2 * math.pi,
+        child: child,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        // Sits in the gap between the icon and the ring border, the way the
+        // reference screenshot shows it, not on the border itself.
+        child: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: QChatColors.green,
+              shape: BoxShape.circle,
+            ),
+            child: const SizedBox.square(
+              key: Key('miniAppsStartingDot'),
+              dimension: 4.5,
+            ),
+          ),
         ),
       ),
     ),

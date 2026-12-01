@@ -73,6 +73,23 @@ void main() {
     expect(find.byType(QChatAppBar), findsNothing);
   });
 
+  testWidgets('the starting dot travels around the icon ring', (tester) async {
+    await _pumpHost(tester);
+
+    final dot = find.byKey(const Key('miniAppsStartingDot'));
+    expect(dot, findsOneWidget);
+
+    final first = tester.getCenter(dot);
+    await tester.pump(const Duration(milliseconds: 375));
+    final second = tester.getCenter(dot);
+
+    // It orbits instead of pulsing: after a quarter turn it is somewhere else.
+    expect(second, isNot(first));
+    // And it stays in the padding between the icon and the ring border.
+    final centre = tester.getCenter(find.byType(StoreAppIcon));
+    expect((second - centre).distance, inInclusiveRange(26, 32));
+  });
+
   testWidgets('the capsule menu reaches the about page and closes', (
     tester,
   ) async {

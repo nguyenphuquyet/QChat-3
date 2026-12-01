@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:qchat/core/design_system/components.dart';
 import 'package:qchat/features/miniapps_store/miniapp_library.dart';
 import 'package:qchat/features/miniapps_store/miniapps_store_screen.dart';
 import 'package:qchat/features/miniapps_store/store_api.dart';
+import 'package:qchat/features/miniapps_store/store_cache.dart';
 
 import 'fake_miniapp_library.dart';
 import 'test_app.dart';
@@ -33,7 +35,39 @@ class _FakeAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-Dio _dio(_FakeAdapter adapter) {
+/// A request the test answers by hand, to observe the panel mid-flight.
+class _DelayedAdapter implements HttpClientAdapter {
+  final completer = Completer<ResponseBody>();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => completer.future;
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// The on-disk cache is a file; the screen only needs the read/write shape.
+class _FakeCache extends StoreCatalogCache {
+  _FakeCache([this.stored]);
+
+  List<StoreApp>? stored;
+  int writes = 0;
+
+  @override
+  Future<List<StoreApp>?> read() async => stored;
+
+  @override
+  Future<void> write(List<StoreApp> apps) async {
+    writes++;
+    stored = apps;
+  }
+}
+
+Dio _dio(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(baseUrl: 'https://chat.example/api'));
   dio.httpClientAdapter = adapter;
   return dio;
@@ -80,6 +114,7 @@ Widget _harness(
   StoreApi api, {
   MiniAppOpenApp? onOpen,
   MiniAppLibrary? library,
+  StoreCatalogCache? cache,
   MiniAppOpenLibraryEntry? onOpenInstalled,
   ValueChanged<StoreApp>? onMore,
   VoidCallback? onLibrary,
@@ -88,6 +123,7 @@ Widget _harness(
     MiniAppsStoreScreen(
       api: api,
       library: library,
+      cache: cache,
       onOpen: onOpen,
       onOpenInstalled: onOpenInstalled,
       onMore: onMore,
@@ -95,6 +131,9 @@ Widget _harness(
     ),
   ),
 );
+
+StoreApp _storeApp(Map<String, dynamic> json) =>
+    StoreApp.fromJson(Map<String, dynamic>.from(json));
 
 Future<void> _load(WidgetTester tester) async {
   await tester.pump();
@@ -343,5 +382,85 @@ void main() {
       ),
     );
     expect(opened, isTrue);
+  });
+
+  testWidgets('a failed listing keeps the local cards and reports inline', (
+    tester,
+  ) async {
+    final adapter = _FakeAdapter(
+      (_, _) => _json({
+        'error': {'code': 'UNAVAILABLE'},
+        'requestId': 'req-fail',
+      }, status: 503),
+    );
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(
+          appId: 'qchat.notes',
+          name: 'Notes',
+          lastOpenedAt: DateTime.utc(2026, 11, 30, 12),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _harness(StoreApi(_dio(adapter)), library: library),
+    );
+    await _load(tester);
+
+    // The panel is not replaced by an error screen: the local sections stay.
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('Notes'), findsNWidgets(2));
+    expect(find.text('Could not load mini programs'), findsOneWidget);
+    expect(find.text('UNAVAILABLE'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('cached rows paint before the store answers', (tester) async {
+    final cache = _FakeCache([
+      _storeApp(_app(appId: 'qchat.stored', name: 'Stored', category: 'tools')),
+    ]);
+    final adapter = _DelayedAdapter();
+
+    await tester.pumpWidget(_harness(StoreApi(_dio(adapter)), cache: cache));
+    await tester.pump();
+    await tester.pump();
+
+    // The saved listing is on screen while the request is still open, with a
+    // bare spinner nowhere in sight.
+    expect(find.text('Stored'), findsOneWidget);
+    expect(find.byType(QChatLoading), findsNothing);
+    expect(find.text('Could not load mini programs'), findsNothing);
+
+    adapter.completer.complete(
+      _json({
+        'error': {'code': 'UNAVAILABLE'},
+        'requestId': 'req-fail',
+      }, status: 503),
+    );
+    await tester.pumpAndSettle();
+
+    // The rows survive the failure; the panel says it is showing saved data and
+    // the code is still visible.
+    expect(find.text('Stored'), findsOneWidget);
+    expect(find.textContaining('UNAVAILABLE'), findsOneWidget);
+    expect(
+      find.textContaining('Showing saved results. Could not refresh.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a successful listing is written to the cache', (tester) async {
+    final cache = _FakeCache();
+    final adapter = _FakeAdapter((_, _) => _list(_apps));
+
+    await tester.pumpWidget(_harness(StoreApi(_dio(adapter)), cache: cache));
+    await _load(tester);
+
+    expect(cache.writes, 1);
+    expect(cache.stored?.map((app) => app.appId), [
+      'qchat.hello',
+      'qchat.puzzle',
+    ]);
   });
 }

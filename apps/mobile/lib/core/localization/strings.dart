@@ -926,10 +926,15 @@ const translations = <String, List<String>>{
   ],
   'miniAppsRetry': ['Retry', 'Thử lại', '重试'],
   'miniAppsOpen': ['Open', 'Mở', '打开'],
+  'miniAppsStale': [
+    'Showing saved results. Could not refresh.',
+    'Đang hiển thị kết quả đã lưu. Không thể làm mới.',
+    '显示已保存的结果，无法刷新。',
+  ],
   'miniAppsLoading': [
-    'Opening mini program…',
-    'Đang mở chương trình nhỏ…',
-    '正在打开小程序…',
+    'Loading mini programs…',
+    'Đang tải chương trình nhỏ…',
+    '正在加载小程序…',
   ],
   'miniAppsDownloading': ['Downloading package…', 'Đang tải gói…', '正在下载安装包…'],
   'miniAppsVerifying': ['Verifying package…', 'Đang kiểm tra gói…', '正在校验安装包…'],

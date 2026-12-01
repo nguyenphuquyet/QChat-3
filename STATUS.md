@@ -4991,3 +4991,87 @@ https://github.com/nguyenphuquyet/QChat-3/actions/runs/46593839363
   not the same as the device's type metrics and safe areas.
 - `BLOCKED`: installing the build on the owner's iPhone/Android and the 4.7.2
   submission, for the reasons in §22.16 and §22.19.
+
+### 22.21 The hub paints from the device, and its loading state is the panel's
+
+Written 2026-12-01, after the owner tried the first panel build on his phone:
+"load danh sách thôi mà lâu với lại cứ lỗi" and "cái loading cũng lỗi giao diện".
+Two defects, one cause each: the hub blocked the whole panel behind one network
+request and used the dark *opening* HUD as its loading state, and that HUD had a
+fixed 164 x 160 box that clipped a translated label.
+
+**Fast: the listing is cached, and nothing gates the request
+(`store_cache.dart`, `store_providers.dart`)**
+
+- `StoreCatalogCache` keeps the last successful listing at
+  `miniApps/store-cache.json` (`{version: 1, savedAt, items}`), read once per
+  process into memory, written through a `.tmp` file and rename. A missing,
+  corrupt or unreadable file is "no cache", never a `StoreFailure`; one malformed
+  row invalidates the whole file.
+- `storeCatalogCacheProvider` is the process-wide instance; the route passes it
+  to `MiniAppsStoreScreen(cache:)`, and the screen keeps `cache == null` as "no
+  cache" so older tests still build.
+- `_load` now starts the request immediately and runs the local index read and
+  the cache read beside it (`unawaited`), instead of awaiting each disk read
+  before the network. A slow disk or a slow provider no longer adds its latency
+  to the call, which is what made the panel feel slow. A late cache read cannot
+  overwrite rows the store already delivered.
+- A successful listing writes the cache; the write is fire-and-forget, and the
+  cache's own failures are swallowed.
+
+**Correct: the panel never blanks, and the loading UI is inline
+(`miniapps_store_screen.dart`)**
+
+- 最近使用 and 我的常用 are painted first and stay on screen whatever the
+  listing does.
+- 发现小程序 has four states, all inside the panel: cached or fresh category
+  cards; a bare `QChatLoading()` spinner on a first-ever load; a compact white
+  card with the message, the real code and a Retry link when the first load
+  fails; `miniAppsEmpty` when the store really has nothing.
+- Cached rows that a failed refresh could not replace stay visible with a quiet
+  `miniAppsStale` line (message, code, Retry) above the cards — no error screen,
+  no blank panel.
+- The dark "Opening mini program…" HUD no longer appears on the hub. It belongs
+  to the install path; `miniAppsLoading` is reworded to "Loading mini programs…"
+  and still used by the detail and library screens.
+- `QChatLoading(label:)` grows to fit its label: `minWidth 160`,
+  `maxWidth 232`, `minHeight 150`, padding 16/18, label centred over up to three
+  lines with an ellipsis, so a long Vietnamese or Chinese label no longer runs
+  out of the dark tile. A short label still looks like the 150 pt square.
+
+**The starting screen and the icons, from the owner's screenshot**
+
+- The ring is 66 pt (was 108), the icon 50 pt (was 68), the gap to the name 16 pt.
+- The dot orbits the ring instead of pulsing: 4.5 pt, one turn per 1500 ms,
+  starting at the lower left (`_startTurns = .625`), frozen when
+  `MediaQuery.disableAnimationsOf`. Key `miniAppsStartingDot`.
+- Every app icon is a circle — `StoreAppIcon` uses `BoxShape.circle` with
+  `Clip.antiAlias`, and the hub's busy scrims are circles too. The launcher passes
+  `StoreAppIcon(size: 50)`.
+
+**Tests**
+
+- `miniapps_store_screen_test.dart`: a failed listing keeps the local cards and
+  reports inline; cached rows paint before the store answers (a `_DelayedAdapter`
+  holds the request open) and survive a failure with the stale line; a successful
+  listing is written to the cache (`_FakeCache`).
+- `store_cache_test.dart` (new): round-trip through the file, `savedAt`, no file,
+  corrupt JSON, one malformed row, `clear`, and a write that cannot create its
+  directory.
+- `miniapp_host_screen_test.dart`: the starting dot travels around the icon ring
+  and stays 26–32 pt from the centre.
+- `flutter analyze --no-pub`: no issues. Targeted files pass:
+  `miniapps_store_screen_test`, `miniapps_routes_test`, `miniapp_host_screen_test`,
+  `miniapps_library_screen_test`, `miniapps_detail_screen_test`, `qchat_header_test`,
+  `store_cache_test`, `reference_ui_test`.
+
+**Labels**
+
+- `VERIFIED`: the cache, the staged loading states, the inline error and stale
+  cards, the growing `QChatLoading`, the 66/50 starting geometry, the orbiting
+  dot, the circular icons, the new strings in en/vi/zh — build, analyse and pass
+  the targeted tests.
+- `UNVERIFIED`: how fast the panel feels on the owner's phone, and how the
+  circled icons and the orbit look on a real display.
+- `BLOCKED`: the owner's rebuild/install for that judgement, plus the 22.16 and
+  22.19 items.

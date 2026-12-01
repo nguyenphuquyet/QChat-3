@@ -486,7 +486,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         appId: widget.appId,
         name: widget.title,
         iconUrl: widget.iconUrl,
-        size: 68,
+        size: 50,
       ),
       onAbout: widget.onAbout,
       onReady: _onReady,

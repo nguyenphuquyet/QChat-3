@@ -10,6 +10,7 @@ import '../../core/localization/strings.dart';
 import 'miniapp_library.dart';
 import 'store_api.dart';
 import 'store_app_icon.dart';
+import 'store_cache.dart';
 import 'store_labels.dart';
 
 /// Opens one store app. The caller installs it when needed and pushes the page,
@@ -43,6 +44,7 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
     super.key,
     this.api,
     this.library,
+    this.cache,
     this.onOpen,
     this.onOpenInstalled,
     this.onMore,
@@ -56,6 +58,11 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
   /// The local index behind 最近使用 and 我的常用. Without it the screen is the
   /// discover panel only.
   final MiniAppLibrary? library;
+
+  /// The last successful listing. The panel paints from it before the network
+  /// answers and keeps its rows when the request fails; null disables the cache
+  /// (tests that do not care about it).
+  final StoreCatalogCache? cache;
 
   /// Tap on a store app: install if needed, then open.
   final MiniAppOpenApp? onOpen;
@@ -82,10 +89,11 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   final Set<String> _busy = <String>{};
 
   StoreApi? _api;
-  bool _loading = true;
+  bool _storeLoading = true;
   bool _refreshing = false;
   StoreFailure? _error;
   List<StoreApp> _apps = const [];
+  bool _stale = false;
   String _query = '';
 
   MiniAppLibrary? get _library => widget.library;
@@ -112,24 +120,57 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     setState(() => _query = _search.text);
   }
 
+  /// Paint what the device already has, then ask the store.
+  ///
+  /// The local index and the cached listing are both on disk, so the panel is
+  /// on screen in one frame; the listing request fills the discover cards in
+  /// the background. A failed request never blanks the panel: cached rows and
+  /// the local cards stay, and the code is reported inline.
+  ///
+  /// Neither disk read gates the request: a slow disk or a slow provider must
+  /// not add its latency to the network call, so both start at once.
   Future<void> _load({bool pull = false}) async {
     if (pull) {
       setState(() => _refreshing = true);
     } else {
       setState(() {
-        _loading = true;
+        _storeLoading = true;
         _error = null;
       });
     }
+    unawaited(_loadLibrary());
+    if (_apps.isEmpty) unawaited(_loadCache());
+    await _loadStore();
+  }
+
+  Future<void> _loadLibrary() async {
     final library = _library;
-    if (library != null) {
-      try {
-        await library.load();
-      } on Object {
-        // The discover panel must still render when the local index cannot be
-        // read; the library screen shows the local error by itself.
-      }
+    if (library == null) return;
+    try {
+      await library.load();
+    } on Object {
+      // The discover panel must still render when the local index cannot be
+      // read; the library screen shows the local error by itself.
     }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadCache() async {
+    final cache = widget.cache;
+    if (cache == null) return;
+    final cached = await cache.read();
+    if (cached == null || cached.isEmpty || !mounted) return;
+    // A late read must not overwrite rows the store already delivered.
+    if (_apps.isNotEmpty && !_stale) return;
+    setState(() {
+      _apps = cached;
+      // With the request already failed, these rows are the saved fallback.
+      _stale = _error != null;
+    });
+  }
+
+  Future<void> _loadStore() async {
+    final library = _library;
     try {
       final apps = await _store.list();
       if (library != null) {
@@ -142,16 +183,19 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       if (!mounted) return;
       setState(() {
         _apps = apps;
-        _loading = false;
+        _storeLoading = false;
         _refreshing = false;
         _error = null;
+        _stale = false;
       });
+      unawaited(widget.cache?.write(apps) ?? Future<void>.value());
     } on StoreFailure catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error;
-        _loading = false;
+        _storeLoading = false;
         _refreshing = false;
+        _stale = _apps.isNotEmpty;
       });
     }
   }
@@ -285,33 +329,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   }
 
   Widget _content(BuildContext c) {
-    if (_loading) {
-      return Center(child: QChatLoading(label: tr(c, 'miniAppsLoading')));
-    }
-    if (_error != null) return _errorView(c);
-
-    final query = _query.trim();
-    if (query.isNotEmpty) {
-      final results = _visible;
-      if (results.isEmpty) {
-        return QChatEmptyState(tr(c, 'miniAppsNoResults'), icon: 'miniApps');
-      }
-      return QChatRefresh(
-        onRefresh: () => _load(pull: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 28),
-          children: [
-            _HubCard(
-              children: [
-                for (final app in results) _discoverRow(c, app),
-              ],
-            ),
-            if (_refreshing) _refreshDots(),
-          ],
-        ),
-      );
-    }
+    if (_query.trim().isNotEmpty) return _searchView(c);
 
     final library = _library;
     final children = <Widget>[];
@@ -389,26 +407,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       }
     }
 
-    if (_apps.isEmpty) {
-      children.add(QChatEmptyState(tr(c, 'miniAppsEmpty'), icon: 'miniApps'));
-    } else {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-          child: Text(
-            tr(c, 'miniAppsDiscover'),
-            style: const TextStyle(
-              fontSize: 13.5,
-              height: 1.2,
-              color: QChatColors.muted,
-            ),
-          ),
-        ),
-      );
-      for (final (label, apps) in _grouped(_apps)) {
-        children.add(_categoryCard(c, label, apps));
-      }
-    }
+    children.addAll(_discoverArea(c));
     if (_refreshing) children.add(_refreshDots());
 
     return QChatRefresh(
@@ -420,6 +419,172 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       ),
     );
   }
+
+  /// Search over the listing. It reports a first-load spinner and a failed
+  /// request the same way the discover area does, so the two never disagree.
+  Widget _searchView(BuildContext c) {
+    final results = _visible;
+    final error = _error;
+    final Widget body;
+    if (results.isNotEmpty) {
+      body = _HubCard(
+        children: [for (final app in results) _discoverRow(c, app)],
+      );
+    } else if (_storeLoading && _apps.isEmpty) {
+      body = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 64),
+        child: Center(child: QChatLoading()),
+      );
+    } else if (error != null && _apps.isEmpty) {
+      body = _storeErrorCard(c, error);
+    } else {
+      return QChatEmptyState(tr(c, 'miniAppsNoResults'), icon: 'miniApps');
+    }
+    return QChatRefresh(
+      onRefresh: () => _load(pull: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [body, if (_refreshing) _refreshDots()],
+      ),
+    );
+  }
+
+  /// 发现小程序: cached or fetched cards, a bare spinner while the first request
+  /// is in flight, and an inline card when it fails.
+  ///
+  /// Nothing here replaces the local cards above it: a slow or unreachable store
+  /// must never blank 最近使用 or 我的常用.
+  List<Widget> _discoverArea(BuildContext c) {
+    if (_apps.isEmpty) {
+      if (_storeLoading) {
+        return const [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: QChatLoading()),
+          ),
+        ];
+      }
+      final error = _error;
+      if (error != null) return [_storeErrorCard(c, error)];
+      return [QChatEmptyState(tr(c, 'miniAppsEmpty'), icon: 'miniApps')];
+    }
+    return [
+      if (_stale) _staleNotice(c),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        child: Text(
+          tr(c, 'miniAppsDiscover'),
+          style: const TextStyle(
+            fontSize: 13.5,
+            height: 1.2,
+            color: QChatColors.muted,
+          ),
+        ),
+      ),
+      for (final (label, apps) in _grouped(_apps)) _categoryCard(c, label, apps),
+    ];
+  }
+
+  /// Cached rows that the last request could not refresh: a quiet line (with
+  /// the real code) and one tap to retry, not an error screen.
+  Widget _staleNotice(BuildContext c) {
+    final code = _error?.code;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              code == null
+                  ? tr(c, 'miniAppsStale')
+                  : '${tr(c, 'miniAppsStale')} ($code)',
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: QChatColors.muted,
+              ),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => unawaited(_load(pull: true)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Text(
+                tr(c, 'miniAppsRetry'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                  color: QChatColors.green,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A failed listing, reported inside the panel: the icon, the message, the
+  /// real code and a retry link.
+  Widget _storeErrorCard(BuildContext c, StoreFailure error) => Container(
+    margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+    decoration: BoxDecoration(
+      color: surface(c),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const QChatIcon('miniApps', size: 20, color: QChatColors.muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tr(c, 'miniAppsError'),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  color: ink(c),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          error.code,
+          style: const TextStyle(
+            fontSize: 11.5,
+            height: 1.3,
+            color: QChatColors.muted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => unawaited(_load(pull: true)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              tr(c, 'miniAppsRetry'),
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.2,
+                fontWeight: FontWeight.w500,
+                color: QChatColors.green,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   /// One discover card: the category title row and the first two apps.
   ///
@@ -516,42 +681,6 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     padding: EdgeInsets.symmetric(vertical: 18),
     child: Center(child: QChatDots()),
   );
-
-  Widget _errorView(BuildContext c) {
-    final error = _error!;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const QChatIcon('miniApps', size: 46, color: QChatColors.muted),
-            const SizedBox(height: 16),
-            Text(
-              tr(c, 'miniAppsError'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: ink(c),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              error.code,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11.5, color: QChatColors.muted),
-            ),
-            const SizedBox(height: 18),
-            QChatButton(
-              tr(c, 'miniAppsRetry'),
-              onTap: () => unawaited(_load()),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// The panel's search field: a white pill with the magnifier and the hint
@@ -874,7 +1003,7 @@ class _HubTileState extends State<_HubTile> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: const Color(0x66000000),
-                        borderRadius: BorderRadius.circular(14),
+                        shape: BoxShape.circle,
                       ),
                       child: const QChatDots(size: 18),
                     ),
@@ -975,7 +1104,7 @@ class _DiscoverRowState extends State<_DiscoverRow> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: const Color(0x66000000),
-                        borderRadius: BorderRadius.circular(14),
+                        shape: BoxShape.circle,
                       ),
                       child: const QChatDots(size: 16),
                     ),
