@@ -132,9 +132,22 @@ test("the demo compiles with its component and no unsupported WXSS", () => {
   );
   assert.match(
     home.css,
-    /\[data-theme="dark"\] \.app\{/,
+    /\[data-theme="dark"\]\{/,
     "the dark palette is keyed on the root data-theme",
   );
+  assert.match(
+    home.css,
+    /html\{[^}]*--bg:/,
+    "the light palette lives on html so every page inherits it",
+  );
+  for (const route of [HOME, DETAIL, ABOUT]) {
+    const page = sample.pages.get(route)!;
+    assert.match(
+      page.css,
+      /position:sticky/,
+      `${route} pins its header while the page scrolls`,
+    );
+  }
 });
 
 test("launching home seeds the list once and renders the shell", (t) => {

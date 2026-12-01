@@ -11,6 +11,8 @@ palette that follows the host.
 
 - **Home** — a greeting with the live clock, a progress card, quick add with a
   tag picker, six one-tap suggestions, the newest four tasks and a rotating tip.
+  The greeting bar is pinned: it stays at the top, under the status bar, while
+  the page scrolls under it.
 - **Tasks** — the full list with All / Active / Done filters, clear-done and
   reset, both with an in-page confirm sheet.
 - **Me** — a profile card, a daily-goal stepper, reminders and compact-row
@@ -118,4 +120,4 @@ node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs `
 ```
 
 The output is an unsigned `.qxpkg`, `view.json` and `manifest.json`; the
-Developer Center signs the package on upload.
+Developer Center publishes the package unchanged (ADR 042).

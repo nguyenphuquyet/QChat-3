@@ -20,7 +20,8 @@ body {
   min-height: 100vh;
 }
 
-.app {
+html {
+  /* Tokens live on the root so every page inherits them, not only `.app`. */
   --bg: #f4f6f8;
   --card: #ffffff;
   --card-2: #f8fafc;
@@ -39,6 +40,9 @@ body {
   --radius: 24rpx;
   /* The host's input/textarea focus ring reads this custom property. */
   --qchat-primary: #0e9f6e;
+}
+
+.app {
   position: relative;
   min-height: 100vh;
   padding-bottom: 168rpx;
@@ -53,7 +57,7 @@ body {
   color: #e8eef8;
 }
 
-[data-theme="dark"] .app {
+[data-theme="dark"] {
   --bg: #0b1220;
   --card: #141c2b;
   --card-2: #1a2437;

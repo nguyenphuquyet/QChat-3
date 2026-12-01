@@ -1,9 +1,16 @@
 /* QChat Demo — the shell page. Shared tokens and cards live in app.wxss. */
 
 .top {
+  /* The header stays pinned while the page scrolls; the status-bar padding is
+     inline, so the pinned bar keeps its height. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
   padding-left: 28rpx;
   padding-right: 28rpx;
   padding-bottom: 8rpx;
+  background: var(--bg);
+  border-bottom: 1rpx solid var(--line);
 }
 
 .top-row {

@@ -1,11 +1,18 @@
 /* QChat Demo — one task. Shared tokens and cards live in app.wxss. */
 
 .nav {
+  /* Pinned: the status-bar padding moves onto this bar in the WXML, so the
+     header keeps its offset when the page scrolls under it. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   padding: 8rpx 28rpx;
   /* The host capsule covers the top-right corner. */
   padding-right: 104px;
+  background: var(--bg);
+  border-bottom: 1rpx solid var(--line);
 }
 
 .back {

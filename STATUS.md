@@ -5669,3 +5669,32 @@ two-column grid drew one tile per row.
   + `scripts/check-miniapp-webview-assets.mjs` are clean.
 - `UNVERIFIED`: the phone. The fix is a WebView asset, so the APK must be
   rebuilt and the demo republished; the server does not change.
+
+### 22.33 The demo header is pinned, and its palette is a page token
+
+Written 2026-12-01, on the owner's request: the demo's header scrolled away
+with the page.
+
+- Home pins `.top` with `position: sticky; top: 0; z-index: 20`, the page
+  background and a hairline. The status-bar offset stays an inline
+  `padding-top: {{statusBar}}px`, so the pinned bar keeps the height the
+  system status bar needs.
+- Detail and About pin their `.nav` the same way. Their status-bar offset moved
+  from the page container onto the bar itself, otherwise the sticky bar would
+  have pinned at `top: 0` and slid under the clock once the page scrolled.
+- The palette was keyed on `.app`, which only the home page uses, so Detail and
+  About read `var(--card)`, `var(--line)` and friends as unset. The tokens now
+  live on `html` (dark overrides on the `[data-theme="dark"]` element, which
+  the view client sets on the document element), and `.app` keeps only the page
+  shell. `packages/miniapp-test-harness/test/demo.test.ts` asserts both shapes
+  plus `position:sticky` on all three pages.
+
+**Labels**
+
+- `VERIFIED`: the demo builds with no diagnostics
+  (`apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs`), the harness suite
+  passes 32/32, and a desktop Chromium replay of the compiled page at
+  `scrollY = 600` keeps `.top` at `y = 0` while the first card reaches
+  `y = -447`; the header background resolves from the `html` token.
+- `UNVERIFIED`: the phone, until the APK from this commit and a republished
+  demo are installed.

@@ -1,5 +1,5 @@
-<view class="detail" style="padding-top: {{statusBar}}px">
-  <view class="nav">
+<view class="detail">
+  <view class="nav" style="padding-top: {{statusBar}}px">
     <view class="back" bindtap="onBack" aria-role="button" aria-label="Back">
       <view class="chevron"></view>
     </view>
