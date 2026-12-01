@@ -5274,6 +5274,12 @@ Writing a real app exercised paths the samples had not:
   reports `Both --project and --app-id are required.`, because the Studio passes
   an empty app id straight to the sidecar. The sidecar build of the demo returns
   `ok: true` with no diagnostics.
+- A Studio run needs freshly bundled sidecars after an SDK change:
+  `pnpm --filter @qchat/miniapp-ide prepare:sidecar`. The bundles under
+  `src-tauri/resources/sidecar` are gitignored, so a stale `simulate.mjs` keeps
+  running the old SDK and reports `this.refresh is not a function` even when the
+  tests pass. After the rebuild the simulator opened `pages/home/home`, rendered
+  195 nodes and patched the clock with no error line.
 
 **Labels**
 
