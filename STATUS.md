@@ -5092,6 +5092,10 @@ The first push (`49f2df7`) ran the Flutter app workflow twice. Run
 bundles and no other error; the same commit built both on the other runner, and
 GitHub does not serve job logs to an unauthenticated caller, so the failure is
 recorded as a transient macOS runner/toolchain fault, not a code change.
+The retry commit `9c97a8a` repeated the pattern: run `46604397737` is green on
+every job, run `46604388001` failed only in `Build unsigned iOS IPA`
+(`RegisterExecutionPolicyException` on the plugin bundles) and cancelled the
+simulator job behind it.
 
 **Labels**
 
@@ -5156,15 +5160,32 @@ which encoded the same wrong assumption.
 **Tests and docs**
 
 - `MiniAppAssetPathsTest` now encodes the suffix contract (a full URL path is
-  refused) and keeps the traversal, plus, extension and resolution cases.
+  refused), covers the literal `+build` version, and keeps the traversal, plus,
+  extension and resolution cases.
 - ADR 011 §3 records the suffix rule and the symptom of getting it wrong.
+
+**CI**
+
+`ad20deb` ran the Flutter app workflow twice (main and `feat/miniapp-v7`):
+
+- run `46609688437`: `Analyze and test`, `Build apk`, `Build web`,
+  `Build unsigned iOS IPA` and `Build debug APK and test the WebView host` are
+  green; `Build iOS Simulator app` failed in its `Build simulator app` step.
+- run `46609697300`: the same, except `Build apk` also failed with
+  `Building native assets failed` / `:app:compileFlutterBuildRelease`, and the
+  simulator step failed as above.
+
+The Kotlin compile and JVM-test evidence is `Build debug APK and test the
+WebView host` on both runs, which runs
+`:qchat_miniapp_webview:testDebugUnitTest` including the new case. Both failures
+are outside this change: the release APK built on the sister run, and the iOS
+inputs are identical to `9c97a8a`, whose run `46604397737` built both macOS
+jobs. They are recorded as the recurring macOS runner fault, not as this fix.
 
 **Labels**
 
-- `VERIFIED`: the suffix rule is covered by `MiniAppAssetPathsTest`, which the
-  `Build debug APK and test the WebView host` job runs. This machine has no
-  Android SDK (`flutter build apk` stops at "No Android SDK found"), so the
-  Kotlin compile evidence is that CI job, not a local build.
+- `VERIFIED`: the Kotlin compiles and `MiniAppAssetPathsTest` passes in the
+  `Build debug APK and test the WebView host` job on both runs above.
 - `UNVERIFIED`: that the page now paints on the owner's Android phone. Only a
   device build can show it; `STATUS.md` §5.4 stays the checklist.
 - `BLOCKED`: the owner's rebuild/install, plus the 22.16 and 22.19 items.
