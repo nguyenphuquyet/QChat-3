@@ -5698,3 +5698,51 @@ with the page.
   `y = -447`; the header background resolves from the `html` token.
 - `UNVERIFIED`: the phone, until the APK from this commit and a republished
   demo are installed.
+
+### 22.34 The red iOS job was the report step, not the build
+
+Written 2026-12-01, after run `46677461800` (`dea8673`) failed only in
+`Build unsigned iOS IPA` and every annotation was
+`builtin-RegisterExecutionPolicyException`.
+
+- The job's steps show it: `Build iOS device app without signing` succeeded and
+  `Report the iOS device build failure` failed. The job died while explaining
+  itself, so the visible "failure" was a diagnostic step, not the compiler.
+- The same commit built the same IPA green on a sibling runner (check run
+  `142750486549` for `dea8673`); the macOS 15 / Xcode 16 image is known to fail
+  this unsigned build intermittently (`actions/runner-images` #12861, #12960).
+- The step then became its own bug. GitHub runs every `run:` block through
+  `bash -e {0}`, and the report steps added `set -uo pipefail`. With `-e` and
+  `pipefail` on, `grep -nE "$PATTERN" "$LOG" | head -n 40` inside the
+  `{ ... } >> "$GITHUB_STEP_SUMMARY"` group dies of SIGPIPE once the log holds
+  more matching lines than `head` reads (`grep: stdout: Broken pipe`, exit 2),
+  and the shell aborts before the final `exit 1`. That is the `exit code 2`
+  GitHub reported.
+- Reproduced locally with Git Bash and the pre-fix step from `HEAD` against a
+  16 000-line log: the step ends at the first `grep ... | head` with the
+  runner's status, and all ten annotations it manages to emit are
+  `RegisterExecutionPolicyException` noise; the real `error:` line never
+  surfaces. The runner-signing lines match the error pattern themselves
+  (`Error:` and `Exception`), which is why they flood the ten slots.
+- All five report steps (release build, Gradle, host tests, simulator, device
+  IPA) now run with `set -u` only: no `-e`, no `pipefail`, `|| true` on every
+  `grep`/`sed`, so a report can neither abort nor be killed by a closed pipe.
+  The two iOS ones filter `RegisterExecutionPolicyException` out of the
+  error list, print the runner, Xcode and Flutter versions, and add the
+  `The following build commands failed` block before the raw tail. The same
+  pre-fix step with the new body exits 1 with one packed annotation whose
+  first line is the real `error: ... cannot find 'QChatMiniAppHost' in scope`.
+- Both macOS jobs now retry their build once (`for attempt in 1 2`, with
+  `::group::` and `::warning::`), because the flake is documented upstream and
+  a retry of a 10x-minute macOS runner costs less than a red pipeline. The
+  simulator job also gained `id: build`, so its report step's
+  `steps.build.outcome` condition can actually match.
+- Verified with a fake `flutter`: one failure then success exits 0 after two
+  attempts with one warning; two failures exit 1 so the report step runs.
+
+**Labels**
+
+- `VERIFIED`: `flutter.yml` parses (PyYAML), and every rewritten block was run
+  under `bash -e` with synthetic logs (noise flood, one real error, no match at
+  all) and a fake `flutter`.
+- `UNVERIFIED`: an actual macOS run, until this commit reaches the queue.
