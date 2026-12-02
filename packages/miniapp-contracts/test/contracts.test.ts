@@ -35,6 +35,12 @@ import {
   validateViewCommandReply,
   VIEW_COMMAND_TAGS,
   VIEW_COMMAND_REPLY_HANDLER,
+  PAGE_META_EVENT_HANDLER,
+  NAVIGATOR_EVENT_HANDLER,
+  NAVIGATOR_OPEN_TYPES,
+  NAVIGATOR_TARGETS,
+  validatePageMeta,
+  validateNavigatorRequest,
   MAX_VIEW_COMMAND_BYTES,
 } from "../src/index.js";
 
@@ -83,6 +89,27 @@ test("P2 components carry an honest status", () => {
   for (const name of ["video", "canvas", "map", "camera"]) {
     assert.equal(componentByName(name)?.status, "Partial", `${name} must be drawn as a partial component`);
   }
+});
+
+test("navigator and page-meta are P1 components with honest status", () => {
+  for (const name of ["navigator", "page-meta"]) {
+    const definition = componentByName(name);
+    assert.ok(definition, `${name} is in the registry`);
+    assert.equal(definition?.priority, "P1");
+    assert.equal(definition?.status, "Partial");
+  }
+  assert.deepEqual(componentByName("navigator")?.properties, [
+    "url",
+    "open-type",
+    "delta",
+    "target",
+    "hover-class",
+    "hover-stop-propagation",
+    "hover-start-time",
+    "hover-stay-time",
+  ]);
+  assert.deepEqual(componentByName("navigator")?.events, ["success", "fail", "complete"]);
+  assert.equal(componentByName("page-meta")?.properties.includes("navigation-bar-title-text"), true);
 });
 
 test("API registry entries are complete and unique", () => {
@@ -166,7 +193,7 @@ test("view commands validate their target, verb and payload size", () => {
   assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
   assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
   assert.equal(validateViewCommand({ ...command, params: [] }), false);
-  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "query"]);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "navigator", "query"]);
   assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
   assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
   const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };
@@ -191,6 +218,55 @@ test("render trees accept only QChat web components", () => {
   assert.equal(validateRenderNode({ type: "text", text: "ok" }), true);
   assert.equal(VIEW_RENDER_EVENT, "view.render");
   assert.equal(countNodes({ type: "element", tag: "wx-view", props: {}, children: [{ type: "text", text: "a" }] }), 2);
+});
+
+test("page-meta snapshots validate every field it accepts", () => {
+  assert.equal(PAGE_META_EVENT_HANDLER, "__qchatPageMeta");
+  assert.equal(NAVIGATOR_EVENT_HANDLER, "__qchatNavigator");
+  assert.equal(validatePageMeta({}), true);
+  assert.equal(
+    validatePageMeta({
+      backgroundColor: "#fff",
+      backgroundTextStyle: "dark",
+      navigationBarBackgroundColor: "#112233",
+      navigationBarTitleText: "Chat",
+      navigationBarTextStyle: "white",
+      navigationStyle: "custom",
+      pageStyle: "padding: 8px",
+      rootFontSize: "16px",
+    }),
+    true,
+  );
+  assert.equal(validatePageMeta({ backgroundColor: "red" }), false);
+  assert.equal(validatePageMeta({ backgroundColor: "#12345" }), false);
+  assert.equal(validatePageMeta({ backgroundTextStyle: "grey" }), false);
+  assert.equal(validatePageMeta({ navigationBarTextStyle: "black " }), false);
+  assert.equal(validatePageMeta({ navigationStyle: "none" }), false);
+  assert.equal(validatePageMeta({ rootFontSize: "big" }), false);
+  assert.equal(validatePageMeta({ navigationBarTitleText: "a\nb" }), false);
+  assert.equal(validatePageMeta({ pageStyle: "a\u0000b" }), false);
+  assert.equal(validatePageMeta({ unknown: true }), false);
+  assert.equal(validatePageMeta(null), false);
+});
+
+test("navigator requests accept only the documented open types and targets", () => {
+  assert.deepEqual([...NAVIGATOR_OPEN_TYPES], ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"]);
+  assert.deepEqual([...NAVIGATOR_TARGETS], ["self", "miniProgram"]);
+  const base = { url: "pages/index/index", openType: "navigate" as const, delta: 1, target: "self" as const };
+  assert.equal(validateNavigatorRequest(base), true);
+  assert.equal(validateNavigatorRequest({ ...base, openType: "navigateBack", url: "" }), true);
+  assert.equal(validateNavigatorRequest({ ...base, openType: "navigateBack" }), true);
+  assert.equal(validateNavigatorRequest({ ...base, openType: "launch" }), false);
+  assert.equal(validateNavigatorRequest({ ...base, target: "other" }), false);
+  assert.equal(validateNavigatorRequest({ ...base, delta: 0 }), false);
+  assert.equal(validateNavigatorRequest({ ...base, delta: 1.5 }), false);
+  assert.equal(validateNavigatorRequest({ ...base, url: "" }), false);
+  assert.equal(validateNavigatorRequest({ ...base, url: "pages/a\nb" }), false);
+  assert.equal(validateNavigatorRequest(null), false);
+});
+
+test("navigator is an addressable view command tag", () => {
+  assert.equal(VIEW_COMMAND_TAGS.includes("navigator"), true);
 });
 
 test("performance contract: medians, targets and the two-attempt rule", () => {

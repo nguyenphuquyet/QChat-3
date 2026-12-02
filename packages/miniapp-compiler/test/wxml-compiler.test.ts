@@ -329,6 +329,55 @@ test("the new components render their properties and keep validating their own a
   fail(`<page-container show="{{true}}" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
 });
 
+test("navigator and page-meta compile as registered components", () => {
+  const tree = element(render(
+    `<view>
+      <page-meta background-color="{{ bg }}" background-text-style="dark" navigation-bar-title-text="{{ title }}"
+        navigation-bar-background-color="#112233" navigation-bar-text-style="white" navigation-style="custom"
+        page-style="padding: 8px" root-font-size="16px" />
+      <navigator url="/pages/about/about?from=home" open-type="navigate" delta="{{ delta }}" target="self"
+        hover-class="nav-hover" hover-stop-propagation hover-start-time="20" hover-stay-time="120"
+        bindtap="onNav" bindsuccess="onOk" bindfail="onNo" bindcomplete="onDone">
+        <text>About</text>
+      </navigator>
+      <navigator open-type="navigateBack" delta="2" />
+    </view>`,
+    { bg: "#ffffff", title: "Chat", delta: 2 },
+  ));
+  const children = element(tree).children;
+  assert.deepEqual(children.map((child) => element(child).tag), ["wx-page-meta", "wx-navigator", "wx-navigator"]);
+
+  const meta = element(children[0]);
+  assert.equal(meta.props["background-color"], "#ffffff");
+  assert.equal(meta.props["background-text-style"], "dark");
+  assert.equal(meta.props["navigation-bar-title-text"], "Chat");
+  assert.equal(meta.props["navigation-bar-background-color"], "#112233");
+  assert.equal(meta.props["page-style"], "padding: 8px");
+  assert.equal(meta.props["root-font-size"], "16px");
+
+  const nav = element(children[1]);
+  assert.equal(nav.props.url, "/pages/about/about?from=home");
+  assert.equal(nav.props["open-type"], "navigate");
+  assert.equal(nav.props.delta, 2);
+  assert.equal(nav.props["hover-class"], "nav-hover");
+  assert.equal(nav.props["hover-stop-propagation"], true);
+  assert.equal(nav.props["hover-start-time"], "20");
+  assert.equal(element(nav.children[0]).tag, "wx-text");
+  assert.equal(nav.events?.tap.handler, "onNav");
+  assert.equal(nav.events?.success.handler, "onOk");
+  assert.equal(nav.events?.fail.handler, "onNo");
+  assert.equal(nav.events?.complete.handler, "onDone");
+
+  const back = element(children[2]);
+  assert.equal(back.props["open-type"], "navigateBack");
+  assert.equal(back.props.delta, "2");
+
+  // A property one component declares must not leak to another.
+  fail(`<navigator url="/pages/a/a" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<page-meta navigation-bar-title-text="x" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<page-meta url="/pages/a/a" />`, "WXML_INVALID_ATTRIBUTE");
+});
+
 test("unsupported directives are reported, never ignored", () => {
   fail(`<input model:value="{{ text }}" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");
   fail(`<view capture-bind:tap="onTap" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");

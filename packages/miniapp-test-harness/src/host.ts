@@ -12,10 +12,14 @@
 
 import {
   PERMISSIONS,
+  NAVIGATOR_EVENT_HANDLER,
+  PAGE_META_EVENT_HANDLER,
   bridgeMethodAllowlist,
   diffRenderTree,
   type DomAdapter,
   type EventBinding,
+  type NavigatorRequest,
+  type PageMeta,
   type Permission,
   type PermissionState,
   type RenderNode,
@@ -25,6 +29,8 @@ import {
   type ViewCommand,
   type ViewCommandReply,
   type ViewEvent,
+  validateNavigatorRequest,
+  validatePageMeta,
 } from "@qchat/miniapp-contracts";
 import {
   formatDiagnostic,
@@ -38,6 +44,7 @@ import {
   createNodeEngine,
   createSdkRuntime,
   invokeWxsEvent,
+  parseRouteUrl,
   wxsEventDetail,
   type ApiHost,
   type ClipboardAdapter,
@@ -158,6 +165,11 @@ export interface HostView {
   setTheme(theme: ResolvedTheme): void;
   /** Run one command inside the live view (canvas, camera, map, selector query). */
   command?(command: ViewCommand): Promise<ViewCommandReply>;
+  /**
+   * Deliver a host command that needs no reply. The `<navigator>` result uses
+   * this path so it never waits for a `view.command` reply that does not exist.
+   */
+  notify?(command: ViewCommand): void;
   destroy(): void;
 }
 
@@ -190,6 +202,8 @@ export interface SampleHost {
   /** Routes in the engine stack, bottom first. */
   pageStack(): string[];
   theme(): ResolvedTheme | null;
+  /** Metadata the current page's `<page-meta>` reported, or null. */
+  pageMeta(): PageMeta | null;
   /** Change the host appearance; a page that declares `auto` follows it. */
   setHostTheme(theme: ResolvedTheme): void;
   close(): void;
@@ -300,6 +314,9 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
   const openPages = new Map<string, OpenPage>();
   let currentPageId: string | null = null;
   let tree: RenderNode | null = null;
+  /** Metadata the current page's `<page-meta>` reported. */
+  let pageMetaValue: PageMeta | null = null;
+  let navigatorAckSeq = 0;
   let started = false;
   let closed = false;
   let apiHost: ApiHost | null = null;
@@ -424,6 +441,9 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
   function renderFull(pageId: string): void {
     const record = openPages.get(pageId);
     if (!record) throw new SampleError(`render for an unopened page ${pageId}`);
+    // A page transition starts with no metadata; the new page's <page-meta>
+    // reports after it connects.
+    if (currentPageId !== pageId) pageMetaValue = null;
     rendering = true;
     const startedAt = now();
     try {
@@ -569,6 +589,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
         if (currentPageId === pageId) {
           currentPageId = null;
           tree = null;
+          pageMetaValue = null;
         }
       } else if (message.kind === "component.setData") {
         const key = message.payload.key;
@@ -651,12 +672,96 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     },
   });
 
+  /** `<page-meta>` reported a snapshot (or null when its page is gone). */
+  function applyPageMetaEvent(detail: Record<string, unknown>): void {
+    if (!("meta" in detail)) throw new SampleError("a page-meta event needs a snapshot");
+    if (detail.meta === null) {
+      pageMetaValue = null;
+      return;
+    }
+    if (!validatePageMeta(detail.meta)) throw new SampleError("the page-meta snapshot is invalid");
+    pageMetaValue = structuredClone(detail.meta);
+  }
+
+  /** `<navigator>` asked the host to route a tap; the result is the real one. */
+  function applyNavigatorEvent(detail: Record<string, unknown>): void {
+    const requestId = typeof detail.requestId === "string" ? detail.requestId : "";
+    if (!/^n[0-9]{1,9}$/.test(requestId)) return;
+    const request: NavigatorRequest = {
+      url: typeof detail.url === "string" ? detail.url : "",
+      openType: detail.openType as NavigatorRequest["openType"],
+      delta: typeof detail.delta === "number" ? detail.delta : 1,
+      target: (detail.target ?? "self") as NavigatorRequest["target"],
+    };
+    let result: { ok: true } | { ok: false; error: { code: string; message: string } };
+    if (!validateNavigatorRequest(request)) {
+      result = { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "The navigator request is invalid." } };
+    } else if (request.target !== "self") {
+      result = { ok: false, error: { code: "API_UNSUPPORTED", message: 'target="miniProgram" is not available in QChat.' } };
+    } else if (request.openType === "navigateBack") {
+      const step = navigation.back(request.delta);
+      result = step.ok
+        ? { ok: true }
+        : {
+            ok: false,
+            error: {
+              code: step.error?.code ?? "NAVIGATION_INVALID_ROUTE",
+              message: step.error?.message ?? "Cannot go back.",
+            },
+          };
+    } else {
+      const parsed = parseRouteUrl(request.url, new Set(sample.pages.keys()));
+      if (!parsed.ok) {
+        result = { ok: false, error: { code: parsed.error.code, message: parsed.error.message } };
+      } else if (request.openType === "switchTab" && Object.keys(parsed.value.query).length > 0) {
+        result = { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "switchTab does not accept a query." } };
+      } else {
+        const kind =
+          request.openType === "redirect"
+            ? "redirect"
+            : request.openType === "switchTab"
+              ? "switchTab"
+              : request.openType === "reLaunch"
+                ? "reLaunch"
+                : "open";
+        const step = navigation.to(kind, parsed.value.route, parsed.value.query);
+        result = step.ok
+          ? { ok: true }
+          : {
+              ok: false,
+              error: {
+                code: step.error?.code ?? "NAVIGATION_INVALID_ROUTE",
+                message: step.error?.message ?? "navigation failed",
+              },
+            };
+      }
+    }
+    navigatorAckSeq += 1;
+    view.notify?.({
+      commandId: `c${navigatorAckSeq}`,
+      tag: "navigator",
+      target: requestId,
+      command: "result",
+      params: result.ok ? { ok: true } : { ok: false, error: result.error },
+    });
+  }
+
   /**
    * Route one view event. A handler inside a component template is namespaced
    * by the compiler (`component:<page>:<instance>:<method>`); it belongs to the
    * component instance, not to the page. Everything else is a page handler.
    */
   function routeEvent(event: ViewEvent): void {
+    // <page-meta> and <navigator> are components, not page handlers. Their
+    // reserved events never reach `sdk.deliver`.
+    if (event.handler === PAGE_META_EVENT_HANDLER) {
+      applyPageMetaEvent(event.detail);
+      return;
+    }
+    if (event.handler === NAVIGATOR_EVENT_HANDLER) {
+      applyNavigatorEvent(event.detail);
+      return;
+    }
     options.onEvent?.(structuredClone(event));
     if (event.handler.startsWith("wxs:")) {
       const page = currentPageId === null ? undefined : openPages.get(currentPageId);
@@ -800,6 +905,10 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
 
     theme() {
       return currentPageId === null ? null : currentTheme();
+    },
+
+    pageMeta() {
+      return pageMetaValue === null ? null : structuredClone(pageMetaValue);
     },
 
     setHostTheme(theme) {

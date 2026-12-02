@@ -84,6 +84,9 @@
   function isNonEmptyString(value, max = 4096) {
     return typeof value === "string" && value.length > 0 && value.length <= max;
   }
+  function hasOnlyKeys(value, allowed) {
+    return Object.keys(value).every((key) => allowed.includes(key));
+  }
   function isSafePackagePath(value) {
     if (!isNonEmptyString(value, 512)) return false;
     if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
@@ -133,6 +136,8 @@
     { name: "match-media", priority: "P1", status: "Experimental", events: [], properties: ["min-width", "max-width", "min-height", "max-height", "width", "height", "orientation"], inPage: true },
     { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
     { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
+    { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
+    { name: "page-meta", priority: "P1", status: "Partial", events: [], properties: ["background-color", "background-text-style", "navigation-bar-background-color", "navigation-bar-title-text", "navigation-bar-text-style", "navigation-style", "page-style", "root-font-size"], inPage: true },
     { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
     { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
     { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
@@ -888,6 +893,8 @@
   var VIEW_DESTROY_EVENT = "view.destroy";
   var VIEW_COMMAND_EVENT = "view.command";
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
+  var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
+  var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   function jsonBytes(value) {
@@ -913,6 +920,53 @@
       if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
       if (typeof error.message !== "string" || error.message.length > 2048) return false;
     }
+    return true;
+  }
+  var PAGE_META_KEYS = [
+    "backgroundColor",
+    "backgroundTextStyle",
+    "navigationBarBackgroundColor",
+    "navigationBarTitleText",
+    "navigationBarTextStyle",
+    "navigationStyle",
+    "pageStyle",
+    "rootFontSize"
+  ];
+  var HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  var ROOT_FONT_SIZE = /^[0-9]{1,4}(?:\.[0-9]{1,2})?(?:px|rpx|em|rem|%)$/;
+  function validatePageMeta(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const meta = value;
+    if (!hasOnlyKeys(meta, PAGE_META_KEYS)) return false;
+    if (meta.backgroundColor !== void 0 && (typeof meta.backgroundColor !== "string" || !HEX_COLOR.test(meta.backgroundColor))) return false;
+    if (meta.navigationBarBackgroundColor !== void 0) {
+      if (typeof meta.navigationBarBackgroundColor !== "string" || !HEX_COLOR.test(meta.navigationBarBackgroundColor)) return false;
+    }
+    if (meta.backgroundTextStyle !== void 0 && meta.backgroundTextStyle !== "dark" && meta.backgroundTextStyle !== "light") return false;
+    if (meta.navigationBarTextStyle !== void 0 && meta.navigationBarTextStyle !== "black" && meta.navigationBarTextStyle !== "white") return false;
+    if (meta.navigationStyle !== void 0 && meta.navigationStyle !== "default" && meta.navigationStyle !== "custom") return false;
+    if (meta.navigationBarTitleText !== void 0) {
+      if (typeof meta.navigationBarTitleText !== "string" || meta.navigationBarTitleText.length > 256) return false;
+      if (/[\u0000-\u001f\u007f]/.test(meta.navigationBarTitleText)) return false;
+    }
+    if (meta.pageStyle !== void 0) {
+      if (typeof meta.pageStyle !== "string" || meta.pageStyle.length > 4096) return false;
+      if (/[\u0000-\u001f\u007f]/.test(meta.pageStyle)) return false;
+    }
+    if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
+    return true;
+  }
+  var NAVIGATOR_OPEN_TYPES = ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"];
+  var NAVIGATOR_TARGETS = ["self", "miniProgram"];
+  function validateNavigatorRequest(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const request = value;
+    if (typeof request.url !== "string" || request.url.length > 2048) return false;
+    if (/[\u0000-\u001f\u007f]/.test(request.url)) return false;
+    if (!NAVIGATOR_OPEN_TYPES.includes(request.openType)) return false;
+    if (typeof request.delta !== "number" || !Number.isSafeInteger(request.delta) || request.delta < 1 || request.delta > 10) return false;
+    if (!NAVIGATOR_TARGETS.includes(request.target)) return false;
+    if (request.openType !== "navigateBack" && request.url.length === 0) return false;
     return true;
   }
   function validateRenderNode(value, depth = 0) {
@@ -4582,24 +4636,6 @@ true;`;
     }
     return miniAppError("RUNTIME_SCRIPT_ERROR", String(cause).slice(0, 2048));
   }
-  function splitUrl(url) {
-    const index = url.indexOf("?");
-    const path = index === -1 ? url : url.slice(0, index);
-    const route = path.startsWith("/") ? path.slice(1) : path;
-    const query = {};
-    if (index === -1) return { route, query };
-    for (const part of url.slice(index + 1).split("&")) {
-      if (part.length === 0) continue;
-      const equals = part.indexOf("=");
-      try {
-        const key = decodeURIComponent(equals === -1 ? part : part.slice(0, equals));
-        const value = equals === -1 ? "" : decodeURIComponent(part.slice(equals + 1));
-        if (key.length > 0 && key.length <= 128) query[key] = value.slice(0, 1024);
-      } catch {
-      }
-    }
-    return { route, query };
-  }
   function createDeviceHost(config) {
     const query = config.query ?? {};
     const storage = { ...config.storage ?? {} };
@@ -4638,6 +4674,7 @@ true;`;
     let closed = false;
     const pendingCommands = /* @__PURE__ */ new Map();
     let commandSeq = 0;
+    const pageMetaByPage = /* @__PURE__ */ new Map();
     function push(message) {
       if (outbox.length >= MAX_MESSAGES) return;
       outbox.push(message);
@@ -4713,6 +4750,9 @@ true;`;
     function renderFull(pageId) {
       const record = openPages.get(pageId);
       if (!record) throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", `render for an unopened page ${pageId}`);
+      if (currentPageId !== pageId) {
+        push({ kind: "host.pageMeta", payload: { pageId, meta: null } });
+      }
       rendering = true;
       try {
         const next = renderPageTree(pageId, record);
@@ -4811,6 +4851,7 @@ true;`;
         for (const [key, entry] of componentInstances) {
           if (entry.pageId === pageId) componentInstances.delete(key);
         }
+        pageMetaByPage.delete(pageId);
         openPages.delete(pageId);
         if (currentPageId === pageId) {
           currentPageId = null;
@@ -4921,6 +4962,69 @@ true;`;
         error: { code, message: reply.error?.message ?? "The view rejected the command." }
       });
     }
+    function applyPageMetaEvent(detail) {
+      if (!isRecord2(detail)) {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A page-meta event needs a snapshot.");
+      }
+      if (detail.meta === null) {
+        if (currentPageId === null) return;
+        pageMetaByPage.delete(currentPageId);
+        push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: null } });
+        return;
+      }
+      if (!validatePageMeta(detail.meta)) {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "The page-meta snapshot is invalid.");
+      }
+      if (currentPageId === null) return;
+      pageMetaByPage.set(currentPageId, detail.meta);
+      push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
+    }
+    function ackNavigator(requestId, result) {
+      commandSeq += 1;
+      push({
+        kind: VIEW_COMMAND_EVENT,
+        payload: {
+          commandId: `c${commandSeq}`,
+          tag: "navigator",
+          target: requestId,
+          command: "result",
+          params: result.ok ? { ok: true } : { ok: false, error: { code: result.error.code, message: result.error.message } }
+        }
+      });
+    }
+    function applyNavigatorEvent(detail) {
+      if (!isRecord2(detail) || typeof detail.requestId !== "string" || !/^n[0-9]{1,9}$/.test(detail.requestId)) {
+        return;
+      }
+      const requestId = detail.requestId;
+      const fail2 = (code, message) => {
+        ackNavigator(requestId, { ok: false, error: { code, message } });
+      };
+      if (currentPageId === null) {
+        fail2("NAVIGATION_INVALID_ROUTE", "No page is open.");
+        return;
+      }
+      const request = {
+        url: typeof detail.url === "string" ? detail.url : "",
+        openType: detail.openType,
+        delta: typeof detail.delta === "number" ? detail.delta : 1,
+        target: detail.target ?? "self"
+      };
+      if (!validateNavigatorRequest(request)) {
+        fail2("API_INVALID_ARGUMENT", "The navigator request is invalid.");
+        return;
+      }
+      if (request.target !== "self") {
+        fail2("API_UNSUPPORTED", 'target="miniProgram" is not available in QChat.');
+        return;
+      }
+      if (request.openType === "navigateBack") {
+        ackNavigator(requestId, navigateBackTo(request.delta));
+        return;
+      }
+      const kind = request.openType === "redirect" ? "redirect" : request.openType === "switchTab" ? "switchTab" : request.openType === "reLaunch" ? "reLaunch" : "open";
+      ackNavigator(requestId, navigateToRoute(kind, request.url));
+    }
     function syncApi(method, params) {
       switch (method) {
         case "wx.getStorageSync": {
@@ -4958,34 +5062,101 @@ true;`;
       else if (payload.op === "remove" && typeof payload.key === "string") delete storage[payload.key];
       else if (payload.op === "clear") for (const key of Object.keys(storage)) delete storage[key];
     }
+    function parseNavigationUrl(raw, declared) {
+      const invalid = (message) => ({ ok: false, message });
+      if (raw.length === 0 || raw.length > 2048) return invalid("The URL is empty or too long.");
+      if (/[\u0000-\u001f\u007f\\#]/.test(raw) || raw.includes("..")) {
+        return invalid("The URL contains a forbidden character.");
+      }
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) return invalid("The URL must be a package route, not a scheme.");
+      const withoutSlash = raw.startsWith("/") ? raw.slice(1) : raw;
+      const mark = withoutSlash.indexOf("?");
+      const route = mark === -1 ? withoutSlash : withoutSlash.slice(0, mark);
+      if (!/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,255}$/.test(route)) return invalid("The route is invalid.");
+      if (!declared.has(route)) return invalid(`${route} is not declared by the package.`);
+      const query2 = {};
+      if (mark !== -1) {
+        let count = 0;
+        for (const part of withoutSlash.slice(mark + 1).split("&")) {
+          if (part.length === 0) continue;
+          count += 1;
+          if (count > 32) return invalid("The query has too many parameters.");
+          const equals = part.indexOf("=");
+          try {
+            const key = decodeURIComponent((equals === -1 ? part : part.slice(0, equals)).replace(/\+/g, "%20"));
+            const value = equals === -1 ? "" : decodeURIComponent(part.slice(equals + 1).replace(/\+/g, "%20"));
+            if (key.length === 0 || key.length > 128 || value.length > 512) return invalid("A query parameter is invalid.");
+            if (Object.prototype.hasOwnProperty.call(query2, key)) return invalid("The query repeats a key.");
+            query2[key] = value;
+          } catch {
+            return invalid("The query is not valid percent-encoding.");
+          }
+        }
+      }
+      return { ok: true, route, query: query2 };
+    }
+    function engineRefusal(step, fallback) {
+      if (!step.ok) {
+        const raw2 = step.error?.code;
+        return {
+          code: raw2 && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw2) ? raw2 : "RUNTIME_SCRIPT_ERROR",
+          message: step.error?.message ?? "The engine refused the call."
+        };
+      }
+      if (typeof step.value !== "object" || step.value === null) return null;
+      const value = step.value;
+      if (value.ok !== false) return null;
+      const raw = value.code;
+      return {
+        code: raw && typeof raw === "string" && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? raw : fallback,
+        message: typeof value.message === "string" ? value.message : "The navigation engine refused the page."
+      };
+    }
+    function navigateToRoute(kind, url) {
+      const parsed = parseNavigationUrl(url, new Set(pkg.pages.keys()));
+      if (!parsed.ok) {
+        return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: parsed.message } };
+      }
+      if (kind === "switchTab" && Object.keys(parsed.query).length > 0) {
+        return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "switchTab does not accept a query." } };
+      }
+      if (kind === "switchTab" && !tabPages.includes(parsed.route)) {
+        return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${parsed.route} is not a tab page.` } };
+      }
+      if (!loadedModules.has(`${parsed.route}.js`)) {
+        const loaded = sdk.loadPage(parsed.route);
+        if (!loaded.ok) {
+          return {
+            ok: false,
+            error: {
+              code: loaded.error?.code ?? "RUNTIME_SCRIPT_ERROR",
+              message: loaded.error?.message ?? "module load failed"
+            }
+          };
+        }
+        loadedModules.add(`${parsed.route}.js`);
+      }
+      pageSequence += 1;
+      const step = sdk.navigate(kind, parsed.route, parsed.query, `p${pageSequence}`);
+      const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
+      return refusal ? { ok: false, error: refusal } : { ok: true };
+    }
+    function navigateBackTo(delta) {
+      const step = sdk.back(delta);
+      const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
+      return refusal ? { ok: false, error: refusal } : { ok: true };
+    }
     function navigate(request) {
       const method = request.method;
       if (method === "wx.navigateBack") {
         const delta = typeof request.params.delta === "number" ? request.params.delta : 1;
-        const step2 = sdk.back(delta);
+        const step2 = navigateBackTo(delta);
         respond(request.id, step2.ok ? { ok: true } : { ok: false, error: step2.error });
         return true;
       }
       const url = typeof request.params.url === "string" ? request.params.url : "";
-      const { route, query: pageQuery } = splitUrl(url);
-      if (!pkg.pages.has(route)) {
-        respond(request.id, {
-          ok: false,
-          error: { code: "NAVIGATION_INVALID_ROUTE", message: `${route} is not declared by the package.` }
-        });
-        return true;
-      }
-      if (!loadedModules.has(`${route}.js`)) {
-        const loaded = sdk.loadPage(route);
-        if (!loaded.ok) {
-          respond(request.id, { ok: false, error: { code: loaded.error?.code ?? "RUNTIME_SCRIPT_ERROR", message: loaded.error?.message ?? "module load failed" } });
-          return true;
-        }
-        loadedModules.add(`${route}.js`);
-      }
       const kind = method === "wx.redirectTo" ? "redirect" : method === "wx.reLaunch" ? "reLaunch" : method === "wx.switchTab" ? "switchTab" : "open";
-      pageSequence += 1;
-      const step = sdk.navigate(kind, route, pageQuery, `p${pageSequence}`);
+      const step = navigateToRoute(kind, url);
       respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error });
       return true;
     }
@@ -5095,6 +5266,14 @@ true;`;
       const handler = stringField(payload.handler, "handler");
       if (handler === VIEW_COMMAND_REPLY_HANDLER) {
         answerViewCommand(payload.detail);
+        return;
+      }
+      if (handler === PAGE_META_EVENT_HANDLER) {
+        applyPageMetaEvent(payload.detail);
+        return;
+      }
+      if (handler === NAVIGATOR_EVENT_HANDLER) {
+        applyNavigatorEvent(payload.detail);
         return;
       }
       const type = stringField(payload.type, "type");

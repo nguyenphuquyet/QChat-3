@@ -12,6 +12,12 @@ A second pass on the same day implemented the three remaining `P2` components �
 diagnostics (`pages/c-media`) are gone. They are still `partial`, with the gaps
 listed in §9.
 
+A third pass implemented `page-meta` and `navigator`, the last two components a
+`pages/c-nav` page uses. They are `P1` and `partial`: page metadata is applied to
+the page document and forwarded to the host chrome, and a navigator tap routes
+through the existing navigation engine and receives the engine's real result.
+No title bar and no second navigation stack were added (§2.4, ADR 044).
+
 Every component in this document is a WebView custom element. There is no native
 component, no overlay, no platform view and no second renderer. A page is HTML,
 CSS and JS inside one `WKWebView`/`android.webkit.WebView`, and a `wx-*` tag is a
@@ -47,8 +53,8 @@ introduced.
 
 ## 2. Registry
 
-`COMPONENT_REGISTRY` in `packages/miniapp-contracts/src/components.ts` lists 36
-components: 6 `P0`, 26 `P1` and 4 `P2`. Each entry declares the tag name, the
+`COMPONENT_REGISTRY` in `packages/miniapp-contracts/src/components.ts` lists 38
+components: 6 `P0`, 28 `P1` and 4 `P2`. Each entry declares the tag name, the
 priority, the events a page can bind and the exact property list the compiler
 accepts.
 
@@ -61,7 +67,7 @@ component, read through `componentImplementation(name)`:
 | Status | Meaning | Count |
 |---|---|---|
 | `supported` | The property list is implemented in `COMPONENTS_SOURCE` and a test asserts the behaviour. | 25 |
-| `partial` | The component draws, but named properties or modes are reflected only. The note lists them. | 11 |
+| `partial` | The component draws, but named properties or modes are reflected only. The note lists them. | 13 |
 | `unsupported` | Registered so the compiler can name it, and refused with `COMPONENT_UNSUPPORTED` instead of drawing a blank box. | 0 |
 
 Current distribution:
@@ -71,14 +77,17 @@ Current distribution:
   `switch`, `slider`, `picker-view-column`, `form`, `progress`, `swiper`,
   `swiper-item`, `movable-area`, `movable-view`, `cover-view`, `cover-image`,
   `match-media`, `page-container`.
-- **partial (11):** `picker` (`multiSelector` uses one column, `region` absent),
+- **partial (13):** `picker` (`multiSelector` uses one column, `region` absent),
   `picker-view` (only the indicator height is honoured), `editor` (no image
   toolbar/resize), `rich-text` (whitelist subset), `icon` (nine types redrawn as
   SVG), `open-data` (no WeChat profile, so declared fallbacks), `tab-bar`
   (drawn by the runtime, `setTabBarStyle` is the API side), `video` (packaged
   `src` only, codecs are the WebView's), `canvas` (`type="2d"` only, `hidpi`
   always on), `map` (vector adapter only; no network tiles, controls, traffic or
-  satellite), `camera` (`mode="scanCode"` unsupported, `frame-size` reflected).
+  satellite), `camera` (`mode="scanCode"` unsupported, `frame-size` reflected),
+  `page-meta` (no title bar to paint; title text is recorded only),
+  `navigator` (`target="miniProgram"` is refused; a successful navigation cannot
+  deliver `success`/`complete` to the page it leaves — see §9).
 - **unsupported (0):** none. `canvas`, `map` and `camera` are implemented and
   therefore no longer refused.
 
@@ -131,6 +140,34 @@ marked `partial` because each has documented gaps:
   URL; a refused permission or missing device emits `error` instead of a fake
   success. `mode="scanCode"` reports `CAMERA_SCAN_UNSUPPORTED` because barcode
   detection is not part of the WebView surface.
+
+### 2.4 Page metadata and navigation
+
+Both components are ordinary WebView custom elements, and both use a reserved
+system-event path because they are not page handlers:
+
+- **`page-meta`** applies its snapshot to the current page and reports it to the
+  host. `background-color` and `root-font-size` are written on
+  `document.documentElement`, `page-style` becomes the `#qchat-root` `style`
+  attribute, and `background-text-style`/`navigation-style` are reflected as
+  `data-*` attributes. `navigation-bar-*` values are forwarded to the mobile host
+  for the status-bar colour/icons and the session title. The client tracks the
+  connected element's token, so a stale teardown from a previous page cannot
+  reset the new page's metadata; a full tree, `clearPage` and `destroy` reset it.
+  QChat has no in-page title bar (ADR 041), so `navigation-bar-title-text` is
+  recorded and never drawn.
+- **`navigator`** renders its children in the light DOM, so page WXSS and events
+  keep working, and paints `hover-class` with `hover-start-time`/
+  `hover-stay-time`. A tap emits the reserved `__qchatNavigator` view event. The
+  host parses the URL with the same rules as `wx.navigateTo`, routes
+  `navigate`/`redirect`/`switchTab`/`reLaunch`/`navigateBack` through the one
+  navigation engine, and acknowledges the tap with a `view.command` whose
+  `tag` is `navigator`. `success`/`fail`/`complete` therefore carry the engine's
+  real result, never an optimistic one. `target="miniProgram"` is refused with
+  `API_UNSUPPORTED` rather than opening a second app.
+
+The device host, simulator, Node harness and Dart host share this path; no
+native navigation UI or second stack exists.
 
 ---
 
@@ -222,13 +259,13 @@ anything.
 
 | Package | File | Result |
 |---|---|---|
-| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **102 pass, 0 fail** |
-| `@qchat/miniapp-compiler` | `test/wxml-compiler.test.ts` | **143 pass, 0 fail** |
-| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **67 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **36 pass, 0 fail** |
+| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **110 pass, 0 fail** |
+| `@qchat/miniapp-compiler` | `test/wxml-compiler.test.ts` | **144 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **71 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **45 pass, 0 fail** |
 | `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **116 pass, 0 fail** |
-| `@qchat/miniapp-device-host` | `test/host.test.ts` | **17 pass, 0 fail** |
-| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **32 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **27 pass, 0 fail** |
+| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **41 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
 property that changes the DOM, every event with its `detail` shape, and the
@@ -269,6 +306,17 @@ disconnect path that removes listeners and timers. Specific new coverage:
   `VIEW_TARGET_MISSING`; a malformed command is rejected before the DOM; the
   device host turns a page's canvas draw into `view.command` and answers the
   page from the WebView reply.
+- `page-meta`: snapshot and update, empty snapshot, missing system-event hook,
+  stale-token teardown, value validation, per-page scoping and reset on a page
+  transition, `page.close` and `destroy`.
+- `navigator`: every open type (`navigate`, `redirect`, `switchTab`, `reLaunch`,
+  `navigateBack` with `delta`), the tab-bar rules, an undeclared route, a scheme,
+  an invalid request, `target="miniProgram"`, rapid-tap de-duplication, hover
+  class/timings, `hover-stop-propagation`, child WXSS and event propagation, the
+  real `success`/`fail`/`complete` result, and a tap with no system-event hook.
+- Harness and device host: reserved events never reach a page handler; a page's
+  metadata is scoped to that page and cleared on transition; a navigator tap
+  changes the real stack and is acknowledged through `view.notify`/`view.command`.
 
 `pnpm typecheck` is clean, run with `NODE_OPTIONS=--max-old-space-size=4096`.
 
@@ -284,7 +332,8 @@ the `wx-compat-test` project named in the task does not exist on disk).
 | `pages/c-view/c-view.wxml` | **0** | Was 24. Every one of them is now a real implementation. |
 | `pages/c-basic/c-basic.wxml` | **0** | `button` hover timings and the `open-type` payload. |
 | `pages/c-form/c-form.wxml` | **0** | `label`, `input`/`textarea` `name` and keyboard hints, `picker`, `slider`. |
-| `pages/c-nav`, `c-custom`, `css`, `syntax`, `lifecycle`, `js-test`, `js-modern`, `index`, `api-check`, `api-run` | **0** | Unchanged. |
+| `pages/c-nav/c-nav.wxml` | **0** | Was 7: one `<page-meta>` and six `<navigator>` tags. Both are implemented; no validation was relaxed. |
+| `c-custom`, `css`, `syntax`, `lifecycle`, `js-test`, `js-modern`, `index`, `api-check`, `api-run` | **0** | Unchanged. |
 | `pages/c-media/c-media.wxml` | **0** | Was 4. `<camera>`, both `<canvas>` and `<map>` are implemented. |
 
 The `c-media` page now compiles cleanly. The four `COMPONENT_UNSUPPORTED`
@@ -313,14 +362,16 @@ Per-component result:
 | `canvas` | real HTML `<canvas>` + 2D context | partial | `type="2d"` only; `hidpi` always on; no WebGL |
 | `map` | Mercator canvas + DOM markers | partial | vector adapter only; no network tiles, controls, traffic or satellite |
 | `camera` | `getUserMedia` + offscreen capture | partial | `scanCode` unsupported; `frame-size` reflected; resolution is a hint |
+| `page-meta` | page-root style/attributes + host metadata | partial | no title bar to paint; title text recorded only |
+| `navigator` | light-DOM child + hover + engine routing | partial | `target="miniProgram"` refused; success/complete after a successful navigation cannot reach the page it left |
 
 ---
 
 ## 8. Build report
 
 - `pnpm --filter @qchat/miniapp-view-web build` produces
-  `dist/qchat-view.js` (52 149 bytes) and `dist/qchat-components.js`
-  (149 513 bytes).
+  `dist/qchat-view.js` (61 722 bytes) and `dist/qchat-components.js`
+  (154 540 bytes).
 - `node scripts/sync-miniapp-webview-assets.mjs` mirrors both into
   `packages/qchat_miniapp_webview/assets/`.
 - `node scripts/check-miniapp-webview-assets.mjs` byte-compares the two shipped
@@ -330,7 +381,7 @@ Per-component result:
   `build.mjs` / `simulate.mjs` / `source.mjs` so the Studio validates pages with
   the same registry and compiler as the app.
 - `node scripts/build-miniapp-device-host.mjs` regenerates
-  `apps/mobile/assets/miniapp/service-host.js` (219 121 bytes).
+  `apps/mobile/assets/miniapp/service-host.js` (228 476 bytes).
 - `pnpm check:miniapp` runs the isolation, WebView-asset and `service-host.js`
   checks; all three pass.
 
@@ -379,6 +430,20 @@ diagnostics in the compiler suite.
   tag subset keeps its text and loses its markup.
 - **`open-data`** has no WeChat user profile to show, so it renders the page's
   `default-text`/`default-avatar` and a neutral silhouette.
+- **`page-meta`** has no title bar to configure: QChat's session chrome is the
+  capsule and the page draws its own header (ADR 041). `navigation-bar-title-text`
+  reaches the host and is recorded, but nothing draws it. `page-style` is one
+  inline style attribute on the page root, so it replaces a previous
+  `page-style` instead of merging declarations; unsupported properties are
+  rejected by `validatePageMeta` rather than guessed.
+- **`navigator`** has two honest gaps. `target="miniProgram"` is refused with
+  `API_UNSUPPORTED` because there is no second Mini App host to open. And the
+  view's result ack is delivered to the page that is on top when the ack
+  arrives; after a successful `navigate`/`redirect`/`switchTab`/`reLaunch`, the
+  page that tapped is no longer on top, so its `success`/`complete` DOM events
+  cannot reach its handler. `fail` and `complete` do fire when the navigation
+  is refused. Rapid taps are de-duplicated while a request is pending, so a
+  double tap cannot push two pages.
 - **Device verification is outstanding.** The per-page CSS, the pinned detail
   header, the no-zoom gesture and the app-controlled scrollbars are in the
   sources every platform build reads, but the APK must be rebuilt and installed

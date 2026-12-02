@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/core/design_system/components.dart';
 import 'package:qchat/features/miniapps_host/miniapp_host_screen.dart';
+import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
 import 'package:qchat/features/miniapps_store/store_app_icon.dart';
 
 import 'test_app.dart';
@@ -26,6 +28,7 @@ void _mockPlatformViews(WidgetTester tester) {
 Future<void> _pumpHost(
   WidgetTester tester, {
   VoidCallback? onAbout,
+  MiniAppPageMeta? pageMeta,
 }) async {
   // MiniAppWebView picks its platform view from the target platform; the test
   // host is Windows, which has no view at all.
@@ -47,6 +50,7 @@ Future<void> _pumpHost(
           size: 68,
         ),
         onAbout: onAbout,
+        pageMeta: pageMeta,
       ),
     ),
   );
@@ -109,5 +113,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
 
     expect(about, 1);
+  });
+
+  testWidgets('page-meta paints the surface behind the WebView', (tester) async {
+    await _pumpHost(
+      tester,
+      pageMeta: const MiniAppPageMeta(backgroundColor: '#101010'),
+    );
+
+    final box = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
+    expect(box.color, const Color(0xFF101010));
+  });
+
+  testWidgets('page-meta text style names the status bar glyph colour', (
+    tester,
+  ) async {
+    await _pumpHost(
+      tester,
+      pageMeta: const MiniAppPageMeta(
+        navigationBarBackgroundColor: '#ffffff',
+        navigationBarTextStyle: 'white',
+      ),
+    );
+
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+    );
+    // WeChat names the text, not the bar: white text means light glyphs.
+    expect(region.value.statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('a dark page-meta surface derives light status bar glyphs', (
+    tester,
+  ) async {
+    await _pumpHost(
+      tester,
+      pageMeta: const MiniAppPageMeta(backgroundColor: '#101010'),
+    );
+
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+    );
+    expect(region.value.statusBarBrightness, Brightness.dark);
+    expect(region.value.statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('a malformed page-meta colour falls back to the QChat surface', (
+    tester,
+  ) async {
+    await _pumpHost(tester);
+    final fallback = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
+
+    await _pumpHost(
+      tester,
+      pageMeta: const MiniAppPageMeta(backgroundColor: 'not-a-colour'),
+    );
+    final box = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
+    expect(box.color, fallback.color);
   });
 }

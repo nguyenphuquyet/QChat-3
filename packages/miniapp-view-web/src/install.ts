@@ -29,6 +29,12 @@ export interface BrowserWindowLike {
   readonly document: DomDocumentLike;
   qchatViewBridge?: ViewBridgeChannel;
   __qchatView?: BrowserViewHandle;
+  /**
+   * The system-event hook `<page-meta>` and `<navigator>` call. A page-meta
+   * snapshot is applied and forwarded; a navigator tap returns the host's real
+   * result as a promise.
+   */
+  __qchatSystemEvent?: (name: string, payload: unknown) => unknown;
 }
 
 export interface BrowserViewHandle {
@@ -108,5 +114,6 @@ export function installBrowserView(win: BrowserWindowLike): BrowserViewHandle {
   };
 
   win.__qchatView = handle;
+  win.__qchatSystemEvent = (name, payload) => client?.systemEvent(name, payload);
   return handle;
 }

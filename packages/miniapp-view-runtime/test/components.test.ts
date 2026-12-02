@@ -1293,3 +1293,147 @@ test("editor is a contenteditable box with ready, input and statuschange", () =>
   element.setAttribute("read-only", "true");
   assert.equal(element.__qchatEditor.getAttribute("contenteditable"), "false");
 });
+
+test("page-meta reports a snapshot, updates it and scopes teardown to its token", () => {
+  const { shim, make } = setup();
+  const reports: Array<{ name: string; payload: any }> = [];
+  shim.window.__qchatSystemEvent = (name, payload) => {
+    reports.push({ name, payload: plain(payload) });
+    return undefined;
+  };
+  const meta = make("wx-page-meta", {
+    "background-color": "#101010",
+    "background-text-style": "light",
+    "navigation-bar-title-text": "Chat",
+    "root-font-size": "18px",
+  });
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].name, "page-meta");
+  assert.match(reports[0].payload.token, /^m[0-9]+$/);
+  assert.deepEqual(reports[0].payload.meta, {
+    backgroundColor: "#101010",
+    backgroundTextStyle: "light",
+    navigationBarTitleText: "Chat",
+    rootFontSize: "18px",
+  });
+
+  const token = reports[0].payload.token;
+  meta.setAttribute("navigation-bar-background-color", "#ffffff");
+  assert.equal(reports.length, 2);
+  assert.equal(reports[1].payload.token, token);
+  assert.equal(reports[1].payload.meta.navigationBarBackgroundColor, "#ffffff");
+
+  // The page that replaces this one starts with its own token; the old
+  // element's teardown must be distinguishable.
+  meta.__qchatCleanup();
+  assert.deepEqual(reports[2].payload, { token, meta: null });
+});
+
+test("page-meta with no attributes reports an empty snapshot", () => {
+  const { shim, make } = setup();
+  const reports: Array<{ payload: any }> = [];
+  shim.window.__qchatSystemEvent = (_name, payload) => {
+    reports.push({ payload: plain(payload) });
+    return undefined;
+  };
+  make("wx-page-meta");
+  assert.deepEqual(reports[0].payload.meta, {});
+});
+
+test("page-meta never throws when the view has no system-event hook", () => {
+  const { make } = setup();
+  const meta = make("wx-page-meta", { "background-color": "#000" });
+  meta.setAttribute("background-color", "#fff");
+  meta.__qchatCleanup();
+});
+
+test("navigator routes a tap through the host and emits the real result", async () => {
+  const { shim, make } = setup();
+  const calls: Array<{ name: string; payload: any }> = [];
+  let settle: (value: unknown) => void = () => {};
+  shim.window.__qchatSystemEvent = (name, payload) => {
+    calls.push({ name, payload: plain(payload) });
+    return new Promise((resolve) => {
+      settle = resolve;
+    });
+  };
+  const nav = make("wx-navigator", {
+    url: "/pages/about/about?from=home",
+    "open-type": "navigate",
+    delta: "2",
+  });
+  const emitted: string[] = [];
+  for (const type of ["success", "fail", "complete"]) {
+    nav.addEventListener(type, () => emitted.push(type));
+  }
+
+  nav.dispatchEvent(new ShimEvent("click"));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, "navigator");
+  assert.equal(calls[0].payload.url, "/pages/about/about?from=home");
+  assert.equal(calls[0].payload.openType, "navigate");
+  assert.equal(calls[0].payload.delta, 2);
+  assert.equal(calls[0].payload.target, "self");
+
+  // A second tap while the host is still answering is dropped.
+  nav.dispatchEvent(new ShimEvent("click"));
+  assert.equal(calls.length, 1);
+
+  settle({ ok: true });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(emitted, ["success", "complete"]);
+});
+
+test("navigator emits fail and complete when the host refuses", async () => {
+  const { shim, make } = setup();
+  shim.window.__qchatSystemEvent = () =>
+    Promise.resolve({ ok: false, errMsg: "navigator:fail", error: { code: "NAVIGATION_INVALID_ROUTE", message: "no" } });
+  const nav = make("wx-navigator", { url: "/pages/missing/missing" });
+  const details: Array<{ type: string; detail: any }> = [];
+  for (const type of ["success", "fail", "complete"]) {
+    nav.addEventListener(type, (event: ShimEvent) => details.push({ type, detail: plain(detailOf(event)) }));
+  }
+  nav.dispatchEvent(new ShimEvent("click"));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(details.map((entry) => entry.type), ["fail", "complete"]);
+  assert.equal(details[0].detail.ok, false);
+  assert.equal(details[0].detail.error.code, "NAVIGATION_INVALID_ROUTE");
+});
+
+test("navigator drops a tap when the system-event hook is missing", () => {
+  const { make } = setup();
+  const nav = make("wx-navigator", { url: "/pages/about/about" });
+  nav.dispatchEvent(new ShimEvent("click"));
+  assert.equal(nav.dispatched.filter((entry: ShimEvent) => entry.type === "complete").length, 0);
+});
+
+test("navigator hover follows hover-class and its timings", () => {
+  const { shim, make } = setup();
+  shim.window.__qchatSystemEvent = () => Promise.resolve({ ok: true });
+  const nav = make("wx-navigator", {
+    url: "/pages/about/about",
+    "hover-class": "nav-hover",
+    "hover-start-time": "10",
+    "hover-stay-time": "20",
+  });
+  nav.dispatchEvent(new ShimEvent("touchstart"));
+  assert.equal(nav.classList.contains("nav-hover"), false);
+  shim.runTimers();
+  assert.equal(nav.classList.contains("nav-hover"), true);
+  nav.dispatchEvent(new ShimEvent("touchend"));
+  assert.equal(nav.classList.contains("nav-hover"), true);
+  shim.runTimers();
+  assert.equal(nav.classList.contains("nav-hover"), false);
+});
+
+test("navigator hover-class=none never paints and hover-stop-propagation stops the event", () => {
+  const { make } = setup();
+  const plainNav = make("wx-navigator", { url: "/pages/a/a", "hover-class": "none" });
+  plainNav.dispatchEvent(new ShimEvent("touchstart"));
+  assert.equal(plainNav.getAttribute("class"), null);
+
+  const stopping = make("wx-navigator", { url: "/pages/a/a", "hover-stop-propagation": "true" });
+  const event = new ShimEvent("touchstart", { bubbles: true });
+  stopping.dispatchEvent(event);
+  assert.equal(event.propagationStopped, true);
+});

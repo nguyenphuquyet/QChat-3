@@ -402,3 +402,295 @@ test("a throwing timer callback is reported, never retried", () => {
   assert.equal(errors.length, 1);
   assert.equal(queue.nextDue(), null);
 });
+
+const TAB_HOME = "pages/home/home";
+const TAB_PROFILE = "pages/profile/profile";
+
+/** An app with two ordinary pages and two tab pages, for navigator routing. */
+function navigationFixture(): Record<string, string> {
+  const routes = [INDEX, ABOUT, TAB_HOME, TAB_PROFILE];
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({
+      pages: routes,
+      qxColorScheme: "light",
+      tabBar: { list: [{ pagePath: TAB_HOME }, { pagePath: TAB_PROFILE }] },
+    }),
+    "app.js": "App({});",
+  };
+  for (const route of routes) {
+    sources[`${route}.json`] = "{}";
+    sources[`${route}.wxml`] = `<view class="page"><text>${route}</text></view>`;
+    sources[`${route}.wxss`] = "";
+    sources[`${route}.js`] = "Page({});";
+  }
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`navigation fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+function navigatorEvent(detail: Record<string, unknown>): Record<string, unknown> {
+  return { handler: "__qchatNavigator", type: "navigator", detail, dataset: {}, catch: false };
+}
+
+interface NavigatorAck {
+  tag: string;
+  target: string;
+  command: string;
+  params: { ok?: boolean; error?: { code: string; message: string } };
+}
+
+function navigatorAck(envelope: DeviceEnvelope): NavigatorAck {
+  const message = envelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(message, "expected a navigator result");
+  return message.payload as NavigatorAck;
+}
+
+function lastTree(envelope: DeviceEnvelope): RenderNode {
+  const message = envelope.messages.filter((entry) => entry.kind === "view.render").at(-1);
+  assert.ok(message, "expected a view.render message");
+  const tree = (message.payload as { update: { tree?: RenderNode } }).update.tree;
+  assert.ok(tree, "expected a full tree");
+  return tree;
+}
+
+function navigationDevice(): DeviceHost {
+  return createDeviceHost(config({ files: navigationFixture() }));
+}
+
+test("navigator navigate opens a declared route and acknowledges the real result", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const envelope = must(
+    device.command(
+      "event",
+      navigatorEvent({
+        requestId: "n1",
+        url: `/${ABOUT}?from=home`,
+        openType: "navigate",
+        delta: 1,
+        target: "self",
+      }),
+    ),
+  );
+  const ack = navigatorAck(envelope);
+  assert.equal(ack.tag, "navigator");
+  assert.equal(ack.target, "n1");
+  assert.equal(ack.command, "result");
+  assert.deepEqual(ack.params, { ok: true });
+  assert.ok(texts(lastTree(envelope)).includes(ABOUT));
+});
+
+test("navigator redirect replaces the page, so a back leaves the app", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const redirected = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: ABOUT, openType: "redirect", delta: 1, target: "self" }),
+    ),
+  );
+  assert.deepEqual(navigatorAck(redirected).params, { ok: true });
+
+  const back = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: "", openType: "navigateBack", delta: 1, target: "self" }),
+    ),
+  );
+  const ack = navigatorAck(back);
+  assert.equal(ack.params.ok, false);
+  assert.equal(ack.params.error?.code, "NAVIGATION_STACK_LIMIT");
+});
+
+test("navigator switchTab follows the tab-bar rules", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const switched = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: TAB_HOME, openType: "switchTab", delta: 1, target: "self" }),
+    ),
+  );
+  assert.deepEqual(navigatorAck(switched).params, { ok: true });
+  assert.ok(texts(lastTree(switched)).includes(TAB_HOME));
+
+  const query = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: `${TAB_PROFILE}?tab=1`, openType: "switchTab", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(navigatorAck(query).params.error?.code, "NAVIGATION_INVALID_ROUTE");
+
+  const notTab = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n3", url: ABOUT, openType: "switchTab", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(navigatorAck(notTab).params.error?.code, "NAVIGATION_NO_TAB_BAR");
+});
+
+test("navigator reLaunch clears the stack", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: ABOUT, openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  const relaunched = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: TAB_PROFILE, openType: "reLaunch", delta: 1, target: "self" }),
+    ),
+  );
+  assert.deepEqual(navigatorAck(relaunched).params, { ok: true });
+  assert.ok(texts(lastTree(relaunched)).includes(TAB_PROFILE));
+
+  const back = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n3", url: "", openType: "navigateBack", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(navigatorAck(back).params.ok, false);
+  assert.equal(navigatorAck(back).params.error?.code, "NAVIGATION_STACK_LIMIT");
+});
+
+test("navigator navigateBack honours delta", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: ABOUT, openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: ABOUT, openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  const back = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n3", url: "", openType: "navigateBack", delta: 2, target: "self" }),
+    ),
+  );
+  assert.deepEqual(navigatorAck(back).params, { ok: true });
+  assert.ok(texts(lastTree(back)).includes(INDEX));
+});
+
+test("navigator refuses an undeclared route without rendering anything", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const envelope = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: "/pages/missing/missing", openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  const ack = navigatorAck(envelope);
+  assert.equal(ack.params.ok, false);
+  assert.equal(ack.params.error?.code, "NAVIGATION_INVALID_ROUTE");
+  assert.equal(envelope.messages.some((entry) => entry.kind === "view.render"), false);
+});
+
+test("navigator refuses a scheme and an invalid request", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+
+  const scheme = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: "https://example.com", openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(navigatorAck(scheme).params.error?.code, "NAVIGATION_INVALID_ROUTE");
+
+  const invalid = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: ABOUT, openType: "launch", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(navigatorAck(invalid).params.error?.code, "API_INVALID_ARGUMENT");
+});
+
+test("navigator refuses target=miniProgram instead of opening a second app", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const envelope = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: ABOUT, openType: "navigate", delta: 1, target: "miniProgram" }),
+    ),
+  );
+  const ack = navigatorAck(envelope);
+  assert.equal(ack.params.ok, false);
+  assert.equal(ack.params.error?.code, "API_UNSUPPORTED");
+});
+
+test("page-meta is scoped to the page that reported it", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const meta = {
+    backgroundColor: "#101010",
+    navigationBarTitleText: "Home",
+    navigationBarTextStyle: "white",
+  };
+  const reported = must(
+    device.command("event", {
+      handler: "__qchatPageMeta",
+      type: "page-meta",
+      detail: { token: "m1", meta },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  const message = reported.messages.find((entry) => entry.kind === "host.pageMeta");
+  assert.ok(message);
+  assert.deepEqual(message.payload, { pageId: "p1", meta });
+
+  // A navigation starts the next page with no metadata; the old page's value
+  // must not leak into it.
+  const moved = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n1", url: ABOUT, openType: "navigate", delta: 1, target: "self" }),
+    ),
+  );
+  const reset = moved.messages.find((entry) => entry.kind === "host.pageMeta");
+  assert.ok(reset);
+  assert.deepEqual(reset.payload, { pageId: "p2", meta: null });
+});
+
+test("page-meta rejects a malformed snapshot and clears on null", () => {
+  const device = navigationDevice();
+  must(device.command("open", {}));
+  const malformed = device.command("event", {
+    handler: "__qchatPageMeta",
+    type: "page-meta",
+    detail: { token: "m1", meta: { backgroundColor: "red" } },
+    dataset: {},
+    catch: false,
+  });
+  assert.equal(malformed.ok, false);
+  assert.equal(malformed.error?.code, "BRIDGE_INVALID_MESSAGE");
+  const cleared = must(
+    device.command("event", {
+      handler: "__qchatPageMeta",
+      type: "page-meta",
+      detail: { token: "m1", meta: null },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  const message = cleared.messages.find((entry) => entry.kind === "host.pageMeta");
+  assert.deepEqual(message?.payload, { pageId: "p1", meta: null });
+});

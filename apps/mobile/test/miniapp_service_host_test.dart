@@ -99,13 +99,16 @@ class _RecordingStorage implements MiniAppStorageSink {
 }
 
 class _Harness {
-  _Harness({Map<String, Object?> Function(String, Map<String, Object?>)? responder})
-    : fake = _FakeHost(responder: responder) {
+  _Harness({
+    Map<String, Object?> Function(String, Map<String, Object?>)? responder,
+    this.onPageMeta,
+  }) : fake = _FakeHost(responder: responder) {
     host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
       config: _config,
       storage: storage,
+      onPageMeta: onPageMeta,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -115,6 +118,7 @@ class _Harness {
   }
 
   final _FakeHost fake;
+  final void Function(MiniAppPageMeta? meta)? onPageMeta;
   final _RecordingStorage storage = _RecordingStorage();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
@@ -165,6 +169,11 @@ Map<String, Object?> _renderMessage({String kind = 'view.render'}) =>
         },
       },
     };
+
+Map<String, Object?> _pageMetaMessage(Object? meta) => <String, Object?>{
+  'kind': 'host.pageMeta',
+  'payload': <String, Object?>{'pageId': 'p1', 'meta': meta},
+};
 
 void main() {
   test('boots with the config and opens the entry page once', () async {
@@ -478,5 +487,82 @@ void main() {
     final count = h.fake.commands.length;
     await h.host.setTheme('sepia');
     expect(h.fake.commands, hasLength(count));
+  });
+
+  test('forwards the page-meta snapshot the page reported', () async {
+    final metas = <MiniAppPageMeta?>[];
+    final h = _Harness(
+      onPageMeta: metas.add,
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _pageMetaMessage(<String, Object?>{
+                  'backgroundColor': '#101010',
+                  'navigationBarBackgroundColor': '#202020',
+                  'navigationBarTextStyle': 'white',
+                  'navigationBarTitleText': 'Hello',
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(metas, hasLength(1));
+    final meta = metas.single;
+    expect(meta, isNotNull);
+    expect(meta!.backgroundColor, '#101010');
+    expect(meta.navigationBarBackgroundColor, '#202020');
+    expect(meta.navigationBarTextStyle, 'white');
+    expect(meta.navigationBarTitleText, 'Hello');
+    expect(meta.isEmpty, isFalse);
+  });
+
+  test('page-meta drops values the device cannot draw', () async {
+    final metas = <MiniAppPageMeta?>[];
+    final h = _Harness(
+      onPageMeta: metas.add,
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _pageMetaMessage(<String, Object?>{
+                  'navigationBarTextStyle': 'grey',
+                  'navigationBarTitleText': 'x' * 257,
+                  'backgroundColor': '',
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    // Every value was unusable, so the host has no metadata rather than a
+    // half-filled object with a guessed colour or style.
+    expect(metas, <MiniAppPageMeta?>[null]);
+  });
+
+  test('a null page-meta clears the host chrome', () async {
+    final metas = <MiniAppPageMeta?>[];
+    final h = _Harness(
+      onPageMeta: metas.add,
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _pageMetaMessage(<String, Object?>{
+                  'backgroundColor': '#101010',
+                }),
+                _pageMetaMessage(null),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(metas, hasLength(2));
+    expect(metas.first?.backgroundColor, '#101010');
+    expect(metas.last, isNull);
   });
 }

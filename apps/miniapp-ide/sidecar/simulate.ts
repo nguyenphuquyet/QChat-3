@@ -398,6 +398,11 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
         sendView("view.command", command as unknown as Record<string, unknown>);
       });
     },
+    notify(command: ViewCommand) {
+      // A host command with no reply: the <navigator> result travels this way so
+      // it never waits for a `view.command` answer that does not exist.
+      sendView("view.command", command as unknown as Record<string, unknown>);
+    },
     destroy() {
       for (const [commandId, resolve] of pendingCommands) {
         resolve({ commandId, ok: false, error: { code: "RUNTIME_CRASH", message: "The view was destroyed." } });

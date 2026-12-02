@@ -82,6 +82,8 @@ export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
   { name: "match-media", priority: "P1", status: "Experimental", events: [], properties: ["min-width", "max-width", "min-height", "max-height", "width", "height", "orientation"], inPage: true },
   { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
   { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
+  { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
+  { name: "page-meta", priority: "P1", status: "Partial", events: [], properties: ["background-color", "background-text-style", "navigation-bar-background-color", "navigation-bar-title-text", "navigation-bar-text-style", "navigation-style", "page-style", "root-font-size"], inPage: true },
   { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
   { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
   { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
@@ -267,6 +269,30 @@ export const COMPONENT_IMPLEMENTATION: Readonly<Record<string, ComponentImplemen
     },
   },
   "tab-bar": { status: "partial", notes: "Drawn from items; not a WeChat in-page component." },
+  navigator: {
+    status: "partial",
+    notes:
+      "A tappable block that routes url/open-type through the host navigation engine: " +
+      "navigate, redirect, switchTab, reLaunch and navigateBack, with hover and rapid-tap de-duplication.",
+    partialProperties: {
+      target: "target=\"miniProgram\" has no second Mini App host in QChat; the tap fails with API_UNSUPPORTED.",
+      success:
+        "The tap result is real, but a successful navigation replaces the page tree, so the source page's success/complete DOM events cannot reach its handler. fail/complete do fire when the host refuses the navigation.",
+    },
+  },
+  "page-meta": {
+    status: "partial",
+    notes:
+      "Page background, page-style, root-font-size, background-text-style and navigation-style are applied " +
+      "to the document; navigation-bar-* is forwarded to the host system UI instead of drawing a title bar.",
+    partialProperties: {
+      "navigation-bar-title-text": "QChat has no in-page title bar (ADR 041); the value reaches the host but is not drawn.",
+      "navigation-bar-background-color": "The host maps it to the status bar colour; there is no navigation bar to paint.",
+      "navigation-bar-text-style": "The host maps it to the status bar icon brightness; there is no navigation bar to paint.",
+      "navigation-style": "Both values keep QChat's title-bar-free chrome; the attribute is reflected for CSS and the host.",
+      "background-text-style": "There is no pull-down loading area to tint; the value is reflected as a document attribute.",
+    },
+  },
   video: {
     status: "partial",
     notes: "HTML video with packaged src/poster; network and data: sources are refused.",

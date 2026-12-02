@@ -239,7 +239,9 @@ var QChatView = (() => {
   var VIEW_ERROR_EVENT = "view.error";
   var VIEW_COMMAND_EVENT = "view.command";
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "query"];
+  var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
+  var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -277,6 +279,53 @@ var QChatView = (() => {
       if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
       if (typeof error.message !== "string" || error.message.length > 2048) return false;
     }
+    return true;
+  }
+  var PAGE_META_KEYS = [
+    "backgroundColor",
+    "backgroundTextStyle",
+    "navigationBarBackgroundColor",
+    "navigationBarTitleText",
+    "navigationBarTextStyle",
+    "navigationStyle",
+    "pageStyle",
+    "rootFontSize"
+  ];
+  var HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  var ROOT_FONT_SIZE = /^[0-9]{1,4}(?:\.[0-9]{1,2})?(?:px|rpx|em|rem|%)$/;
+  function validatePageMeta(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const meta = value;
+    if (!hasOnlyKeys(meta, PAGE_META_KEYS)) return false;
+    if (meta.backgroundColor !== void 0 && (typeof meta.backgroundColor !== "string" || !HEX_COLOR.test(meta.backgroundColor))) return false;
+    if (meta.navigationBarBackgroundColor !== void 0) {
+      if (typeof meta.navigationBarBackgroundColor !== "string" || !HEX_COLOR.test(meta.navigationBarBackgroundColor)) return false;
+    }
+    if (meta.backgroundTextStyle !== void 0 && meta.backgroundTextStyle !== "dark" && meta.backgroundTextStyle !== "light") return false;
+    if (meta.navigationBarTextStyle !== void 0 && meta.navigationBarTextStyle !== "black" && meta.navigationBarTextStyle !== "white") return false;
+    if (meta.navigationStyle !== void 0 && meta.navigationStyle !== "default" && meta.navigationStyle !== "custom") return false;
+    if (meta.navigationBarTitleText !== void 0) {
+      if (typeof meta.navigationBarTitleText !== "string" || meta.navigationBarTitleText.length > 256) return false;
+      if (/[\u0000-\u001f\u007f]/.test(meta.navigationBarTitleText)) return false;
+    }
+    if (meta.pageStyle !== void 0) {
+      if (typeof meta.pageStyle !== "string" || meta.pageStyle.length > 4096) return false;
+      if (/[\u0000-\u001f\u007f]/.test(meta.pageStyle)) return false;
+    }
+    if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
+    return true;
+  }
+  var NAVIGATOR_OPEN_TYPES = ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"];
+  var NAVIGATOR_TARGETS = ["self", "miniProgram"];
+  function validateNavigatorRequest(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const request = value;
+    if (typeof request.url !== "string" || request.url.length > 2048) return false;
+    if (/[\u0000-\u001f\u007f]/.test(request.url)) return false;
+    if (!NAVIGATOR_OPEN_TYPES.includes(request.openType)) return false;
+    if (typeof request.delta !== "number" || !Number.isSafeInteger(request.delta) || request.delta < 1 || request.delta > 10) return false;
+    if (!NAVIGATOR_TARGETS.includes(request.target)) return false;
+    if (request.openType !== "navigateBack" && request.url.length === 0) return false;
     return true;
   }
   function validateRenderNode(value, depth = 0) {
@@ -864,6 +913,10 @@ var QChatView = (() => {
     let destroyed = false;
     let transportLost = false;
     let styleElement = null;
+    let activePageMetaToken = null;
+    let pageStyleApplied = false;
+    const pendingNavigations = /* @__PURE__ */ new Map();
+    let navigatorSeq = 0;
     function send(message) {
       if (destroyed || transportLost) return false;
       try {
@@ -918,6 +971,7 @@ var QChatView = (() => {
       if (payload.pageId !== drawn && payload.update.kind !== "tree") {
         return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
       }
+      if (payload.update.kind === "tree" && payload.pageId !== session.pageId()) resetPageMeta(false);
       let status;
       try {
         status = session.apply(payload);
@@ -938,6 +992,122 @@ var QChatView = (() => {
         }
       }
       styleElement.textContent = css;
+    }
+    function resetPageMeta(notifyHost) {
+      var _a, _b;
+      activePageMetaToken = null;
+      const page = options.document.documentElement;
+      page.removeAttribute("data-background-text-style");
+      page.removeAttribute("data-navigation-style");
+      (_a = page.style) == null ? void 0 : _a.setProperty("background-color", "");
+      (_b = page.style) == null ? void 0 : _b.setProperty("font-size", "");
+      if (pageStyleApplied) {
+        options.root.removeAttribute("style");
+        pageStyleApplied = false;
+      }
+      if (notifyHost) sendPageMeta(null);
+    }
+    function applyPageMeta(meta) {
+      var _a, _b, _c, _d;
+      const page = options.document.documentElement;
+      if (meta.backgroundColor !== void 0) (_a = page.style) == null ? void 0 : _a.setProperty("background-color", meta.backgroundColor);
+      else (_b = page.style) == null ? void 0 : _b.setProperty("background-color", "");
+      if (meta.rootFontSize !== void 0) (_c = page.style) == null ? void 0 : _c.setProperty("font-size", meta.rootFontSize);
+      else (_d = page.style) == null ? void 0 : _d.setProperty("font-size", "");
+      if (meta.backgroundTextStyle !== void 0) page.setAttribute("data-background-text-style", meta.backgroundTextStyle);
+      else page.removeAttribute("data-background-text-style");
+      if (meta.navigationStyle !== void 0) page.setAttribute("data-navigation-style", meta.navigationStyle);
+      else page.removeAttribute("data-navigation-style");
+      if (meta.pageStyle !== void 0) {
+        options.root.setAttribute("style", meta.pageStyle);
+        pageStyleApplied = true;
+      } else if (pageStyleApplied) {
+        options.root.removeAttribute("style");
+        pageStyleApplied = false;
+      }
+    }
+    function sendPageMeta(meta) {
+      send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler: PAGE_META_EVENT_HANDLER,
+          type: "page-meta",
+          detail: { meta },
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now()
+        })
+      );
+    }
+    function handlePageMeta(detail) {
+      if (!isRecord(detail)) {
+        return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A page-meta event needs a token and a snapshot."));
+      }
+      const token = detail.token;
+      if (typeof token !== "string" || token.length === 0 || token.length > 64) {
+        return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A page-meta token is invalid."));
+      }
+      if (detail.meta === null) {
+        if (token !== activePageMetaToken) return { ok: true, status: "ignored" };
+        resetPageMeta(true);
+        return { ok: true, status: "meta" };
+      }
+      if (!validatePageMeta(detail.meta)) {
+        return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The page-meta snapshot is invalid."));
+      }
+      activePageMetaToken = token;
+      applyPageMeta(detail.meta);
+      sendPageMeta(detail.meta);
+      return { ok: true, status: "meta" };
+    }
+    function handleNavigator(detail) {
+      var _a;
+      const source = isRecord(detail) ? detail : {};
+      const request = {
+        url: typeof source.url === "string" ? source.url : "",
+        openType: source.openType,
+        delta: typeof source.delta === "number" ? source.delta : 1,
+        target: (_a = source.target) != null ? _a : "self"
+      };
+      if (!validateNavigatorRequest(request)) {
+        return Promise.resolve({
+          ok: false,
+          errMsg: "navigator:fail invalid request",
+          error: { code: "API_INVALID_ARGUMENT", message: "The navigator request is invalid." }
+        });
+      }
+      navigatorSeq += 1;
+      const requestId = "n".concat(navigatorSeq);
+      return new Promise((resolve) => {
+        pendingNavigations.set(requestId, resolve);
+        const sent = send(
+          envelope(VIEW_INPUT_EVENT, {
+            handler: NAVIGATOR_EVENT_HANDLER,
+            type: "navigator",
+            detail: { requestId, ...request },
+            dataset: {},
+            catch: false,
+            timeStamp: options.now ? options.now() : Date.now()
+          })
+        );
+        if (!sent) {
+          pendingNavigations.delete(requestId);
+          resolve({
+            ok: false,
+            errMsg: "navigator:fail bridge closed",
+            error: { code: "BRIDGE_PAGE_CLOSED", message: "The host bridge is gone." }
+          });
+        }
+      });
+    }
+    function failPendingNavigations(message) {
+      for (const [requestId, resolve] of pendingNavigations) {
+        pendingNavigations.delete(requestId);
+        resolve({
+          ok: false,
+          errMsg: "navigator:fail ".concat(message),
+          error: { code: "BRIDGE_PAGE_CLOSED", message }
+        });
+      }
     }
     const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
     function findTarget(target) {
@@ -1045,10 +1215,25 @@ var QChatView = (() => {
       );
     }
     function applyCommand(payload) {
+      var _a;
       if (!validateViewCommand(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The view command is invalid."));
       }
       const command = payload;
+      if (command.tag === "navigator") {
+        const resolve = pendingNavigations.get(command.target);
+        if (resolve === void 0) return { ok: true, status: "ignored" };
+        pendingNavigations.delete(command.target);
+        const ok = command.params.ok === true;
+        const rawError = command.params.error;
+        const error = isRecord(rawError) && typeof rawError.code === "string" && typeof rawError.message === "string" ? { code: rawError.code, message: rawError.message } : void 0;
+        resolve({
+          ok,
+          errMsg: ok ? "navigator:ok" : "navigator:fail ".concat((_a = error == null ? void 0 : error.message) != null ? _a : "navigation failed"),
+          ...error ? { error } : {}
+        });
+        return { ok: true, status: "navigator" };
+      }
       void runCommand(command).then((reply) => {
         if (!validateViewCommandReply(reply)) return;
         send(
@@ -1074,11 +1259,15 @@ var QChatView = (() => {
     function destroy() {
       if (destroyed) return { ok: true, status: "destroyed" };
       destroyed = true;
+      failPendingNavigations("The page is closed.");
+      resetPageMeta(false);
       renderer.destroy();
       adapter.dispose();
       return { ok: true, status: "destroyed" };
     }
     function clearPage() {
+      failPendingNavigations("The page was closed.");
+      resetPageMeta(false);
       session.clear();
       return { ok: true, status: "destroyed" };
     }
@@ -1122,6 +1311,24 @@ var QChatView = (() => {
           default:
             return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown view event."));
         }
+      },
+      systemEvent(name, payload) {
+        if (destroyed || transportLost) {
+          if (name === "navigator") {
+            return Promise.resolve({
+              ok: false,
+              errMsg: "navigator:fail bridge closed",
+              error: { code: "BRIDGE_PAGE_CLOSED", message: "The page is closed." }
+            });
+          }
+          return void 0;
+        }
+        if (name === "page-meta") {
+          handlePageMeta(payload);
+          return void 0;
+        }
+        if (name === "navigator") return handleNavigator(payload);
+        return void 0;
       },
       destroy,
       seq() {
@@ -1188,6 +1395,7 @@ var QChatView = (() => {
       }
     };
     win.__qchatView = handle;
+    win.__qchatSystemEvent = (name, payload) => client == null ? void 0 : client.systemEvent(name, payload);
     return handle;
   }
 

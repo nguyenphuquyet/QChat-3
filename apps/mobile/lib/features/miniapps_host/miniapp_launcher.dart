@@ -422,6 +422,13 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
   bool _disposed = false;
   bool _launched = false;
   String? _theme;
+  MiniAppPageMeta? _pageMeta;
+
+  /// The active page's `<page-meta>`, forwarded from the device host.
+  void _onPageMeta(MiniAppPageMeta? meta) {
+    if (_disposed || !mounted) return;
+    setState(() => _pageMeta = meta);
+  }
 
   @override
   void didChangeDependencies() {
@@ -460,6 +467,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         systemInfo: systemInfo,
       ),
       storage: widget.storage,
+      onPageMeta: _onPageMeta,
       onFailure: (code, message) {
         if (!_launched) return;
         widget.telemetry?.recordEvent(
@@ -516,6 +524,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         size: 50,
       ),
       onAbout: widget.onAbout,
+      pageMeta: _pageMeta,
       onReady: _onReady,
       onEvent: (event, payload) {
         unawaited(

@@ -35,6 +35,7 @@ class MiniAppHostScreen extends StatefulWidget {
     required this.title,
     this.icon,
     this.onAbout,
+    this.pageMeta,
     this.onReady,
     this.onEvent,
     this.onDispose,
@@ -66,6 +67,13 @@ class MiniAppHostScreen extends StatefulWidget {
   /// Opens the app's detail page. WeChat's capsule menu links to the mini
   /// program profile; null hides that item.
   final VoidCallback? onAbout;
+
+  /// The active page's `<page-meta>`, or null when it declares none.
+  ///
+  /// Only the values outside the WebView are used here: the colour behind the
+  /// page and the status bar. The page paints its own background, `page-style`
+  /// and root font size; QChat has no title bar to paint (ADR 041).
+  final MiniAppPageMeta? pageMeta;
 
   /// Called once the page announced `view.ready`.
   ///
@@ -181,8 +189,24 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   @override
   Widget build(BuildContext context) {
     final dark = qchatDark(context);
-    final background = qchatSurface(context);
-    final brightness = qchatBrightnessOfColor(background);
+    final meta = widget.pageMeta;
+    final background =
+        _metaColor(meta?.backgroundColor) ?? qchatSurface(context);
+    // `<page-meta>` paints its own page; this colour only shows behind the
+    // WebView (during a transition and at the system bar). WeChat's
+    // `navigation-bar-background-color` tints the status bar area.
+    final statusBarColor =
+        _metaColor(meta?.navigationBarBackgroundColor) ?? background;
+    final barBrightness = qchatBrightnessOfColor(statusBarColor);
+    // WeChat names the glyph colour, not the bar: `black` text needs a light
+    // bar, so the icon brightness is the inverse of the style name.
+    final iconBrightness = switch (meta?.navigationBarTextStyle) {
+      'black' => Brightness.dark,
+      'white' => Brightness.light,
+      _ => barBrightness == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark,
+    };
     final topInset = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -191,10 +215,8 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
         systemNavigationBarDividerColor: QChatColors.transparent,
         systemStatusBarContrastEnforced: false,
         systemNavigationBarContrastEnforced: false,
-        statusBarBrightness: brightness,
-        statusBarIconBrightness: brightness == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
+        statusBarBrightness: barBrightness,
+        statusBarIconBrightness: iconBrightness,
         systemNavigationBarIconBrightness: dark
             ? Brightness.light
             : Brightness.dark,
@@ -459,4 +481,22 @@ class _HostError extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Parse a `<page-meta>` colour: `#RGB`, `#RRGGBB` or `#RRGGBBAA`.
+///
+/// The view validates the value before it reaches the host; this guard keeps a
+/// malformed payload from painting an arbitrary colour.
+Color? _metaColor(String? value) {
+  if (value == null || !value.startsWith('#')) return null;
+  final hex = value.substring(1);
+  if (hex.length == 3) {
+    final expanded = hex.split('').map((digit) => '$digit$digit').join();
+    final parsed = int.tryParse(expanded, radix: 16);
+    return parsed == null ? null : Color(0xFF000000 | parsed);
+  }
+  if (hex.length != 6 && hex.length != 8) return null;
+  final parsed = int.tryParse(hex, radix: 16);
+  if (parsed == null) return null;
+  return hex.length == 6 ? Color(0xFF000000 | parsed) : Color(parsed);
 }

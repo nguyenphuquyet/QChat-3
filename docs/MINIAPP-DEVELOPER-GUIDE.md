@@ -202,6 +202,36 @@ whole tree and later updates carry only the changed operations.
 `getCurrentPages()` returns the stack, bottom first; `getApp()` and
 `getCurrentPages()` exist only inside the engine.
 
+`<navigator>` is the declarative form and uses the same stack and rules:
+
+```xml
+<navigator url="/pages/about/about?from=home" open-type="navigate"
+           hover-class="nav-hover">
+  <text>About</text>
+</navigator>
+```
+
+`open-type` is `navigate` (the default), `redirect`, `switchTab`, `reLaunch` or
+`navigateBack` (with `delta`). `success`, `fail` and `complete` report the
+navigation engine's real result. `target="miniProgram"` is not available, and a
+tap that successfully leaves the page cannot deliver its own `success`/`complete`
+to that page — use the destination page's lifecycle instead. See §1.3 of
+[`docs/compatibility.md`](compatibility.md).
+
+`<page-meta>` sets values for the current page only:
+
+```xml
+<page-meta background-color="#101010" root-font-size="16px"
+           navigation-bar-background-color="#101010"
+           navigation-bar-text-style="white" />
+```
+
+The page itself applies `background-color`, `page-style` and `root-font-size`;
+`navigation-bar-background-color` and `navigation-bar-text-style` tint the system
+status bar. QChat has no in-page title bar, so `navigation-bar-title-text` is
+recorded but not drawn. A new page starts with no metadata; a stale update from
+the page you left is ignored.
+
 ## 5. WXML
 
 ### Data binding
@@ -269,7 +299,8 @@ expects a native event object will not work. Use `detail` and `dataset`.
 P0 components: `view`, `text`, `image`, `button`, `input`, `scroll-view` and
 the host-owned navigation bar. P1: `textarea`, `checkbox`, `checkbox-group`,
 `radio`, `radio-group`, `switch`, `slider`, `picker`, `form`, `swiper`,
-`swiper-item`, tab bar and custom components. P2: `video`, `canvas`, `map` and
+`swiper-item`, `navigator`, `page-meta`, tab bar and custom components. P2:
+`video`, `canvas`, `map` and
 `camera` are partial and draw in the WebView; each one lists its gaps in §1.3 of
 the compatibility matrix. A component the runtime does not implement is still
 rejected with `COMPONENT_UNSUPPORTED` rather than drawn as a blank element.

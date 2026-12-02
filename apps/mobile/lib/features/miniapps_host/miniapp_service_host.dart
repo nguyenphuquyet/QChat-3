@@ -54,6 +54,56 @@ abstract class MiniAppStorageSink {
   Future<void> clear();
 }
 
+/// The `<page-meta>` values the device chrome outside the WebView can honour.
+///
+/// The page itself already applied `background-color`, `page-style` and
+/// `root-font-size` to its own document; this class carries only what the host
+/// draws: the colour behind the WebView and the status bar. QChat has no in-page
+/// title bar (ADR 041), so `navigationBarTitleText` is recorded but never drawn.
+class MiniAppPageMeta {
+  const MiniAppPageMeta({
+    this.backgroundColor,
+    this.navigationBarBackgroundColor,
+    this.navigationBarTextStyle,
+    this.navigationBarTitleText,
+  });
+
+  /// Build from the `host.pageMeta` payload. Values the device cannot use are
+  /// dropped instead of guessed: a malformed colour is no colour.
+  factory MiniAppPageMeta.fromJson(Map<String, Object?> json) {
+    String? text(String key, int max) {
+      final value = json[key];
+      return value is String && value.isNotEmpty && value.length <= max
+          ? value
+          : null;
+    }
+
+    final textStyle = json['navigationBarTextStyle'];
+    return MiniAppPageMeta(
+      backgroundColor: text('backgroundColor', 9),
+      navigationBarBackgroundColor: text('navigationBarBackgroundColor', 9),
+      navigationBarTextStyle: textStyle == 'black' || textStyle == 'white'
+          ? textStyle as String
+          : null,
+      navigationBarTitleText: text('navigationBarTitleText', 256),
+    );
+  }
+
+  /// `#RGB`, `#RRGGBB` or `#RRGGBBAA`.
+  final String? backgroundColor;
+  final String? navigationBarBackgroundColor;
+
+  /// `black` or `white`, as WeChat defines it.
+  final String? navigationBarTextStyle;
+  final String? navigationBarTitleText;
+
+  bool get isEmpty =>
+      backgroundColor == null &&
+      navigationBarBackgroundColor == null &&
+      navigationBarTextStyle == null &&
+      navigationBarTitleText == null;
+}
+
 /// One installed app's boot configuration.
 class MiniAppHostConfig {
   const MiniAppHostConfig({
@@ -116,6 +166,7 @@ class MiniAppServiceHost {
     required MiniAppStorageSink storage,
     this.onLog,
     this.onFailure,
+    this.onPageMeta,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -135,6 +186,12 @@ class MiniAppServiceHost {
   /// it is not a replacement for the page's error surface, which still gets
   /// [MiniAppHostBridge.reportError].
   final void Function(String code, String message)? onFailure;
+
+  /// The active page's `<page-meta>`, or null when the page declares none.
+  ///
+  /// The device host resets this on every page transition, so the value always
+  /// belongs to the page that is on screen.
+  final void Function(MiniAppPageMeta? meta)? onPageMeta;
 
   MiniAppHostBridge? _bridge;
   Future<void> _tail = Future<void>.value();
@@ -329,6 +386,16 @@ class MiniAppServiceHost {
       case 'host.request':
         final payload = message['payload'];
         if (payload is Map<String, Object?>) await _answerRequest(payload);
+      case 'host.pageMeta':
+        final payload = message['payload'];
+        if (payload is! Map<String, Object?>) return;
+        final meta = payload['meta'];
+        if (meta == null) {
+          onPageMeta?.call(null);
+        } else if (meta is Map<String, Object?>) {
+          final parsed = MiniAppPageMeta.fromJson(meta);
+          onPageMeta?.call(parsed.isEmpty ? null : parsed);
+        }
       case 'console':
         final payload = message['payload'];
         if (payload is Map<String, Object?>) {

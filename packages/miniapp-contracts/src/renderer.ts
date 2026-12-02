@@ -8,7 +8,7 @@
  */
 
 import { isResolvedTheme, type ResolvedTheme } from "./theme.js";
-import { utf8Length } from "./validate.js";
+import { hasOnlyKeys, utf8Length } from "./validate.js";
 
 export const RENDERER_VERSION = 1 as const;
 
@@ -106,9 +106,16 @@ export const VIEW_COMMAND_EVENT = "view.command" as const;
  * consumes it before routing, so it can never collide with a page handler.
  */
 export const VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand" as const;
+/**
+ * Reserved `view.event` handlers the `<page-meta>` and `<navigator>` elements
+ * use. They are consumed by the host before page routing, so they can never
+ * collide with a page handler.
+ */
+export const PAGE_META_EVENT_HANDLER = "__qchatPageMeta" as const;
+export const NAVIGATOR_EVENT_HANDLER = "__qchatNavigator" as const;
 
 /** Components and surfaces a command can address. `query` is the document. */
-export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "query"] as const;
+export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "query"] as const;
 export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
 
 /** One host-to-view command. `target` is a `canvas-id`, `id` or selector. */
@@ -174,6 +181,91 @@ export function validateViewCommandReply(value: unknown): value is ViewCommandRe
     if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
     if (typeof error.message !== "string" || error.message.length > 2048) return false;
   }
+  return true;
+}
+
+/**
+ * `<page-meta>` metadata. Every field is optional; an absent field means "leave
+ * the page default alone". The view applies the document fields itself and
+ * forwards the navigation-bar fields to the host, which owns the system UI
+ * (QChat deliberately has no in-page title bar, ADR 041).
+ */
+export interface PageMeta {
+  backgroundColor?: string;
+  backgroundTextStyle?: "dark" | "light";
+  navigationBarBackgroundColor?: string;
+  navigationBarTitleText?: string;
+  navigationBarTextStyle?: "black" | "white";
+  navigationStyle?: "default" | "custom";
+  pageStyle?: string;
+  rootFontSize?: string;
+}
+
+const PAGE_META_KEYS = [
+  "backgroundColor",
+  "backgroundTextStyle",
+  "navigationBarBackgroundColor",
+  "navigationBarTitleText",
+  "navigationBarTextStyle",
+  "navigationStyle",
+  "pageStyle",
+  "rootFontSize",
+] as const;
+
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const ROOT_FONT_SIZE = /^[0-9]{1,4}(?:\.[0-9]{1,2})?(?:px|rpx|em|rem|%)$/;
+
+/** Validate an untrusted `<page-meta>` snapshot before it reaches the host. */
+export function validatePageMeta(value: unknown): value is PageMeta {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const meta = value as Record<string, unknown>;
+  if (!hasOnlyKeys(meta, PAGE_META_KEYS)) return false;
+  if (meta.backgroundColor !== undefined && (typeof meta.backgroundColor !== "string" || !HEX_COLOR.test(meta.backgroundColor))) return false;
+  if (meta.navigationBarBackgroundColor !== undefined) {
+    if (typeof meta.navigationBarBackgroundColor !== "string" || !HEX_COLOR.test(meta.navigationBarBackgroundColor)) return false;
+  }
+  if (meta.backgroundTextStyle !== undefined && meta.backgroundTextStyle !== "dark" && meta.backgroundTextStyle !== "light") return false;
+  if (meta.navigationBarTextStyle !== undefined && meta.navigationBarTextStyle !== "black" && meta.navigationBarTextStyle !== "white") return false;
+  if (meta.navigationStyle !== undefined && meta.navigationStyle !== "default" && meta.navigationStyle !== "custom") return false;
+  if (meta.navigationBarTitleText !== undefined) {
+    if (typeof meta.navigationBarTitleText !== "string" || meta.navigationBarTitleText.length > 256) return false;
+    if (/[\u0000-\u001f\u007f]/.test(meta.navigationBarTitleText)) return false;
+  }
+  if (meta.pageStyle !== undefined) {
+    if (typeof meta.pageStyle !== "string" || meta.pageStyle.length > 4096) return false;
+    if (/[\u0000-\u001f\u007f]/.test(meta.pageStyle)) return false;
+  }
+  if (meta.rootFontSize !== undefined && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
+  return true;
+}
+
+/** The `<navigator>` open types this runtime understands. */
+export const NAVIGATOR_OPEN_TYPES = ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"] as const;
+export type NavigatorOpenType = (typeof NAVIGATOR_OPEN_TYPES)[number];
+
+export const NAVIGATOR_TARGETS = ["self", "miniProgram"] as const;
+export type NavigatorTarget = (typeof NAVIGATOR_TARGETS)[number];
+
+/** One `<navigator>` tap, forwarded by the view as a reserved event. */
+export interface NavigatorRequest {
+  /** Navigation URL; empty for `navigateBack`. */
+  url: string;
+  openType: NavigatorOpenType;
+  /** Pages to close for `navigateBack`; 1 otherwise. */
+  delta: number;
+  target: NavigatorTarget;
+}
+
+/** Validate an untrusted `<navigator>` request before the host acts on it. */
+export function validateNavigatorRequest(value: unknown): value is NavigatorRequest {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const request = value as Record<string, unknown>;
+  if (typeof request.url !== "string" || request.url.length > 2048) return false;
+  if (/[\u0000-\u001f\u007f]/.test(request.url)) return false;
+  if (!(NAVIGATOR_OPEN_TYPES as readonly string[]).includes(request.openType as string)) return false;
+  if (typeof request.delta !== "number" || !Number.isSafeInteger(request.delta) || request.delta < 1 || request.delta > 10) return false;
+  if (!(NAVIGATOR_TARGETS as readonly string[]).includes(request.target as string)) return false;
+  if (request.openType !== "navigateBack" && request.url.length === 0) return false;
   return true;
 }
 

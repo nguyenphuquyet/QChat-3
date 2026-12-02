@@ -19,6 +19,8 @@
 import {
   BRIDGE_VERSION,
   MAX_BRIDGE_MESSAGE_BYTES,
+  NAVIGATOR_EVENT_HANDLER,
+  PAGE_META_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
   VIEW_DESTROY_EVENT,
@@ -34,12 +36,16 @@ import {
   miniAppError,
   parseBridgeMessage,
   utf8Length,
+  validateNavigatorRequest,
+  validatePageMeta,
   validateRenderPayload,
   validateViewCommand,
   validateViewCommandReply,
   type BridgeBinding,
   type BridgeEvent,
   type MiniAppError,
+  type NavigatorRequest,
+  type PageMeta,
   type ViewCommand,
   type ViewCommandReply,
   type ViewEvent,
@@ -53,7 +59,7 @@ import {
   type DomElementLike,
 } from "./dom.js";
 
-export type ViewClientStatus = "ready" | "tree" | "ops" | "ignored" | "theme" | "destroyed" | "command";
+export type ViewClientStatus = "ready" | "tree" | "ops" | "ignored" | "theme" | "destroyed" | "command" | "meta" | "navigator";
 
 export type ViewClientResult =
   | { ok: true; status: ViewClientStatus }
@@ -75,6 +81,12 @@ export interface ViewClient {
   ready(): ViewClientResult;
   /** Apply one host message, as an object or a JSON string. */
   receive(value: unknown): ViewClientResult;
+  /**
+   * The `<page-meta>` / `<navigator>` hook the components call. Page metadata
+   * is applied and forwarded; a navigator tap returns a promise the host
+   * resolves with its real result.
+   */
+  systemEvent(name: string, payload: unknown): unknown;
   /** Remove the tree and close the page. Idempotent. */
   destroy(): ViewClientResult;
   seq(): number;
@@ -109,6 +121,19 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   let transportLost = false;
   /** The `<style>` element that carries the page that is on screen. */
   let styleElement: DomElementLike | null = null;
+  /** The `<page-meta>` element that owns the current page's metadata. */
+  let activePageMetaToken: string | null = null;
+  /** True while the root carries a `page-style` value we set. */
+  let pageStyleApplied = false;
+  /** Navigator taps waiting for the host's real result, keyed by request id. */
+  const pendingNavigations = new Map<string, (outcome: NavigatorOutcome) => void>();
+  let navigatorSeq = 0;
+
+  interface NavigatorOutcome {
+    ok: boolean;
+    errMsg: string;
+    error?: { code: string; message: string };
+  }
 
   function send(message: BridgeEvent): boolean {
     if (destroyed || transportLost) return false;
@@ -174,6 +199,9 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (payload.pageId !== drawn && payload.update.kind !== "tree") {
       return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
     }
+    // A full tree starts a page. Metadata belongs to the page that is drawn, so
+    // it is cleared before the new tree connects its own <page-meta>.
+    if (payload.update.kind === "tree" && payload.pageId !== session.pageId()) resetPageMeta(false);
     let status: ViewClientStatus;
     try {
       status = session.apply(payload);
@@ -199,6 +227,134 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       }
     }
     styleElement.textContent = css;
+  }
+
+  /**
+   * Reset every document value a `<page-meta>` owns. Called before a full tree
+   * (a page transition) and when the active page-meta disconnects, so metadata
+   * never leaks from the page that was drawn to the page that replaces it.
+   */
+  function resetPageMeta(notifyHost: boolean): void {
+    activePageMetaToken = null;
+    const page = options.document.documentElement;
+    page.removeAttribute("data-background-text-style");
+    page.removeAttribute("data-navigation-style");
+    page.style?.setProperty("background-color", "");
+    page.style?.setProperty("font-size", "");
+    if (pageStyleApplied) {
+      options.root.removeAttribute("style");
+      pageStyleApplied = false;
+    }
+    if (notifyHost) sendPageMeta(null);
+  }
+
+  function applyPageMeta(meta: PageMeta): void {
+    const page = options.document.documentElement;
+    if (meta.backgroundColor !== undefined) page.style?.setProperty("background-color", meta.backgroundColor);
+    else page.style?.setProperty("background-color", "");
+    if (meta.rootFontSize !== undefined) page.style?.setProperty("font-size", meta.rootFontSize);
+    else page.style?.setProperty("font-size", "");
+    if (meta.backgroundTextStyle !== undefined) page.setAttribute("data-background-text-style", meta.backgroundTextStyle);
+    else page.removeAttribute("data-background-text-style");
+    if (meta.navigationStyle !== undefined) page.setAttribute("data-navigation-style", meta.navigationStyle);
+    else page.removeAttribute("data-navigation-style");
+    // `page-style` is a CSS declaration list, exactly like WeChat's inline page
+    // style; it is written as an attribute, never as markup.
+    if (meta.pageStyle !== undefined) {
+      options.root.setAttribute("style", meta.pageStyle);
+      pageStyleApplied = true;
+    } else if (pageStyleApplied) {
+      options.root.removeAttribute("style");
+      pageStyleApplied = false;
+    }
+  }
+
+  function sendPageMeta(meta: PageMeta | null): void {
+    send(
+      envelope(VIEW_INPUT_EVENT, {
+        handler: PAGE_META_EVENT_HANDLER,
+        type: "page-meta",
+        detail: { meta },
+        dataset: {},
+        catch: false,
+        timeStamp: options.now ? options.now() : Date.now(),
+      }),
+    );
+  }
+
+  function handlePageMeta(detail: unknown): ViewClientResult {
+    if (!isRecord(detail)) {
+      return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A page-meta event needs a token and a snapshot."));
+    }
+    const token = detail.token;
+    if (typeof token !== "string" || token.length === 0 || token.length > 64) {
+      return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A page-meta token is invalid."));
+    }
+    if (detail.meta === null) {
+      // A stale element from the page that was just replaced must not clear the
+      // metadata of the page that replaced it.
+      if (token !== activePageMetaToken) return { ok: true, status: "ignored" };
+      resetPageMeta(true);
+      return { ok: true, status: "meta" };
+    }
+    if (!validatePageMeta(detail.meta)) {
+      return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The page-meta snapshot is invalid."));
+    }
+    activePageMetaToken = token;
+    applyPageMeta(detail.meta);
+    sendPageMeta(detail.meta);
+    return { ok: true, status: "meta" };
+  }
+
+  function handleNavigator(detail: unknown): Promise<NavigatorOutcome> {
+    const source = isRecord(detail) ? detail : {};
+    const request: NavigatorRequest = {
+      url: typeof source.url === "string" ? source.url : "",
+      openType: source.openType as NavigatorRequest["openType"],
+      delta: typeof source.delta === "number" ? source.delta : 1,
+      target: (source.target ?? "self") as NavigatorRequest["target"],
+    };
+    if (!validateNavigatorRequest(request)) {
+      return Promise.resolve({
+        ok: false,
+        errMsg: "navigator:fail invalid request",
+        error: { code: "API_INVALID_ARGUMENT", message: "The navigator request is invalid." },
+      });
+    }
+    navigatorSeq += 1;
+    const requestId = `n${navigatorSeq}`;
+    return new Promise<NavigatorOutcome>((resolve) => {
+      pendingNavigations.set(requestId, resolve);
+      const sent = send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler: NAVIGATOR_EVENT_HANDLER,
+          type: "navigator",
+          detail: { requestId, ...request },
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now(),
+        }),
+      );
+      if (!sent) {
+        pendingNavigations.delete(requestId);
+        resolve({
+          ok: false,
+          errMsg: "navigator:fail bridge closed",
+          error: { code: "BRIDGE_PAGE_CLOSED", message: "The host bridge is gone." },
+        });
+      }
+    });
+  }
+
+  function failPendingNavigations(message: string): void {
+    for (const [requestId, resolve] of pendingNavigations) {
+      pendingNavigations.delete(requestId);
+      resolve({
+        ok: false,
+        errMsg: `navigator:fail ${message}`,
+        error: { code: "BRIDGE_PAGE_CLOSED", message },
+      });
+    }
   }
 
   const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
@@ -317,6 +473,26 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The view command is invalid."));
     }
     const command = payload;
+    if (command.tag === "navigator") {
+      // The host's answer to a <navigator> tap. It is a command so it shares the
+      // validated host->view channel, but it is not a component command and it
+      // has no reply.
+      const resolve = pendingNavigations.get(command.target);
+      if (resolve === undefined) return { ok: true, status: "ignored" };
+      pendingNavigations.delete(command.target);
+      const ok = command.params.ok === true;
+      const rawError = command.params.error;
+      const error =
+        isRecord(rawError) && typeof rawError.code === "string" && typeof rawError.message === "string"
+          ? { code: rawError.code, message: rawError.message }
+          : undefined;
+      resolve({
+        ok,
+        errMsg: ok ? "navigator:ok" : `navigator:fail ${error?.message ?? "navigation failed"}`,
+        ...(error ? { error } : {}),
+      });
+      return { ok: true, status: "navigator" };
+    }
     void runCommand(command).then((reply) => {
       if (!validateViewCommandReply(reply)) return;
       send(
@@ -344,6 +520,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function destroy(): ViewClientResult {
     if (destroyed) return { ok: true, status: "destroyed" };
     destroyed = true;
+    failPendingNavigations("The page is closed.");
+    resetPageMeta(false);
     renderer.destroy();
     adapter.dispose();
     return { ok: true, status: "destroyed" };
@@ -354,6 +532,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
    * the next `view.render` starts the page that becomes visible.
    */
   function clearPage(): ViewClientResult {
+    failPendingNavigations("The page was closed.");
+    resetPageMeta(false);
     session.clear();
     return { ok: true, status: "destroyed" };
   }
@@ -403,6 +583,25 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
         default:
           return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown view event."));
       }
+    },
+
+    systemEvent(name: string, payload: unknown): unknown {
+      if (destroyed || transportLost) {
+        if (name === "navigator") {
+          return Promise.resolve({
+            ok: false,
+            errMsg: "navigator:fail bridge closed",
+            error: { code: "BRIDGE_PAGE_CLOSED", message: "The page is closed." },
+          });
+        }
+        return undefined;
+      }
+      if (name === "page-meta") {
+        handlePageMeta(payload);
+        return undefined;
+      }
+      if (name === "navigator") return handleNavigator(payload);
+      return undefined;
     },
 
     destroy,

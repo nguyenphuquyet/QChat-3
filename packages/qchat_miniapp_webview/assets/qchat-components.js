@@ -58,8 +58,133 @@
     };
   }
 
-  var VIEW_CSS = ":host{display:block;box-sizing:border-box}";
-  var View = base(
+  var pageMetaSequence = 0;
+  var PAGE_META_CSS = ":host{display:none}";
+  var PageMeta = base(
+    ["background-color", "background-text-style", "navigation-bar-background-color",
+     "navigation-bar-title-text", "navigation-bar-text-style", "navigation-style",
+     "page-style", "root-font-size"],
+    PAGE_META_CSS,
+    function (root) {
+      root.innerHTML = "";
+      var self = this;
+      pageMetaSequence += 1;
+      this.__qchatMetaToken = "m" + pageMetaSequence;
+      this.__qchatReportMeta = function () {
+        var hook = window.__qchatSystemEvent;
+        if (typeof hook !== "function") return;
+        var meta = {};
+        var fields = [
+          ["background-color", "backgroundColor"],
+          ["background-text-style", "backgroundTextStyle"],
+          ["navigation-bar-background-color", "navigationBarBackgroundColor"],
+          ["navigation-bar-title-text", "navigationBarTitleText"],
+          ["navigation-bar-text-style", "navigationBarTextStyle"],
+          ["navigation-style", "navigationStyle"],
+          ["page-style", "pageStyle"],
+          ["root-font-size", "rootFontSize"]
+        ];
+        for (var index = 0; index < fields.length; index += 1) {
+          var value = self.getAttribute(fields[index][0]);
+          if (value !== null && value !== "") meta[fields[index][1]] = value;
+        }
+        hook("page-meta", { token: self.__qchatMetaToken, meta: meta });
+      };
+      // A page that is replaced disconnects its <page-meta>; the view ignores a
+      // null whose token is no longer the active page, so a stale teardown can
+      // never clear the page that replaced it.
+      this.__qchatCleanup = function () {
+        var hook = window.__qchatSystemEvent;
+        if (typeof hook === "function") hook("page-meta", { token: self.__qchatMetaToken, meta: null });
+      };
+    },
+    function () {
+      if (this.__qchatReportMeta) this.__qchatReportMeta();
+    }
+  );
+
+  var NAVIGATOR_CSS = ":host{display:block;box-sizing:border-box}";
+  var Navigator = base(
+    ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation",
+     "hover-start-time", "hover-stay-time"],
+    NAVIGATOR_CSS,
+    function (root) {
+      root.innerHTML = "<slot></slot>";
+      var self = this;
+      var pending = false;
+      var hoverTimer = null;
+      var hoverActive = false;
+      function hoverName() {
+        var value = self.getAttribute("hover-class");
+        return value === null ? "navigator-hover" : value;
+      }
+      function startHover() {
+        var name = hoverName();
+        if (name === "none") return;
+        var delay = numberAttr(self, "hover-start-time", 50);
+        hoverTimer = setTimeout(function () {
+          hoverActive = true;
+          self.classList.add(name);
+        }, delay);
+      }
+      function endHover() {
+        clearTimeout(hoverTimer);
+        if (!hoverActive) return;
+        hoverActive = false;
+        var name = hoverName();
+        var stay = numberAttr(self, "hover-stay-time", 400);
+        setTimeout(function () { if (name !== "none") self.classList.remove(name); }, stay);
+      }
+      function navigate() {
+        // A tap while the host is still answering is dropped: WeChat never
+        // pushes two pages from one double tap.
+        if (pending) return;
+        var hook = window.__qchatSystemEvent;
+        if (typeof hook !== "function") return;
+        var request = {
+          url: self.getAttribute("url") || "",
+          openType: self.getAttribute("open-type") || "navigate",
+          delta: numberAttr(self, "delta", 1),
+          target: self.getAttribute("target") || "self"
+        };
+        pending = true;
+        var outcome;
+        try {
+          outcome = hook("navigator", request);
+        } catch (cause) {
+          pending = false;
+          emit(self, "fail", { errMsg: "navigator:fail" });
+          emit(self, "complete", { errMsg: "navigator:fail" });
+          return;
+        }
+        Promise.resolve(outcome).then(function (value) {
+          pending = false;
+          var detail = value && typeof value === "object" ? value : {};
+          if (detail.ok === true) {
+            emit(self, "success", detail);
+            emit(self, "complete", detail);
+          } else {
+            emit(self, "fail", detail);
+            emit(self, "complete", detail);
+          }
+        }, function () {
+          pending = false;
+          emit(self, "fail", { errMsg: "navigator:fail" });
+          emit(self, "complete", { errMsg: "navigator:fail" });
+        });
+      }
+      this.addEventListener("click", navigate);
+      this.addEventListener("touchstart", function (event) {
+        if (boolAttr(self, "hover-stop-propagation", false)) event.stopPropagation();
+        startHover();
+      }, { passive: true });
+      this.addEventListener("touchend", endHover, { passive: true });
+      this.addEventListener("touchcancel", endHover, { passive: true });
+    },
+    null
+  );
+
+  var VIEW_CSS = ":host{display:block;box-sizing:border-box}";  var View = base(
     ["hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation"],
     VIEW_CSS,
     function (root) {
@@ -3375,6 +3500,8 @@
   define("wx-match-media", MatchMedia);
   define("wx-page-container", PageContainer);
   define("wx-tab-bar", TabBar);
+  define("wx-navigator", Navigator);
+  define("wx-page-meta", PageMeta);
   define("wx-video", Video);
   define("wx-canvas", Canvas);
   define("wx-camera", Camera);

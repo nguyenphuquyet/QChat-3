@@ -529,3 +529,169 @@ test("view.command rejects a malformed command before it reaches the DOM", () =>
   );
   assert.equal(result.error.code, "BRIDGE_INVALID_MESSAGE");
 });
+
+function systemEvents(sent: BridgeEvent[], handler: string): Array<Record<string, unknown>> {
+  return viewEvents(sent)
+    .filter((message) => (message.payload as Record<string, unknown>).handler === handler)
+    .map((message) => (message.payload as Record<string, unknown>).detail as Record<string, unknown>);
+}
+
+test("page-meta is applied to the document and forwarded to the host", () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const result = client.systemEvent("page-meta", {
+    token: "m1",
+    meta: {
+      backgroundColor: "#101010",
+      backgroundTextStyle: "light",
+      navigationStyle: "custom",
+      pageStyle: "padding: 4px",
+      rootFontSize: "18px",
+      navigationBarTitleText: "Chat",
+    },
+  });
+  assert.equal(result, undefined);
+  const page = document.documentElement;
+  assert.equal(page.style.properties.get("background-color"), "#101010");
+  assert.equal(page.style.properties.get("font-size"), "18px");
+  assert.equal(page.getAttribute("data-background-text-style"), "light");
+  assert.equal(page.getAttribute("data-navigation-style"), "custom");
+  assert.equal(root.getAttribute("style"), "padding: 4px");
+
+  const forwarded = systemEvents(sent, "__qchatPageMeta");
+  assert.equal(forwarded.length, 1);
+  assert.equal(forwarded[0].meta && (forwarded[0].meta as Record<string, unknown>).navigationBarTitleText, "Chat");
+});
+
+test("page-meta rejects an invalid snapshot without touching the document", () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  client.systemEvent("page-meta", { token: "m1", meta: { backgroundColor: "red" } });
+  assert.equal(document.documentElement.style.properties.get("background-color") ?? "", "");
+  assert.equal(root.getAttribute("style"), null);
+  assert.equal(sent.some((message) => message.event === "view.error"), true);
+  assert.equal(systemEvents(sent, "__qchatPageMeta").length, 0);
+});
+
+test("a stale page-meta teardown cannot clear the page that replaced it", () => {
+  const { document, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  client.systemEvent("page-meta", { token: "m1", meta: { backgroundColor: "#101010" } });
+  // The next page connects its own <page-meta> before the old element is
+  // disconnected, so the old token must be ignored.
+  client.systemEvent("page-meta", { token: "m2", meta: { backgroundColor: "#202020" } });
+  client.systemEvent("page-meta", { token: "m1", meta: null });
+  assert.equal(document.documentElement.style.properties.get("background-color"), "#202020");
+  const forwarded = systemEvents(sent, "__qchatPageMeta");
+  assert.equal(forwarded.at(-1)?.meta && (forwarded.at(-1)!.meta as Record<string, unknown>).backgroundColor, "#202020");
+
+  client.systemEvent("page-meta", { token: "m2", meta: null });
+  assert.equal(document.documentElement.style.properties.get("background-color"), "");
+  assert.equal(systemEvents(sent, "__qchatPageMeta").at(-1)?.meta, null);
+});
+
+test("a new page tree resets the previous page's metadata", () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "one"))));
+  client.systemEvent("page-meta", {
+    token: "m1",
+    meta: { backgroundColor: "#101010", pageStyle: "padding: 4px", navigationStyle: "custom" },
+  });
+  ok(client.receive(event("view.render", tree(2, "two", "light", "p2"))));
+  assert.equal(document.documentElement.style.properties.get("background-color"), "");
+  assert.equal(document.documentElement.getAttribute("data-navigation-style"), null);
+  assert.equal(root.getAttribute("style"), null);
+  // The reset is local; the host already knows the page changed.
+  assert.equal(systemEvents(sent, "__qchatPageMeta").length, 1);
+});
+
+test("navigator taps ask the host and settle only on its answer", async () => {
+  const { sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const pending = client.systemEvent("navigator", {
+    url: "/pages/about/about?from=home",
+    openType: "navigate",
+    delta: 2,
+    target: "self",
+  }) as Promise<Record<string, unknown>>;
+
+  const requests = systemEvents(sent, "__qchatNavigator");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/pages/about/about?from=home");
+  assert.equal(requests[0].openType, "navigate");
+  assert.equal(requests[0].delta, 2);
+  const requestId = requests[0].requestId as string;
+  assert.match(requestId, /^n[0-9]+$/);
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "navigator",
+        target: requestId,
+        command: "result",
+        params: { ok: true },
+      }),
+    ),
+  );
+  const outcome = await pending;
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.errMsg, "navigator:ok");
+});
+
+test("a refused navigator resolves with the host's real error", async () => {
+  const { sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const pending = client.systemEvent("navigator", { url: "/pages/missing/missing", openType: "navigate", delta: 1 }) as Promise<
+    Record<string, unknown>
+  >;
+  const requestId = systemEvents(sent, "__qchatNavigator")[0].requestId as string;
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "navigator",
+        target: requestId,
+        command: "result",
+        params: { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "not declared" } },
+      }),
+    ),
+  );
+  const outcome = await pending;
+  assert.equal(outcome.ok, false);
+  assert.match(String(outcome.errMsg), /not declared/);
+  assert.deepEqual(outcome.error, { code: "NAVIGATION_INVALID_ROUTE", message: "not declared" });
+});
+
+test("an invalid navigator request fails without reaching the host", async () => {
+  const { sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const outcome = (await client.systemEvent("navigator", {
+    url: "",
+    openType: "navigate",
+    delta: 1,
+    target: "self",
+  })) as Record<string, unknown>;
+  assert.equal(outcome.ok, false);
+  assert.equal((outcome.error as Record<string, unknown>).code, "API_INVALID_ARGUMENT");
+  assert.equal(systemEvents(sent, "__qchatNavigator").length, 0);
+});
+
+test("closing the page fails every pending navigator instead of hanging it", async () => {
+  const { client } = setup();
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const pending = client.systemEvent("navigator", { url: "/pages/about/about", openType: "navigate", delta: 1 }) as Promise<
+    Record<string, unknown>
+  >;
+  ok(client.destroy());
+  const outcome = await pending;
+  assert.equal(outcome.ok, false);
+  assert.equal((outcome.error as Record<string, unknown>).code, "BRIDGE_PAGE_CLOSED");
+});
+
+test("systemEvent is inert after destroy", () => {
+  const { sent, client } = setup();
+  ok(client.destroy());
+  assert.equal(client.systemEvent("page-meta", { token: "m1", meta: { backgroundColor: "#000" } }), undefined);
+  assert.equal(systemEvents(sent, "__qchatPageMeta").length, 0);
+});

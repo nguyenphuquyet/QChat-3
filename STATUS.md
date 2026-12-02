@@ -445,6 +445,25 @@
   compiler 143, service 116, view-runtime 102, view-web 36, device-host 17,
   harness 32; `pnpm typecheck` and `pnpm check:miniapp` pass. Device camera, map
   tiles and canvas pixels stay `UNVERIFIED`.
+- Follow-up: `page-meta` and `navigator` are implemented and `Partial`, so
+  `pages/c-nav` no longer reports `WXML_UNKNOWN_COMPONENT` (one `page-meta`, six
+  `navigator`). `page-meta` writes `background-color`/`root-font-size` on the
+  page root, `page-style` on `#qchat-root`, and forwards the navigation-bar
+  values to the mobile host for the status bar; the client scopes the snapshot
+  to a connected-element token, so a stale teardown cannot reset the next page.
+  `navigator` keeps its children and WXSS in the light DOM, paints hover with
+  DOM/CSS, de-duplicates rapid taps, and sends a tap through the one navigation
+  engine (`navigate`/`redirect`/`switchTab`/`reLaunch`/`navigateBack`) as the
+  reserved `__qchatNavigator` event. The host acks with `view.command`
+  (`tag: "navigator"`), so `success`/`fail`/`complete` are the engine's real
+  result; `target="miniProgram"` is refused with `API_UNSUPPORTED`. QChat has no
+  title bar (ADR 041), so `navigation-bar-title-text` is recorded, not drawn,
+  and a successful navigation cannot deliver `success`/`complete` back to the
+  page it leaves. No native view, second stack or second transition engine was
+  added. ADR 044. Tests: contracts 71, compiler 144, service 116, view-runtime
+  110, view-web 45, device-host 27, harness 41; `pnpm typecheck`,
+  `pnpm test:miniapp` and `pnpm check:miniapp` pass. Device taps and the system
+  bar stay `UNVERIFIED`.
 - M7 task 7 (report and exit check) is done on Node. `docs/compatibility.md` has
   no stale "is M7" note left: the permission gate, component rendering, API
   implementation, npm/subpackages, the tab bar, custom components and

@@ -558,6 +558,8 @@ export interface DomShim {
     devicePixelRatio: number;
     addEventListener(type: string, listener: Listener): void;
     removeEventListener(type: string, listener: Listener): void;
+    /** The `<page-meta>` / `<navigator>` hook the view installs. */
+    __qchatSystemEvent?: (name: string, payload: unknown) => unknown;
   };
   customElements: DomShim["window"]["customElements"];
   document: ShimDocument;

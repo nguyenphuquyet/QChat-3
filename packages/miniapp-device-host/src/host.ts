@@ -24,6 +24,8 @@
 
 import {
   ERROR_CODES,
+  NAVIGATOR_EVENT_HANDLER,
+  PAGE_META_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
   VIEW_DESTROY_EVENT,
@@ -34,11 +36,15 @@ import {
   isResolvedTheme,
   miniAppError,
   resolveTheme,
+  validateNavigatorRequest,
+  validatePageMeta,
   validateRenderNode,
   validateViewCommand,
   validateViewCommandReply,
   type MiniAppError,
   type ErrorCode,
+  type NavigatorRequest,
+  type PageMeta,
   type RenderNode,
   type RenderPayload,
   type ResolvedTheme,
@@ -100,6 +106,7 @@ export type DeviceMessage =
   | { kind: typeof VIEW_COMMAND_EVENT; payload: ViewCommand }
   | { kind: typeof VIEW_DESTROY_EVENT; payload: Record<string, never> }
   | { kind: "host.request"; payload: DeviceRequestMessage }
+  | { kind: "host.pageMeta"; payload: { pageId: string; meta: PageMeta | null } }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
   | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
 
@@ -261,6 +268,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   /** Commands waiting for the WebView to answer, keyed by `commandId`. */
   const pendingCommands = new Map<string, { requestId: string; method: string }>();
   let commandSeq = 0;
+  /** Metadata the active `<page-meta>` reported, per open page. */
+  const pageMetaByPage = new Map<string, PageMeta>();
 
   function push(message: DeviceMessage): void {
     if (outbox.length >= MAX_MESSAGES) return;
@@ -346,6 +355,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   function renderFull(pageId: string): void {
     const record = openPages.get(pageId);
     if (!record) throw new DeviceHostError("RUNTIME_SCRIPT_ERROR", `render for an unopened page ${pageId}`);
+    if (currentPageId !== pageId) {
+      // A page transition starts with no page metadata; the new page's own
+      // <page-meta> reports after it connects. This keeps the previous page's
+      // background and navigation-bar values from leaking into the new one.
+      push({ kind: "host.pageMeta", payload: { pageId, meta: null } });
+    }
     rendering = true;
     try {
       const next = renderPageTree(pageId, record);
@@ -451,6 +466,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       for (const [key, entry] of componentInstances) {
         if (entry.pageId === pageId) componentInstances.delete(key);
       }
+      pageMetaByPage.delete(pageId);
       openPages.delete(pageId);
       if (currentPageId === pageId) {
         currentPageId = null;
@@ -580,6 +596,90 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     });
   }
 
+  /** `<page-meta>` reported a snapshot (or null when its page is gone). */
+  function applyPageMetaEvent(detail: unknown): void {
+    if (!isRecord(detail)) {
+      throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A page-meta event needs a snapshot.");
+    }
+    if (detail.meta === null) {
+      if (currentPageId === null) return;
+      pageMetaByPage.delete(currentPageId);
+      push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: null } });
+      return;
+    }
+    if (!validatePageMeta(detail.meta)) {
+      throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "The page-meta snapshot is invalid.");
+    }
+    if (currentPageId === null) return;
+    pageMetaByPage.set(currentPageId, detail.meta);
+    push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
+  }
+
+  function ackNavigator(
+    requestId: string,
+    result: { ok: true } | { ok: false; error: { code: ErrorCode; message: string } },
+  ): void {
+    commandSeq += 1;
+    push({
+      kind: VIEW_COMMAND_EVENT,
+      payload: {
+        commandId: `c${commandSeq}`,
+        tag: "navigator",
+        target: requestId,
+        command: "result",
+        params: result.ok
+          ? { ok: true }
+          : { ok: false, error: { code: result.error.code, message: result.error.message } },
+      },
+    });
+  }
+
+  /**
+   * `<navigator>` asked the host to route a tap. The real result travels back as
+   * a `view.command` with tag `navigator`, so success/fail/complete are never
+   * optimistic: the element only emits them once the engine has answered.
+   */
+  function applyNavigatorEvent(detail: unknown): void {
+    if (!isRecord(detail) || typeof detail.requestId !== "string" || !/^n[0-9]{1,9}$/.test(detail.requestId)) {
+      return;
+    }
+    const requestId = detail.requestId;
+    const fail = (code: ErrorCode, message: string): void => {
+      ackNavigator(requestId, { ok: false, error: { code, message } });
+    };
+    if (currentPageId === null) {
+      fail("NAVIGATION_INVALID_ROUTE", "No page is open.");
+      return;
+    }
+    const request: NavigatorRequest = {
+      url: typeof detail.url === "string" ? detail.url : "",
+      openType: detail.openType as NavigatorRequest["openType"],
+      delta: typeof detail.delta === "number" ? detail.delta : 1,
+      target: (detail.target ?? "self") as NavigatorRequest["target"],
+    };
+    if (!validateNavigatorRequest(request)) {
+      fail("API_INVALID_ARGUMENT", "The navigator request is invalid.");
+      return;
+    }
+    if (request.target !== "self") {
+      fail("API_UNSUPPORTED", 'target="miniProgram" is not available in QChat.');
+      return;
+    }
+    if (request.openType === "navigateBack") {
+      ackNavigator(requestId, navigateBackTo(request.delta));
+      return;
+    }
+    const kind =
+      request.openType === "redirect"
+        ? "redirect"
+        : request.openType === "switchTab"
+          ? "switchTab"
+          : request.openType === "reLaunch"
+            ? "reLaunch"
+            : "open";
+    ackNavigator(requestId, navigateToRoute(kind, request.url));
+  }
+
   function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
     switch (method) {
       case "wx.getStorageSync": {
@@ -619,35 +719,128 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     else if (payload.op === "clear") for (const key of Object.keys(storage)) delete storage[key];
   }
 
+  /**
+   * Parse a package route without `URLSearchParams`: this file runs inside
+   * QuickJS, which does not provide it. The rules mirror `parseRouteUrl` in the
+   * Service Runtime: a scheme, a fragment, `..`, a backslash, an undeclared
+   * route, a repeated query key or an over-long value is refused.
+   */
+  function parseNavigationUrl(
+    raw: string,
+    declared: ReadonlySet<string>,
+  ): { ok: true; route: string; query: Record<string, string> } | { ok: false; message: string } {
+    const invalid = (message: string): { ok: false; message: string } => ({ ok: false, message });
+    if (raw.length === 0 || raw.length > 2048) return invalid("The URL is empty or too long.");
+    if (/[\u0000-\u001f\u007f\\#]/.test(raw) || raw.includes("..")) {
+      return invalid("The URL contains a forbidden character.");
+    }
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) return invalid("The URL must be a package route, not a scheme.");
+    const withoutSlash = raw.startsWith("/") ? raw.slice(1) : raw;
+    const mark = withoutSlash.indexOf("?");
+    const route = mark === -1 ? withoutSlash : withoutSlash.slice(0, mark);
+    if (!/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,255}$/.test(route)) return invalid("The route is invalid.");
+    if (!declared.has(route)) return invalid(`${route} is not declared by the package.`);
+    const query: Record<string, string> = {};
+    if (mark !== -1) {
+      let count = 0;
+      for (const part of withoutSlash.slice(mark + 1).split("&")) {
+        if (part.length === 0) continue;
+        count += 1;
+        if (count > 32) return invalid("The query has too many parameters.");
+        const equals = part.indexOf("=");
+        try {
+          // URLSearchParams treats `+` as a space; keep the same meaning here.
+          const key = decodeURIComponent((equals === -1 ? part : part.slice(0, equals)).replace(/\+/g, "%20"));
+          const value = equals === -1 ? "" : decodeURIComponent(part.slice(equals + 1).replace(/\+/g, "%20"));
+          if (key.length === 0 || key.length > 128 || value.length > 512) return invalid("A query parameter is invalid.");
+          if (Object.prototype.hasOwnProperty.call(query, key)) return invalid("The query repeats a key.");
+          query[key] = value;
+        } catch {
+          return invalid("The query is not valid percent-encoding.");
+        }
+      }
+    }
+    return { ok: true, route, query };
+  }
+
+  /**
+   * Read a navigation result. `EngineEvaluation.ok` only says the script ran;
+   * the SDK reports its own refusal as `{ok:false, code}` in `value`, so both
+   * layers are checked before a navigator tap is acknowledged.
+   */
+  function engineRefusal(
+    step: { ok: boolean; value?: unknown; error?: { code: string; message: string } },
+    fallback: ErrorCode,
+  ): { code: ErrorCode; message: string } | null {
+    if (!step.ok) {
+      const raw = step.error?.code;
+      return {
+        code: raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? (raw as ErrorCode) : "RUNTIME_SCRIPT_ERROR",
+        message: step.error?.message ?? "The engine refused the call.",
+      };
+    }
+    if (typeof step.value !== "object" || step.value === null) return null;
+    const value = step.value as Record<string, unknown>;
+    if (value.ok !== false) return null;
+    const raw = value.code;
+    return {
+      code: raw && typeof raw === "string" && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? (raw as ErrorCode) : fallback,
+      message: typeof value.message === "string" ? value.message : "The navigation engine refused the page.",
+    };
+  }
+
+  function navigateToRoute(
+    kind: "open" | "redirect" | "reLaunch" | "switchTab",
+    url: string,
+  ): { ok: true } | { ok: false; error: { code: ErrorCode; message: string } } {
+    const parsed = parseNavigationUrl(url, new Set(pkg.pages.keys()));
+    if (!parsed.ok) {
+      return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: parsed.message } };
+    }
+    if (kind === "switchTab" && Object.keys(parsed.query).length > 0) {
+      return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "switchTab does not accept a query." } };
+    }
+    if (kind === "switchTab" && !tabPages.includes(parsed.route)) {
+      return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${parsed.route} is not a tab page.` } };
+    }
+    if (!loadedModules.has(`${parsed.route}.js`)) {
+      const loaded = sdk.loadPage(parsed.route);
+      if (!loaded.ok) {
+        return {
+          ok: false,
+          error: {
+            code: loaded.error?.code ?? "RUNTIME_SCRIPT_ERROR",
+            message: loaded.error?.message ?? "module load failed",
+          },
+        };
+      }
+      loadedModules.add(`${parsed.route}.js`);
+    }
+    pageSequence += 1;
+    const step = sdk.navigate(kind, parsed.route, parsed.query, `p${pageSequence}`);
+    const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
+    return refusal ? { ok: false, error: refusal } : { ok: true };
+  }
+
+  /** `wx.navigateBack` and `<navigator open-type="navigateBack">` share this. */
+  function navigateBackTo(delta: number): { ok: true } | { ok: false; error: { code: ErrorCode; message: string } } {
+    const step = sdk.back(delta);
+    const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
+    return refusal ? { ok: false, error: refusal } : { ok: true };
+  }
+
   function navigate(request: SdkBridgeRequest): boolean {
     const method = request.method;
     if (method === "wx.navigateBack") {
       const delta = typeof request.params.delta === "number" ? request.params.delta : 1;
-      const step = sdk.back(delta);
-      respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error! });
+      const step = navigateBackTo(delta);
+      respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error });
       return true;
     }
     const url = typeof request.params.url === "string" ? request.params.url : "";
-    const { route, query: pageQuery } = splitUrl(url);
-    if (!pkg.pages.has(route)) {
-      respond(request.id, {
-        ok: false,
-        error: { code: "NAVIGATION_INVALID_ROUTE", message: `${route} is not declared by the package.` },
-      });
-      return true;
-    }
-    if (!loadedModules.has(`${route}.js`)) {
-      const loaded = sdk.loadPage(route);
-      if (!loaded.ok) {
-        respond(request.id, { ok: false, error: { code: loaded.error?.code ?? "RUNTIME_SCRIPT_ERROR", message: loaded.error?.message ?? "module load failed" } });
-        return true;
-      }
-      loadedModules.add(`${route}.js`);
-    }
     const kind = method === "wx.redirectTo" ? "redirect" : method === "wx.reLaunch" ? "reLaunch" : method === "wx.switchTab" ? "switchTab" : "open";
-    pageSequence += 1;
-    const step = sdk.navigate(kind, route, pageQuery, `p${pageSequence}`);
-    respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error! });
+    const step = navigateToRoute(kind, url);
+    respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error });
     return true;
   }
 
@@ -767,6 +960,16 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     // consumed here and never routed to a page handler.
     if (handler === VIEW_COMMAND_REPLY_HANDLER) {
       answerViewCommand(payload.detail);
+      return;
+    }
+    // <page-meta> and <navigator> are components, not page handlers. Their
+    // events are consumed here and never routed to a page.
+    if (handler === PAGE_META_EVENT_HANDLER) {
+      applyPageMetaEvent(payload.detail);
+      return;
+    }
+    if (handler === NAVIGATOR_EVENT_HANDLER) {
+      applyNavigatorEvent(payload.detail);
       return;
     }
     const type = stringField(payload.type, "type");
