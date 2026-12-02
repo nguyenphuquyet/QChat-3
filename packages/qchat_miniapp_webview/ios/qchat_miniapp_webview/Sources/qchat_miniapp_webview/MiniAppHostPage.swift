@@ -31,7 +31,7 @@ enum MiniAppHostPage {
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <style>html,body{touch-action:pan-x pan-y}html{scrollbar-width:none}*::-webkit-scrollbar{width:0;height:0;display:none}</style>
+    <style>html,body{touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
     <title>QChat Mini App</title>
     <script src="/qchat-host/\(bridgeScriptName)"></script>
     <script src="/qchat-host/qchat-components.js"></script>

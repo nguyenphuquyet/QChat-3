@@ -5566,13 +5566,18 @@ Written 2026-12-01, same request as §22.28: the scrollbar is gone too.
   never paints over the page.
 - iOS (`MiniAppWebView`): `scrollView.showsVerticalScrollIndicator` and
   `showsHorizontalScrollIndicator` are false.
-- The host document hides the CSS scrollbar as well:
-  `html{scrollbar-width:none}` and
-  `*::-webkit-scrollbar{width:0;height:0;display:none}`. On Chromium (the
-  Android WebView) that also covers an inner scroll area of a page. WebKit on
-  iOS does not style `::-webkit-scrollbar`; there the page indicator is the
-  native one disabled above, and an inner overlay indicator stays a system
-  detail.
+- The host document hides the CSS scrollbar as well, but only the document's:
+  `html,body{scrollbar-width:none}` and
+  `html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}`.
+  WebKit on iOS does not style `::-webkit-scrollbar`; there the page indicator
+  is the native one disabled above, and an inner overlay indicator stays a
+  system detail.
+- **Amended 2026-12-02 (§22.38):** the earlier rule was
+  `*::-webkit-scrollbar`, which also hid the scrollbar of every inner scroller.
+  A `scroll-view` then had no bar even when the app wanted one. The rule is now
+  scoped to `html`/`body`, so the document bar stays gone and a component's bar
+  belongs to the app: `scroll-view` shows its own unless the app passes
+  `show-scrollbar="{{false}}"`.
 - `docs/MINIAPPS.md`, On the phone → View, records the rule.
 
 **Labels**
@@ -5894,3 +5899,71 @@ folder when a WeChat project is a folder plus `project.config.json` and
 - `UNVERIFIED`: the Studio window itself. Opening a project, the settings
   dialog and the migration path are covered by the pure functions and the
   typecheck, but the desktop app was not launched.
+
+### 22.38 Every WeChat component the pages used was missing
+
+Written 2026-12-02, after the `apitest` project refused to build: 24 diagnostics
+in `pages/c-view/c-view.wxml` alone, plus unknown tags and properties on the
+form and media pages.
+
+- The registry knew 22 components and stopped at the MVP list. `scroll-view`
+  had six of its twenty properties, `swiper` could not drag, and `rich-text`,
+  `progress`, `icon`, `open-data`, `label`, `picker-view`, `editor`,
+  `movable-*`, `cover-*`, `match-media` and `page-container` did not exist.
+  Every one of them is now a real WebView custom element in
+  `COMPONENTS_SOURCE` (`packages/miniapp-view-runtime/src/components.ts`).
+- The registry is 36 components. Each one now carries an implementation status
+  separate from its priority (`supported` 25, `partial` 8, `unsupported` 3),
+  because "the property name is registered" never meant "the property works".
+  `componentImplementation()` is the only reader.
+- `scroll-view` is the largest: both axes, controlled `scroll-top`/`scroll-left`
+  that are re-applied only when the attribute value changes (so it never fights
+  the user), `scroll-into-view`, thresholds, `enable-flex`,
+  `scroll-with-animation`, `bounces`, `scroll-anchoring`, `fast-deceleration`,
+  `enable-back-to-top` via `scrollToTop()`, and the `refresher-*`
+  pull-to-refresh with non-passive touch events.
+- `swiper` gained drag, `previous-margin`/`next-margin`,
+  `display-multiple-items`, `easing-function`, `skip-hidden-unit-nodes` and the
+  `change`/`transition`/`animationfinish` order. `movable-view` gained pointer
+  drag with a touch fallback, out-of-bounds rubber band, inertia and pinch.
+- `rich-text` sanitises to WeChat's tag/attribute whitelist and renders the
+  result into the **light DOM**, so page WXSS reaches the nodes; script, style,
+  iframe, `on*` handlers and `javascript:`/`vbscript:`/`data:text/html` URLs are
+  dropped and an unknown tag keeps its text.
+- `button` moved its visual styling from the inner `<button>` to `:host`, so a
+  page `hover-class` in the document stylesheet can override it. The default is
+  `button-hover`; `hover-class="none"` disables it. The `open-type` contact
+  payload is reflected on the inner element for the host bridge.
+- `label` activates a control by `for` through `__qchatActivate`
+  (checkbox/radio/switch) or by focusing the inner input.
+- The compiler still validates per component. `WXML_UNKNOWN_COMPONENT`,
+  `WXML_INVALID_ATTRIBUTE` and `COMPONENT_UNSUPPORTED` are unchanged and there
+  is no global "accept any attribute" list; `COMMON_PROPERTIES` is still only
+  `class`, `style`, `id`, `hidden`, `slot`.
+- `canvas`, `map` and `camera` stay `unsupported` and are refused by the
+  compiler, so `pages/c-media/c-media.wxml` still reports exactly four
+  `COMPONENT_UNSUPPORTED` diagnostics. That is the documented P2 decision
+  (ADR 020), not a regression.
+- §22.29 is amended: the host document now hides only the `html`/`body`
+  scrollbar, so the app controls a component's scrollbar. `scroll-view` keeps
+  WeChat's default `show-scrollbar = true`.
+- The full matrix, the DOM adapters, the stylesheet rule and the remaining gaps
+  are in `docs/compatibility/webview-component-compatibility.md`.
+
+**Labels**
+
+- `VERIFIED`: `@qchat/miniapp-view-runtime` 94/94,
+  `@qchat/miniapp-compiler` 143/143, `@qchat/miniapp-contracts` 65/65,
+  `@qchat/miniapp-view-web` 32/32, root `pnpm typecheck` clean with
+  `NODE_OPTIONS=--max-old-space-size=4096`.
+- `VERIFIED`: the `apitest` build. Before: `ok: false`, 24 diagnostics in
+  `c-view`. After: `ok: false`, 4 diagnostics, all `COMPONENT_UNSUPPORTED` in
+  `c-media`. Every other page, `c-view`, `c-basic` and `c-form` included,
+  compiles with zero diagnostics.
+- `VERIFIED`: the shipped bundle. `qchat-view.js` 44 112 bytes and
+  `qchat-components.js` 109 392 bytes, synced into
+  `packages/qchat_miniapp_webview/assets/` and byte-compared by
+  `check-miniapp-webview-assets.mjs`; the IDE sidecar was regenerated.
+- `UNVERIFIED`: the phone. The APK must be rebuilt from this commit before the
+  rendering, the pinned header and the app-controlled scrollbar are seen on a
+  device.

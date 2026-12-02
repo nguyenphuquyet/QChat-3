@@ -27,26 +27,62 @@ export interface ComponentDefinition {
   inPage: true;
 }
 
+/**
+ * How much of a component actually works, kept separate from the registry
+ * entry. The compiler accepting a property only means the build will not
+ * reject it; `implementation` is the claim the View Runtime can keep.
+ *
+ * - `supported`: drawn and exercised by the runtime tests.
+ * - `partial`: drawn, with a documented difference from WeChat.
+ * - `recognized`: the compiler accepts the tag/property, the runtime is
+ *   incomplete.
+ * - `unsupported`: refused by the compiler.
+ */
+export const IMPLEMENTATION_STATUSES = ["supported", "partial", "recognized", "unsupported"] as const;
+export type ImplementationStatus = (typeof IMPLEMENTATION_STATUSES)[number];
+
+export interface ComponentImplementation {
+  status: ImplementationStatus;
+  /** What the runtime actually does, in one sentence. */
+  notes: string;
+  /** Properties that behave differently from WeChat, with the reason. */
+  partialProperties?: Readonly<Record<string, string>>;
+}
+
 export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
   { name: "view", priority: "P0", status: "Not started", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
-  { name: "text", priority: "P0", status: "Not started", events: [], properties: ["selectable", "space", "decode"], inPage: true },
-  { name: "image", priority: "P0", status: "Not started", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress"], inPage: true },
-  { name: "button", priority: "P0", status: "Not started", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class"], inPage: true },
-  { name: "input", priority: "P0", status: "Not started", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "disabled", "maxlength", "focus", "confirm-type"], inPage: true },
-  { name: "scroll-view", priority: "P0", status: "Not started", events: ["scroll", "scrolltoupper", "scrolltolower"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar"], inPage: true },
-  { name: "textarea", priority: "P1", status: "Experimental", events: ["input", "focus", "blur", "confirm"], properties: ["value", "placeholder", "disabled", "maxlength", "auto-height", "fixed"], inPage: true },
+  { name: "text", priority: "P0", status: "Not started", events: [], properties: ["selectable", "user-select", "space", "decode"], inPage: true },
+  { name: "image", priority: "P0", status: "Not started", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress", "webp"], inPage: true },
+  { name: "button", priority: "P0", status: "Not started", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "session-from", "send-message-title", "send-message-path", "show-message-card", "lang", "app-parameter"], inPage: true },
+  { name: "input", priority: "P0", status: "Not started", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "focus", "auto-focus", "confirm-type", "confirm-hold", "cursor-spacing", "adjust-position", "hold-keyboard", "selection-start", "selection-end"], inPage: true },
+  { name: "scroll-view", priority: "P0", status: "Not started", events: ["scroll", "scrolltoupper", "scrolltolower", "refresherpulling", "refresherrefresh", "refresherrestore", "refresherabort"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar", "enable-flex", "scroll-with-animation", "bounces", "enable-back-to-top", "scroll-anchoring", "fast-deceleration", "scroll-into-view", "refresher-enabled", "refresher-threshold", "refresher-default-style", "refresher-background", "refresher-triggered"], inPage: true },
+  { name: "textarea", priority: "P1", status: "Experimental", events: ["input", "focus", "blur", "confirm", "linechange"], properties: ["value", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "auto-height", "fixed", "show-confirm-bar", "cursor-spacing", "disable-default-padding", "confirm-type", "selection-start", "selection-end"], inPage: true },
+  { name: "label", priority: "P1", status: "Experimental", events: [], properties: ["for"], inPage: true },
   { name: "checkbox", priority: "P1", status: "Experimental", events: ["change"], properties: ["value", "checked", "disabled", "color"], inPage: true },
-  { name: "checkbox-group", priority: "P1", status: "Experimental", events: ["change"], properties: [], inPage: true },
+  { name: "checkbox-group", priority: "P1", status: "Experimental", events: ["change"], properties: ["name"], inPage: true },
   { name: "radio", priority: "P1", status: "Experimental", events: ["change"], properties: ["value", "checked", "disabled", "color"], inPage: true },
-  { name: "radio-group", priority: "P1", status: "Experimental", events: ["change"], properties: [], inPage: true },
+  { name: "radio-group", priority: "P1", status: "Experimental", events: ["change"], properties: ["name"], inPage: true },
   { name: "switch", priority: "P1", status: "Experimental", events: ["change"], properties: ["checked", "disabled", "type", "color"], inPage: true },
-  { name: "slider", priority: "P1", status: "Experimental", events: ["change", "changing"], properties: ["value", "min", "max", "step", "disabled", "activeColor", "backgroundColor", "block-size"], inPage: true },
-  { name: "picker", priority: "P1", status: "Partial", events: ["change", "cancel", "columnchange"], properties: ["mode", "range", "range-key", "value", "start", "end", "disabled"], inPage: true },
+  { name: "slider", priority: "P1", status: "Experimental", events: ["change", "changing"], properties: ["value", "min", "max", "step", "disabled", "activeColor", "backgroundColor", "block-size", "block-color", "show-value"], inPage: true },
+  { name: "picker", priority: "P1", status: "Partial", events: ["change", "cancel", "columnchange"], properties: ["mode", "range", "range-key", "value", "start", "end", "disabled", "fields", "custom-item"], inPage: true },
+  { name: "picker-view", priority: "P1", status: "Experimental", events: ["change", "pickstart", "pickend"], properties: ["value", "indicator-style", "indicator-class", "mask-style", "mask-class", "immediate-change"], inPage: true },
+  { name: "picker-view-column", priority: "P1", status: "Experimental", events: [], properties: [], inPage: true },
+  { name: "editor", priority: "P1", status: "Experimental", events: ["ready", "input", "statuschange"], properties: ["placeholder", "read-only", "show-img-size", "show-img-toolbar", "show-img-resize", "focus", "maxlength", "auto-height", "fixed", "show-confirm-bar", "cursor-spacing", "disable-default-padding"], inPage: true },
   { name: "form", priority: "P1", status: "Experimental", events: ["submit", "reset"], properties: ["report-submit"], inPage: true },
-  { name: "swiper", priority: "P1", status: "Experimental", events: ["change", "transition", "animationfinish"], properties: ["indicator-dots", "indicator-color", "autoplay", "current", "interval", "duration", "circular", "vertical"], inPage: true },
-  { name: "swiper-item", priority: "P1", status: "Experimental", events: [], properties: [], inPage: true },
+  { name: "rich-text", priority: "P1", status: "Experimental", events: [], properties: ["nodes", "space", "user-select"], inPage: true },
+  { name: "progress", priority: "P1", status: "Experimental", events: ["activeend"], properties: ["percent", "show-info", "stroke-width", "border-radius", "font-size", "color", "activeColor", "backgroundColor", "active", "active-mode", "duration"], inPage: true },
+  { name: "icon", priority: "P1", status: "Experimental", events: [], properties: ["type", "size", "color"], inPage: true },
+  { name: "open-data", priority: "P1", status: "Experimental", events: [], properties: ["type", "lang", "default-text", "default-avatar"], inPage: true },
+  { name: "swiper", priority: "P1", status: "Experimental", events: ["change", "transition", "animationfinish"], properties: ["indicator-dots", "indicator-color", "indicator-active-color", "autoplay", "current", "interval", "duration", "circular", "vertical", "previous-margin", "next-margin", "display-multiple-items", "easing-function", "skip-hidden-unit-nodes"], inPage: true },
+  { name: "swiper-item", priority: "P1", status: "Experimental", events: [], properties: ["item-id"], inPage: true },
+  { name: "movable-area", priority: "P1", status: "Experimental", events: [], properties: ["scale-area"], inPage: true },
+  { name: "movable-view", priority: "P1", status: "Experimental", events: ["change", "scale", "htouchmove", "vtouchmove"], properties: ["direction", "inertia", "out-of-bounds", "x", "y", "damping", "friction", "disabled", "scale", "scale-min", "scale-max", "scale-value", "animation"], inPage: true },
+  { name: "cover-view", priority: "P1", status: "Experimental", events: [], properties: ["scroll-top"], inPage: true },
+  { name: "cover-image", priority: "P1", status: "Experimental", events: ["load", "error"], properties: ["src"], inPage: true },
+  { name: "match-media", priority: "P1", status: "Experimental", events: [], properties: ["min-width", "max-width", "min-height", "max-height", "width", "height", "orientation"], inPage: true },
+  { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
   { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
-  { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit"], inPage: true },
+  { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
   { name: "canvas", priority: "P2", status: "Unsupported", events: ["touchstart", "touchmove", "touchend", "error"], properties: ["canvas-id", "type", "disable-scroll"], inPage: true },
   { name: "map", priority: "P2", status: "Unsupported", events: ["markertap", "regionchange", "tap"], properties: ["latitude", "longitude", "scale", "markers", "show-location"], inPage: true },
   { name: "camera", priority: "P2", status: "Unsupported", events: ["binderror", "bindstop", "bindinitdone", "bindscancode"], properties: ["mode", "device-position", "flash", "resolution"], inPage: true },
@@ -68,4 +104,182 @@ export function componentsForPriority(priority: ComponentPriority): ComponentDef
 export function isImplementedComponent(name: string): boolean {
   const component = componentByName(name);
   return component !== undefined && component.status === "Supported";
+}
+
+/**
+ * What the View Runtime actually draws, per component. This is the list the
+ * compatibility report and the runtime tests are checked against; it is
+ * deliberately separate from `COMPONENT_REGISTRY`, because "the compiler
+ * accepts the attribute" and "the attribute does something" are different
+ * claims.
+ */
+export const COMPONENT_IMPLEMENTATION: Readonly<Record<string, ComponentImplementation>> = {
+  view: { status: "supported", notes: "Block box; hover-class with start/stay timings." },
+  text: { status: "supported", notes: "Inline text; decode, space and selectable." },
+  image: { status: "supported", notes: "scaleToFill/aspectFit/aspectFill/widthFix, lazy-load, load/error." },
+  button: { status: "supported", notes: "size, type, plain, disabled, loading; form-type submit/reset." },
+  input: {
+    status: "supported",
+    notes: "value, type, password, maxlength, focus, confirm-type, name and the keyboard hints reflected on the input.",
+    partialProperties: {
+      "placeholder-style":
+        "The WebView input draws the placeholder with the page's own colour, so the style is reflected but not painted.",
+      "cursor-spacing": "The WebView owns the keyboard inset; the value is reflected but not applied.",
+      "adjust-position": "The WebView owns the keyboard inset; the value is reflected but not applied.",
+      "hold-keyboard": "The WebView owns the keyboard; the value is reflected but not applied.",
+      "confirm-hold": "The WebView owns the keyboard; the value is reflected but not applied.",
+    },
+  },
+  "scroll-view": {
+    status: "supported",
+    notes:
+      "Native DOM scrolling in both axes, programmatic scroll with optional animation, " +
+      "scroll-into-view, thresholds, flex layout, CSS bounce/anchoring, and a touch " +
+      "pull-to-refresh driven by refresher-*.",
+    partialProperties: {
+      "enable-back-to-top":
+        "The iOS status-bar tap is an OS gesture the DOM cannot observe; the element exposes scrollToTop() for the host instead.",
+      "fast-deceleration":
+        "Maps to -webkit-overflow-scrolling and overscroll-behavior; the WebView does not expose a deceleration rate.",
+      "scroll-anchoring":
+        "Maps to CSS overflow-anchor; WebViews without it keep the browser default.",
+      enhanced:
+        "Kept for compatibility; the DOM scroller is used whether or not it is set.",
+    },
+  },
+  textarea: {
+    status: "supported",
+    notes: "value, placeholder, maxlength, auto-height, name and confirm-type; fixed is a no-op.",
+    partialProperties: {
+      "placeholder-style": "The WebView textarea draws its own placeholder; the style is reflected but not painted.",
+      "show-confirm-bar": "The confirm bar is an iOS keyboard accessory; the value is reflected but not drawn.",
+      "disable-default-padding": "The WebView textarea keeps its default padding; the value is reflected but not applied.",
+      "cursor-spacing": "The WebView owns the keyboard inset; the value is reflected but not applied.",
+    },
+  },
+  label: { status: "supported", notes: "Tapping the label activates the control named by its for attribute." },
+  checkbox: { status: "supported", notes: "Native checkbox input; change detail {value: boolean}." },
+  "checkbox-group": { status: "supported", notes: "Collects checked values; change detail {value: string[]}." },
+  radio: { status: "supported", notes: "Native radio input; change detail {value: boolean}." },
+  "radio-group": { status: "supported", notes: "Keeps one selection; change detail {value: string}." },
+  switch: { status: "supported", notes: "Toggle button; checked, disabled, type, color." },
+  slider: { status: "supported", notes: "Range input; changing on drag, change on release." },
+  picker: {
+    status: "partial",
+    notes: "selector/date/time/datetime over native controls.",
+    partialProperties: {
+      mode: "multiSelector keeps one column and region is not implemented.",
+      fields: "The native date input always exposes day granularity; fields is reflected but not applied.",
+      "custom-item": "Region mode is not implemented, so the custom region row is not drawn.",
+    },
+  },
+  "picker-view": {
+    status: "partial",
+    notes: "Scroll-snap columns with an indicator band; value drives the initial position and change reports the picked indexes.",
+    partialProperties: {
+      "indicator-style": "Only the height is used; the other declarations are ignored.",
+      "mask-style": "The mask is drawn by the stylesheet, not from this value.",
+    },
+  },
+  "picker-view-column": { status: "supported", notes: "A scroll-snap column inside its picker-view." },
+  editor: {
+    status: "partial",
+    notes: "A contenteditable box with placeholder, read-only, maxlength, auto-height and ready/input/statuschange.",
+    partialProperties: {
+      "show-img-size": "Images can be pasted but the size overlay is not drawn.",
+      "show-img-toolbar": "Images can be pasted but the toolbar is not drawn.",
+      "show-img-resize": "Images can be pasted but the resize handles are not drawn.",
+      "show-confirm-bar": "The confirm bar is an iOS keyboard accessory; the value is reflected but not drawn.",
+    },
+  },
+  form: { status: "supported", notes: "Collects named controls on submit; report-submit is a no-op." },
+  "rich-text": {
+    status: "partial",
+    notes:
+      "Renders the nodes array or an HTML string through a tag/attribute whitelist " +
+      "(script, iframe, style, event handlers and javascript: URLs are dropped).",
+    partialProperties: {
+      nodes:
+        "The HTML-string form is sanitised to WeChat's tag subset; unsupported tags keep their text but lose their markup.",
+    },
+  },
+  progress: {
+    status: "supported",
+    notes: "Track and bar with percent, stroke-width, border-radius, show-info, active stripes and the activeend event.",
+  },
+  icon: {
+    status: "partial",
+    notes: "Draws WeChat's nine icon types as inline SVG, so size and color apply.",
+    partialProperties: {
+      type: "The artwork is redrawn to match the WeChat glyphs, not copied; an unknown type draws nothing.",
+    },
+  },
+  "open-data": {
+    status: "partial",
+    notes: "No WeChat user data exists in QChat, so the type selects a placeholder that honours default-text and default-avatar.",
+    partialProperties: {
+      type: "userNickName/userAvatarUrl render the declared defaults; there is no logged-in WeChat profile to show.",
+    },
+  },
+  swiper: {
+    status: "supported",
+    notes:
+      "CSS transform track with touch drag, autoplay, circular wrap, vertical mode, " +
+      "previous/next margins, multiple visible items, easing functions, indicators and " +
+      "change/transition/animationfinish.",
+    partialProperties: {
+      circular:
+        "Wraps by animating across the track instead of cloning the first and last slide, so a wrap shows the intermediate slides.",
+      "skip-hidden-unit-nodes": "Hidden items are excluded from navigation and indicators, not removed from the DOM.",
+    },
+  },
+  "swiper-item": { status: "supported", notes: "Carries item-id and a flex-basis sized by the swiper." },
+  "movable-area": { status: "supported", notes: "Positioned container that bounds its movable-view children." },
+  "movable-view": {
+    status: "supported",
+    notes:
+      "Touch/pointer dragging in four directions, out-of-bounds rubber band, inertia with " +
+      "friction, damping, disabled, animated programmatic moves, pinch scale, change/scale " +
+      "events.",
+    partialProperties: {
+      "scale-area": "The whole area is the pinch surface; a separate scale-area is not supported.",
+    },
+  },
+  "cover-view": {
+    status: "supported",
+    notes:
+      "A plain DOM box, so stacking, nesting and WXSS are ordinary CSS; scroll-top applies " +
+      "to the element's own overflow, as in WeChat.",
+  },
+  "cover-image": { status: "supported", notes: "HTML img with load/error and package-relative src." },
+  "match-media": {
+    status: "supported",
+    notes: "window.matchMedia over min/max width/height and orientation, reactive to changes.",
+  },
+  "page-container": {
+    status: "supported",
+    notes:
+      "Fixed overlay with backdrop, five positions, round corners, slide-down close, " +
+      "scroll locking and beforeenter/enter/afterenter/beforeleave/leave/afterleave/clickoverlay.",
+    partialProperties: {
+      "close-on-slide-down": "The container animates out and fires the leave events; the page still has to set show=false.",
+      "custom-style": "Applied to the panel; a style string is parsed by the browser, not by WXSS.",
+    },
+  },
+  "tab-bar": { status: "partial", notes: "Drawn from items; not a WeChat in-page component." },
+  video: {
+    status: "partial",
+    notes: "HTML video with packaged src/poster; network and data: sources are refused.",
+    partialProperties: {
+      src: "Only package assets play; a remote source emits error because the host blocks it.",
+    },
+  },
+  canvas: { status: "unsupported", notes: "No live 2D context across the bridge; refused at build time." },
+  map: { status: "unsupported", notes: "Needs a licensed provider and network tiles; refused at build time." },
+  camera: { status: "unsupported", notes: "No secure-context media capture in the view; refused at build time." },
+};
+
+/** The implementation claim for a component, or `undefined` when unlisted. */
+export function componentImplementation(name: string): ComponentImplementation | undefined {
+  return COMPONENT_IMPLEMENTATION[name];
 }

@@ -222,6 +222,94 @@ test("an unsupported P2 component fails the build instead of rendering blank", (
   assert.equal(tree.props.controls, true);
 });
 
+/**
+ * The exact markup of the compatibility page that used to fail with 24
+ * diagnostics (`scroll-view` attributes, `swiper` attributes, `item-id`, and
+ * the four unknown components). It is kept verbatim so a regression in the
+ * registry or the validator shows up as a build failure, not on a device.
+ */
+const C_VIEW_PAGE = `<view class="wrap">
+  <view class="sec">view · hover-*</view>
+  <view class="box" hover-class="hover" hover-stop-propagation="{{false}}" hover-start-time="20" hover-stay-time="150" aria-role="button" aria-label="hover test">Nhấn giữ để thấy hover-class (+ aria-role/aria-label)</view>
+
+  <view class="sec">scroll-view ngang</view>
+  <scroll-view class="hs" scroll-x enable-flex scroll-with-animation scroll-left="{{left}}" upper-threshold="30" lower-threshold="30" show-scrollbar="{{false}}" bindscroll="onOnce" bindscrolltoupper="onEvt" bindscrolltolower="onEvt" data-n="scroll-x">
+    <view class="hs-item" wx:for="{{items}}" wx:key="*this">{{item}}</view>
+  </scroll-view>
+  <view class="row"><view class="btn" bindtap="toRight">scroll-left=400</view><view class="btn" bindtap="toLeft">scroll-left=0</view></view>
+
+  <view class="sec">scroll-view dọc + refresher + enhanced</view>
+  <scroll-view class="vs" scroll-y enhanced bounces="{{true}}" show-scrollbar="{{true}}" enable-back-to-top scroll-anchoring fast-deceleration scroll-with-animation scroll-into-view="{{toView}}" scroll-top="{{top}}" refresher-enabled="{{true}}" refresher-threshold="45" refresher-default-style="black" refresher-background="#f9fafb" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" bindrefresherpulling="onOnce" bindscroll="onOnce" bindscrolltolower="onEvt" data-n="scroll-y">
+    <view class="vs-item" wx:for="{{items}}" wx:key="*this" id="it{{index}}">dòng {{index}}</view>
+  </scroll-view>
+  <view class="row"><view class="btn" bindtap="toItem7">scroll-into-view=it7</view><view class="btn" bindtap="toTop100">scroll-top=100</view></view>
+
+  <view class="sec">swiper (đủ thuộc tính)</view>
+  <swiper class="sw" indicator-dots indicator-color="rgba(255,255,255,.5)" indicator-active-color="#ffffff" autoplay="{{false}}" current="0" interval="3000" duration="500" circular="{{true}}" vertical="{{false}}" previous-margin="20px" next-margin="20px" display-multiple-items="1" easing-function="default" skip-hidden-unit-nodes bindchange="onEvt" bindtransition="onOnce" bindanimationfinish="onOnce" data-n="swiper">
+    <swiper-item wx:for="{{[1,2,3]}}" wx:key="*this" item-id="s{{item}}"><view class="sw-item sw{{item}}">swiper-item {{item}}</view></swiper-item>
+  </swiper>
+
+  <view class="sec">movable-area / movable-view</view>
+  <movable-area class="ma">
+    <movable-view class="mv" direction="all" inertia out-of-bounds damping="30" friction="2" x="{{mx}}" y="{{my}}" scale scale-min="0.5" scale-max="2" scale-value="1" animation bindchange="onOnce" bindscale="onOnce" data-n="movable">kéo</movable-view>
+  </movable-area>
+  <view class="btn" bindtap="movePos">x=120,y=60</view>
+
+  <view class="sec">cover-view / cover-image</view>
+  <cover-view class="cv">cover-view<cover-image class="ci" src="/images/test.png" bindload="onEvt" binderror="onEvt" data-n="cover-image"></cover-image></cover-view>
+
+  <view class="sec">match-media</view>
+  <match-media min-width="300" max-width="3000" orientation="portrait"><view class="box">match-media (portrait, 300–3000px) ✓</view></match-media>
+
+  <view class="sec">page-container</view>
+  <view class="btn" bindtap="openPc">Mở page-container</view>
+  <page-container show="{{pcShow}}" duration="300" position="bottom" round overlay overlay-style="background:rgba(0,0,0,.3)" close-on-slide-down bindbeforeenter="onEvt" bindenter="onEvt" bindafterenter="onEvt" bindbeforeleave="onEvt" bindleave="onEvt" bindafterleave="onEvt" bindclickoverlay="closePc" data-n="page-container">
+    <view class="pc">page-container nội dung <view class="btn" bindtap="closePc">Đóng</view></view>
+  </page-container>
+
+  <view class="sec">Log</view>
+  <view class="box log"><view wx:for="{{logs}}" wx:key="*this">{{item}}</view></view>
+</view>`;
+
+test("the compatibility page compiles with no diagnostics", () => {
+  const result = compileWxml(C_VIEW_PAGE, "pages/c-view/c-view.wxml");
+  assert.equal(result.ok, true, result.ok ? "" : formatDiagnostic(result.diagnostics[0]));
+});
+
+test("the new components render their properties and keep validating their own attributes", () => {
+  const tree = element(render(
+    `<view>
+      <scroll-view scroll-x enable-flex scroll-with-animation scroll-into-view="{{ to }}" />
+      <swiper previous-margin="20px" next-margin="20px" display-multiple-items="2" easing-function="linear" />
+      <movable-area><movable-view direction="all" inertia out-of-bounds /></movable-area>
+      <cover-view><cover-image src="/a.png" /></cover-view>
+      <match-media min-width="300" orientation="portrait" />
+      <page-container show="{{ on }}" position="bottom" round overlay />
+    </view>`,
+    { to: "it7", on: true },
+  ));
+  const tags = element(tree).children.map((child) => element(child).tag);
+  assert.deepEqual(tags, ["wx-scroll-view", "wx-swiper", "wx-movable-area", "wx-cover-view", "wx-match-media", "wx-page-container"]);
+  const scroll = element(element(tree).children[0]);
+  assert.equal(scroll.props["scroll-x"], true);
+  assert.equal(scroll.props["enable-flex"], true);
+  assert.equal(scroll.props["scroll-into-view"], "it7");
+  const swiper = element(element(tree).children[1]);
+  assert.equal(swiper.props["display-multiple-items"], "2");
+  assert.equal(swiper.props["easing-function"], "linear");
+  const container = element(element(tree).children[5]);
+  assert.equal(container.props.show, true);
+
+  // A property added for one component must not open the door for every tag.
+  fail(`<scroll-view refresh-strategy="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<swiper easing-function="linear" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<swiper-item item-id="a" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<movable-area bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<cover-view bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<match-media min-width="300" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<page-container show="{{true}}" bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+});
+
 test("unsupported directives are reported, never ignored", () => {
   fail(`<input model:value="{{ text }}" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");
   fail(`<view capture-bind:tap="onTap" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");

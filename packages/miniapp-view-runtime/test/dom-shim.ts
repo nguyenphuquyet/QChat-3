@@ -69,10 +69,19 @@ export class ShimElement {
   scrollHeight = 0;
   scrollWidth = 0;
   clientHeight = 0;
+  clientWidth = 0;
+  offsetWidth = 0;
+  offsetHeight = 0;
+  offsetTop = 0;
+  offsetLeft = 0;
   private text = "";
 
   constructor(tagName = "unknown") {
     this.tagName = tagName;
+  }
+
+  get parentElement(): ShimElement | null {
+    return this.parentNode !== null && !this.parentNode.tagName.startsWith("#") ? this.parentNode : null;
   }
 
   get children(): ShimElement[] {
@@ -121,18 +130,38 @@ export class ShimElement {
     return this.attrs.get(name) ?? null;
   }
 
+  getAttributeNames(): string[] {
+    return [...this.attrs.keys()];
+  }
+
   hasAttribute(name: string): boolean {
     return this.attrs.has(name);
   }
 
   setAttribute(name: string, value: string): void {
-    this.attrs.set(name, String(value));
+    const next = String(value);
+    const previous = this.attrs.get(name) ?? null;
+    this.attrs.set(name, next);
     if (name === "hidden") this.hidden = true;
+    this.notifyAttribute(name, previous, next);
   }
 
   removeAttribute(name: string): void {
+    const previous = this.attrs.get(name) ?? null;
     this.attrs.delete(name);
     if (name === "hidden") this.hidden = false;
+    this.notifyAttribute(name, previous, null);
+  }
+
+  /** Mirrors the custom-element reaction the components depend on. */
+  private notifyAttribute(name: string, previous: string | null, next: string | null): void {
+    if (previous === next) return;
+    const callback = (this as unknown as { attributeChangedCallback?: (name: string, from: string | null, to: string | null) => void })
+      .attributeChangedCallback;
+    if (typeof callback !== "function") return;
+    const observed = (this.constructor as unknown as { observedAttributes?: readonly string[] }).observedAttributes;
+    if (!observed || !observed.includes(name)) return;
+    callback.call(this, name, previous, next);
   }
 
   attachShadow(_init: { mode: "open" | "closed" }): ShimElement {
@@ -143,6 +172,13 @@ export class ShimElement {
   }
 
   appendChild(child: ShimElement): ShimElement {
+    // A real appendChild moves the node: leaving it in the old parent would
+    // make a move loop (append childNodes[0] until empty) never terminate.
+    const previous = child.parentNode;
+    if (previous && previous !== this) {
+      const index = previous.childNodes.indexOf(child);
+      if (index >= 0) previous.childNodes.splice(index, 1);
+    }
     child.parentNode = this;
     this.childNodes.push(child);
     return child;
@@ -212,6 +248,12 @@ function decodeEntities(text: string): string {
 
 const ATTRIBUTE = /([:\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
+/** HTML void elements never take children, even without the trailing slash. */
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr",
+]);
+
 function parseInto(root: ShimElement, html: string): void {
   const stack: ShimElement[] = [root];
   let index = 0;
@@ -263,26 +305,119 @@ function parseInto(root: ShimElement, html: string): void {
         node.setAttribute(match[1], decodeEntities(match[2] ?? match[3] ?? match[4] ?? ""));
       }
     }
-    if (!selfClosing) stack.push(node);
+    if (!selfClosing && !VOID_TAGS.has(tag)) stack.push(node);
   }
 }
 
 export interface ShimDocument {
   activeElement: ShimElement | null;
+  documentElement: ShimElement;
+  body: ShimElement;
   createElement(tag: string): ShimElement;
+  createTextNode(value: string): ShimElement;
+  getElementById(id: string): ShimElement | null;
   createTreeWalker(root: ShimElement, whatToShow: number): { nextNode(): ShimElement | null };
+}
+
+/**
+ * A MediaQueryList that evaluates the query the components actually build:
+ * `(min-width: 600px) and (orientation: portrait)`. The viewport is owned by
+ * the shim, so a test can resize it and watch `match-media` react.
+ */
+export class ShimMediaQueryList {
+  readonly media: string;
+  matches = false;
+  private readonly listeners = new Set<Listener>();
+
+  constructor(media: string) {
+    this.media = media;
+  }
+
+  addEventListener(type: string, listener: Listener): void {
+    if (type === "change") this.listeners.add(listener);
+  }
+
+  removeEventListener(type: string, listener: Listener): void {
+    if (type === "change") this.listeners.delete(listener);
+  }
+
+  addListener(listener: Listener): void {
+    this.listeners.add(listener);
+  }
+
+  removeListener(listener: Listener): void {
+    this.listeners.delete(listener);
+  }
+
+  /** Re-evaluates the query and notifies listeners when the result flips. */
+  evaluate(width: number, height: number): void {
+    const next = evaluateMediaQuery(this.media, width, height);
+    if (next === this.matches) return;
+    this.matches = next;
+    const event = new ShimEvent("change", { matches: next, media: this.media });
+    for (const listener of [...this.listeners]) listener(event);
+  }
+
+  get listenerCount(): number {
+    return this.listeners.size;
+  }
+}
+
+const MEDIA_FEATURE = /\(\s*([a-z-]+)\s*(?::\s*([^)]+))?\)/gi;
+
+/** True when every `and`-joined feature of the query holds. */
+export function evaluateMediaQuery(query: string, width: number, height: number): boolean {
+  const features = [...query.matchAll(MEDIA_FEATURE)];
+  if (features.length === 0) return false;
+  for (const [, name, raw] of features) {
+    const value = (raw ?? "").trim().toLowerCase();
+    const pixels = Number.parseFloat(value);
+    switch (name.toLowerCase()) {
+      case "min-width":
+        if (!(width >= pixels)) return false;
+        break;
+      case "max-width":
+        if (!(width <= pixels)) return false;
+        break;
+      case "min-height":
+        if (!(height >= pixels)) return false;
+        break;
+      case "max-height":
+        if (!(height <= pixels)) return false;
+        break;
+      case "width":
+        if (width !== pixels) return false;
+        break;
+      case "height":
+        if (height !== pixels) return false;
+        break;
+      case "orientation":
+        if ((width > height ? "landscape" : "portrait") !== value) return false;
+        break;
+      default:
+        return false;
+    }
+  }
+  return true;
 }
 
 type CustomElementConstructor = new () => ShimElement;
 
 export interface DomShim {
   context: Record<string, unknown>;
-  window: { customElements: { define(tag: string, ctor: CustomElementConstructor): void; get(tag: string): CustomElementConstructor | undefined } };
+  window: {
+    customElements: { define(tag: string, ctor: CustomElementConstructor): void; get(tag: string): CustomElementConstructor | undefined };
+    matchMedia(query: string): ShimMediaQueryList;
+  };
   customElements: DomShim["window"]["customElements"];
   document: ShimDocument;
   element(tag: string, attrs?: Record<string, string>): ShimElement;
   text(value: string): ShimElement;
   runTimers(): void;
+  /** Resizes the fake viewport and notifies every live MediaQueryList. */
+  setViewport(width: number, height: number): void;
+  /** Every MediaQueryList this shim handed out, to prove listeners are removed. */
+  mediaQueries(): readonly ShimMediaQueryList[];
 }
 
 export function createDomShim(): DomShim {
@@ -306,9 +441,32 @@ export function createDomShim(): DomShim {
     },
   };
 
+  const documentElement = new ShimElement("html");
+  const body = new ShimElement("body");
+  documentElement.appendChild(body);
+
   const document: ShimDocument = {
     activeElement: null,
+    documentElement,
+    body,
     createElement: (tag) => new ShimElement(tag),
+    createTextNode(value) {
+      const node = new ShimElement("#text");
+      node.nodeValue = value;
+      return node;
+    },
+    getElementById(id) {
+      const visit = (node: ShimElement): ShimElement | null => {
+        for (const child of node.childNodes) {
+          if (child.tagName.startsWith("#")) continue;
+          if (child.getAttribute("id") === id) return child;
+          const found = visit(child);
+          if (found) return found;
+        }
+        return null;
+      };
+      return visit(documentElement);
+    },
     createTreeWalker(root, whatToShow) {
       const nodes: ShimElement[] = [];
       const visit = (node: ShimElement): void => {
@@ -340,7 +498,18 @@ export function createDomShim(): DomShim {
     timers.delete(id);
   };
 
-  const window = { customElements };
+  // The fake viewport. `matchMedia` evaluates against it, and `setViewport`
+  // notifies every live query so a `match-media` test can resize the screen.
+  const viewport = { width: 375, height: 667 };
+  const queries: ShimMediaQueryList[] = [];
+  const matchMedia = (query: string): ShimMediaQueryList => {
+    const list = new ShimMediaQueryList(query);
+    list.matches = evaluateMediaQuery(query, viewport.width, viewport.height);
+    queries.push(list);
+    return list;
+  };
+
+  const window = { customElements, matchMedia };
 
   const context: Record<string, unknown> = {
     window,
@@ -377,6 +546,14 @@ export function createDomShim(): DomShim {
       const pending = [...timers.values()];
       timers.clear();
       for (const callback of pending) callback();
+    },
+    setViewport(width, height) {
+      viewport.width = width;
+      viewport.height = height;
+      for (const list of queries) list.evaluate(width, height);
+    },
+    mediaQueries() {
+      return queries;
     },
   };
 }

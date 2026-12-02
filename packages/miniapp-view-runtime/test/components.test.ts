@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import vm from "node:vm";
-import { COMPONENT_REGISTRY, type RenderNode, type ViewEvent } from "@qchat/miniapp-contracts";
+import { COMPONENT_REGISTRY, IMPLEMENTATION_STATUSES, componentImplementation, type RenderNode, type ViewEvent } from "@qchat/miniapp-contracts";
 import {
   COMPONENTS_SOURCE,
   WEB_COMPONENTS,
@@ -42,6 +42,11 @@ function setup(): ComponentHarness {
 /** Values built inside the `vm` context are cross-realm; compare JSON data. */
 function plain(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value));
+}
+
+/** The `detail` of a dispatched event, typed for assertions. */
+function detailOf(event: ShimEvent | undefined): Record<string, any> {
+  return (event?.detail ?? {}) as Record<string, any>;
 }
 
 test("every P0 registry component has a matching web component", () => {
@@ -562,4 +567,615 @@ test("the renderer creates the supported P2 element", () => {
   });
   assert.ok(dom.createdTags.includes("wx-video"));
   assert.equal(dom.createdTags.includes("wx-canvas"), false);
+});
+
+test("every registered web component observes exactly the registry properties", () => {
+  // `WEB_COMPONENTS` is generated from the registry, so this compares the
+  // generated list with what each custom element really declares. A property
+  // added to the registry but not to the element would never reach `update`.
+  const { shim } = setup();
+  for (const definition of WEB_COMPONENTS) {
+    const ctor = shim.customElements.get(definition.tag) as unknown as { observedAttributes: string[] } | undefined;
+    assert.ok(ctor, `${definition.tag} is not registered`);
+    assert.deepEqual(
+      [...ctor.observedAttributes].sort(),
+      [...definition.observedAttributes].sort(),
+      `${definition.name} observes different attributes than the registry declares`,
+    );
+  }
+});
+
+test("every registry component has an explicit implementation status", () => {
+  for (const definition of COMPONENT_REGISTRY) {
+    const implementation = componentImplementation(definition.name);
+    assert.ok(implementation, `${definition.name} has no implementation status`);
+    assert.ok(IMPLEMENTATION_STATUSES.includes(implementation.status), `${definition.name} has an unknown status`);
+    if (definition.status === "Unsupported") {
+      assert.equal(implementation.status, "unsupported", `${definition.name} is refused at build time`);
+    }
+    if (implementation.status === "supported" || implementation.status === "partial") {
+      assert.ok(webComponentByName(definition.name), `${definition.name} claims a runtime but has no web component`);
+    }
+  }
+  // The seven components this task added must be a real claim, not `recognized`.
+  for (const name of ["scroll-view", "swiper", "swiper-item", "movable-area", "movable-view", "cover-view", "cover-image", "match-media", "page-container"]) {
+    assert.equal(componentImplementation(name)?.status, "supported", `${name} is not supported`);
+  }
+});
+
+test("scroll-view leaves the scrollbar to the app", () => {
+  const { make } = setup();
+  // WeChat's default is a visible scrollbar; the runtime must not force it off.
+  const automatic = make("wx-scroll-view", { "scroll-y": "true" });
+  assert.equal(automatic.__qchatScroller.dataset.scrollbar, "true");
+  const hidden = make("wx-scroll-view", { "scroll-y": "true", "show-scrollbar": "false" });
+  assert.equal(hidden.__qchatScroller.dataset.scrollbar, "false");
+  hidden.setAttribute("show-scrollbar", "true");
+  assert.equal(hidden.__qchatScroller.dataset.scrollbar, "true");
+});
+
+test("scroll-view maps layout and physics attributes onto the scroller", () => {
+  const { make } = setup();
+  const element = make("wx-scroll-view", {
+    "scroll-x": "true",
+    "scroll-y": "true",
+    "enable-flex": "true",
+    "bounces": "false",
+    "scroll-anchoring": "true",
+    "fast-deceleration": "true",
+    "enable-back-to-top": "true",
+  });
+  const scroller = element.__qchatScroller;
+  assert.equal(scroller.dataset.flex, "true");
+  assert.equal(scroller.dataset.bounces, "false");
+  assert.equal(scroller.dataset.anchoring, "true");
+  assert.equal(scroller.dataset.fastDeceleration, "true");
+  assert.equal(scroller.dataset.backToTop, "true");
+  assert.equal(typeof element.scrollToTop, "function");
+  // A later update must follow the attribute.
+  element.setAttribute("bounces", "true");
+  assert.equal(scroller.dataset.bounces, "true");
+  element.setAttribute("enable-flex", "false");
+  assert.equal(scroller.dataset.flex, "false");
+});
+
+test("scroll-view scroll-into-view scrolls to a light-DOM child by id", () => {
+  const { shim } = setup();
+  const ScrollView = shim.customElements.get("wx-scroll-view") as any;
+  const element: any = new ScrollView();
+  element.setAttribute("scroll-y", "true");
+  element.setAttribute("scroll-into-view", "it0");
+  const first = shim.element("wx-view", { id: "it0" });
+  first.offsetTop = 120;
+  const second = shim.element("wx-view", { id: "it1" });
+  second.offsetTop = 40;
+  element.appendChild(first);
+  element.appendChild(second);
+  element.connectedCallback();
+  assert.equal(element.__qchatScroller.scrollTop, 120);
+  // The same id twice must not fight a user who scrolled away.
+  element.__qchatScroller.scrollTop = 0;
+  element.setAttribute("scroll-into-view", "it0");
+  assert.equal(element.__qchatScroller.scrollTop, 0);
+  element.setAttribute("scroll-into-view", "it1");
+  assert.equal(element.__qchatScroller.scrollTop, 40);
+});
+
+test("scroll-view refresher follows the pull and reports refresh", () => {
+  const { make } = setup();
+  const element = make("wx-scroll-view", {
+    "scroll-y": "true",
+    "refresher-enabled": "true",
+    "refresher-threshold": "50",
+    "refresher-background": "#f9fafb",
+  });
+  const scroller = element.__qchatScroller;
+  const refresher = element.__qchatRefresher;
+  assert.equal(refresher.style.background, "#f9fafb");
+  scroller.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 0, clientY: 0 }] }));
+  scroller.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 0, clientY: 80 }] }));
+  const pulling = element.dispatched.find((entry: ShimEvent) => entry.type === "refresherpulling");
+  assert.ok(pulling, "no refresherpulling event");
+  assert.equal(refresher.style.height, "62px"); // 50 + (80 - 50) * 0.4
+  scroller.dispatchEvent(new ShimEvent("touchend", { changedTouches: [{ clientX: 0, clientY: 80 }] }));
+  assert.ok(element.dispatched.some((entry: ShimEvent) => entry.type === "refresherrefresh"));
+  assert.equal(refresher.style.height, "50px");
+});
+
+test("scroll-view refresher-triggered is controlled by the page", () => {
+  const { make } = setup();
+  const element = make("wx-scroll-view", {
+    "scroll-y": "true",
+    "refresher-enabled": "true",
+    "refresher-threshold": "40",
+  });
+  element.setAttribute("refresher-triggered", "true");
+  assert.equal(element.__qchatRefresher.style.height, "40px");
+  element.setAttribute("refresher-triggered", "false");
+  assert.equal(element.__qchatRefresher.style.height, "0px");
+  assert.ok(element.dispatched.some((entry: ShimEvent) => entry.type === "refresherrestore"));
+});
+
+test("swiper honours margins, multiple items and the easing function", () => {
+  const { shim } = setup();
+  const Swiper = shim.customElements.get("wx-swiper") as any;
+  const swiper: any = new Swiper();
+  swiper.setAttribute("previous-margin", "20px");
+  swiper.setAttribute("next-margin", "30px");
+  swiper.setAttribute("display-multiple-items", "2");
+  swiper.setAttribute("easing-function", "easeInCubic");
+  swiper.setAttribute("indicator-dots", "true");
+  swiper.setAttribute("indicator-active-color", "#ffffff");
+  for (let index = 0; index < 4; index += 1) swiper.appendChild(shim.element("wx-swiper-item"));
+  swiper.connectedCallback();
+  const state = swiper.__qchatSwiper;
+  assert.equal(swiper.style["--qchat-swiper-prev"], "20px");
+  assert.equal(swiper.style["--qchat-swiper-next"], "30px");
+  assert.equal(swiper.style["--qchat-swiper-count"], "2");
+  // 4 items with 2 visible leaves 3 pages.
+  assert.equal(state.dots.childNodes.length, 3);
+  assert.equal(state.dots.childNodes[0].style.background, "#ffffff");
+  // One page step is half the track.
+  swiper.setAttribute("current", "1");
+  assert.equal(state.track.style.transform, "translateX(-50%)");
+  assert.match(state.track.style.transition, /cubic-bezier\(0\.55,0\.06,0\.68,0\.19\)/);
+});
+
+test("swiper drags between slides and reports transition and animationfinish", () => {
+  const { shim } = setup();
+  const Swiper = shim.customElements.get("wx-swiper") as any;
+  const swiper: any = new Swiper();
+  for (let index = 0; index < 3; index += 1) swiper.appendChild(shim.element("wx-swiper-item"));
+  swiper.clientWidth = 300;
+  swiper.connectedCallback();
+  const state = swiper.__qchatSwiper;
+  swiper.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 200, clientY: 0 }] }));
+  swiper.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 100, clientY: 0 }] }));
+  assert.equal(state.track.style.transition, "none");
+  assert.equal(state.track.style.transform, "translateX(calc(0% + -100px))");
+  swiper.dispatchEvent(new ShimEvent("touchend", { changedTouches: [{ clientX: 100, clientY: 0 }] }));
+  assert.equal(state.index, 1);
+  assert.ok(swiper.dispatched.some((entry: ShimEvent) => entry.type === "change" && detailOf(entry).current === 1));
+  assert.ok(swiper.dispatched.some((entry: ShimEvent) => entry.type === "transition"));
+  state.track.dispatchEvent(new ShimEvent("transitionend"));
+  assert.ok(swiper.dispatched.some((entry: ShimEvent) => entry.type === "animationfinish" && detailOf(entry).current === 1));
+});
+
+test("swiper skips hidden items and wraps around when circular", () => {
+  const { shim } = setup();
+  const Swiper = shim.customElements.get("wx-swiper") as any;
+
+  const skipping: any = new Swiper();
+  skipping.setAttribute("skip-hidden-unit-nodes", "true");
+  skipping.appendChild(shim.element("wx-swiper-item"));
+  skipping.appendChild(shim.element("wx-swiper-item", { hidden: "" }));
+  skipping.appendChild(shim.element("wx-swiper-item"));
+  skipping.connectedCallback();
+  // Two visible items mean two pages, so index 2 clamps to the last page.
+  skipping.setAttribute("current", "2");
+  assert.equal(skipping.__qchatSwiper.index, 1);
+
+  const circular: any = new Swiper();
+  circular.setAttribute("circular", "true");
+  for (let index = 0; index < 3; index += 1) circular.appendChild(shim.element("wx-swiper-item"));
+  circular.connectedCallback();
+  circular.setAttribute("current", "3");
+  assert.equal(circular.__qchatSwiper.index, 0);
+  circular.setAttribute("current", "-1");
+  assert.equal(circular.__qchatSwiper.index, 2);
+});
+
+test("swiper-item keeps its item-id", () => {
+  const { make } = setup();
+  const item = make("wx-swiper-item", { "item-id": "slide-a" });
+  assert.equal(item.dataset.itemId, "slide-a");
+  item.setAttribute("item-id", "slide-b");
+  assert.equal(item.dataset.itemId, "slide-b");
+});
+
+function movable(tag: string, attrs: Record<string, string> = {}): any {
+  const { shim } = setup();
+  const Area = shim.customElements.get("wx-movable-area") as any;
+  const View = shim.customElements.get("wx-movable-view") as any;
+  const area: any = new Area();
+  area.clientWidth = 200;
+  area.clientHeight = 200;
+  const view: any = new View();
+  view.offsetWidth = 50;
+  view.offsetHeight = 50;
+  for (const [name, value] of Object.entries(attrs)) view.setAttribute(name, value);
+  area.appendChild(view);
+  area.connectedCallback();
+  view.connectedCallback();
+  return { shim, area, view };
+}
+
+test("movable-view drags inside its area and reports the position", () => {
+  const { view } = movable("wx-movable-view", { direction: "all" });
+  view.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 0, clientY: 0 }] }));
+  view.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 40, clientY: 30 }] }));
+  assert.equal(view.style.transform, "translate3d(40px, 30px, 0) scale(1)");
+  const change = view.dispatched.filter((entry: ShimEvent) => entry.type === "change").pop();
+  assert.deepEqual({ x: change?.detail.x, y: change?.detail.y, source: change?.detail.source }, { x: 40, y: 30, source: "touch" });
+});
+
+test("movable-view honours direction, disabled and out-of-bounds", () => {
+  const vertical = movable("wx-movable-view", { direction: "vertical" });
+  vertical.view.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 0, clientY: 0 }] }));
+  vertical.view.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 60, clientY: 20 }] }));
+  assert.equal(vertical.view.style.transform, "translate3d(0px, 20px, 0) scale(1)");
+
+  const disabled = movable("wx-movable-view", { direction: "all", disabled: "" });
+  disabled.view.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 0, clientY: 0 }] }));
+  disabled.view.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 40, clientY: 40 }] }));
+  assert.equal(disabled.view.style.transform, "translate3d(0px, 0px, 0) scale(1)");
+
+  // maxX/maxY are 150; 250 is 100 past the edge, damped by 20/(20+20).
+  const bounce = movable("wx-movable-view", { direction: "all", "out-of-bounds": "", damping: "20" });
+  bounce.view.dispatchEvent(new ShimEvent("touchstart", { touches: [{ clientX: 0, clientY: 0 }] }));
+  bounce.view.dispatchEvent(new ShimEvent("touchmove", { touches: [{ clientX: 250, clientY: 0 }] }));
+  assert.equal(bounce.view.style.transform, "translate3d(200px, 0px, 0) scale(1)");
+  const outOfBounds = bounce.view.dispatched.filter((entry: ShimEvent) => entry.type === "change").pop();
+  assert.equal(outOfBounds?.detail.source, "touch-out-of-bounds");
+});
+
+test("movable-view follows x, y and scale-value from the page", () => {
+  const { view } = movable("wx-movable-view", { direction: "all", scale: "", "scale-min": "0.5", "scale-max": "2" });
+  view.setAttribute("x", "30");
+  view.setAttribute("y", "40");
+  assert.equal(view.style.transform, "translate3d(30px, 40px, 0) scale(1)");
+  view.setAttribute("scale-value", "3");
+  assert.match(view.style.transform, /scale\(2\)$/); // clamped to scale-max
+});
+
+test("cover-view and cover-image are ordinary DOM", () => {
+  const { make } = setup();
+  const view = make("wx-cover-view", { "scroll-top": "24" });
+  assert.equal(view.scrollTop, 24);
+  const image = make("wx-cover-image", { src: "./images/test.png" });
+  const img = image.__qchatCoverImage;
+  assert.equal(img.getAttribute("src"), "./images/test.png");
+  img.naturalWidth = 40;
+  img.naturalHeight = 20;
+  img.dispatchEvent(new ShimEvent("load"));
+  assert.deepEqual({ ...image.dispatched[0].detail }, { width: 40, height: 20 });
+  img.dispatchEvent(new ShimEvent("error"));
+  assert.equal(image.dispatched[1].type, "error");
+  image.setAttribute("src", "./images/other.png");
+  assert.equal(img.getAttribute("src"), "./images/other.png");
+});
+
+test("match-media evaluates its query and reacts to a resize", () => {
+  const { shim, make } = setup();
+  const element = make("wx-match-media", { "min-width": "600px", orientation: "landscape" });
+  assert.equal(element.dataset.matched, "false");
+  assert.equal(element.style.display, "none");
+  const list = shim.mediaQueries()[shim.mediaQueries().length - 1];
+  assert.equal(list.listenerCount, 1);
+  shim.setViewport(800, 600);
+  assert.equal(element.dataset.matched, "true");
+  assert.equal(element.style.display, "contents");
+  element.disconnectedCallback();
+  assert.equal(list.listenerCount, 0);
+});
+
+test("page-container animates in, locks the page and reports its lifecycle", () => {
+  const { shim, make } = setup();
+  const element = make("wx-page-container", { show: "true", position: "bottom", duration: "0", round: "" });
+  assert.deepEqual(element.dispatched.map((entry: ShimEvent) => entry.type), ["beforeenter", "enter", "afterenter"]);
+  assert.equal(element.dataset.open, "true");
+  assert.equal(element.dataset.position, "bottom");
+  assert.equal(shim.document.documentElement.style.overflow, "hidden");
+  element.shadowRoot.querySelector(".backdrop").dispatchEvent(new ShimEvent("click"));
+  assert.ok(element.dispatched.some((entry: ShimEvent) => entry.type === "clickoverlay"));
+  element.setAttribute("show", "false");
+  const types = element.dispatched.map((entry: ShimEvent) => entry.type);
+  assert.deepEqual(types.slice(-3), ["beforeleave", "leave", "afterleave"]);
+  assert.equal(element.style.display, "none");
+  assert.equal(shim.document.documentElement.style.overflow, "");
+});
+
+test("nested page-containers lock the page once and release it once", () => {
+  const { shim, make } = setup();
+  const first = make("wx-page-container", { show: "true", duration: "0" });
+  const second = make("wx-page-container", { show: "true", duration: "0" });
+  assert.equal(shim.document.documentElement.style.overflow, "hidden");
+  first.setAttribute("show", "false");
+  assert.equal(shim.document.documentElement.style.overflow, "hidden");
+  second.setAttribute("show", "false");
+  assert.equal(shim.document.documentElement.style.overflow, "");
+});
+
+test("text exposes user-select alongside selectable", () => {
+  const { make } = setup();
+  const element = make("wx-text", { "user-select": "true" });
+  assert.match(element.__qchatStyle.textContent, /\[user-select="true"\]\)\{user-select:text/);
+  assert.deepEqual([...element.constructor.observedAttributes], ["selectable", "user-select", "space", "decode"]);
+});
+
+test("rich-text renders the nodes array with whitelisted tags and attributes", () => {
+  const { make } = setup();
+  const nodes = [
+    {
+      name: "div",
+      attrs: { style: "color:#dc2626;font-weight:700;", onclick: "steal()" },
+      children: [{ type: "text", text: "a b" }],
+    },
+  ];
+  const element = make("wx-rich-text", { nodes: JSON.stringify(nodes), space: "nbsp" });
+  const div = element.childNodes.find((node: any) => node.tagName === "div");
+  assert.ok(div, "the div was not rendered");
+  assert.equal(div.getAttribute("style"), "color:#dc2626;font-weight:700;");
+  assert.equal(div.getAttribute("onclick"), null);
+  assert.equal(div.childNodes[0].nodeValue, "a\u00a0b");
+});
+
+test("rich-text strips scripts, event handlers and javascript: URLs from an HTML string", () => {
+  const { make } = setup();
+  const html = [
+    "<script>alert(1)</script>",
+    "<style>body{display:none}</style>",
+    "<b onclick=\"steal()\">bold</b>",
+    "<a href=\"javascript:alert(1)\">link</a>",
+    "<img src=\"x\" onerror=\"steal()\">",
+    "<foo>unwrapped</foo>",
+  ].join("");
+  const element = make("wx-rich-text", { nodes: html });
+  const tags = element.childNodes.filter((node: any) => node.nodeValue === null).map((node: any) => node.tagName);
+  assert.deepEqual(tags, ["b", "a", "img"]);
+  const bold = element.childNodes.find((node: any) => node.tagName === "b");
+  assert.equal(bold.getAttribute("onclick"), null);
+  assert.equal(bold.textContent, "bold");
+  const link = element.childNodes.find((node: any) => node.tagName === "a");
+  assert.equal(link.getAttribute("href"), null);
+  const image = element.childNodes.find((node: any) => node.tagName === "img");
+  assert.equal(image.getAttribute("onerror"), null);
+  const texts = element.childNodes.filter((node: any) => node.nodeValue !== null).map((node: any) => node.nodeValue);
+  assert.equal(texts.includes("unwrapped"), true);
+  assert.equal(texts.join("").includes("alert(1)"), false);
+});
+
+test("rich-text re-renders when nodes changes and leaves authored children alone", () => {
+  const { make } = setup();
+  const element = make("wx-rich-text", { nodes: "<b>one</b>" });
+  assert.equal(element.querySelector("b")?.textContent, "one");
+  element.setAttribute("nodes", "<i>two</i>");
+  assert.equal(element.querySelector("i")?.textContent, "two");
+  assert.equal(element.querySelector("b"), null);
+  const authored = make("wx-rich-text", {});
+  authored.appendChild(make("wx-text"));
+  assert.equal(authored.childNodes.length, 1);
+});
+
+test("progress maps percent, colours and the active stripes, then emits activeend", () => {
+  const { shim, make } = setup();
+  const element = make("wx-progress", {
+    percent: "30",
+    "show-info": "true",
+    "stroke-width": "10",
+    "border-radius": "6",
+    "font-size": "14",
+    activeColor: "#2563eb",
+    backgroundColor: "#e5e7eb",
+    active: "",
+    "active-mode": "backwards",
+    duration: "30",
+  });
+  assert.equal(element.__qchatBar.style.width, "30%");
+  assert.equal(element.__qchatBar.style.backgroundColor, "#2563eb");
+  assert.equal(element.__qchatTrack.style.height, "10px");
+  assert.equal(element.__qchatTrack.style.backgroundColor, "#e5e7eb");
+  assert.equal(element.__qchatBar.style.borderRadius, "6px");
+  assert.equal(element.__qchatBar.dataset.active, "true");
+  assert.equal(element.__qchatBar.dataset.mode, "backwards");
+  assert.equal(element.__qchatInfo.style.display, "block");
+  assert.equal(element.__qchatInfo.style.fontSize, "14px");
+  assert.equal(element.__qchatInfo.textContent, "30%");
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "activeend"), false);
+  shim.runTimers();
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "activeend"), true);
+  element.setAttribute("percent", "50");
+  assert.equal(element.__qchatBar.style.width, "50%");
+  assert.equal(element.__qchatInfo.textContent, "50%");
+});
+
+test("progress clamps percent and hides the info by default", () => {
+  const { make } = setup();
+  const over = make("wx-progress", { percent: "140" });
+  assert.equal(over.__qchatBar.style.width, "100%");
+  assert.equal(over.__qchatInfo.style.display, "none");
+  const under = make("wx-progress", { percent: "-20" });
+  assert.equal(under.__qchatBar.style.width, "0%");
+});
+
+test("icon draws the nine WeChat types as inline SVG", () => {
+  const { make } = setup();
+  for (const type of ["success", "success_no_circle", "info", "warn", "waiting", "cancel", "download", "search", "clear"]) {
+    const element = make("wx-icon", { type });
+    assert.notEqual(element.__qchatIcon.innerHTML, "", `${type} drew nothing`);
+  }
+  const sized = make("wx-icon", { type: "success", size: "28", color: "#2563eb" });
+  assert.equal(sized.__qchatIcon.style.width, "28px");
+  assert.equal(sized.__qchatIcon.style.height, "28px");
+  assert.equal(sized.__qchatIcon.style.color, "#2563eb");
+  const unknown = make("wx-icon", { type: "not-a-type" });
+  assert.equal(unknown.__qchatIcon.innerHTML, "");
+});
+
+test("open-data shows the declared fallbacks instead of pretending to know the user", () => {
+  const { make } = setup();
+  const named = make("wx-open-data", { type: "userNickName", lang: "en", "default-text": "(default-text)" });
+  assert.equal(named.__qchatOpenText.textContent, "(default-text)");
+  assert.equal(named.__qchatOpenText.style.display, "inline");
+  assert.equal(named.__qchatOpenAvatar.style.display, "none");
+
+  const vietnamese = make("wx-open-data", { type: "userNickName", lang: "zh_CN" });
+  assert.equal(vietnamese.__qchatOpenText.textContent, "\u5fae\u4fe1\u7528\u6237");
+
+  const avatar = make("wx-open-data", { type: "userAvatarUrl", "default-avatar": "/images/test.png" });
+  assert.equal(avatar.__qchatOpenAvatar.style.display, "inline-block");
+  assert.equal(avatar.__qchatOpenImage.getAttribute("src"), "/images/test.png");
+  assert.equal(avatar.__qchatOpenImage.style.display, "block");
+  assert.equal(avatar.__qchatOpenSilhouette.style.display, "none");
+
+  const silhouette = make("wx-open-data", { type: "userAvatarUrl" });
+  assert.equal(silhouette.__qchatOpenImage.style.display, "none");
+  assert.equal(silhouette.__qchatOpenSilhouette.style.display, "block");
+});
+
+test("button applies hover-class with start and stay timings", () => {
+  const { shim, make } = setup();
+  const element = make("wx-button", {
+    "hover-class": "hover",
+    "hover-start-time": "20",
+    "hover-stay-time": "70",
+  });
+  const button = element.__qchatButton;
+  button.dispatchEvent(new ShimEvent("touchstart"));
+  assert.equal(button.classList.contains("hover"), false);
+  shim.runTimers();
+  assert.equal(button.classList.contains("hover"), true);
+  button.dispatchEvent(new ShimEvent("touchend"));
+  shim.runTimers();
+  assert.equal(button.classList.contains("hover"), false);
+});
+
+test("button defaults to button-hover and stops propagation on request", () => {
+  const { shim, make } = setup();
+  const element = make("wx-button", { "hover-stop-propagation": "" });
+  const event = new ShimEvent("touchstart");
+  element.__qchatButton.dispatchEvent(event);
+  assert.equal(event.propagationStopped, true);
+  shim.runTimers();
+  assert.equal(element.__qchatButton.classList.contains("button-hover"), true);
+
+  const none = make("wx-button", { "hover-class": "none" });
+  none.__qchatButton.dispatchEvent(new ShimEvent("touchstart"));
+  shim.runTimers();
+  assert.equal(none.__qchatButton.classList.contains("button-hover"), false);
+});
+
+test("button reflects the open-type contact payload for the host bridge", () => {
+  const { make } = setup();
+  const element = make("wx-button", {
+    "open-type": "contact",
+    "session-from": "test",
+    "send-message-title": "t",
+    "send-message-path": "/pages/index/index",
+    "show-message-card": "true",
+    lang: "zh_CN",
+    "app-parameter": "wechat",
+  });
+  const data = element.__qchatButton.dataset;
+  assert.equal(data.openType, "contact");
+  assert.equal(data["session-from"], "test");
+  assert.equal(data["send-message-title"], "t");
+  assert.equal(data["send-message-path"], "/pages/index/index");
+  assert.equal(data["show-message-card"], "true");
+  assert.equal(data.lang, "zh_CN");
+  assert.equal(data["app-parameter"], "wechat");
+});
+
+test("input reflects name, keyboard hints and the placeholder style", () => {
+  const { make } = setup();
+  const element = make("wx-input", {
+    name: "text",
+    "placeholder-style": "color:#9ca3af",
+    "cursor-spacing": "10",
+    "confirm-hold": "false",
+    "adjust-position": "true",
+    "hold-keyboard": "false",
+  });
+  const input = element.__qchatInput;
+  assert.equal(input.name, "text");
+  assert.equal(input.getAttribute("data-placeholder-style"), "color:#9ca3af");
+  assert.equal(input.getAttribute("data-cursor-spacing"), "10");
+  assert.equal(input.getAttribute("data-confirm-hold"), "false");
+  assert.equal(input.getAttribute("data-adjust-position"), "true");
+  assert.equal(input.getAttribute("data-hold-keyboard"), "false");
+});
+
+test("textarea reflects name, confirm-type and the keyboard hints", () => {
+  const { make } = setup();
+  const element = make("wx-textarea", {
+    name: "ta",
+    "show-confirm-bar": "true",
+    "confirm-type": "return",
+    "disable-default-padding": "",
+  });
+  const area = element.__qchatInput;
+  assert.equal(area.name, "ta");
+  assert.equal(area.getAttribute("enterkeyhint"), "return");
+  assert.equal(area.getAttribute("data-show-confirm-bar"), "true");
+  assert.equal(area.getAttribute("data-disable-default-padding"), "");
+});
+
+test("slider shows its value and reflects the block colour", () => {
+  const { make } = setup();
+  const element = make("wx-slider", { value: "30", "show-value": "", "block-color": "#ffffff" });
+  assert.equal(element.__qchatSliderValue.style.display, "inline-block");
+  assert.equal(element.__qchatSliderValue.textContent, "30");
+  element.setAttribute("show-value", "false");
+  assert.equal(element.__qchatSliderValue.style.display, "none");
+});
+
+test("label activates the control named by its for attribute", () => {
+  const { shim, make } = setup();
+  const checkbox = make("wx-checkbox", { value: "a" });
+  checkbox.setAttribute("id", "cb-a");
+  shim.document.body.appendChild(checkbox);
+  const label = make("wx-label", { for: "cb-a" });
+  label.shadowRoot.querySelector("label").dispatchEvent(new ShimEvent("click"));
+  assert.equal(checkbox.__qchatChecked, true);
+  assert.ok(checkbox.dispatched.some((entry: ShimEvent) => entry.type === "change"));
+});
+
+test("picker-view scrolls its columns to value and reports the picked indexes", () => {
+  const { shim } = setup();
+  const PickerView = shim.customElements.get("wx-picker-view") as any;
+  const Column = shim.customElements.get("wx-picker-view-column") as any;
+  const view: any = new PickerView();
+  view.setAttribute("value", "[1,2]");
+  view.setAttribute("indicator-style", "height:50px;");
+  const first: any = new Column();
+  for (let index = 0; index < 3; index += 1) first.appendChild(shim.element("wx-view"));
+  const second: any = new Column();
+  for (let index = 0; index < 4; index += 1) second.appendChild(shim.element("wx-view"));
+  view.appendChild(first);
+  view.appendChild(second);
+  view.connectedCallback();
+  first.connectedCallback();
+  second.connectedCallback();
+  assert.equal(first.scrollTop, 50); // value[0] * 50
+  assert.equal(second.scrollTop, 100); // value[1] * 50
+  first.scrollTop = 100;
+  first.dispatchEvent(new ShimEvent("scroll"));
+  shim.runTimers();
+  const change = view.dispatched.filter((entry: ShimEvent) => entry.type === "change").pop();
+  assert.deepEqual(plain(detailOf(change).value), [2, 2]);
+  first.dispatchEvent(new ShimEvent("touchstart"));
+  assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "pickstart"));
+  first.dispatchEvent(new ShimEvent("touchend"));
+  assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "pickend"));
+});
+
+test("editor is a contenteditable box with ready, input and statuschange", () => {
+  const { shim, make } = setup();
+  const element = make("wx-editor", {
+    placeholder: "editor",
+    "read-only": "false",
+    "auto-height": "",
+  });
+  assert.equal(element.__qchatEditor.getAttribute("data-placeholder"), "editor");
+  assert.equal(element.__qchatEditor.getAttribute("contenteditable"), "true");
+  shim.runTimers();
+  assert.ok(element.dispatched.some((entry: ShimEvent) => entry.type === "ready"));
+  element.__qchatEditor.textContent = "hello";
+  element.__qchatEditor.dispatchEvent(new ShimEvent("input"));
+  const input = element.dispatched.filter((entry: ShimEvent) => entry.type === "input").pop();
+  assert.equal(detailOf(input).text, "hello");
+  element.__qchatEditor.dispatchEvent(new ShimEvent("focus"));
+  assert.ok(element.dispatched.some((entry: ShimEvent) => entry.type === "statuschange" && detailOf(entry).name === "focus"));
+  element.setAttribute("read-only", "true");
+  assert.equal(element.__qchatEditor.getAttribute("contenteditable"), "false");
 });

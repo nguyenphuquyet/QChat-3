@@ -206,9 +206,12 @@ hidden app exists.
   `maximum-scale=1, user-scalable=no` and `touch-action: pan-x pan-y`, Android
   sets `setSupportZoom(false)`, and iOS disables the WKWebView pinch recognizer
   and pins both zoom scales to 1. Two fingers pan the page; they never zoom it.
-  The page draws no scrollbar: Android disables the WebView's scrollbars, iOS
-  hides the scroll indicators, and the host document hides the CSS scrollbar
-  (`scrollbar-width` and `::-webkit-scrollbar`).
+  The document scrollbar belongs to the app, not to a page: Android disables the
+  WebView's scrollbars, iOS hides the scroll indicators, and the host document
+  hides the `html`/`body` CSS scrollbar (`scrollbar-width` and
+  `::-webkit-scrollbar`). A component keeps its own: `scroll-view` follows
+  WeChat and shows its bar unless the app passes `show-scrollbar="{{false}}"`,
+  and `swiper`/`picker-view` hide theirs on their own.
 - **Components.** Each `wx-*` component builds its shadow content first and
   attaches its stylesheet last, because a component's own `build` replaces that
   content with `innerHTML`. The `:host` rules in that sheet are what make

@@ -1,0 +1,315 @@
+# WebView component compatibility
+
+Written 2026-12-02, after the `apitest` project failed to build with 24
+diagnostics in `pages/c-view/c-view.wxml`. The page used WeChat components the
+compiler had never heard of, and the ones it did know were missing most of their
+documented properties. This document records what a Mini App component is now,
+where it lives, how it is validated, how it is drawn, what is tested, and what
+is deliberately still missing.
+
+Every component in this document is a WebView custom element. There is no native
+component, no overlay, no platform view and no second renderer. A page is HTML,
+CSS and JS inside one `WKWebView`/`android.webkit.WebView`, and a `wx-*` tag is a
+DOM element whose behaviour is a small script.
+
+---
+
+## 1. Source
+
+| Concern | File |
+|---|---|
+| Component contract (name, priority, events, properties, implementation status) | `packages/miniapp-contracts/src/components.ts` |
+| Component runtime (the script the WebView loads once) | `packages/miniapp-view-runtime/src/components.ts` |
+| WXML tag/attribute validation | `packages/miniapp-compiler/src/wxml-compiler.ts` |
+| WXSS → CSS (including `:host` scoping) | `packages/miniapp-compiler/src/wxss.ts` |
+| Page tree rendering into the DOM | `packages/miniapp-view-web/src/dom.ts` |
+| WebView bootstrap | `packages/miniapp-view-web/src/browser.ts`, `install.ts` |
+| Shipped WebView bundle | `packages/qchat_miniapp_webview/assets/qchat-components.js`, `qchat-view.js` |
+| Host page (viewport, scrollbar, no zoom) | `packages/qchat_miniapp_webview/android/.../MiniAppWebViewHost.kt`, `packages/qchat_miniapp_webview/ios/.../MiniAppHostPage.swift` |
+
+`packages/miniapp-view-runtime/src/components.ts` is 2 559 lines and is the only
+place a component's markup, styles and behaviour live. `COMPONENTS_SOURCE` is a
+`String.raw` template literal; the whole file is one string that the WebView
+evaluates, which is why it contains no backticks and no `${`.
+
+There is exactly one component system. `COMPONENTS_SOURCE` registers every
+component with the same `define()` call, so a page's `wx-scroll-view` and its
+`wx-view` go through the same custom-element base class, the same observed
+attribute notification and the same event emitter. A second registry was never
+introduced.
+
+---
+
+## 2. Registry
+
+`COMPONENT_REGISTRY` in `packages/miniapp-contracts/src/components.ts` lists 36
+components: 6 `P0`, 26 `P1` and 4 `P2`. Each entry declares the tag name, the
+priority, the events a page can bind and the exact property list the compiler
+accepts.
+
+### 2.1 Implementation status is not priority
+
+Priority says when a component was scheduled. It says nothing about whether it
+works. `COMPONENT_IMPLEMENTATION` therefore records a separate status per
+component, read through `componentImplementation(name)`:
+
+| Status | Meaning | Count |
+|---|---|---|
+| `supported` | The property list is implemented in `COMPONENTS_SOURCE` and a test asserts the behaviour. | 25 |
+| `partial` | The component draws, but named properties or modes are reflected only. The note lists them. | 8 |
+| `unsupported` | Registered so the compiler can name it, and refused with `COMPONENT_UNSUPPORTED` instead of drawing a blank box. | 3 |
+
+Current distribution:
+
+- **supported (25):** `view`, `text`, `image`, `button`, `input`, `scroll-view`,
+  `textarea`, `label`, `checkbox`, `checkbox-group`, `radio`, `radio-group`,
+  `switch`, `slider`, `picker-view-column`, `form`, `progress`, `swiper`,
+  `swiper-item`, `movable-area`, `movable-view`, `cover-view`, `cover-image`,
+  `match-media`, `page-container`.
+- **partial (8):** `picker` (`multiSelector` uses one column, `region` absent),
+  `picker-view` (only the indicator height is honoured), `editor` (no image
+  toolbar/resize), `rich-text` (whitelist subset), `icon` (nine types redrawn as
+  SVG), `open-data` (no WeChat profile, so declared fallbacks), `tab-bar`
+  (drawn by the runtime, `setTabBarStyle` is the API side), `video` (packaged
+  `src` only, codecs are the WebView's).
+- **unsupported (3):** `canvas`, `map`, `camera`.
+
+A component is never marked `supported` because a property name was registered.
+The property list, the `COMPONENTS_SOURCE` class and the test are three separate
+artefacts, and `packages/miniapp-contracts/test/contracts.test.ts` keeps the
+observed-attribute lists and the registry property lists identical so a
+registered-but-unimplemented property cannot hide.
+
+### 2.2 What changed for this task
+
+- Registered for the first time: `scroll-view`, `swiper`, `swiper-item`,
+  `movable-area`, `movable-view`, `cover-view`, `cover-image`, `match-media`,
+  `page-container`, `rich-text`, `progress`, `icon`, `open-data`, `label`,
+  `picker-view`, `picker-view-column`, `editor`.
+- Extended property lists: `text` (`user-select`), `button` (`hover-class`,
+  `hover-start-time`, `hover-stay-time`, `hover-stop-propagation`, the
+  `open-type` payload: `session-from`, `send-message-title`,
+  `send-message-path`, `show-message-card`, `lang`, `app-parameter`), `input`
+  (`name`, `placeholder-style`, `placeholder-class`, `auto-focus`,
+  `confirm-hold`, `cursor-spacing`, `adjust-position`, `hold-keyboard`,
+  `selection-start`, `selection-end`), `textarea` (`name`, `placeholder-style`,
+  `placeholder-class`, `show-confirm-bar`, `cursor-spacing`,
+  `disable-default-padding`, `confirm-type`, `selection-start`,
+  `selection-end`), `picker` (`fields`, `custom-item`), `slider`
+  (`block-color`, `show-value`), `image` (`webp`), `video` (the nine
+  presentation/danmu flags), `checkbox-group`/`radio-group` (`name`).
+- New components are `P1` on purpose: `packages/miniapp-contracts/test/contracts.test.ts`
+  pins the `P2` list to exactly `["video", "canvas", "map", "camera"]`.
+
+---
+
+## 3. WXML validation
+
+The compiler still validates every tag and every attribute. Registering a
+component does not mean "accept anything"; it means the registry's property list
+becomes the allow-list for that tag.
+
+| Diagnostic | When |
+|---|---|
+| `WXML_UNKNOWN_COMPONENT` | The tag is neither a built-in, a registered component, nor a `usingComponents` entry. |
+| `WXML_INVALID_ATTRIBUTE` | The attribute is not in the registry's property list for that tag (and is not `class`, `style`, `id`, `hidden`, `slot`, a directive, a `data-*` or an event binding). |
+| `COMPONENT_UNSUPPORTED` | The component is registered but its implementation status is `unsupported`, or a custom component's template is missing. |
+
+Consequences worth stating plainly:
+
+- `COMMON_PROPERTIES` is only `class`, `style`, `id`, `hidden`, `slot`. There is
+  no global "accept any attribute" escape hatch.
+- `data-*`, `bind*`/`catch*`/`mut-bind*` and the `wx:*` directives are handled
+  before the property check, so they are never mistaken for component
+  properties.
+- `<camera>`, `<canvas>` and `<map>` still fail the build. A page that uses them
+  gets a diagnostic at the tag's own location rather than a silent empty
+  element, and the message says the runtime does not implement it.
+
+`packages/miniapp-compiler/test/wxml-compiler.test.ts` keeps a verbatim copy of
+the `c-view` page as `C_VIEW_PAGE` and asserts per-tag validation for the new
+components, so a property that is dropped from the registry fails a test rather
+than a user's build.
+
+---
+
+## 4. DOM adapters
+
+The runtime never assumes a browser. `packages/miniapp-view-runtime/test/dom-shim.ts`
+is a Node implementation of the DOM surface the components use, and the
+components are written against that surface:
+
+| Adapter | Why it exists |
+|---|---|
+| `document.documentElement`, `document.body` | `page-container` locks page scroll by writing `overflow` on the root; `match-media` reads the viewport. |
+| `createTextNode` | `rich-text` copies sanitised text nodes, and `text` rewrites `nodeValue` for `space` modes. |
+| `getAttributeNames` | `rich-text` walks an element's attributes to apply the whitelist. |
+| `getElementById` | `label` resolves its `for` target. |
+| `appendChild` moves the node | A real `appendChild` removes the child from its old parent; without this, moving sanitised `rich-text` nodes loops forever. |
+| `parentElement`, layout fields | Component styles and `swiper` measurement read them; the shim returns `0`/`null` rather than throwing. |
+| `matchMedia` + `ShimMediaQueryList` + `setViewport` | `match-media` subscribes, reacts to a viewport change and removes its listener on disconnect. |
+| HTML void tags | The shim parser treats `img`, `br`, `input`, `hr` … as void, so `<img onerror>` inside `rich-text` does not swallow the rest of the string. |
+| Observed-attribute notification | `setAttribute` calls `attributeChangedCallback` exactly as a browser does, so every component's reflect step is exercised. |
+
+The shim has no `PointerEvent`, no `getBoundingClientRect` and no `scrollTo`.
+Components guard for each of those instead of requiring them, and
+`requestAnimationFrame` is synchronous. That is why `movable-view` and `swiper`
+share one `bindDrag` helper: pointer events when they exist, touch events as the
+fallback, and no hard dependency on either.
+
+---
+
+## 5. Component styles
+
+A component's stylesheet is attached to its shadow root last, after `build`
+writes the shadow content, because `build` replaces that content with
+`innerHTML`. Two rules follow from this and are load-bearing:
+
+- Visual styling lives on `:host`, not on the inner element. `button` is the
+  example: `:host` carries the background, border, padding and radius so a page
+  `hover-class` in the document stylesheet can override it. The inner
+  `<button>` is transparent and inherits.
+- A component that must be styled by the page renders into the **light DOM**.
+  `rich-text` is the only such component: its sanitised nodes are the element's
+  children, so page WXSS reaches them exactly as it reaches the children of a
+  `wx-view`. `progress`, `icon` and `open-data` stay in the shadow DOM because
+  their internals are not part of the page's contract.
+
+`scroll-view` keeps WeChat's default: its own scrollbar is visible unless the app
+passes `show-scrollbar="{{false}}"`. The host document hides only the
+`html`/`body` scrollbar, so the app decides and the runtime does not force
+anything.
+
+---
+
+## 6. Automated tests
+
+| Package | File | Result |
+|---|---|---|
+| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **94 pass, 0 fail** |
+| `@qchat/miniapp-compiler` | `test/wxml-compiler.test.ts` | **143 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **65 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **32 pass, 0 fail** |
+
+The runtime suite covers, per component: the rendered shadow markup, every
+property that changes the DOM, every event with its `detail` shape, and the
+disconnect path that removes listeners and timers. Specific new coverage:
+
+- `scroll-view`: `scroll-into-view`, controlled `scroll-top`/`scroll-left`
+  applied only when the attribute value changes (so a user's scroll is not
+  fought), `enable-flex`, `scroll-with-animation`, `bounces`,
+  `scroll-anchoring`, `fast-deceleration`, `enable-back-to-top`, and the
+  refresher with its thresholds, styles, background and `refresher-triggered`.
+- `swiper`: `current`, `autoplay`, `interval`, `duration`, `circular`,
+  `vertical`, indicator dots and their colours, `previous-margin`,
+  `next-margin`, `display-multiple-items`, `easing-function`,
+  `skip-hidden-unit-nodes`, drag, and the `change`/`transition`/
+  `animationfinish` order.
+- `movable-area`/`movable-view`: `direction`, `inertia`, `out-of-bounds`,
+  `damping`, `friction`, `disabled`, `x`/`y`, `scale`, `scale-min`/`scale-max`/
+  `scale-value`, `animation`.
+- `page-container`: enter/leave lifecycle, overlay tap, and reference-counted
+  page scroll lock (two containers lock once and release once).
+- `match-media`: every media feature, reaction to `setViewport`, and listener
+  removal on disconnect.
+- `rich-text`: whitelist, `on*` stripping, `javascript:`/`vbscript:`/
+  `data:text/html` rejection, script/style/iframe removal, unknown tags keeping
+  their text, `space` modes, and re-render on `nodes` change.
+- `progress`, `icon`, `open-data`, `label`, `picker-view`, `editor`, `input`,
+  `textarea`, `slider`, `button` (hover timings and `open-type` payload).
+
+`pnpm typecheck` is clean, run with `NODE_OPTIONS=--max-old-space-size=4096`.
+
+---
+
+## 7. Compatibility report
+
+Run against the `apitest` project (the baseline WeChat project on this machine;
+the `wx-compat-test` project named in the task does not exist on disk).
+
+| Page | Diagnostics | Notes |
+|---|---|---|
+| `pages/c-view/c-view.wxml` | **0** | Was 24. Every one of them is now a real implementation. |
+| `pages/c-basic/c-basic.wxml` | **0** | `button` hover timings and the `open-type` payload. |
+| `pages/c-form/c-form.wxml` | **0** | `label`, `input`/`textarea` `name` and keyboard hints, `picker`, `slider`. |
+| `pages/c-nav`, `c-custom`, `css`, `syntax`, `lifecycle`, `js-test`, `js-modern`, `index`, `api-check`, `api-run` | **0** | Unchanged. |
+| `pages/c-media/c-media.wxml` | **4** | Expected. `<camera>`, two `<canvas>` and `<map>` are `COMPONENT_UNSUPPORTED`. |
+
+The four `c-media` diagnostics are the documented P2 decision, not a regression:
+the compiler refuses them so the page cannot paint an empty box. The
+`image`/`video` attributes on the same page now validate.
+
+Per-component result:
+
+| Component | Drawn as | Status | Notable gaps |
+|---|---|---|---|
+| `scroll-view` | scrolling `div` | supported | `enhanced` is kept for compatibility; `fast-deceleration`/`scroll-anchoring` map to CSS and the iOS status-bar back-to-top is a host call |
+| `swiper` / `swiper-item` | transformed track + slides | supported | — |
+| `movable-area` / `movable-view` | absolutely positioned box | supported | `scale-area` is not separate: the whole area is the pinch surface |
+| `cover-view` / `cover-image` | ordinary DOM box | supported | WeChat's "always above native" reason no longer exists |
+| `match-media` | CSS media query + listener | supported | — |
+| `page-container` | fixed overlay | supported | — |
+| `rich-text` | light-DOM sanitised nodes | partial | HTML-string form loses markup outside the whitelist |
+| `progress` | track + bar | supported | — |
+| `icon` | inline SVG | partial | only WeChat's nine types |
+| `open-data` | text/avatar fallback | partial | no WeChat profile exists |
+| `label` | inline label | supported | — |
+| `picker-view` / `picker-view-column` | scroll-snap columns | partial | indicator declarations other than height, masks |
+| `editor` | contenteditable | partial | image toolbar/size/resize, confirm bar |
+| `picker` | native `select`/date input | partial | `multiSelector` one column, `region` |
+| `video` | HTML `<video>` | partial | packaged `src` only, codecs are the WebView's |
+| `canvas`, `map`, `camera` | — | unsupported | refused by the compiler |
+
+---
+
+## 8. Build report
+
+- `pnpm --filter @qchat/miniapp-view-web build` produces
+  `dist/qchat-view.js` (44 112 bytes) and `dist/qchat-components.js`
+  (109 392 bytes).
+- `node scripts/sync-miniapp-webview-assets.mjs` mirrors both into
+  `packages/qchat_miniapp_webview/assets/`.
+- `node scripts/check-miniapp-webview-assets.mjs` byte-compares the two shipped
+  files against the build and reports `Mini App WebView assets match the build
+  (2 files)`.
+- `node apps/miniapp-ide/scripts/prepare-sidecar.mjs` regenerates the bundled
+  `build.mjs` / `simulate.mjs` / `source.mjs` so the Studio validates pages with
+  the same registry and compiler as the app.
+- `pnpm check:miniapp` runs the isolation, WebView-asset and `service-host.js`
+  checks; the `apitest` build is `ok: false` only for the four expected
+  `c-media` diagnostics.
+
+The `apitest` build before this task: `ok: false`, 24 diagnostics, all in
+`c-view`. After: `ok: false`, 4 diagnostics, all in `c-media` and all
+`COMPONENT_UNSUPPORTED`.
+
+---
+
+## 9. Known limitations
+
+- **`canvas`, `map`, `camera` are not implemented.** Page JS runs in the Service
+  Runtime, so a live `CanvasRenderingContext2D` cannot cross the bridge; a web
+  map needs a licensed provider and network tiles the CSP blocks; `getUserMedia`
+  needs a secure context and a WebView media-capture grant. `wx.chooseMedia`,
+  `wx.chooseImage` and `wx.scanCode` remain the capture paths (ADR 020).
+- **`scroll-view` `enhanced` mode** is not a separate code path. The DOM scroller
+  is used whether or not it is set, and `fast-deceleration`/`scroll-anchoring`
+  map to CSS properties the WebView may ignore. `enable-back-to-top` cannot see
+  the iOS status-bar tap, so the element exposes `scrollToTop()` to the host.
+- **`movable-view` `scale-area`** is not a separate pinch surface; the whole
+  `movable-area` is used.
+- **`picker-view` masks** are drawn by the stylesheet, not from `mask-style` or
+  `mask-class`, and only the indicator's `height` is read.
+- **`editor`** has no image toolbar, size overlay or resize handles.
+- **`picker`** `multiSelector` keeps one column and `region` is absent.
+- **`video`** plays packaged assets only. A network or `data:` source is refused
+  with `error` rather than silently failing, and the codecs are whatever the
+  WebView supports.
+- **`rich-text`** is a whitelist, not a browser. An HTML string outside WeChat's
+  tag subset keeps its text and loses its markup.
+- **`open-data`** has no WeChat user profile to show, so it renders the page's
+  `default-text`/`default-avatar` and a neutral silhouette.
+- **Device verification is outstanding.** The per-page CSS, the pinned detail
+  header, the no-zoom gesture and the app-controlled scrollbars are in the
+  sources every platform build reads, but the APK must be rebuilt and installed
+  before the phone is `VERIFIED`. CI compiles the Kotlin and the Swift.
