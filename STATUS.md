@@ -5794,5 +5794,10 @@ with `BRIDGE_PAGE_MISMATCH` and "The render payload is bound to another page."
   renderer and the session), the demo replay above, and
   `pnpm check:miniapp` clean after rebuilding `dist/qchat-view.js` and syncing
   the WebView asset.
+- `VERIFIED`: CI on `b56736a` is green on every job of the double push: `Analyze
+  and test`, `check:legacy`, `Build apk`, `Build debug APK and test the WebView
+  host`, `Build iOS Simulator app`, `Build unsigned iOS IPA`, `Build web`,
+  `Typecheck and web build`, `Test and build backend image`, and the three
+  installer builds.
 - `UNVERIFIED`: the phone. The client ships inside the APK, so it needs a rebuild
   from this commit; the demo package itself does not change.
