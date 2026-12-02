@@ -155,7 +155,12 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (!validateRenderPayload(payload)) {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The render payload is invalid."));
     }
-    if (payload.pageId !== binding.pageId) {
+    // One WebView draws the whole page stack. The binding names the page the
+    // session opened; `wx.navigateTo` and `wx.navigateBack` move the drawn page
+    // inside it, and a page transition always starts with a whole tree. Path
+    // ops may only continue the page that is already drawn.
+    const drawn = session.pageId() ?? binding.pageId;
+    if (payload.pageId !== drawn && payload.update.kind !== "tree") {
       return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
     }
     try {
@@ -179,6 +184,15 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     destroyed = true;
     renderer.destroy();
     adapter.dispose();
+    return { ok: true, status: "destroyed" };
+  }
+
+  /**
+   * A page was popped. The WebView keeps running, so only the tree goes away;
+   * the next `view.render` starts the page that becomes visible.
+   */
+  function clearPage(): ViewClientResult {
+    session.clear();
     return { ok: true, status: "destroyed" };
   }
 
@@ -221,7 +235,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
         case VIEW_THEME_EVENT:
           return applyTheme(payload);
         case VIEW_DESTROY_EVENT:
-          return destroy();
+          return clearPage();
         default:
           return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown view event."));
       }

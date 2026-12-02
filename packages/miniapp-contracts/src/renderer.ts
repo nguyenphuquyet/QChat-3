@@ -105,11 +105,17 @@ export interface ViewEvent {
 /**
  * The renderer the host drives. `render` replaces the tree, `patch` applies
  * operations, `setTheme` writes only the page root values.
+ *
+ * `clear` removes the page that is drawn and keeps the renderer ready for the
+ * next one: a Mini App navigates between pages in one WebView, so the tree goes
+ * away on `view.destroy` while the page itself stays open. `destroy` is the
+ * host closing the view, after which nothing may render again.
  */
 export interface ViewRenderer {
   render(tree: RenderNode): void;
   patch(ops: readonly RenderOp[]): void;
   setTheme(theme: ResolvedTheme): void;
+  clear(): void;
   destroy(): void;
 }
 

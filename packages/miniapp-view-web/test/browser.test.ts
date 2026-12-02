@@ -140,6 +140,32 @@ test("a root-absolute package URL stays inside the installed version", () => {
   assert.equal((root.children[1] as FakeElement).getAttribute("src"), "//cdn.example/logo.png");
 });
 
+test("the installed handle follows a page change and a pop", () => {
+  const win = createWindow();
+  const handle: BrowserViewHandle = installBrowserView(win);
+  handle.start(JSON.stringify(binding));
+  assert.equal(parse(handle.receive(message("view.render", treePayload()))).ok, true);
+  assert.equal(win.root.textContent, "hello");
+
+  // `wx.navigateTo` pushed a second page: the same WebView draws it.
+  const second = treePayload();
+  second.pageId = "p2";
+  second.seq = 2;
+  const pushed = parse(handle.receive(message("view.render", second)));
+  assert.equal(pushed.ok, true, JSON.stringify(pushed));
+  assert.equal(win.root.textContent, "hello");
+  assert.equal(win.sent.filter((entry) => entry.event === "view.error").length, 0);
+
+  // `wx.navigateBack` popped it: the page below starts from a whole tree.
+  assert.equal(parse(handle.receive(message("view.destroy", {}))).ok, true);
+  assert.equal(win.root.children.length, 0);
+  const back = treePayload();
+  back.seq = 3;
+  assert.equal(parse(handle.receive(message("view.render", back))).ok, true);
+  assert.equal(win.root.textContent, "hello");
+  assert.equal(win.sent.filter((entry) => entry.event === "view.error").length, 0);
+});
+
 test("the installed handle renders a tree, forwards an event and destroys", () => {
   const win = createWindow();
   const handle: BrowserViewHandle = installBrowserView(win);

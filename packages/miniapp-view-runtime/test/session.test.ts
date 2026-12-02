@@ -86,6 +86,22 @@ test("a new tree switches the page", () => {
   assert.equal(renderedText(dom), "b");
 });
 
+test("clear removes the drawn page and the next tree starts the next one", () => {
+  const dom = new FakeDomAdapter();
+  const session = createRenderSession(createViewRenderer(dom));
+  session.apply(treePayload(2, "p2", "detail", "dark"));
+  session.clear();
+
+  assert.equal(session.pageId(), null);
+  assert.equal(session.seq(), 2, "the sequence keeps counting across pages");
+  assert.equal(dom.snapshot().children.length, 0);
+  assert.equal(dom.theme, "dark", "the page root keeps its theme");
+
+  assert.equal(session.apply(treePayload(3, "p1", "home", "dark")), "tree");
+  assert.equal(session.pageId(), "p1");
+  assert.equal(renderedText(dom), "home");
+});
+
 test("a batch applies in array order", () => {
   const dom = new FakeDomAdapter();
   const session = createRenderSession(createViewRenderer(dom));

@@ -68,8 +68,16 @@ __qchatView.destroy()
 
 - the first update for a page is a full `tree`; later updates are path `ops`;
 - `seq` is monotonic; a duplicate or stale `seq` is ignored;
-- `ops` before a tree, or for another page, are rejected;
-- the payload `pageId` must equal the binding page id, not only the envelope;
+- `ops` before a tree, or for a page that is not drawn, are rejected;
+- one WebView draws the whole page stack. `binding.pageId` is the page the
+  session opened, and the payload's `pageId` is the page being drawn: a `tree`
+  may name another page of the same session, because `wx.navigateTo` and
+  `wx.navigateBack` replace the drawn page inside the same WebView. A path
+  `ops` payload must still name the page on screen, so a late update for a page
+  that was popped cannot patch the wrong tree (`STATUS.md` A22.35);
+- `view.destroy` removes the drawn page and keeps the client alive: the page
+  pop is followed by the `tree` of the page that becomes visible. Only the
+  host's `__qchatView.destroy()` closes the page for good;
 - the theme in the payload is written to the page root; a `view.theme` event
   changes the root only and never reloads the tree.
 

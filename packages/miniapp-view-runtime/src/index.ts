@@ -308,6 +308,16 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
     return node ?? null;
   }
 
+  function clear(): void {
+    if (destroyed) throw new Error("the view renderer is destroyed");
+    for (const record of mounted) {
+      destroyRecord(record);
+      adapter.removeChild(adapter.root, record.handle);
+    }
+    mounted = [];
+    tree = null;
+  }
+
   return {
     render,
     patch,
@@ -316,6 +326,7 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
       currentTheme = theme;
       adapter.setRootTheme(theme);
     },
+    clear,
     destroy() {
       if (destroyed) return;
       destroyed = true;

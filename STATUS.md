@@ -5745,4 +5745,54 @@ Written 2026-12-01, after run `46677461800` (`dea8673`) failed only in
 - `VERIFIED`: `flutter.yml` parses (PyYAML), and every rewritten block was run
   under `bash -e` with synthetic logs (noise flood, one real error, no match at
   all) and a fake `flutter`.
-- `UNVERIFIED`: an actual macOS run, until this commit reaches the queue.
+- `VERIFIED`: the first push after the fix (`9a529b3`) is green on both runs the
+  double push created (`46815933732`, `46815925892`), including `Build unsigned
+  iOS IPA` and `Build iOS Simulator app`; both built on the first attempt, so
+  the retry stayed untested on the runner and the report steps stayed unused.
+
+### 22.35 Navigation killed the Mini App: one view, one page id
+
+Written 2026-12-02, after the owner sent a phone screenshot: `qchat.demo` stopped
+with `BRIDGE_PAGE_MISMATCH` and "The render payload is bound to another page."
+
+- The screenshot is the fatal overlay the host shows for a bridge error, and the
+  error came from the view client, not from the app: `applyRender` in
+  `packages/miniapp-view-web/src/client.ts` required every `view.render` payload
+  to name the same `pageId` as the binding the WebView was started with. The
+  binding is `p1` (the entry page, hard-coded by the launcher), while the
+  Service Runtime names each page it opens `p2`, `p3`, ... So the first
+  `wx.navigateTo` produced a tree for `p2`, the client rejected it, and the
+  screen was replaced by the diagnostic.
+- The same path had a second bug behind it: `wx.navigateBack` emits
+  `view.destroy` for the popped page, and the client treated that event as the
+  host closing the view (`renderer.destroy()` plus a dead client), so the page
+  below could never repaint. ADR 039 already defines `view.destroy` as "the page
+  must remove its tree", which is what the Service Runtime assumes when it
+  follows the pop with a whole tree for the visible page.
+- The binding keeps its meaning: it is the page the session opened. A `tree`
+  payload may name another page of the same session, because one WebView draws
+  the whole stack; a path `ops` payload must still name the page on screen, so a
+  late update for a popped page cannot patch the wrong tree. `view.destroy` now
+  clears the drawn tree through a new `ViewRenderer.clear()` /
+  `RenderSession.clear()` and keeps the client alive; only the host's
+  `__qchatView.destroy()` closes the page for good.
+- No native or Dart change was needed. `miniapp_service_host.dart` already
+  stamps every outgoing envelope with the session binding, so the native
+  listeners keep rejecting a foreign app/session/page envelope, and the payload
+  page id - not the envelope - is what moves.
+- Replayed the demo in Node through the real Service Runtime, the harness view
+  seam and the real view client, with the Dart host's envelope stamping:
+  home `p1` tree, `onOpenAbout` -> about `p2` tree, `onBack` (destroy + home
+  `p1` tree), `onOpenTask` -> detail `p3` tree, and zero `view.error`. Before
+  the fix the second render was the `BRIDGE_PAGE_MISMATCH` the phone showed.
+
+**Labels**
+
+- `VERIFIED`: `@qchat/miniapp-view-web` 29/29 (page switch, `ops` for a page that
+  is not drawn, `view.destroy` keeps the view, and the same sequence through the
+  committed bundle), `@qchat/miniapp-view-runtime` 59/59 (`clear` on the
+  renderer and the session), the demo replay above, and
+  `pnpm check:miniapp` clean after rebuilding `dist/qchat-view.js` and syncing
+  the WebView asset.
+- `UNVERIFIED`: the phone. The client ships inside the APK, so it needs a rebuild
+  from this commit; the demo package itself does not change.

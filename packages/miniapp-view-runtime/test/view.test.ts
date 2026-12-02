@@ -129,3 +129,15 @@ test("destroy removes every node and listener", () => {
   assert.equal(dom.snapshot().children.length, 0);
   assert.throws(() => view.render(page(1)), /destroyed/);
 });
+
+test("clear removes the page but keeps the renderer for the next one", () => {
+  const dom = new FakeDomAdapter();
+  const view = createViewRenderer(dom);
+  view.render(page(3));
+  view.clear();
+  assert.equal(dom.snapshot().children.length, 0);
+  assert.equal(view.currentTree(), null);
+
+  view.render(page(1));
+  assert.equal(dom.snapshot().children[0].children[0].children[0].text, "count:1");
+});

@@ -79,7 +79,7 @@ Every interaction is one JSON string in and one object out:
 | --- | --- |
 | `view.render` | `{pageId, seq, update}` for the WebView |
 | `view.theme` | the page's resolved `light`/`dark` |
-| `view.destroy` | the page must remove its tree |
+| `view.destroy` | the page must remove its tree; the view stays open for the page below |
 | `host.request` | `{id, method, params}` the Dart host must answer |
 | `storage.write` | `{op: set|remove|clear, key?, value?}` write-behind |
 | `console` | a bounded `{level, message}` line |

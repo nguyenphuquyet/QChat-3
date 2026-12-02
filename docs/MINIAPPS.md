@@ -215,6 +215,11 @@ hidden app exists.
   `wx-view` a block box with `border-box` sizing and `wx-text` an inline box, so
   a component without it lays out as an unknown inline element and ignores the
   page's padding (`STATUS.md` §22.32).
+- **Navigation.** One WebView draws the whole page stack. `wx.navigateTo`
+  renders the new page as a full tree bound to its own page id, and
+  `wx.navigateBack` first removes the popped tree and then repaints the page
+  that becomes visible; a page change never reloads or closes the view
+  (`STATUS.md` §22.35).
 
 The on-device Service Runtime answers `wx.showToast`; every other host API is
 `API_UNSUPPORTED` until its device adapter ships (ADR 039). A phone shows a real

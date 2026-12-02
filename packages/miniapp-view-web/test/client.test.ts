@@ -171,11 +171,38 @@ test("ops before a tree are rejected and reported to the host", () => {
   assert.equal(client.seq(), 0);
 });
 
-test("a render payload for another page is rejected", () => {
+test("a tree for another page switches the page in the same view", () => {
   const { root, client } = setup();
-  const result = rejected(client.receive(event("view.render", tree(1, "x", "light", "p2"))));
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  assert.equal(client.pageId(), "p1");
+
+  assert.deepEqual(ok(client.receive(event("view.render", tree(2, "detail", "dark", "p2")))), { ok: true, status: "tree" });
+  assert.equal(client.pageId(), "p2");
+  assert.equal(root.children.length, 1);
+  assert.equal(root.textContent, "detail");
+
+  assert.deepEqual(ok(client.receive(event("view.render", tree(3, "home again", "light", "p1")))), { ok: true, status: "tree" });
+  assert.equal(client.pageId(), "p1");
+  assert.equal(root.textContent, "home again");
+});
+
+test("ops for a page that is not drawn are rejected", () => {
+  const { root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.render", tree(2, "detail", "light", "p2"))));
+
+  const result = rejected(
+    client.receive(
+      event("view.render", {
+        pageId: "p1",
+        seq: 3,
+        update: { kind: "ops", theme: "light", ops: [{ op: "setText", path: [0, 0], text: "stale" }] },
+      }),
+    ),
+  );
   assert.equal(result.error.code, "BRIDGE_PAGE_MISMATCH");
-  assert.equal(root.children.length, 0);
+  assert.equal(root.textContent, "detail");
+  assert.equal(client.pageId(), "p2");
 });
 
 test("an envelope bound to another page is rejected before its payload", () => {
@@ -282,10 +309,22 @@ test("an invalid theme is rejected without touching the root", () => {
   assert.equal(document.documentElement.getAttribute("data-theme"), "dark");
 });
 
-test("destroy removes the tree and closes the page", () => {
+test("view.destroy removes the tree and keeps the view open for the next page", () => {
+  const { root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.render", tree(2, "detail", "light", "p2"))));
+  assert.deepEqual(ok(client.receive(event("view.destroy", {}))), { ok: true, status: "destroyed" });
+  assert.equal(root.children.length, 0);
+  assert.equal(client.pageId(), null);
+  // `wx.navigateBack` popped the detail page: the page below starts from a tree.
+  assert.deepEqual(ok(client.receive(event("view.render", tree(3, "home again", "light", "p1")))), { ok: true, status: "tree" });
+  assert.equal(root.textContent, "home again");
+});
+
+test("the handle's destroy closes the page for good", () => {
   const { root, client } = setup();
   ok(client.receive(event("view.render", tree(1, "hello"))));
-  assert.deepEqual(ok(client.receive(event("view.destroy", {}))), { ok: true, status: "destroyed" });
+  assert.deepEqual(ok(client.destroy()), { ok: true, status: "destroyed" });
   assert.equal(root.children.length, 0);
   assert.equal(rejected(client.receive(event("view.render", tree(2, "again")))).error.code, "BRIDGE_PAGE_CLOSED");
 });

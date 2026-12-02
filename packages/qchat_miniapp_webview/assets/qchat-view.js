@@ -363,6 +363,11 @@ var QChatView = (() => {
       seq() {
         return lastSeq;
       },
+      clear() {
+        renderer.clear();
+        hasTree = false;
+        currentPage = null;
+      },
       pageId() {
         return currentPage;
       }
@@ -605,6 +610,15 @@ var QChatView = (() => {
       }
       return node != null ? node : null;
     }
+    function clear() {
+      if (destroyed) throw new Error("the view renderer is destroyed");
+      for (const record of mounted) {
+        destroyRecord(record);
+        adapter.removeChild(adapter.root, record.handle);
+      }
+      mounted = [];
+      tree = null;
+    }
     return {
       render,
       patch,
@@ -613,6 +627,7 @@ var QChatView = (() => {
         currentTheme = theme;
         adapter.setRootTheme(theme);
       },
+      clear,
       destroy() {
         if (destroyed) return;
         destroyed = true;
@@ -847,10 +862,12 @@ var QChatView = (() => {
     });
     const session = createRenderSession(renderer);
     function applyRender(payload) {
+      var _a;
       if (!validateRenderPayload(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The render payload is invalid."));
       }
-      if (payload.pageId !== binding.pageId) {
+      const drawn = (_a = session.pageId()) != null ? _a : binding.pageId;
+      if (payload.pageId !== drawn && payload.update.kind !== "tree") {
         return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
       }
       try {
@@ -872,6 +889,10 @@ var QChatView = (() => {
       destroyed = true;
       renderer.destroy();
       adapter.dispose();
+      return { ok: true, status: "destroyed" };
+    }
+    function clearPage() {
+      session.clear();
       return { ok: true, status: "destroyed" };
     }
     return {
@@ -908,7 +929,7 @@ var QChatView = (() => {
           case VIEW_THEME_EVENT:
             return applyTheme(payload);
           case VIEW_DESTROY_EVENT:
-            return destroy();
+            return clearPage();
           default:
             return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown view event."));
         }
