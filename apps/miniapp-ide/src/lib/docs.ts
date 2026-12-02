@@ -48,7 +48,7 @@ apps/miniapp-ide/
     lib/
       api.ts                cầu nối Tauri (invoke, chọn tệp, mở URL)
       store.ts              store Zustand: dự án, tab, log, build, artifact, quyền
-      miniapp-project.ts    đọc/ghi app.json và .qchat/project.json (appId, projectId, permissions)
+      miniapp-project.ts    đọc/ghi app.json và project.config.json (appId, projectId, permissions)
       language-data.ts      tag/thuộc tính/sự kiện/directive lấy từ contracts
       monaco.ts             đăng ký WXML/WXSS/WXS, completion, marker chẩn đoán
       i18n.ts, useI18n.ts   đa ngôn ngữ, tiếng Việt mặc định
@@ -68,7 +68,7 @@ apps/miniapp-ide/
 - Vòng đời dự án: \`bootstrap\`, \`detect\`, \`openProject\`, \`closeProject\`, \`refreshTree\`, \`refreshArtifacts\`.
 - Tệp và tab: \`openFile\`, \`setActive\`, \`updateTab\`, \`saveFile\`, \`saveActive\`, \`closeTab\`, \`createEntry\`, \`renameEntry\`, \`deleteEntry\`.
 - Build: \`buildProject\`, \`cancelBuild\`; chọn gói đang xem bằng \`setActiveArtifact\`.
-- Dự án WXML: \`saveProjectPermissions\` ghi \`permissions\` vào \`.qchat/project.json\`; lần build kế tiếp đưa danh sách đó vào manifest.
+- Dự án WXML: \`saveProjectPermissions\` ghi \`permissions\` vào \`project.config.json\`; lần build kế tiếp đưa danh sách đó vào manifest.
 - Giao diện: \`setSidebarTab\`, \`setSidebarOpen\`, \`setBottomTab\`, \`setBottomOpen\`, \`setPreviewOpen\`, \`setCursor\`, \`updateSettings\`, \`appendLog\`, \`clearLogs\`.
 
 ## Luồng build
@@ -84,9 +84,9 @@ Ctrl+B → buildProject()
   → listArtifacts() → panel Packages
 \`\`\`
 
-\`permissions\` lấy từ hộp thoại **Cài đặt dự án** và được ghi vào \`.qchat/project.json\`, không phải \`app.json\`. Chúng chỉ trở thành một phần gói ở lần build kế tiếp; sửa danh sách mà không build lại thì manifest cũ vẫn nguyên.
+\`permissions\` lấy từ hộp thoại **Cài đặt dự án** và được ghi vào \`project.config.json\`, không phải \`app.json\`. Chúng chỉ trở thành một phần gói ở lần build kế tiếp; sửa danh sách mà không build lại thì manifest cũ vẫn nguyên.
 
-\`appId\` lấy từ \`.qchat/project.json\` (do Studio ghi, không nằm trong gói). Gói **không có chữ ký** (ADR 042): Studio và build worker của máy chủ dùng cùng một định dạng, và host verifier chỉ kiểm tra cấu trúc ZIP, manifest cùng SHA-256 của từng tệp. Panel Packages hiện gói đã build để kiểm tra; bản phát hành cho cửa hàng do build worker tạo.
+\`appId\` lấy từ \`project.config.json\` (do Studio ghi, không nằm trong gói). Gói **không có chữ ký** (ADR 042): Studio và build worker của máy chủ dùng cùng một định dạng, và host verifier chỉ kiểm tra cấu trúc ZIP, manifest cùng SHA-256 của từng tệp. Panel Packages hiện gói đã build để kiểm tra; bản phát hành cho cửa hàng do build worker tạo.
 
 Build chạy tối đa **120 giây**; nút **Huỷ build** trong BottomPanel gọi \`cancel_build\`, giết cả cây tiến trình, và lần build sau bắt đầu sạch. Sidecar in đúng một dòng JSON (\`ok\`, \`diagnostics\`, \`outputs\`, \`error\`) trên stdout; exit code 0 khi thành công, 1 khi dự án có lỗi, 2 khi tham số sai.
 

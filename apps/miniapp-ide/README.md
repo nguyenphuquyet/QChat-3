@@ -48,11 +48,17 @@ In a browser, filesystem, build and Simulator actions are disabled with a
 ## Projects
 
 A project is the WXML package folder itself. `app.json` declares `pages` and
-`window`; Studio writes only its own metadata to `.qchat/project.json`:
+`window`; Studio keeps its own metadata in the `qchat` object of
+`project.config.json`, the project file WeChat tooling also uses:
 
 - `appId` and `projectId` link the folder to a server app.
 - `permissions` is the declaration used by the next build; it becomes part of
   the package manifest, not `app.json`.
+
+Every other key of `project.config.json` is preserved, so a project can also be
+opened in WeChat DevTools, and the compiler never ships the file in a package.
+Build output stays in `.qchat/`, which is a cache: `build/view.json`,
+`manifest.json`, the `.qxpkg`, and the Simulator's storage.
 
 The project finder recognises a folder when `app.json` has a `pages` array. The
 display name comes from `window.navigationBarTitleText`, otherwise the folder

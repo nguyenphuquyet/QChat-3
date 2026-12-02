@@ -19,7 +19,17 @@ import {
 } from "@qchat/miniapp-compiler/project";
 import { COLOR_SCHEMES, PERMISSIONS, type ColorScheme, type Permission } from "@qchat/miniapp-contracts";
 
-/** IDE metadata written to `.qchat/project.json`; never part of the package. */
+/** The project file the Studio writes its metadata into, next to WeChat's keys. */
+export const PROJECT_CONFIG_FILE = "project.config.json";
+
+/** Where the binding lived before it moved into `project.config.json`. */
+export const LEGACY_BINDING_FILE = ".qchat/project.json";
+
+/**
+ * Studio metadata. It lives in the `qchat` object of `project.config.json`, the
+ * project file WeChat tooling already reads and writes, and it never reaches the
+ * package: the compiler skips `project.config.json` at the project root.
+ */
 export interface ProjectBinding {
   appId?: string;
   projectId?: string;
@@ -155,30 +165,81 @@ export function scaffoldFiles(
   return scaffoldProject(options);
 }
 
-/** Parse `.qchat/project.json`; a missing or malformed file is not fatal. */
+function bindingOf(value: Record<string, unknown>): ProjectBinding {
+  const permissions = Array.isArray(value.permissions)
+    ? (value.permissions.filter(
+        (entry): entry is Permission =>
+          typeof entry === "string" && (PERMISSIONS as readonly string[]).includes(entry),
+      ) as Permission[])
+    : undefined;
+  return {
+    ...(typeof value.appId === "string" ? { appId: value.appId } : {}),
+    ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
+    ...(permissions && permissions.length > 0 ? { permissions } : {}),
+  };
+}
+
+/**
+ * Read the binding out of `project.config.json`. Every key WeChat owns is left
+ * alone; only the `qchat` object is read, and a missing or malformed file is not
+ * fatal.
+ */
 export function readBinding(text: string | null): ProjectBinding {
   if (text === null) return {};
   try {
     const parsed = JSON.parse(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
-    const value = parsed as Record<string, unknown>;
-    const permissions = Array.isArray(value.permissions)
-      ? (value.permissions.filter(
-          (entry): entry is Permission =>
-            typeof entry === "string" && (PERMISSIONS as readonly string[]).includes(entry),
-        ) as Permission[])
-      : undefined;
-    return {
-      ...(typeof value.appId === "string" ? { appId: value.appId } : {}),
-      ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
-      ...(permissions && permissions.length > 0 ? { permissions } : {}),
-    };
+    const qchat = (parsed as Record<string, unknown>).qchat;
+    if (typeof qchat !== "object" || qchat === null || Array.isArray(qchat)) return {};
+    return bindingOf(qchat as Record<string, unknown>);
   } catch {
     return {};
   }
 }
 
-/** A project id is a uuid; a developer can paste it before the first upload. */
-export function writeBinding(binding: ProjectBinding): string {
-  return `${JSON.stringify(binding, null, 2)}\n`;
+/** Read the old `.qchat/project.json`; used once, then migrated on save. */
+export function readLegacyBinding(text: string | null): ProjectBinding {
+  if (text === null) return {};
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return bindingOf(parsed as Record<string, unknown>);
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Merge the binding into `project.config.json`. WeChat DevTools writes this
+ * file too, so every key it owns is preserved and only `qchat` is replaced; a
+ * broken file is rebuilt rather than merged into garbage.
+ */
+export function writeBinding(configText: string | null, binding: ProjectBinding): string {
+  let config: Record<string, unknown> = {};
+  if (configText !== null) {
+    try {
+      const parsed = JSON.parse(configText);
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        config = parsed as Record<string, unknown>;
+      }
+    } catch {
+      config = {};
+    }
+  }
+  const qchat: Record<string, unknown> = {};
+  if (binding.appId) qchat.appId = binding.appId;
+  if (binding.projectId) qchat.projectId = binding.projectId;
+  if (binding.permissions && binding.permissions.length > 0) qchat.permissions = binding.permissions;
+  if (Object.keys(qchat).length > 0) config.qchat = qchat;
+  else delete config.qchat;
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+/**
+ * A fresh `project.config.json` for a new project: WeChat's project shape, so
+ * the folder also opens in WeChat DevTools, plus the Studio's `qchat` object.
+ */
+export function projectConfigTemplate(binding: ProjectBinding): string {
+  const base = JSON.stringify({ compileType: "miniprogram", libVersion: "latest" });
+  return writeBinding(base, binding);
 }

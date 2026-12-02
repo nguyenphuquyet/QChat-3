@@ -12,18 +12,20 @@ import { basename, dirname, joinPath, slugify } from "./utils";
 import {
   applyProjectSettings,
   newPage,
+  projectConfigTemplate,
   readBinding,
+  readLegacyBinding,
   readProjectMeta,
   scaffoldFiles,
   writeBinding,
+  LEGACY_BINDING_FILE,
+  PROJECT_CONFIG_FILE,
   type MiniAppProjectMeta,
   type NewPageResult,
   type ProjectBinding,
 } from "./miniapp-project";
 import type { ColorScheme } from "@qchat/miniapp-contracts";
 import type { FsEntry } from "../types";
-
-export const BINDING_FILE = ".qchat/project.json";
 
 export interface Workspace {
   path: string;
@@ -49,6 +51,17 @@ async function readOptional(path: string): Promise<string | null> {
   }
 }
 
+/**
+ * The Studio binding: the `qchat` object of `project.config.json`. A project
+ * written before the move still has `.qchat/project.json`, so its values fill
+ * the gaps until the next save migrates them.
+ */
+export async function readProjectBinding(projectPath: string): Promise<ProjectBinding> {
+  const configText = await readOptional(joinPath(projectPath, PROJECT_CONFIG_FILE));
+  const legacyText = await readOptional(joinPath(projectPath, LEGACY_BINDING_FILE));
+  return { ...readLegacyBinding(legacyText), ...readBinding(configText) };
+}
+
 async function writeFiles(root: string, files: { path: string; content: string }[]) {
   for (const file of files) {
     const target = joinPath(root, file.path);
@@ -68,13 +81,13 @@ export async function openWorkspace(path: string): Promise<Workspace> {
   }
   const meta = readProjectMeta(appJson);
   if (!meta.ok) throw new Error(meta.message);
-  const bindingText = await readOptional(joinPath(path, BINDING_FILE));
+  const binding = await readProjectBinding(path);
   const tree = await api.listTree(path);
   return {
     path,
     name: meta.value.title || basename(path),
     meta: meta.value,
-    binding: readBinding(bindingText),
+    binding,
     tree,
   };
 }
@@ -99,10 +112,11 @@ export async function createWorkspace(
   await api.ensureDirectory(directory);
   await api.ensureDirectory(projectPath);
   await writeFiles(projectPath, scaffold.value);
-  await api.ensureDirectory(joinPath(projectPath, ".qchat"));
+  // The project file is the one WeChat tooling expects; the Studio's app id
+  // lives in its `qchat` object, so no `.qchat/` folder is created here.
   await api.writeText(
-    joinPath(projectPath, BINDING_FILE),
-    writeBinding({ appId: input.appId }),
+    joinPath(projectPath, PROJECT_CONFIG_FILE),
+    projectConfigTemplate({ appId: input.appId }),
   );
   return projectPath;
 }
@@ -133,11 +147,25 @@ export async function saveProjectSettings(
   return next.value;
 }
 
-/** Persist the app/project binding used by the upload and release panels. */
+/**
+ * Persist the app/project binding used by the upload and release panels.
+ *
+ * The values go into `project.config.json` so a project folder carries one
+ * project file instead of a hidden Studio folder; a legacy `.qchat/project.json`
+ * is removed once its values are written, so there is a single source of truth.
+ */
 export async function saveBinding(
   projectPath: string,
   binding: ProjectBinding,
 ): Promise<void> {
-  await api.ensureDirectory(joinPath(projectPath, ".qchat"));
-  await api.writeText(joinPath(projectPath, BINDING_FILE), writeBinding(binding));
+  const configPath = joinPath(projectPath, PROJECT_CONFIG_FILE);
+  await api.writeText(configPath, writeBinding(await readOptional(configPath), binding));
+  const legacyPath = joinPath(projectPath, LEGACY_BINDING_FILE);
+  if ((await readOptional(legacyPath)) === null) return;
+  try {
+    await api.deleteEntry(legacyPath);
+  } catch {
+    // `project.config.json` already holds the values, so a failed cleanup only
+    // leaves a stale copy behind; it is never read while the new one exists.
+  }
 }

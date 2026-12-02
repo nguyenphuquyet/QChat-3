@@ -282,7 +282,7 @@ export interface StudioState {
   cloudSelectProject: (projectId: string) => Promise<void>;
   /** Create the project on the server (or reuse its slug) and bind the folder. */
   cloudCreateProject: () => Promise<void>;
-  /** Write `appId`/`projectId` into `.qchat/project.json`. */
+  /** Write `appId`/`projectId` into `project.config.json`. */
   cloudBind: (projectId: string) => Promise<void>;
   cloudUploadSource: () => Promise<void>;
   cloudBuild: (version: string) => Promise<void>;

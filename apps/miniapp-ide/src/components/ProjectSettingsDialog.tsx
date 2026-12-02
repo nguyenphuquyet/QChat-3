@@ -3,10 +3,9 @@ import { Check, FileJson2, Info, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { COLOR_SCHEMES, PERMISSIONS, type ColorScheme, type Permission } from "@qchat/miniapp-contracts";
 import { useStudio } from "../lib/store";
-import { readBinding } from "../lib/miniapp-project";
+import { readProjectBinding } from "../lib/workspace";
 import { useI18n } from "../lib/useI18n";
-import { cn, errorMessage, joinPath } from "../lib/utils";
-import { api } from "../lib/api";
+import { cn, errorMessage } from "../lib/utils";
 import { Dialog, DialogHeader, Spinner } from "./ui";
 
 export function ProjectSettingsDialog({
@@ -44,11 +43,9 @@ export function ProjectSettingsDialog({
   useEffect(() => {
     if (!open || !projectPath) return;
     let cancelled = false;
-    void api
-      .readText(joinPath(projectPath, ".qchat", "project.json"))
-      .then((text) => {
+    void readProjectBinding(projectPath)
+      .then((binding) => {
         if (cancelled) return;
-        const binding = readBinding(text);
         setAppId(binding.appId ?? null);
         setPermissions(binding.permissions ?? []);
       })

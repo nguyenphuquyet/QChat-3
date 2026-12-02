@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   applyProjectSettings,
   newPage,
+  projectConfigTemplate,
   readBinding,
+  readLegacyBinding,
   readProjectMeta,
   writeBinding,
 } from "../apps/miniapp-ide/src/lib/miniapp-project";
@@ -75,12 +77,58 @@ test("newPage refuses an unsafe route", () => {
   assert.equal(page.ok, false);
 });
 
-test("the binding round-trips through .qchat/project.json text", () => {
-  const text = writeBinding({ appId: "com.example.cafe", projectId: "p_123" });
+test("the binding lives in project.config.json and keeps WeChat's keys", () => {
+  const wechat = JSON.stringify({
+    appid: "touristappid",
+    projectname: "coffeego",
+    setting: { es6: true },
+    qchat: { appId: "old" },
+  });
+  const text = writeBinding(wechat, {
+    appId: "com.example.cafe",
+    projectId: "p_123",
+    permissions: ["storage"],
+  });
+  const config = JSON.parse(text);
+  assert.equal(config.appid, "touristappid");
+  assert.equal(config.projectname, "coffeego");
+  assert.deepEqual(config.setting, { es6: true });
+  assert.deepEqual(config.qchat, {
+    appId: "com.example.cafe",
+    projectId: "p_123",
+    permissions: ["storage"],
+  });
   assert.deepEqual(readBinding(text), {
     appId: "com.example.cafe",
     projectId: "p_123",
+    permissions: ["storage"],
   });
+  // WeChat's lowercase `appid` is not a Studio app id.
+  assert.deepEqual(readBinding(JSON.stringify({ appid: "touristappid" })), {});
   assert.deepEqual(readBinding(null), {});
   assert.deepEqual(readBinding("{"), {});
+});
+
+test("an empty binding removes the qchat object instead of writing {}", () => {
+  const text = writeBinding(JSON.stringify({ compileType: "miniprogram", qchat: { appId: "x" } }), {});
+  const config = JSON.parse(text);
+  assert.equal("qchat" in config, false);
+  assert.equal(config.compileType, "miniprogram");
+});
+
+test("a new project file carries the WeChat shape and the qchat object", () => {
+  const config = JSON.parse(projectConfigTemplate({ appId: "qchat.demo" }));
+  assert.equal(config.compileType, "miniprogram");
+  assert.equal(config.libVersion, "latest");
+  assert.deepEqual(config.qchat, { appId: "qchat.demo" });
+});
+
+test("the legacy .qchat/project.json still parses for the one-time migration", () => {
+  assert.deepEqual(readLegacyBinding(JSON.stringify({ appId: "qchat.demo", permissions: ["storage"] })), {
+    appId: "qchat.demo",
+    permissions: ["storage"],
+  });
+  assert.deepEqual(readLegacyBinding(JSON.stringify({ appId: "x", permissions: ["nope"] })), { appId: "x" });
+  assert.deepEqual(readLegacyBinding(null), {});
+  assert.deepEqual(readLegacyBinding("{"), {});
 });

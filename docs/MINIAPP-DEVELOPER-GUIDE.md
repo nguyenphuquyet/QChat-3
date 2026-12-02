@@ -103,9 +103,12 @@ Page({
 ## 2. Project layout
 
 - A project **is** the package directory. Studio adds only `.qchat/`, which is
-  local metadata and build output, not part of the package.
-- `.qchat/project.json` stores `appId`, `projectId` and the permission
-  declarations used by the next build. It is not uploaded and not shipped.
+  local build output and simulator state, not part of the package.
+- `project.config.json` stores `appId`, `projectId` and the permission
+  declarations used by the next build, inside its `qchat` object. The file is
+  the one WeChat tooling already uses, so a project folder also opens in WeChat
+  DevTools; Studio preserves every key it does not own, and the compiler never
+  ships the file in a package.
 - A page route is a package-relative path without an extension, for example
   `pages/index/index`. It must be listed in `app.json` `pages`.
 - Files are referenced by package-relative paths with `/` separators. Absolute

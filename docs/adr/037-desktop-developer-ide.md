@@ -184,9 +184,9 @@ the v1 envelope (`{ error: { code, details? }, requestId }`) and are shown with
 the request id. The IDE never calls `/api/miniapps/*`.
 
 Binding a local folder to a server project stores the project id in the folder
-(`.qchat/project.json`, a non-secret file). The source upload is a deterministic
-archive of the package directory, so a re-upload of unchanged files has the same
-content hash and the build pins one revision.
+(`project.config.json`, the `qchat` object, a non-secret file). The source upload
+is a deterministic archive of the package directory, so a re-upload of unchanged
+files has the same content hash and the build pins one revision.
 
 ### 8. Releases and device preview
 

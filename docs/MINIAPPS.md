@@ -236,10 +236,11 @@ Studio simulator is not device evidence.
 ## Studio
 
 `apps/miniapp-ide` is the desktop IDE. A project *is* the WXML package folder
-(`app.json`, `app.js`, `app.wxss`, pages under `pages/*`); Studio writes only
-its own `.qchat/project.json` (`appId`, `projectId`, permission declarations)
-and `.qchat/build/` artifacts. Build runs the real compiler through a bundled
-sidecar and writes `build/view.json`, `manifest.json` and a `.qxpkg`.
+(`app.json`, `app.js`, `app.wxss`, pages under `pages/*`); Studio keeps its own
+metadata in the `qchat` object of `project.config.json` (`appId`, `projectId`,
+permission declarations) and writes `.qchat/build/` artifacts. Build runs the
+real compiler through a bundled sidecar and writes `build/view.json`,
+`manifest.json` and a `.qxpkg`.
 The simulator runs the Service Runtime in Node and the View Runtime in an
 iframe over the same bridge a device uses. The Cloud panel signs in to
 `/api/v1`, uploads a source ZIP, queues builds, downloads the built package,

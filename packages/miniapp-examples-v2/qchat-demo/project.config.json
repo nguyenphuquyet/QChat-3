@@ -1,0 +1,7 @@
+{
+  "compileType": "miniprogram",
+  "libVersion": "latest",
+  "qchat": {
+    "appId": "qchat.demo"
+  }
+}

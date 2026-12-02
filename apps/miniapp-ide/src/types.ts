@@ -47,7 +47,7 @@ export interface Project {
   name: string;
   /** Present when the folder is a WXML package opened by the workspace. */
   mini: MiniAppProjectMeta | null;
-  /** The IDE-only `.qchat/project.json` link to a server app, when present. */
+  /** The `qchat` object of `project.config.json`, when present. */
   binding: ProjectBinding | null;
 }
 
@@ -109,7 +109,7 @@ export interface Settings {
 export interface NewProjectInput {
   name: string;
   directory: string;
-  /** Stable app id written to `.qchat/project.json`. */
+  /** Stable app id written to the `qchat` object of `project.config.json`. */
   appId: string;
   scheme: ColorScheme;
 }

@@ -5852,3 +5852,45 @@ and its meta shared one line. `pages/home`, the entry page, looked right.
 - `UNVERIFIED`: the phone. The client and the device host both ship inside the
   APK, so this needs a rebuild from this commit; the demo package does not
   change (its `view.json` already carries the per-page CSS).
+
+### 22.37 Project metadata moved into project.config.json
+
+Written 2026-12-02, after the owner asked why a project needs a hidden `.qchat/`
+folder when a WeChat project is a folder plus `project.config.json` and
+`sitemap.json` (ADR 043).
+
+- `.qchat/project.json` held three fields the Studio owns: `appId`,
+  `projectId` and the `permissions` the next build declares. Everything else in
+  `.qchat/` is output: `build/view.json`, `manifest.json`, the `.qxpkg`, the
+  simulator's `storage.json` and `source.zip`.
+- The binding now lives in the `qchat` object of `project.config.json`. The file
+  is merged, not replaced: WeChat DevTools writes the same document, so
+  `appid`, `projectname`, `setting` and every other key survive a Studio save,
+  and only `qchat` is rewritten. Only `qchat` is read, so WeChat's lowercase
+  `appid` (`touristappid`) can never be mistaken for a QChat app id.
+- A new project writes one `project.config.json` (`compileType`, `libVersion`,
+  `qchat`) and no `.qchat/` folder. An older project still opens: the binding is
+  read from `project.config.json` first and the legacy file second, and the
+  first save writes the values across and deletes `.qchat/project.json`.
+- `sitemap.json` is deliberately not created. It is a WeChat search-index file
+  with a fixed shape, the compiler never reads it, and the package builder would
+  ship it verbatim (it is not in `SKIP_ROOT_FILES`). `project.config.json` is in
+  that list, so the new metadata can never reach a `.qxpkg`.
+- `.qchat/` is now only a cache. The build, simulator and source commands are
+  unchanged, so the Packages panel, the build directory reveal and the
+  simulator's persistent storage keep working.
+
+**Labels**
+
+- `VERIFIED`: `tests/miniapp-ide-project.test.ts` 10/10 (WeChat keys survive a
+  save, only `qchat` changes, an empty binding removes the object, the new
+  project template, `readBinding` ignores `appid`, the legacy file still
+  parses), root `pnpm typecheck` clean, `pnpm check:miniapp` clean (isolation,
+  WebView assets, `service-host.js`), `check:legacy` OK.
+- `VERIFIED`: the demo builds with its new `project.config.json`
+  (`ok: true`, no diagnostics) and the `.qxpkg` lists no `project.config.json`
+  or `sitemap.json`; `@qchat/miniapp-test-harness` 32/32 and
+  `@qchat/miniapp-compiler` 141/141 unchanged.
+- `UNVERIFIED`: the Studio window itself. Opening a project, the settings
+  dialog and the migration path are covered by the pure functions and the
+  typecheck, but the desktop app was not launched.
