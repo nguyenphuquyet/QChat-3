@@ -114,7 +114,11 @@ rejects a missing or mismatched bundle, and runs the existing engine and view.
   (STATUS.md §22.22).
 - **CSS:** the host reads the page's compiled `css` from `build/view.json` and
   injects it as a `<style>` element before `start`; the bundle's `formatVersion`
-  is checked and an unknown version is refused.
+  is checked and an unknown version is refused. One WebView draws the whole page
+  stack, so the entry page's sheet is only the first one: the `tree` that starts
+  any page carries that page's compiled `css` in the render payload, and the view
+  rewrites the same `<style id="qchat-page-style">` element in the same frame
+  (STATUS.md §22.36).
 - **Bridge:** `WebViewCompat.addWebMessageListener` with the exact origin above;
   a message from another origin or frame is `BRIDGE_ORIGIN_REJECTED`.
   `addJavascriptInterface` is not used. The listener is bound to one app,

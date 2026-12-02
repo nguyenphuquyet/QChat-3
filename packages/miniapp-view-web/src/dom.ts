@@ -34,6 +34,8 @@ export interface DomEventLike {
 export interface DomElementLike extends DomNodeLike {
   readonly childNodes: ArrayLike<DomNodeLike>;
   readonly style?: DomStyleLike;
+  /** Text content; the view writes the page stylesheet through it. */
+  textContent: string;
   readonly value?: unknown;
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
@@ -53,6 +55,13 @@ export interface DomDocumentLike {
 
 /** The page root the host serves and the renderer draws into. */
 export const VIEW_ROOT_ID = "qchat-root";
+
+/**
+ * The `<style>` element the host injects for the entry page and the view client
+ * reuses for every later page. One WebView draws the whole page stack, so the
+ * stylesheet has to follow the page that is on screen.
+ */
+export const VIEW_STYLE_ID = "qchat-page-style";
 
 /** WXML event names that differ from their DOM event. */
 const WXML_TO_DOM_EVENT: Readonly<Record<string, string>> = { tap: "click" };

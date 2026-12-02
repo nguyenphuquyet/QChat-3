@@ -60,14 +60,23 @@ export type RenderUpdate =
   | { kind: "tree"; tree: RenderNode; theme: ResolvedTheme }
   | { kind: "ops"; ops: readonly RenderOp[]; theme: ResolvedTheme };
 
+/** Longest page stylesheet a render payload may carry. */
+export const MAX_PAGE_CSS_CHARS = 512 * 1024;
+
 /**
  * The `view.render` payload. `seq` is monotonic per service runtime: a view
  * applies a payload only when its `seq` is greater than the last applied one.
+ *
+ * `css` is the page's compiled stylesheet (app WXSS, then the page WXSS and its
+ * components). One WebView draws the whole page stack, so the `tree` that
+ * starts a page also carries that page's CSS and the view swaps the stylesheet
+ * before the tree paints; `ops` never carry it.
  */
 export interface RenderPayload {
   pageId: string;
   seq: number;
   update: RenderUpdate;
+  css?: string;
 }
 
 /**
@@ -257,6 +266,12 @@ export function validateRenderPayload(value: unknown): value is RenderPayload {
   const payload = value as Record<string, unknown>;
   if (typeof payload.pageId !== "string" || !/^p[0-9]{1,9}$/.test(payload.pageId)) return false;
   if (typeof payload.seq !== "number" || !Number.isSafeInteger(payload.seq) || payload.seq < 1) return false;
+  if (
+    payload.css !== undefined &&
+    (typeof payload.css !== "string" || payload.css.length > MAX_PAGE_CSS_CHARS)
+  ) {
+    return false;
+  }
   const update = payload.update;
   if (typeof update !== "object" || update === null || Array.isArray(update)) return false;
   const entry = update as Record<string, unknown>;

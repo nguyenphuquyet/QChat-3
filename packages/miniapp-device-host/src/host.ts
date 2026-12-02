@@ -240,6 +240,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   let currentPageId: string | null = null;
   let tree: RenderNode | null = null;
   let sequence = 0;
+  /** The stylesheet the view currently holds, so it is sent once per page. */
+  let lastCss: string | null = null;
   // The Dart host opens the first page itself, so the allocator continues from
   // that id instead of handing out `p1` a second time.
   let pageSequence = Number(config.pageId.slice(1)) || 0;
@@ -339,9 +341,20 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       currentPageId = pageId;
       tree = next;
       sequence += 1;
+      // The WebView draws every page of the session, but the host only injects
+      // the entry page's stylesheet before start. A tree for another page
+      // carries that page's CSS so the view can swap it in the same frame.
+      const css = record.page.css;
+      const withCss = css !== lastCss;
+      if (withCss) lastCss = css;
       push({
         kind: VIEW_RENDER_EVENT,
-        payload: { pageId, seq: sequence, update: { kind: "tree", tree: next, theme: pageTheme(record.page) } },
+        payload: {
+          pageId,
+          seq: sequence,
+          update: { kind: "tree", tree: next, theme: pageTheme(record.page) },
+          ...(withCss ? { css } : {}),
+        },
       });
     } finally {
       rendering = false;

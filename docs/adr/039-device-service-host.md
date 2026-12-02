@@ -77,7 +77,7 @@ Every interaction is one JSON string in and one object out:
 
 | kind | meaning |
 | --- | --- |
-| `view.render` | `{pageId, seq, update}` for the WebView |
+| `view.render` | `{pageId, seq, update}` for the WebView; a `tree` may also carry the page's `css` |
 | `view.theme` | the page's resolved `light`/`dark` |
 | `view.destroy` | the page must remove its tree; the view stays open for the page below |
 | `host.request` | `{id, method, params}` the Dart host must answer |

@@ -74,7 +74,12 @@ __qchatView.destroy()
   may name another page of the same session, because `wx.navigateTo` and
   `wx.navigateBack` replace the drawn page inside the same WebView. A path
   `ops` payload must still name the page on screen, so a late update for a page
-  that was popped cannot patch the wrong tree (`STATUS.md` A22.35);
+  that was popped cannot patch the wrong tree (`STATUS.md` §22.35);
+- a `tree` may also carry `css`, the page's compiled stylesheet. The host can
+  only inject the entry page's CSS before `start`, so the view keeps one
+  `<style id="qchat-page-style">` element and rewrites it from the tree that
+  starts a page; the sheet and the tree are written in the same frame, and an
+  `ops` payload never carries CSS (`STATUS.md` §22.36);
 - `view.destroy` removes the drawn page and keeps the client alive: the page
   pop is followed by the `tree` of the page that becomes visible. Only the
   host's `__qchatView.destroy()` closes the page for good;

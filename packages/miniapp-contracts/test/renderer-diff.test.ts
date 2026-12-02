@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  MAX_PAGE_CSS_CHARS,
   canReuseRenderNode,
   diffRenderTree,
   validateRenderOp,
@@ -145,4 +146,13 @@ test("render payloads carry a page, a sequence and one validated update", () => 
   assert.equal(validateRenderPayload({ pageId: "p1", seq: 1, update: { kind: "ops", ops: [], theme: "light" } }), true);
   assert.equal(validateRenderPayload({ pageId: "p1", seq: 1, update: { kind: "nope", theme: "light" } }), false);
   assert.equal(validateRenderPayload(null), false);
+});
+
+test("a tree may carry the page stylesheet, and only a bounded string", () => {
+  const tree = view([text("a")]);
+  const payload = { pageId: "p1", seq: 1, update: { kind: "tree", tree, theme: "light" } };
+  assert.equal(validateRenderPayload({ ...payload, css: ".a{color:red}" }), true);
+  assert.equal(validateRenderPayload({ ...payload, css: "" }), true);
+  assert.equal(validateRenderPayload({ ...payload, css: 42 }), false);
+  assert.equal(validateRenderPayload({ ...payload, css: "x".repeat(MAX_PAGE_CSS_CHARS + 1) }), false);
 });

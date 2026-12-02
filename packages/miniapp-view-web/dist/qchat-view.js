@@ -230,6 +230,7 @@ var QChatView = (() => {
   }
 
   // ../miniapp-contracts/src/renderer.ts
+  var MAX_PAGE_CSS_CHARS = 512 * 1024;
   var VIEW_RENDER_EVENT = "view.render";
   var VIEW_THEME_EVENT = "view.theme";
   var VIEW_DESTROY_EVENT = "view.destroy";
@@ -317,6 +318,9 @@ var QChatView = (() => {
     const payload = value;
     if (typeof payload.pageId !== "string" || !/^p[0-9]{1,9}$/.test(payload.pageId)) return false;
     if (typeof payload.seq !== "number" || !Number.isSafeInteger(payload.seq) || payload.seq < 1) return false;
+    if (payload.css !== void 0 && (typeof payload.css !== "string" || payload.css.length > MAX_PAGE_CSS_CHARS)) {
+      return false;
+    }
     const update = payload.update;
     if (typeof update !== "object" || update === null || Array.isArray(update)) return false;
     const entry = update;
@@ -667,6 +671,7 @@ var QChatView = (() => {
 
   // src/dom.ts
   var VIEW_ROOT_ID = "qchat-root";
+  var VIEW_STYLE_ID = "qchat-page-style";
   var WXML_TO_DOM_EVENT = { tap: "click" };
   var TAG = /^wx-[a-z][a-z0-9-]{0,61}$/;
   var URL_ATTRIBUTES = /* @__PURE__ */ new Set(["src", "poster"]);
@@ -816,6 +821,7 @@ var QChatView = (() => {
     const adapter = createBrowserDomAdapter(options.document, options.root);
     let destroyed = false;
     let transportLost = false;
+    let styleElement = null;
     function send(message) {
       if (destroyed || transportLost) return false;
       try {
@@ -870,12 +876,26 @@ var QChatView = (() => {
       if (payload.pageId !== drawn && payload.update.kind !== "tree") {
         return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
       }
+      let status;
       try {
-        return { ok: true, status: session.apply(payload) };
+        status = session.apply(payload);
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : "The render payload was rejected.";
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", message));
       }
+      if (payload.css !== void 0 && status !== "ignored") applyPageStyle(payload.css);
+      return { ok: true, status };
+    }
+    function applyPageStyle(css) {
+      if (styleElement === null) {
+        styleElement = options.document.getElementById(VIEW_STYLE_ID);
+        if (styleElement === null) {
+          styleElement = options.document.createElement("style");
+          styleElement.setAttribute("id", VIEW_STYLE_ID);
+          options.document.documentElement.appendChild(styleElement);
+        }
+      }
+      styleElement.textContent = css;
     }
     function applyTheme(payload) {
       if (!hasOnlyKeys(payload, ["theme"]) || !isResolvedTheme(payload.theme)) {

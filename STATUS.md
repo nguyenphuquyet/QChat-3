@@ -5801,3 +5801,54 @@ with `BRIDGE_PAGE_MISMATCH` and "The render payload is bound to another page."
   installer builds.
 - `UNVERIFIED`: the phone. The client ships inside the APK, so it needs a rebuild
   from this commit; the demo package itself does not change.
+
+### 22.36 A second page drew with the first page's stylesheet
+
+Written 2026-12-02, after the owner sent a phone screenshot of `pages/detail`:
+the page rendered, but the nav had no background, no back chevron and no
+padding, `Tag`/`Health` and `Estimate`/`20 minutes` ran together, and the title
+and its meta shared one line. `pages/home`, the entry page, looked right.
+
+- The compile is per page: `css` is the app WXSS followed by **that** page's
+  WXSS and its components (ADR 011 A1), so two pages' sheets are not
+  interchangeable - `pages/detail/detail` has `.nav { position: sticky;
+  background: var(--bg) }` and `.meta-row { display: flex }`, `pages/home/home`
+  has neither. The WebView host read `build/view.json` once, for
+  `binding.route`, and injected that one `<style>` before `start`. Since
+  `wx.navigateTo` draws the next page in the same WebView, the detail page kept
+  the home page's sheet: every `app.wxss` rule (cards, buttons, eyebrows) still
+  matched, while every page-only rule was gone. That is exactly what the
+  screenshot shows.
+- The device host also dropped the CSS when it loaded the package
+  (`DevicePage` kept `wxml` and `config` only), so nothing downstream could fix
+  it.
+- `RenderPayload` now has an optional `css`, bounded at 512 Ki characters and
+  validated with the rest of the payload. The device host keeps the page's
+  compiled CSS in `DevicePage` and attaches it to the `tree` that starts a page,
+  once per change (`ops` never carry it). The view client keeps one
+  `<style id="qchat-page-style">` element - the one the host injected - and
+  rewrites its text from that tree, in the same frame as the tree write.
+- No Dart, Kotlin or Swift change: `miniapp_service_host.dart` already forwards
+  the `view.render` payload untouched, and both native listeners hand the whole
+  message to `__qchatView.receive`.
+
+**Labels**
+
+- `VERIFIED`: `@qchat/miniapp-contracts` 65/65 (a tree may carry a bounded CSS
+  string, an `ops` payload cannot), `@qchat/miniapp-device-host` 15/15 (the
+  entry tree carries `.page{padding:8px}`, a patch carries none, the about tree
+  carries `""` so the previous page's rules are dropped, and going back carries
+  the first page's sheet again), `@qchat/miniapp-view-web` 32/32 (the sheet is
+  created when the host injected none, the injected element is reused, a page
+  switch rewrites it, an `ops` payload leaves it alone, an oversized sheet is
+  rejected before it touches the page), `@qchat/miniapp-view-runtime` 59/59 and
+  `@qchat/miniapp-test-harness` 32/32 unchanged, `pnpm check:miniapp` clean
+  after rebuilding both assets, root typecheck clean, `check:legacy` OK.
+- `VERIFIED`: replay of the real demo through the real device host and the real
+  view client, with the Dart host's envelope stamping: home `p1` tree + 23,907
+  bytes of home CSS, `onOpenTask` -> detail `p2` tree + 11,354 bytes whose sheet
+  matches `.meta-row{...display:flex}` and `.nav{...position:sticky}`,
+  `onBack` -> home `p1` tree + the same 23,907 bytes, zero `view.error`.
+- `UNVERIFIED`: the phone. The client and the device host both ship inside the
+  APK, so this needs a rebuild from this commit; the demo package does not
+  change (its `view.json` already carries the per-page CSS).

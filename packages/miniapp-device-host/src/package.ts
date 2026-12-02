@@ -29,6 +29,12 @@ export interface DevicePage {
   route: string;
   config: Record<string, unknown>;
   wxml: CompiledWxml;
+  /**
+   * Compiled app WXSS followed by this page's WXSS and its components. The view
+   * shows one page at a time in one WebView, so the page's CSS travels with the
+   * tree that starts it.
+   */
+  css: string;
 }
 
 export interface DeviceAppConfig {
@@ -201,6 +207,7 @@ export function loadDevicePackage(files: Readonly<Record<string, string>>): Devi
       route,
       config,
       wxml: reviveWxml(checkWxml(page.wxml, `page ${route}`), componentTemplates),
+      css: typeof page.css === "string" ? page.css : "",
     });
   }
 

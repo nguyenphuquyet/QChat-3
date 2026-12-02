@@ -708,6 +708,7 @@
   }
 
   // packages/miniapp-contracts/src/renderer.ts
+  var MAX_PAGE_CSS_CHARS = 512 * 1024;
   var VIEW_RENDER_EVENT = "view.render";
   var VIEW_THEME_EVENT = "view.theme";
   var VIEW_DESTROY_EVENT = "view.destroy";
@@ -3846,7 +3847,8 @@ true;`;
       pages.set(route, {
         route,
         config,
-        wxml: reviveWxml(checkWxml(page.wxml, `page ${route}`), componentTemplates)
+        wxml: reviveWxml(checkWxml(page.wxml, `page ${route}`), componentTemplates),
+        css: typeof page.css === "string" ? page.css : ""
       });
     }
     return { app, pages, read };
@@ -4040,6 +4042,7 @@ true;`;
     let currentPageId = null;
     let tree = null;
     let sequence = 0;
+    let lastCss = null;
     let pageSequence = Number(config.pageId.slice(1)) || 0;
     let hostTheme = isResolvedTheme(config.theme) ? config.theme : "light";
     let rendering = false;
@@ -4127,9 +4130,17 @@ true;`;
         currentPageId = pageId;
         tree = next;
         sequence += 1;
+        const css = record.page.css;
+        const withCss = css !== lastCss;
+        if (withCss) lastCss = css;
         push({
           kind: VIEW_RENDER_EVENT,
-          payload: { pageId, seq: sequence, update: { kind: "tree", tree: next, theme: pageTheme(record.page) } }
+          payload: {
+            pageId,
+            seq: sequence,
+            update: { kind: "tree", tree: next, theme: pageTheme(record.page) },
+            ...withCss ? { css } : {}
+          }
         });
       } finally {
         rendering = false;

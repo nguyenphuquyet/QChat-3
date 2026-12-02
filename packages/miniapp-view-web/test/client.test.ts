@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   MAX_BRIDGE_MESSAGE_BYTES,
+  MAX_PAGE_CSS_CHARS,
   type BridgeEvent,
   type ElementNode,
 } from "@qchat/miniapp-contracts";
@@ -10,6 +11,7 @@ import {
   createViewClient,
   FakeElement,
   FakeEvent,
+  VIEW_STYLE_ID,
   type ViewClient,
   type ViewClientResult,
 } from "../src/index.js";
@@ -327,6 +329,60 @@ test("the handle's destroy closes the page for good", () => {
   assert.deepEqual(ok(client.destroy()), { ok: true, status: "destroyed" });
   assert.equal(root.children.length, 0);
   assert.equal(rejected(client.receive(event("view.render", tree(2, "again")))).error.code, "BRIDGE_PAGE_CLOSED");
+});
+
+test("the tree that starts a page swaps in that page's stylesheet", () => {
+  const { document, client } = setup();
+  ok(client.receive(event("view.render", { ...tree(1, "home"), css: ".home{color:red}" })));
+  const style = document.documentElement.children.find(
+    (child) => child instanceof FakeElement && child.tag === "style",
+  ) as FakeElement | undefined;
+  assert.ok(style, "the view creates a style element when the host injected none");
+  assert.equal(style.getAttribute("id"), VIEW_STYLE_ID);
+  assert.equal(style.textContent, ".home{color:red}");
+
+  // `wx.navigateTo`: the same element now holds the new page's CSS.
+  ok(client.receive(event("view.render", { ...tree(2, "detail", "dark", "p2"), css: ".detail{padding:0}" })));
+  assert.equal(style.textContent, ".detail{padding:0}");
+  assert.equal(
+    document.documentElement.children.filter((child) => child instanceof FakeElement && child.tag === "style").length,
+    1,
+  );
+
+  // Path ops never carry CSS and never touch the stylesheet.
+  ok(client.receive(event("view.render", { pageId: "p2", seq: 3, update: { kind: "ops", theme: "dark", ops: [{ op: "setText", path: [0, 0], text: "x" }] } })));
+  assert.equal(style.textContent, ".detail{padding:0}");
+});
+
+test("a stylesheet the host injected before start is reused", () => {
+  const page = createFakePage();
+  const injected = page.document.createElement("style");
+  injected.setAttribute("id", VIEW_STYLE_ID);
+  page.document.register(VIEW_STYLE_ID, injected);
+  page.document.documentElement.appendChild(injected);
+  const client = createViewClient({
+    document: page.document,
+    root: page.root,
+    binding,
+    send: () => undefined,
+    now: () => 42,
+  });
+
+  ok(client.receive(event("view.render", { ...tree(1, "home"), css: ".entry{color:red}" })));
+  assert.equal(injected.textContent, ".entry{color:red}");
+  assert.equal(page.document.documentElement.children.length, 2, "the page root plus the one style element");
+});
+
+test("a tree with an oversized stylesheet is rejected before it touches the page", () => {
+  const { document, client } = setup();
+  const result = rejected(
+    client.receive(event("view.render", { ...tree(1, "home"), css: "x".repeat(MAX_PAGE_CSS_CHARS + 1) })),
+  );
+  assert.equal(result.error.code, "BRIDGE_INVALID_MESSAGE");
+  assert.equal(
+    document.documentElement.children.filter((child) => child instanceof FakeElement && child.tag === "style").length,
+    0,
+  );
 });
 
 test("an unsafe tree is rejected before it reaches the DOM", () => {

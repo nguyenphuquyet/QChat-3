@@ -220,6 +220,13 @@ hidden app exists.
   `wx.navigateBack` first removes the popped tree and then repaints the page
   that becomes visible; a page change never reloads or closes the view
   (`STATUS.md` §22.35).
+- **Stylesheet.** Each compiled page's `css` is the app WXSS followed by that
+  page's WXSS and its components, so it is not interchangeable between pages.
+  The host injects the entry page's sheet before the view starts, and every tree
+  that starts a page carries that page's sheet; the view rewrites the single
+  `<style id="qchat-page-style">` element before the tree paints. Without this a
+  second page drew with the entry page's rules, which on the phone lost the
+  detail page's sticky `.nav` and its `display:flex` rows (`STATUS.md` §22.36).
 
 The on-device Service Runtime answers `wx.showToast`; every other host API is
 `API_UNSUPPORTED` until its device adapter ships (ADR 039). A phone shows a real

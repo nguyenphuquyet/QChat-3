@@ -205,6 +205,33 @@ test("navigateTo opens the next page and navigateBack restores the first", () =>
   assert.ok(backTree && texts(backTree).includes("Count: 0"));
 });
 
+test("each page's stylesheet travels with the tree that starts it", () => {
+  const device = host();
+  const first = must(device.command("open", {}));
+  const entry = first.messages.find((entry) => entry.kind === "view.render");
+  assert.ok(entry);
+  // The host only injects the entry page's CSS before start; the tree repeats
+  // it, so the view owns one path for every page.
+  assert.equal((entry.payload as { css?: string }).css, ".page{padding:8px}");
+
+  const patched = must(device.command("event", tap("onIncrement")));
+  const patch = patched.messages.find((entry) => entry.kind === "view.render");
+  assert.ok(patch);
+  assert.equal("css" in (patch.payload as unknown as Record<string, unknown>), false, "a patch never carries CSS");
+
+  const opened = must(device.command("event", tap("onAbout")));
+  const about = opened.messages.filter((entry) => entry.kind === "view.render").at(-1);
+  assert.ok(about);
+  // `pages/about/about` has no WXSS of its own, so the view is told to drop the
+  // previous page's rules instead of inheriting them.
+  assert.equal((about.payload as { css?: string }).css, "");
+
+  const returned = must(device.command("event", tap("onBack")));
+  const back = returned.messages.filter((entry) => entry.kind === "view.render").at(-1);
+  assert.ok(back);
+  assert.equal((back.payload as { css?: string }).css, ".page{padding:8px}");
+});
+
 test("theme changes reach the page only when it follows the host", () => {
   const device = host();
   must(device.command("open", {}));

@@ -79,6 +79,12 @@ export class FakeElement implements DomElementLike {
     return this.children.map((child) => (child instanceof FakeText ? child.data : child.textContent)).join("");
   }
 
+  set textContent(value: string) {
+    for (const child of this.children) child.parent = null;
+    this.children.length = 0;
+    if (value.length > 0) this.attach(new FakeText(value), 0);
+  }
+
   setAttribute(name: string, value: string): void {
     this.attributes.set(name, value);
   }

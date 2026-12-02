@@ -6,9 +6,11 @@
  *
  * - the host starts it with the app/session/page binding it issued;
  * - every later message is a bridge event bound to that same triple;
- * - `view.render` applies the first full tree, then path operations;
+ * - `view.render` applies the first full tree, then path operations; the tree
+ *   that starts a page also carries that page's stylesheet;
  * - `view.theme` changes the page root only, never the tree;
- * - `view.destroy` removes the tree and closes the page;
+ * - `view.destroy` removes the drawn tree and keeps the view open, because the
+ *   next page of the same session is drawn by the same WebView;
  * - page events travel back as `view.event`, rejections as `view.error`.
  *
  * The client never compiles WXML, never fetches, and never writes HTML.
@@ -39,6 +41,7 @@ import {
 import { createRenderSession, createViewRenderer, type RenderSession } from "@qchat/miniapp-view-runtime";
 import {
   createBrowserDomAdapter,
+  VIEW_STYLE_ID,
   type BrowserDomAdapter,
   type DomDocumentLike,
   type DomElementLike,
@@ -98,6 +101,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   const adapter: BrowserDomAdapter = createBrowserDomAdapter(options.document, options.root);
   let destroyed = false;
   let transportLost = false;
+  /** The `<style>` element that carries the page that is on screen. */
+  let styleElement: DomElementLike | null = null;
 
   function send(message: BridgeEvent): boolean {
     if (destroyed || transportLost) return false;
@@ -163,12 +168,31 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (payload.pageId !== drawn && payload.update.kind !== "tree") {
       return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
     }
+    let status: ViewClientStatus;
     try {
-      return { ok: true, status: session.apply(payload) };
+      status = session.apply(payload);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "The render payload was rejected.";
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", message));
     }
+    // The stylesheet belongs to the page, and the host can only inject the entry
+    // page's CSS before the view starts. A tree for another page carries that
+    // page's CSS, so the same `<style>` element is rewritten here; the tree and
+    // the stylesheet then paint together, in one frame.
+    if (payload.css !== undefined && status !== "ignored") applyPageStyle(payload.css);
+    return { ok: true, status };
+  }
+
+  function applyPageStyle(css: string): void {
+    if (styleElement === null) {
+      styleElement = options.document.getElementById(VIEW_STYLE_ID);
+      if (styleElement === null) {
+        styleElement = options.document.createElement("style");
+        styleElement.setAttribute("id", VIEW_STYLE_ID);
+        options.document.documentElement.appendChild(styleElement);
+      }
+    }
+    styleElement.textContent = css;
   }
 
   function applyTheme(payload: Record<string, unknown>): ViewClientResult {
