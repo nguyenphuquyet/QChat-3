@@ -556,6 +556,120 @@ test("video plays a package source and drops a remote poster", () => {
   assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "error"), false);
 });
 
+test("canvas draws actions and exports a data URL", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cv2d" });
+  const result = await element.__qchatCommand("draw", {
+    actions: [
+      { op: "set", key: "fillStyle", value: "#ff0000" },
+      { op: "call", method: "fillRect", args: [0, 0, 10, 10] },
+      { op: "call", method: "beginPath", args: [] },
+      { op: "call", method: "arc", args: [5, 5, 4, 0, 6.283] },
+      { op: "call", method: "fill", args: [] },
+    ],
+  });
+  assert.equal(result.applied, 5);
+  const context = element.__qchatCanvas.getContext("2d");
+  assert.ok(context.operations.some((entry: any) => entry.name === "fillRect"));
+  assert.ok(context.operations.some((entry: any) => entry.name === "arc"));
+  const exported = await element.__qchatCommand("export", { fileType: "jpg", quality: 0.8 });
+  assert.match(String(exported.dataUrl), /^data:image\/jpeg;base64,/);
+});
+
+test("canvas rejects an unknown action and an unsupported type", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { type: "webgl" });
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "error"), true);
+  await assert.rejects(
+    element.__qchatCommand("draw", { actions: [{ op: "bogus" }] }),
+    (error: any) => error.code === "CANVAS_INVALID_ACTION",
+  );
+});
+
+test("canvas resizes explicitly and reports its node size", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", {});
+  const resized = await element.__qchatCommand("resize", { width: 200, height: 100 });
+  assert.deepEqual({ width: resized.width, height: resized.height }, { width: 200, height: 100 });
+  const described = element.__qchatDescribe();
+  assert.equal(described.width, 200);
+  assert.equal(described.height, 100);
+});
+
+test("camera starts, emits initdone and captures a frame", async () => {
+  const { make } = setup();
+  const element = make("wx-camera", { "device-position": "front" });
+  for (let index = 0; index < 5; index += 1) await Promise.resolve();
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "initdone"), true);
+  element.__qchatVideo.videoWidth = 640;
+  element.__qchatVideo.videoHeight = 480;
+  const photo = await element.__qchatCommand("takePhoto", { quality: "high" });
+  assert.match(String(photo.tempImagePath), /^data:image\/jpeg;base64,/);
+  assert.equal(photo.width, 640);
+  assert.equal(photo.height, 480);
+  await element.__qchatCommand("stop", {});
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "stop"), true);
+});
+
+test("camera reports a refused permission instead of pretending to capture", async () => {
+  const { make, shim } = setup();
+  shim.setCameraError("Permission denied");
+  const element = make("wx-camera", {});
+  for (let index = 0; index < 5; index += 1) await Promise.resolve();
+  const error = element.dispatched.find((entry: ShimEvent) => entry.type === "error");
+  assert.ok(error);
+  assert.match(String(detailOf(error).errMsg), /Permission denied/);
+  await assert.rejects(
+    element.__qchatCommand("takePhoto", {}),
+    (cause: any) => cause.code === "CAMERA_NOT_READY",
+  );
+});
+
+test("camera reports mode=scanCode as unsupported", async () => {
+  const { make } = setup();
+  const element = make("wx-camera", { mode: "scanCode" });
+  for (let index = 0; index < 5; index += 1) await Promise.resolve();
+  const error = element.dispatched.find((entry: ShimEvent) => entry.type === "error");
+  assert.ok(error);
+  assert.equal(detailOf(error).code, "CAMERA_SCAN_UNSUPPORTED");
+});
+
+test("map draws, reports center and scale, and forwards a marker tap", async () => {
+  const { make } = setup();
+  const element = make("wx-map", {
+    longitude: "116.397428",
+    latitude: "39.90923",
+    scale: "16",
+    markers: JSON.stringify([{ id: 7, latitude: 39.91, longitude: 116.4, title: "A" }]),
+  });
+  element.__qchatDraw();
+  assert.equal(element.dispatched.some((entry: ShimEvent) => entry.type === "updated"), true);
+  const center = await element.__qchatCommand("getCenterLocation", {});
+  assert.equal(Math.round(center.latitude * 1000) / 1000, 39.909);
+  const scale = await element.__qchatCommand("getScale", {});
+  assert.equal(scale.scale, 16);
+  const marker = element.__qchatMarkerLayer.querySelector("button");
+  assert.ok(marker);
+  marker.dispatchEvent(new ShimEvent("click"));
+  const tap = element.dispatched.find((entry: ShimEvent) => entry.type === "markertap");
+  assert.ok(tap);
+  assert.equal(detailOf(tap).markerId, 7);
+});
+
+test("map includePoints centres the region on its points", async () => {
+  const { make } = setup();
+  const element = make("wx-map", {});
+  await element.__qchatCommand("includePoints", {
+    points: [
+      { latitude: 39.9, longitude: 116.3 },
+      { latitude: 40.0, longitude: 116.5 },
+    ],
+  });
+  const center = await element.__qchatCommand("getCenterLocation", {});
+  assert.equal(Math.round(center.latitude * 1000) / 1000, 39.95);
+  assert.equal(Math.round(center.longitude * 1000) / 1000, 116.4);
+});
+
 test("the renderer creates the supported P2 element", () => {
   const dom = new FakeDomAdapter();
   const view = createViewRenderer(dom);

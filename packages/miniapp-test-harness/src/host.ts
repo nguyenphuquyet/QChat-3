@@ -22,6 +22,8 @@ import {
   type RenderOp,
   type ResolvedTheme,
   type RuntimeIdentity,
+  type ViewCommand,
+  type ViewCommandReply,
   type ViewEvent,
 } from "@qchat/miniapp-contracts";
 import {
@@ -154,6 +156,8 @@ export interface HostView {
   patch(pageId: string, route: string, ops: readonly RenderOp[], theme: ResolvedTheme): void;
   /** The host or package changed the resolved theme; the tree does not change. */
   setTheme(theme: ResolvedTheme): void;
+  /** Run one command inside the live view (canvas, camera, map, selector query). */
+  command?(command: ViewCommand): Promise<ViewCommandReply>;
   destroy(): void;
 }
 
@@ -636,6 +640,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     transfer: options.transfer,
     sockets: options.sockets,
     login: options.login,
+    onViewCommand: view.command ? (command) => view.command!(command) : undefined,
     notifyTask(taskId, event, data) {
       ensure(sdk.taskEvent(taskId, event as "progress" | "open" | "message" | "close" | "error", data), `task ${event}`);
     },

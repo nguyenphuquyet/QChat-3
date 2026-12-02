@@ -95,6 +95,9 @@
   function isSafeRoute(value) {
     return isSafePackagePath(value) && !value.includes("?") && !value.includes("#") && !value.endsWith(".json");
   }
+  function utf8Length(value) {
+    return new TextEncoder().encode(value).byteLength;
+  }
 
   // packages/miniapp-contracts/src/components.ts
   var COMPONENT_REGISTRY = [
@@ -131,9 +134,9 @@
     { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
     { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
     { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
-    { name: "canvas", priority: "P2", status: "Unsupported", events: ["touchstart", "touchmove", "touchend", "error"], properties: ["canvas-id", "type", "disable-scroll"], inPage: true },
-    { name: "map", priority: "P2", status: "Unsupported", events: ["markertap", "regionchange", "tap"], properties: ["latitude", "longitude", "scale", "markers", "show-location"], inPage: true },
-    { name: "camera", priority: "P2", status: "Unsupported", events: ["binderror", "bindstop", "bindinitdone", "bindscancode"], properties: ["mode", "device-position", "flash", "resolution"], inPage: true }
+    { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
+    { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
+    { name: "camera", priority: "P2", status: "Partial", events: ["error", "stop", "initdone", "scancode"], properties: ["mode", "device-position", "flash", "frame-size", "resolution"], inPage: true }
   ];
 
   // packages/miniapp-contracts/src/apis.ts
@@ -702,6 +705,160 @@
       errors: ["API_UNSUPPORTED"],
       status: "Not started",
       milestone: "M7"
+    },
+    {
+      name: "wx.getWindowInfo",
+      summary: "Return the window metrics, including the device pixel ratio.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createSelectorQuery",
+      summary: "Measure and inspect rendered nodes inside the WebView.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createCanvasContext",
+      summary: "Create the legacy CanvasContext for a canvas-id.",
+      params: [
+        p("canvasId", "string", true, "The canvas-id of the target canvas."),
+        p("component", "object", false, "The owning component instance.")
+      ],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.canvasToTempFilePath",
+      summary: "Export a canvas as a PNG data URL the image component accepts.",
+      params: [
+        p("canvasId", "string", false, "The legacy canvas-id."),
+        p("canvas", "object", false, 'The type="2d" canvas node.'),
+        p("destWidth", "number", false, "Output width in pixels."),
+        p("destHeight", "number", false, "Output height in pixels."),
+        p("fileType", "string", false, "png or jpg."),
+        p("quality", "number", false, "JPEG quality, 0-1.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createCameraContext",
+      summary: "Create the CameraContext for the live camera component.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: "camera",
+      platforms: ["android", "ios"],
+      errors: ["API_PERMISSION_DENIED", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createMapContext",
+      summary: "Create the MapContext for a map component.",
+      params: [p("mapId", "string", true, "The id of the map component.")],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "qchat.query",
+      summary: "Internal driver: measure and inspect nodes in the WebView.",
+      params: [
+        p("select", "object", true, "The selector and the fields to measure."),
+        p("selectAll", "object", false, "A selector that returns every match.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "qchat.canvas",
+      summary: "Internal driver: apply drawing actions to a canvas in the WebView.",
+      params: [
+        p("canvasId", "string", false, "The legacy canvas-id."),
+        p("target", "string", false, 'The id of a type="2d" canvas.'),
+        p("actions", "array", true, "Drawing actions in order.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "qchat.camera",
+      summary: "Internal driver: capture a photo from the live camera component.",
+      params: [
+        p("cameraId", "string", false, "The id of the camera component."),
+        p("quality", "string", false, "high, normal or low.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: "camera",
+      platforms: ["android", "ios"],
+      errors: ["API_PERMISSION_DENIED", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "qchat.map",
+      summary: "Internal driver: read or move a map component in the WebView.",
+      params: [
+        p("mapId", "string", true, "The id of the map component."),
+        p("command", "string", true, "The MapContext verb."),
+        p("params", "object", false, "Verb arguments.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
     }
   ];
   function bridgeMethodAllowlist() {
@@ -721,11 +878,43 @@
     return host2;
   }
 
+  // packages/miniapp-contracts/src/manifest.ts
+  var MAX_PACKAGE_BYTES = 32 * 1024 * 1024;
+
   // packages/miniapp-contracts/src/renderer.ts
   var MAX_PAGE_CSS_CHARS = 512 * 1024;
   var VIEW_RENDER_EVENT = "view.render";
   var VIEW_THEME_EVENT = "view.theme";
   var VIEW_DESTROY_EVENT = "view.destroy";
+  var VIEW_COMMAND_EVENT = "view.command";
+  var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
+  var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
+  var COMMAND_ID = /^c[0-9]{1,9}$/;
+  function jsonBytes(value) {
+    try {
+      const text = JSON.stringify(value);
+      return text === void 0 ? 0 : utf8Length(text);
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  }
+  function validateViewCommandReply(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const reply = value;
+    if (typeof reply.commandId !== "string" || !COMMAND_ID.test(reply.commandId)) return false;
+    if (typeof reply.ok !== "boolean") return false;
+    if (reply.result !== void 0) {
+      if (typeof reply.result !== "object" || reply.result === null || Array.isArray(reply.result)) return false;
+      if (jsonBytes(reply.result) > MAX_VIEW_COMMAND_BYTES) return false;
+    }
+    if (reply.error !== void 0) {
+      if (typeof reply.error !== "object" || reply.error === null || Array.isArray(reply.error)) return false;
+      const error = reply.error;
+      if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
+      if (typeof error.message !== "string" || error.message.length > 2048) return false;
+    }
+    return true;
+  }
   function validateRenderNode(value, depth = 0) {
     if (depth > 64) return false;
     if (typeof value !== "object" || value === null) return false;
@@ -3335,6 +3524,390 @@ true;`;
     return asyncCall("wx.login", params, opts);
   };
 
+  // -------------------------------------------------- canvas / camera / map --
+  // These APIs are driven from inside the WebView. The service engine keeps a
+  // proxy; every drawing or capture action travels over a view.command event
+  // and the page never receives a DOM node or an HTML element.
+  function parseFontSize(font) {
+    var match = /([0-9]+(?:\.[0-9]+)?)px/.exec(String(font || ""));
+    return match ? Number(match[1]) : 10;
+  }
+  function canvasBridge(target) {
+    var queue = [];
+    var gradientSeq = 0;
+    var fontSize = 10;
+    var scheduled = false;
+    function push(action) { queue.push(action); }
+    function flush() {
+      var actions = queue.splice(0, queue.length);
+      if (actions.length === 0) return Promise.resolve({});
+      return asyncCall("qchat.canvas", { target: target, actions: actions });
+    }
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      Promise.resolve().then(function () {
+        scheduled = false;
+        flush();
+      });
+    }
+    function set(key, value) {
+      if (value && typeof value === "object" && value.__qchatGradient) {
+        push({ op: "setGradient", key: key, id: value.__qchatGradient });
+      } else {
+        if (key === "font") fontSize = parseFontSize(value);
+        push({ op: "set", key: key, value: value });
+      }
+      schedule();
+    }
+    function call(method, args) {
+      if (method === "measureText") {
+        return { width: String(args[0] === undefined ? "" : args[0]).length * fontSize * 0.55 };
+      }
+      if (method === "getLineDash") return [];
+      if (method === "getImageData" || method === "putImageData" || method === "createImageData") {
+        throw { code: "API_UNSUPPORTED", message: method + " is not available across the view bridge." };
+      }
+      push({ op: "call", method: method, args: args });
+      schedule();
+      return undefined;
+    }
+    function gradient(kind, args) {
+      gradientSeq += 1;
+      var id = "g" + gradientSeq;
+      push({ op: "gradient", kind: kind, id: id, args: args });
+      schedule();
+      return {
+        __qchatGradient: id,
+        addColorStop: function (offset, color) {
+          push({ op: "colorStop", id: id, offset: offset, color: color });
+          schedule();
+        }
+      };
+    }
+    return {
+      push: push,
+      schedule: schedule,
+      flush: flush,
+      set: set,
+      call: call,
+      gradient: gradient,
+      fontSize: function () { return fontSize; },
+      drain: function (clearFirst) {
+        var actions = queue.splice(0, queue.length);
+        if (clearFirst) actions.unshift({ op: "clear" });
+        return actions;
+      }
+    };
+  }
+  function canvasContext2d(bridge) {
+    var context = {};
+    var properties = ["fillStyle", "strokeStyle", "lineWidth", "font", "globalAlpha",
+      "globalCompositeOperation", "lineCap", "lineJoin", "miterLimit", "shadowBlur",
+      "shadowColor", "shadowOffsetX", "shadowOffsetY", "textAlign", "textBaseline",
+      "lineDashOffset", "imageSmoothingEnabled"];
+    function defineProperty(name) {
+      Object.defineProperty(context, name, {
+        enumerable: true,
+        get: function () { return undefined; },
+        set: function (value) { bridge.set(name, value); }
+      });
+    }
+    for (var propertyIndex = 0; propertyIndex < properties.length; propertyIndex += 1) {
+      defineProperty(properties[propertyIndex]);
+    }
+    var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "ellipse", "rect", "fill",
+      "stroke", "clip", "fillRect", "strokeRect", "clearRect", "fillText", "strokeText",
+      "translate", "rotate", "scale", "transform", "setTransform", "resetTransform",
+      "drawImage", "setLineDash"];
+    function defineMethod(name) {
+      context[name] = function () {
+        return bridge.call(name, Array.prototype.slice.call(arguments));
+      };
+    }
+    for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
+      defineMethod(methods[methodIndex]);
+    }
+    context.measureText = function (text) {
+      return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
+    };
+    context.createLinearGradient = function () {
+      return bridge.gradient("linear", Array.prototype.slice.call(arguments));
+    };
+    context.createRadialGradient = function () {
+      return bridge.gradient("radial", Array.prototype.slice.call(arguments));
+    };
+    context.getImageData = function () {
+      throw { code: "API_UNSUPPORTED", message: "getImageData is not available across the view bridge." };
+    };
+    context.putImageData = function () {
+      throw { code: "API_UNSUPPORTED", message: "putImageData is not available across the view bridge." };
+    };
+    return context;
+  }
+  function canvasNode(target, result) {
+    var bridge = canvasBridge(target);
+    var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
+    var localHeight = Number(result.nodeHeight) || Number(result.height) || 0;
+    var node = {
+      __qchatTarget: target,
+      __qchatFlush: function () { return bridge.flush(); },
+      getContext: function (type) {
+        if (type !== "2d") throw { code: "API_UNSUPPORTED", message: "Only the 2d canvas context is supported." };
+        return canvasContext2d(bridge);
+      },
+      createImage: function () {
+        throw { code: "API_UNSUPPORTED", message: "canvas.createImage is not available in this runtime." };
+      },
+      toDataURL: function (type, quality) {
+        return bridge.flush().then(function () {
+          return asyncCall("qchat.canvas", {
+            target: target,
+            export: { fileType: type === "image/jpeg" ? "jpg" : "png", quality: quality }
+          });
+        }).then(function (reply) { return reply.dataUrl; });
+      }
+    };
+    Object.defineProperty(node, "width", {
+      enumerable: true,
+      get: function () { return localWidth; },
+      set: function (value) {
+        localWidth = Math.max(1, Math.round(Number(value) || 0));
+        bridge.push({ op: "resize", width: localWidth, height: localHeight });
+        bridge.schedule();
+      }
+    });
+    Object.defineProperty(node, "height", {
+      enumerable: true,
+      get: function () { return localHeight; },
+      set: function (value) {
+        localHeight = Math.max(1, Math.round(Number(value) || 0));
+        bridge.push({ op: "resize", width: localWidth, height: localHeight });
+        bridge.schedule();
+      }
+    });
+    return node;
+  }
+  function queryResult(item, fields) {
+    if (!item || typeof item !== "object") return item;
+    var result = {};
+    for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
+    if (fields && fields.node === true && result.tag === "canvas") {
+      result.node = canvasNode(result.id || result.canvasId || "", result);
+    }
+    return result;
+  }
+  wx.getWindowInfo = function () {
+    return syncCall("wx.getWindowInfo", {});
+  };
+  wx.createSelectorQuery = function () {
+    var queries = [];
+    var query = {};
+    function NodesRef(selector, all) {
+      this.__qchatSelector = selector;
+      this.__qchatAll = all;
+      this.__qchatFields = {};
+      this.__qchatCallback = null;
+    }
+    NodesRef.prototype.fields = function (fields, callback) {
+      this.__qchatFields = fields || {};
+      this.__qchatCallback = typeof callback === "function" ? callback : null;
+      queries.push(this);
+      return this;
+    };
+    NodesRef.prototype.boundingClientRect = function (callback) {
+      return this.fields({ rect: true, size: true }, callback);
+    };
+    NodesRef.prototype.scrollOffset = function (callback) {
+      return this.fields({ scrollOffset: true }, callback);
+    };
+    NodesRef.prototype.node = function (callback) {
+      return this.fields({ node: true }, callback);
+    };
+    query.in = function () { return query; };
+    query.select = function (selector) { return new NodesRef(selector, false); };
+    query.selectAll = function (selector) { return new NodesRef(selector, true); };
+    query.exec = function (callback) {
+      var list = queries.slice(0);
+      var promises = [];
+      for (var index = 0; index < list.length; index += 1) {
+        promises.push(asyncCall("qchat.query", {
+          selector: list[index].__qchatSelector,
+          all: list[index].__qchatAll,
+          fields: list[index].__qchatFields
+        }));
+      }
+      var promise = Promise.all(promises).then(function (replies) {
+        var output = [];
+        for (var replyIndex = 0; replyIndex < replies.length; replyIndex += 1) {
+          var reply = replies[replyIndex] || {};
+          var items = Array.isArray(reply.items) ? reply.items : [];
+          var entry;
+          if (list[replyIndex].__qchatAll) {
+            entry = [];
+            for (var itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
+              entry.push(queryResult(items[itemIndex], list[replyIndex].__qchatFields));
+            }
+          } else {
+            entry = items.length > 0 ? queryResult(items[0], list[replyIndex].__qchatFields) : null;
+          }
+          output.push(entry);
+          if (typeof list[replyIndex].__qchatCallback === "function") list[replyIndex].__qchatCallback(entry);
+        }
+        return output;
+      });
+      if (typeof callback === "function") {
+        promise.then(callback, function () { callback(null); });
+      }
+      return promise;
+    };
+    return query;
+  };
+  wx.createCanvasContext = function (canvasId, component) {
+    if (typeof canvasId !== "string" || canvasId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId must be a non-empty string." };
+    }
+    var bridge = canvasBridge(canvasId);
+    var context = {};
+    context.setFillStyle = function (value) { bridge.set("fillStyle", value); return context; };
+    context.setStrokeStyle = function (value) { bridge.set("strokeStyle", value); return context; };
+    context.setLineWidth = function (value) { bridge.set("lineWidth", value); return context; };
+    context.setFontSize = function (value) {
+      bridge.push({ op: "fontSize", value: value });
+      bridge.schedule();
+      return context;
+    };
+    context.setGlobalAlpha = function (value) { bridge.set("globalAlpha", value); return context; };
+    context.setGlobalCompositeOperation = function (value) { bridge.set("globalCompositeOperation", value); return context; };
+    context.setLineCap = function (value) { bridge.set("lineCap", value); return context; };
+    context.setLineJoin = function (value) { bridge.set("lineJoin", value); return context; };
+    context.setMiterLimit = function (value) { bridge.set("miterLimit", value); return context; };
+    context.setTextAlign = function (value) { bridge.set("textAlign", value); return context; };
+    context.setTextBaseline = function (value) { bridge.set("textBaseline", value); return context; };
+    context.setShadow = function (x, y, blur, color) {
+      bridge.set("shadowOffsetX", x);
+      bridge.set("shadowOffsetY", y);
+      bridge.set("shadowBlur", blur);
+      bridge.set("shadowColor", color);
+      return context;
+    };
+    context.setLineDash = function (pattern, offset) {
+      bridge.call("setLineDash", [pattern, offset]);
+      return context;
+    };
+    var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "rect", "fill", "stroke", "clip",
+      "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "translate",
+      "rotate", "scale", "drawImage"];
+    for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
+      (function (name) {
+        context[name] = function () {
+          bridge.call(name, Array.prototype.slice.call(arguments));
+          return context;
+        };
+      })(methods[methodIndex]);
+    }
+    context.createLinearGradient = function () {
+      return bridge.gradient("linear", Array.prototype.slice.call(arguments));
+    };
+    context.createCircularGradient = function () {
+      return bridge.gradient("radial", Array.prototype.slice.call(arguments));
+    };
+    context.measureText = function (text) {
+      return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
+    };
+    context.draw = function (reserve, callback) {
+      var actions = bridge.drain(reserve !== true);
+      var promise = asyncCall("qchat.canvas", { target: canvasId, actions: actions });
+      if (typeof callback === "function") {
+        promise.then(function (result) { callback(result); }, function (error) { callback(error); });
+      }
+      return promise;
+    };
+    return context;
+  };
+  wx.canvasToTempFilePath = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var target = "";
+    if (opts.canvas && typeof opts.canvas.__qchatTarget === "string") target = opts.canvas.__qchatTarget;
+    else if (typeof opts.canvasId === "string") target = opts.canvasId;
+    if (target.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId or canvas is required." };
+    }
+    var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
+      ? opts.canvas.__qchatFlush()
+      : Promise.resolve();
+    var params = {};
+    if (opts.destWidth !== undefined) params.destWidth = opts.destWidth;
+    if (opts.destHeight !== undefined) params.destHeight = opts.destHeight;
+    if (opts.fileType !== undefined) params.fileType = opts.fileType;
+    if (opts.quality !== undefined) params.quality = opts.quality;
+    var promise = flush.then(function () {
+      return asyncCall("qchat.canvas", { target: target, export: params });
+    }).then(function (reply) {
+      return { tempFilePath: reply && reply.dataUrl ? reply.dataUrl : "" };
+    });
+    if (typeof opts.success === "function") promise.then(opts.success, opts.fail);
+    if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);
+    return promise;
+  };
+  wx.createCameraContext = function () {
+    var context = {};
+    context.takePhoto = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return asyncCall("qchat.camera", { cameraId: opts.cameraId, quality: opts.quality }, opts);
+    };
+    context.startRecord = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera recording is not available in this runtime." };
+    };
+    context.stopRecord = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera recording is not available in this runtime." };
+    };
+    context.onCameraFrame = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera frames are not available in this runtime." };
+    };
+    return context;
+  };
+  wx.createMapContext = function (mapId, component) {
+    if (typeof mapId !== "string" || mapId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "mapId must be a non-empty string." };
+    }
+    var context = {};
+    function command(name, params, options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return asyncCall("qchat.map", { mapId: mapId, command: name, params: params || {} }, opts);
+    }
+    context.getCenterLocation = function (options) { return command("getCenterLocation", {}, options); };
+    context.moveToLocation = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("moveToLocation", { latitude: opts.latitude, longitude: opts.longitude }, opts);
+    };
+    context.getRegion = function (options) { return command("getRegion", {}, options); };
+    context.getScale = function (options) { return command("getScale", {}, options); };
+    context.getRotate = function (options) { return command("getRotate", {}, options); };
+    context.getSkew = function (options) { return command("getSkew", {}, options); };
+    context.includePoints = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("includePoints", { points: clone(opts.points), padding: clone(opts.padding) }, opts);
+    };
+    context.translateMarker = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("translateMarker", {
+        markerId: opts.markerId,
+        destination: clone(opts.destination),
+        autoRotate: opts.autoRotate,
+        rotate: opts.rotate,
+        duration: opts.duration
+      }, opts);
+    };
+    context.setCenterOffset = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("setCenterOffset", { offset: clone(opts.offset) }, opts);
+    };
+    return context;
+  };
+
   // Registered in the API registry so a package can discover them, but the
   // runtime version has no audio surface and no file manager (ADR 015). They
   // fail loudly instead of returning a half-working object.
@@ -4063,6 +4636,8 @@ true;`;
     let pendingRerender = false;
     let booted = false;
     let closed = false;
+    const pendingCommands = /* @__PURE__ */ new Map();
+    let commandSeq = 0;
     function push(message) {
       if (outbox.length >= MAX_MESSAGES) return;
       outbox.push(message);
@@ -4264,6 +4839,88 @@ true;`;
     function respond(id, response) {
       ensure(sdk.respond(id, response), `respond ${id}`);
     }
+    function isRecord2(value) {
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    }
+    function planViewCommand(method, params) {
+      const commandId = `c${commandSeq + 1}`;
+      if (method === "qchat.query") {
+        const selector = params.selector;
+        if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "selector must be a non-empty string." } };
+        }
+        const fields = isRecord2(params.fields) ? params.fields : {};
+        return { command: { commandId, tag: "query", target: "", command: "select", params: { selector, all: params.all === true, fields } } };
+      }
+      if (method === "qchat.canvas") {
+        const target = typeof params.target === "string" ? params.target : typeof params.canvasId === "string" ? params.canvasId : "";
+        if (target.length === 0) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "target or canvasId is required." } };
+        }
+        if (params.export !== void 0) {
+          if (!isRecord2(params.export)) {
+            return { error: { code: "API_INVALID_ARGUMENT", message: "export must be an object." } };
+          }
+          return { command: { commandId, tag: "canvas", target, command: "export", params: params.export } };
+        }
+        if (!Array.isArray(params.actions)) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "actions must be an array." } };
+        }
+        if (params.actions.length > 4096) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "too many canvas actions." } };
+        }
+        return { command: { commandId, tag: "canvas", target, command: "draw", params: { actions: params.actions } } };
+      }
+      if (method === "qchat.camera") {
+        const target = typeof params.cameraId === "string" ? params.cameraId : "";
+        const quality = typeof params.quality === "string" ? params.quality : "normal";
+        return { command: { commandId, tag: "camera", target, command: "takePhoto", params: { quality } } };
+      }
+      if (method === "qchat.map") {
+        const target = params.mapId;
+        const verb = params.command;
+        if (typeof target !== "string" || target.length === 0 || target.length > 128) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "mapId is required." } };
+        }
+        if (typeof verb !== "string" || verb.length === 0 || verb.length > 32) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "command is required." } };
+        }
+        const args = isRecord2(params.params) ? params.params : {};
+        return { command: { commandId, tag: "map", target, command: verb, params: args } };
+      }
+      return null;
+    }
+    function viewCommandRequest(request) {
+      const plan = planViewCommand(request.method, request.params);
+      if (plan === null) return false;
+      if ("error" in plan) {
+        respond(request.id, { ok: false, error: plan.error });
+        return true;
+      }
+      commandSeq += 1;
+      pendingCommands.set(plan.command.commandId, { requestId: request.id, method: request.method });
+      push({ kind: VIEW_COMMAND_EVENT, payload: plan.command });
+      return true;
+    }
+    function answerViewCommand(detail) {
+      if (!validateViewCommandReply(detail)) {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A view command reply is malformed.");
+      }
+      const reply = detail;
+      const pending = pendingCommands.get(reply.commandId);
+      if (!pending) return;
+      pendingCommands.delete(reply.commandId);
+      if (reply.ok) {
+        respond(pending.requestId, { ok: true, result: reply.result ?? {} });
+        return;
+      }
+      const raw = reply.error?.code;
+      const code = raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? raw : "API_FAILED";
+      respond(pending.requestId, {
+        ok: false,
+        error: { code, message: reply.error?.message ?? "The view rejected the command." }
+      });
+    }
     function syncApi(method, params) {
       switch (method) {
         case "wx.getStorageSync": {
@@ -4363,6 +5020,7 @@ true;`;
           if (navigate(request)) return;
         }
         if (storageRequest(request)) return;
+        if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
       } catch (cause) {
         const error = errorOf(cause);
@@ -4435,6 +5093,10 @@ true;`;
     }
     function event(payload) {
       const handler = stringField(payload.handler, "handler");
+      if (handler === VIEW_COMMAND_REPLY_HANDLER) {
+        answerViewCommand(payload.detail);
+        return;
+      }
       const type = stringField(payload.type, "type");
       const detail = payload.detail === void 0 ? {} : asObject(payload.detail, "detail");
       const dataset = payload.dataset === void 0 ? {} : asObject(payload.dataset, "dataset");
@@ -4519,6 +5181,7 @@ true;`;
               sdk.rejectCalls();
               sdk.clearTimers();
               resetTimers();
+              pendingCommands.clear();
               push({ kind: VIEW_DESTROY_EVENT, payload: {} });
               closed = true;
               engine.terminate();

@@ -269,9 +269,10 @@ expects a native event object will not work. Use `detail` and `dataset`.
 P0 components: `view`, `text`, `image`, `button`, `input`, `scroll-view` and
 the host-owned navigation bar. P1: `textarea`, `checkbox`, `checkbox-group`,
 `radio`, `radio-group`, `switch`, `slider`, `picker`, `form`, `swiper`,
-`swiper-item`, tab bar and custom components. P2: `video` is partial; `canvas`,
-`map` and `camera` are unsupported and the compiler rejects them with
-`COMPONENT_UNSUPPORTED` rather than drawing a blank element.
+`swiper-item`, tab bar and custom components. P2: `video`, `canvas`, `map` and
+`camera` are partial and draw in the WebView; each one lists its gaps in §1.3 of
+the compatibility matrix. A component the runtime does not implement is still
+rejected with `COMPONENT_UNSUPPORTED` rather than drawn as a blank element.
 
 The full per-component property and event list, with status and linked tests,
 is §1.3 of [`docs/compatibility.md`](compatibility.md).
@@ -503,7 +504,7 @@ The ones authors see most:
 | `THEME_INVALID_VALUE`, `THEME_EVENT_FORBIDDEN` | `qxColorScheme` is not `light`/`dark`/`auto`, or a fixed page received a host theme event. |
 | `WXML_PARSE_ERROR`, `WXML_INVALID_DIRECTIVE`, `WXML_UNKNOWN_COMPONENT` | Build-time WXML diagnostics. |
 | `WXSS_PARSE_ERROR`, `WXSS_UNSUPPORTED_FEATURE` | Build-time WXSS diagnostics. |
-| `COMPONENT_UNSUPPORTED` | A P2 component without an implementation (`canvas`, `map`, `camera`). |
+| `COMPONENT_UNSUPPORTED` | A registered component whose runtime status is `Unsupported` (none today), or a custom component with no template. |
 | `NAVIGATION_INVALID_ROUTE`, `NAVIGATION_STACK_LIMIT` | A route is not declared, or the stack is full. |
 | `API_UNSUPPORTED`, `API_PERMISSION_DENIED`, `API_INVALID_ARGUMENT`, `API_FAILED` | The call cannot run, the permission is not granted, the argument is wrong, or the adapter failed. |
 | `NETWORK_HTTPS_REQUIRED`, `NETWORK_DOMAIN_REJECTED`, `NETWORK_TIMEOUT`, `NETWORK_RESPONSE_TOO_LARGE` | Network policy results. |

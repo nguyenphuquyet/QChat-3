@@ -1,8 +1,9 @@
 # ADR 020 — P2 components: video, canvas, map and camera
 
 - **Status:** ACCEPTED (implemented in M7 task 6 on Node; every device claim is
-  `UNVERIFIED`)
-- **Date:** 2026-11-29
+  `UNVERIFIED`). Amended 2026-12-02: `canvas`, `map` and `camera` are now
+  implemented and `Partial`; see the amendment at the end.
+- **Date:** 2026-11-29 (amended 2026-12-02)
 - **Milestone:** M7 (task 6)
 - **Implements:** section 7 of the specification. Extends ADR 011 (installed
   layout and Android host), ADR 012 (view client), ADR 018 (iOS host) and
@@ -75,6 +76,11 @@ What stays different from WeChat, and why the status is `Partial`:
 
 ### 2. `canvas`, `map` and `camera` are `Unsupported`
 
+> **Superseded 2026-12-02.** This section records the original decision. The
+> three components are now implemented as `Partial`; see the amendment below.
+> The compiler still refuses a component whose status is `Unsupported`, but none
+> is left.
+
 The registry marks all three `Unsupported`. The compiler turns that status into
 a build error, never an empty element:
 
@@ -122,27 +128,100 @@ that shape. The compiler is the gate: it knows the registry, the status and the
 source location. A hand-built render tree can at worst create an inert unknown
 element; it cannot create script, HTML or a second renderer.
 
+## Amendment (2026-12-02) — canvas, map and camera are `Partial`
+
+The four `c-media` diagnostics that §2 relied on are gone. The three components
+are drawn by the same `COMPONENTS_SOURCE` as every other component; no native
+view, overlay or second renderer was added.
+
+### The bridge gap is closed by a command channel
+
+Page JavaScript still runs in the Service Runtime, so it cannot hold a DOM
+object. The fix is a narrow request/response channel, not a new API surface on
+the bridge:
+
+- host → view: `view.command` (`VIEW_COMMAND_EVENT`) with
+  `{commandId, tag, target, command, params}`;
+- view → host: a `view.event` whose handler is the reserved
+  `VIEW_COMMAND_REPLY_HANDLER` (`__qchatViewCommand`), carrying
+  `{commandId, ok, result | error}`.
+
+The device host, the Studio simulator, the test harness, the Dart service host
+and both native WebViews route it; the reply is consumed before page routing, so
+a page handler can never see it. `MAX_VIEW_COMMAND_BYTES` is 512 KiB; a malformed
+request answers `API_INVALID_ARGUMENT` without reaching the DOM.
+
+### `canvas`
+
+`wx-canvas` owns a real `<canvas>` with a 2D context, DPR sizing and PNG/JPEG
+export. The SDK keeps the Mini Program `CanvasContext` surface
+(`wx.createCanvasContext`) as a proxy: `set*`/`call`/gradient/resize actions are
+queued and flushed as `qchat.canvas` `draw` actions.
+`wx.canvasToTempFilePath` exports a `data:` URL that `<image>` accepts.
+`type="webgl"` is refused with an `error` event.
+
+### `map`
+
+`wx-map` draws an interactive Mercator surface with pan, pinch zoom and DOM
+markers, plus polylines, polygons, circles, `regionchange`, `markertap` and
+`updated`. Tiles come from an optional adapter
+(`window.__qchatMapProvider` / `window.__qchatMapProviders`); with none installed
+it draws a vector grid, never a fake static map. `wx.createMapContext` covers
+`getCenterLocation`, `moveToLocation`, `getScale`, `getRegion`, `includePoints`,
+`translateMarker`, `setCenterOffset`, `getRotate` and `getSkew` over `qchat.map`.
+The CSP still blocks network tiles, so satellite, traffic, provider layers and
+`controls` are absent; `subkey` is reflected and unused.
+
+### `camera`
+
+`wx-camera` calls `getUserMedia`, honours `device-position`, `flash` and the
+resolution hint, pauses on page hide, and emits `initdone`/`stop`/`error`.
+`wx.createCameraContext().takePhoto` draws the live frame to an offscreen canvas
+and returns a `data:` URL over `qchat.camera`. A denied permission or missing
+device emits `error`, and `takePhoto` then fails with `CAMERA_NOT_READY`; a
+capture is never reported as a success it did not produce. `mode="scanCode"`
+emits `CAMERA_SCAN_UNSUPPORTED` because barcode detection is not part of the
+WebView surface.
+
+The host seam that §2 said was missing now exists: Android's
+`WebChromeClient.onPermissionRequest` grants `RESOURCE_VIDEO_CAPTURE` only, and
+iOS's `WKUIDelegate.requestMediaCapturePermissionFor` grants `.camera` only. Both
+are `UNVERIFIED` until CI compiles them. iOS still loads `qchat-app://app`,
+which is not a secure context, so `navigator.mediaDevices` may be undefined
+there; the component reports that instead of pretending.
+
+### Statuses
+
+`supported` 25, `partial` 11, `unsupported` 0. The three new `Partial` entries
+list their gaps in `COMPONENT_IMPLEMENTATION`.
+
 ## Evidence
 
 | Check | Result |
 |---|---|
-| `packages/miniapp-contracts/test/contracts.test.ts` — P2 statuses | pass |
-| `packages/miniapp-view-runtime/test/components.test.ts` — video props/events, network refusal, P2 accounting | pass |
-| `packages/miniapp-compiler/test/wxml-compiler.test.ts` — `<canvas>`, `<map>`, `<camera>` fail; `<video>` compiles | pass |
+| `packages/miniapp-contracts/test/contracts.test.ts` — P2 statuses and view-command validation | pass |
+| `packages/miniapp-view-runtime/test/components.test.ts` — video, canvas, map and camera behaviour; P2 accounting | pass |
+| `packages/miniapp-compiler/test/wxml-compiler.test.ts` — `<canvas>`, `<map>` and `<camera>` compile; an unknown attribute still fails | pass |
+| `packages/miniapp-service-runtime/test/api-host.test.ts` — `qchat.canvas`/`query`/`camera`/`map`, `wx.getWindowInfo` | pass |
+| `packages/miniapp-view-web/test/client.test.ts` — `view.command` routing and the reserved reply | pass |
+| `packages/miniapp-device-host/test/host.test.ts` — a page draw becomes `view.command` and its reply answers the page | pass |
 | `pnpm typecheck`, `pnpm test:miniapp`, `pnpm check:miniapp` | pass locally |
 | Real device playback, camera permission, map/canvas behaviour | `BLOCKED` (no device) |
 
 The build is `VERIFIED` for "the scripts and tests run". Playback, codecs,
-fullscreen, camera permission and every device difference are `UNVERIFIED` and
+fullscreen, camera permission, map tiles and canvas pixels are `UNVERIFIED` and
 must be measured on a phone before the statuses can move.
 
 ## Consequences
 
 - A package can ship a video with native controls today; anything that needs a
-  network stream, a video context or a camera must wait for the host media
-  module and a new ADR.
-- A package that uses `canvas`, `map` or `camera` fails at build time with a
-  clear diagnostic instead of showing a blank region at runtime.
+  network stream or a video context must wait for the host media module and a new
+  ADR.
+- `canvas`, `map` and `camera` now compile and draw. Their differences from
+  WeChat are listed in `COMPONENT_IMPLEMENTATION` and the compatibility matrix;
+  none is a blank region or a fake result.
+- The command channel is deliberately generic (`tag` + `command` + `params`) so a
+  future DOM-bound component reuses it instead of adding a bridge kind.
 - The compatibility matrix is the single place an app author can see the
-  difference; `Partial` and `Unsupported` are honest labels, not placeholders
-  for "not looked at".
+  difference; `Partial` is an honest label, not a placeholder for "not looked
+  at".

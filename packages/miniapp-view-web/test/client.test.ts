@@ -443,3 +443,89 @@ test("the binding is validated before a client exists", () => {
     /invalid view binding/,
   );
 });
+
+function commandTree(): Record<string, unknown> {
+  return {
+    pageId: binding.pageId,
+    seq: 1,
+    update: {
+      kind: "tree",
+      theme: "light",
+      tree: {
+        type: "element",
+        tag: "wx-view",
+        props: {},
+        children: [{ type: "element", tag: "wx-canvas", props: { id: "cv2d" }, children: [] }],
+      },
+    },
+  };
+}
+
+function commandReplies(sent: BridgeEvent[]): Array<Record<string, unknown>> {
+  return viewEvents(sent)
+    .filter((message) => (message.payload as Record<string, unknown>).handler === "__qchatViewCommand")
+    .map((message) => (message.payload as Record<string, unknown>).detail as Record<string, unknown>);
+}
+
+test("view.command runs a component command and replies through view.event", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", commandTree())));
+  const view = root.children[0] as FakeElement;
+  const canvas = view.children[0] as FakeElement;
+  canvas.__qchatCommand = () => Promise.resolve({ width: 10, height: 20 });
+  const result = ok(
+    client.receive(
+      event("view.command", { commandId: "c1", tag: "canvas", target: "cv2d", command: "resize", params: {} }),
+    ),
+  );
+  assert.equal(result.status, "command");
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].commandId, "c1");
+  assert.equal(replies[0].ok, true);
+  assert.deepEqual(replies[0].result, { width: 10, height: 20 });
+});
+
+test("view.command answers a missing target with an error reply", async () => {
+  const { sent, client } = setup();
+  ok(client.receive(event("view.render", commandTree())));
+  ok(client.receive(event("view.command", { commandId: "c2", tag: "canvas", target: "nope", command: "draw", params: {} })));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  assert.equal((replies[0].error as Record<string, unknown>).code, "VIEW_TARGET_MISSING");
+});
+
+test("view.command query returns the selected nodes", async () => {
+  const { sent, client } = setup();
+  ok(client.receive(event("view.render", commandTree())));
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c3",
+        tag: "query",
+        target: "",
+        command: "select",
+        params: { selector: "wx-canvas", fields: { size: true } },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  const items = (replies[0].result as Record<string, unknown>).items as Array<Record<string, unknown>>;
+  assert.equal(items.length, 1);
+  assert.equal(items[0].width, 0);
+  assert.equal(items[0].height, 0);
+});
+
+test("view.command rejects a malformed command before it reaches the DOM", () => {
+  const { client } = setup();
+  ok(client.receive(event("view.render", commandTree())));
+  const result = rejected(
+    client.receive(event("view.command", { commandId: "nope", tag: "canvas", target: "", command: "draw", params: {} })),
+  );
+  assert.equal(result.error.code, "BRIDGE_INVALID_MESSAGE");
+});

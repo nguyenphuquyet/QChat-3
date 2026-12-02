@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -161,7 +162,19 @@ internal class MiniAppWebViewHost(
             )
             .build()
 
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                // A Mini App reaches the camera through getUserMedia inside its
+                // own document. The app manifest already declares CAMERA, so the
+                // capture request is granted here; microphone capture is never
+                // handed to page script. A denied grant surfaces to the page as
+                // a getUserMedia rejection, never as a fake success.
+                val granted = request.resources
+                    .filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
+                    .toTypedArray()
+                if (granted.isEmpty()) request.deny() else request.grant(granted)
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,

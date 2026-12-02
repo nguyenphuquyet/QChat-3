@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Permission, PermissionState, RuntimeIdentity } from "@qchat/miniapp-contracts";
+import type {
+  Permission,
+  PermissionState,
+  RuntimeIdentity,
+  ViewCommand,
+  ViewCommandReply,
+} from "@qchat/miniapp-contracts";
 import {
   ApiAdapterError,
   HOST_ACTION_SHEET_EVENT,
@@ -79,6 +85,7 @@ function createHarness(options: {
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
   login?: LoginAdapter;
+  onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
   noEmit?: boolean;
 } = {}): Harness {
   const calls: RecordedCall[] = [];
@@ -145,6 +152,7 @@ function createHarness(options: {
     transfer: options.transfer,
     sockets: options.sockets,
     login: options.login,
+    onViewCommand: options.onViewCommand,
     notifyTask(taskId, event, data) {
       taskEvents.push({ taskId, event, data });
     },
@@ -860,4 +868,191 @@ test("menu button: the host-measured rectangle is a synchronous read", () => {
   const absent = createHarness();
   const result = absent.sync("wx.getMenuButtonBoundingClientRect");
   assert.equal(!result.ok && result.error.code, "API_UNSUPPORTED");
+});
+
+test("window info: the sync read returns the documented window fields only", () => {
+  const h = createHarness({
+    systemInfo: {
+      platform: "ios",
+      pixelRatio: 3,
+      screenWidth: 390,
+      screenHeight: 844,
+      windowWidth: 390,
+      windowHeight: 760,
+      statusBarHeight: 47,
+      screenTop: 0,
+      safeArea: { top: 47, bottom: 810, left: 0, right: 390, width: 390, height: 763 },
+      language: "vi",
+    },
+  });
+  assert.deepEqual(h.sync("wx.getWindowInfo"), {
+    ok: true,
+    result: {
+      pixelRatio: 3,
+      screenWidth: 390,
+      screenHeight: 844,
+      windowWidth: 390,
+      windowHeight: 760,
+      statusBarHeight: 47,
+      screenTop: 0,
+      safeArea: { top: 47, bottom: 810, left: 0, right: 390, width: 390, height: 763 },
+    },
+  });
+});
+
+test("view command: a canvas draw and export travel as qchat.canvas", async () => {
+  const commands: ViewCommand[] = [];
+  const h = createHarness({
+    onViewCommand(command) {
+      commands.push(command);
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: { applied: 2 } });
+    },
+  });
+
+  const drawn = await h.call("qchat.canvas", {
+    target: "cv",
+    actions: [{ op: "call", method: "fillRect", args: [0, 0, 10, 10] }],
+  });
+  assert.equal(drawn.ok, true);
+  assert.equal(drawn.ok && (drawn.result as { applied: number }).applied, 2);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].tag, "canvas");
+  assert.equal(commands[0].target, "cv");
+  assert.equal(commands[0].command, "draw");
+  assert.deepEqual((commands[0].params as { actions: unknown[] }).actions, [
+    { op: "call", method: "fillRect", args: [0, 0, 10, 10] },
+  ]);
+
+  const exported = await h.call("qchat.canvas", {
+    canvasId: "cv",
+    export: { fileType: "png", destWidth: 100 },
+  });
+  assert.equal(exported.ok, true);
+  assert.equal(commands[1].command, "export");
+  assert.equal(commands[1].target, "cv");
+  assert.deepEqual(commands[1].params, { fileType: "png", destWidth: 100 });
+});
+
+test("view command: a canvas request without a target or actions is rejected locally", async () => {
+  let called = 0;
+  const h = createHarness({
+    onViewCommand(command) {
+      called += 1;
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: {} });
+    },
+  });
+
+  const noTarget = await h.call("qchat.canvas", { actions: [] });
+  assert.equal(!noTarget.ok && noTarget.error.code, "API_INVALID_ARGUMENT");
+  const noActions = await h.call("qchat.canvas", { target: "cv" });
+  assert.equal(!noActions.ok && noActions.error.code, "API_INVALID_ARGUMENT");
+  const badExport = await h.call("qchat.canvas", { target: "cv", export: "png" });
+  assert.equal(!badExport.ok && badExport.error.code, "API_INVALID_ARGUMENT");
+  assert.equal(called, 0, "a malformed request never reaches the view");
+});
+
+test("view command: query, camera and map keep their tag, target and verb", async () => {
+  const commands: ViewCommand[] = [];
+  const h = createHarness({
+    permission: () => "granted",
+    onViewCommand(command) {
+      commands.push(command);
+      if (command.tag === "query") {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: true,
+          result: { items: [{ id: "cv", width: 300, height: 150 }] },
+        });
+      }
+      if (command.tag === "camera") {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: true,
+          result: { tempImagePath: "qchat://tmp/a.jpg", width: 640, height: 480 },
+        });
+      }
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: { latitude: 39.9, longitude: 116.4 } });
+    },
+  });
+
+  const queried = await h.call("qchat.query", { selector: "#cv", fields: { size: true } });
+  assert.equal(queried.ok, true);
+  assert.deepEqual(queried.ok && (queried.result as { items: unknown }).items, [
+    { id: "cv", width: 300, height: 150 },
+  ]);
+  assert.equal(commands[0].tag, "query");
+  assert.equal(commands[0].target, "");
+  assert.equal(commands[0].command, "select");
+
+  const photo = await h.call("qchat.camera", { cameraId: "cam", quality: "high" });
+  assert.equal(photo.ok, true);
+  assert.equal(commands[1].tag, "camera");
+  assert.equal(commands[1].target, "cam");
+  assert.equal(commands[1].command, "takePhoto");
+  assert.deepEqual(commands[1].params, { quality: "high" });
+
+  const center = await h.call("qchat.map", { mapId: "m1", command: "getCenterLocation" });
+  assert.equal(center.ok, true);
+  assert.equal(commands[2].tag, "map");
+  assert.equal(commands[2].target, "m1");
+  assert.equal(commands[2].command, "getCenterLocation");
+  assert.deepEqual(commands[2].params, {});
+});
+
+test("view command: a malformed query or map request is rejected before the view", async () => {
+  let called = 0;
+  const h = createHarness({
+    onViewCommand(command) {
+      called += 1;
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: {} });
+    },
+  });
+
+  const emptySelector = await h.call("qchat.query", { selector: "" });
+  assert.equal(!emptySelector.ok && emptySelector.error.code, "API_INVALID_ARGUMENT");
+  const noMap = await h.call("qchat.map", { command: "getScale" });
+  assert.equal(!noMap.ok && noMap.error.code, "API_INVALID_ARGUMENT");
+  const noVerb = await h.call("qchat.map", { mapId: "m1" });
+  assert.equal(!noVerb.ok && noVerb.error.code, "API_INVALID_ARGUMENT");
+  assert.equal(called, 0);
+});
+
+test("view command: a failed reply keeps a known code and folds an unknown one into API_FAILED", async () => {
+  const h = createHarness({
+    permission: () => "granted",
+    onViewCommand(command) {
+      const known = command.target === "known";
+      return Promise.resolve({
+        commandId: command.commandId,
+        ok: false,
+        error: known
+          ? { code: "API_INVALID_ARGUMENT", message: "bad arguments" }
+          : { code: "CAMERA_NOT_READY", message: "the camera is not running" },
+      });
+    },
+  });
+
+  const known = await h.call("qchat.canvas", { target: "known", actions: [] });
+  assert.equal(!known.ok && known.error.code, "API_INVALID_ARGUMENT");
+
+  const unknown = await h.call("qchat.camera", { cameraId: "cam" });
+  assert.equal(!unknown.ok && unknown.error.code, "API_FAILED");
+  assert.match(!unknown.ok ? unknown.error.message : "", /camera is not running/);
+});
+
+test("view command: without a channel the call is API_UNSUPPORTED, never a fake success", async () => {
+  const h = createHarness();
+  const result = await h.call("qchat.canvas", { target: "cv", actions: [] });
+  assert.equal(!result.ok && result.error.code, "API_UNSUPPORTED");
+});
+
+test("view command: a channel that times out fails the page call", async () => {
+  const h = createHarness({
+    requestTimeout: 10,
+    onViewCommand() {
+      return new Promise<ViewCommandReply>(() => undefined);
+    },
+  });
+  const result = await h.call("qchat.query", { selector: "#cv" });
+  assert.equal(!result.ok && result.error.code, "BRIDGE_TIMEOUT");
 });

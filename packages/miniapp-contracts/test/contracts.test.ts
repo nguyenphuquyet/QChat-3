@@ -31,6 +31,11 @@ import {
   median,
   judgeMetric,
   formatMetricResult,
+  validateViewCommand,
+  validateViewCommandReply,
+  VIEW_COMMAND_TAGS,
+  VIEW_COMMAND_REPLY_HANDLER,
+  MAX_VIEW_COMMAND_BYTES,
 } from "../src/index.js";
 
 test("lifecycle names are recognised and not treated as wx APIs", () => {
@@ -75,9 +80,8 @@ test("component registry has the P0 set from the specification", () => {
 test("P2 components carry an honest status", () => {
   const p2 = componentsForPriority("P2").map((component) => component.name);
   assert.deepEqual(p2, ["video", "canvas", "map", "camera"]);
-  assert.equal(componentByName("video")?.status, "Partial");
-  for (const name of ["canvas", "map", "camera"]) {
-    assert.equal(componentByName(name)?.status, "Unsupported", `${name} must stay Unsupported`);
+  for (const name of ["video", "canvas", "map", "camera"]) {
+    assert.equal(componentByName(name)?.status, "Partial", `${name} must be drawn as a partial component`);
   }
 });
 
@@ -103,12 +107,13 @@ test("the bridge allowlist is derived from the registry", () => {
   assert.equal(allowlist.includes("wx.notAnApi"), false);
   assert.equal(apiByName("wx.showToast")?.milestone, "M4");
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
-  // Two QChat-namespaced entries: the runtime theme switch and the internal task
-  // driver behind uploadFile/downloadFile/connectSocket. WeChat APIs are never
+  // QChat-namespaced entries are the runtime theme switch, the internal task
+  // driver behind uploadFile/downloadFile/connectSocket, and the view command
+  // drivers behind canvas/camera/map and selector queries. WeChat APIs are never
   // renamed into the QChat namespace and QChat APIs never pretend to be `wx.*`.
   assert.deepEqual(
     API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
-    ["qchat.setColorScheme", "qchat.task"],
+    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.canvas", "qchat.camera", "qchat.map"],
   );
 });
 
@@ -151,6 +156,30 @@ test("path, route, semver and hash validators", () => {
   assert.equal(isSemver("1.2"), false);
   assert.equal(isSha256("a".repeat(64)), true);
   assert.equal(isSha256("A".repeat(64)), false);
+});
+
+test("view commands validate their target, verb and payload size", () => {
+  const command = { commandId: "c1", tag: "canvas", target: "cv2d", command: "draw", params: { actions: [] } };
+  assert.equal(validateViewCommand(command), true);
+  assert.equal(validateViewCommand({ ...command, tag: "script" }), false);
+  assert.equal(validateViewCommand({ ...command, commandId: "x1" }), false);
+  assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
+  assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
+  assert.equal(validateViewCommand({ ...command, params: [] }), false);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "query"]);
+  assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
+  assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
+  const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };
+  assert.equal(validateViewCommand(oversized), false);
+});
+
+test("view command replies validate the command id and result shape", () => {
+  assert.equal(validateViewCommandReply({ commandId: "c1", ok: true, result: { width: 1 } }), true);
+  assert.equal(validateViewCommandReply({ commandId: "c1", ok: false, error: { code: "API_FAILED", message: "no" } }), true);
+  assert.equal(validateViewCommandReply({ commandId: "nope", ok: true }), false);
+  assert.equal(validateViewCommandReply({ commandId: "c1", ok: "yes" }), false);
+  assert.equal(validateViewCommandReply({ commandId: "c1", ok: true, result: [] }), false);
+  assert.equal(validateViewCommandReply({ commandId: "c1", ok: false, error: { code: "" } }), false);
 });
 
 test("render trees accept only QChat web components", () => {

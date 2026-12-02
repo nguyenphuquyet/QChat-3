@@ -211,15 +211,34 @@ test("unknown components and invalid attributes are reported", () => {
   fail(`<image src="x" mode="aspectFill" wrong="1" />`, "WXML_INVALID_ATTRIBUTE");
 });
 
-test("an unsupported P2 component fails the build instead of rendering blank", () => {
-  for (const tag of ["canvas", "map", "camera"]) {
-    const diagnostics = fail(`<${tag} />`, "COMPONENT_UNSUPPORTED");
-    assert.match(diagnostics[0].message, new RegExp(`<${tag}>`));
-  }
-  const tree = element(render(`<video src="./assets/demo.mp4" controls />`));
-  assert.equal(tree.tag, "wx-video");
-  assert.equal(tree.props.src, "./assets/demo.mp4");
-  assert.equal(tree.props.controls, true);
+test("the media and map P2 components compile and keep validating their own attributes", () => {
+  const tree = element(render(
+    `<view>
+      <canvas type="2d" id="cv2d" class="cv" disable-scroll />
+      <canvas canvas-id="cvOld" id="cvOld" class="cv" bindtouchstart="onOnce" />
+      <map id="map" longitude="105.8342" latitude="21.0278" scale="14" markers="{{markers}}" circles="{{circles}}" polyline="{{polyline}}" show-location enable-3D enable-overlooking enable-zoom enable-scroll enable-rotate show-compass enable-traffic enable-satellite enable-poi bindmarkertap="onEvt" bindregionchange="onOnce" bindtap="onEvt" bindupdated="onEvt" />
+      <camera device-position="back" flash="off" mode="normal" resolution="medium" frame-size="medium" binderror="onEvt" bindstop="onEvt" bindinitdone="onEvt" />
+      <video src="./assets/demo.mp4" controls />
+    </view>`,
+    { markers: [], circles: [], polyline: [] },
+  ));
+  const children = element(tree).children.map((child) => element(child));
+  assert.deepEqual(children.map((child) => child.tag), [
+    "wx-canvas",
+    "wx-canvas",
+    "wx-map",
+    "wx-camera",
+    "wx-video",
+  ]);
+  assert.equal(children[0].props.type, "2d");
+  assert.equal(children[2].props["enable-3D"], true);
+  assert.equal(children[3].props["frame-size"], "medium");
+  assert.equal(children[4].props.controls, true);
+
+  // A property added for one component must not open the door for every tag.
+  fail(`<canvas bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<map bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
+  fail(`<camera bogus="1" />`, "WXML_INVALID_ATTRIBUTE");
 });
 
 /**

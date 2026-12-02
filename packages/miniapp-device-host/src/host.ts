@@ -23,6 +23,9 @@
  */
 
 import {
+  ERROR_CODES,
+  VIEW_COMMAND_EVENT,
+  VIEW_COMMAND_REPLY_HANDLER,
   VIEW_DESTROY_EVENT,
   VIEW_RENDER_EVENT,
   VIEW_THEME_EVENT,
@@ -32,11 +35,15 @@ import {
   miniAppError,
   resolveTheme,
   validateRenderNode,
+  validateViewCommand,
+  validateViewCommandReply,
   type MiniAppError,
   type ErrorCode,
   type RenderNode,
   type RenderPayload,
   type ResolvedTheme,
+  type ViewCommand,
+  type ViewCommandReply,
   type ViewEvent,
 } from "@qchat/miniapp-contracts";
 import { formatDiagnostic } from "@qchat/miniapp-compiler/diagnostics";
@@ -90,6 +97,7 @@ export interface DeviceStorageMessage {
 export type DeviceMessage =
   | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
   | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
+  | { kind: typeof VIEW_COMMAND_EVENT; payload: ViewCommand }
   | { kind: typeof VIEW_DESTROY_EVENT; payload: Record<string, never> }
   | { kind: "host.request"; payload: DeviceRequestMessage }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
@@ -250,6 +258,9 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   let pendingRerender = false;
   let booted = false;
   let closed = false;
+  /** Commands waiting for the WebView to answer, keyed by `commandId`. */
+  const pendingCommands = new Map<string, { requestId: string; method: string }>();
+  let commandSeq = 0;
 
   function push(message: DeviceMessage): void {
     if (outbox.length >= MAX_MESSAGES) return;
@@ -470,6 +481,105 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     ensure(sdk.respond(id, response), `respond ${id}`);
   }
 
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  /**
+   * Map one `qchat.*` bridge request to a `view.command`, or `null` when the
+   * method is not a view command. A malformed request answers immediately
+   * instead of reaching the WebView.
+   */
+  function planViewCommand(
+    method: string,
+    params: Record<string, unknown>,
+  ): { command: ViewCommand } | { error: { code: ErrorCode; message: string } } | null {
+    const commandId = `c${commandSeq + 1}`;
+    if (method === "qchat.query") {
+      const selector = params.selector;
+      if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "selector must be a non-empty string." } };
+      }
+      const fields = isRecord(params.fields) ? params.fields : {};
+      return { command: { commandId, tag: "query", target: "", command: "select", params: { selector, all: params.all === true, fields } } };
+    }
+    if (method === "qchat.canvas") {
+      const target =
+        typeof params.target === "string"
+          ? params.target
+          : typeof params.canvasId === "string"
+            ? params.canvasId
+            : "";
+      if (target.length === 0) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "target or canvasId is required." } };
+      }
+      if (params.export !== undefined) {
+        if (!isRecord(params.export)) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "export must be an object." } };
+        }
+        return { command: { commandId, tag: "canvas", target, command: "export", params: params.export } };
+      }
+      if (!Array.isArray(params.actions)) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "actions must be an array." } };
+      }
+      if (params.actions.length > 4096) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "too many canvas actions." } };
+      }
+      return { command: { commandId, tag: "canvas", target, command: "draw", params: { actions: params.actions } } };
+    }
+    if (method === "qchat.camera") {
+      const target = typeof params.cameraId === "string" ? params.cameraId : "";
+      const quality = typeof params.quality === "string" ? params.quality : "normal";
+      return { command: { commandId, tag: "camera", target, command: "takePhoto", params: { quality } } };
+    }
+    if (method === "qchat.map") {
+      const target = params.mapId;
+      const verb = params.command;
+      if (typeof target !== "string" || target.length === 0 || target.length > 128) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "mapId is required." } };
+      }
+      if (typeof verb !== "string" || verb.length === 0 || verb.length > 32) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "command is required." } };
+      }
+      const args = isRecord(params.params) ? params.params : {};
+      return { command: { commandId, tag: "map", target, command: verb, params: args } };
+    }
+    return null;
+  }
+
+  function viewCommandRequest(request: SdkBridgeRequest): boolean {
+    const plan = planViewCommand(request.method, request.params);
+    if (plan === null) return false;
+    if ("error" in plan) {
+      respond(request.id, { ok: false, error: plan.error });
+      return true;
+    }
+    commandSeq += 1;
+    pendingCommands.set(plan.command.commandId, { requestId: request.id, method: request.method });
+    push({ kind: VIEW_COMMAND_EVENT, payload: plan.command });
+    return true;
+  }
+
+  function answerViewCommand(detail: unknown): void {
+    if (!validateViewCommandReply(detail)) {
+      throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A view command reply is malformed.");
+    }
+    const reply: ViewCommandReply = detail;
+    const pending = pendingCommands.get(reply.commandId);
+    if (!pending) return;
+    pendingCommands.delete(reply.commandId);
+    if (reply.ok) {
+      respond(pending.requestId, { ok: true, result: reply.result ?? {} });
+      return;
+    }
+    const raw = reply.error?.code;
+    const code: ErrorCode = raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? (raw as ErrorCode) : "API_FAILED";
+    respond(pending.requestId, {
+      ok: false,
+      error: { code, message: reply.error?.message ?? "The view rejected the command." },
+    });
+  }
+
   function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
     switch (method) {
       case "wx.getStorageSync": {
@@ -573,6 +683,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         if (navigate(request)) return;
       }
       if (storageRequest(request)) return;
+      if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
       push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
     } catch (cause) {
@@ -652,6 +763,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
 
   function event(payload: Record<string, unknown>): void {
     const handler = stringField(payload.handler, "handler");
+    // A component's answer to a `view.command` is a reserved event; it is
+    // consumed here and never routed to a page handler.
+    if (handler === VIEW_COMMAND_REPLY_HANDLER) {
+      answerViewCommand(payload.detail);
+      return;
+    }
     const type = stringField(payload.type, "type");
     const detail = payload.detail === undefined ? {} : asObject(payload.detail, "detail");
     const dataset = payload.dataset === undefined ? {} : asObject(payload.dataset, "dataset");
@@ -739,6 +856,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             sdk.rejectCalls();
             sdk.clearTimers();
             resetTimers();
+            pendingCommands.clear();
             push({ kind: VIEW_DESTROY_EVENT, payload: {} });
             closed = true;
             engine.terminate();

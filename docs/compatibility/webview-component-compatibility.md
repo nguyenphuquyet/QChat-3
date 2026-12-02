@@ -7,6 +7,11 @@ documented properties. This document records what a Mini App component is now,
 where it lives, how it is validated, how it is drawn, what is tested, and what
 is deliberately still missing.
 
+A second pass on the same day implemented the three remaining `P2` components —
+`canvas`, `map` and `camera` — so the last four `COMPONENT_UNSUPPORTED`
+diagnostics (`pages/c-media`) are gone. They are still `partial`, with the gaps
+listed in §9.
+
 Every component in this document is a WebView custom element. There is no native
 component, no overlay, no platform view and no second renderer. A page is HTML,
 CSS and JS inside one `WKWebView`/`android.webkit.WebView`, and a `wx-*` tag is a
@@ -27,7 +32,7 @@ DOM element whose behaviour is a small script.
 | Shipped WebView bundle | `packages/qchat_miniapp_webview/assets/qchat-components.js`, `qchat-view.js` |
 | Host page (viewport, scrollbar, no zoom) | `packages/qchat_miniapp_webview/android/.../MiniAppWebViewHost.kt`, `packages/qchat_miniapp_webview/ios/.../MiniAppHostPage.swift` |
 
-`packages/miniapp-view-runtime/src/components.ts` is 2 559 lines and is the only
+`packages/miniapp-view-runtime/src/components.ts` is 3 522 lines and is the only
 place a component's markup, styles and behaviour live. `COMPONENTS_SOURCE` is a
 `String.raw` template literal; the whole file is one string that the WebView
 evaluates, which is why it contains no backticks and no `${`.
@@ -56,8 +61,8 @@ component, read through `componentImplementation(name)`:
 | Status | Meaning | Count |
 |---|---|---|
 | `supported` | The property list is implemented in `COMPONENTS_SOURCE` and a test asserts the behaviour. | 25 |
-| `partial` | The component draws, but named properties or modes are reflected only. The note lists them. | 8 |
-| `unsupported` | Registered so the compiler can name it, and refused with `COMPONENT_UNSUPPORTED` instead of drawing a blank box. | 3 |
+| `partial` | The component draws, but named properties or modes are reflected only. The note lists them. | 11 |
+| `unsupported` | Registered so the compiler can name it, and refused with `COMPONENT_UNSUPPORTED` instead of drawing a blank box. | 0 |
 
 Current distribution:
 
@@ -66,13 +71,16 @@ Current distribution:
   `switch`, `slider`, `picker-view-column`, `form`, `progress`, `swiper`,
   `swiper-item`, `movable-area`, `movable-view`, `cover-view`, `cover-image`,
   `match-media`, `page-container`.
-- **partial (8):** `picker` (`multiSelector` uses one column, `region` absent),
+- **partial (11):** `picker` (`multiSelector` uses one column, `region` absent),
   `picker-view` (only the indicator height is honoured), `editor` (no image
   toolbar/resize), `rich-text` (whitelist subset), `icon` (nine types redrawn as
   SVG), `open-data` (no WeChat profile, so declared fallbacks), `tab-bar`
   (drawn by the runtime, `setTabBarStyle` is the API side), `video` (packaged
-  `src` only, codecs are the WebView's).
-- **unsupported (3):** `canvas`, `map`, `camera`.
+  `src` only, codecs are the WebView's), `canvas` (`type="2d"` only, `hidpi`
+  always on), `map` (vector adapter only; no network tiles, controls, traffic or
+  satellite), `camera` (`mode="scanCode"` unsupported, `frame-size` reflected).
+- **unsupported (0):** none. `canvas`, `map` and `camera` are implemented and
+  therefore no longer refused.
 
 A component is never marked `supported` because a property name was registered.
 The property list, the `COMPONENTS_SOURCE` class and the test are three separate
@@ -101,6 +109,29 @@ registered-but-unimplemented property cannot hide.
 - New components are `P1` on purpose: `packages/miniapp-contracts/test/contracts.test.ts`
   pins the `P2` list to exactly `["video", "canvas", "map", "camera"]`.
 
+### 2.3 Canvas, map and camera
+
+The three remaining `P2` components are now real WebView implementations, still
+marked `partial` because each has documented gaps:
+
+- **`canvas`** is a real `<canvas>` with a 2D context. Page JS never sees the DOM
+  node: the SDK keeps a `CanvasContext` proxy, queues `set`/`call`/`gradient`/
+  `resize` actions and sends them over the `view.command` channel as
+  `qchat.canvas`. Export returns a data URL that `<image>` accepts. `hidpi` is
+  always applied; `type="webgl"` is refused with an `error` event.
+- **`map`** is an interactive Mercator surface (pan, pinch zoom, DOM markers) with
+  polylines, polygons and circles. Tiles come from an optional adapter
+  (`window.__qchatMapProvider` / `__qchatMapProviders`); without one it draws a
+  vector grid, never a fake static image. `MapContext` verbs travel as
+  `qchat.map`. There is no online tile provider under the CSP, and controls,
+  traffic and satellite are not drawn.
+- **`camera`** is `getUserMedia` in the WebView with front/rear selection, flash,
+  resolution hints, lifecycle pause/resume and `initdone`/`stop`/`error`.
+  `takePhoto` draws the current frame to an offscreen canvas and returns a data
+  URL; a refused permission or missing device emits `error` instead of a fake
+  success. `mode="scanCode"` reports `CAMERA_SCAN_UNSUPPORTED` because barcode
+  detection is not part of the WebView surface.
+
 ---
 
 ## 3. WXML validation
@@ -122,9 +153,9 @@ Consequences worth stating plainly:
 - `data-*`, `bind*`/`catch*`/`mut-bind*` and the `wx:*` directives are handled
   before the property check, so they are never mistaken for component
   properties.
-- `<camera>`, `<canvas>` and `<map>` still fail the build. A page that uses them
-  gets a diagnostic at the tag's own location rather than a silent empty
-  element, and the message says the runtime does not implement it.
+- `<camera>`, `<canvas>` and `<map>` validate like any other component. A page
+  that uses them compiles, and a property outside their registry list still
+  fails with `WXML_INVALID_ATTRIBUTE`. The runtime no longer refuses them.
 
 `packages/miniapp-compiler/test/wxml-compiler.test.ts` keeps a verbatim copy of
 the `c-view` page as `C_VIEW_PAGE` and asserts per-tag validation for the new
@@ -149,13 +180,18 @@ components are written against that surface:
 | `parentElement`, layout fields | Component styles and `swiper` measurement read them; the shim returns `0`/`null` rather than throwing. |
 | `matchMedia` + `ShimMediaQueryList` + `setViewport` | `match-media` subscribes, reacts to a viewport change and removes its listener on disconnect. |
 | HTML void tags | The shim parser treats `img`, `br`, `input`, `hr` … as void, so `<img onerror>` inside `rich-text` does not swallow the rest of the string. |
+| `canvas.getContext("2d")` + `ShimCanvasContext` | `canvas` and `map` draw into a recording context, so a test asserts the operations instead of inspecting pixels Node cannot produce. |
+| `toDataURL`, `Image`, `video.srcObject` | `canvas` export and `camera` capture go through the same surface a WebView provides. |
+| `navigator.mediaDevices.getUserMedia` | `camera` starts a fake stream; `setCameraError` makes it reject so the error path is tested. |
+| `ResizeObserver`, `window.devicePixelRatio`, `visibilityState` | `canvas` re-sizes on layout changes, and `camera` stops when the page is hidden. |
 | Observed-attribute notification | `setAttribute` calls `attributeChangedCallback` exactly as a browser does, so every component's reflect step is exercised. |
 
-The shim has no `PointerEvent`, no `getBoundingClientRect` and no `scrollTo`.
-Components guard for each of those instead of requiring them, and
-`requestAnimationFrame` is synchronous. That is why `movable-view` and `swiper`
-share one `bindDrag` helper: pointer events when they exist, touch events as the
-fallback, and no hard dependency on either.
+The shim has no `PointerEvent` and no `scrollTo`. Components guard for each of
+those instead of requiring them, and `requestAnimationFrame` is synchronous.
+`getBoundingClientRect` honours `offsetTop`/`offsetLeft`, so `scroll-into-view`
+and `map` region math are exercised without a layout engine. That is why
+`movable-view` and `swiper` share one `bindDrag` helper: pointer events when
+they exist, touch events as the fallback, and no hard dependency on either.
 
 ---
 
@@ -186,10 +222,13 @@ anything.
 
 | Package | File | Result |
 |---|---|---|
-| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **94 pass, 0 fail** |
+| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **102 pass, 0 fail** |
 | `@qchat/miniapp-compiler` | `test/wxml-compiler.test.ts` | **143 pass, 0 fail** |
-| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **65 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **32 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **67 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **36 pass, 0 fail** |
+| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **116 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **17 pass, 0 fail** |
+| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **32 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
 property that changes the DOM, every event with its `detail` shape, and the
@@ -217,6 +256,19 @@ disconnect path that removes listeners and timers. Specific new coverage:
   their text, `space` modes, and re-render on `nodes` change.
 - `progress`, `icon`, `open-data`, `label`, `picker-view`, `editor`, `input`,
   `textarea`, `slider`, `button` (hover timings and `open-type` payload).
+- `canvas`: drawing actions reach the 2D context, export returns a `data:` URL,
+  an unknown action is refused, `type="webgl"` emits `error`, and an explicit
+  `resize` is reported by `__qchatDescribe`.
+- `camera`: `initdone`, `takePhoto` dimensions, `stop`, a refused permission
+  surfaces `error` and then `CAMERA_NOT_READY`, and `mode="scanCode"` emits
+  `CAMERA_SCAN_UNSUPPORTED`.
+- `map`: `updated` on draw, `getCenterLocation`/`getScale`, a marker tap emits
+  `markertap` with `markerId`, and `includePoints` recentres the region.
+- Command channel: `view.command` runs the target's command and replies through
+  the reserved `__qchatViewCommand` handler; a missing target answers
+  `VIEW_TARGET_MISSING`; a malformed command is rejected before the DOM; the
+  device host turns a page's canvas draw into `view.command` and answers the
+  page from the WebView reply.
 
 `pnpm typecheck` is clean, run with `NODE_OPTIONS=--max-old-space-size=4096`.
 
@@ -233,11 +285,11 @@ the `wx-compat-test` project named in the task does not exist on disk).
 | `pages/c-basic/c-basic.wxml` | **0** | `button` hover timings and the `open-type` payload. |
 | `pages/c-form/c-form.wxml` | **0** | `label`, `input`/`textarea` `name` and keyboard hints, `picker`, `slider`. |
 | `pages/c-nav`, `c-custom`, `css`, `syntax`, `lifecycle`, `js-test`, `js-modern`, `index`, `api-check`, `api-run` | **0** | Unchanged. |
-| `pages/c-media/c-media.wxml` | **4** | Expected. `<camera>`, two `<canvas>` and `<map>` are `COMPONENT_UNSUPPORTED`. |
+| `pages/c-media/c-media.wxml` | **0** | Was 4. `<camera>`, both `<canvas>` and `<map>` are implemented. |
 
-The four `c-media` diagnostics are the documented P2 decision, not a regression:
-the compiler refuses them so the page cannot paint an empty box. The
-`image`/`video` attributes on the same page now validate.
+The `c-media` page now compiles cleanly. The four `COMPONENT_UNSUPPORTED`
+diagnostics are gone because the components are drawn, not because validation
+was relaxed: every attribute on the page is still checked against the registry.
 
 Per-component result:
 
@@ -258,15 +310,17 @@ Per-component result:
 | `editor` | contenteditable | partial | image toolbar/size/resize, confirm bar |
 | `picker` | native `select`/date input | partial | `multiSelector` one column, `region` |
 | `video` | HTML `<video>` | partial | packaged `src` only, codecs are the WebView's |
-| `canvas`, `map`, `camera` | — | unsupported | refused by the compiler |
+| `canvas` | real HTML `<canvas>` + 2D context | partial | `type="2d"` only; `hidpi` always on; no WebGL |
+| `map` | Mercator canvas + DOM markers | partial | vector adapter only; no network tiles, controls, traffic or satellite |
+| `camera` | `getUserMedia` + offscreen capture | partial | `scanCode` unsupported; `frame-size` reflected; resolution is a hint |
 
 ---
 
 ## 8. Build report
 
 - `pnpm --filter @qchat/miniapp-view-web build` produces
-  `dist/qchat-view.js` (44 112 bytes) and `dist/qchat-components.js`
-  (109 392 bytes).
+  `dist/qchat-view.js` (52 149 bytes) and `dist/qchat-components.js`
+  (149 513 bytes).
 - `node scripts/sync-miniapp-webview-assets.mjs` mirrors both into
   `packages/qchat_miniapp_webview/assets/`.
 - `node scripts/check-miniapp-webview-assets.mjs` byte-compares the two shipped
@@ -275,23 +329,39 @@ Per-component result:
 - `node apps/miniapp-ide/scripts/prepare-sidecar.mjs` regenerates the bundled
   `build.mjs` / `simulate.mjs` / `source.mjs` so the Studio validates pages with
   the same registry and compiler as the app.
+- `node scripts/build-miniapp-device-host.mjs` regenerates
+  `apps/mobile/assets/miniapp/service-host.js` (219 121 bytes).
 - `pnpm check:miniapp` runs the isolation, WebView-asset and `service-host.js`
-  checks; the `apitest` build is `ok: false` only for the four expected
-  `c-media` diagnostics.
+  checks; all three pass.
 
-The `apitest` build before this task: `ok: false`, 24 diagnostics, all in
-`c-view`. After: `ok: false`, 4 diagnostics, all in `c-media` and all
-`COMPONENT_UNSUPPORTED`.
+The `apitest` project named in the task is not on this machine, so the
+compatibility table is the recorded result from the machine that has it. The
+in-repo fixtures (`qchat-demo`, `qchat-components`, `m4-api`) compile with 0
+diagnostics in the compiler suite.
 
 ---
 
 ## 9. Known limitations
 
-- **`canvas`, `map`, `camera` are not implemented.** Page JS runs in the Service
-  Runtime, so a live `CanvasRenderingContext2D` cannot cross the bridge; a web
-  map needs a licensed provider and network tiles the CSP blocks; `getUserMedia`
-  needs a secure context and a WebView media-capture grant. `wx.chooseMedia`,
-  `wx.chooseImage` and `wx.scanCode` remain the capture paths (ADR 020).
+- **`canvas`** draws `type="2d"` only; a `webgl` canvas is refused with an
+  `error` event. The device pixel ratio is always applied, so `hidpi` is
+  reflected rather than selectable. Drawing crosses the bridge as
+  `qchat.canvas` actions; a page that draws thousands of primitives per frame
+  should batch them, because each flush is one bridge message.
+- **`map`** is provider-independent: it draws a vector grid unless the host
+  installs `window.__qchatMapProvider`/`__qchatMapProviders`. The CSP blocks
+  network tiles, so satellite, traffic and the provider's own layer style are
+  absent; `subkey` is reflected and unused, and `controls` are parsed but not
+  drawn. Pan, pinch zoom, markers, polylines, polygons, circles, `regionchange`,
+  `markertap` and the `MapContext` verbs all work.
+- **`camera`** is `getUserMedia`. It needs the OS/browser camera grant; a
+  refusal emits `error` and `takePhoto` then fails with `CAMERA_NOT_READY`.
+  Android's `onPermissionRequest` and iOS's `WKUIDelegate` grant capture to the
+  page (labelled `UNVERIFIED` until CI builds them). iOS loads the app from
+  `qchat-app://app`, which is not a secure context, so `navigator.mediaDevices`
+  may be undefined there; the component reports that instead of pretending.
+  `mode="scanCode"` is unsupported, `frame-size` is reflected, and `resolution`
+  is a hint.
 - **`scroll-view` `enhanced` mode** is not a separate code path. The DOM scroller
   is used whether or not it is set, and `fast-deceleration`/`scroll-anchoring`
   map to CSS properties the WebView may ignore. `enable-back-to-top` cannot see

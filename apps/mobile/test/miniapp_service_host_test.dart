@@ -216,6 +216,41 @@ void main() {
     );
   });
 
+  test('forwards view.command with the host binding and payload', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'view.command',
+                  'payload': <String, Object?>{
+                    'commandId': 'c1',
+                    'tag': 'canvas',
+                    'target': 'cv',
+                    'command': 'draw',
+                    'params': <String, Object?>{
+                      'actions': <Object?>[
+                        <String, Object?>{'op': 'clear'},
+                      ],
+                    },
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.sent, hasLength(1));
+    final message = h.message(0);
+    expect(message['event'], 'view.command');
+    final payload = message['payload']! as Map<String, Object?>;
+    expect(payload['commandId'], 'c1');
+    expect(payload['tag'], 'canvas');
+    expect(payload['target'], 'cv');
+  });
+
   test('routes a page event into the engine', () async {
     final h = _Harness();
     await h.host.start(h.bridge);

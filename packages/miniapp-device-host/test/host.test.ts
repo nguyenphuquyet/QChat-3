@@ -70,6 +70,33 @@ function fixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that draws on a canvas, so a draw becomes a `view.command`. */
+function commandFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><canvas canvas-id="cv" id="cv"></canvas><button bindtap="onDraw">Draw</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onDraw() {
+        const ctx = wx.createCanvasContext("cv");
+        ctx.setFillStyle("#f00");
+        ctx.fillRect(0, 0, 10, 10);
+        ctx.draw(false, (result) => {
+          this.setData({ note: result && result.code ? result.code : "drawn" });
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`command fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -84,7 +111,6 @@ function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
     ...overrides,
   };
 }
-
 function host(overrides: Partial<DeviceHostConfig> = {}): DeviceHost {
   return createDeviceHost(config(overrides));
 }
@@ -156,6 +182,57 @@ test("an unsupported API becomes a host request the Dart side answers", () => {
     device.command("respond", { id: payload.id, response: { ok: true, result: null } }),
   );
   assert.equal(answered.ok, true);
+});
+
+test("a canvas draw becomes a view.command and its reply answers the page", async () => {
+  const files = commandFixture();
+  const device = createDeviceHost(config({ files }));
+  must(device.command("open", {}));
+  const envelope = must(device.command("event", tap("onDraw")));
+
+  const command = envelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(command, "expected a view.command message");
+  const payload = command.payload as { commandId: string; tag: string; target: string; command: string };
+  assert.equal(payload.tag, "canvas");
+  assert.equal(payload.target, "cv");
+  assert.match(payload.commandId, /^c[0-9]+$/);
+
+  // The WebView answers; the page's draw callback then runs setData.
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: payload.commandId, ok: true, result: {} },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+  assert.ok(flushed.messages.some((entry) => entry.kind === "view.render"), "the draw callback should patch");
+});
+
+test("a failed view.command rejects the page call instead of resolving it", async () => {
+  const files = commandFixture();
+  const device = createDeviceHost(config({ files }));
+  must(device.command("open", {}));
+  const envelope = must(device.command("event", tap("onDraw")));
+  const command = envelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(command);
+  const payload = command.payload as { commandId: string };
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: payload.commandId, ok: false, error: { code: "CANVAS_CONTEXT", message: "no context" } },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  // The page records the failure in its data, so a render patch follows.
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+  assert.ok(flushed.messages.some((entry) => entry.kind === "view.render"));
 });
 
 test("storage writes are reported and read back in the same session", () => {

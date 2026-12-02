@@ -19,6 +19,8 @@
 import {
   BRIDGE_VERSION,
   MAX_BRIDGE_MESSAGE_BYTES,
+  VIEW_COMMAND_EVENT,
+  VIEW_COMMAND_REPLY_HANDLER,
   VIEW_DESTROY_EVENT,
   VIEW_ERROR_EVENT,
   VIEW_INPUT_EVENT,
@@ -33,9 +35,13 @@ import {
   parseBridgeMessage,
   utf8Length,
   validateRenderPayload,
+  validateViewCommand,
+  validateViewCommandReply,
   type BridgeBinding,
   type BridgeEvent,
   type MiniAppError,
+  type ViewCommand,
+  type ViewCommandReply,
   type ViewEvent,
 } from "@qchat/miniapp-contracts";
 import { createRenderSession, createViewRenderer, type RenderSession } from "@qchat/miniapp-view-runtime";
@@ -47,7 +53,7 @@ import {
   type DomElementLike,
 } from "./dom.js";
 
-export type ViewClientStatus = "ready" | "tree" | "ops" | "ignored" | "theme" | "destroyed";
+export type ViewClientStatus = "ready" | "tree" | "ops" | "ignored" | "theme" | "destroyed" | "command";
 
 export type ViewClientResult =
   | { ok: true; status: ViewClientStatus }
@@ -195,6 +201,138 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     styleElement.textContent = css;
   }
 
+  const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+  function findTarget(target: string): DomElementLike | null {
+    const pageRoot = options.root;
+    if (target.length === 0) {
+      // A camera context without an id addresses the first camera on the page.
+      return pageRoot.querySelector?.("wx-camera") ?? null;
+    }
+    if (!TARGET.test(target)) return null;
+    const byId = options.document.getElementById(target);
+    if (byId !== null) return byId;
+    return pageRoot.querySelector?.(`#${target}`) ?? pageRoot.querySelector?.(`[canvas-id="${target}"]`) ?? null;
+  }
+
+  function describeNode(node: DomElementLike, fields: Record<string, unknown>): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
+    const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+    const width = rect ? rect.width : node.clientWidth ?? 0;
+    const height = rect ? rect.height : node.clientHeight ?? 0;
+    if (fields.id === true) result.id = node.getAttribute?.("id") ?? "";
+    if (fields.dataset === true) result.dataset = node.dataset ?? {};
+    if (fields.rect === true || fields.size === true) {
+      result.left = rect ? rect.left : 0;
+      result.top = rect ? rect.top : 0;
+      result.right = rect ? rect.left + rect.width : width;
+      result.bottom = rect ? rect.top + rect.height : height;
+      result.width = width;
+      result.height = height;
+    }
+    if (fields.scrollOffset === true) {
+      result.scrollLeft = 0;
+      result.scrollTop = 0;
+    }
+    if (fields.node === true) {
+      result.tag = (node.tagName ?? "").toLowerCase();
+      const canvasId = node.getAttribute?.("canvas-id");
+      if (typeof canvasId === "string" && canvasId.length > 0) result.canvasId = canvasId;
+      const describe = node.__qchatDescribe;
+      if (typeof describe === "function") {
+        const info = describe();
+        result.nodeWidth = info.width;
+        result.nodeHeight = info.height;
+      }
+    }
+    return result;
+  }
+
+  function runQuery(params: Record<string, unknown>): { ok: true; result: Record<string, unknown> } | { ok: false; error: { code: string; message: string } } {
+    const selector = params.selector;
+    if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
+      return { ok: false, error: { code: "VIEW_INVALID_QUERY", message: "A query needs a selector." } };
+    }
+    const all = params.all === true;
+    const fields = isRecord(params.fields) ? params.fields : {};
+    const pageRoot = options.root;
+    let nodes: DomElementLike[] = [];
+    if (all) {
+      const list = pageRoot.querySelectorAll?.(selector);
+      nodes = list ? Array.from(list) : [];
+    } else {
+      const node = pageRoot.querySelector?.(selector) ?? null;
+      if (node !== null) nodes = [node];
+    }
+    return { ok: true, result: { items: nodes.map((node) => describeNode(node, fields)) } };
+  }
+
+  function commandError(cause: unknown): { code: string; message: string } {
+    if (isRecord(cause) && typeof cause.code === "string" && typeof cause.message === "string") {
+      return { code: cause.code, message: cause.message };
+    }
+    if (cause instanceof Error) return { code: "VIEW_COMMAND_FAILED", message: cause.message.slice(0, 2048) };
+    return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
+  }
+
+  function runCommand(command: ViewCommand): Promise<ViewCommandReply> {
+    if (command.tag === "query") {
+      const outcome = runQuery(command.params);
+      return Promise.resolve(
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
+    const element = findTarget(command.target);
+    if (element === null) {
+      return Promise.resolve({
+        commandId: command.commandId,
+        ok: false,
+        error: { code: "VIEW_TARGET_MISSING", message: `No component matches ${command.target || command.tag}.` },
+      });
+    }
+    const handler = element.__qchatCommand;
+    if (typeof handler !== "function") {
+      return Promise.resolve({
+        commandId: command.commandId,
+        ok: false,
+        error: { code: "VIEW_TARGET_UNSUPPORTED", message: "The component does not accept commands." },
+      });
+    }
+    let pending: Promise<unknown>;
+    try {
+      pending = handler(command.command, command.params);
+    } catch (cause) {
+      return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
+    }
+    return Promise.resolve(pending).then(
+      (value) => ({ commandId: command.commandId, ok: true, result: isRecord(value) ? value : {} }),
+      (cause) => ({ commandId: command.commandId, ok: false, error: commandError(cause) }),
+    );
+  }
+
+  function applyCommand(payload: Record<string, unknown>): ViewClientResult {
+    if (!validateViewCommand(payload)) {
+      return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The view command is invalid."));
+    }
+    const command = payload;
+    void runCommand(command).then((reply) => {
+      if (!validateViewCommandReply(reply)) return;
+      send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler: VIEW_COMMAND_REPLY_HANDLER,
+          type: "command",
+          detail: reply as unknown as Record<string, unknown>,
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now(),
+        }),
+      );
+    });
+    return { ok: true, status: "command" };
+  }
+
   function applyTheme(payload: Record<string, unknown>): ViewClientResult {
     if (!hasOnlyKeys(payload, ["theme"]) || !isResolvedTheme(payload.theme)) {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A theme event needs a resolved light or dark theme."));
@@ -258,6 +396,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
           return applyRender(payload);
         case VIEW_THEME_EVENT:
           return applyTheme(payload);
+        case VIEW_COMMAND_EVENT:
+          return applyCommand(payload);
         case VIEW_DESTROY_EVENT:
           return clearPage();
         default:

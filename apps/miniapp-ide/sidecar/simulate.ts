@@ -52,6 +52,7 @@ import {
   BRIDGE_VERSION,
   IMPLICIT_PERMISSIONS,
   PERMISSIONS,
+  VIEW_COMMAND_REPLY_HANDLER,
   isAppId,
   isRecord,
   parseBridgeMessage,
@@ -61,6 +62,8 @@ import {
   type RenderNode,
   type RenderOp,
   type ResolvedTheme,
+  type ViewCommand,
+  type ViewCommandReply,
   type ViewEvent,
 } from "@qchat/miniapp-contracts";
 import {
@@ -318,6 +321,7 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
   let currentPageId: string | null = null;
   let sequence = 0;
   let stopping = false;
+  const pendingCommands = new Map<string, (reply: ViewCommandReply) => void>();
 
   const bindingFor = (pageId: string): BridgeBinding => ({
     appId,
@@ -369,7 +373,36 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
     setTheme(resolved) {
       sendView("view.theme", { theme: resolved });
     },
+    command(command: ViewCommand) {
+      return new Promise<ViewCommandReply>((resolve) => {
+        if (currentPageId === null) {
+          resolve({
+            commandId: command.commandId,
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "No page is open in the view." },
+          });
+          return;
+        }
+        const timer = setTimeout(() => {
+          pendingCommands.delete(command.commandId);
+          resolve({
+            commandId: command.commandId,
+            ok: false,
+            error: { code: "BRIDGE_TIMEOUT", message: "The simulator view did not answer the command." },
+          });
+        }, 10_000);
+        pendingCommands.set(command.commandId, (reply) => {
+          clearTimeout(timer);
+          resolve(reply);
+        });
+        sendView("view.command", command as unknown as Record<string, unknown>);
+      });
+    },
     destroy() {
+      for (const [commandId, resolve] of pendingCommands) {
+        resolve({ commandId, ok: false, error: { code: "RUNTIME_CRASH", message: "The view was destroyed." } });
+      }
+      pendingCommands.clear();
       if (currentPageId !== null) sendView("view.destroy", {}, currentPageId);
       currentPageId = null;
     },
@@ -440,7 +473,21 @@ export function startSimulator(input: SimulatorInput): SimulatorHandle {
           const envelope = result.message;
           if (envelope.kind !== "event") return;
           if (envelope.event === "view.event") {
-            const event = viewEventOf(envelope.payload as Record<string, unknown>);
+            const payload = envelope.payload as Record<string, unknown>;
+            // A command reply is a reserved event; consume it and never route
+            // it to a page handler.
+            if (payload.handler === VIEW_COMMAND_REPLY_HANDLER) {
+              const detail = isRecord(payload.detail) ? payload.detail : {};
+              if (typeof detail.commandId === "string") {
+                const resolve = pendingCommands.get(detail.commandId);
+                if (resolve) {
+                  pendingCommands.delete(detail.commandId);
+                  resolve(detail as unknown as ViewCommandReply);
+                }
+              }
+              return;
+            }
+            const event = viewEventOf(payload);
             emit({ kind: "event", event });
             host.dispatch(event);
             emitState();

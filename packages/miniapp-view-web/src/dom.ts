@@ -31,14 +31,37 @@ export interface DomEventLike {
   preventDefault?(): void;
 }
 
+export interface DomRectLike {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly right?: number;
+  readonly bottom?: number;
+}
+
 export interface DomElementLike extends DomNodeLike {
   readonly childNodes: ArrayLike<DomNodeLike>;
   readonly style?: DomStyleLike;
   /** Text content; the view writes the page stylesheet through it. */
   textContent: string;
   readonly value?: unknown;
+  /** Lower-case tag name, used by the selector query. */
+  readonly tagName?: string;
+  readonly clientWidth?: number;
+  readonly clientHeight?: number;
+  readonly dataset?: Record<string, string | undefined>;
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
+  getAttribute?(name: string): string | null;
+  hasAttribute?(name: string): boolean;
+  querySelector?(selector: string): DomElementLike | null;
+  querySelectorAll?(selector: string): ArrayLike<DomElementLike>;
+  getBoundingClientRect?(): DomRectLike;
+  /** A live component answers a host command; see `view.command`. */
+  __qchatCommand?(command: string, params: Record<string, unknown>): Promise<unknown>;
+  /** Component-specific measurements for `wx.createSelectorQuery`. */
+  __qchatDescribe?(): Record<string, unknown>;
   appendChild(child: DomNodeLike): void;
   insertBefore(child: DomNodeLike, reference: DomNodeLike | null): void;
   removeChild(child: DomNodeLike): void;

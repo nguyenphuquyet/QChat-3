@@ -8,6 +8,7 @@
  */
 
 import { isResolvedTheme, type ResolvedTheme } from "./theme.js";
+import { utf8Length } from "./validate.js";
 
 export const RENDERER_VERSION = 1 as const;
 
@@ -92,6 +93,89 @@ export const VIEW_INPUT_EVENT = "view.event" as const;
 export const VIEW_READY_EVENT = "view.ready" as const;
 /** View Runtime to host: a message was rejected before it touched the DOM. */
 export const VIEW_ERROR_EVENT = "view.error" as const;
+
+/**
+ * Host to View Runtime: run one command against a live component or the
+ * document. Canvas drawing, camera capture and map navigation happen inside the
+ * WebView, so a page API call is forwarded here instead of being answered by
+ * the service runtime.
+ */
+export const VIEW_COMMAND_EVENT = "view.command" as const;
+/**
+ * Reserved `view.event` handler a component uses to answer a command. The host
+ * consumes it before routing, so it can never collide with a page handler.
+ */
+export const VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand" as const;
+
+/** Components and surfaces a command can address. `query` is the document. */
+export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "query"] as const;
+export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
+
+/** One host-to-view command. `target` is a `canvas-id`, `id` or selector. */
+export interface ViewCommand {
+  /** Monotonic per host session, e.g. `c1`. */
+  commandId: string;
+  tag: ViewCommandTag;
+  target: string;
+  /** Component-defined verb, e.g. `draw`, `takePhoto`, `getCenterLocation`. */
+  command: string;
+  params: Record<string, unknown>;
+}
+
+/** The view's answer to a [ViewCommand], sent as a `view.event`. */
+export interface ViewCommandReply {
+  commandId: string;
+  ok: boolean;
+  result?: Record<string, unknown>;
+  error?: { code: string; message: string };
+}
+
+/** Largest JSON value a command or its reply may carry. */
+export const MAX_VIEW_COMMAND_BYTES = 512 * 1024;
+
+const COMMAND_ID = /^c[0-9]{1,9}$/;
+const COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
+
+function jsonBytes(value: unknown): number {
+  try {
+    const text = JSON.stringify(value);
+    return text === undefined ? 0 : utf8Length(text);
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
+/** Validate an untrusted `view.command` payload before it reaches the DOM. */
+export function validateViewCommand(value: unknown): value is ViewCommand {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const command = value as Record<string, unknown>;
+  if (typeof command.commandId !== "string" || !COMMAND_ID.test(command.commandId)) return false;
+  if (!(VIEW_COMMAND_TAGS as readonly string[]).includes(command.tag as string)) return false;
+  if (typeof command.target !== "string" || command.target.length > 128) return false;
+  if (/[\u0000-\u001f\u007f]/.test(command.target)) return false;
+  if (typeof command.command !== "string" || !COMMAND_NAME.test(command.command)) return false;
+  if (typeof command.params !== "object" || command.params === null || Array.isArray(command.params)) return false;
+  return jsonBytes(command.params) <= MAX_VIEW_COMMAND_BYTES;
+}
+
+/** Validate the untrusted reply a component sends back to the host. */
+export function validateViewCommandReply(value: unknown): value is ViewCommandReply {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const reply = value as Record<string, unknown>;
+  if (typeof reply.commandId !== "string" || !COMMAND_ID.test(reply.commandId)) return false;
+  if (typeof reply.ok !== "boolean") return false;
+  if (reply.result !== undefined) {
+    if (typeof reply.result !== "object" || reply.result === null || Array.isArray(reply.result)) return false;
+    if (jsonBytes(reply.result) > MAX_VIEW_COMMAND_BYTES) return false;
+  }
+  if (reply.error !== undefined) {
+    if (typeof reply.error !== "object" || reply.error === null || Array.isArray(reply.error)) return false;
+    const error = reply.error as Record<string, unknown>;
+    if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
+    if (typeof error.message !== "string" || error.message.length > 2048) return false;
+  }
+  return true;
+}
 
 export interface ViewErrorPayload {
   code: string;

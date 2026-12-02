@@ -130,6 +130,7 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         userContentController.add(bridgeHandler, name: Self.bridgeName)
 
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.allowsBackForwardNavigationGestures = false
@@ -164,6 +165,7 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         // this object when Flutter removes the platform view.
         webView.stopLoading()
         webView.navigationDelegate = nil
+        webView.uiDelegate = nil
         userContentController.removeScriptMessageHandler(forName: Self.bridgeName)
         userContentController.removeAllUserScripts()
     }
@@ -485,6 +487,26 @@ extension MiniAppWebView: WKNavigationDelegate {
             MiniAppErrorCodes.runtimeCrash,
             "The WebView content process was lost."
         )
+    }
+}
+
+// MARK: - WKUIDelegate
+
+extension MiniAppWebView: WKUIDelegate {
+    /// A Mini App reaches the camera through `getUserMedia` inside its own
+    /// document. The app's Info.plist already carries `NSCameraUsageDescription`,
+    /// so camera capture is granted to the frame that asked; microphone capture
+    /// is never handed to page script. The decision is passed straight through,
+    /// so a page that is refused sees a real `getUserMedia` rejection.
+    @available(iOS 15.0, *)
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(type == .camera ? .grant : .deny)
     }
 }
 

@@ -22,6 +22,8 @@ import {
   type PermissionState,
   type ResolvedTheme,
   type RuntimeIdentity,
+  type ViewCommand,
+  type ViewCommandReply,
 } from "@qchat/miniapp-contracts";
 import { errorFromAdapter } from "./adapter-error.js";
 import type { ClipboardAdapter } from "./clipboard.js";
@@ -102,6 +104,8 @@ export interface ApiHostOptions {
   sockets?: SocketAdapter;
   /** QChat login code provider; absent means `wx.login` is unsupported. */
   login?: LoginAdapter;
+  /** Sends one command into the WebView; absent means canvas/camera/map are unsupported. */
+  onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
   /** Delivers a task event (progress, socket event) into the engine. */
   notifyTask?: (taskId: string, event: string, data: Record<string, unknown>) => void;
   /** Typed host events (toast, loading, modal, bars, action sheet). */
@@ -241,6 +245,69 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     method?: string;
   }
   const tasks = new Map<string, TaskEntry>();
+  let commandSeq = 0;
+
+  function viewCommand(
+    tag: ViewCommand["tag"],
+    target: string,
+    command: string,
+    params: Record<string, unknown>,
+  ): Promise<ViewCommandReply> {
+    commandSeq += 1;
+    const commandId = `c${commandSeq}`;
+    if (!options.onViewCommand) {
+      return Promise.resolve({
+        commandId,
+        ok: false,
+        error: { code: "API_UNSUPPORTED", message: "The host has no view command channel." },
+      });
+    }
+    let pending: Promise<ViewCommandReply>;
+    try {
+      pending = options.onViewCommand({ commandId, tag, target, command, params });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      return Promise.resolve({ commandId, ok: false, error: { code: "API_FAILED", message: message.slice(0, 2048) } });
+    }
+    return new Promise<ViewCommandReply>((resolve) => {
+      const timer = setTimeout(() => {
+        resolve({
+          commandId,
+          ok: false,
+          error: { code: "BRIDGE_TIMEOUT", message: "The view did not answer the command." },
+        });
+      }, requestTimeout);
+      pending.then(
+        (reply) => {
+          clearTimeout(timer);
+          resolve(reply);
+        },
+        (cause) => {
+          clearTimeout(timer);
+          const message = cause instanceof Error ? cause.message : String(cause);
+          resolve({ commandId, ok: false, error: { code: "API_FAILED", message: message.slice(0, 2048) } });
+        },
+      );
+    });
+  }
+
+  function answerCommand(
+    id: string,
+    method: string,
+    pending: Promise<ViewCommandReply>,
+    mapResult?: (result: Record<string, unknown>) => Record<string, unknown>,
+  ): void {
+    void pending.then((reply) => {
+      if (reply.ok) {
+        const result = reply.result ?? {};
+        answer(id, method, success(mapResult ? mapResult(result) : result));
+        return;
+      }
+      const raw = reply.error?.code;
+      const code = raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? (raw as ErrorCode) : "API_FAILED";
+      answer(id, method, failure(code, reply.error?.message ?? "The view rejected the command."));
+    });
+  }
 
   /**
    * Prompted permissions are denied unless the host grants them; implicit ones
@@ -1035,6 +1102,67 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     });
   }
 
+  function queryView(id: string, method: string, params: Record<string, unknown>): void {
+    const selector = readString(params.selector, 512);
+    if (selector === null || selector.length === 0) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "selector must be a non-empty string."));
+      return;
+    }
+    const fields = isRecord(params.fields) ? params.fields : {};
+    answerCommand(
+      id,
+      method,
+      viewCommand("query", "", "select", { selector, all: params.all === true, fields }),
+    );
+  }
+
+  function canvasView(id: string, method: string, params: Record<string, unknown>): void {
+    const target =
+      typeof params.target === "string"
+        ? params.target
+        : typeof params.canvasId === "string"
+          ? params.canvasId
+          : "";
+    if (target.length === 0) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "target or canvasId is required."));
+      return;
+    }
+    if (params.export !== undefined) {
+      if (!isRecord(params.export)) {
+        answer(id, method, failure("API_INVALID_ARGUMENT", "export must be an object."));
+        return;
+      }
+      answerCommand(id, method, viewCommand("canvas", target, "export", params.export));
+      return;
+    }
+    if (!Array.isArray(params.actions)) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "actions must be an array."));
+      return;
+    }
+    if (params.actions.length > 4096) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "too many canvas actions."));
+      return;
+    }
+    answerCommand(id, method, viewCommand("canvas", target, "draw", { actions: params.actions }));
+  }
+
+  function cameraView(id: string, method: string, params: Record<string, unknown>): void {
+    const target = typeof params.cameraId === "string" ? params.cameraId : "";
+    const quality = typeof params.quality === "string" ? params.quality : "normal";
+    answerCommand(id, method, viewCommand("camera", target, "takePhoto", { quality }));
+  }
+
+  function mapView(id: string, method: string, params: Record<string, unknown>): void {
+    const target = readString(params.mapId, 128);
+    const command = readString(params.command, 32);
+    if (target === null || target.length === 0 || command === null || command.length === 0) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "mapId and command are required."));
+      return;
+    }
+    const args = isRecord(params.params) ? params.params : {};
+    answerCommand(id, method, viewCommand("map", target, command, args));
+  }
+
   return {
     handle(request) {
       const { id, method, params } = request;
@@ -1143,6 +1271,14 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return loginApi(id, method, params);
         case "qchat.setColorScheme":
           return setColorScheme(id, method, params);
+        case "qchat.query":
+          return queryView(id, method, params);
+        case "qchat.canvas":
+          return canvasView(id, method, params);
+        case "qchat.camera":
+          return cameraView(id, method, params);
+        case "qchat.map":
+          return mapView(id, method, params);
         default:
           return answer(id, method, failure("API_UNSUPPORTED"));
       }
@@ -1177,6 +1313,23 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInformation() };
+        case "wx.getWindowInfo": {
+          const info = systemInformation();
+          const safeArea = isRecord(info.safeArea) ? info.safeArea : {};
+          return {
+            ok: true,
+            result: {
+              pixelRatio: typeof info.pixelRatio === "number" ? info.pixelRatio : 1,
+              screenWidth: typeof info.screenWidth === "number" ? info.screenWidth : 0,
+              screenHeight: typeof info.screenHeight === "number" ? info.screenHeight : 0,
+              windowWidth: typeof info.windowWidth === "number" ? info.windowWidth : 0,
+              windowHeight: typeof info.windowHeight === "number" ? info.windowHeight : 0,
+              statusBarHeight: typeof info.statusBarHeight === "number" ? info.statusBarHeight : 0,
+              screenTop: typeof info.screenTop === "number" ? info.screenTop : 0,
+              safeArea,
+            },
+          };
+        }
         case "wx.getMenuButtonBoundingClientRect": {
           // The host measures the capsule once and passes the rectangle in; the
           // runtime never guesses a layout. Absent means the host has no capsule

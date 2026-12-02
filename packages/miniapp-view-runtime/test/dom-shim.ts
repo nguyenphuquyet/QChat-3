@@ -43,6 +43,113 @@ type Listener = (event: ShimEvent) => void;
 
 let activeDocument: ShimDocument | null = null;
 
+/**
+ * A 2D canvas context that records what a component draws. The components use
+ * it for `wx-canvas` and `wx-map`; a test asserts the operations instead of
+ * inspecting pixels, which Node cannot produce.
+ */
+export class ShimCanvasContext {
+  [key: string]: unknown;
+  readonly canvas: ShimElement;
+  readonly operations: Array<{ name: string; args: unknown[] }> = [];
+  fillStyle: unknown = "#000000";
+  strokeStyle: unknown = "#000000";
+  lineWidth: unknown = 1;
+  font: unknown = "10px sans-serif";
+
+  constructor(canvas: ShimElement) {
+    this.canvas = canvas;
+  }
+
+  private record(name: string, args: unknown[]): void {
+    this.operations.push({ name, args });
+  }
+
+  save(): void { this.record("save", []); }
+  restore(): void { this.record("restore", []); }
+  beginPath(): void { this.record("beginPath", []); }
+  closePath(): void { this.record("closePath", []); }
+  moveTo(x: number, y: number): void { this.record("moveTo", [x, y]); }
+  lineTo(x: number, y: number): void { this.record("lineTo", [x, y]); }
+  arc(x: number, y: number, radius: number, start: number, end: number): void {
+    this.record("arc", [x, y, radius, start, end]);
+  }
+  arcTo(x1: number, y1: number, x2: number, y2: number, radius: number): void {
+    this.record("arcTo", [x1, y1, x2, y2, radius]);
+  }
+  bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.record("bezierCurveTo", [a, b, c, d, e, f]);
+  }
+  quadraticCurveTo(a: number, b: number, c: number, d: number): void {
+    this.record("quadraticCurveTo", [a, b, c, d]);
+  }
+  ellipse(x: number, y: number, rx: number, ry: number, rotation: number, start: number, end: number): void {
+    this.record("ellipse", [x, y, rx, ry, rotation, start, end]);
+  }
+  rect(x: number, y: number, width: number, height: number): void { this.record("rect", [x, y, width, height]); }
+  fill(): void { this.record("fill", []); }
+  stroke(): void { this.record("stroke", []); }
+  clip(): void { this.record("clip", []); }
+  fillRect(x: number, y: number, width: number, height: number): void {
+    this.record("fillRect", [x, y, width, height]);
+  }
+  strokeRect(x: number, y: number, width: number, height: number): void {
+    this.record("strokeRect", [x, y, width, height]);
+  }
+  clearRect(x: number, y: number, width: number, height: number): void {
+    this.record("clearRect", [x, y, width, height]);
+  }
+  fillText(text: string, x: number, y: number): void { this.record("fillText", [text, x, y]); }
+  strokeText(text: string, x: number, y: number): void { this.record("strokeText", [text, x, y]); }
+  translate(x: number, y: number): void { this.record("translate", [x, y]); }
+  rotate(angle: number): void { this.record("rotate", [angle]); }
+  scale(x: number, y: number): void { this.record("scale", [x, y]); }
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.record("transform", [a, b, c, d, e, f]);
+  }
+  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.record("setTransform", [a, b, c, d, e, f]);
+  }
+  resetTransform(): void { this.record("resetTransform", []); }
+  drawImage(source: unknown, ...rest: number[]): void { this.record("drawImage", [source, ...rest]); }
+  setLineDash(pattern: number[]): void { this.record("setLineDash", [pattern]); }
+  getLineDash(): number[] { return []; }
+  measureText(text: string): { width: number } {
+    return { width: String(text).length * 6 };
+  }
+  createLinearGradient(...args: number[]): { addColorStop(offset: number, color: string): void } {
+    const stops: Array<[number, string]> = [];
+    this.record("createLinearGradient", args);
+    return { addColorStop: (offset, color) => { stops.push([offset, color]); } };
+  }
+  createRadialGradient(...args: number[]): { addColorStop(offset: number, color: string): void } {
+    const stops: Array<[number, string]> = [];
+    this.record("createRadialGradient", args);
+    return { addColorStop: (offset, color) => { stops.push([offset, color]); } };
+  }
+}
+
+/** A stand-in `Image` for `ctx.drawImage(path, ...)`: it loads immediately. */
+export class ShimImage {
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  naturalWidth = 1;
+  naturalHeight = 1;
+  width = 1;
+  height = 1;
+  private source = "";
+
+  set src(value: string) {
+    this.source = value;
+    if (typeof this.onload === "function") this.onload();
+  }
+
+  get src(): string {
+    return this.source;
+  }
+}
+
+
 export class ShimElement {
   tagName: string;
   attrs = new Map<string, string>();
@@ -74,6 +181,15 @@ export class ShimElement {
   offsetHeight = 0;
   offsetTop = 0;
   offsetLeft = 0;
+  srcObject: unknown = null;
+  videoWidth = 0;
+  videoHeight = 0;
+  currentTime = 0;
+  duration = 0;
+  controls = false;
+  loop = false;
+  muted = false;
+  private canvasContext: ShimCanvasContext | null = null;
   private text = "";
 
   constructor(tagName = "unknown") {
@@ -208,6 +324,34 @@ export class ShimElement {
     if (activeDocument) activeDocument.activeElement = this;
   }
 
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number; right: number; bottom: number } {
+    const width = this.clientWidth || this.offsetWidth || 0;
+    const height = this.clientHeight || this.offsetHeight || 0;
+    const left = this.offsetLeft || 0;
+    const top = this.offsetTop || 0;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+
+  getContext(type: string): ShimCanvasContext | null {
+    if (type !== "2d") return null;
+    if (!this.canvasContext) this.canvasContext = new ShimCanvasContext(this);
+    return this.canvasContext;
+  }
+
+  toDataURL(type = "image/png"): string {
+    return `data:${type};base64,AAAA`;
+  }
+
+  play(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  pause(): void {}
+
+  setPointerCapture(): void {}
+
+  releasePointerCapture(): void {}
+
   querySelector(selector: string): ShimElement | null {
     for (const node of this.childNodes) {
       if (node.tagName.startsWith("#")) continue;
@@ -313,10 +457,13 @@ export interface ShimDocument {
   activeElement: ShimElement | null;
   documentElement: ShimElement;
   body: ShimElement;
+  visibilityState: string;
   createElement(tag: string): ShimElement;
   createTextNode(value: string): ShimElement;
   getElementById(id: string): ShimElement | null;
   createTreeWalker(root: ShimElement, whatToShow: number): { nextNode(): ShimElement | null };
+  addEventListener(type: string, listener: Listener): void;
+  removeEventListener(type: string, listener: Listener): void;
 }
 
 /**
@@ -408,6 +555,9 @@ export interface DomShim {
   window: {
     customElements: { define(tag: string, ctor: CustomElementConstructor): void; get(tag: string): CustomElementConstructor | undefined };
     matchMedia(query: string): ShimMediaQueryList;
+    devicePixelRatio: number;
+    addEventListener(type: string, listener: Listener): void;
+    removeEventListener(type: string, listener: Listener): void;
   };
   customElements: DomShim["window"]["customElements"];
   document: ShimDocument;
@@ -416,6 +566,8 @@ export interface DomShim {
   runTimers(): void;
   /** Resizes the fake viewport and notifies every live MediaQueryList. */
   setViewport(width: number, height: number): void;
+  /** Makes `getUserMedia` reject with this message; `null` restores the stream. */
+  setCameraError(message: string | null): void;
   /** Every MediaQueryList this shim handed out, to prove listeners are removed. */
   mediaQueries(): readonly ShimMediaQueryList[];
 }
@@ -444,11 +596,13 @@ export function createDomShim(): DomShim {
   const documentElement = new ShimElement("html");
   const body = new ShimElement("body");
   documentElement.appendChild(body);
+  const documentListeners = new Map<string, Set<Listener>>();
 
   const document: ShimDocument = {
     activeElement: null,
     documentElement,
     body,
+    visibilityState: "visible",
     createElement: (tag) => new ShimElement(tag),
     createTextNode(value) {
       const node = new ShimElement("#text");
@@ -483,6 +637,17 @@ export function createDomShim(): DomShim {
       let cursor = 0;
       return { nextNode: () => nodes[cursor++] ?? null };
     },
+    addEventListener(type, listener) {
+      let set = documentListeners.get(type);
+      if (!set) {
+        set = new Set();
+        documentListeners.set(type, set);
+      }
+      set.add(listener);
+    },
+    removeEventListener(type, listener) {
+      documentListeners.get(type)?.delete(listener);
+    },
   };
   activeDocument = document;
 
@@ -509,14 +674,60 @@ export function createDomShim(): DomShim {
     return list;
   };
 
-  const window = { customElements, matchMedia };
+  const windowListeners = new Map<string, Set<Listener>>();
+  const window = {
+    customElements,
+    matchMedia,
+    devicePixelRatio: 1,
+    ResizeObserver: class {
+      private readonly callback: () => void;
+      constructor(callback: () => void) {
+        this.callback = callback;
+      }
+      observe(): void {}
+      disconnect(): void {}
+      refresh(): void {
+        this.callback();
+      }
+    },
+    addEventListener(type: string, listener: Listener): void {
+      let set = windowListeners.get(type);
+      if (!set) {
+        set = new Set();
+        windowListeners.set(type, set);
+      }
+      set.add(listener);
+    },
+    removeEventListener(type: string, listener: Listener): void {
+      windowListeners.get(type)?.delete(listener);
+    },
+  };
+
+  // `getUserMedia` returns a stream whose tracks can be stopped, so a camera
+  // component's init and cleanup both run against something real enough.
+  let cameraError: string | null = null;
+  const mediaStream = {
+    getTracks: () => [{ stop(): void {}, enabled: true }],
+    getVideoTracks: () => [{ enabled: true, applyConstraints: () => Promise.resolve() }],
+  };
+  const navigator = {
+    mediaDevices: {
+      getUserMedia: () => {
+        if (cameraError !== null) return Promise.reject(new Error(cameraError));
+        return Promise.resolve(mediaStream);
+      },
+    },
+  };
 
   const context: Record<string, unknown> = {
     window,
     customElements,
     document,
+    navigator,
     HTMLElement: ShimElement,
     CustomEvent: ShimEvent,
+    Image: ShimImage,
+    ResizeObserver: window.ResizeObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 },
     MutationObserver: class {
       observe(): void {}
@@ -551,6 +762,9 @@ export function createDomShim(): DomShim {
       viewport.width = width;
       viewport.height = height;
       for (const list of queries) list.evaluate(width, height);
+    },
+    setCameraError(message: string | null) {
+      cameraError = message;
     },
     mediaQueries() {
       return queries;

@@ -417,13 +417,34 @@
 - M7 task 6 (P2 components) is done on Node. `video` is `Partial`: `wx-video`
   wraps one HTML `<video>`, reflects seven props, emits six events, and serves
   only packaged `src`/`poster` — a network or `data:` source is refused with
-  `error`. `canvas`, `map` and `camera` are `Unsupported`; the compiler turns
-  that registry status into `COMPONENT_UNSUPPORTED` at the source location
-  instead of shipping a blank element. `p2ComponentsAccountedFor()` keeps every
-  P2 either drawn or explicitly unsupported. ADR 020. Tests: contracts 61,
-  compiler 128, view-runtime 55; `pnpm typecheck`, `pnpm test:miniapp` and
-  `pnpm check:miniapp` pass locally; the view bundle and WebView assets were
-  regenerated. Device playback, codecs and the capture paths stay `BLOCKED`.
+  `error`. `canvas`, `map` and `camera` were `Unsupported` at the time; the
+  compiler turned that registry status into `COMPONENT_UNSUPPORTED` at the
+  source location instead of shipping a blank element. `p2ComponentsAccountedFor()`
+  keeps every P2 either drawn or explicitly unsupported. ADR 020. Tests:
+  contracts 61, compiler 128, view-runtime 55; `pnpm typecheck`,
+  `pnpm test:miniapp` and `pnpm check:miniapp` pass locally; the view bundle and
+  WebView assets were regenerated. Device playback, codecs and the capture paths
+  stay `BLOCKED`.
+- Follow-up: `canvas`, `map` and `camera` are now implemented in the WebView and
+  are `Partial`, not `Unsupported`. The runtime keeps one component system and
+  adds no native view: `<canvas>` is a real `<canvas>` 2D context with DPR
+  sizing and PNG/JPEG export; `<map>` is a Mercator canvas with DOM markers and a
+  provider adapter (`window.__qchatMapProvider`), falling back to a vector grid
+  when no provider is installed; `<camera>` is `getUserMedia` with front/rear,
+  flash, lifecycle pause/resume, `initdone`/`stop`/`error` and `takePhoto`. Page
+  JS stays in the Service Runtime, so drawing, capture and map navigation travel
+  over a new `view.command` channel and answer through the reserved
+  `__qchatViewCommand` handler; the device host, simulator, test harness, Dart
+  service host and both native WebViews route it without a new bridge kind.
+  `wx.createCanvasContext`, `wx.canvasToTempFilePath`, `wx.createCameraContext`,
+  `wx.createMapContext`, `wx.createSelectorQuery` and `wx.getWindowInfo` are
+  registered. Android `onPermissionRequest` and iOS `WKUIDelegate` grant camera
+  capture (`UNVERIFIED` until CI). Gaps: no online tiles under the CSP, iOS
+  `qchat-app:` is not a secure context, `mode="scanCode"` is unsupported,
+  `hidpi` is always applied, `type="webgl"` is refused. Tests: contracts 67,
+  compiler 143, service 116, view-runtime 102, view-web 36, device-host 17,
+  harness 32; `pnpm typecheck` and `pnpm check:miniapp` pass. Device camera, map
+  tiles and canvas pixels stay `UNVERIFIED`.
 - M7 task 7 (report and exit check) is done on Node. `docs/compatibility.md` has
   no stale "is M7" note left: the permission gate, component rendering, API
   implementation, npm/subpackages, the tab bar, custom components and
@@ -891,10 +912,13 @@ device-verified.
     `timeupdate`, `ended` and fullscreen change; then give a network `src` and
     confirm it emits `error` and never loads. Note the codecs the WebView
     actually decodes.
-12. Build a page that uses `<canvas>`, `<map>` or `<camera>`: each fails with
-    `COMPONENT_UNSUPPORTED` and no blank region ever ships. Confirm the capture
-    paths that are supported (`wx.chooseMedia`, `wx.chooseImage`,
-    `wx.scanCode`) still pass the permission gate.
+12. Build a page that uses `<canvas>`, `<map>` and `<camera>`: it compiles, draws
+    a canvas and exports it to an `<image>`, pans/zooms the map and taps a
+    marker, and starts the camera with `initdone` then `takePhoto`. Deny the
+    camera once and confirm `error` plus `CAMERA_NOT_READY`, never a fake
+    capture. Confirm `mode="scanCode"` reports `CAMERA_SCAN_UNSUPPORTED` and that
+    `wx.chooseMedia`, `wx.chooseImage` and `wx.scanCode` still pass the
+    permission gate.
 13. Record device, OS and WebView versions next to the result.
 
 ### 5.5 ADRs written in M1
@@ -1584,7 +1608,7 @@ written first, in modules (§1), then iOS. Tasks 3–7 are done on Node (report
 | 3 | WXS | `.wxs` compiles at build time to a typed AST and runs in an isolated interpreter inside the View Runtime (`getRegExp`, `console`, `module.exports`/`require`); no bridge, DOM, timers or host globals; event handlers and template calls; ADR 013 | Done (Node): compiler 102 (17 WXS), service 80 (4 WXS), harness 21; `var`/functions/control flow, literal `require`, template calls and `wxs:` events, `ownerInstance.callMethod`, page-only, limits and `WXS_*` codes; ADR 013; CI green on `0f2e2d4` (push run `46166322775`). Component WXS, computed callees and the rest of the `ownerInstance` API are not done |
 | 4 | Source targets | Subpackages (main and independent) in `app.json`, manifest, compiler and installer; npm dependencies bundled at build time under a documented rule; UniApp/Taro `mp-weixin` output detected and adapted; ADR 014 | Done (Node): contracts 60 (9 subpackage), compiler 127 (10 subpackage, 7 npm, 6 source-target), service 80, harness 21; `subPackages` signed and merged into `pages`, independent boundary on files/WXSS/requires, npm copied under `npm/` with literal `require` rewritten, native/builtin/JSON/dynamic/two-version rejected, `miniprogramRoot` and UniApp/Taro generated roots detected; Dart parser and `fixture-subpackages.qxpkg` (17 tests); ADR 014. A real-device run stays `UNVERIFIED` |
 | 5 | Remaining APIs | `chooseImage`, `chooseMedia`, `scanCode`, `getLocation`, `uploadFile`, `downloadFile`, `connectSocket`, clipboard, `login` (QChat code exchange), `menu`, audio, file and device APIs, `setNavigationBarColor`, `setTabBarStyle`, `onThemeChange`/`offThemeChange` and the QChat runtime theme switch; registry, API host, adapters, ADR 015 | Done (Node): registry 18 M7 entries, one permission gate, typed bar/action-sheet/menu events, eight adapter seams (absent ⇒ `API_UNSUPPORTED`), task objects with progress/abort/send/close, theme switch through the host, honest `API_UNSUPPORTED` for audio/file manager; contracts 60, service 106, harness 22; ADR 015. Device adapters and the login server exchange stay `BLOCKED` |
-| 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Done (Node): `video` is `Partial` (`wx-video` over HTML `<video>`, six events, packaged `src`/`poster`, a network/`data:` source is refused with `error`); `canvas`, `map` and `camera` are `Unsupported` and the compiler rejects them with `COMPONENT_UNSUPPORTED` instead of a blank element; contracts 61, compiler 128, view-runtime 55; ADR 020. Device `UNVERIFIED` |
+| 6 | P2 components | `video` (`<video>`), `canvas`, `map`, `camera` behind the documented web technology and permission rules; each status is `Partial`/`Experimental`/`Unsupported` with a linked test and the documented difference | Done (Node): `video` is `Partial` (`wx-video` over HTML `<video>`, six events, packaged `src`/`poster`, a network/`data:` source is refused with `error`). `canvas` (real 2D canvas + `CanvasContext` over `qchat.canvas`), `map` (Mercator canvas, markers, `MapContext` over `qchat.map`) and `camera` (`getUserMedia`, `takePhoto` over `qchat.camera`) are `Partial`; the `view.command` channel, reserved reply handler, device host/simulator/Dart/native routing and `wx.createCanvasContext`/`canvasToTempFilePath`/`createCameraContext`/`createMapContext`/`createSelectorQuery`/`getWindowInfo` are in place. contracts 67, compiler 143, service 116, view-runtime 102, view-web 36, device-host 17, harness 32; ADR 020. Device camera/map/canvas `UNVERIFIED` |
 | 7 | M7 report and exit check | Compatibility rows updated, tests pass, `PASS`/`BLOCKED` per item, no device claim without a device | Done (Node): report §17; every M7 row has a status and a linked test; Node checks pass; device items `BLOCKED` |
 
 Order: 1 and 2 (view surface), 3 (WXS), 4 (source targets), 5 (APIs), 6 (P2),
@@ -1614,12 +1638,13 @@ Decisions that M7 must record in an ADR:
   code that the QChat server exchanges for a per-app user identifier; the
   exchange endpoint is M9/M10 backend work and is `BLOCKED` until the server
   contract exists.
-- `map` needs a licensed web map provider and a key; without both it is
-  `Unsupported`, not a fake map.
-- `camera` was assumed to use `getUserMedia` in this milestone; task 6 found
-  that a secure context, a WebView capture grant and the manifest `camera`
-  permission in the view request are all missing, so `camera` is `Unsupported`
-  and the supported capture paths stay `wx.chooseMedia`, `wx.chooseImage` and
+- `map` needs a web map provider to show real tiles; the runtime ships a
+  provider adapter and a vector fallback, so a page without a provider draws a
+  grid rather than a fake static map. Network tiles stay blocked by the CSP.
+- `camera` uses `getUserMedia` in the WebView. The follow-up added the Android
+  `onPermissionRequest` and iOS `WKUIDelegate` grants and the capture path, but
+  the iOS `qchat-app:` origin is not a secure context, so `camera` is `Partial`
+  and the alternative capture paths stay `wx.chooseMedia`, `wx.chooseImage` and
   `wx.scanCode` (ADR 020).
 
 ### 16.2 Host module 1 — Android WebView host
@@ -1824,6 +1849,55 @@ the builds only. macOS minutes for task 6: about 20 (pull request run:
 Simulator 9.0, IPA 11.0; the push run skipped both because no iOS file
 changed).
 
+### 16.6 M7 follow-up — canvas, map and camera
+
+Written 2026-12-02 on Node, no device run. The three `Unsupported` P2 components
+are implemented, so `pages/c-media` no longer produces `COMPONENT_UNSUPPORTED`.
+
+- **One new channel, no new bridge kind.** A page API that needs the DOM travels
+  as a host→view `view.command` (`VIEW_COMMAND_EVENT`) with
+  `{commandId, tag, target, command, params}`; the WebView answers through a
+  `view.event` whose handler is the reserved `VIEW_COMMAND_REPLY_HANDLER`
+  (`__qchatViewCommand`). The device host, the Studio simulator, the test harness
+  and the Dart service host consume that reply before page routing, so a page
+  handler can never see it. `MAX_VIEW_COMMAND_BYTES` is 512 KiB.
+- **`canvas`** — `wx-canvas` owns a real `<canvas>`. Drawing arrives as
+  `qchat.canvas` `draw` actions (`set`/`call`/`gradient`/`resize`), sizing applies
+  the device pixel ratio, and `export` returns a `data:` URL that `<image>`
+  accepts. The SDK exposes `wx.createCanvasContext` (a queued `CanvasContext`
+  proxy) and `wx.canvasToTempFilePath`; the page never receives a DOM node.
+  `type="webgl"` is refused with `error`.
+- **`map`** — `wx-map` draws an interactive Mercator surface with pan, pinch
+  zoom and DOM markers, plus polylines, polygons and circles. Tiles come from an
+  optional `window.__qchatMapProvider`/`__qchatMapProviders` adapter; with none,
+  it draws a vector grid. `wx.createMapContext` covers `getCenterLocation`,
+  `moveToLocation`, `getScale`, `getRegion`, `includePoints`, `translateMarker`,
+  `setCenterOffset`, `getRotate` and `getSkew` over `qchat.map`; `markertap`,
+  `regionchange` and `updated` are emitted.
+- **`camera`** — `wx-camera` calls `getUserMedia`, honours `device-position` and
+  `flash`, pauses on page hide, emits `initdone`/`stop`/`error`, and captures the
+  live frame for `takePhoto` over `qchat.camera`. A denied permission or missing
+  device emits `error`; `takePhoto` then fails with `CAMERA_NOT_READY`.
+  `mode="scanCode"` emits `CAMERA_SCAN_UNSUPPORTED`. Android's
+  `onPermissionRequest` grants `RESOURCE_VIDEO_CAPTURE` only and iOS's
+  `WKUIDelegate` grants `.camera` only; both are `UNVERIFIED` until CI compiles
+  them.
+- **New APIs** — `wx.getWindowInfo` (sync), `wx.createSelectorQuery`
+  (`qchat.query`, one per selected node, returns `{items}`),
+  `wx.createCanvasContext`, `wx.canvasToTempFilePath`, `wx.createCameraContext`
+  and `wx.createMapContext`. Every request is validated before it reaches the
+  WebView; a malformed one answers `API_INVALID_ARGUMENT` locally.
+- **Tests** — contracts 67, compiler 143, service 116, view-runtime 102,
+  view-web 36, device-host 17, harness 32; `pnpm typecheck` and
+  `pnpm check:miniapp` pass. `qchat-view.js` (52 149 bytes),
+  `qchat-components.js` (149 513 bytes) and `service-host.js` (219 121 bytes)
+  were rebuilt and re-synced.
+- **Gaps** — no online tiles under the CSP, so satellite/traffic/provider layers
+  are absent; `controls` are parsed but not drawn; `hidpi` is always on and
+  `type="webgl"` is refused; iOS `qchat-app:` is not a secure context;
+  `frame-size` is reflected and `resolution` is a hint. Device camera, map tiles
+  and canvas pixels stay `UNVERIFIED`.
+
 ## 17. M7 report and exit check
 
 M7 is done on Node. Every task below has a result, a linked test and an honest
@@ -1839,7 +1913,7 @@ there is no phone.
 | 3 — WXS | `PASS` (Node) | compiler 128 (17 WXS), service 106 (4 WXS); typed AST, isolated interpreter, limits and `WXS_*` codes; page-only; ADR 013 | `BLOCKED` |
 | 4 — Source targets | `PASS` (Node) | contracts 61, compiler 128, service 106, harness 22, Dart parser 17; subpackages, npm copy, UniApp/Taro detection; ADR 014 | `BLOCKED` |
 | 5 — Remaining APIs | `PASS` (Node) | 18 registry entries, one permission gate, eight adapter seams, task lifecycle, theme switch; contracts 61, service 106, harness 22; ADR 015. `wx.login` seam only; audio/file manager `Unsupported` | `BLOCKED` |
-| 6 — P2 components | `PASS` (Node) | `video` `Partial`; `canvas`/`map`/`camera` `Unsupported` and rejected at build time; contracts 61, compiler 128, view-runtime 55; ADR 020 | `BLOCKED` |
+| 6 — P2 components | `PASS` (Node) | `video` `Partial`; `canvas`/`map`/`camera` implemented and `Partial` (follow-up §16.6); `view.command` channel; contracts 67, compiler 143, service 116, view-runtime 102, view-web 36, device-host 17, harness 32; ADR 020 | `BLOCKED` |
 | 7 — Report and exit check | `PASS` (Node) | this section; matrix rows with linked tests; ADRs 013–020 | `BLOCKED` |
 
 ### 17.2 Compatibility matrix
@@ -1852,7 +1926,8 @@ is explicitly `Not started` with no claim:
 - §1.1 — the MVP APIs; unchanged in M7 except the theme switch link.
 - §1.2 — the 18 M7 APIs plus `wx.onThemeChange`/`offThemeChange`, the QChat
   theme switch, `qchat.task`, and the two honest `Unsupported` stubs.
-- §1.3 — P0, P1 and P2 components, including the four P2 statuses from task 6.
+- §1.3 — P0, P1 and P2 components; `canvas`, `map` and `camera` are `Partial`
+  after the follow-up (§16.6), with the documented gaps.
 - §1.4 — WXS, subpackages, npm and UniApp/Taro.
 - §1.5 and §1.6 — the theme matrix and the performance values, still
   `Not started`/`BLOCKED` until a device exists.
@@ -5967,3 +6042,54 @@ form and media pages.
 - `UNVERIFIED`: the phone. The APK must be rebuilt from this commit before the
   rendering, the pinned header and the app-controlled scrollbar are seen on a
   device.
+
+### 22.39 The three refused P2 components are now drawn
+
+Written 2026-12-02, the follow-up to §22.38. `canvas`, `map` and `camera` are
+implemented in the WebView, so the last four `COMPONENT_UNSUPPORTED`
+diagnostics (`pages/c-media/c-media.wxml`) are gone without relaxing validation.
+
+- One channel carries every DOM-bound call. A page API sends `view.command`
+  (`VIEW_COMMAND_EVENT`) with `{commandId, tag, target, command, params}`; the
+  WebView answers through a `view.event` whose handler is the reserved
+  `__qchatViewCommand`. The device host, the Studio simulator, the test harness,
+  the Dart service host and both native WebViews route it; no new bridge kind,
+  no Kotlin/Swift change for routing. `MAX_VIEW_COMMAND_BYTES` is 512 KiB and a
+  malformed command answers `API_INVALID_ARGUMENT` before the DOM.
+- `canvas` is a real `<canvas>` 2D context with DPR sizing and PNG/JPEG export.
+  `wx.createCanvasContext` returns a queued `CanvasContext` proxy; drawing
+  flushes as `qchat.canvas` `draw` actions and `wx.canvasToTempFilePath` exports
+  a `data:` URL `<image>` accepts. `type="webgl"` emits `error`.
+- `map` is an interactive Mercator surface: pan, pinch zoom, DOM markers,
+  polylines, polygons, circles, `regionchange`, `markertap`, `updated` and the
+  `wx.createMapContext` verbs over `qchat.map`. Tiles come from
+  `window.__qchatMapProvider`/`__qchatMapProviders`; without one it draws a
+  vector grid, never a static image.
+- `camera` is `getUserMedia` with `device-position`, `flash`, resolution hints,
+  lifecycle pause/resume, `initdone`/`stop`/`error` and `takePhoto` over
+  `qchat.camera`. A denied permission or missing device emits `error` and
+  `takePhoto` fails with `CAMERA_NOT_READY`; `mode="scanCode"` emits
+  `CAMERA_SCAN_UNSUPPORTED`. Android `onPermissionRequest` grants
+  `RESOURCE_VIDEO_CAPTURE` only, iOS `WKUIDelegate` grants `.camera` only.
+- `wx.getWindowInfo` is a sync read of the host-measured window fields and
+  `wx.createSelectorQuery` sends one `qchat.query` per selected node.
+- Statuses in `COMPONENT_IMPLEMENTATION`: `supported` 25, `partial` 11,
+  `unsupported` 0. The three new entries list their gaps
+  (`type`/`hidpi`, provider layers/controls, `scanCode`/`frame-size`).
+- `docs/compatibility.md` §1.2/§1.3 and
+  `docs/compatibility/webview-component-compatibility.md` carry the new rows,
+  test counts, build sizes and gaps; ADR 020 is amended.
+
+**Labels**
+
+- `VERIFIED`: `@qchat/miniapp-view-runtime` 102/102,
+  `@qchat/miniapp-compiler` 143/143, `@qchat/miniapp-contracts` 67/67,
+  `@qchat/miniapp-service-runtime` 116/116, `@qchat/miniapp-view-web` 36/36,
+  `@qchat/miniapp-device-host` 17/17, `@qchat/miniapp-test-harness` 32/32;
+  root `pnpm typecheck` clean with `NODE_OPTIONS=--max-old-space-size=4096`.
+- `VERIFIED`: the shipped bundles. `qchat-view.js` 52 149 bytes,
+  `qchat-components.js` 149 513 bytes, `service-host.js` 219 121 bytes, synced
+  and byte-compared by `check:miniapp`; the IDE sidecar was regenerated.
+- `UNVERIFIED`: the phone. Camera capture, map tiles and canvas pixels need the
+  APK rebuilt from this commit; the Android/iOS capture grants compile only in
+  CI.

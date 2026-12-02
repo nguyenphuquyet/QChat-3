@@ -237,6 +237,48 @@ var QChatView = (() => {
   var VIEW_INPUT_EVENT = "view.event";
   var VIEW_READY_EVENT = "view.ready";
   var VIEW_ERROR_EVENT = "view.error";
+  var VIEW_COMMAND_EVENT = "view.command";
+  var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "query"];
+  var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
+  var COMMAND_ID = /^c[0-9]{1,9}$/;
+  var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
+  function jsonBytes(value) {
+    try {
+      const text = JSON.stringify(value);
+      return text === void 0 ? 0 : utf8Length(text);
+    } catch (e) {
+      return Number.POSITIVE_INFINITY;
+    }
+  }
+  function validateViewCommand(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const command = value;
+    if (typeof command.commandId !== "string" || !COMMAND_ID.test(command.commandId)) return false;
+    if (!VIEW_COMMAND_TAGS.includes(command.tag)) return false;
+    if (typeof command.target !== "string" || command.target.length > 128) return false;
+    if (/[\u0000-\u001f\u007f]/.test(command.target)) return false;
+    if (typeof command.command !== "string" || !COMMAND_NAME.test(command.command)) return false;
+    if (typeof command.params !== "object" || command.params === null || Array.isArray(command.params)) return false;
+    return jsonBytes(command.params) <= MAX_VIEW_COMMAND_BYTES;
+  }
+  function validateViewCommandReply(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const reply = value;
+    if (typeof reply.commandId !== "string" || !COMMAND_ID.test(reply.commandId)) return false;
+    if (typeof reply.ok !== "boolean") return false;
+    if (reply.result !== void 0) {
+      if (typeof reply.result !== "object" || reply.result === null || Array.isArray(reply.result)) return false;
+      if (jsonBytes(reply.result) > MAX_VIEW_COMMAND_BYTES) return false;
+    }
+    if (reply.error !== void 0) {
+      if (typeof reply.error !== "object" || reply.error === null || Array.isArray(reply.error)) return false;
+      const error = reply.error;
+      if (typeof error.code !== "string" || error.code.length === 0 || error.code.length > 64) return false;
+      if (typeof error.message !== "string" || error.message.length > 2048) return false;
+    }
+    return true;
+  }
   function validateRenderNode(value, depth = 0) {
     if (depth > 64) return false;
     if (typeof value !== "object" || value === null) return false;
@@ -897,6 +939,131 @@ var QChatView = (() => {
       }
       styleElement.textContent = css;
     }
+    const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
+    function findTarget(target) {
+      var _a, _b, _c, _d, _e, _f;
+      const pageRoot = options.root;
+      if (target.length === 0) {
+        return (_b = (_a = pageRoot.querySelector) == null ? void 0 : _a.call(pageRoot, "wx-camera")) != null ? _b : null;
+      }
+      if (!TARGET.test(target)) return null;
+      const byId = options.document.getElementById(target);
+      if (byId !== null) return byId;
+      return (_f = (_e = (_c = pageRoot.querySelector) == null ? void 0 : _c.call(pageRoot, "#".concat(target))) != null ? _e : (_d = pageRoot.querySelector) == null ? void 0 : _d.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f : null;
+    }
+    function describeNode(node, fields) {
+      var _a, _b, _c, _d, _e, _f, _g;
+      const result = {};
+      const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+      const width = rect ? rect.width : (_a = node.clientWidth) != null ? _a : 0;
+      const height = rect ? rect.height : (_b = node.clientHeight) != null ? _b : 0;
+      if (fields.id === true) result.id = (_d = (_c = node.getAttribute) == null ? void 0 : _c.call(node, "id")) != null ? _d : "";
+      if (fields.dataset === true) result.dataset = (_e = node.dataset) != null ? _e : {};
+      if (fields.rect === true || fields.size === true) {
+        result.left = rect ? rect.left : 0;
+        result.top = rect ? rect.top : 0;
+        result.right = rect ? rect.left + rect.width : width;
+        result.bottom = rect ? rect.top + rect.height : height;
+        result.width = width;
+        result.height = height;
+      }
+      if (fields.scrollOffset === true) {
+        result.scrollLeft = 0;
+        result.scrollTop = 0;
+      }
+      if (fields.node === true) {
+        result.tag = ((_f = node.tagName) != null ? _f : "").toLowerCase();
+        const canvasId = (_g = node.getAttribute) == null ? void 0 : _g.call(node, "canvas-id");
+        if (typeof canvasId === "string" && canvasId.length > 0) result.canvasId = canvasId;
+        const describe = node.__qchatDescribe;
+        if (typeof describe === "function") {
+          const info = describe();
+          result.nodeWidth = info.width;
+          result.nodeHeight = info.height;
+        }
+      }
+      return result;
+    }
+    function runQuery(params) {
+      var _a, _b, _c;
+      const selector = params.selector;
+      if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
+        return { ok: false, error: { code: "VIEW_INVALID_QUERY", message: "A query needs a selector." } };
+      }
+      const all = params.all === true;
+      const fields = isRecord(params.fields) ? params.fields : {};
+      const pageRoot = options.root;
+      let nodes = [];
+      if (all) {
+        const list = (_a = pageRoot.querySelectorAll) == null ? void 0 : _a.call(pageRoot, selector);
+        nodes = list ? Array.from(list) : [];
+      } else {
+        const node = (_c = (_b = pageRoot.querySelector) == null ? void 0 : _b.call(pageRoot, selector)) != null ? _c : null;
+        if (node !== null) nodes = [node];
+      }
+      return { ok: true, result: { items: nodes.map((node) => describeNode(node, fields)) } };
+    }
+    function commandError(cause) {
+      if (isRecord(cause) && typeof cause.code === "string" && typeof cause.message === "string") {
+        return { code: cause.code, message: cause.message };
+      }
+      if (cause instanceof Error) return { code: "VIEW_COMMAND_FAILED", message: cause.message.slice(0, 2048) };
+      return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
+    }
+    function runCommand(command) {
+      if (command.tag === "query") {
+        const outcome = runQuery(command.params);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
+      const element = findTarget(command.target);
+      if (element === null) {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: false,
+          error: { code: "VIEW_TARGET_MISSING", message: "No component matches ".concat(command.target || command.tag, ".") }
+        });
+      }
+      const handler = element.__qchatCommand;
+      if (typeof handler !== "function") {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: false,
+          error: { code: "VIEW_TARGET_UNSUPPORTED", message: "The component does not accept commands." }
+        });
+      }
+      let pending;
+      try {
+        pending = handler(command.command, command.params);
+      } catch (cause) {
+        return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
+      }
+      return Promise.resolve(pending).then(
+        (value) => ({ commandId: command.commandId, ok: true, result: isRecord(value) ? value : {} }),
+        (cause) => ({ commandId: command.commandId, ok: false, error: commandError(cause) })
+      );
+    }
+    function applyCommand(payload) {
+      if (!validateViewCommand(payload)) {
+        return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The view command is invalid."));
+      }
+      const command = payload;
+      void runCommand(command).then((reply) => {
+        if (!validateViewCommandReply(reply)) return;
+        send(
+          envelope(VIEW_INPUT_EVENT, {
+            handler: VIEW_COMMAND_REPLY_HANDLER,
+            type: "command",
+            detail: reply,
+            dataset: {},
+            catch: false,
+            timeStamp: options.now ? options.now() : Date.now()
+          })
+        );
+      });
+      return { ok: true, status: "command" };
+    }
     function applyTheme(payload) {
       if (!hasOnlyKeys(payload, ["theme"]) || !isResolvedTheme(payload.theme)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "A theme event needs a resolved light or dark theme."));
@@ -948,6 +1115,8 @@ var QChatView = (() => {
             return applyRender(payload);
           case VIEW_THEME_EVENT:
             return applyTheme(payload);
+          case VIEW_COMMAND_EVENT:
+            return applyCommand(payload);
           case VIEW_DESTROY_EVENT:
             return clearPage();
           default:

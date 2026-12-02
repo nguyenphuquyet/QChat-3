@@ -83,9 +83,9 @@ export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
   { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
   { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
   { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
-  { name: "canvas", priority: "P2", status: "Unsupported", events: ["touchstart", "touchmove", "touchend", "error"], properties: ["canvas-id", "type", "disable-scroll"], inPage: true },
-  { name: "map", priority: "P2", status: "Unsupported", events: ["markertap", "regionchange", "tap"], properties: ["latitude", "longitude", "scale", "markers", "show-location"], inPage: true },
-  { name: "camera", priority: "P2", status: "Unsupported", events: ["binderror", "bindstop", "bindinitdone", "bindscancode"], properties: ["mode", "device-position", "flash", "resolution"], inPage: true },
+  { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
+  { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
+  { name: "camera", priority: "P2", status: "Partial", events: ["error", "stop", "initdone", "scancode"], properties: ["mode", "device-position", "flash", "frame-size", "resolution"], inPage: true },
 ] as const;
 
 /** Components that are drawn by the host, not the View Runtime. */
@@ -274,9 +274,41 @@ export const COMPONENT_IMPLEMENTATION: Readonly<Record<string, ComponentImplemen
       src: "Only package assets play; a remote source emits error because the host blocks it.",
     },
   },
-  canvas: { status: "unsupported", notes: "No live 2D context across the bridge; refused at build time." },
-  map: { status: "unsupported", notes: "Needs a licensed provider and network tiles; refused at build time." },
-  camera: { status: "unsupported", notes: "No secure-context media capture in the view; refused at build time." },
+  canvas: {
+    status: "partial",
+    notes:
+      "A real HTML canvas with the 2D context, DPR sizing, a Mini Program CanvasContext " +
+      "adapter and PNG export; drawing commands arrive over the view command channel.",
+    partialProperties: {
+      type: "Only type=\"2d\" is drawn; a webgl canvas is refused with an error event.",
+      hidpi: "The device pixel ratio is always applied; the attribute is reflected but does not change the scale.",
+    },
+  },
+  map: {
+    status: "partial",
+    notes:
+      "An interactive Mercator map surface with pan, pinch zoom, markers, polylines, polygons, " +
+      "circles, regionchange/markertap and MapContext commands, drawn through a provider adapter.",
+    partialProperties: {
+      subkey:
+        "No online tile provider is configured, so the subkey is reflected but never used to fetch tiles.",
+      "layer-style": "The built-in vector adapter ignores the provider layer style.",
+      controls: "Control icons are parsed but not drawn; use markers or page buttons instead.",
+      "enable-satellite": "Satellite imagery needs a network tile provider; the built-in adapter draws vectors only.",
+      "enable-traffic": "Traffic needs a network tile provider; the built-in adapter draws vectors only.",
+    },
+  },
+  camera: {
+    status: "partial",
+    notes:
+      "getUserMedia preview with front/rear selection, flash and resolution hints, lifecycle " +
+      "pause/resume, takePhoto and the camera events; an unavailable device reports an error.",
+    partialProperties: {
+      mode: "mode=\"scanCode\" reports an error because barcode detection is not part of the WebView surface.",
+      "frame-size": "The browser chooses the frame rate; the value is reflected but not applied.",
+      resolution: "The requested size is a hint; the camera may return a different resolution.",
+    },
+  },
 };
 
 /** The implementation claim for a component, or `undefined` when unlisted. */

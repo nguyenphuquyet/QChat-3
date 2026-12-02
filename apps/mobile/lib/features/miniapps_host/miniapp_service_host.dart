@@ -304,6 +304,7 @@ class MiniAppServiceHost {
     switch (kind) {
       case 'view.render':
       case 'view.theme':
+      case 'view.command':
       case 'view.destroy':
         if (bridge == null) return;
         await bridge.send(jsonEncode(<String, Object?>{

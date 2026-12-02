@@ -784,6 +784,390 @@ export const SDK_SOURCE = String.raw`
     return asyncCall("wx.login", params, opts);
   };
 
+  // -------------------------------------------------- canvas / camera / map --
+  // These APIs are driven from inside the WebView. The service engine keeps a
+  // proxy; every drawing or capture action travels over a view.command event
+  // and the page never receives a DOM node or an HTML element.
+  function parseFontSize(font) {
+    var match = /([0-9]+(?:\.[0-9]+)?)px/.exec(String(font || ""));
+    return match ? Number(match[1]) : 10;
+  }
+  function canvasBridge(target) {
+    var queue = [];
+    var gradientSeq = 0;
+    var fontSize = 10;
+    var scheduled = false;
+    function push(action) { queue.push(action); }
+    function flush() {
+      var actions = queue.splice(0, queue.length);
+      if (actions.length === 0) return Promise.resolve({});
+      return asyncCall("qchat.canvas", { target: target, actions: actions });
+    }
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      Promise.resolve().then(function () {
+        scheduled = false;
+        flush();
+      });
+    }
+    function set(key, value) {
+      if (value && typeof value === "object" && value.__qchatGradient) {
+        push({ op: "setGradient", key: key, id: value.__qchatGradient });
+      } else {
+        if (key === "font") fontSize = parseFontSize(value);
+        push({ op: "set", key: key, value: value });
+      }
+      schedule();
+    }
+    function call(method, args) {
+      if (method === "measureText") {
+        return { width: String(args[0] === undefined ? "" : args[0]).length * fontSize * 0.55 };
+      }
+      if (method === "getLineDash") return [];
+      if (method === "getImageData" || method === "putImageData" || method === "createImageData") {
+        throw { code: "API_UNSUPPORTED", message: method + " is not available across the view bridge." };
+      }
+      push({ op: "call", method: method, args: args });
+      schedule();
+      return undefined;
+    }
+    function gradient(kind, args) {
+      gradientSeq += 1;
+      var id = "g" + gradientSeq;
+      push({ op: "gradient", kind: kind, id: id, args: args });
+      schedule();
+      return {
+        __qchatGradient: id,
+        addColorStop: function (offset, color) {
+          push({ op: "colorStop", id: id, offset: offset, color: color });
+          schedule();
+        }
+      };
+    }
+    return {
+      push: push,
+      schedule: schedule,
+      flush: flush,
+      set: set,
+      call: call,
+      gradient: gradient,
+      fontSize: function () { return fontSize; },
+      drain: function (clearFirst) {
+        var actions = queue.splice(0, queue.length);
+        if (clearFirst) actions.unshift({ op: "clear" });
+        return actions;
+      }
+    };
+  }
+  function canvasContext2d(bridge) {
+    var context = {};
+    var properties = ["fillStyle", "strokeStyle", "lineWidth", "font", "globalAlpha",
+      "globalCompositeOperation", "lineCap", "lineJoin", "miterLimit", "shadowBlur",
+      "shadowColor", "shadowOffsetX", "shadowOffsetY", "textAlign", "textBaseline",
+      "lineDashOffset", "imageSmoothingEnabled"];
+    function defineProperty(name) {
+      Object.defineProperty(context, name, {
+        enumerable: true,
+        get: function () { return undefined; },
+        set: function (value) { bridge.set(name, value); }
+      });
+    }
+    for (var propertyIndex = 0; propertyIndex < properties.length; propertyIndex += 1) {
+      defineProperty(properties[propertyIndex]);
+    }
+    var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "ellipse", "rect", "fill",
+      "stroke", "clip", "fillRect", "strokeRect", "clearRect", "fillText", "strokeText",
+      "translate", "rotate", "scale", "transform", "setTransform", "resetTransform",
+      "drawImage", "setLineDash"];
+    function defineMethod(name) {
+      context[name] = function () {
+        return bridge.call(name, Array.prototype.slice.call(arguments));
+      };
+    }
+    for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
+      defineMethod(methods[methodIndex]);
+    }
+    context.measureText = function (text) {
+      return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
+    };
+    context.createLinearGradient = function () {
+      return bridge.gradient("linear", Array.prototype.slice.call(arguments));
+    };
+    context.createRadialGradient = function () {
+      return bridge.gradient("radial", Array.prototype.slice.call(arguments));
+    };
+    context.getImageData = function () {
+      throw { code: "API_UNSUPPORTED", message: "getImageData is not available across the view bridge." };
+    };
+    context.putImageData = function () {
+      throw { code: "API_UNSUPPORTED", message: "putImageData is not available across the view bridge." };
+    };
+    return context;
+  }
+  function canvasNode(target, result) {
+    var bridge = canvasBridge(target);
+    var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
+    var localHeight = Number(result.nodeHeight) || Number(result.height) || 0;
+    var node = {
+      __qchatTarget: target,
+      __qchatFlush: function () { return bridge.flush(); },
+      getContext: function (type) {
+        if (type !== "2d") throw { code: "API_UNSUPPORTED", message: "Only the 2d canvas context is supported." };
+        return canvasContext2d(bridge);
+      },
+      createImage: function () {
+        throw { code: "API_UNSUPPORTED", message: "canvas.createImage is not available in this runtime." };
+      },
+      toDataURL: function (type, quality) {
+        return bridge.flush().then(function () {
+          return asyncCall("qchat.canvas", {
+            target: target,
+            export: { fileType: type === "image/jpeg" ? "jpg" : "png", quality: quality }
+          });
+        }).then(function (reply) { return reply.dataUrl; });
+      }
+    };
+    Object.defineProperty(node, "width", {
+      enumerable: true,
+      get: function () { return localWidth; },
+      set: function (value) {
+        localWidth = Math.max(1, Math.round(Number(value) || 0));
+        bridge.push({ op: "resize", width: localWidth, height: localHeight });
+        bridge.schedule();
+      }
+    });
+    Object.defineProperty(node, "height", {
+      enumerable: true,
+      get: function () { return localHeight; },
+      set: function (value) {
+        localHeight = Math.max(1, Math.round(Number(value) || 0));
+        bridge.push({ op: "resize", width: localWidth, height: localHeight });
+        bridge.schedule();
+      }
+    });
+    return node;
+  }
+  function queryResult(item, fields) {
+    if (!item || typeof item !== "object") return item;
+    var result = {};
+    for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
+    if (fields && fields.node === true && result.tag === "canvas") {
+      result.node = canvasNode(result.id || result.canvasId || "", result);
+    }
+    return result;
+  }
+  wx.getWindowInfo = function () {
+    return syncCall("wx.getWindowInfo", {});
+  };
+  wx.createSelectorQuery = function () {
+    var queries = [];
+    var query = {};
+    function NodesRef(selector, all) {
+      this.__qchatSelector = selector;
+      this.__qchatAll = all;
+      this.__qchatFields = {};
+      this.__qchatCallback = null;
+    }
+    NodesRef.prototype.fields = function (fields, callback) {
+      this.__qchatFields = fields || {};
+      this.__qchatCallback = typeof callback === "function" ? callback : null;
+      queries.push(this);
+      return this;
+    };
+    NodesRef.prototype.boundingClientRect = function (callback) {
+      return this.fields({ rect: true, size: true }, callback);
+    };
+    NodesRef.prototype.scrollOffset = function (callback) {
+      return this.fields({ scrollOffset: true }, callback);
+    };
+    NodesRef.prototype.node = function (callback) {
+      return this.fields({ node: true }, callback);
+    };
+    query.in = function () { return query; };
+    query.select = function (selector) { return new NodesRef(selector, false); };
+    query.selectAll = function (selector) { return new NodesRef(selector, true); };
+    query.exec = function (callback) {
+      var list = queries.slice(0);
+      var promises = [];
+      for (var index = 0; index < list.length; index += 1) {
+        promises.push(asyncCall("qchat.query", {
+          selector: list[index].__qchatSelector,
+          all: list[index].__qchatAll,
+          fields: list[index].__qchatFields
+        }));
+      }
+      var promise = Promise.all(promises).then(function (replies) {
+        var output = [];
+        for (var replyIndex = 0; replyIndex < replies.length; replyIndex += 1) {
+          var reply = replies[replyIndex] || {};
+          var items = Array.isArray(reply.items) ? reply.items : [];
+          var entry;
+          if (list[replyIndex].__qchatAll) {
+            entry = [];
+            for (var itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
+              entry.push(queryResult(items[itemIndex], list[replyIndex].__qchatFields));
+            }
+          } else {
+            entry = items.length > 0 ? queryResult(items[0], list[replyIndex].__qchatFields) : null;
+          }
+          output.push(entry);
+          if (typeof list[replyIndex].__qchatCallback === "function") list[replyIndex].__qchatCallback(entry);
+        }
+        return output;
+      });
+      if (typeof callback === "function") {
+        promise.then(callback, function () { callback(null); });
+      }
+      return promise;
+    };
+    return query;
+  };
+  wx.createCanvasContext = function (canvasId, component) {
+    if (typeof canvasId !== "string" || canvasId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId must be a non-empty string." };
+    }
+    var bridge = canvasBridge(canvasId);
+    var context = {};
+    context.setFillStyle = function (value) { bridge.set("fillStyle", value); return context; };
+    context.setStrokeStyle = function (value) { bridge.set("strokeStyle", value); return context; };
+    context.setLineWidth = function (value) { bridge.set("lineWidth", value); return context; };
+    context.setFontSize = function (value) {
+      bridge.push({ op: "fontSize", value: value });
+      bridge.schedule();
+      return context;
+    };
+    context.setGlobalAlpha = function (value) { bridge.set("globalAlpha", value); return context; };
+    context.setGlobalCompositeOperation = function (value) { bridge.set("globalCompositeOperation", value); return context; };
+    context.setLineCap = function (value) { bridge.set("lineCap", value); return context; };
+    context.setLineJoin = function (value) { bridge.set("lineJoin", value); return context; };
+    context.setMiterLimit = function (value) { bridge.set("miterLimit", value); return context; };
+    context.setTextAlign = function (value) { bridge.set("textAlign", value); return context; };
+    context.setTextBaseline = function (value) { bridge.set("textBaseline", value); return context; };
+    context.setShadow = function (x, y, blur, color) {
+      bridge.set("shadowOffsetX", x);
+      bridge.set("shadowOffsetY", y);
+      bridge.set("shadowBlur", blur);
+      bridge.set("shadowColor", color);
+      return context;
+    };
+    context.setLineDash = function (pattern, offset) {
+      bridge.call("setLineDash", [pattern, offset]);
+      return context;
+    };
+    var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "rect", "fill", "stroke", "clip",
+      "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "translate",
+      "rotate", "scale", "drawImage"];
+    for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
+      (function (name) {
+        context[name] = function () {
+          bridge.call(name, Array.prototype.slice.call(arguments));
+          return context;
+        };
+      })(methods[methodIndex]);
+    }
+    context.createLinearGradient = function () {
+      return bridge.gradient("linear", Array.prototype.slice.call(arguments));
+    };
+    context.createCircularGradient = function () {
+      return bridge.gradient("radial", Array.prototype.slice.call(arguments));
+    };
+    context.measureText = function (text) {
+      return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
+    };
+    context.draw = function (reserve, callback) {
+      var actions = bridge.drain(reserve !== true);
+      var promise = asyncCall("qchat.canvas", { target: canvasId, actions: actions });
+      if (typeof callback === "function") {
+        promise.then(function (result) { callback(result); }, function (error) { callback(error); });
+      }
+      return promise;
+    };
+    return context;
+  };
+  wx.canvasToTempFilePath = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var target = "";
+    if (opts.canvas && typeof opts.canvas.__qchatTarget === "string") target = opts.canvas.__qchatTarget;
+    else if (typeof opts.canvasId === "string") target = opts.canvasId;
+    if (target.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId or canvas is required." };
+    }
+    var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
+      ? opts.canvas.__qchatFlush()
+      : Promise.resolve();
+    var params = {};
+    if (opts.destWidth !== undefined) params.destWidth = opts.destWidth;
+    if (opts.destHeight !== undefined) params.destHeight = opts.destHeight;
+    if (opts.fileType !== undefined) params.fileType = opts.fileType;
+    if (opts.quality !== undefined) params.quality = opts.quality;
+    var promise = flush.then(function () {
+      return asyncCall("qchat.canvas", { target: target, export: params });
+    }).then(function (reply) {
+      return { tempFilePath: reply && reply.dataUrl ? reply.dataUrl : "" };
+    });
+    if (typeof opts.success === "function") promise.then(opts.success, opts.fail);
+    if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);
+    return promise;
+  };
+  wx.createCameraContext = function () {
+    var context = {};
+    context.takePhoto = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return asyncCall("qchat.camera", { cameraId: opts.cameraId, quality: opts.quality }, opts);
+    };
+    context.startRecord = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera recording is not available in this runtime." };
+    };
+    context.stopRecord = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera recording is not available in this runtime." };
+    };
+    context.onCameraFrame = function () {
+      throw { code: "API_UNSUPPORTED", message: "Camera frames are not available in this runtime." };
+    };
+    return context;
+  };
+  wx.createMapContext = function (mapId, component) {
+    if (typeof mapId !== "string" || mapId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "mapId must be a non-empty string." };
+    }
+    var context = {};
+    function command(name, params, options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return asyncCall("qchat.map", { mapId: mapId, command: name, params: params || {} }, opts);
+    }
+    context.getCenterLocation = function (options) { return command("getCenterLocation", {}, options); };
+    context.moveToLocation = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("moveToLocation", { latitude: opts.latitude, longitude: opts.longitude }, opts);
+    };
+    context.getRegion = function (options) { return command("getRegion", {}, options); };
+    context.getScale = function (options) { return command("getScale", {}, options); };
+    context.getRotate = function (options) { return command("getRotate", {}, options); };
+    context.getSkew = function (options) { return command("getSkew", {}, options); };
+    context.includePoints = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("includePoints", { points: clone(opts.points), padding: clone(opts.padding) }, opts);
+    };
+    context.translateMarker = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("translateMarker", {
+        markerId: opts.markerId,
+        destination: clone(opts.destination),
+        autoRotate: opts.autoRotate,
+        rotate: opts.rotate,
+        duration: opts.duration
+      }, opts);
+    };
+    context.setCenterOffset = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return command("setCenterOffset", { offset: clone(opts.offset) }, opts);
+    };
+    return context;
+  };
+
   // Registered in the API registry so a package can discover them, but the
   // runtime version has no audio surface and no file manager (ADR 015). They
   // fail loudly instead of returning a half-working object.

@@ -26,6 +26,72 @@ export class FakeText implements DomTextLike {
 
 export type FakeNode = FakeElement | FakeText;
 
+interface SelectorPart {
+  kind: "id" | "class" | "attr";
+  value: string;
+  name?: string;
+}
+
+function parseSelector(selector: string): { tag: string | null; parts: SelectorPart[] } | null {
+  const trimmed = selector.trim();
+  if (trimmed === "" || trimmed === "*") return { tag: null, parts: [] };
+  let rest = trimmed;
+  let tag: string | null = null;
+  const tagMatch = /^[A-Za-z][A-Za-z0-9-]*/.exec(rest);
+  if (tagMatch) {
+    tag = tagMatch[0].toLowerCase();
+    rest = rest.slice(tagMatch[0].length);
+  }
+  const parts: SelectorPart[] = [];
+  while (rest.length > 0) {
+    if (rest.startsWith("#")) {
+      const match = /^#([A-Za-z0-9_.:-]+)/.exec(rest);
+      if (!match) return null;
+      parts.push({ kind: "id", value: match[1] });
+      rest = rest.slice(match[0].length);
+    } else if (rest.startsWith(".")) {
+      const match = /^\.([A-Za-z0-9_-]+)/.exec(rest);
+      if (!match) return null;
+      parts.push({ kind: "class", value: match[1] });
+      rest = rest.slice(match[0].length);
+    } else if (rest.startsWith("[")) {
+      const end = rest.indexOf("]");
+      if (end === -1) return null;
+      const body = rest.slice(1, end);
+      const equals = body.indexOf("=");
+      if (equals === -1) {
+        parts.push({ kind: "attr", name: body.trim(), value: "" });
+      } else {
+        const name = body.slice(0, equals).trim();
+        let value = body.slice(equals + 1).trim();
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+          value = value.slice(1, -1);
+        }
+        parts.push({ kind: "attr", name, value });
+      }
+      rest = rest.slice(end + 1);
+    } else {
+      return null;
+    }
+  }
+  return { tag, parts };
+}
+
+function matchesSelector(element: FakeElement, selector: string): boolean {
+  const parsed = parseSelector(selector);
+  if (parsed === null) return false;
+  if (parsed.tag !== null && element.tag.toLowerCase() !== parsed.tag) return false;
+  for (const part of parsed.parts) {
+    if (part.kind === "id" && element.getAttribute("id") !== part.value) return false;
+    if (part.kind === "class") {
+      const classes = (element.getAttribute("class") ?? "").split(/\s+/).filter((entry) => entry.length > 0);
+      if (!classes.includes(part.value)) return false;
+    }
+    if (part.kind === "attr" && (element.getAttribute(part.name ?? "") ?? "") !== part.value) return false;
+  }
+  return true;
+}
+
 export interface FakeEventInit {
   clientX?: number;
   clientY?: number;
@@ -66,9 +132,50 @@ export class FakeElement implements DomElementLike {
   readonly listeners = new Map<string, Set<(event: DomEventLike) => void>>();
   parent: FakeElement | null = null;
   value: unknown = undefined;
+  clientWidth = 0;
+  clientHeight = 0;
+  __qchatCommand?: (command: string, params: Record<string, unknown>) => Promise<unknown>;
+  __qchatDescribe?: () => Record<string, unknown>;
 
   constructor(tag: string) {
     this.tag = tag;
+  }
+
+  get tagName(): string {
+    return this.tag.toUpperCase();
+  }
+
+  get dataset(): Record<string, string> {
+    const result: Record<string, string> = {};
+    for (const [name, value] of this.attributes) {
+      if (!name.startsWith("data-")) continue;
+      const key = name
+        .slice(5)
+        .replace(/-([a-z0-9])/g, (_match, letter: string) => letter.toUpperCase());
+      result[key] = value;
+    }
+    return result;
+  }
+
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number; right: number; bottom: number } {
+    return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight, right: this.clientWidth, bottom: this.clientHeight };
+  }
+
+  querySelector(selector: string): FakeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  querySelectorAll(selector: string): FakeElement[] {
+    const found: FakeElement[] = [];
+    const visit = (node: FakeElement): void => {
+      for (const child of node.children) {
+        if (!(child instanceof FakeElement)) continue;
+        if (matchesSelector(child, selector)) found.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
   }
 
   get childNodes(): ArrayLike<DomNodeLike> {

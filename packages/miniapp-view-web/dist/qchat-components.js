@@ -2462,6 +2462,886 @@
     }
   );
 
+  var CANVAS_CSS = ":host{display:block;position:relative}" +
+    "canvas{display:block;width:100%;height:100%;touch-action:none}";
+  function canvasBox(canvas) {
+    var rect = typeof canvas.getBoundingClientRect === "function" ? canvas.getBoundingClientRect() : null;
+    var width = rect && rect.width ? rect.width : (canvas.clientWidth || 300);
+    var height = rect && rect.height ? rect.height : (canvas.clientHeight || 150);
+    return { width: width, height: height };
+  }
+  function canvasPreload(actions) {
+    var sources = {};
+    var pending = [];
+    for (var index = 0; index < actions.length; index += 1) {
+      var action = actions[index];
+      if (!action || action.op !== "call" || action.method !== "drawImage") continue;
+      var source = action.args && action.args[0];
+      if (typeof source !== "string" || sources[source]) continue;
+      sources[source] = null;
+      if (typeof Image !== "function") continue;
+      (function (path) {
+        pending.push(new Promise(function (resolve) {
+          var image = new Image();
+          image.onload = function () { sources[path] = image; resolve(); };
+          image.onerror = function () { resolve(); };
+          image.src = path;
+        }));
+      })(source);
+    }
+    if (pending.length === 0) return Promise.resolve(sources);
+    return Promise.all(pending).then(function () { return sources; });
+  }
+  function canvasApply(element, canvas, ctx, actions, images) {
+    for (var index = 0; index < actions.length; index += 1) {
+      var action = actions[index] || {};
+      if (action.op === "set") {
+        if (action.key === "font") element.__qchatFont = action.value;
+        ctx[action.key] = action.value;
+      } else if (action.op === "fontSize") {
+        element.__qchatFont = Number(action.value) + "px sans-serif";
+        ctx.font = element.__qchatFont;
+      } else if (action.op === "clear") {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      } else if (action.op === "resize") {
+        element.__qchatExplicit = true;
+        canvas.width = Math.max(1, Math.round(Number(action.width)));
+        canvas.height = Math.max(1, Math.round(Number(action.height)));
+      } else if (action.op === "gradient") {
+        var gradient = action.kind === "radial"
+          ? ctx.createRadialGradient.apply(ctx, action.args)
+          : ctx.createLinearGradient.apply(ctx, action.args);
+        element.__qchatGradients = element.__qchatGradients || {};
+        element.__qchatGradients[action.id] = gradient;
+      } else if (action.op === "colorStop") {
+        var stops = element.__qchatGradients || {};
+        if (stops[action.id]) stops[action.id].addColorStop(Number(action.offset), String(action.color));
+      } else if (action.op === "setGradient") {
+        var gradients = element.__qchatGradients || {};
+        if (gradients[action.id]) ctx[action.key] = gradients[action.id];
+      } else if (action.op === "call") {
+        var method = ctx[action.method];
+        if (typeof method !== "function") {
+          throw { code: "CANVAS_UNSUPPORTED_METHOD", message: String(action.method) + " is not a 2D context method." };
+        }
+        var args = Array.isArray(action.args) ? action.args.slice(0) : [];
+        if (action.method === "drawImage" && typeof args[0] === "string") {
+          if (!images[args[0]]) continue;
+          args[0] = images[args[0]];
+        }
+        method.apply(ctx, args);
+      } else {
+        throw { code: "CANVAS_INVALID_ACTION", message: "Unknown canvas action." };
+      }
+    }
+  }
+  function canvasDraw(element, canvas, actions) {
+    if (!Array.isArray(actions)) {
+      return Promise.reject({ code: "CANVAS_INVALID_ACTION", message: "actions must be an array." });
+    }
+    var ctx;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_CONTEXT", message: String(error && error.message || error) });
+    }
+    if (!ctx) return Promise.reject({ code: "CANVAS_CONTEXT", message: "This WebView has no 2D canvas context." });
+    return canvasPreload(actions).then(function (images) {
+      try {
+        canvasApply(element, canvas, ctx, actions, images);
+        return { applied: actions.length, width: canvas.width, height: canvas.height };
+      } catch (error) {
+        throw { code: error && error.code ? error.code : "CANVAS_DRAW_FAILED", message: String(error && error.message || error) };
+      }
+    });
+  }
+  function canvasExport(canvas, data) {
+    var fileType = data.fileType === "jpg" || data.fileType === "jpeg" ? "image/jpeg" : "image/png";
+    var quality = typeof data.quality === "number" ? Math.max(0, Math.min(1, data.quality)) : 0.92;
+    var target = canvas;
+    var destWidth = Number(data.destWidth);
+    var destHeight = Number(data.destHeight);
+    if (isFinite(destWidth) && destWidth > 0 && isFinite(destHeight) && destHeight > 0) {
+      var temp = document.createElement("canvas");
+      temp.width = Math.round(destWidth);
+      temp.height = Math.round(destHeight);
+      temp.getContext("2d").drawImage(canvas, 0, 0, temp.width, temp.height);
+      target = temp;
+    }
+    if (typeof target.toDataURL !== "function") {
+      return Promise.reject({ code: "CANVAS_EXPORT", message: "This WebView cannot export a canvas." });
+    }
+    try {
+      return Promise.resolve({ dataUrl: target.toDataURL(fileType, quality), width: target.width, height: target.height });
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_EXPORT", message: String(error && error.message || error) });
+    }
+  }
+  var Canvas = base(
+    ["type", "canvas-id", "disable-scroll", "hidpi"],
+    CANVAS_CSS,
+    function (root) {
+      var self = this;
+      var canvas = document.createElement("canvas");
+      canvas.setAttribute("part", "canvas");
+      root.appendChild(canvas);
+      this.__qchatCanvas = canvas;
+      this.__qchatExplicit = false;
+      this.__qchatFont = "10px sans-serif";
+      this.__qchatFit = function () {
+        if (self.__qchatExplicit) return;
+        var box = canvasBox(canvas);
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.round(box.width * dpr));
+        canvas.height = Math.max(1, Math.round(box.height * dpr));
+      };
+      if (typeof window.ResizeObserver === "function") {
+        var observer = new ResizeObserver(function () { self.__qchatFit(); });
+        observer.observe(this);
+        this.__qchatObserver = observer;
+      }
+      setTimeout(function () { self.__qchatFit(); }, 0);
+      if (boolAttr(this, "disable-scroll", false)) {
+        canvas.addEventListener("touchmove", function (event) { event.preventDefault(); }, { passive: false });
+      }
+      this.__qchatCleanup = function () {
+        if (self.__qchatObserver) self.__qchatObserver.disconnect();
+      };
+      this.__qchatDescribe = function () {
+        var box = canvasBox(canvas);
+        return { tag: "canvas", width: canvas.width, height: canvas.height, cssWidth: box.width, cssHeight: box.height };
+      };
+      this.__qchatCommand = function (command, params) {
+        var data = params || {};
+        if (command === "resize") {
+          var width = Number(data.width);
+          var height = Number(data.height);
+          if (!isFinite(width) || width <= 0 || !isFinite(height) || height <= 0) {
+            return Promise.reject({ code: "CANVAS_INVALID_SIZE", message: "width and height must be positive." });
+          }
+          self.__qchatExplicit = true;
+          canvas.width = Math.max(1, Math.round(width));
+          canvas.height = Math.max(1, Math.round(height));
+          return Promise.resolve({ width: canvas.width, height: canvas.height });
+        }
+        if (command === "draw") return canvasDraw(self, canvas, data.actions);
+        if (command === "export") return canvasExport(canvas, data);
+        return Promise.reject({ code: "CANVAS_UNKNOWN_COMMAND", message: "Unknown canvas command " + command });
+      };
+    },
+    function () {
+      var type = (this.getAttribute("type") || "2d").toLowerCase();
+      if (type !== "2d" && this.__qchatCanvasType !== type) {
+        this.__qchatCanvasType = type;
+        emit(this, "error", { errMsg: "canvas type " + type + " is not supported; use type=\"2d\"" });
+      }
+      if (this.__qchatFit) this.__qchatFit();
+    }
+  );
+
+  var CAMERA_CSS = ":host{display:block;position:relative;overflow:hidden;background:#000}" +
+    "video{display:block;width:100%;height:100%;object-fit:cover;background:#000}" +
+    ".note{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;color:#fff;background:rgba(0,0,0,.55);" +
+    "font:12px sans-serif;text-align:center}";
+  var Camera = base(
+    ["mode", "device-position", "flash", "frame-size", "resolution"],
+    CAMERA_CSS,
+    function (root) {
+      var self = this;
+      root.innerHTML = "<video part=\"video\" autoplay playsinline muted></video><div class=\"note\" part=\"note\" hidden></div>";
+      var video = root.querySelector("video");
+      var note = root.querySelector(".note");
+      this.__qchatVideo = video;
+      this.__qchatNote = note;
+      this.__qchatStream = null;
+      this.__qchatCameraState = "idle";
+      function message(text) {
+        if (!note) return;
+        note.textContent = text || "";
+        note.hidden = !text;
+      }
+      function fail(code, text) {
+        self.__qchatCameraState = "error";
+        message(text);
+        emit(self, "error", { errMsg: text, code: code });
+      }
+      function stopTracks() {
+        var stream = self.__qchatStream;
+        self.__qchatStream = null;
+        if (!stream) return;
+        var tracks = stream.getTracks ? stream.getTracks() : [];
+        for (var index = 0; index < tracks.length; index += 1) {
+          try { tracks[index].stop(); } catch (error) {}
+        }
+        if (video) video.srcObject = null;
+      }
+      function constraints() {
+        var position = self.getAttribute("device-position") || "back";
+        var videoConstraints = { facingMode: position === "front" ? "user" : { ideal: "environment" } };
+        var resolution = self.getAttribute("resolution") || "medium";
+        if (resolution === "low") {
+          videoConstraints.width = { ideal: 320 };
+          videoConstraints.height = { ideal: 240 };
+        } else if (resolution === "high") {
+          videoConstraints.width = { ideal: 1280 };
+          videoConstraints.height = { ideal: 720 };
+        } else {
+          videoConstraints.width = { ideal: 640 };
+          videoConstraints.height = { ideal: 480 };
+        }
+        return { audio: false, video: videoConstraints };
+      }
+      this.__qchatStart = function () {
+        if (self.__qchatCameraState === "starting" || self.__qchatCameraState === "running") {
+          return Promise.resolve({});
+        }
+        if ((self.getAttribute("mode") || "normal") === "scanCode") {
+          fail("CAMERA_SCAN_UNSUPPORTED", "mode=\"scanCode\" needs a barcode engine; use mode=\"normal\" and wx.scanCode.");
+          return Promise.reject({ code: "API_UNSUPPORTED", message: "scanCode mode is not available." });
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+          fail("CAMERA_UNAVAILABLE", "This WebView has no camera capture API. iOS needs a secure context and the app needs camera permission.");
+          return Promise.reject({ code: "API_UNSUPPORTED", message: "getUserMedia is not available." });
+        }
+        self.__qchatCameraState = "starting";
+        message("");
+        return navigator.mediaDevices.getUserMedia(constraints()).then(function (stream) {
+          self.__qchatStream = stream;
+          if (video) {
+            video.srcObject = stream;
+            var playing = typeof video.play === "function" ? video.play() : null;
+            if (playing && typeof playing.catch === "function") playing.catch(function () {});
+          }
+          self.__qchatCameraState = "running";
+          emit(self, "initdone", {});
+          return {};
+        }, function (error) {
+          var text = error && error.message ? error.message : "Camera access was refused.";
+          fail("CAMERA_UNAVAILABLE", text);
+          throw { code: "API_PERMISSION_DENIED", message: text };
+        });
+      };
+      this.__qchatStop = function () {
+        if (self.__qchatCameraState === "idle" || self.__qchatCameraState === "stopped") return Promise.resolve({});
+        stopTracks();
+        self.__qchatCameraState = "stopped";
+        message("Camera stopped.");
+        emit(self, "stop", {});
+        return Promise.resolve({});
+      };
+      this.__qchatApplyFlash = function () {
+        var stream = self.__qchatStream;
+        var flash = self.getAttribute("flash") || "off";
+        if (!stream || typeof stream.getVideoTracks !== "function") return Promise.resolve({});
+        var tracks = stream.getVideoTracks();
+        if (!tracks.length || typeof tracks[0].applyConstraints !== "function") return Promise.resolve({});
+        return tracks[0].applyConstraints({ advanced: [{ torch: flash === "torch" }] }).then(function () {
+          return { flash: flash === "torch" ? "continuous" : "off" };
+        }, function () {
+          return { flash: "unsupported" };
+        });
+      };
+      this.__qchatTakePhoto = function (params) {
+        if (self.__qchatCameraState !== "running" || !video || !video.videoWidth) {
+          return Promise.reject({ code: "CAMERA_NOT_READY", message: "The camera is not ready to capture." });
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        var ctx = canvas.getContext("2d");
+        if (!ctx || typeof canvas.toDataURL !== "function") {
+          return Promise.reject({ code: "CAMERA_CAPTURE", message: "This WebView cannot capture a frame." });
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        var quality = params.quality === "high" ? 0.92 : params.quality === "low" ? 0.5 : 0.8;
+        return Promise.resolve({
+          tempImagePath: canvas.toDataURL("image/jpeg", quality),
+          width: canvas.width,
+          height: canvas.height
+        });
+      };
+      this.__qchatCommand = function (command, params) {
+        if (command === "start") return self.__qchatStart();
+        if (command === "stop") return self.__qchatStop();
+        if (command === "flash") return self.__qchatApplyFlash();
+        if (command === "takePhoto") return self.__qchatTakePhoto(params || {});
+        return Promise.reject({ code: "CAMERA_UNKNOWN_COMMAND", message: "Unknown camera command " + command });
+      };
+      function onVisibility() {
+        if (!self.__qchatStream) return;
+        var hidden = document.visibilityState === "hidden";
+        var tracks = self.__qchatStream.getVideoTracks ? self.__qchatStream.getVideoTracks() : [];
+        for (var index = 0; index < tracks.length; index += 1) tracks[index].enabled = !hidden;
+        if (hidden) emit(self, "stop", { reason: "background" });
+        else emit(self, "initdone", { reason: "foreground" });
+      }
+      document.addEventListener("visibilitychange", onVisibility);
+      this.__qchatCleanup = function () {
+        document.removeEventListener("visibilitychange", onVisibility);
+        stopTracks();
+        self.__qchatCameraState = "stopped";
+      };
+    },
+    function () {
+      if (!this.__qchatStart) return;
+      var mode = this.getAttribute("mode") || "normal";
+      var position = this.getAttribute("device-position") || "back";
+      var swallow = function (pending) {
+        if (pending && typeof pending.catch === "function") pending.catch(function () {});
+        return pending;
+      };
+      if (mode === "scanCode") {
+        swallow(this.__qchatStart());
+        return;
+      }
+      if (this.__qchatCameraState === "idle") {
+        this.__qchatPosition = position;
+        swallow(this.__qchatStart());
+      } else if (this.__qchatPosition !== position) {
+        this.__qchatPosition = position;
+        var self = this;
+        swallow(this.__qchatStop().then(function () { return self.__qchatStart(); }));
+      }
+      this.__qchatApplyFlash();
+    }
+  );
+
+  var MAP_TILE_SIZE = 256;
+  function mapWorldSize(zoom) { return MAP_TILE_SIZE * Math.pow(2, zoom); }
+  function mapLonToX(longitude, zoom) { return (longitude + 180) / 360 * mapWorldSize(zoom); }
+  function mapLatToY(latitude, zoom) {
+    var value = clamp(latitude, -85.05112878, 85.05112878);
+    var radians = value * Math.PI / 180;
+    return (1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2 * mapWorldSize(zoom);
+  }
+  function mapXToLon(x, zoom) { return x / mapWorldSize(zoom) * 360 - 180; }
+  function mapYToLat(y, zoom) {
+    var value = Math.PI - 2 * Math.PI * y / mapWorldSize(zoom);
+    return 180 / Math.PI * Math.atan(0.5 * (Math.exp(value) - Math.exp(-value)));
+  }
+  function mapStep(zoom) {
+    if (zoom >= 17) return 0.005;
+    if (zoom >= 15) return 0.01;
+    if (zoom >= 13) return 0.05;
+    if (zoom >= 11) return 0.1;
+    if (zoom >= 9) return 0.5;
+    if (zoom >= 7) return 1;
+    if (zoom >= 5) return 5;
+    if (zoom >= 3) return 10;
+    return 30;
+  }
+  function mapProvider(element) {
+    var single = window.__qchatMapProvider;
+    if (single && typeof single.draw === "function") return single;
+    var many = window.__qchatMapProviders;
+    if (many && typeof many === "object") {
+      var name = element.getAttribute("provider") || "default";
+      var chosen = many[name] || many.default;
+      if (chosen && typeof chosen.draw === "function") return chosen;
+    }
+    return null;
+  }
+  var MAP_CSS = ":host{display:block;position:relative;overflow:hidden;background:#e8eef3;touch-action:none}" +
+    "canvas{display:block;width:100%;height:100%}" +
+    ".markers{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}" +
+    ".marker{position:absolute;left:0;top:0;transform:translate(-50%,-100%);appearance:none;border:0;" +
+    "background:transparent;padding:0;margin:0;pointer-events:auto;cursor:pointer}" +
+    ".pin{display:block;width:22px;height:30px;border-radius:50% 50% 6px 50%;background:#e64340;" +
+    "border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,.35);transform:rotate(45deg)}";
+  var Map = base(
+    ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline",
+      "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style",
+      "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom",
+      "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi",
+      "enable-building", "setting"],
+    MAP_CSS,
+    function (root) {
+      var self = this;
+      root.innerHTML = "<canvas part=\"canvas\"></canvas><div class=\"markers\" part=\"markers\"></div>";
+      var canvas = root.querySelector("canvas");
+      var layer = root.querySelector(".markers");
+      var state = {
+        center: {
+          latitude: numberAttr(self, "latitude", 39.90923),
+          longitude: numberAttr(self, "longitude", 116.397428)
+        },
+        zoom: clamp(numberAttr(self, "scale", 16), numberAttr(self, "min-scale", 3), numberAttr(self, "max-scale", 20)),
+        offset: { x: 0, y: 0 },
+        overrides: {},
+        pointers: {},
+        dragStart: null,
+        pinchStart: null,
+        moved: false,
+        drawTimer: null,
+        providerError: false
+      };
+      this.__qchatMapState = state;
+      this.__qchatCanvas = canvas;
+      this.__qchatMarkerLayer = layer;
+      function view() {
+        var rect = typeof self.getBoundingClientRect === "function" ? self.getBoundingClientRect() : null;
+        var width = rect && rect.width ? rect.width : (self.clientWidth || 320);
+        var height = rect && rect.height ? rect.height : (self.clientHeight || 240);
+        return { width: width, height: height };
+      }
+      function world() {
+        return {
+          x: mapLonToX(state.center.longitude, state.zoom),
+          y: mapLatToY(state.center.latitude, state.zoom)
+        };
+      }
+      function toScreen(latitude, longitude, size, origin) {
+        return {
+          x: mapLonToX(longitude, state.zoom) - origin.x + size.width / 2 + state.offset.x,
+          y: mapLatToY(latitude, state.zoom) - origin.y + size.height / 2 + state.offset.y
+        };
+      }
+      function toLatLng(x, y, size, origin) {
+        var worldX = origin.x + x - size.width / 2 - state.offset.x;
+        var worldY = origin.y + y - size.height / 2 - state.offset.y;
+        return { longitude: mapXToLon(worldX, state.zoom), latitude: mapYToLat(worldY, state.zoom) };
+      }
+      function drawGrid(ctx, size, origin) {
+        ctx.fillStyle = "#e8eef3";
+        ctx.fillRect(0, 0, size.width, size.height);
+        var step = mapStep(state.zoom);
+        var northWest = toLatLng(0, 0, size, origin);
+        var southEast = toLatLng(size.width, size.height, size, origin);
+        ctx.strokeStyle = "rgba(80,110,140,.28)";
+        ctx.lineWidth = 1;
+        ctx.font = "10px sans-serif";
+        ctx.fillStyle = "rgba(45,65,85,.7)";
+        var longitude = Math.ceil(northWest.longitude / step) * step;
+        for (var guardX = 0; guardX < 400 && longitude <= southEast.longitude + step; guardX += 1) {
+          var x = toScreen(state.center.latitude, longitude, size, origin).x;
+          if (x >= -1 && x <= size.width + 1) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, size.height);
+            ctx.stroke();
+            ctx.fillText(longitude.toFixed(step < 1 ? 2 : 0), x + 3, 12);
+          }
+          longitude += step;
+        }
+        var latitude = Math.floor(northWest.latitude / step) * step;
+        for (var guardY = 0; guardY < 400 && latitude >= southEast.latitude - step; guardY += 1) {
+          var y = toScreen(latitude, state.center.longitude, size, origin).y;
+          if (y >= -1 && y <= size.height + 1) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(size.width, y);
+            ctx.stroke();
+            ctx.fillText(latitude.toFixed(step < 1 ? 2 : 0), 3, y - 3);
+          }
+          latitude -= step;
+        }
+      }
+      function drawBase(ctx, size, origin) {
+        var provider = mapProvider(self);
+        if (!provider) {
+          drawGrid(ctx, size, origin);
+          return;
+        }
+        try {
+          provider.draw(ctx, {
+            center: { latitude: state.center.latitude, longitude: state.center.longitude },
+            zoom: state.zoom,
+            width: size.width,
+            height: size.height,
+            offset: state.offset,
+            project: function (latitude, longitude) { return toScreen(latitude, longitude, size, origin); }
+          });
+        } catch (error) {
+          if (!state.providerError) {
+            state.providerError = true;
+            emit(self, "error", { errMsg: "map provider failed: " + (error && error.message ? error.message : error) });
+          }
+          drawGrid(ctx, size, origin);
+        }
+      }
+      function drawCircles(ctx, size, origin) {
+        var list = jsonAttr(self, "circles", []);
+        if (!Array.isArray(list)) return;
+        for (var index = 0; index < list.length; index += 1) {
+          var circle = list[index] || {};
+          var latitude = Number(circle.latitude) || 0;
+          var center = toScreen(latitude, Number(circle.longitude) || 0, size, origin);
+          var meters = 156543.03392 * Math.cos(latitude * Math.PI / 180) / Math.pow(2, state.zoom);
+          var radius = Math.max(1, (Number(circle.radius) || 0) / (meters || 1));
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+          if (circle.fillColor) {
+            ctx.fillStyle = circle.fillColor;
+            ctx.fill();
+          }
+          if (circle.color) {
+            ctx.strokeStyle = circle.color;
+            ctx.lineWidth = Number(circle.strokeWidth) || 1;
+            ctx.stroke();
+          }
+        }
+      }
+      function drawPolygons(ctx, size, origin) {
+        var list = jsonAttr(self, "polygons", []);
+        if (!Array.isArray(list)) return;
+        for (var index = 0; index < list.length; index += 1) {
+          var polygon = list[index] || {};
+          var points = Array.isArray(polygon.points) ? polygon.points : [];
+          if (points.length < 2) continue;
+          ctx.beginPath();
+          for (var pointIndex = 0; pointIndex < points.length; pointIndex += 1) {
+            var point = toScreen(Number(points[pointIndex].latitude) || 0, Number(points[pointIndex].longitude) || 0, size, origin);
+            if (pointIndex === 0) ctx.moveTo(point.x, point.y);
+            else ctx.lineTo(point.x, point.y);
+          }
+          ctx.closePath();
+          if (polygon.fillColor) {
+            ctx.fillStyle = polygon.fillColor;
+            ctx.fill();
+          }
+          if (polygon.strokeColor || polygon.color) {
+            ctx.strokeStyle = polygon.strokeColor || polygon.color;
+            ctx.lineWidth = Number(polygon.strokeWidth) || 1;
+            ctx.stroke();
+          }
+        }
+      }
+      function drawPolylines(ctx, size, origin) {
+        var list = jsonAttr(self, "polyline", []);
+        if (!Array.isArray(list)) return;
+        for (var index = 0; index < list.length; index += 1) {
+          var line = list[index] || {};
+          var points = Array.isArray(line.points) ? line.points : [];
+          if (points.length < 2) continue;
+          ctx.beginPath();
+          for (var pointIndex = 0; pointIndex < points.length; pointIndex += 1) {
+            var point = toScreen(Number(points[pointIndex].latitude) || 0, Number(points[pointIndex].longitude) || 0, size, origin);
+            if (pointIndex === 0) ctx.moveTo(point.x, point.y);
+            else ctx.lineTo(point.x, point.y);
+          }
+          ctx.strokeStyle = line.color || "#2563eb";
+          ctx.lineWidth = Number(line.width) || 2;
+          ctx.stroke();
+        }
+      }
+      function drawLocation(ctx, size, origin) {
+        var point = toScreen(state.center.latitude, state.center.longitude, size, origin);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(26,115,232,.18)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "#1a73e8";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+      function markersOf() {
+        var list = jsonAttr(self, "markers", []);
+        if (!Array.isArray(list)) return [];
+        var output = [];
+        for (var index = 0; index < list.length; index += 1) {
+          var source = list[index] || {};
+          var override = state.overrides[String(source.id)];
+          if (!override) {
+            output.push(source);
+            continue;
+          }
+          var copy = {};
+          for (var name in source) {
+            if (Object.prototype.hasOwnProperty.call(source, name)) copy[name] = source[name];
+          }
+          copy.latitude = override.latitude;
+          copy.longitude = override.longitude;
+          output.push(copy);
+        }
+        return output;
+      }
+      function positionMarkers(size, origin) {
+        if (!layer) return;
+        clearChildren(layer);
+        var list = markersOf();
+        for (var index = 0; index < list.length; index += 1) {
+          var marker = list[index];
+          var point = toScreen(Number(marker.latitude) || 0, Number(marker.longitude) || 0, size, origin);
+          var button = document.createElement("button");
+          button.setAttribute("type", "button");
+          button.setAttribute("class", "marker");
+          button.style.left = point.x + "px";
+          button.style.top = point.y + "px";
+          button.setAttribute("aria-label", String(marker.title || marker.id || "marker"));
+          var pin = document.createElement("span");
+          pin.setAttribute("class", "pin");
+          pin.style.width = (Number(marker.width) || 22) + "px";
+          pin.style.height = (Number(marker.height) || 30) + "px";
+          button.appendChild(pin);
+          button.addEventListener("click", (function (id) {
+            return function (event) {
+              if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+              emit(self, "markertap", { markerId: id });
+            };
+          })(marker.id));
+          layer.appendChild(button);
+        }
+      }
+      function draw() {
+        var size = view();
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.round(size.width * dpr));
+        canvas.height = Math.max(1, Math.round(size.height * dpr));
+        var ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        if (typeof ctx.setTransform === "function") ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        else ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, size.width, size.height);
+        var origin = world();
+        drawBase(ctx, size, origin);
+        drawCircles(ctx, size, origin);
+        drawPolygons(ctx, size, origin);
+        drawPolylines(ctx, size, origin);
+        if (boolAttr(self, "show-location", false)) drawLocation(ctx, size, origin);
+        positionMarkers(size, origin);
+        emit(self, "updated", {});
+      }
+      this.__qchatDraw = draw;
+      this.__qchatScheduleDraw = function () {
+        if (state.drawTimer !== null) return;
+        state.drawTimer = setTimeout(function () {
+          state.drawTimer = null;
+          draw();
+        }, 0);
+      };
+      function regionEvent(type, causedBy) {
+        var size = view();
+        var origin = world();
+        var northWest = toLatLng(0, 0, size, origin);
+        var southEast = toLatLng(size.width, size.height, size, origin);
+        emit(self, "regionchange", {
+          type: type,
+          causedBy: causedBy,
+          scale: state.zoom,
+          centerLocation: { latitude: state.center.latitude, longitude: state.center.longitude },
+          region: {
+            southwest: { latitude: southEast.latitude, longitude: northWest.longitude },
+            northeast: { latitude: northWest.latitude, longitude: southEast.longitude }
+          }
+        });
+      }
+      function pointerList() {
+        var list = [];
+        for (var key in state.pointers) {
+          if (Object.prototype.hasOwnProperty.call(state.pointers, key)) list.push(state.pointers[key]);
+        }
+        return list;
+      }
+      function pointerDistance(list) {
+        if (list.length < 2) return 1;
+        var dx = list[0].x - list[1].x;
+        var dy = list[0].y - list[1].y;
+        return Math.sqrt(dx * dx + dy * dy) || 1;
+      }
+      function onPointerDown(event) {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        state.pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+        var list = pointerList();
+        state.moved = false;
+        if (list.length === 1) {
+          state.dragStart = { x: list[0].x, y: list[0].y };
+          state.pinchStart = null;
+          regionEvent("begin", "drag");
+        } else if (list.length === 2) {
+          state.dragStart = null;
+          state.pinchStart = { distance: pointerDistance(list), zoom: state.zoom };
+          regionEvent("begin", "scale");
+        }
+        if (typeof canvas.setPointerCapture === "function") {
+          try { canvas.setPointerCapture(event.pointerId); } catch (error) {}
+        }
+        if (event.preventDefault) event.preventDefault();
+      }
+      function onPointerMove(event) {
+        if (!Object.prototype.hasOwnProperty.call(state.pointers, event.pointerId)) return;
+        state.pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+        var list = pointerList();
+        if (state.pinchStart && list.length >= 2) {
+          if (!boolAttr(self, "enable-zoom", true)) return;
+          var ratio = pointerDistance(list) / state.pinchStart.distance;
+          state.zoom = clamp(
+            state.pinchStart.zoom + Math.log(ratio) / Math.LN2,
+            numberAttr(self, "min-scale", 3),
+            numberAttr(self, "max-scale", 20)
+          );
+          state.moved = true;
+          self.__qchatScheduleDraw();
+        } else if (state.dragStart && list.length === 1) {
+          if (!boolAttr(self, "enable-scroll", true)) return;
+          state.offset.x = list[0].x - state.dragStart.x;
+          state.offset.y = list[0].y - state.dragStart.y;
+          if (Math.abs(state.offset.x) + Math.abs(state.offset.y) > 2) state.moved = true;
+          self.__qchatScheduleDraw();
+        }
+        if (event.preventDefault) event.preventDefault();
+      }
+      function onPointerUp(event) {
+        var wasPinch = state.pinchStart !== null;
+        var wasDrag = state.dragStart !== null;
+        delete state.pointers[event.pointerId];
+        if (pointerList().length > 0) return;
+        if (wasPinch) {
+          state.pinchStart = null;
+          draw();
+          regionEvent("end", "scale");
+        } else if (wasDrag) {
+          var origin = world();
+          state.center.longitude = mapXToLon(origin.x - state.offset.x, state.zoom);
+          state.center.latitude = mapYToLat(origin.y - state.offset.y, state.zoom);
+          state.offset.x = 0;
+          state.offset.y = 0;
+          state.dragStart = null;
+          draw();
+          regionEvent("end", "drag");
+        }
+      }
+      function onWheel(event) {
+        if (!boolAttr(self, "enable-zoom", true)) return;
+        if (event.preventDefault) event.preventDefault();
+        state.zoom = clamp(
+          state.zoom + (event.deltaY > 0 ? -1 : 1),
+          numberAttr(self, "min-scale", 3),
+          numberAttr(self, "max-scale", 20)
+        );
+        draw();
+        regionEvent("end", "scale");
+      }
+      function onClick(event) {
+        if (state.moved) {
+          state.moved = false;
+          return;
+        }
+        var size = view();
+        var rect = typeof canvas.getBoundingClientRect === "function" ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+        var point = toLatLng(event.clientX - rect.left, event.clientY - rect.top, size, world());
+        emit(self, "tap", { longitude: point.longitude, latitude: point.latitude });
+      }
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+      canvas.addEventListener("wheel", onWheel, { passive: false });
+      canvas.addEventListener("click", onClick);
+      window.addEventListener("resize", this.__qchatScheduleDraw);
+      this.__qchatCleanup = function () {
+        if (state.drawTimer !== null) clearTimeout(state.drawTimer);
+        window.removeEventListener("resize", self.__qchatScheduleDraw);
+      };
+      this.__qchatDescribe = function () {
+        var size = view();
+        return { tag: "map", width: canvas.width, height: canvas.height, cssWidth: size.width, cssHeight: size.height };
+      };
+      function includePoints(points, padding) {
+        if (points.length === 0) return;
+        var minLatitude = 90;
+        var maxLatitude = -90;
+        var minLongitude = 180;
+        var maxLongitude = -180;
+        for (var index = 0; index < points.length; index += 1) {
+          var point = points[index] || {};
+          var latitude = Number(point.latitude);
+          var longitude = Number(point.longitude);
+          if (!isFinite(latitude) || !isFinite(longitude)) continue;
+          if (latitude < minLatitude) minLatitude = latitude;
+          if (latitude > maxLatitude) maxLatitude = latitude;
+          if (longitude < minLongitude) minLongitude = longitude;
+          if (longitude > maxLongitude) maxLongitude = longitude;
+        }
+        if (minLatitude > maxLatitude) return;
+        state.center.latitude = (minLatitude + maxLatitude) / 2;
+        state.center.longitude = (minLongitude + maxLongitude) / 2;
+        var size = view();
+        var pad = padding.length > 0 ? Number(padding[0]) || 0 : 0;
+        var availableWidth = Math.max(1, size.width - pad * 2);
+        var availableHeight = Math.max(1, size.height - pad * 2);
+        var spanX = (maxLongitude - minLongitude) / 360 * MAP_TILE_SIZE;
+        var spanY = Math.abs(mapLatToY(maxLatitude, 0) - mapLatToY(minLatitude, 0));
+        var zoomX = spanX > 0 ? Math.log(availableWidth / spanX) / Math.LN2 : 20;
+        var zoomY = spanY > 0 ? Math.log(availableHeight / spanY) / Math.LN2 : 20;
+        state.zoom = clamp(Math.min(zoomX, zoomY), numberAttr(self, "min-scale", 3), numberAttr(self, "max-scale", 20));
+        draw();
+      }
+      this.__qchatCommand = function (command, params) {
+        var data = params || {};
+        if (command === "getCenterLocation") {
+          return Promise.resolve({ latitude: state.center.latitude, longitude: state.center.longitude });
+        }
+        if (command === "moveToLocation") {
+          if (typeof data.latitude === "number" && typeof data.longitude === "number") {
+            state.center.latitude = data.latitude;
+            state.center.longitude = data.longitude;
+          }
+          draw();
+          return Promise.resolve({ latitude: state.center.latitude, longitude: state.center.longitude });
+        }
+        if (command === "getScale") return Promise.resolve({ scale: state.zoom });
+        if (command === "getRegion") {
+          var size = view();
+          var origin = world();
+          var northWest = toLatLng(0, 0, size, origin);
+          var southEast = toLatLng(size.width, size.height, size, origin);
+          return Promise.resolve({
+            southwest: { latitude: southEast.latitude, longitude: northWest.longitude },
+            northeast: { latitude: northWest.latitude, longitude: southEast.longitude }
+          });
+        }
+        if (command === "includePoints") {
+          includePoints(Array.isArray(data.points) ? data.points : [], Array.isArray(data.padding) ? data.padding : []);
+          return Promise.resolve({});
+        }
+        if (command === "translateMarker") {
+          var destination = data.destination || {};
+          state.overrides[String(data.markerId)] = {
+            latitude: Number(destination.latitude) || 0,
+            longitude: Number(destination.longitude) || 0
+          };
+          draw();
+          return Promise.resolve({});
+        }
+        if (command === "setCenterOffset") {
+          var offset = Array.isArray(data.offset) ? data.offset : [0, 0];
+          state.offset = { x: Number(offset[0]) || 0, y: Number(offset[1]) || 0 };
+          draw();
+          return Promise.resolve({});
+        }
+        if (command === "getRotate") return Promise.resolve({ rotate: 0 });
+        if (command === "getSkew") return Promise.resolve({ skew: 0 });
+        return Promise.reject({ code: "MAP_UNKNOWN_COMMAND", message: "Unknown map command " + command });
+      };
+    },
+    function () {
+      var state = this.__qchatMapState;
+      if (!state) return;
+      var latitude = numberAttr(this, "latitude", state.center.latitude);
+      var longitude = numberAttr(this, "longitude", state.center.longitude);
+      if (this.__qchatLatitude !== latitude || this.__qchatLongitude !== longitude) {
+        this.__qchatLatitude = latitude;
+        this.__qchatLongitude = longitude;
+        state.center.latitude = latitude;
+        state.center.longitude = longitude;
+      }
+      var scale = clamp(
+        numberAttr(this, "scale", state.zoom),
+        numberAttr(this, "min-scale", 3),
+        numberAttr(this, "max-scale", 20)
+      );
+      if (this.__qchatScale !== scale) {
+        this.__qchatScale = scale;
+        state.zoom = scale;
+      }
+      this.__qchatScheduleDraw();
+    }
+  );
+
   define("wx-view", View);
   define("wx-text", Text);
   define("wx-image", Image);
@@ -2496,4 +3376,7 @@
   define("wx-page-container", PageContainer);
   define("wx-tab-bar", TabBar);
   define("wx-video", Video);
+  define("wx-canvas", Canvas);
+  define("wx-camera", Camera);
+  define("wx-map", Map);
 })();
