@@ -42,21 +42,24 @@
   VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
-- **WeChat runtime coverage (PHASE 0-1):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 144`,
-  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 672`, `BLOCKED 14`, `DEFERRED 14`
+- **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 145`,
+  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 671`, `BLOCKED 14`, `DEFERRED 14`
   (payment). PHASE 1 added route observers, performance/idle/log APIs, renderer
   probes, referrer/preload APIs, crypto manager, the editable modal, action
   sheet, clipboard, haptics, the loading HUD, the native renderer user
   agent (`wx.getRendererUserAgent`), the batch storage APIs
   (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
   openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
-  the latter is Android-only, so iOS answers `API_UNSUPPORTED`). Navigation-bar,
+  the latter is Android-only, so iOS answers `API_UNSUPPORTED`). PHASE 2 starts
+  with `wx.exitMiniProgram`, which answers the page and then closes the session.
+  Navigation-bar,
   background and tab-bar
   APIs are declared and validated but recorded `BLOCKED` /
   `PLATFORM_LIMITATION`, because the host draws pages full screen with only the
-  capsule. Reports: `docs/compatibility/phases/PHASE-0-REPORT.md` and
-  `docs/compatibility/phases/PHASE-1-REPORT.md`. Device-only APIs remain
+  capsule. Reports: `docs/compatibility/phases/PHASE-0-REPORT.md`,
+  `docs/compatibility/phases/PHASE-1-REPORT.md` and
+  `docs/compatibility/phases/PHASE-2-REPORT.md`. Device-only APIs remain
   `BLOCKED`.
 - **Last updated:** 2026-12-03
 

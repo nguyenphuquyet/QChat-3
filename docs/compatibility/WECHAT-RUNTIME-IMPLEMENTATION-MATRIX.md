@@ -7,10 +7,10 @@ Pinned base library: **v3.18.1** (ADR 005).
 
 | Status | Entries |
 | --- | ---: |
-| VERIFIED | 144 |
+| VERIFIED | 145 |
 | IMPLEMENTED | 76 |
 | PARTIAL | 8 |
-| MISSING | 672 |
+| MISSING | 671 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 0 |
 | VERSION_DEPENDENT | 0 |
@@ -235,7 +235,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0200 | `wx.offEmbeddedMiniProgramHeightChange` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0201 | `wx.navigateToMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0202 | `wx.navigateBackMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0203 | `wx.exitMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
+| WXAPI-0203 | `wx.exitMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0204 | `wx.copyRealname` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0205 | `wx.shareVideoToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
 | WXAPI-0206 | `wx.shareImageToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |

@@ -220,6 +220,19 @@
       milestone: "M4"
     },
     {
+      name: "wx.exitMiniProgram",
+      summary: "Close the running Mini App session.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M4"
+    },
+    {
       name: "wx.reLaunch",
       summary: "Close every page and open a route.",
       params: [p("url", "string", true, "Declared page route.")],
@@ -5922,6 +5935,11 @@ true;`;
     var params = {};
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
+  };
+  // QChat hosts the Mini App as one full-screen session, so exiting is a host
+  // action: the page settles its callbacks first, then the session closes.
+  wx.exitMiniProgram = function (options) {
+    return asyncCall("wx.exitMiniProgram", {}, options);
   };
 
   wx.setStorage = function (options) {

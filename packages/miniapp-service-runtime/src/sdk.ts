@@ -1595,6 +1595,11 @@ export const SDK_SOURCE = String.raw`
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // QChat hosts the Mini App as one full-screen session, so exiting is a host
+  // action: the page settles its callbacks first, then the session closes.
+  wx.exitMiniProgram = function (options) {
+    return asyncCall("wx.exitMiniProgram", {}, options);
+  };
 
   wx.setStorage = function (options) {
     return asyncCall("wx.setStorage", { key: storageKey(options), data: clone(options.data) }, options);

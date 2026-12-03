@@ -600,6 +600,60 @@ void main() {
     expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
   });
 
+  test('wx.exitMiniProgram answers the call before closing the session', () async {
+    var exited = 0;
+    final h = _Harness(
+      actions: MiniAppHostActions(exitMiniProgram: () => exited += 1),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'x1',
+                    'method': 'wx.exitMiniProgram',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(exited, 1);
+    final respond = h.fake.commands.last;
+    expect(respond.name, 'respond');
+    final response = respond.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isTrue);
+  });
+
+  test('wx.exitMiniProgram without a host action is API_UNSUPPORTED', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'x2',
+                    'method': 'wx.exitMiniProgram',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+  });
+
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {
     final requests = <MiniAppModalRequest>[];
     final answers = <MiniAppModalResult?>[

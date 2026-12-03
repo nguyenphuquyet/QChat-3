@@ -519,6 +519,15 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     rendererUserAgent: bridge.userAgent,
     openAppAuthorizeSetting: bridge.openAppAuthorizeSetting,
     openSystemBluetoothSetting: bridge.openSystemBluetoothSetting,
+    exitMiniProgram: () {
+      // Answer first, close on the next frame: popping the session route
+      // disposes the engine, and the page's success callback must run first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) navigator.pop();
+      });
+    },
   );
 
   Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {

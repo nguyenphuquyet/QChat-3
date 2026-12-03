@@ -838,6 +838,24 @@ test("settings-opening APIs post an empty request and settle through callbacks a
   assert.equal(failed.error.code, "API_UNSUPPORTED");
 });
 
+test("wx.exitMiniProgram settles through callbacks and Promise", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__exited = "pending";
+    wx.exitMiniProgram({
+      success: function (result) { globalThis.__exited = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__exited = { ok: false, error: error }; },
+    });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.exitMiniProgram");
+  assert.deepEqual(request?.payload.params, {});
+  h.respond(String(request?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__exited`)), { ok: true, result: {} });
+});
+
 test("route listeners observe load and unload with the page query", async () => {
   const h = createHarness();
   definePage(h, "pages/index/index", `{ data: {} }`);

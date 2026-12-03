@@ -136,6 +136,7 @@ class MiniAppHostActions {
     this.rendererUserAgent,
     this.openAppAuthorizeSetting,
     this.openSystemBluetoothSetting,
+    this.exitMiniProgram,
   });
 
   final Future<MiniAppModalResult?> Function(MiniAppModalRequest request)? showModal;
@@ -161,6 +162,10 @@ class MiniAppHostActions {
 
   /// Opens the system Bluetooth settings page (Android only).
   final Future<bool> Function()? openSystemBluetoothSetting;
+
+  /// Closes the Mini App session. Called after the call is answered, so the
+  /// page's success callback runs before the engine is torn down.
+  final void Function()? exitMiniProgram;
 }
 
 /// Where the service writes the app's key/value storage.
@@ -622,6 +627,16 @@ class MiniAppServiceHost {
           return;
         }
         await _respondOk(id);
+        return;
+      case 'wx.exitMiniProgram':
+        final exit = actions?.exitMiniProgram;
+        if (exit == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        // Answer first: the success callback must run before the session closes.
+        await _respondOk(id);
+        exit();
         return;
       case 'wx.setNavigationBarColor':
       case 'wx.setNavigationBarTitle':
