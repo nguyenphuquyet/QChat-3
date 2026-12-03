@@ -253,6 +253,11 @@ class MiniAppServiceHost {
     final type = payload['type'];
     final detail = payload['detail'];
     final dataset = payload['dataset'];
+    final target = payload['target'];
+    final currentTarget = payload['currentTarget'];
+    final mark = payload['mark'];
+    final touches = payload['touches'];
+    final changedTouches = payload['changedTouches'];
     final caught = payload['catch'];
     final timeStamp = payload['timeStamp'];
     return _enqueue(() => _run('event', <String, Object?>{
@@ -260,6 +265,11 @@ class MiniAppServiceHost {
       'type': type is String ? type : 'tap',
       'detail': detail is Map<String, Object?> ? detail : const <String, Object?>{},
       'dataset': dataset is Map<String, Object?> ? dataset : const <String, Object?>{},
+      if (target is Map<String, Object?>) 'target': target,
+      if (currentTarget is Map<String, Object?>) 'currentTarget': currentTarget,
+      if (mark is Map<String, Object?>) 'mark': mark,
+      if (touches is List<Object?>) 'touches': touches,
+      if (changedTouches is List<Object?>) 'changedTouches': changedTouches,
       'catch': caught == true,
       'timeStamp': timeStamp is int ? timeStamp : DateTime.now().millisecondsSinceEpoch,
     }));

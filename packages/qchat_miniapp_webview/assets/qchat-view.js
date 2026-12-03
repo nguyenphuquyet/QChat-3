@@ -493,27 +493,53 @@ var QChatView = (() => {
     let tree = null;
     let currentTheme = null;
     let destroyed = false;
-    function emitEvent(binding, dataset, event) {
+    const records = /* @__PURE__ */ new Map();
+    function eventTarget(record) {
+      const node = record.node;
+      if (node.type === "text") return { id: "", dataset: {} };
+      const id = node.props.id;
+      const text = typeof id === "string" ? id : typeof id === "number" || typeof id === "boolean" ? String(id) : "";
+      return { id: text, dataset: record.dataset, tagName: node.tag };
+    }
+    function targetRecord(handle, fallback) {
+      var _a2;
+      if (!handle) return fallback;
+      let record = records.get(handle);
+      while (record && record.node.type === "text") record = (_a2 = record.parent) != null ? _a2 : void 0;
+      return record != null ? record : fallback;
+    }
+    function emitEvent(binding, record, event) {
       var _a2, _b2, _c;
+      const target = targetRecord(event.target, record);
       (_c = options.onEvent) == null ? void 0 : _c.call(options, {
         handler: binding.handler,
         type: event.type,
         detail: (_a2 = event.detail) != null ? _a2 : {},
-        dataset,
+        // Kept as an alias so page code written before the currentTarget shape
+        // keeps working; it is always the handler element's dataset.
+        dataset: record.dataset,
+        target: eventTarget(target),
+        currentTarget: eventTarget(record),
+        ...event.mark ? { mark: event.mark } : {},
         catch: (_b2 = binding.catch) != null ? _b2 : false,
-        timeStamp: now()
+        timeStamp: now(),
+        ...event.touches ? { touches: event.touches } : {},
+        ...event.changedTouches ? { changedTouches: event.changedTouches } : {}
       });
     }
     function create(node) {
       var _a2, _b2, _c;
       if (node.type === "text") {
-        return {
+        const record2 = {
           node,
           handle: adapter.createText(node.text),
           dataset: {},
           listeners: /* @__PURE__ */ new Map(),
-          children: []
+          children: [],
+          parent: null
         };
+        records.set(record2.handle, record2);
+        return record2;
       }
       const handle = adapter.createElement(node.tag);
       for (const [name, value] of Object.entries(node.props)) {
@@ -525,13 +551,15 @@ var QChatView = (() => {
         handle,
         dataset: { ...(_a2 = node.dataset) != null ? _a2 : {} },
         listeners: /* @__PURE__ */ new Map(),
-        children: []
+        children: [],
+        parent: null
       };
+      records.set(handle, record);
       for (const [type, binding] of Object.entries((_b2 = node.events) != null ? _b2 : {})) {
         const event = splitEventKey(type);
         const listener = {
           binding,
-          handle: (domEvent) => emitEvent(binding, record.dataset, domEvent)
+          handle: (domEvent) => emitEvent(binding, record, domEvent)
         };
         adapter.addEventListener(handle, event.type, listener.handle, {
           stopPropagation: (_c = binding.catch) != null ? _c : false,
@@ -539,7 +567,11 @@ var QChatView = (() => {
         });
         record.listeners.set(type, listener);
       }
-      record.children = node.children.map((child) => create(child));
+      record.children = node.children.map((child) => {
+        const created = create(child);
+        created.parent = record;
+        return created;
+      });
       for (const child of record.children) adapter.appendChild(handle, child.handle);
       return record;
     }
@@ -583,7 +615,7 @@ var QChatView = (() => {
         if (existing) adapter.removeEventListener(record.handle, event.type, existing.handle);
         const listener = {
           binding,
-          handle: (domEvent) => emitEvent(binding, record.dataset, domEvent)
+          handle: (domEvent) => emitEvent(binding, record, domEvent)
         };
         adapter.addEventListener(record.handle, event.type, listener.handle, {
           stopPropagation: (_f = binding.catch) != null ? _f : false,
@@ -622,6 +654,7 @@ var QChatView = (() => {
       }
     }
     function destroyRecord(record) {
+      records.delete(record.handle);
       for (const [type, listener] of record.listeners) {
         adapter.removeEventListener(record.handle, type, listener.handle);
       }
@@ -794,23 +827,54 @@ var QChatView = (() => {
       return {};
     }
   }
-  function toDomEvent(type, native) {
+  function safeTouches(value) {
+    if (!value || typeof value.length !== "number") return void 0;
+    const touches = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const touch = value[index];
+      if (!touch) continue;
+      touches.push({
+        identifier: typeof touch.identifier === "number" ? touch.identifier : index,
+        pageX: typeof touch.pageX === "number" ? touch.pageX : 0,
+        pageY: typeof touch.pageY === "number" ? touch.pageY : 0,
+        clientX: typeof touch.clientX === "number" ? touch.clientX : 0,
+        clientY: typeof touch.clientY === "number" ? touch.clientY : 0,
+        ...typeof touch.force === "number" ? { force: touch.force } : {}
+      });
+    }
+    return touches;
+  }
+  function toDomEvent(type, native, currentHandle, resolve) {
+    var _a;
     const detail = safeDetail(native.detail);
     if ((type === "input" || type === "change") && detail.value === void 0) {
-      const target = native.target;
-      if (target && typeof target.value === "string") detail.value = target.value;
+      const target2 = native.target;
+      if (target2 && typeof target2.value === "string") detail.value = target2.value;
     }
     if (type === "tap") {
       if (detail.x === void 0) detail.x = typeof native.clientX === "number" ? native.clientX : 0;
       if (detail.y === void 0) detail.y = typeof native.clientY === "number" ? native.clientY : 0;
     }
-    return { type, detail, dataset: {} };
+    const target = (_a = resolve(native.target)) != null ? _a : currentHandle;
+    const touches = safeTouches(native.touches);
+    const changedTouches = safeTouches(native.changedTouches);
+    return {
+      type,
+      detail,
+      dataset: {},
+      target,
+      currentTarget: currentHandle,
+      ...touches ? { touches } : {},
+      ...changedTouches ? { changedTouches } : {}
+    };
   }
   function createBrowserDomAdapter(document, root) {
     const handles = /* @__PURE__ */ new Map();
+    const nodeHandles = /* @__PURE__ */ new Map();
     const listeners = /* @__PURE__ */ new Map();
     let next = 0;
     handles.set("root", { node: root, kind: "element" });
+    nodeHandles.set(root, "root");
     function handle(value) {
       const entry = handles.get(value);
       if (!entry) throw new Error("unknown DOM handle ".concat(value));
@@ -830,6 +894,7 @@ var QChatView = (() => {
       next += 1;
       const id = "d".concat(next);
       handles.set(id, { node, kind });
+      nodeHandles.set(node, id);
       return id;
     }
     return {
@@ -869,7 +934,7 @@ var QChatView = (() => {
         const capture = (options == null ? void 0 : options.capture) === true;
         const wrapped = (event) => {
           if (options == null ? void 0 : options.stopPropagation) event.stopPropagation();
-          listener(toDomEvent(type, event));
+          listener(toDomEvent(type, event, value, (node) => node ? nodeHandles.get(node) : void 0));
         };
         target.addEventListener(domType, wrapped, { capture });
         const records = (_b = listeners.get(value)) != null ? _b : [];
@@ -912,6 +977,7 @@ var QChatView = (() => {
         }
         listeners.clear();
         handles.clear();
+        nodeHandles.clear();
       }
     };
   }
@@ -977,8 +1043,13 @@ var QChatView = (() => {
             type: event.type,
             detail: event.detail,
             dataset: event.dataset,
+            ...event.target ? { target: event.target } : {},
+            ...event.currentTarget ? { currentTarget: event.currentTarget } : {},
+            ...event.mark ? { mark: event.mark } : {},
             catch: event.catch,
-            timeStamp: event.timeStamp
+            timeStamp: event.timeStamp,
+            ...event.touches ? { touches: event.touches } : {},
+            ...event.changedTouches ? { changedTouches: event.changedTouches } : {}
           })
         );
       }

@@ -188,8 +188,13 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
           type: event.type,
           detail: event.detail,
           dataset: event.dataset,
+          ...(event.target ? { target: event.target } : {}),
+          ...(event.currentTarget ? { currentTarget: event.currentTarget } : {}),
+          ...(event.mark ? { mark: event.mark } : {}),
           catch: event.catch,
           timeStamp: event.timeStamp,
+          ...(event.touches ? { touches: event.touches } : {}),
+          ...(event.changedTouches ? { changedTouches: event.changedTouches } : {}),
         }),
       );
     },

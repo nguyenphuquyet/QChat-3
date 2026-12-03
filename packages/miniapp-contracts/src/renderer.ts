@@ -276,6 +276,33 @@ export interface ViewErrorPayload {
   message: string;
 }
 
+/**
+ * One element an event passed through. WeChat exposes `event.target` (the
+ * element that first received the gesture) and `event.currentTarget` (the
+ * element whose `bind*`/`catch*` handler is running). Both carry their own
+ * `dataset`, so a parent handler must not read the child's `data-*` values.
+ */
+export interface ViewEventTarget {
+  /** The element's `id`, or an empty string. */
+  id: string;
+  /** Dataset of this element, compiled from its `data-*` attributes. */
+  dataset: Record<string, string>;
+  /** Lower-case web component tag, e.g. `wx-button`. */
+  tagName?: string;
+  offsetLeft?: number;
+  offsetTop?: number;
+}
+
+/** One touch in `event.touches` / `event.changedTouches`. */
+export interface ViewTouch {
+  identifier: number;
+  pageX: number;
+  pageY: number;
+  clientX: number;
+  clientY: number;
+  force?: number;
+}
+
 /** An event the View Runtime sends back to the Service Runtime. */
 export interface ViewEvent {
   /** Handler name declared in WXML, without `bind`/`catch`. */
@@ -283,10 +310,66 @@ export interface ViewEvent {
   /** WeChat event type, e.g. `tap`, `input`, `change`. */
   type: string;
   detail: Record<string, unknown>;
+  /**
+   * Alias of `currentTarget.dataset`. Older QChat page code reads
+   * `event.dataset`; WeChat page code reads `event.currentTarget.dataset`.
+   * Both are populated with the same compiled dataset.
+   */
   dataset: Record<string, string>;
+  /** The element that first received the event. */
+  target?: ViewEventTarget;
+  /** The element whose handler is running. */
+  currentTarget?: ViewEventTarget;
+  /** `mark:` data attached to the current target, when the compiler supplied it. */
+  mark?: Record<string, unknown>;
   /** `bind` bubbles, `catch` stops propagation. */
   catch: boolean;
   timeStamp: number;
+  touches?: ViewTouch[];
+  changedTouches?: ViewTouch[];
+  /**
+   * WeChat's `preventDefault()`. The view has already dispatched the event, so
+   * this records the request instead of travelling back to the DOM.
+   */
+  preventDefault?(): void;
+  /** WeChat's `stopPropagation()`. Propagation already happened in the view. */
+  stopPropagation?(): void;
+  /** Set by `preventDefault()`. */
+  defaultPrevented?: boolean;
+}
+
+/**
+ * Fill the WeChat event shape onto an event that crossed the bridge. Every
+ * field is data-only: the non-serialisable methods are attached by the engine
+ * that invokes the page handler, never before the event is cloned or sent.
+ */
+export function normalizeViewEvent(event: ViewEvent): ViewEvent {
+  const dataset = event.dataset ?? {};
+  const currentTarget: ViewEventTarget = {
+    id: event.currentTarget?.id ?? "",
+    dataset: event.currentTarget?.dataset ?? dataset,
+    ...(event.currentTarget?.tagName ? { tagName: event.currentTarget.tagName } : {}),
+    ...(typeof event.currentTarget?.offsetLeft === "number" ? { offsetLeft: event.currentTarget.offsetLeft } : {}),
+    ...(typeof event.currentTarget?.offsetTop === "number" ? { offsetTop: event.currentTarget.offsetTop } : {}),
+  };
+  const target: ViewEventTarget = {
+    id: event.target?.id ?? "",
+    dataset: event.target?.dataset ?? dataset,
+    ...(event.target?.tagName ? { tagName: event.target.tagName } : {}),
+    ...(typeof event.target?.offsetLeft === "number" ? { offsetLeft: event.target.offsetLeft } : {}),
+    ...(typeof event.target?.offsetTop === "number" ? { offsetTop: event.target.offsetTop } : {}),
+  };
+  return {
+    ...event,
+    detail: event.detail ?? {},
+    dataset,
+    target,
+    currentTarget,
+    mark: event.mark ?? {},
+    touches: Array.isArray(event.touches) ? event.touches : [],
+    changedTouches: Array.isArray(event.changedTouches) ? event.changedTouches : [],
+    timeStamp: typeof event.timeStamp === "number" ? event.timeStamp : Date.now(),
+  };
 }
 
 /**
@@ -341,7 +424,19 @@ export interface DomAdapter {
 export interface DomEvent {
   type: string;
   detail: Record<string, unknown>;
+  /** Always empty; the renderer reads datasets from the mounted records. */
   dataset: Record<string, string>;
+  /**
+   * Adapter handle of the node that first received the native event. The
+   * renderer resolves it to that node's compiled dataset for `event.target`.
+   */
+  target?: string;
+  /** Adapter handle of the node whose listener is running (`currentTarget`). */
+  currentTarget?: string;
+  /** `mark:` data, when the adapter or test supplies it. */
+  mark?: Record<string, unknown>;
+  touches?: ViewTouch[];
+  changedTouches?: ViewTouch[];
 }
 
 /** Validate an untrusted tree before rendering it. Depth is bounded. */

@@ -857,6 +857,8 @@ export interface ComponentRenderRequest {
   id?: string;
   /** The tag's `class`, used by `selectComponent(".class")`. */
   className?: string;
+  /** The caller tag's compiled dataset, exposed by a custom event's currentTarget. */
+  dataset?: Record<string, string>;
   /** Events bound on the tag; the page receives them when the component triggers them. */
   events: Record<string, EventBinding>;
 }
@@ -1053,6 +1055,7 @@ function renderElement(
         ...(typeof id === "string" ? { id } : {}),
         ...(typeof className === "string" ? { className } : {}),
         events,
+        ...(Object.keys(dataset).length > 0 ? { dataset } : {}),
       });
     } catch (cause) {
       ctx.diagnostics.push(

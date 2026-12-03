@@ -238,6 +238,8 @@ test("a tap returns to the host with handler, dataset, detail and timestamp", ()
     type: "tap",
     detail: { x: 12, y: 34 },
     dataset: { action: "increment" },
+    target: { id: "", dataset: { action: "increment" }, tagName: "wx-button" },
+    currentTarget: { id: "", dataset: { action: "increment" }, tagName: "wx-button" },
     catch: false,
     timeStamp: 42,
   });
@@ -298,6 +300,8 @@ test("an input event reads the component value", () => {
     type: "input",
     detail: { value: "hello" },
     dataset: {},
+    target: { id: "", dataset: {}, tagName: "wx-input" },
+    currentTarget: { id: "", dataset: {}, tagName: "wx-input" },
     catch: false,
     timeStamp: 42,
   });

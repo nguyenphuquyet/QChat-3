@@ -23,6 +23,7 @@ import {
   isErrorCode,
   isResolvedTheme,
   miniAppError,
+  normalizeViewEvent,
   parseBridgeMessage,
   resolveTheme,
   validateRenderNode,
@@ -70,6 +71,30 @@ export interface ServiceTransport {
 }
 
 export type PageHandler = (event: ViewEvent) => void;
+
+/**
+ * Attach WeChat's event methods without making them part of the data shape:
+ * the event still survives `structuredClone` and `JSON.stringify` on the way
+ * to the engine. Propagation already happened in the view, so
+ * `stopPropagation` is a record, not a bridge round trip.
+ */
+function withEventMethods(event: ViewEvent): ViewEvent {
+  Object.defineProperty(event, "preventDefault", {
+    enumerable: false,
+    configurable: true,
+    value(): void {
+      event.defaultPrevented = true;
+    },
+  });
+  Object.defineProperty(event, "stopPropagation", {
+    enumerable: false,
+    configurable: true,
+    value(): void {
+      // The native event was already dispatched by the View Runtime.
+    },
+  });
+  return event;
+}
 
 export interface PageOptions {
   /** Initial page data; deep-copied per page instance. */
@@ -401,6 +426,7 @@ export function createServiceRuntime(options: ServiceRuntimeOptions): ServiceRun
       if (!event || typeof event.handler !== "string") {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "A view event needs a handler.") };
       }
+      const normalized = withEventMethods(normalizeViewEvent(event));
       if (event.handler.startsWith("wxs:")) {
         if (!page.options.wxs) {
           return {
@@ -412,15 +438,17 @@ export function createServiceRuntime(options: ServiceRuntimeOptions): ServiceRun
           invokeWxsEvent(
             page.options.wxs,
             event.handler.slice("wxs:".length),
-            event,
+            normalized,
             (name, data) => {
               const pageHandler = page.options.handlers?.[name];
               if (!pageHandler) throw new Error(`The page has no method "${name}".`);
               pageHandler({
                 handler: name,
-                type: event.type,
+                type: normalized.type,
                 detail: wxsEventDetail(data),
-                dataset: event.dataset,
+                dataset: normalized.dataset,
+                target: normalized.target,
+                currentTarget: normalized.currentTarget,
                 catch: false,
                 timeStamp: Date.now(),
               });
@@ -444,7 +472,7 @@ export function createServiceRuntime(options: ServiceRuntimeOptions): ServiceRun
         return { ok: false, error: miniAppError("BRIDGE_UNKNOWN_METHOD", "The page has no such handler.", { handler: event.handler }) };
       }
       try {
-        handler(event);
+        handler(normalized);
       } catch (cause) {
         const error = miniAppError("RUNTIME_SCRIPT_ERROR", String(cause), { handler: event.handler });
         app?.onError?.(error);

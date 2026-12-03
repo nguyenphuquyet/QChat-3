@@ -1,0 +1,1 @@
+<view class="badge" id="badge-inner" data-role="badge-inner" bindtap="onInner">{{label}}</view>

@@ -53,6 +53,7 @@ interface Mounted {
   dataset: Record<string, string>;
   listeners: Map<string, Listener>;
   children: Mounted[];
+  parent: Mounted | null;
 }
 
 const DEFAULT_MAX_NODES = 20_000;
@@ -84,27 +85,59 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
   let tree: RenderNode | null = null;
   let currentTheme: ResolvedTheme | null = null;
   let destroyed = false;
+  const records = new Map<string, Mounted>();
 
-  function emitEvent(binding: EventBinding, dataset: Record<string, string>, event: DomEvent): void {
+  function eventTarget(record: Mounted): { id: string; dataset: Record<string, string>; tagName?: string } {
+    const node = record.node;
+    if (node.type === "text") return { id: "", dataset: {} };
+    const id = node.props.id;
+    const text = typeof id === "string" ? id : typeof id === "number" || typeof id === "boolean" ? String(id) : "";
+    return { id: text, dataset: record.dataset, tagName: node.tag };
+  }
+
+  /**
+   * Resolve the native target handle to the node that received the gesture.
+   * A browser reports a text node for some taps; WeChat reports its element,
+   * so walk up to the nearest element before falling back to the listener node.
+   */
+  function targetRecord(handle: string | undefined, fallback: Mounted): Mounted {
+    if (!handle) return fallback;
+    let record = records.get(handle);
+    while (record && record.node.type === "text") record = record.parent ?? undefined;
+    return record ?? fallback;
+  }
+
+  function emitEvent(binding: EventBinding, record: Mounted, event: DomEvent): void {
+    const target = targetRecord(event.target, record);
     options.onEvent?.({
       handler: binding.handler,
       type: event.type,
       detail: event.detail ?? {},
-      dataset,
+      // Kept as an alias so page code written before the currentTarget shape
+      // keeps working; it is always the handler element's dataset.
+      dataset: record.dataset,
+      target: eventTarget(target),
+      currentTarget: eventTarget(record),
+      ...(event.mark ? { mark: event.mark } : {}),
       catch: binding.catch ?? false,
       timeStamp: now(),
+      ...(event.touches ? { touches: event.touches } : {}),
+      ...(event.changedTouches ? { changedTouches: event.changedTouches } : {}),
     });
   }
 
   function create(node: RenderNode): Mounted {
     if (node.type === "text") {
-      return {
+      const record: Mounted = {
         node,
         handle: adapter.createText(node.text),
         dataset: {},
         listeners: new Map(),
         children: [],
+        parent: null,
       };
+      records.set(record.handle, record);
+      return record;
     }
     const handle = adapter.createElement(node.tag);
     for (const [name, value] of Object.entries(node.props)) {
@@ -117,12 +150,14 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
       dataset: { ...(node.dataset ?? {}) },
       listeners: new Map(),
       children: [],
+      parent: null,
     };
+    records.set(handle, record);
     for (const [type, binding] of Object.entries(node.events ?? {})) {
       const event = splitEventKey(type);
       const listener: Listener = {
         binding,
-        handle: (domEvent: DomEvent) => emitEvent(binding, record.dataset, domEvent),
+        handle: (domEvent: DomEvent) => emitEvent(binding, record, domEvent),
       };
       adapter.addEventListener(handle, event.type, listener.handle, {
         stopPropagation: binding.catch ?? false,
@@ -130,7 +165,11 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
       });
       record.listeners.set(type, listener);
     }
-    record.children = node.children.map((child) => create(child));
+    record.children = node.children.map((child) => {
+      const created = create(child);
+      created.parent = record;
+      return created;
+    });
     for (const child of record.children) adapter.appendChild(handle, child.handle);
     return record;
   }
@@ -182,7 +221,7 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
       if (existing) adapter.removeEventListener(record.handle, event.type, existing.handle);
       const listener: Listener = {
         binding,
-        handle: (domEvent: DomEvent) => emitEvent(binding, record.dataset, domEvent),
+        handle: (domEvent: DomEvent) => emitEvent(binding, record, domEvent),
       };
       adapter.addEventListener(record.handle, event.type, listener.handle, {
         stopPropagation: binding.catch ?? false,
@@ -224,6 +263,7 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
   }
 
   function destroyRecord(record: Mounted): void {
+    records.delete(record.handle);
     for (const [type, listener] of record.listeners) {
       adapter.removeEventListener(record.handle, type, listener.handle);
     }

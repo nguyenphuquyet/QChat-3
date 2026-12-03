@@ -1,0 +1,29 @@
+<view class="page" id="page" data-root="yes">
+  <view class="child" id="child" data-action="child" data-user-name="ada" bindtap="onParent">
+    <view class="grand" id="grand" data-action="grand" bindtap="onChild">grand</view>
+  </view>
+
+  <view class="go-item" id="go" data-url="pages/next/next?from=index" data-kind="nav" bindtap="go">Go</view>
+
+  <view class="catch-parent" id="catch-parent" data-owner="parent" bindtap="onCatchParent">
+    <view class="catch-child" id="catch-child" data-owner="child" catchtap="onCatchChild">catch</view>
+  </view>
+
+  <view
+    class="shape"
+    id="shape"
+    data-name="shape"
+    data-user-name="ada"
+    data-count="42"
+    data-flag="true"
+    data-zero="0"
+    data-off="false"
+    bindtap="onShape"
+  >shape</view>
+
+  <view class="mark" id="mark" data-kind="marked" bindtap="onMark">mark</view>
+  <view class="touches" id="touches" data-kind="touch" bindtap="onTouches">touches</view>
+  <view class="prevent" id="prevent" data-kind="prevent" bindtap="onPrevent">prevent</view>
+
+  <badge class="badge-host" id="badge" data-host="outer" label="hi" bind:ping="onPing" />
+</view>

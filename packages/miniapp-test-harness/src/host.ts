@@ -227,6 +227,9 @@ interface OpenPage {
 interface ComponentInstanceRecord {
   pageId: string;
   events: Record<string, EventBinding>;
+  dataset: Record<string, string>;
+  id: string;
+  tag: string;
 }
 
 interface PendingComponentEvent {
@@ -521,7 +524,13 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       componentData(request: ComponentRenderRequest): Record<string, unknown> | null {
         const key = `${pageId}:${request.instanceKey}`;
         seen.add(key);
-        componentInstances.set(key, { pageId, events: request.events });
+        componentInstances.set(key, {
+          pageId,
+          events: request.events,
+          dataset: request.dataset ?? {},
+          id: request.id ?? "",
+          tag: request.tag,
+        });
         if (!loadedModules.has(request.path)) {
           const loaded = sdk.loadPage(request.path);
           if (!loaded.ok) {
@@ -658,7 +667,9 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       handler: binding.handler,
       type: entry.name,
       detail: entry.detail,
-      dataset: {},
+      dataset: record.dataset,
+      target: { id: record.id, dataset: record.dataset, tagName: record.tag },
+      currentTarget: { id: record.id, dataset: record.dataset, tagName: record.tag },
       catch: binding.catch ?? false,
       timeStamp: Date.now(),
     };

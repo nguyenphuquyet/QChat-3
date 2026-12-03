@@ -65,6 +65,30 @@ export const SDK_SOURCE = String.raw`
 
   function post(kind, payload) { host.emit(JSON.stringify({ kind: kind, payload: payload })); }
   function clone(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
+  // Shape one bridge event as the WeChat event object. The bridge carries only
+  // JSON data, so target/currentTarget/dataset/touches arrive as plain objects;
+  // the methods cannot cross a JSON boundary and are added on this side.
+  function normalizeEvent(raw) {
+    var event = raw && typeof raw === "object" ? raw : {};
+    var dataset = event.dataset && typeof event.dataset === "object" ? event.dataset : {};
+    var current = event.currentTarget && typeof event.currentTarget === "object" ? event.currentTarget : null;
+    if (!current) current = { id: "", dataset: dataset };
+    if (!current.dataset || typeof current.dataset !== "object") current.dataset = dataset;
+    var target = event.target && typeof event.target === "object" ? event.target : null;
+    if (!target) target = current;
+    if (!target.dataset || typeof target.dataset !== "object") target.dataset = dataset;
+    event.target = target;
+    event.currentTarget = current;
+    event.dataset = dataset;
+    event.detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+    event.touches = Array.isArray(event.touches) ? event.touches : [];
+    event.changedTouches = Array.isArray(event.changedTouches) ? event.changedTouches : [];
+    event.mark = event.mark && typeof event.mark === "object" ? event.mark : {};
+    event.timeStamp = typeof event.timeStamp === "number" ? event.timeStamp : Date.now();
+    event.preventDefault = function () { event.defaultPrevented = true; };
+    event.stopPropagation = function () { event.propagationStopped = true; };
+    return event;
+  }
   function isTab(route) { return TAB_PAGES.indexOf(route) !== -1; }
   var COMPONENT_CAPABILITIES = ${JSON.stringify(CAN_I_USE_COMPONENTS)};
   var PROPERTY_VALUES = ${JSON.stringify(CAN_I_USE_PROPERTY_VALUES)};
@@ -661,7 +685,7 @@ export const SDK_SOURCE = String.raw`
     if (typeof handler !== "string" || typeof methods[handler] !== "function") {
       return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
     }
-    methods[handler].call(instance, message.event || {});
+    methods[handler].call(instance, normalizeEvent(message.event || {}));
     return { ok: true };
   }
 
@@ -1132,7 +1156,7 @@ export const SDK_SOURCE = String.raw`
     var options = pageOptions(page);
     var handler = message && message.handler;
     if (typeof handler !== "string" || typeof options[handler] !== "function") return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
-    options[handler].call(page, message.event || message);
+    options[handler].call(page, normalizeEvent(message.event || message));
     return { ok: true };
   };
 

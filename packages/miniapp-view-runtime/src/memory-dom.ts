@@ -1,4 +1,10 @@
-import type { DomAdapter, DomEvent, ResolvedTheme } from "@qchat/miniapp-contracts";
+import type { DomAdapter, DomEvent, ResolvedTheme, ViewTouch } from "@qchat/miniapp-contracts";
+
+export interface MemoryListener {
+  handler: (event: DomEvent) => void;
+  capture: boolean;
+  stopPropagation: boolean;
+}
 
 export interface MemoryNode {
   tag: string;
@@ -6,7 +12,15 @@ export interface MemoryNode {
   attrs: Map<string, string>;
   children: string[];
   parent: string | null;
-  listeners: Map<string, Set<(event: DomEvent) => void>>;
+  listeners: Map<string, MemoryListener[]>;
+}
+
+export interface MemoryDispatchInit {
+  /** Handle that first received the event; defaults to the dispatched node. */
+  target?: string;
+  mark?: Record<string, unknown>;
+  touches?: ViewTouch[];
+  changedTouches?: ViewTouch[];
 }
 
 export interface MemorySnapshot {
@@ -99,32 +113,74 @@ export class MemoryDomAdapter implements DomAdapter {
     handle: string,
     type: string,
     handler: (event: DomEvent) => void,
-    _options?: { stopPropagation?: boolean; capture?: boolean },
+    options?: { stopPropagation?: boolean; capture?: boolean },
   ): void {
     const node = this.nodes.get(handle);
     if (!node) throw new Error("addEventListener: unknown handle");
-    let set = node.listeners.get(type);
-    if (!set) {
-      set = new Set();
-      node.listeners.set(type, set);
+    let list = node.listeners.get(type);
+    if (!list) {
+      list = [];
+      node.listeners.set(type, list);
     }
-    set.add(handler);
+    list.push({
+      handler,
+      capture: options?.capture === true,
+      stopPropagation: options?.stopPropagation === true,
+    });
   }
 
   removeEventListener(handle: string, type: string, handler: (event: DomEvent) => void): void {
-    this.nodes.get(handle)?.listeners.get(type)?.delete(handler);
+    const list = this.nodes.get(handle)?.listeners.get(type);
+    if (!list) return;
+    const index = list.findIndex((entry) => entry.handler === handler);
+    if (index !== -1) list.splice(index, 1);
   }
 
   setRootTheme(theme: ResolvedTheme): void {
     this.theme = theme;
   }
 
-  /** Simulate a DOM event on a handle. */
-  dispatch(handle: string, type: string, detail: Record<string, unknown> = {}): void {
+  /**
+   * Simulate one DOM event on a handle. The event captures from the root down
+   * and then bubbles from the target up, like WeChat: `capture-bind` runs in
+   * the capture phase, `bind` and `catch` in the bubble phase, and one
+   * `stopPropagation` listener ends the rest of the walk.
+   */
+  dispatch(handle: string, type: string, detail: Record<string, unknown> = {}, init: MemoryDispatchInit = {}): void {
     const node = this.nodes.get(handle);
     if (!node) throw new Error("dispatch: unknown handle");
-    for (const handler of [...(node.listeners.get(type) ?? [])]) {
-      handler({ type, detail, dataset: {} });
+    const path: string[] = [];
+    let cursor: string | null = handle;
+    while (cursor) {
+      path.push(cursor);
+      cursor = this.nodes.get(cursor)?.parent ?? null;
+    }
+    const targetHandle = init.target ?? handle;
+    const eventFor = (currentTarget: string): DomEvent => ({
+      type,
+      detail,
+      dataset: {},
+      target: targetHandle,
+      currentTarget,
+      ...(init.mark ? { mark: init.mark } : {}),
+      ...(init.touches ? { touches: init.touches } : {}),
+      ...(init.changedTouches ? { changedTouches: init.changedTouches } : {}),
+    });
+    const run = (entry: MemoryListener, currentTarget: string): boolean => {
+      entry.handler(eventFor(currentTarget));
+      return entry.stopPropagation;
+    };
+    // Capture: root -> target.
+    for (const current of [...path].reverse()) {
+      for (const entry of [...(this.nodes.get(current)?.listeners.get(type) ?? [])]) {
+        if (entry.capture && run(entry, current)) return;
+      }
+    }
+    // Bubble: target -> root.
+    for (const current of path) {
+      for (const entry of [...(this.nodes.get(current)?.listeners.get(type) ?? [])]) {
+        if (!entry.capture && run(entry, current)) return;
+      }
     }
   }
 

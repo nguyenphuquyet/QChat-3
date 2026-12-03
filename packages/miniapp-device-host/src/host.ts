@@ -52,6 +52,8 @@ import {
   type ViewCommand,
   type ViewCommandReply,
   type ViewEvent,
+  type ViewEventTarget,
+  type ViewTouch,
 } from "@qchat/miniapp-contracts";
 import { formatDiagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import { renderWxml, type ComponentRenderRequest } from "@qchat/miniapp-compiler/wxml-compiler";
@@ -163,6 +165,10 @@ interface OpenPage {
 interface ComponentInstance {
   pageId: string;
   events: Record<string, { handler: string; catch?: boolean }>;
+  /** The caller tag's dataset; the page handler sees it as currentTarget.dataset. */
+  dataset: Record<string, string>;
+  id: string;
+  tag: string;
 }
 
 interface PendingComponentEvent {
@@ -191,6 +197,48 @@ function asObject(value: unknown, what: string): Record<string, unknown> {
     throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be an object.`);
   }
   return value as Record<string, unknown>;
+}
+
+/** Dataset strings as the compiler produces them: every value is a string. */
+function stringDataset(value: unknown, what: string): Record<string, string> {
+  const source = value === undefined || value === null ? {} : asObject(value, what);
+  const dataset: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(source)) {
+    if (typeof entry === "string") dataset[key] = entry;
+    else if (typeof entry === "number" || typeof entry === "boolean") dataset[key] = String(entry);
+  }
+  return dataset;
+}
+
+function eventTarget(value: unknown, fallback: Record<string, string>, what: string): ViewEventTarget {
+  const source = value === undefined || value === null ? {} : asObject(value, what);
+  const id = typeof source.id === "string" ? source.id : "";
+  const tagName = typeof source.tagName === "string" ? source.tagName : undefined;
+  const offsetLeft = typeof source.offsetLeft === "number" ? source.offsetLeft : undefined;
+  const offsetTop = typeof source.offsetTop === "number" ? source.offsetTop : undefined;
+  return {
+    id,
+    dataset: source.dataset === undefined ? fallback : stringDataset(source.dataset, `${what} dataset`),
+    ...(tagName ? { tagName } : {}),
+    ...(typeof offsetLeft === "number" ? { offsetLeft } : {}),
+    ...(typeof offsetTop === "number" ? { offsetTop } : {}),
+  };
+}
+
+function viewTouches(value: unknown, what: string): ViewTouch[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be an array.`);
+  return value.map((entry, index) => {
+    const touch = asObject(entry, what);
+    return {
+      identifier: typeof touch.identifier === "number" ? touch.identifier : index,
+      pageX: typeof touch.pageX === "number" ? touch.pageX : 0,
+      pageY: typeof touch.pageY === "number" ? touch.pageY : 0,
+      clientX: typeof touch.clientX === "number" ? touch.clientX : 0,
+      clientY: typeof touch.clientY === "number" ? touch.clientY : 0,
+      ...(typeof touch.force === "number" ? { force: touch.force } : {}),
+    };
+  });
 }
 
 function stringField(value: unknown, what: string, fallback?: string): string {
@@ -323,7 +371,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       componentData(request: ComponentRenderRequest): Record<string, unknown> | null {
         const key = `${pageId}:${request.instanceKey}`;
         seen.add(key);
-        componentInstances.set(key, { pageId, events: request.events });
+        componentInstances.set(key, {
+          pageId,
+          events: request.events,
+          dataset: request.dataset ?? {},
+          id: request.id ?? "",
+          tag: request.tag,
+        });
         if (!loadedModules.has(request.path)) {
           ensure(sdk.loadPage(request.path), `load component ${request.path}`);
           loadedModules.add(request.path);
@@ -445,7 +499,9 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       handler: binding.handler,
       type: entry.name,
       detail: entry.detail,
-      dataset: {},
+      dataset: record.dataset,
+      target: { id: record.id, dataset: record.dataset, tagName: record.tag },
+      currentTarget: { id: record.id, dataset: record.dataset, tagName: record.tag },
       catch: binding.catch ?? false,
       timeStamp: Date.now(),
     };
@@ -1062,7 +1118,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
     const type = stringField(payload.type, "type");
     const detail = payload.detail === undefined ? {} : asObject(payload.detail, "detail");
-    const dataset = payload.dataset === undefined ? {} : asObject(payload.dataset, "dataset");
+    const dataset = stringDataset(payload.dataset, "dataset");
+    const target = eventTarget(payload.target, dataset, "target");
+    const currentTarget = eventTarget(payload.currentTarget, dataset, "currentTarget");
+    const mark = payload.mark === undefined ? undefined : asObject(payload.mark, "mark");
+    const touches = viewTouches(payload.touches, "touches");
+    const changedTouches = viewTouches(payload.changedTouches, "changedTouches");
     const caught = payload.catch === true;
     const timeStamp = typeof payload.timeStamp === "number" ? payload.timeStamp : Date.now();
     if (currentPageId === null) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "an event arrived before a page opened.");
@@ -1070,9 +1131,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       handler,
       type,
       detail: detail as Record<string, unknown>,
-      dataset: dataset as Record<string, string>,
+      dataset,
+      target,
+      currentTarget,
+      ...(mark ? { mark } : {}),
       catch: caught,
       timeStamp,
+      ...(touches ? { touches } : {}),
+      ...(changedTouches ? { changedTouches } : {}),
     });
     flushPending();
   }

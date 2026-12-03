@@ -3195,7 +3195,8 @@
           instanceKey: nodePath,
           ...typeof id === "string" ? { id } : {},
           ...typeof className === "string" ? { className } : {},
-          events
+          events,
+          ...Object.keys(dataset).length > 0 ? { dataset } : {}
         });
       } catch (cause) {
         ctx.diagnostics.push(
@@ -3558,6 +3559,30 @@ true;`;
 
   function post(kind, payload) { host.emit(JSON.stringify({ kind: kind, payload: payload })); }
   function clone(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
+  // Shape one bridge event as the WeChat event object. The bridge carries only
+  // JSON data, so target/currentTarget/dataset/touches arrive as plain objects;
+  // the methods cannot cross a JSON boundary and are added on this side.
+  function normalizeEvent(raw) {
+    var event = raw && typeof raw === "object" ? raw : {};
+    var dataset = event.dataset && typeof event.dataset === "object" ? event.dataset : {};
+    var current = event.currentTarget && typeof event.currentTarget === "object" ? event.currentTarget : null;
+    if (!current) current = { id: "", dataset: dataset };
+    if (!current.dataset || typeof current.dataset !== "object") current.dataset = dataset;
+    var target = event.target && typeof event.target === "object" ? event.target : null;
+    if (!target) target = current;
+    if (!target.dataset || typeof target.dataset !== "object") target.dataset = dataset;
+    event.target = target;
+    event.currentTarget = current;
+    event.dataset = dataset;
+    event.detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+    event.touches = Array.isArray(event.touches) ? event.touches : [];
+    event.changedTouches = Array.isArray(event.changedTouches) ? event.changedTouches : [];
+    event.mark = event.mark && typeof event.mark === "object" ? event.mark : {};
+    event.timeStamp = typeof event.timeStamp === "number" ? event.timeStamp : Date.now();
+    event.preventDefault = function () { event.defaultPrevented = true; };
+    event.stopPropagation = function () { event.propagationStopped = true; };
+    return event;
+  }
   function isTab(route) { return TAB_PAGES.indexOf(route) !== -1; }
   var COMPONENT_CAPABILITIES = ${JSON.stringify(CAN_I_USE_COMPONENTS)};
   var PROPERTY_VALUES = ${JSON.stringify(CAN_I_USE_PROPERTY_VALUES)};
@@ -4154,7 +4179,7 @@ true;`;
     if (typeof handler !== "string" || typeof methods[handler] !== "function") {
       return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
     }
-    methods[handler].call(instance, message.event || {});
+    methods[handler].call(instance, normalizeEvent(message.event || {}));
     return { ok: true };
   }
 
@@ -4625,7 +4650,7 @@ true;`;
     var options = pageOptions(page);
     var handler = message && message.handler;
     if (typeof handler !== "string" || typeof options[handler] !== "function") return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
-    options[handler].call(page, message.event || message);
+    options[handler].call(page, normalizeEvent(message.event || message));
     return { ok: true };
   };
 
@@ -6309,6 +6334,44 @@ true;`;
     }
     return value;
   }
+  function stringDataset(value, what) {
+    const source = value === void 0 || value === null ? {} : asObject(value, what);
+    const dataset = {};
+    for (const [key, entry] of Object.entries(source)) {
+      if (typeof entry === "string") dataset[key] = entry;
+      else if (typeof entry === "number" || typeof entry === "boolean") dataset[key] = String(entry);
+    }
+    return dataset;
+  }
+  function eventTarget(value, fallback, what) {
+    const source = value === void 0 || value === null ? {} : asObject(value, what);
+    const id = typeof source.id === "string" ? source.id : "";
+    const tagName = typeof source.tagName === "string" ? source.tagName : void 0;
+    const offsetLeft = typeof source.offsetLeft === "number" ? source.offsetLeft : void 0;
+    const offsetTop = typeof source.offsetTop === "number" ? source.offsetTop : void 0;
+    return {
+      id,
+      dataset: source.dataset === void 0 ? fallback : stringDataset(source.dataset, `${what} dataset`),
+      ...tagName ? { tagName } : {},
+      ...typeof offsetLeft === "number" ? { offsetLeft } : {},
+      ...typeof offsetTop === "number" ? { offsetTop } : {}
+    };
+  }
+  function viewTouches(value, what) {
+    if (value === void 0) return void 0;
+    if (!Array.isArray(value)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be an array.`);
+    return value.map((entry, index) => {
+      const touch = asObject(entry, what);
+      return {
+        identifier: typeof touch.identifier === "number" ? touch.identifier : index,
+        pageX: typeof touch.pageX === "number" ? touch.pageX : 0,
+        pageY: typeof touch.pageY === "number" ? touch.pageY : 0,
+        clientX: typeof touch.clientX === "number" ? touch.clientX : 0,
+        clientY: typeof touch.clientY === "number" ? touch.clientY : 0,
+        ...typeof touch.force === "number" ? { force: touch.force } : {}
+      };
+    });
+  }
   function stringField(value, what, fallback) {
     if (typeof value === "string") return value;
     if (fallback !== void 0) return fallback;
@@ -6399,7 +6462,13 @@ true;`;
         componentData(request) {
           const key = `${pageId}:${request.instanceKey}`;
           seen.add(key);
-          componentInstances.set(key, { pageId, events: request.events });
+          componentInstances.set(key, {
+            pageId,
+            events: request.events,
+            dataset: request.dataset ?? {},
+            id: request.id ?? "",
+            tag: request.tag
+          });
           if (!loadedModules.has(request.path)) {
             ensure(sdk.loadPage(request.path), `load component ${request.path}`);
             loadedModules.add(request.path);
@@ -6511,7 +6580,9 @@ true;`;
         handler: binding.handler,
         type: entry.name,
         detail: entry.detail,
-        dataset: {},
+        dataset: record.dataset,
+        target: { id: record.id, dataset: record.dataset, tagName: record.tag },
+        currentTarget: { id: record.id, dataset: record.dataset, tagName: record.tag },
         catch: binding.catch ?? false,
         timeStamp: Date.now()
       };
@@ -7046,7 +7117,12 @@ true;`;
       }
       const type = stringField(payload.type, "type");
       const detail = payload.detail === void 0 ? {} : asObject(payload.detail, "detail");
-      const dataset = payload.dataset === void 0 ? {} : asObject(payload.dataset, "dataset");
+      const dataset = stringDataset(payload.dataset, "dataset");
+      const target = eventTarget(payload.target, dataset, "target");
+      const currentTarget = eventTarget(payload.currentTarget, dataset, "currentTarget");
+      const mark = payload.mark === void 0 ? void 0 : asObject(payload.mark, "mark");
+      const touches = viewTouches(payload.touches, "touches");
+      const changedTouches = viewTouches(payload.changedTouches, "changedTouches");
       const caught = payload.catch === true;
       const timeStamp = typeof payload.timeStamp === "number" ? payload.timeStamp : Date.now();
       if (currentPageId === null) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "an event arrived before a page opened.");
@@ -7055,8 +7131,13 @@ true;`;
         type,
         detail,
         dataset,
+        target,
+        currentTarget,
+        ...mark ? { mark } : {},
         catch: caught,
-        timeStamp
+        timeStamp,
+        ...touches ? { touches } : {},
+        ...changedTouches ? { changedTouches } : {}
       });
       flushPending();
     }

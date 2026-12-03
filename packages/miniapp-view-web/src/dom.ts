@@ -8,7 +8,13 @@
  * `innerHTML`), and maps WXML event names to DOM events.
  */
 
-import { isRecord, type DomAdapter, type DomEvent, type ResolvedTheme } from "@qchat/miniapp-contracts";
+import {
+  isRecord,
+  type DomAdapter,
+  type DomEvent,
+  type ResolvedTheme,
+  type ViewTouch,
+} from "@qchat/miniapp-contracts";
 
 export interface DomStyleLike {
   setProperty(name: string, value: string): void;
@@ -27,8 +33,19 @@ export interface DomEventLike {
   readonly clientX?: number;
   readonly clientY?: number;
   readonly detail?: unknown;
+  readonly touches?: ArrayLike<DomTouchLike>;
+  readonly changedTouches?: ArrayLike<DomTouchLike>;
   stopPropagation(): void;
   preventDefault?(): void;
+}
+
+export interface DomTouchLike {
+  readonly identifier?: number;
+  readonly pageX?: number;
+  readonly pageY?: number;
+  readonly clientX?: number;
+  readonly clientY?: number;
+  readonly force?: number;
 }
 
 export interface DomRectLike {
@@ -148,7 +165,30 @@ function safeDetail(value: unknown): Record<string, unknown> {
   }
 }
 
-function toDomEvent(type: string, native: DomEventLike): DomEvent {
+function safeTouches(value: ArrayLike<DomTouchLike> | undefined): ViewTouch[] | undefined {
+  if (!value || typeof value.length !== "number") return undefined;
+  const touches: ViewTouch[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const touch = value[index];
+    if (!touch) continue;
+    touches.push({
+      identifier: typeof touch.identifier === "number" ? touch.identifier : index,
+      pageX: typeof touch.pageX === "number" ? touch.pageX : 0,
+      pageY: typeof touch.pageY === "number" ? touch.pageY : 0,
+      clientX: typeof touch.clientX === "number" ? touch.clientX : 0,
+      clientY: typeof touch.clientY === "number" ? touch.clientY : 0,
+      ...(typeof touch.force === "number" ? { force: touch.force } : {}),
+    });
+  }
+  return touches;
+}
+
+function toDomEvent(
+  type: string,
+  native: DomEventLike,
+  currentHandle: string,
+  resolve: (node: DomNodeLike | null) => string | undefined,
+): DomEvent {
   const detail = safeDetail(native.detail);
   if ((type === "input" || type === "change") && detail.value === undefined) {
     const target = native.target as { value?: unknown } | null;
@@ -158,7 +198,18 @@ function toDomEvent(type: string, native: DomEventLike): DomEvent {
     if (detail.x === undefined) detail.x = typeof native.clientX === "number" ? native.clientX : 0;
     if (detail.y === undefined) detail.y = typeof native.clientY === "number" ? native.clientY : 0;
   }
-  return { type, detail, dataset: {} };
+  const target = resolve(native.target) ?? currentHandle;
+  const touches = safeTouches(native.touches);
+  const changedTouches = safeTouches(native.changedTouches);
+  return {
+    type,
+    detail,
+    dataset: {},
+    target,
+    currentTarget: currentHandle,
+    ...(touches ? { touches } : {}),
+    ...(changedTouches ? { changedTouches } : {}),
+  };
 }
 
 /**
@@ -168,10 +219,12 @@ function toDomEvent(type: string, native: DomEventLike): DomEvent {
  */
 export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElementLike): BrowserDomAdapter {
   const handles = new Map<string, Handle>();
+  const nodeHandles = new Map<DomNodeLike, string>();
   const listeners = new Map<string, ListenerRecord[]>();
   let next = 0;
 
   handles.set("root", { node: root, kind: "element" });
+  nodeHandles.set(root, "root");
 
   function handle(value: string): Handle {
     const entry = handles.get(value);
@@ -195,6 +248,7 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
     next += 1;
     const id = `d${next}`;
     handles.set(id, { node, kind });
+    nodeHandles.set(node, id);
     return id;
   }
 
@@ -247,7 +301,7 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
       const capture = options?.capture === true;
       const wrapped = (event: DomEventLike): void => {
         if (options?.stopPropagation) event.stopPropagation();
-        listener(toDomEvent(type, event));
+        listener(toDomEvent(type, event, value, (node) => (node ? nodeHandles.get(node) : undefined)));
       };
       target.addEventListener(domType, wrapped, { capture });
       const records = listeners.get(value) ?? [];
@@ -291,6 +345,7 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
       }
       listeners.clear();
       handles.clear();
+      nodeHandles.clear();
     },
   };
 }
