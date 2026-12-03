@@ -241,7 +241,7 @@ var QChatView = (() => {
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "query"];
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -370,6 +370,7 @@ var QChatView = (() => {
       const entry = binding;
       if (typeof entry.handler !== "string" || entry.handler.length === 0 || entry.handler.length > 128) return false;
       if (entry.catch !== void 0 && typeof entry.catch !== "boolean") return false;
+      if (entry.capture !== void 0 && typeof entry.capture !== "boolean") return false;
     }
     return true;
   }
@@ -475,6 +476,10 @@ var QChatView = (() => {
     if (value === false) return null;
     return value === true ? "" : String(value);
   }
+  function splitEventKey(key) {
+    if (key.startsWith("capture:")) return { type: key.slice("capture:".length), capture: true };
+    return { type: key, capture: false };
+  }
   function canReuse(previous, next) {
     if (previous.node.type !== next.type) return false;
     if (next.type === "text") return true;
@@ -523,11 +528,15 @@ var QChatView = (() => {
         children: []
       };
       for (const [type, binding] of Object.entries((_b2 = node.events) != null ? _b2 : {})) {
+        const event = splitEventKey(type);
         const listener = {
           binding,
-          handle: (event) => emitEvent(binding, record.dataset, event)
+          handle: (domEvent) => emitEvent(binding, record.dataset, domEvent)
         };
-        adapter.addEventListener(handle, type, listener.handle, { stopPropagation: (_c = binding.catch) != null ? _c : false });
+        adapter.addEventListener(handle, event.type, listener.handle, {
+          stopPropagation: (_c = binding.catch) != null ? _c : false,
+          capture: event.capture
+        });
         record.listeners.set(type, listener);
       }
       record.children = node.children.map((child) => create(child));
@@ -535,7 +544,7 @@ var QChatView = (() => {
       return record;
     }
     function update(record, next) {
-      var _a2, _b2, _c, _d, _e;
+      var _a2, _b2, _c, _d, _e, _f;
       if (next.type === "text") {
         if (record.node.text !== next.text) adapter.setText(record.handle, next.text);
         record.node = next;
@@ -560,22 +569,26 @@ var QChatView = (() => {
       const nextEvents = (_b2 = element.events) != null ? _b2 : {};
       for (const [type, listener] of record.listeners) {
         if (!(type in nextEvents)) {
-          adapter.removeEventListener(record.handle, type, listener.handle);
+          adapter.removeEventListener(record.handle, splitEventKey(type).type, listener.handle);
           record.listeners.delete(type);
         }
       }
       for (const [type, binding] of Object.entries(nextEvents)) {
+        const event = splitEventKey(type);
         const existing = record.listeners.get(type);
-        if (existing && existing.binding.handler === binding.handler && ((_c = existing.binding.catch) != null ? _c : false) === ((_d = binding.catch) != null ? _d : false)) {
+        if (existing && existing.binding.handler === binding.handler && ((_c = existing.binding.catch) != null ? _c : false) === ((_d = binding.catch) != null ? _d : false) && ((_e = existing.binding.capture) != null ? _e : false) === event.capture) {
           existing.binding = binding;
           continue;
         }
-        if (existing) adapter.removeEventListener(record.handle, type, existing.handle);
+        if (existing) adapter.removeEventListener(record.handle, event.type, existing.handle);
         const listener = {
           binding,
-          handle: (event) => emitEvent(binding, record.dataset, event)
+          handle: (domEvent) => emitEvent(binding, record.dataset, domEvent)
         };
-        adapter.addEventListener(record.handle, type, listener.handle, { stopPropagation: (_e = binding.catch) != null ? _e : false });
+        adapter.addEventListener(record.handle, event.type, listener.handle, {
+          stopPropagation: (_f = binding.catch) != null ? _f : false,
+          capture: event.capture
+        });
         record.listeners.set(type, listener);
       }
       reconcile(record, element.children);
@@ -853,13 +866,14 @@ var QChatView = (() => {
         var _a, _b;
         const target = element(value);
         const domType = (_a = WXML_TO_DOM_EVENT[type]) != null ? _a : type;
+        const capture = (options == null ? void 0 : options.capture) === true;
         const wrapped = (event) => {
           if (options == null ? void 0 : options.stopPropagation) event.stopPropagation();
           listener(toDomEvent(type, event));
         };
-        target.addEventListener(domType, wrapped);
+        target.addEventListener(domType, wrapped, { capture });
         const records = (_b = listeners.get(value)) != null ? _b : [];
-        records.push({ type, handler: listener, wrapped });
+        records.push({ type, handler: listener, wrapped, capture });
         listeners.set(value, records);
       },
       removeEventListener(value, type, listener) {
@@ -869,7 +883,11 @@ var QChatView = (() => {
         const index = records.findIndex((record2) => record2.type === type && record2.handler === listener);
         if (index === -1) return;
         const [record] = records.splice(index, 1);
-        element(value).removeEventListener((_a = WXML_TO_DOM_EVENT[type]) != null ? _a : type, record.wrapped);
+        element(value).removeEventListener(
+          (_a = WXML_TO_DOM_EVENT[type]) != null ? _a : type,
+          record.wrapped,
+          { capture: record.capture }
+        );
         if (records.length === 0) listeners.delete(value);
       },
       setRootTheme(theme) {
@@ -885,7 +903,11 @@ var QChatView = (() => {
           if (!entry || entry.kind !== "element") continue;
           const target = entry.node;
           for (const record of records) {
-            target.removeEventListener((_a = WXML_TO_DOM_EVENT[record.type]) != null ? _a : record.type, record.wrapped);
+            target.removeEventListener(
+              (_a = WXML_TO_DOM_EVENT[record.type]) != null ? _a : record.type,
+              record.wrapped,
+              { capture: record.capture }
+            );
           }
         }
         listeners.clear();
@@ -1154,14 +1176,39 @@ var QChatView = (() => {
       }
       return result;
     }
+    function describeViewport(fields) {
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      const root = options.root;
+      const width = (_c = (_b = (_a = options.window) == null ? void 0 : _a.innerWidth) != null ? _b : root.clientWidth) != null ? _c : 0;
+      const height = (_f = (_e = (_d = options.window) == null ? void 0 : _d.innerHeight) != null ? _e : root.clientHeight) != null ? _f : 0;
+      const scrollLeft = (_i = (_h = (_g = options.window) == null ? void 0 : _g.scrollX) != null ? _h : root.scrollLeft) != null ? _i : 0;
+      const scrollTop = (_n = (_m = (_l = (_j = options.window) == null ? void 0 : _j.scrollY) != null ? _l : (_k = options.window) == null ? void 0 : _k.pageYOffset) != null ? _m : root.scrollTop) != null ? _n : 0;
+      const result = {};
+      if (fields.rect === true || fields.size === true) {
+        result.left = 0;
+        result.top = 0;
+        result.right = width;
+        result.bottom = height;
+        result.width = width;
+        result.height = height;
+      }
+      if (fields.scrollOffset === true) {
+        result.scrollLeft = scrollLeft;
+        result.scrollTop = scrollTop;
+      }
+      return result;
+    }
     function runQuery(params) {
       var _a, _b, _c;
+      const fields = isRecord(params.fields) ? params.fields : {};
+      if (params.viewport === true) {
+        return { ok: true, result: { items: [describeViewport(fields)] } };
+      }
       const selector = params.selector;
       if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
         return { ok: false, error: { code: "VIEW_INVALID_QUERY", message: "A query needs a selector." } };
       }
       const all = params.all === true;
-      const fields = isRecord(params.fields) ? params.fields : {};
       const pageRoot = options.root;
       let nodes = [];
       if (all) {
@@ -1180,7 +1227,46 @@ var QChatView = (() => {
       if (cause instanceof Error) return { code: "VIEW_COMMAND_FAILED", message: cause.message.slice(0, 2048) };
       return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
     }
+    function runPageCommand(command) {
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
+        return { ok: true, result: {} };
+      }
+      if (command.command !== "scrollTo") {
+        return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "page command ".concat(command.command, " is not supported.") } };
+      }
+      const params = command.params;
+      let x = typeof params.scrollLeft === "number" && Number.isFinite(params.scrollLeft) ? params.scrollLeft : 0;
+      let y = typeof params.scrollTop === "number" && Number.isFinite(params.scrollTop) ? params.scrollTop : 0;
+      if (typeof params.selector === "string" && params.selector.length > 0) {
+        const node = (_c = (_b = (_a = options.root).querySelector) == null ? void 0 : _b.call(_a, params.selector)) != null ? _c : null;
+        if (node === null) {
+          return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No element matches ".concat(params.selector, ".") } };
+        }
+        const rect = (_d = node.getBoundingClientRect) == null ? void 0 : _d.call(node);
+        const current = (_i = (_h = (_g = (_e = options.window) == null ? void 0 : _e.scrollY) != null ? _g : (_f = options.window) == null ? void 0 : _f.pageYOffset) != null ? _h : options.root.scrollTop) != null ? _i : 0;
+        y = ((_j = rect == null ? void 0 : rect.top) != null ? _j : 0) + current;
+        x = ((_k = rect == null ? void 0 : rect.left) != null ? _k : 0) + ((_m = (_l = options.window) == null ? void 0 : _l.scrollX) != null ? _m : 0);
+      }
+      if (typeof ((_n = options.window) == null ? void 0 : _n.scrollTo) === "function") {
+        options.window.scrollTo(x, y);
+        return { ok: true, result: {} };
+      }
+      try {
+        if (options.root.scrollTop !== void 0) options.root.scrollTop = y;
+        if (options.root.scrollLeft !== void 0) options.root.scrollLeft = x;
+      } catch (e) {
+        return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "The page cannot scroll." } };
+      }
+      return { ok: true, result: {} };
+    }
     function runCommand(command) {
+      if (command.tag === "page") {
+        const outcome = runPageCommand(command);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
       if (command.tag === "query") {
         const outcome = runQuery(command.params);
         return Promise.resolve(
@@ -1374,6 +1460,7 @@ var QChatView = (() => {
           document: win.document,
           root,
           binding,
+          window: win,
           send(message) {
             channel.postMessage(JSON.stringify(message));
           }

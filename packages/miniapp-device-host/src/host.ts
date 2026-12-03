@@ -36,6 +36,7 @@ import {
   isResolvedTheme,
   miniAppError,
   resolveTheme,
+  utf8Length,
   validateNavigatorRequest,
   validatePageMeta,
   validateRenderNode,
@@ -86,6 +87,10 @@ export interface DeviceHostConfig {
   files: Record<string, string>;
   storage?: Record<string, unknown>;
   systemInfo?: Record<string, unknown>;
+  /** Device switches measured by the Dart host. */
+  systemSetting?: Record<string, unknown>;
+  /** Battery state measured by the Dart host. */
+  batteryInfo?: Record<string, unknown>;
 }
 
 export interface DeviceRequestMessage {
@@ -323,7 +328,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
           ensure(sdk.loadPage(request.path), `load component ${request.path}`);
           loadedModules.add(request.path);
         }
-        const mounted = sdk.componentMount({ key, path: request.path, props: request.props });
+        const mounted = sdk.componentMount({
+          key,
+          path: request.path,
+          props: request.props,
+          ...(typeof request.id === "string" ? { id: request.id } : {}),
+          ...(typeof request.className === "string" ? { className: request.className } : {}),
+        });
         ensure(mounted, `mount component ${request.path}`);
         const value = mounted.value as { ok?: boolean; data?: unknown; message?: string } | undefined;
         if (!value || value.ok !== true || typeof value.data !== "object" || value.data === null) {
@@ -705,6 +716,77 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       }
       case "wx.getSystemInfoSync":
         return { ok: true, result: systemInfo };
+      case "wx.getDeviceInfo": {
+        const result: Record<string, unknown> = {};
+        for (const field of ["brand", "model", "system", "platform", "pixelRatio", "abi", "benchmarkLevel", "cpuType", "deviceAbi", "memorySize"]) {
+          if (Object.prototype.hasOwnProperty.call(systemInfo, field)) result[field] = systemInfo[field];
+        }
+        return { ok: true, result };
+      }
+      case "wx.getAppBaseInfo": {
+        const result: Record<string, unknown> = {
+          SDKVersion: config.baseLibraryVersion,
+          version: config.appVersion,
+          theme: hostTheme,
+          enableDebug: false,
+          host: "QChat",
+        };
+        if (Object.prototype.hasOwnProperty.call(systemInfo, "language")) result.language = systemInfo.language;
+        return { ok: true, result };
+      }
+      case "wx.getAccountInfoSync":
+        return {
+          ok: true,
+          result: {
+            miniProgram: {
+              appId: config.appId,
+              envVersion: "release",
+              version: config.appVersion,
+            },
+          },
+        };
+      case "wx.getAppAuthorizeSetting":
+        return {
+          ok: true,
+          result: {
+            albumAuthorized: "not determined",
+            cameraAuthorized: "not determined",
+            locationAuthorized: "not determined",
+            microphoneAuthorized: "not determined",
+            notificationAuthorized: "not determined",
+            locationReducedAccuracy: false,
+            locationAccuracy: "full",
+          },
+        };
+      case "wx.getSystemSetting": {
+        const result: Record<string, unknown> = {};
+        const setting = config.systemSetting ?? {};
+        for (const field of ["bluetoothEnabled", "locationEnabled", "wifiEnabled", "deviceOrientation"]) {
+          if (Object.prototype.hasOwnProperty.call(setting, field)) result[field] = setting[field];
+        }
+        return { ok: true, result };
+      }
+      case "wx.getStorageInfoSync": {
+        let bytes = 0;
+        for (const entry of Object.entries(storage)) {
+          bytes += utf8Length(entry[0]) + utf8Length(JSON.stringify(entry[1]) ?? "");
+        }
+        return {
+          ok: true,
+          result: {
+            keys: Object.keys(storage),
+            currentSize: Math.ceil(bytes / 1024),
+            limitSize: Math.floor((10 * 1024 * 1024) / 1024),
+          },
+        };
+      }
+      case "wx.getBatteryInfoSync": {
+        const info = config.batteryInfo;
+        if (!info || typeof info.level !== "number" || typeof info.isCharging !== "boolean") {
+          return { ok: false, error: { code: "API_UNSUPPORTED", message: "The host has no battery information." } };
+        }
+        return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
+      }
       default:
         return {
           ok: false,
@@ -817,7 +899,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       loadedModules.add(`${parsed.route}.js`);
     }
     pageSequence += 1;
-    const step = sdk.navigate(kind, parsed.route, parsed.query, `p${pageSequence}`);
+    const step = sdk.navigate(
+      kind,
+      parsed.route,
+      parsed.query,
+      `p${pageSequence}`,
+      pkg.pages.get(parsed.route)?.config,
+    );
     const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
     return refusal ? { ok: false, error: refusal } : { ok: true };
   }
@@ -951,7 +1039,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       loadedModules.add(`${route}.js`);
     }
     const pageQuery = payload.query === undefined ? query : asObject(payload.query, "query") as Record<string, string>;
-    ensure(sdk.open(route, pageQuery, pageId), `open ${route}`);
+    ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
   }
 
   function event(payload: Record<string, unknown>): void {

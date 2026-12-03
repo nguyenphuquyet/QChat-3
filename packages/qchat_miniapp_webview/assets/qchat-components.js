@@ -59,6 +59,18 @@
   }
 
   var pageMetaSequence = 0;
+  var HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+  function textStyleFor(color) {
+    if (!color || !HEX_COLOR.test(color)) return null;
+    var hex = color.slice(1);
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    if (hex.length > 6) hex = hex.slice(0, 6);
+    var red = parseInt(hex.slice(0, 2), 16);
+    var green = parseInt(hex.slice(2, 4), 16);
+    var blue = parseInt(hex.slice(4, 6), 16);
+    var luma = 0.299 * red + 0.587 * green + 0.114 * blue;
+    return luma >= 160 ? "white" : "black";
+  }
   var PAGE_META_CSS = ":host{display:none}";
   var PageMeta = base(
     ["background-color", "background-text-style", "navigation-bar-background-color",
@@ -68,6 +80,7 @@
     function (root) {
       root.innerHTML = "";
       var self = this;
+      var scheduled = false;
       pageMetaSequence += 1;
       this.__qchatMetaToken = "m" + pageMetaSequence;
       this.__qchatReportMeta = function () {
@@ -88,12 +101,48 @@
           var value = self.getAttribute(fields[index][0]);
           if (value !== null && value !== "") meta[fields[index][1]] = value;
         }
+        // A child <navigation-bar> overrides the page-meta attributes. QChat has
+        // no in-page title bar, so only the system-UI values travel to the host.
+        var nav = null;
+        if (typeof self.querySelector === "function") {
+          nav = self.querySelector("wx-navigation-bar") || self.querySelector("navigation-bar");
+        }
+        if (nav) {
+          var title = nav.getAttribute("title");
+          if (title !== null && title !== "") meta.navigationBarTitleText = title;
+          var background = nav.getAttribute("background-color") || nav.getAttribute("background");
+          if (background && HEX_COLOR.test(background)) meta.navigationBarBackgroundColor = background;
+          var front = nav.getAttribute("front-color") || nav.getAttribute("color");
+          var textStyle = textStyleFor(front);
+          if (textStyle) meta.navigationBarTextStyle = textStyle;
+        }
         hook("page-meta", { token: self.__qchatMetaToken, meta: meta });
       };
+      // The renderer appends a page's children after the page-meta connects, so
+      // the first report has to wait one microtask; a later attribute change on
+      // the child <navigation-bar> arrives through the observer.
+      this.__qchatScheduleMeta = function () {
+        if (scheduled) return;
+        scheduled = true;
+        Promise.resolve().then(function () {
+          scheduled = false;
+          if (self.__qchatReportMeta) self.__qchatReportMeta();
+        });
+      };
+      if (typeof MutationObserver === "function") {
+        this.__qchatMetaObserver = new MutationObserver(function () { self.__qchatScheduleMeta(); });
+        this.__qchatMetaObserver.observe(this, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["title", "color", "background", "front-color", "background-color"]
+        });
+      }
       // A page that is replaced disconnects its <page-meta>; the view ignores a
       // null whose token is no longer the active page, so a stale teardown can
       // never clear the page that replaced it.
       this.__qchatCleanup = function () {
+        if (self.__qchatMetaObserver) self.__qchatMetaObserver.disconnect();
         var hook = window.__qchatSystemEvent;
         if (typeof hook === "function") hook("page-meta", { token: self.__qchatMetaToken, meta: null });
       };
@@ -105,8 +154,8 @@
 
   var NAVIGATOR_CSS = ":host{display:block;box-sizing:border-box}";
   var Navigator = base(
-    ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation",
-     "hover-start-time", "hover-stay-time"],
+    ["url", "open-type", "delta", "target", "app-id", "path", "extra-data", "version",
+     "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"],
     NAVIGATOR_CSS,
     function (root) {
       root.innerHTML = "<slot></slot>";
@@ -184,8 +233,169 @@
     null
   );
 
-  var VIEW_CSS = ":host{display:block;box-sizing:border-box}";  var View = base(
-    ["hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation"],
+  var VIEW_CSS = ":host{display:block;box-sizing:border-box}";
+
+  /**
+   * The animation attribute. The SDK's wx.createAnimation().export() returns
+   * "{ actions: [{ animates: [{ type, args }], option: { transition } }] }".
+   * The View turns each step into a Web Animations keyframe. A cancelled
+   * animation is replaced, and the animation* events bubble from the host so
+   * bindanimationstart / bindanimationend / bindanimationiteration work.
+   */
+  function animationTransform(state) {
+    var parts = [];
+    if (state.translateX !== 0 || state.translateY !== 0 || state.translateZ !== 0) {
+      parts.push("translate3d(" + state.translateX + "px," + state.translateY + "px," +
+        state.translateZ + "px)");
+    }
+    if (state.rotate !== 0) parts.push("rotate(" + state.rotate + "deg)");
+    if (state.rotateX !== 0) parts.push("rotateX(" + state.rotateX + "deg)");
+    if (state.rotateY !== 0) parts.push("rotateY(" + state.rotateY + "deg)");
+    if (state.rotateZ !== 0) parts.push("rotateZ(" + state.rotateZ + "deg)");
+    if (state.scale !== 1) parts.push("scale(" + state.scale + ")");
+    if (state.scaleX !== 1) parts.push("scaleX(" + state.scaleX + ")");
+    if (state.scaleY !== 1) parts.push("scaleY(" + state.scaleY + ")");
+    if (state.skewX !== 0) parts.push("skewX(" + state.skewX + "deg)");
+    if (state.skewY !== 0) parts.push("skewY(" + state.skewY + "deg)");
+    return parts.length === 0 ? "none" : parts.join(" ");
+  }
+
+  function animationStep(state, animate) {
+    var args = animate.args || [];
+    var first = Number(args[0]);
+    var second = Number(args[1]);
+    switch (animate.type) {
+      case "translateX": state.translateX += isFinite(first) ? first : 0; break;
+      case "translateY": state.translateY += isFinite(first) ? first : 0; break;
+      case "translateZ": state.translateZ += isFinite(first) ? first : 0; break;
+      case "translate":
+        state.translateX += isFinite(first) ? first : 0;
+        state.translateY += isFinite(second) ? second : 0;
+        break;
+      case "rotate": state.rotate += isFinite(first) ? first : 0; break;
+      case "rotateX": state.rotateX += isFinite(first) ? first : 0; break;
+      case "rotateY": state.rotateY += isFinite(first) ? first : 0; break;
+      case "rotateZ": state.rotateZ += isFinite(first) ? first : 0; break;
+      case "scale": state.scale = isFinite(first) ? first : state.scale; break;
+      case "scaleX": state.scaleX = isFinite(first) ? first : state.scaleX; break;
+      case "scaleY": state.scaleY = isFinite(first) ? first : state.scaleY; break;
+      case "skewX": state.skewX += isFinite(first) ? first : 0; break;
+      case "skewY": state.skewY += isFinite(first) ? first : 0; break;
+      case "opacity": state.opacity = isFinite(first) ? first : state.opacity; break;
+      case "backgroundColor":
+        state.backgroundColor = typeof args[0] === "string" ? args[0] : state.backgroundColor;
+        break;
+      case "width": state.width = typeof args[0] === "string" ? args[0] : args[0] + "px"; break;
+      case "height": state.height = typeof args[0] === "string" ? args[0] : args[0] + "px"; break;
+    }
+  }
+
+  function animationFrames(actions) {
+    var steps = [];
+    var total = 0;
+    for (var index = 0; index < actions.length; index += 1) {
+      var action = actions[index] || {};
+      var transition = (action.option && action.option.transition) || {};
+      var duration = Number(transition.duration);
+      var delay = Number(transition.delay);
+      var timing = {
+        duration: isFinite(duration) && duration > 0 ? duration : 400,
+        delay: isFinite(delay) && delay > 0 ? delay : 0,
+        easing: typeof transition.timingFunction === "string" ? transition.timingFunction : "ease"
+      };
+      total += timing.delay + timing.duration;
+      steps.push({ animates: action.animates || [], timing: timing });
+    }
+    if (steps.length === 0 || total <= 0) return null;
+
+    var state = {
+      translateX: 0, translateY: 0, translateZ: 0,
+      rotate: 0, rotateX: 0, rotateY: 0, rotateZ: 0,
+      scale: 1, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0,
+      opacity: 1, backgroundColor: null, width: null, height: null
+    };
+    var frames = [{ offset: 0, transform: animationTransform(state), opacity: state.opacity }];
+    var elapsed = 0;
+    for (var stepIndex = 0; stepIndex < steps.length; stepIndex += 1) {
+      var step = steps[stepIndex];
+      elapsed += step.timing.delay;
+      for (var animateIndex = 0; animateIndex < step.animates.length; animateIndex += 1) {
+        animationStep(state, step.animates[animateIndex] || {});
+      }
+      elapsed += step.timing.duration;
+      var offset = Math.min(1, elapsed / total);
+      var frame = {
+        offset: offset,
+        transform: animationTransform(state),
+        opacity: state.opacity,
+        easing: step.timing.easing
+      };
+      if (state.backgroundColor !== null) frame.backgroundColor = state.backgroundColor;
+      if (state.width !== null) frame.width = state.width;
+      if (state.height !== null) frame.height = state.height;
+      frames.push(frame);
+    }
+    if (frames.length === 1) frames.push(frames[0]);
+    return { frames: frames, total: total };
+  }
+
+  function dispatchAnimationEvent(element, type) {
+    var event;
+    if (typeof CustomEvent === "function") {
+      event = new CustomEvent(type, { bubbles: true, composed: true, detail: {} });
+    } else {
+      return;
+    }
+    element.dispatchEvent(event);
+  }
+
+  function applyViewAnimation(element) {
+    var raw = element.getAttribute("animation");
+    if (raw === null || raw === "") return;
+    if (element.__qchatAnimationRaw === raw) return;
+    element.__qchatAnimationRaw = raw;
+    if (element.__qchatAnimationRun) {
+      try { element.__qchatAnimationRun.cancel(); } catch (cause) { /* already gone */ }
+      element.__qchatAnimationRun = null;
+    }
+    var data;
+    try {
+      data = JSON.parse(raw);
+    } catch (cause) {
+      return;
+    }
+    if (!data || !Array.isArray(data.actions)) return;
+    var plan = animationFrames(data.actions);
+    if (!plan) return;
+    if (typeof element.animate === "function") {
+      var run = element.animate(plan.frames, { duration: plan.total, easing: "linear", fill: "both" });
+      element.__qchatAnimationRun = run;
+      dispatchAnimationEvent(element, "animationstart");
+      if (run && typeof run.addEventListener === "function") {
+        run.addEventListener("finish", function () {
+          dispatchAnimationEvent(element, "animationend");
+          element.__qchatAnimationRun = null;
+        });
+      } else if (run) {
+        run.onfinish = function () {
+          dispatchAnimationEvent(element, "animationend");
+          element.__qchatAnimationRun = null;
+        };
+      }
+    } else {
+      // No Web Animations API (very old WebView or the Node DOM shim): settle
+      // on the last frame and still deliver the lifecycle events.
+      var last = plan.frames[plan.frames.length - 1];
+      element.style.transform = last.transform;
+      element.style.opacity = String(last.opacity);
+      if (last.backgroundColor) element.style.backgroundColor = last.backgroundColor;
+      dispatchAnimationEvent(element, "animationstart");
+      setTimeout(function () { dispatchAnimationEvent(element, "animationend"); }, plan.total);
+    }
+  }
+
+  var View = base(
+    ["hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "animation"],
     VIEW_CSS,
     function (root) {
       root.innerHTML = "<slot></slot>";
@@ -216,7 +426,7 @@
       this.addEventListener("touchend", end, { passive: true });
       this.addEventListener("touchcancel", end, { passive: true });
     },
-    null
+    function () { applyViewAnimation(this); }
   );
 
   var TEXT_CSS = ":host{display:inline;white-space:normal;word-break:break-word}" +
@@ -2562,14 +2772,16 @@
     "box-sizing:border-box;background:var(--qchat-nav-bg,#ffffff);color:var(--qchat-nav-fg,#111111);" +
     "font:inherit;font-weight:600;border-bottom:1px solid rgba(0,0,0,.08)}" +
     ".back{appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:6px;cursor:pointer}" +
+    ".home{appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:6px;cursor:pointer}" +
     ".title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;" +
     "border-radius:50%;animation:qchat-spin .8s linear infinite}";
   var NavigationBar = base(
-    ["title", "back", "color", "background", "loading"],
+    ["title", "back", "color", "background", "loading", "front-color", "background-color", "home-button"],
     NAV_CSS,
     function (root) {
       root.innerHTML = "<button class=\"back\" part=\"back\" aria-label=\"Back\">&#8249;</button>" +
+        "<button class=\"home\" part=\"home\" aria-label=\"Home\" hidden>&#8962;</button>" +
         "<span class=\"title\" part=\"title\"></span><span class=\"spinner\" part=\"loading\" hidden></span>";
       var self = this;
       var back = root.querySelector(".back");
@@ -2581,9 +2793,13 @@
       if (!root) return;
       root.querySelector(".title").textContent = this.getAttribute("title") || "";
       root.querySelector(".back").hidden = !boolAttr(this, "back", false);
+      root.querySelector(".home").hidden = !boolAttr(this, "home-button", false);
       root.querySelector(".spinner").hidden = !boolAttr(this, "loading", false);
-      this.style.color = this.getAttribute("color") || "#111111";
-      this.style.background = this.getAttribute("background") || "#ffffff";
+      // front-color/background-color are the <page-meta> spelling the
+      // component accepts as an alias for color/background.
+      this.style.color = this.getAttribute("color") || this.getAttribute("front-color") || "#111111";
+      this.style.background = this.getAttribute("background") ||
+        this.getAttribute("background-color") || "#ffffff";
     }
   );
 

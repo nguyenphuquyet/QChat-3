@@ -130,6 +130,8 @@ export interface SampleHostOptions {
   requestTimeoutMs?: number;
   /** Capsule rectangle, as the device host measured it. */
   menuButton?: Readonly<Record<string, number>>;
+  /** Battery state the host measured; absent means the API is unsupported. */
+  batteryInfo?: Readonly<Record<string, unknown>>;
   /** Permission state of this app; prompted permissions are denied when absent. */
   permission?: (permission: Permission) => PermissionState;
   clipboard?: ClipboardAdapter;
@@ -272,7 +274,114 @@ function permissionFromError(error: { code: string; message: string }): Permissi
 }
 
 /** The default view: draw through the supplied DOM adapter, as the device does. */
-function createLocalView(dom: DomAdapter, onEvent: (event: ViewEvent) => void): HostView {
+function elementClassList(node: RenderNode): string[] {
+  if (node.type !== "element") return [];
+  const value = node.props.class;
+  return typeof value === "string" ? value.split(/\s+/).filter((part) => part.length > 0) : [];
+}
+
+/** True when one compound selector (`view.a#b`) matches the element itself. */
+function matchesCompound(node: RenderNode, compound: string): boolean {
+  if (node.type !== "element") return false;
+  let rest = compound;
+  const tagMatch = /^([A-Za-z][A-Za-z0-9-]*|\*)/.exec(rest);
+  if (tagMatch) {
+    const tag = tagMatch[1];
+    rest = rest.slice(tag.length);
+    if (tag !== "*" && node.tag !== tag) return false;
+  }
+  const id = /#([A-Za-z0-9_-]+)/.exec(rest);
+  if (id) {
+    if (node.props.id !== id[1]) return false;
+    rest = rest.replace(id[0], "");
+  }
+  const classes = elementClassList(node);
+  for (const match of rest.matchAll(/\.([A-Za-z0-9_-]+)/g)) {
+    if (!classes.includes(match[1])) return false;
+  }
+  return true;
+}
+
+/** Compare a descendant selector (`wx-view .probe`) with one node. */
+function matchesSelector(node: RenderNode, selector: string, ancestors: RenderNode[]): boolean {
+  for (const group of selector.split(",")) {
+    const parts = group.trim().split(/\s+/).filter((part) => part.length > 0);
+    if (parts.length > 0 && matchesSelectorGroup(node, parts, ancestors)) return true;
+  }
+  return false;
+}
+
+function matchesSelectorGroup(node: RenderNode, parts: string[], ancestors: RenderNode[]): boolean {
+  if (!matchesCompound(node, parts[parts.length - 1])) return false;
+  let ancestorIndex = ancestors.length - 1;
+  for (let partIndex = parts.length - 2; partIndex >= 0; partIndex -= 1) {
+    let found = false;
+    while (ancestorIndex >= 0) {
+      const ancestor = ancestors[ancestorIndex];
+      ancestorIndex -= 1;
+      if (matchesCompound(ancestor, parts[partIndex])) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+/**
+ * Query the rendered tree. The real WebView asks the DOM; the headless harness
+ * has no layout engine, so it walks the validated tree instead and reports the
+ * logical fields (id, class, dataset, canvas node) with zero geometry.
+ */
+function queryRenderTree(node: RenderNode | null, selector: string, all: boolean, fields: Record<string, unknown>): Record<string, unknown>[] {
+  if (node === null) return [];
+  const matches: RenderNode[] = [];
+  const visit = (current: RenderNode, ancestors: RenderNode[]): void => {
+    if (current.type !== "element") return;
+    if (matchesSelector(current, selector, ancestors)) matches.push(current);
+    const next = [...ancestors, current];
+    for (const child of current.children) visit(child, next);
+  };
+  visit(node, []);
+  const selected = all ? matches : matches.slice(0, 1);
+  return selected.map((item) => describeRenderNode(item, fields));
+}
+
+function describeRenderNode(node: RenderNode, fields: Record<string, unknown>): Record<string, unknown> {
+  if (node.type !== "element") return {};
+  const result: Record<string, unknown> = {};
+  if (fields.id === true) result.id = typeof node.props.id === "string" ? node.props.id : "";
+  if (fields.dataset === true) result.dataset = node.dataset ?? {};
+  if (fields.rect === true || fields.size === true) {
+    result.left = 0;
+    result.top = 0;
+    result.right = 0;
+    result.bottom = 0;
+    result.width = 0;
+    result.height = 0;
+  }
+  if (fields.scrollOffset === true) {
+    result.scrollLeft = 0;
+    result.scrollTop = 0;
+  }
+  if (fields.node === true) {
+    if (node.tag === "wx-canvas") {
+      result.tag = "canvas";
+      const canvasId = node.props["canvas-id"];
+      if (typeof canvasId === "string") result.canvasId = canvasId;
+    } else {
+      result.tag = node.tag;
+    }
+  }
+  return result;
+}
+
+function createLocalView(
+  dom: DomAdapter,
+  onEvent: (event: ViewEvent) => void,
+  currentTree: () => RenderNode | null,
+): HostView {
   const renderer = createViewRenderer(dom, { onEvent });
   return {
     render(_pageId, _route, tree, theme) {
@@ -284,6 +393,30 @@ function createLocalView(dom: DomAdapter, onEvent: (event: ViewEvent) => void): 
     },
     setTheme(theme) {
       renderer.setTheme(theme);
+    },
+    command(command) {
+      if (command.tag === "query") {
+        const params = command.params as Record<string, unknown>;
+        if (params.viewport === true) {
+          return Promise.resolve({
+            commandId: command.commandId,
+            ok: true,
+            result: { items: [describeRenderNode({ type: "element", tag: "wx-view", props: {}, children: [] }, { rect: true, size: true, scrollOffset: true })] },
+          });
+        }
+        const selector = typeof params.selector === "string" ? params.selector : "";
+        const fields = typeof params.fields === "object" && params.fields !== null ? params.fields as Record<string, unknown> : {};
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: true,
+          result: { items: queryRenderTree(currentTree(), selector, params.all === true, fields) },
+        });
+      }
+      return Promise.resolve({
+        commandId: command.commandId,
+        ok: false,
+        error: { code: "VIEW_COMMAND_UNSUPPORTED", message: `The headless view has no ${command.tag} backend.` },
+      });
     },
     destroy() {
       renderer.destroy();
@@ -309,7 +442,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     createLocalView(dom, (event) => {
       if (deliverToService === null) throw new SampleError("a view event arrived before the SDK was ready");
       deliverToService(event);
-    });
+    }, () => tree);
 
   const openPages = new Map<string, OpenPage>();
   let currentPageId: string | null = null;
@@ -396,7 +529,13 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
           }
           loadedModules.add(request.path);
         }
-        const mounted = sdk.componentMount({ key, path: request.path, props: request.props });
+        const mounted = sdk.componentMount({
+          key,
+          path: request.path,
+          props: request.props,
+          ...(typeof request.id === "string" ? { id: request.id } : {}),
+          ...(typeof request.className === "string" ? { className: request.className } : {}),
+        });
         if (!mounted.ok) {
           throw new SampleError(`component ${request.path}: ${mounted.error?.message ?? "mount failed"}`);
         }
@@ -563,6 +702,11 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
       return response;
     },
     onMessage(message) {
+      // A page may settle an old Promise after close (the conformance probe and
+      // the Studio stop button both close while work is in flight). Late
+      // messages must be ignored, not crash the process with "patch before
+      // render" against a torn-down view.
+      if (closed) return;
       if (message.kind === "page.open" || message.kind === "page.show") {
         const pageId = message.payload.pageId;
         const route = message.payload.route;
@@ -616,7 +760,12 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     },
   });
 
-  const navigation = createNavigationController({ sdk, routes: sample.app.pages, tabPages });
+  const navigation = createNavigationController({
+    sdk,
+    routes: sample.app.pages,
+    tabPages,
+    pageConfig: (route) => sample.pages.get(route)?.config,
+  });
 
   apiHost = createApiHost({
     identity,
@@ -624,6 +773,9 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     routes: sample.app.pages,
     tabPages,
     respond: (id, response) => {
+      // An adapter may finish after the page closed (a request timeout, a
+      // cancelled modal). The engine is gone, so the result has nowhere to go.
+      if (closed) return;
       ensure(sdk.respond(id, response), "respond to an API call");
       const pending = pendingCalls.get(id);
       if (!pending) return;
@@ -652,6 +804,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     systemInfo: options.systemInfo,
     theme: currentTheme,
     menuButton: options.menuButton,
+    batteryInfo: options.batteryInfo,
     permission: options.permission,
     themeControl,
     clipboard: options.clipboard,

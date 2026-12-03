@@ -27,6 +27,11 @@ export interface ViewBridgeChannel {
 
 export interface BrowserWindowLike {
   readonly document: DomDocumentLike;
+  /** Scroll owner of the page; the browser window provides these. */
+  scrollTo?(x: number, y: number): void;
+  readonly scrollX?: number;
+  readonly scrollY?: number;
+  readonly pageYOffset?: number;
   qchatViewBridge?: ViewBridgeChannel;
   __qchatView?: BrowserViewHandle;
   /**
@@ -90,6 +95,7 @@ export function installBrowserView(win: BrowserWindowLike): BrowserViewHandle {
         document: win.document,
         root,
         binding,
+        window: win,
         send(message): void {
           channel.postMessage(JSON.stringify(message));
         },

@@ -1347,6 +1347,45 @@ test("page-meta never throws when the view has no system-event hook", () => {
   meta.__qchatCleanup();
 });
 
+test("page-meta forwards a child navigation-bar to the host system UI", () => {
+  const { shim, make } = setup();
+  const reports: Array<{ meta: Record<string, unknown> }> = [];
+  shim.window.__qchatSystemEvent = (_name, payload: any) => {
+    reports.push({ meta: plain(payload.meta) as Record<string, unknown> });
+  };
+  const meta = make("wx-page-meta", { "background-color": "#101010" });
+  meta.appendChild(shim.element("wx-navigation-bar", {
+    title: "Inbox",
+    "front-color": "#ffffff",
+    "background-color": "#1f2937",
+  }));
+  meta.__qchatReportMeta();
+  const snapshot = reports[reports.length - 1].meta;
+  assert.equal(snapshot.backgroundColor, "#101010");
+  assert.equal(snapshot.navigationBarTitleText, "Inbox");
+  assert.equal(snapshot.navigationBarBackgroundColor, "#1f2937");
+  assert.equal(snapshot.navigationBarTextStyle, "white");
+});
+
+test("view applies an animation object and reports its lifecycle", () => {
+  const { shim, make } = setup();
+  const view = make("wx-view", {
+    animation: JSON.stringify({
+      actions: [
+        {
+          animates: [{ type: "translateX", args: [20] }, { type: "rotate", args: [15] }],
+          option: { transition: { duration: 400, timingFunction: "ease" } },
+        },
+      ],
+    }),
+  });
+  assert.match(String(view.style.transform), /20px/);
+  assert.match(String(view.style.transform), /15deg/);
+  assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "animationstart"));
+  shim.runTimers();
+  assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "animationend"));
+});
+
 test("navigator routes a tap through the host and emits the real result", async () => {
   const { shim, make } = setup();
   const calls: Array<{ name: string; payload: any }> = [];

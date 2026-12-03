@@ -76,13 +76,29 @@ test("compiles @media blocks", () => {
   );
 });
 
-test("rejects prefers-color-scheme in @media", () => {
+test("compiles prefers-color-scheme into the app theme selector", () => {
+  assert.equal(
+    css(`@media (prefers-color-scheme: dark) { .a { color: white; } }`),
+    `[data-theme="dark"] .a{color:white}`,
+  );
+  assert.equal(
+    css(`@media (prefers-color-scheme: light) { .a { color: black; } }`),
+    `[data-theme="light"] .a{color:black}`,
+  );
+  // A theme combined with another condition keeps the media wrapper.
+  assert.equal(
+    css(`@media (prefers-color-scheme: dark) and (min-width: 600px) { .a { color: white; } }`),
+    `@media (prefers-color-scheme: dark) and (min-width: 600px){[data-theme="dark"] .a{color:white}}`,
+  );
+});
+
+test("rejects a prefers-color-scheme block without a value", () => {
   const diagnostics = fail(
-    `@media (prefers-color-scheme: dark) { .a { color: white; } }`,
+    `@media (prefers-color-scheme) { .a { color: white; } }`,
     "WXSS_UNSUPPORTED_FEATURE",
   );
   assert.equal(diagnostics[0].line, 1);
-  assert.match(diagnostics[0].message, /data-theme/);
+  assert.match(diagnostics[0].message, /dark or light/);
 });
 
 test("compiles @keyframes without scoping keyframe selectors", () => {

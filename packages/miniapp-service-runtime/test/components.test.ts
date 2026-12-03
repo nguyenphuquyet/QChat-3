@@ -10,6 +10,7 @@ const CARD = "components/card/card";
 
 const SOURCES: Record<string, string> = {
   "app.js": "App({});",
+  "pages/home/home.js": "Page({});",
   [`${CARD}.js`]: `
     Component({
       properties: {
@@ -40,6 +41,76 @@ const SOURCES: Record<string, string> = {
     });
   `,
   [`${CARD}2.js`]: `Component({ properties: { label: String } });`,
+  "components/parent/parent.js": `
+    Component({
+      relations: {
+        "../child/child": {
+          type: "child",
+          linked: function (target) {
+            globalThis.__linked = (globalThis.__linked || []).concat(target.data.name);
+          }
+        }
+      },
+      methods: {
+        inspect: function () {
+          var kid = this.selectComponent("#kid");
+          globalThis.__selected = kid ? kid.data.name : "none";
+          globalThis.__count = this.getRelationNodes("../child/child").length;
+        }
+      }
+    });
+  `,
+  "components/child/child.js": `
+    Component({
+      properties: { name: String },
+      relations: { "../parent/parent": { type: "parent" } },
+      pageLifetimes: {
+        show: function () { globalThis.__pageShow = (globalThis.__pageShow || 0) + 1; }
+      }
+    });
+  `,
+  "components/multi/multi.js": `
+    Component({
+      properties: { left: Number, right: Number },
+      data: { sum: 0 },
+      observers: {
+        "left, right": function (left, right) { this.setData({ sum: left + right }); }
+      }
+    });
+  `,
+  "components/fancy/fancy.js": `
+    var base = Behavior({
+      data: { fromBase: 1, shared: "base" },
+      properties: { size: { type: Number, value: 3 } },
+      lifetimes: {
+        attached: function () { globalThis.__behaviorLife = (globalThis.__behaviorLife || []).concat("base"); }
+      },
+      methods: {
+        describe: function () { return "base"; }
+      }
+    });
+    var extra = Behavior({
+      behaviors: [base],
+      data: { fromExtra: 2 },
+      methods: {
+        describe: function () { return "extra"; },
+        twice: function () { this.setData({ fromBase: this.data.fromBase * 2 }); }
+      }
+    });
+    Component({
+      behaviors: [extra],
+      data: { own: true },
+      lifetimes: {
+        attached: function () { globalThis.__behaviorLife.push("own"); }
+      },
+      methods: {
+        read: function () {
+          globalThis.__behaviorRead = this.describe() + "|" + this.data.fromBase + "|" +
+            this.data.fromExtra + "|" + this.data.shared + "|" + this.data.own + "|" + this.data.size;
+        }
+      }
+    });
+  `,
 };
 
 function setup() {
@@ -69,8 +140,10 @@ function mount(
   key: string,
   path: string,
   props: Record<string, unknown> = {},
+  id?: string,
+  className?: string,
 ): Mounted {
-  const result = runtime.componentMount({ key, path, props });
+  const result = runtime.componentMount({ key, path, props, ...(id ? { id } : {}), ...(className ? { className } : {}) });
   assert.equal(result.ok, true, JSON.stringify(result.error));
   // The engine returns objects from its own realm; the host sees JSON.
   return JSON.parse(JSON.stringify(result.value)) as Mounted;
@@ -252,4 +325,69 @@ test("a second component module registers under its own path", () => {
   assert.equal(first.data?.title, "a");
   assert.equal(second.data?.label, "b");
   assert.equal(second.data?.title, undefined);
+});
+
+test("selectComponent accepts #id and class, and relations link child nodes", () => {
+  const { engine, runtime } = setup();
+  runtime.loadPage("components/parent/parent");
+  runtime.loadPage("components/child/child");
+
+  mount(runtime, "p1:0", "components/parent/parent", {});
+  mount(runtime, "p1:0#c1", "components/child/child", { name: "alpha" }, "kid", "kid-row");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(engine.evaluate("globalThis.__linked", "check.js").value)),
+    ["alpha"],
+  );
+
+  const delivered = runtime.componentDeliver({
+    key: "p1:0",
+    handler: "inspect",
+    event: {},
+  });
+  assert.equal(delivered.ok, true);
+  assert.equal(engine.evaluate("globalThis.__selected", "check.js").value, "alpha");
+  assert.equal(engine.evaluate("globalThis.__count", "check.js").value, 1);
+});
+
+test("a multi-field observer runs with every listed value", () => {
+  const { runtime } = setup();
+  runtime.loadPage("components/multi/multi");
+  const value = mount(runtime, "p1:0", "components/multi/multi", { left: 2, right: 5 });
+  assert.equal(value.data?.sum, 7);
+});
+
+test("pageLifetimes.show runs after the page's first render", async () => {
+  const { engine, runtime } = setup();
+  runtime.loadPage("pages/home/home");
+  runtime.loadPage("components/child/child");
+
+  assert.equal(engine.call("__qchatOpenPage", ["pages/home/home", {}, "p9"]).ok, true);
+  mount(runtime, "p9:0#c1", "components/child/child", { name: "x" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(engine.evaluate("globalThis.__pageShow", "check.js").value, 1);
+});
+
+test("behaviors merge data, properties, methods and lifetimes, with the component winning", () => {
+  const { engine, runtime } = setup();
+  runtime.loadPage("components/fancy/fancy");
+
+  const value = mount(runtime, "p1:0", "components/fancy/fancy", {});
+  assert.equal(value.data?.fromBase, 1);
+  assert.equal(value.data?.fromExtra, 2);
+  assert.equal(value.data?.shared, "base");
+  assert.equal(value.data?.size, 3);
+  assert.equal(value.data?.own, true);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(engine.evaluate("globalThis.__behaviorLife", "check.js").value)),
+    ["base", "own"],
+  );
+
+  const delivered = runtime.componentDeliver({ key: "p1:0", handler: "read", event: {} });
+  assert.equal(delivered.ok, true);
+  // `extra` wins over `base`; the component has no `describe`, so it inherits.
+  assert.equal(engine.evaluate("globalThis.__behaviorRead", "check.js").value, "extra|1|2|base|true|3");
+
+  assert.equal(runtime.componentDeliver({ key: "p1:0", handler: "twice", event: {} }).ok, true);
+  assert.equal(runtime.componentDeliver({ key: "p1:0", handler: "read", event: {} }).ok, true);
+  assert.equal(engine.evaluate("globalThis.__behaviorRead", "check.js").value, "extra|2|2|base|true|3");
 });

@@ -104,12 +104,12 @@
 
   // packages/miniapp-contracts/src/components.ts
   var COMPONENT_REGISTRY = [
-    { name: "view", priority: "P0", status: "Not started", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
-    { name: "text", priority: "P0", status: "Not started", events: [], properties: ["selectable", "user-select", "space", "decode"], inPage: true },
-    { name: "image", priority: "P0", status: "Not started", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress", "webp"], inPage: true },
-    { name: "button", priority: "P0", status: "Not started", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "session-from", "send-message-title", "send-message-path", "show-message-card", "lang", "app-parameter"], inPage: true },
-    { name: "input", priority: "P0", status: "Not started", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "focus", "auto-focus", "confirm-type", "confirm-hold", "cursor-spacing", "adjust-position", "hold-keyboard", "selection-start", "selection-end"], inPage: true },
-    { name: "scroll-view", priority: "P0", status: "Not started", events: ["scroll", "scrolltoupper", "scrolltolower", "refresherpulling", "refresherrefresh", "refresherrestore", "refresherabort"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar", "enable-flex", "scroll-with-animation", "bounces", "enable-back-to-top", "scroll-anchoring", "fast-deceleration", "scroll-into-view", "refresher-enabled", "refresher-threshold", "refresher-default-style", "refresher-background", "refresher-triggered"], inPage: true },
+    { name: "view", priority: "P0", status: "Supported", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time", "animation"], inPage: true },
+    { name: "text", priority: "P0", status: "Supported", events: [], properties: ["selectable", "user-select", "space", "decode"], inPage: true },
+    { name: "image", priority: "P0", status: "Supported", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress", "webp"], inPage: true },
+    { name: "button", priority: "P0", status: "Supported", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "session-from", "send-message-title", "send-message-path", "show-message-card", "lang", "app-parameter"], inPage: true },
+    { name: "input", priority: "P0", status: "Supported", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "focus", "auto-focus", "confirm-type", "confirm-hold", "cursor-spacing", "adjust-position", "hold-keyboard", "selection-start", "selection-end"], inPage: true },
+    { name: "scroll-view", priority: "P0", status: "Supported", events: ["scroll", "scrolltoupper", "scrolltolower", "refresherpulling", "refresherrefresh", "refresherrestore", "refresherabort"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar", "enable-flex", "scroll-with-animation", "bounces", "enable-back-to-top", "scroll-anchoring", "fast-deceleration", "scroll-into-view", "refresher-enabled", "refresher-threshold", "refresher-default-style", "refresher-background", "refresher-triggered"], inPage: true },
     { name: "textarea", priority: "P1", status: "Experimental", events: ["input", "focus", "blur", "confirm", "linechange"], properties: ["value", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "auto-height", "fixed", "show-confirm-bar", "cursor-spacing", "disable-default-padding", "confirm-type", "selection-start", "selection-end"], inPage: true },
     { name: "label", priority: "P1", status: "Experimental", events: [], properties: ["for"], inPage: true },
     { name: "checkbox", priority: "P1", status: "Experimental", events: ["change"], properties: ["value", "checked", "disabled", "color"], inPage: true },
@@ -136,8 +136,9 @@
     { name: "match-media", priority: "P1", status: "Experimental", events: [], properties: ["min-width", "max-width", "min-height", "max-height", "width", "height", "orientation"], inPage: true },
     { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
     { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
-    { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
+    { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "app-id", "path", "extra-data", "version", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
     { name: "page-meta", priority: "P1", status: "Partial", events: [], properties: ["background-color", "background-text-style", "navigation-bar-background-color", "navigation-bar-title-text", "navigation-bar-text-style", "navigation-style", "page-style", "root-font-size"], inPage: true },
+    { name: "navigation-bar", priority: "P1", status: "Partial", events: ["navback"], properties: ["title", "back", "color", "background", "loading", "front-color", "background-color", "home-button"], inPage: true },
     { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
     { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
     { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
@@ -157,7 +158,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["NAVIGATION_INVALID_ROUTE", "NAVIGATION_STACK_LIMIT", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -170,7 +171,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["NAVIGATION_INVALID_ROUTE", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -183,7 +184,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["NAVIGATION_INVALID_ROUTE", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -196,7 +197,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["NAVIGATION_STACK_LIMIT", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -209,7 +210,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["NAVIGATION_INVALID_ROUTE", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -222,7 +223,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID", "STORAGE_QUOTA_EXCEEDED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -235,7 +236,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID", "STORAGE_QUOTA_EXCEEDED"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -248,7 +249,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID", "STORAGE_CORRUPT", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -261,7 +262,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID", "STORAGE_CORRUPT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -274,7 +275,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -287,7 +288,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["STORAGE_KEY_INVALID"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -300,7 +301,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: ["BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -313,7 +314,7 @@
       permission: "storage",
       platforms: ["android", "ios"],
       errors: [],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -332,7 +333,7 @@
       permission: "network",
       platforms: ["android", "ios"],
       errors: ["NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "NETWORK_TIMEOUT", "NETWORK_RESPONSE_TOO_LARGE", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -345,7 +346,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -358,7 +359,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["BRIDGE_TIMEOUT", "BRIDGE_CANCELLED"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -371,7 +372,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -384,7 +385,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M4"
     },
     {
@@ -397,7 +398,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: [],
-      status: "Not started",
+      status: "Partial",
       milestone: "M4"
     },
     {
@@ -410,7 +411,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: [],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -423,7 +424,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: [],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -436,7 +437,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["THEME_INVALID_VALUE", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -455,7 +456,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "API_FAILED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -472,7 +473,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -490,7 +491,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -507,7 +508,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "API_CANCELLED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -520,7 +521,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -533,7 +534,7 @@
       permission: "clipboardWrite",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "API_PERMISSION_DENIED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -546,7 +547,7 @@
       permission: "clipboardRead",
       platforms: ["android", "ios"],
       errors: ["API_PERMISSION_DENIED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -563,7 +564,7 @@
       permission: "photoLibrary",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "API_PERMISSION_DENIED", "API_CANCELLED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -582,7 +583,7 @@
       permission: "photoLibrary",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "API_PERMISSION_DENIED", "API_CANCELLED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -598,7 +599,7 @@
       permission: "scanCode",
       platforms: ["android", "ios"],
       errors: ["API_PERMISSION_DENIED", "API_CANCELLED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -615,7 +616,7 @@
       permission: "location",
       platforms: ["android", "ios"],
       errors: ["API_PERMISSION_DENIED", "API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -634,7 +635,7 @@
       permission: "network",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "NETWORK_TIMEOUT", "NETWORK_RESPONSE_TOO_LARGE", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -651,7 +652,7 @@
       permission: "network",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "NETWORK_TIMEOUT", "NETWORK_RESPONSE_TOO_LARGE", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -669,7 +670,7 @@
       permission: "network",
       platforms: ["android", "ios"],
       errors: ["API_INVALID_ARGUMENT", "NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "API_UNSUPPORTED", "API_FAILED"],
-      status: "Not started",
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -682,7 +683,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
-      status: "Not started",
+      status: "Partial",
       milestone: "M7"
     },
     {
@@ -695,7 +696,7 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED"],
-      status: "Not started",
+      status: "Unsupported",
       milestone: "M7"
     },
     {
@@ -708,7 +709,7 @@
       permission: "fileRead",
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED"],
-      status: "Not started",
+      status: "Unsupported",
       milestone: "M7"
     },
     {
@@ -864,6 +865,563 @@
       errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
       status: "Supported",
       milestone: "M7"
+    },
+    {
+      name: "qchat.page",
+      summary: "Internal driver: scroll the page or drive its pull-down refresher.",
+      params: [
+        p("command", "string", true, "scrollTo, startPullDownRefresh or stopPullDownRefresh."),
+        p("params", "object", false, "Command arguments.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getSystemInfo",
+      summary: "Return the system information through the callback/Promise form.",
+      params: [
+        p("success", "function", false, "Receives the system information."),
+        p("fail", "function", false, "Receives an API error."),
+        p("complete", "function", false, "Runs after success or fail.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getSystemInfoAsync",
+      summary: "Deprecated asynchronous alias of `wx.getSystemInfo`.",
+      params: [p("success", "function", false, "Receives the system information.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getDeviceInfo",
+      summary: "Return device-only fields from the host's measured system information.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getAppBaseInfo",
+      summary: "Return the app/library/language fields from the runtime identity.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getLaunchOptionsSync",
+      summary: "Return the launch path and query the host passed to App.onLaunch.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getEnterOptionsSync",
+      summary: "Return the last enter scenario, path and query.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getAccountInfoSync",
+      summary: "Return the mini program appId and environment version.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getAppAuthorizeSetting",
+      summary: "Return the host's authorization state for the packaged app.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getSystemSetting",
+      summary: "Return the device switches the host exposes (wifi, bluetooth, location).",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getStorageInfo",
+      summary: "Return the keys, current size and limit of the host storage.",
+      params: [p("success", "function", false, "Receives the storage summary.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getStorageInfoSync",
+      summary: "Return the storage summary synchronously.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getNetworkType",
+      summary: "Ask the host for the current connection type.",
+      params: [p("success", "function", false, "Receives `{networkType}`.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getBatteryInfo",
+      summary: "Ask the host for the battery level and charging state.",
+      params: [p("success", "function", false, "Receives `{level, isCharging}`.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getBatteryInfoSync",
+      summary: "Return the battery level and charging state synchronously.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getSetting",
+      summary: "Return the permissions the host has granted this app.",
+      params: [p("success", "function", false, "Receives `{authSetting}`.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.checkSession",
+      summary: "Report whether the host login session is still valid.",
+      params: [p("success", "function", false, "The session is valid.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createAnimation",
+      summary: "Build keyframe steps for the `animation` attribute of a view.",
+      params: [p("duration", "number", false, "Default step duration in ms.")],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.nextTick",
+      summary: "Run a callback after the current render turn.",
+      params: [p("callback", "function", true, "The callback.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.arrayBufferToBase64",
+      summary: "Encode an ArrayBuffer or typed array as standard base64.",
+      params: [p("buffer", "object", true, "The bytes to encode.")],
+      result: "string",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.base64ToArrayBuffer",
+      summary: "Decode standard base64 into an ArrayBuffer.",
+      params: [p("base64", "string", true, "The base64 text.")],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.canIUse",
+      summary: "Answer capability questions from the real wx surface and the component registry.",
+      params: [p("schema", "string", true, "A feature path such as `canvas.type`.")],
+      result: "boolean",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createIntersectionObserver",
+      summary: "Measure whether an element intersects the viewport or another element.",
+      params: [p("options", "object", false, "thresholds and initialRatio.")],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createMediaQueryObserver",
+      summary: "Observe a media query in the WebView.",
+      params: [p("options", "object", false, "The media query descriptor.")],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.pageScrollTo",
+      summary: "Scroll the page to a position or to a selector.",
+      params: [
+        p("scrollTop", "number", false, "Target vertical offset."),
+        p("selector", "string", false, "Scroll the selector into view."),
+        p("duration", "number", false, "Animation duration in ms.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.startPullDownRefresh",
+      summary: "Start the page's pull-down refresh and call onPullDownRefresh.",
+      params: [p("success", "function", false, "The refresher started.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.stopPullDownRefresh",
+      summary: "Stop the page's pull-down refresh.",
+      params: [p("success", "function", false, "The refresher stopped.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getUpdateManager",
+      summary: "Return the update manager; QChat packages update with the app.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getPerformance",
+      summary: "Return a performance object with `now()`.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getLogManager",
+      summary: "Return a log manager that forwards to the runtime console.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getRealtimeLogManager",
+      summary: "Return the realtime log manager (local console in this version).",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setEnableDebug",
+      summary: "Toggle debug mode; the host controls logging, so this is a no-op.",
+      params: [p("enableDebug", "boolean", true, "The debug flag.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onError",
+      summary: "Register an app-level error listener.",
+      params: [p("callback", "function", true, "Receives the error.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offError",
+      summary: "Remove an app-level error listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onUnhandledRejection",
+      summary: "Register a listener for unhandled promise rejections.",
+      params: [p("callback", "function", true, "Receives the rejection.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offUnhandledRejection",
+      summary: "Remove an unhandled-rejection listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onPageNotFound",
+      summary: "Register a listener for an unresolved route.",
+      params: [p("callback", "function", true, "Receives the missing route.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offPageNotFound",
+      summary: "Remove a page-not-found listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onAppShow",
+      summary: "Register an app-show listener.",
+      params: [p("callback", "function", true, "Receives the launch options.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offAppShow",
+      summary: "Remove an app-show listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onAppHide",
+      summary: "Register an app-hide listener.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offAppHide",
+      summary: "Remove an app-hide listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
     }
   ];
   function bridgeMethodAllowlist() {
@@ -1004,6 +1562,7 @@
       const entry = binding;
       if (typeof entry.handler !== "string" || entry.handler.length === 0 || entry.handler.length > 128) return false;
       if (entry.catch !== void 0 && typeof entry.catch !== "boolean") return false;
+      if (entry.capture !== void 0 && typeof entry.capture !== "boolean") return false;
     }
     return true;
   }
@@ -1245,8 +1804,18 @@
   }
 
   // packages/miniapp-compiler/src/diagnostics.ts
-  function diagnostic(code, message, at) {
-    return { code, message, file: at.file, line: at.line, column: at.column };
+  function diagnostic(code, message, at, severity) {
+    return {
+      code,
+      message,
+      file: at.file,
+      line: at.line,
+      column: at.column,
+      severity: severity ?? (code === "WXML_RENDER_WARNING" ? "warning" : "error")
+    };
+  }
+  function hasErrors(diagnostics) {
+    return diagnostics.some((entry) => (entry.severity ?? "error") === "error");
   }
   function formatDiagnostic(entry) {
     return `${entry.file}:${entry.line}:${entry.column} ${entry.code} ${entry.message}`;
@@ -1371,11 +1940,111 @@
     "at"
   ]);
   var REGEXP_METHODS = /* @__PURE__ */ new Set(["test", "exec"]);
+  var DATE_GETTERS = {
+    getDate: (value) => value.getDate(),
+    getDay: (value) => value.getDay(),
+    getFullYear: (value) => value.getFullYear(),
+    getHours: (value) => value.getHours(),
+    getMilliseconds: (value) => value.getMilliseconds(),
+    getMinutes: (value) => value.getMinutes(),
+    getMonth: (value) => value.getMonth(),
+    getSeconds: (value) => value.getSeconds(),
+    getTime: (value) => value.getTime(),
+    getTimezoneOffset: (value) => value.getTimezoneOffset(),
+    getUTCDate: (value) => value.getUTCDate(),
+    getUTCDay: (value) => value.getUTCDay(),
+    getUTCFullYear: (value) => value.getUTCFullYear(),
+    getUTCHours: (value) => value.getUTCHours(),
+    getUTCMilliseconds: (value) => value.getUTCMilliseconds(),
+    getUTCMinutes: (value) => value.getUTCMinutes(),
+    getUTCMonth: (value) => value.getUTCMonth(),
+    getUTCSeconds: (value) => value.getUTCSeconds(),
+    toDateString: (value) => value.toDateString(),
+    toISOString: (value) => value.toISOString(),
+    toJSON: (value) => value.toJSON(),
+    toLocaleDateString: (value) => value.toLocaleDateString(),
+    toLocaleString: (value) => value.toLocaleString(),
+    toLocaleTimeString: (value) => value.toLocaleTimeString(),
+    toTimeString: (value) => value.toTimeString(),
+    toUTCString: (value) => value.toUTCString(),
+    toString: (value) => value.toString(),
+    valueOf: (value) => value.valueOf()
+  };
+  function dateArgs(args) {
+    const values = [];
+    for (const argument of args) {
+      if (argument === void 0) break;
+      values.push(Number(argument));
+    }
+    return values;
+  }
+  var DATE_SETTERS = {
+    setDate: (value, args) => {
+      value.setDate(...dateArgs(args));
+      return value.getTime();
+    },
+    setFullYear: (value, args) => {
+      value.setFullYear(...dateArgs(args));
+      return value.getTime();
+    },
+    setHours: (value, args) => {
+      value.setHours(...dateArgs(args));
+      return value.getTime();
+    },
+    setMilliseconds: (value, args) => {
+      value.setMilliseconds(...dateArgs(args));
+      return value.getTime();
+    },
+    setMinutes: (value, args) => {
+      value.setMinutes(...dateArgs(args));
+      return value.getTime();
+    },
+    setMonth: (value, args) => {
+      value.setMonth(...dateArgs(args));
+      return value.getTime();
+    },
+    setSeconds: (value, args) => {
+      value.setSeconds(...dateArgs(args));
+      return value.getTime();
+    },
+    setTime: (value, args) => {
+      value.setTime(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCDate: (value, args) => {
+      value.setUTCDate(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCFullYear: (value, args) => {
+      value.setUTCFullYear(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCHours: (value, args) => {
+      value.setUTCHours(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCMilliseconds: (value, args) => {
+      value.setUTCMilliseconds(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCMinutes: (value, args) => {
+      value.setUTCMinutes(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCMonth: (value, args) => {
+      value.setUTCMonth(...dateArgs(args));
+      return value.getTime();
+    },
+    setUTCSeconds: (value, args) => {
+      value.setUTCSeconds(...dateArgs(args));
+      return value.getTime();
+    }
+  };
   function isCallable(value) {
     return value instanceof WxsClosure || value instanceof WxsNative;
   }
   function isPlainObject(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof RegExp) && !(value instanceof WxsClosure) && !(value instanceof WxsNative);
+    return typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof RegExp) && !(value instanceof Date) && !(value instanceof WxsClosure) && !(value instanceof WxsNative);
   }
   function createObject() {
     return /* @__PURE__ */ Object.create(null);
@@ -1393,6 +2062,7 @@
     if (typeof value === "number" || typeof value === "boolean") return String(value);
     if (Array.isArray(value)) return value.map((item) => item === null || item === void 0 ? "" : display(item)).join(",");
     if (value instanceof RegExp) return String(value);
+    if (value instanceof Date) return value.toString();
     if (value instanceof WxsClosure) return `[Function ${value.node.name ?? "anonymous"}]`;
     if (value instanceof WxsNative) return `[Function ${value.name}]`;
     return "[object Object]";
@@ -1429,6 +2099,7 @@
     if (value === null || value === void 0) return value;
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
     if (value instanceof RegExp) return String(value);
+    if (value instanceof Date) return value.toISOString();
     if (value instanceof WxsClosure || value instanceof WxsNative) {
       throw new WxsError("WXS_RUNTIME_ERROR", "A WXS function cannot cross the runtime boundary.");
     }
@@ -1782,6 +2453,7 @@
       if (value === null) return "object";
       if (Array.isArray(value)) return "object";
       if (value instanceof RegExp) return "object";
+      if (value instanceof Date) return "object";
       return typeof value;
     }
     binary(op, left, right) {
@@ -1898,6 +2570,7 @@
       if (typeof object2 === "boolean") return this.booleanMember(object2, key);
       if (Array.isArray(object2)) return this.arrayMember(object2, key);
       if (object2 instanceof RegExp) return this.regExpMember(object2, key);
+      if (object2 instanceof Date) return this.dateMember(object2, key);
       if (object2 instanceof WxsClosure) {
         if (key === "length") return object2.node.params.length;
         return void 0;
@@ -2106,6 +2779,13 @@
           return void 0;
       }
     }
+    dateMember(value, key) {
+      const getter = DATE_GETTERS[key];
+      if (getter !== void 0) return new WxsNative(key, () => getter(value));
+      const setter = DATE_SETTERS[key];
+      if (setter !== void 0) return new WxsNative(key, (args) => setter(value, args));
+      return void 0;
+    }
     installGlobals() {
       const define = (name, value) => this.globals.define(name, value);
       define("undefined", void 0);
@@ -2177,6 +2857,9 @@
       const array = createObject();
       array.isArray = new WxsNative("isArray", (args) => Array.isArray(args[0]));
       define("Array", array);
+      define("Number", new WxsNative("Number", (args) => args.length === 0 ? 0 : Number(args[0])));
+      define("String", new WxsNative("String", (args) => args.length === 0 ? "" : display(args[0])));
+      define("Boolean", new WxsNative("Boolean", (args) => Boolean(args[0])));
       define("parseInt", new WxsNative("parseInt", (args) => {
         const radix = args[1] === void 0 ? void 0 : Number(args[1]);
         return Number.parseInt(String(args[0]), radix);
@@ -2188,6 +2871,20 @@
       define("encodeURI", new WxsNative("encodeURI", (args) => encodeURI(String(args[0]))));
       define("decodeURIComponent", new WxsNative("decodeURIComponent", (args) => decodeURIComponent(String(args[0]))));
       define("encodeURIComponent", new WxsNative("encodeURIComponent", (args) => encodeURIComponent(String(args[0]))));
+      define("getDate", new WxsNative("getDate", (args) => {
+        const numbers = args.map((argument) => Number(argument));
+        if (numbers.length === 0) return /* @__PURE__ */ new Date();
+        if (numbers.length === 1) return new Date(numbers[0]);
+        return new Date(
+          numbers[0],
+          numbers[1] ?? 0,
+          numbers[2] ?? 1,
+          numbers[3] ?? 0,
+          numbers[4] ?? 0,
+          numbers[5] ?? 0,
+          numbers[6] ?? 0
+        );
+      }));
       define("getRegExp", new WxsNative("getRegExp", (args) => {
         const pattern = String(args[0] ?? "");
         const flags = args[1] === void 0 ? "" : String(args[1]);
@@ -2450,7 +3147,10 @@
         }
         handler = value;
       }
-      events[event.type] = event.catch ? { handler, catch: true } : { handler };
+      const key = event.capture ? `capture:${event.type}` : event.type;
+      const binding = event.catch ? { handler, catch: true } : { handler };
+      if (event.capture) binding.capture = true;
+      events[key] = binding;
     }
     const children = renderNodes(node.children, scope2, ctx, nodePath);
     if (node.component === void 0) {
@@ -2486,11 +3186,15 @@
     let instanceData = null;
     if (ctx.options.componentData) {
       try {
+        const id = hostProps.id;
+        const className = hostProps.class;
         instanceData = ctx.options.componentData({
           path: node.component,
           tag: node.tag,
           props: componentProps,
           instanceKey: nodePath,
+          ...typeof id === "string" ? { id } : {},
+          ...typeof className === "string" ? { className } : {},
           events
         });
       } catch (cause) {
@@ -2622,15 +3326,23 @@
         }
         case "for": {
           const list = evaluate(node.list, scope2, ctx, node.loc);
-          if (!Array.isArray(list) && (typeof list !== "object" || list === null)) {
+          let entries;
+          if (Array.isArray(list)) {
+            entries = list.map((item, index2) => [item, index2]);
+          } else if (typeof list === "string") {
+            entries = Array.from(list).map((item, index2) => [item, index2]);
+          } else if (typeof list === "object" && list !== null) {
+            entries = Object.values(list).map(
+              (item, index2) => [item, index2]
+            );
+          } else {
             if (list !== void 0 && list !== null) {
               ctx.diagnostics.push(
-                diagnostic("WXML_RENDER_WARNING", `wx:for needs an array or object, got ${typeof list}.`, node.loc)
+                diagnostic("WXML_RENDER_WARNING", `wx:for needs an array, object or string, got ${typeof list}.`, node.loc)
               );
             }
             break;
           }
-          const entries = Array.isArray(list) ? list.map((item, index2) => [item, index2]) : Object.values(list).map((item, index2) => [item, index2]);
           for (const [item, index2] of entries) {
             const childScope = { ...scope2, [node.item]: item, [node.index]: index2 };
             const key = keyFor(node, item, index2);
@@ -2708,7 +3420,7 @@
       props: { class: "wx-page" },
       children: nodes
     };
-    if (ctx.diagnostics.some((entry) => entry.code !== "WXML_RENDER_WARNING")) {
+    if (hasErrors(ctx.diagnostics)) {
       return { ok: false, diagnostics: ctx.diagnostics };
     }
     return { ok: true, value: tree, diagnostics: ctx.diagnostics };
@@ -2740,7 +3452,6 @@
     const cache = /* @__PURE__ */ new Map();
     const order = [];
     let loading = /* @__PURE__ */ new Set();
-    let currentFrom = "";
     function fail2(error) {
       return { ok: false, error, durationMs: 0 };
     }
@@ -2758,8 +3469,6 @@
       }
       loading.add(path);
       options.beforeEvaluate?.(path);
-      const previousFrom = currentFrom;
-      currentFrom = path;
       const wrapper = `globalThis.__qchatModuleFn = (function (require, module, exports) {
 ${code}
 });
@@ -2767,26 +3476,28 @@ true;`;
       const prepared = engine.evaluate(wrapper, path);
       if (!prepared.ok) {
         loading.delete(path);
-        currentFrom = previousFrom;
         options.afterEvaluate?.(path);
         return prepared;
       }
       const executed = engine.evaluate(
         `globalThis.__qchatModuleObj = { exports: {} };
-       globalThis.__qchatModuleFn(globalThis.__qchatRequireHost, globalThis.__qchatModuleObj, globalThis.__qchatModuleObj.exports);
+       globalThis.__qchatModuleFn(
+         function (request) { return globalThis.__qchatRequireHost(${JSON.stringify(path)}, request); },
+         globalThis.__qchatModuleObj,
+         globalThis.__qchatModuleObj.exports
+       );
        globalThis.__qchatModuleObj.exports`,
         `${path}#run`
       );
       loading.delete(path);
-      currentFrom = previousFrom;
       options.afterEvaluate?.(path);
       if (!executed.ok) return executed;
       cache.set(path, executed.value);
       order.push(path);
       return executed;
     }
-    engine.defineGlobal("__qchatRequireHost", (request) => {
-      const resolved = resolveModulePath(currentFrom, request);
+    engine.defineGlobal("__qchatRequireHost", (from, request) => {
+      const resolved = resolveModulePath(String(from), String(request));
       if (!resolved) throw new Error(`cannot resolve require(${JSON.stringify(request)})`);
       const result = loadModule(resolved);
       if (!result.ok) throw new Error(result.error?.message ?? "module load failed");
@@ -2808,6 +3519,12 @@ true;`;
   }
 
   // packages/miniapp-service-runtime/src/sdk.ts
+  var CAN_I_USE_COMPONENTS = COMPONENT_REGISTRY.filter((component) => component.status !== "Unsupported").map((component) => ({ name: component.name, properties: component.properties }));
+  var CAN_I_USE_PROPERTY_VALUES = {
+    "button.size": ["default", "mini"],
+    "input.type": ["text", "number", "digit", "idcard"],
+    "picker.mode": ["selector", "multiSelector", "date", "time", "datetime"]
+  };
   var SDK_SOURCE = String.raw`
 (function () {
   "use strict";
@@ -2819,6 +3536,8 @@ true;`;
   var componentInstances = Object.create(null);
   var stack = [];
   var opened = new Set();
+  var launchOptions = { path: "", query: {}, scene: 1001 };
+  var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
@@ -2840,14 +3559,80 @@ true;`;
   function post(kind, payload) { host.emit(JSON.stringify({ kind: kind, payload: payload })); }
   function clone(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
   function isTab(route) { return TAB_PAGES.indexOf(route) !== -1; }
+  var COMPONENT_CAPABILITIES = ${JSON.stringify(CAN_I_USE_COMPONENTS)};
+  var PROPERTY_VALUES = ${JSON.stringify(CAN_I_USE_PROPERTY_VALUES)};
+
+  // The minimum engine (QuickJS / JavaScriptCore) may not ship atob/btoa. The
+  // SDK defines them in pure JS so a package can depend on the documented
+  // globals instead of the host's build flags. The host's own definitions win.
+  function base64Encode(bytes) {
+    var table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var output = "";
+    for (var index = 0; index < bytes.length; index += 3) {
+      var first = bytes[index];
+      var second = index + 1 < bytes.length ? bytes[index + 1] : 0;
+      var third = index + 2 < bytes.length ? bytes[index + 2] : 0;
+      var chunk = (first << 16) | (second << 8) | third;
+      output += table[(chunk >> 18) & 63] + table[(chunk >> 12) & 63] +
+        (index + 1 < bytes.length ? table[(chunk >> 6) & 63] : "=") +
+        (index + 2 < bytes.length ? table[chunk & 63] : "=");
+    }
+    return output;
+  }
+  function base64Decode(text) {
+    var table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var clean = String(text).replace(/[^A-Za-z0-9+/=]/g, "");
+    var bytes = [];
+    for (var index = 0; index < clean.length; index += 4) {
+      var first = table.indexOf(clean.charAt(index));
+      var second = table.indexOf(clean.charAt(index + 1));
+      var third = clean.charAt(index + 2) === "=" ? -1 : table.indexOf(clean.charAt(index + 2));
+      var fourth = clean.charAt(index + 3) === "=" ? -1 : table.indexOf(clean.charAt(index + 3));
+      if (first < 0 || second < 0) break;
+      bytes.push(((first << 2) | (second >> 4)) & 255);
+      if (third >= 0) bytes.push(((second << 4) | (third >> 2)) & 255);
+      if (fourth >= 0) bytes.push(((third << 6) | fourth) & 255);
+    }
+    return bytes;
+  }
+  function binaryString(bytes) {
+    var text = "";
+    for (var index = 0; index < bytes.length; index += 1) text += String.fromCharCode(bytes[index]);
+    return text;
+  }
+  function microtask(callback) {
+    if (typeof globalThis.queueMicrotask === "function") globalThis.queueMicrotask(callback);
+    else Promise.resolve().then(callback);
+  }
+  if (typeof globalThis.atob !== "function") {
+    globalThis.atob = function (text) { return binaryString(base64Decode(text)); };
+  }
+  if (typeof globalThis.btoa !== "function") {
+    globalThis.btoa = function (text) {
+      var bytes = [];
+      var source = String(text);
+      for (var index = 0; index < source.length; index += 1) bytes.push(source.charCodeAt(index) & 255);
+      return base64Encode(bytes);
+    };
+  }
 
   function applyPath(target, key, value) {
-    var parts = String(key).split(".");
+    // WeChat accepts "a.b", "list[1]" and "list[1].name". Normalize the
+    // bracket form into the same dotted segments so both work in one code path.
+    var parts = String(key)
+      .replace(/\[([0-9]+)\]/g, ".$1")
+      .split(".")
+      .filter(function (part) { return part.length > 0; });
+    if (parts.length === 0) return;
     var cursor = target;
     for (var index = 0; index < parts.length - 1; index += 1) {
       var part = parts[index];
       if (FORBIDDEN[part]) throw new Error("forbidden setData path");
-      if (!cursor[part] || typeof cursor[part] !== "object") cursor[part] = {};
+      if (!cursor[part] || typeof cursor[part] !== "object") {
+        // A numeric segment means an array: "list[1].name" on a missing list
+        // should create [], not an object with a "1" key.
+        cursor[part] = /^(0|[1-9][0-9]*)$/.test(parts[index + 1]) ? [] : {};
+      }
       cursor = cursor[part];
     }
     var last = parts[parts.length - 1];
@@ -2855,7 +3640,7 @@ true;`;
     cursor[last] = value;
   }
 
-  function setData(patch) {
+  function setData(patch, callback) {
     var page = stack[stack.length - 1];
     if (!page) throw new Error("setData without a page");
     if (!patch || typeof patch !== "object") throw new Error("setData needs an object");
@@ -2865,6 +3650,7 @@ true;`;
     if (opened.has(page.pageId)) {
       post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
     }
+    if (typeof callback === "function") callback();
     return { ok: true };
   }
 
@@ -2876,9 +3662,135 @@ true;`;
   };
   globalThis.Component = function (options) {
     if (typeof host.currentRoute !== "string" || host.currentRoute.length === 0) throw new Error("Component() outside a module");
-    componentDefs[host.currentRoute] = options || {};
+    componentDefs[host.currentRoute] = withBehaviors(options || {});
   };
   globalThis.getCurrentPages = function () { return stack.slice(); };
+
+  // Behavior() is identity: the object keeps its data/properties/methods and
+  // Component() merges the list. A behavior may use another behavior, so the
+  // merge walks the chain and lets the component win over its behaviors.
+  globalThis.Behavior = function (options) {
+    return options && typeof options === "object" ? options : {};
+  };
+
+  function mergeBehavior(def, behavior, seen) {
+    if (!behavior || typeof behavior !== "object") return def;
+    if (seen.indexOf(behavior) !== -1) return def;
+    seen.push(behavior);
+    var inner = behavior.behaviors;
+    if (Array.isArray(inner)) {
+      for (var index = 0; index < inner.length; index += 1) {
+        mergeBehavior(def, inner[index], seen);
+      }
+    }
+    var merge = function (field) {
+      var source = behavior[field];
+      if (!source || typeof source !== "object") return;
+      var target = def[field] && typeof def[field] === "object" ? def[field] : {};
+      for (var key in source) {
+        if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+        if (field === "lifetimes" || field === "pageLifetimes") {
+          var previous = target[key];
+          var next = source[key];
+          if (typeof previous === "function" && typeof next === "function" && previous !== next) {
+            target[key] = (function (first, second) {
+              return function () {
+                first.apply(this, arguments);
+                second.apply(this, arguments);
+              };
+            })(previous, next);
+          } else if (target[key] === undefined) {
+            target[key] = next;
+          }
+        } else {
+          // A later behavior overrides an earlier one; the component's own
+          // members are applied after the whole chain.
+          target[key] = source[key];
+        }
+      }
+      def[field] = target;
+    };
+    merge("data");
+    merge("properties");
+    merge("methods");
+    merge("lifetimes");
+    merge("pageLifetimes");
+    if (!def.observers) def.observers = {};
+    var observers = behavior.observers;
+    if (observers && typeof observers === "object") {
+      for (var observerKey in observers) {
+        if (!Object.prototype.hasOwnProperty.call(observers, observerKey)) continue;
+        // Every behavior's observer runs, in composition order.
+        var previous = def.observers[observerKey];
+        var next = observers[observerKey];
+        if (typeof previous === "function" && previous !== next) {
+          def.observers[observerKey] = (function (first, second) {
+            return function () {
+              first.apply(this, arguments);
+              second.apply(this, arguments);
+            };
+          })(previous, next);
+        } else if (previous === undefined) {
+          def.observers[observerKey] = next;
+        }
+      }
+    }
+  }
+
+  function withBehaviors(def) {
+    var behaviors = def && def.behaviors;
+    if (!Array.isArray(behaviors) || behaviors.length === 0) return def;
+    var merged = {};
+    for (var key in def) {
+      if (Object.prototype.hasOwnProperty.call(def, key)) merged[key] = def[key];
+    }
+    merged.data = clone(def.data || {});
+    merged.properties = clone(def.properties || {});
+    merged.methods = {};
+    merged.lifetimes = {};
+    merged.pageLifetimes = {};
+    merged.observers = {};
+    // One seen list for the whole chain: a behavior reachable twice, directly
+    // and through another behavior, is merged once.
+    var seen = [];
+    for (var index = 0; index < behaviors.length; index += 1) {
+      mergeBehavior(merged, behaviors[index], seen);
+    }
+    // The component's own members override a behavior's members. Compose the
+    // lifetime callbacks rather than dropping one.
+    var compose = function (field) {
+      var own = def[field];
+      if (!own || typeof own !== "object") return;
+      var target = merged[field];
+      for (var name in own) {
+        if (!Object.prototype.hasOwnProperty.call(own, name)) continue;
+        var previous = target[name];
+        var next = own[name];
+        if (typeof previous === "function" && typeof next === "function" && previous !== next) {
+          target[name] = (function (first, second) {
+            return function () {
+              first.apply(this, arguments);
+              second.apply(this, arguments);
+            };
+          })(previous, next);
+        } else {
+          target[name] = next;
+        }
+      }
+    };
+    compose("methods");
+    compose("lifetimes");
+    compose("pageLifetimes");
+    compose("observers");
+    for (var dataKey in def.data || {}) {
+      if (Object.prototype.hasOwnProperty.call(def.data, dataKey)) merged.data[dataKey] = def.data[dataKey];
+    }
+    for (var propKey in def.properties || {}) {
+      if (Object.prototype.hasOwnProperty.call(def.properties, propKey)) merged.properties[propKey] = def.properties[propKey];
+    }
+    delete merged.behaviors;
+    return merged;
+  }
 
   // ------------------------------------------------------- components ----
   // A component instance belongs to the engine, never to the view. The host
@@ -2935,6 +3847,195 @@ true;`;
     if (observer) observer.call(instance, next, previous);
   }
 
+  /** observers: { "num, flag": fn } calls fn with every listed value. */
+  function runMultiObservers(def, instance, changed) {
+    var observers = def && def.observers;
+    if (!observers || typeof observers !== "object") return;
+    for (var key in observers) {
+      if (!Object.prototype.hasOwnProperty.call(observers, key)) continue;
+      if (key === "**" || key.indexOf(",") === -1 || typeof observers[key] !== "function") continue;
+      var fields = [];
+      var rawFields = key.split(",");
+      for (var index = 0; index < rawFields.length; index += 1) {
+        var field = rawFields[index].replace(/^\s+|\s+$/g, "");
+        if (field.length > 0) fields.push(field);
+      }
+      var relevant = false;
+      for (var fieldIndex = 0; fieldIndex < fields.length; fieldIndex += 1) {
+        if (changed[fields[fieldIndex]]) relevant = true;
+      }
+      if (!relevant) continue;
+      var values = [];
+      for (var valueIndex = 0; valueIndex < fields.length; valueIndex += 1) {
+        values.push(instance.data[fields[valueIndex]]);
+      }
+      var cacheKey = "__qchatObservers:" + key;
+      if (instance[cacheKey] && JSON.stringify(instance[cacheKey]) === JSON.stringify(values)) continue;
+      instance[cacheKey] = clone(values);
+      observers[key].apply(instance, values);
+    }
+  }
+
+  function selectorOf(instance) {
+    var selector = "#" + (instance.id || "");
+    return instance.id ? selector : "." + (String(instance.className || "").split(/\s+/)[0] || "");
+  }
+
+  function matchesInstance(instance, selector) {
+    if (typeof selector !== "string" || selector.length === 0) return false;
+    if (selector.charAt(0) === "#") return instance.id === selector.slice(1);
+    if (selector.charAt(0) === ".") {
+      var classes = String(instance.className || "").split(/\s+/);
+      return classes.indexOf(selector.slice(1)) !== -1;
+    }
+    return instance.path === selector || instance.is === selector;
+  }
+
+  function selectComponents(pageId, selector, all) {
+    var found = [];
+    var prefix = String(pageId) + ":";
+    for (var key in componentInstances) {
+      if (!Object.prototype.hasOwnProperty.call(componentInstances, key)) continue;
+      if (key.indexOf(prefix) !== 0) continue;
+      var instance = componentInstances[key];
+      if (matchesInstance(instance, selector)) {
+        found.push(instance);
+        if (!all) break;
+      }
+    }
+    return all ? found : found[0] || null;
+  }
+
+  function pageIdOfComponentKey(key) {
+    var index = String(key).indexOf(":");
+    return index === -1 ? "" : String(key).slice(0, index);
+  }
+
+  /** "p1:0.2#c.1" -> "p1:0.2"; the expander marks each component boundary. */
+  function parentComponentKey(key) {
+    var index = String(key).lastIndexOf("#c");
+    return index === -1 ? null : String(key).slice(0, index);
+  }
+
+  function ancestorComponentKeys(key) {
+    var chain = [];
+    var cursor = parentComponentKey(key);
+    while (cursor !== null && chain.indexOf(cursor) === -1) {
+      chain.push(cursor);
+      cursor = parentComponentKey(cursor);
+    }
+    return chain;
+  }
+
+  /** Resolve "../test-item/test-item" against the declaring component's path. */
+  function resolveRelationPath(basePath, relative) {
+    var raw = String(relative || "").replace(/^\.\//, "").replace(/^\//, "");
+    if (raw.length === 0) return "";
+    var segments = String(basePath).split("/");
+    segments.pop();
+    var parts = raw.split("/");
+    for (var index = 0; index < parts.length; index += 1) {
+      var part = parts[index];
+      if (part === "" || part === ".") continue;
+      if (part === "..") segments.pop();
+      else segments.push(part);
+    }
+    return segments.join("/");
+  }
+
+  function relationList(def, basePath) {
+    var relations = def && def.relations;
+    if (!relations || typeof relations !== "object") return [];
+    var list = [];
+    for (var key in relations) {
+      if (!Object.prototype.hasOwnProperty.call(relations, key)) continue;
+      var relation = relations[key] || {};
+      list.push({ key: key, path: resolveRelationPath(basePath, key), relation: relation });
+    }
+    return list;
+  }
+
+  function relationOptions(instance, otherPath) {
+    var def = componentDefs[instance.path] || {};
+    var list = relationList(def, instance.path);
+    for (var index = 0; index < list.length; index += 1) {
+      if (list[index].path === otherPath) return list[index].relation;
+    }
+    return null;
+  }
+
+  function relate(left, right, relation) {
+    left.__qchatLinked = left.__qchatLinked || Object.create(null);
+    right.__qchatLinked = right.__qchatLinked || Object.create(null);
+    if (left.__qchatLinked[right.key]) return;
+    left.__qchatLinked[right.key] = { instance: right, relation: relation };
+    right.__qchatLinked[left.key] = { instance: left, relation: relation };
+    if (typeof relation.linked === "function") relation.linked.call(left, right);
+    // The related component may declare its own relation too; its linked
+    // callback runs when the pair is made, whichever side mounted first.
+    var peer = relationOptions(right, left.path);
+    if (peer && peer !== relation && typeof peer.linked === "function") peer.linked.call(right, left);
+  }
+
+  function linkRelations(instance) {
+    var def = componentDefs[instance.path] || {};
+    var list = relationList(def, instance.path);
+    for (var index = 0; index < list.length; index += 1) {
+      var entry = list[index];
+      var options = entry.relation;
+      if (options.type === "parent") {
+        var chain = ancestorComponentKeys(instance.key);
+        for (var cursor = 0; cursor < chain.length; cursor += 1) {
+          var parent = componentInstances[chain[cursor]];
+          if (parent && parent.path === entry.path) {
+            relate(instance, parent, options);
+            break;
+          }
+        }
+        continue;
+      }
+      // A child relation links every component the instance already contains.
+      for (var key in componentInstances) {
+        if (!Object.prototype.hasOwnProperty.call(componentInstances, key)) continue;
+        var child = componentInstances[key];
+        if (child === instance || child.path !== entry.path) continue;
+        if (ancestorComponentKeys(child.key).indexOf(instance.key) === -1) continue;
+        relate(instance, child, options);
+      }
+    }
+  }
+
+  function unlinkRelations(instance) {
+    var linked = instance.__qchatLinked;
+    if (!linked) return;
+    for (var key in linked) {
+      if (!Object.prototype.hasOwnProperty.call(linked, key)) continue;
+      var entry = linked[key];
+      var other = entry.instance;
+      if (other) {
+        if (other.__qchatLinked) delete other.__qchatLinked[instance.key];
+        var own = entry.relation;
+        if (typeof own.unlinked === "function") own.unlinked.call(instance, other);
+        var peer = relationOptions(other, instance.path);
+        if (peer && peer !== own && typeof peer.unlinked === "function") peer.unlinked.call(other, instance);
+      }
+    }
+    instance.__qchatLinked = Object.create(null);
+  }
+
+  function relationNodes(instance, relative) {
+    var path = resolveRelationPath(instance.path, relative);
+    var found = [];
+    var linked = instance.__qchatLinked;
+    if (!linked) return found;
+    for (var key in linked) {
+      if (!Object.prototype.hasOwnProperty.call(linked, key)) continue;
+      var other = linked[key].instance;
+      if (other && other.path === path) found.push(other);
+    }
+    return found;
+  }
+
   function mountComponent(message) {
     var key = message && message.key;
     var path = message && message.path;
@@ -2944,6 +4045,7 @@ true;`;
     var def = componentDefs[path];
     if (!def) return { ok: false, code: "COMPONENT_UNSUPPORTED", message: "No Component() definition for " + path };
     var created = false;
+    var pageId = pageIdOfComponentKey(key);
     var instance = componentInstances[key];
     if (!instance) {
       created = true;
@@ -2951,6 +4053,8 @@ true;`;
         key: key,
         path: path,
         is: path,
+        id: typeof message.id === "string" ? message.id : "",
+        className: typeof message.className === "string" ? message.className : "",
         data: clone(def.data || {}),
         properties: {},
         dataset: {},
@@ -2972,10 +4076,17 @@ true;`;
         post("component.event", { key: instance.key, name: name, detail: clone(detail === undefined ? {} : detail) });
         return { ok: true };
       };
-      instance.selectComponent = function () { return null; };
-      instance.selectAllComponents = function () { return []; };
+      instance.selectComponent = function (selector) {
+        return selectComponents(pageId, selector, false);
+      };
+      instance.selectAllComponents = function (selector) {
+        return selectComponents(pageId, selector, true);
+      };
+      instance.getRelationNodes = function (relative) {
+        return relationNodes(instance, relative);
+      };
       instance.createSelectorQuery = function () {
-        throw { code: "API_UNSUPPORTED", message: "createSelectorQuery is not available in a component." };
+        return wx.createSelectorQuery();
       };
       componentInstances[key] = instance;
       // Component methods belong to the instance too, so an instance can call
@@ -2988,6 +4099,9 @@ true;`;
           instance[method] = methods[method];
         }
       }
+    } else {
+      if (typeof message.id === "string") instance.id = message.id;
+      if (typeof message.className === "string") instance.className = message.className;
     }
 
     var incoming = message.props && typeof message.props === "object" ? message.props : {};
@@ -2997,6 +4111,7 @@ true;`;
     for (name in declared) if (Object.prototype.hasOwnProperty.call(declared, name)) names[name] = 1;
     for (name in incoming) if (Object.prototype.hasOwnProperty.call(incoming, name)) names[name] = 1;
 
+    var changed = Object.create(null);
     for (name in names) {
       var spec = propertySpec(def, name);
       var raw = Object.prototype.hasOwnProperty.call(incoming, name) ? incoming[name] : undefined;
@@ -3007,6 +4122,7 @@ true;`;
       if (!sameValue(previous, next)) {
         instance.properties[name] = clone(next);
         instance.data[name] = clone(next);
+        changed[name] = 1;
         if (!created) runObserver(def, instance, name, next, previous);
       }
     }
@@ -3015,11 +4131,15 @@ true;`;
       instance.__mounting = true;
       try {
         callLifecycle(def, instance, "created");
+        runMultiObservers(def, instance, changed);
         callLifecycle(def, instance, "attached");
         callLifecycle(def, instance, "ready");
       } finally {
         delete instance.__mounting;
       }
+      linkRelations(instance);
+    } else {
+      runMultiObservers(def, instance, changed);
     }
     return { ok: true, data: clone(instance.data), created: created };
   }
@@ -3042,6 +4162,7 @@ true;`;
     var instance = typeof key === "string" ? componentInstances[key] : null;
     if (!instance) return { ok: true };
     var def = componentDefs[instance.path] || {};
+    unlinkRelations(instance);
     callLifecycle(def, instance, "detached");
     delete componentInstances[key];
     return { ok: true };
@@ -3198,7 +4319,173 @@ true;`;
     post("page.close", { pageId: page.pageId, route: page.route });
   }
 
-  function openPage(route, query, pageId, hidePrevious) {
+  function routeFromUrl(url) {
+    var text = String(url || "").replace(/^\//, "");
+    var mark = text.indexOf("?");
+    return mark === -1 ? text : text.slice(0, mark);
+  }
+
+  function createEventChannel() {
+    var listeners = Object.create(null);
+    var channel = {};
+    // The peer link and the delivery hook are non-enumerable: page data and
+    // getCurrentPages() are serialised, and a circular peer must never make
+    // them unserialisable. The public methods stay ordinary properties.
+    Object.defineProperty(channel, "__qchatPeer", { value: null, writable: true, enumerable: false });
+    channel.on = function (name, callback) {
+      if (typeof callback !== "function") return channel;
+      var list = listeners[name] || (listeners[name] = []);
+      if (list.indexOf(callback) === -1) list.push(callback);
+      return channel;
+    };
+    channel.once = function (name, callback) {
+      if (typeof callback !== "function") return channel;
+      function once() {
+        channel.off(name, once);
+        callback.apply(null, arguments);
+      }
+      return channel.on(name, once);
+    };
+    channel.off = function (name, callback) {
+      var list = listeners[name];
+      if (!list) return channel;
+      if (callback === undefined) {
+        delete listeners[name];
+        return channel;
+      }
+      var index = list.indexOf(callback);
+      if (index !== -1) list.splice(index, 1);
+      return channel;
+    };
+    channel.emit = function (name, data) {
+      var peer = channel.__qchatPeer;
+      if (peer) peer.__qchatDeliver(name, clone(data));
+      return channel;
+    };
+    channel.__qchatDeliver = function (name, data) {
+      var list = (listeners[name] || []).slice();
+      for (var index = 0; index < list.length; index += 1) {
+        try { list[index](clone(data)); } catch (error) { /* one listener cannot stop the rest */ }
+      }
+    };
+    return channel;
+  }
+
+  function eventChannelPair() {
+    var opener = createEventChannel();
+    var target = createEventChannel();
+    opener.__qchatPeer = target;
+    target.__qchatPeer = opener;
+    return { opener: opener, target: target };
+  }
+
+  var pendingChannels = Object.create(null);
+
+  function pageIntersectionObserver(options) {
+    var observer = {};
+    var targets = [];
+    var relative = { kind: "viewport", selector: "", margins: {} };
+    var scheduled = false;
+    function queryRect(selector) {
+      return asyncCall("qchat.query", { selector: selector, all: false, fields: { rect: true, size: true } })
+        .then(function (reply) {
+          var items = reply && Array.isArray(reply.items) ? reply.items : [];
+          return items.length > 0 ? items[0] : null;
+        }, function () {
+          return null;
+        });
+    }
+    function windowSize() {
+      try {
+        return syncCall("wx.getWindowInfo", {});
+      } catch (error) {
+        return {};
+      }
+    }
+    function measure() {
+      scheduled = false;
+      var win = windowSize();
+      var viewport = {
+        left: 0,
+        top: 0,
+        right: Number(win.windowWidth) || 0,
+        bottom: Number(win.windowHeight) || 0
+      };
+      var relativeQuery = relative.kind === "selector" && relative.selector
+        ? queryRect(relative.selector)
+        : Promise.resolve(null);
+      relativeQuery.then(function (relativeRect) {
+        var frame = relative.kind === "selector" && relativeRect
+          ? {
+            left: relativeRect.left,
+            top: relativeRect.top,
+            right: relativeRect.right,
+            bottom: relativeRect.bottom
+          }
+          : viewport;
+        for (var index = 0; index < targets.length; index += 1) {
+          (function (target) {
+            queryRect(target.selector).then(function (rect) {
+              var detail = {
+                intersectionRatio: 0,
+                intersectionRect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 },
+                boundingClientRect: rect || { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 },
+                relativeRect: frame,
+                time: Date.now()
+              };
+              if (rect) {
+                var left = Math.max(rect.left, frame.left);
+                var top = Math.max(rect.top, frame.top);
+                var right = Math.min(rect.right, frame.right);
+                var bottom = Math.min(rect.bottom, frame.bottom);
+                var width = Math.max(0, right - left);
+                var height = Math.max(0, bottom - top);
+                var area = Math.max(1, Number(rect.width) * Number(rect.height));
+                var ratio = Math.min(1, (width * height) / area);
+                detail.intersectionRatio = ratio;
+                detail.intersectionRect = { left: left, top: top, right: right, bottom: bottom, width: width, height: height };
+              }
+              try { target.callback(detail); } catch (error) { /* observed callback */ }
+            });
+          })(targets[index]);
+        }
+      });
+    }
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      microtask(measure);
+    }
+    observer.relativeToViewport = function (margins) {
+      relative = { kind: "viewport", selector: "", margins: margins || {} };
+      schedule();
+      return observer;
+    };
+    observer.relativeTo = function (selector, margins) {
+      relative = { kind: "selector", selector: String(selector || ""), margins: margins || {} };
+      schedule();
+      return observer;
+    };
+    observer.observe = function (selector, callback) {
+      if (typeof callback !== "function") return observer;
+      targets.push({ selector: String(selector || ""), callback: callback });
+      schedule();
+      return observer;
+    };
+    observer.disconnect = function () {
+      targets.length = 0;
+      return observer;
+    };
+    if (options && typeof options === "object") {
+      if (options.initialRatio !== undefined || options.thresholds !== undefined) {
+        // The View Runtime reports one measurement per observe(); thresholds
+        // that depend on a live scroll loop are not part of this version.
+      }
+    }
+    return observer;
+  }
+
+  function openPage(route, query, pageId, hidePrevious, config) {
     var options = pageDefs[route];
     if (!options) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
     if (stack.length >= MAX_STACK) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
@@ -3206,7 +4493,16 @@ true;`;
       var previous = stack[stack.length - 1];
       if (previous && typeof pageOptions(previous).onHide === "function") pageOptions(previous).onHide.call(previous);
     }
-    var page = { pageId: pageId, route: route, data: clone(options.data || {}) };
+    var page = {
+      pageId: pageId,
+      route: route,
+      options: clone(query || {}),
+      config: config && typeof config === "object" ? clone(config) : {},
+      data: clone(options.data || {})
+    };
+    var channel = pendingChannels[route];
+    delete pendingChannels[route];
+    page.__qchatOpenerChannel = channel ? channel.target : createEventChannel();
     // WeChat gives the page instance its own methods, so onLoad can call
     // this.refresh(). The lifecycle callbacks still come from pageDefs, so a
     // module that overwrites a page does not change the instance identity.
@@ -3218,9 +4514,14 @@ true;`;
       }
     }
     page.setData = setData;
+    page.getOpenerEventChannel = function () { return page.__qchatOpenerChannel; };
+    page.createSelectorQuery = function () { return wx.createSelectorQuery(); };
+    page.createIntersectionObserver = function (observerOptions) { return pageIntersectionObserver(observerOptions); };
+    page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
+    page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
     try {
-      if (typeof options.onLoad === "function") options.onLoad.call(page, query || {});
+      if (typeof options.onLoad === "function") options.onLoad.call(page, clone(query || {}));
       if (typeof options.onShow === "function") options.onShow.call(page);
     } catch (cause) {
       stack.pop();
@@ -3228,29 +4529,52 @@ true;`;
     }
     post("page.open", { pageId: pageId, route: route, data: clone(page.data) });
     opened.add(pageId);
+    // onReady runs after the first render. The host handles page.open
+    // synchronously, so a zero-delay task is after the page is on screen.
+    nativeSetTimeout(function () {
+      if (!opened.has(pageId)) return;
+      page.__qchatReady = true;
+      if (typeof options.onReady === "function") options.onReady.call(page);
+      notifyPageLifetimes(pageId, "show");
+    }, 0);
     return { ok: true, pageId: pageId, data: clone(page.data) };
   }
 
-  globalThis.__qchatOpenPage = function (route, query, pageId) {
-    return openPage(route, query, pageId);
+  function notifyPageLifetimes(pageId, name) {
+    var prefix = String(pageId) + ":";
+    for (var key in componentInstances) {
+      if (!Object.prototype.hasOwnProperty.call(componentInstances, key)) continue;
+      if (key.indexOf(prefix) !== 0) continue;
+      var instance = componentInstances[key];
+      var def = componentDefs[instance.path] || {};
+      var lifetimes = def.pageLifetimes;
+      var callback = lifetimes && typeof lifetimes[name] === "function" ? lifetimes[name] : null;
+      if (callback) {
+        try { callback.call(instance); } catch (error) { /* one component cannot stop the rest */ }
+      }
+    }
+  }
+
+  globalThis.__qchatOpenPage = function (route, query, pageId, config) {
+    return openPage(route, query, pageId, undefined, config);
   };
 
   // One primitive for every navigation API. The host allocates the page id and
   // loads the page module before calling this; the engine owns lifecycle and the
   // stack, and reports each change as a page.* message.
-  globalThis.__qchatNavigate = function (kind, route, query, pageId) {
-    if (kind === "open") return openPage(route, query, pageId);
+  globalThis.__qchatNavigate = function (kind, route, query, pageId, config) {
+    if (kind === "open") return openPage(route, query, pageId, undefined, config);
     if (!pageDefs[route]) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
 
     if (kind === "redirect") {
       if (stack.length === 0) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
       unload(stack.pop());
-      return openPage(route, query, pageId, false);
+      return openPage(route, query, pageId, false, config);
     }
 
     if (kind === "reLaunch") {
       while (stack.length > 0) unload(stack.pop());
-      return openPage(route, query, pageId);
+      return openPage(route, query, pageId, undefined, config);
     }
 
     if (kind === "switchTab") {
@@ -3259,7 +4583,7 @@ true;`;
       for (var index = 0; index < stack.length; index += 1) if (stack[index].route === route) existing = index;
       if (existing === -1) {
         while (stack.length > 0) unload(stack.pop());
-        return openPage(route, {}, pageId);
+        return openPage(route, {}, pageId, undefined, config);
       }
       var target = stack[existing];
       for (var cursor = stack.length - 1; cursor >= 0; cursor -= 1) {
@@ -3306,14 +4630,45 @@ true;`;
   };
 
   globalThis.__qchatAppLaunch = function (options) {
-    if (app && typeof app.onLaunch === "function") app.onLaunch.call(app, options || {});
-    if (app && typeof app.onShow === "function") app.onShow.call(app, options || {});
+    var value = options && typeof options === "object" ? options : {};
+    launchOptions = {
+      path: typeof value.path === "string" ? value.path : "",
+      query: value.query && typeof value.query === "object" ? clone(value.query) : {},
+      scene: typeof value.scene === "number" ? value.scene : 1001
+    };
+    if (app && typeof app.onLaunch === "function") app.onLaunch.call(app, value);
+    if (app && typeof app.onShow === "function") app.onShow.call(app, value);
+    callAppListeners("show", [value]);
     return { ok: true };
   };
   globalThis.__qchatAppHide = function () {
     if (app && typeof app.onHide === "function") app.onHide.call(app);
+    callAppListeners("hide", []);
     return { ok: true };
   };
+
+  function callAppListeners(name, args) {
+    var list = appListeners[name].slice();
+    for (var index = 0; index < list.length; index += 1) {
+      try { list[index].apply(null, args); } catch (error) { /* listener */ }
+    }
+  }
+  function appListener(name) {
+    return function (callback) {
+      if (typeof callback === "function" && appListeners[name].indexOf(callback) === -1) appListeners[name].push(callback);
+    };
+  }
+  function removeAppListener(name) {
+    return function (callback) {
+      var list = appListeners[name];
+      if (callback === undefined) {
+        list.length = 0;
+        return;
+      }
+      var index = list.indexOf(callback);
+      if (index !== -1) list.splice(index, 1);
+    };
+  }
   globalThis.__qchatClearTimers = function () {
     timers.forEach(function (id) { nativeClearTimeout(id); nativeClearInterval(id); });
     timers.clear();
@@ -3362,9 +4717,19 @@ true;`;
     throw (response && response.error) || { code: "API_FAILED", message: "The API call failed." };
   }
 
+  // A caller that ignores the returned Promise must not leave an unhandled
+  // rejection when the page closes with a call in flight. The original Promise
+  // still rejects for a caller that attached a handler; this only marks it as
+  // observed, which is also what WeChat does (it reports through
+  // App.onUnhandledRejection instead of aborting the service).
+  function observe(promise) {
+    promise.then(undefined, function () {});
+    return promise;
+  }
+
   function asyncCall(method, params, options) {
     var opts = options && typeof options === "object" ? options : {};
-    var promise = globalThis.__qchatCall(method, params || {});
+    var promise = observe(globalThis.__qchatCall(method, params || {}));
     if (typeof opts.success === "function" || typeof opts.fail === "function" || typeof opts.complete === "function") {
       promise.then(function (result) {
         if (typeof opts.success === "function") opts.success(result);
@@ -3375,6 +4740,28 @@ true;`;
       });
     }
     return promise;
+  }
+
+  // Some WeChat APIs have a synchronous twin but are still documented with a
+  // callback/Promise form. Reading the sync value and delivering it in a
+  // microtask behaves the same for page code and keeps working on the device
+  // engine, where the asynchronous bridge does not implement these calls.
+  function asyncFromSync(syncMethod, params, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return observe(new Promise(function (resolve, reject) {
+      microtask(function () {
+        try {
+          var value = syncCall(syncMethod, params || {});
+          if (typeof opts.success === "function") opts.success(value);
+          if (typeof opts.complete === "function") opts.complete(value);
+          resolve(value);
+        } catch (error) {
+          if (typeof opts.fail === "function") opts.fail(error);
+          if (typeof opts.complete === "function") opts.complete(error);
+          reject(error);
+        }
+      });
+    }));
   }
 
   function requiredString(options, name) {
@@ -3401,9 +4788,47 @@ true;`;
   }
 
   var wx = {};
+  wx.onError = appListener("error");
+  wx.offError = removeAppListener("error");
+  wx.onUnhandledRejection = appListener("unhandled");
+  wx.offUnhandledRejection = removeAppListener("unhandled");
+  wx.onPageNotFound = appListener("notFound");
+  wx.offPageNotFound = removeAppListener("notFound");
+  wx.onAppShow = appListener("show");
+  wx.offAppShow = removeAppListener("show");
+  wx.onAppHide = appListener("hide");
+  wx.offAppHide = removeAppListener("hide");
+  function channelNavigation(method, url, options, channel) {
+    var opts = options && typeof options === "object" ? options : {};
+    var route = routeFromUrl(url);
+    var events = opts.events;
+    if (events && typeof events === "object" && channel) {
+      for (var name in events) {
+        if (Object.prototype.hasOwnProperty.call(events, name) && typeof events[name] === "function") {
+          channel.opener.on(name, events[name]);
+        }
+      }
+    }
+    if (route) pendingChannels[route] = channel;
+    var promise = globalThis.__qchatCall(method, { url: url });
+    var handled = promise.then(function (result) {
+      if (route && pendingChannels[route] === channel) delete pendingChannels[route];
+      var value = result && typeof result === "object" ? result : {};
+      value.eventChannel = channel.opener;
+      if (typeof opts.success === "function") opts.success(value);
+      if (typeof opts.complete === "function") opts.complete(value);
+      return value;
+    }, function (error) {
+      if (route && pendingChannels[route] === channel) delete pendingChannels[route];
+      if (typeof opts.fail === "function") opts.fail(error);
+      if (typeof opts.complete === "function") opts.complete(error);
+      throw error;
+    });
+    return handled;
+  }
   wx.navigateTo = function (options) {
-    var params = { url: requiredString(options, "url") };
-    return asyncCall("wx.navigateTo", params, options);
+    var url = requiredString(options, "url");
+    return channelNavigation("wx.navigateTo", url, options, eventChannelPair());
   };
   wx.redirectTo = function (options) {
     var params = { url: requiredString(options, "url") };
@@ -3747,7 +5172,7 @@ true;`;
     if (!item || typeof item !== "object") return item;
     var result = {};
     for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
-    if (fields && fields.node === true && result.tag === "canvas") {
+    if (fields && fields.node === true && (result.tag === "canvas" || result.tag === "wx-canvas")) {
       result.node = canvasNode(result.id || result.canvasId || "", result);
     }
     return result;
@@ -3758,17 +5183,21 @@ true;`;
   wx.createSelectorQuery = function () {
     var queries = [];
     var query = {};
-    function NodesRef(selector, all) {
+    function NodesRef(selector, all, viewport) {
       this.__qchatSelector = selector;
       this.__qchatAll = all;
+      this.__qchatViewport = viewport === true;
       this.__qchatFields = {};
       this.__qchatCallback = null;
     }
+    // NodesRef methods return the SelectorQuery in WeChat, which is why page
+    // code can write select(...).fields(...).exec(...) in one chain. Returning
+    // the node itself made .exec undefined even though the query worked.
     NodesRef.prototype.fields = function (fields, callback) {
       this.__qchatFields = fields || {};
       this.__qchatCallback = typeof callback === "function" ? callback : null;
       queries.push(this);
-      return this;
+      return query;
     };
     NodesRef.prototype.boundingClientRect = function (callback) {
       return this.fields({ rect: true, size: true }, callback);
@@ -3782,15 +5211,19 @@ true;`;
     query.in = function () { return query; };
     query.select = function (selector) { return new NodesRef(selector, false); };
     query.selectAll = function (selector) { return new NodesRef(selector, true); };
+    query.selectViewport = function () { return new NodesRef("", false, true); };
     query.exec = function (callback) {
       var list = queries.slice(0);
       var promises = [];
       for (var index = 0; index < list.length; index += 1) {
+        // A host that cannot answer one node still answers the whole query:
+        // WeChat reports the failed node as null so the other callbacks run.
         promises.push(asyncCall("qchat.query", {
           selector: list[index].__qchatSelector,
           all: list[index].__qchatAll,
+          viewport: list[index].__qchatViewport === true,
           fields: list[index].__qchatFields
-        }));
+        }).catch(function () { return null; }));
       }
       var promise = Promise.all(promises).then(function (replies) {
         var output = [];
@@ -3975,6 +5408,252 @@ true;`;
   wx.getSystemInfoSync = function () {
     return syncCall("wx.getSystemInfoSync", {});
   };
+  wx.getSystemInfo = function (options) {
+    return asyncFromSync("wx.getSystemInfoSync", {}, options);
+  };
+  wx.getSystemInfoAsync = function (options) {
+    return asyncFromSync("wx.getSystemInfoSync", {}, options);
+  };
+  wx.getDeviceInfo = function () {
+    return syncCall("wx.getDeviceInfo", {});
+  };
+  wx.getAppBaseInfo = function () {
+    return syncCall("wx.getAppBaseInfo", {});
+  };
+  wx.getLaunchOptionsSync = function () {
+    return clone(launchOptions);
+  };
+  wx.getEnterOptionsSync = function () {
+    return clone(launchOptions);
+  };
+  wx.getAccountInfoSync = function () {
+    return syncCall("wx.getAccountInfoSync", {});
+  };
+  wx.getAppAuthorizeSetting = function () {
+    return syncCall("wx.getAppAuthorizeSetting", {});
+  };
+  wx.getSystemSetting = function () {
+    return syncCall("wx.getSystemSetting", {});
+  };
+
+  wx.getStorageInfoSync = function () {
+    return syncCall("wx.getStorageInfoSync", {});
+  };
+  wx.getStorageInfo = function (options) {
+    return asyncFromSync("wx.getStorageInfoSync", {}, options);
+  };
+  wx.getNetworkType = function (options) {
+    return asyncCall("wx.getNetworkType", {}, options);
+  };
+  wx.getBatteryInfoSync = function () {
+    return syncCall("wx.getBatteryInfoSync", {});
+  };
+  wx.getBatteryInfo = function (options) {
+    return asyncFromSync("wx.getBatteryInfoSync", {}, options);
+  };
+  wx.getSetting = function (options) {
+    return asyncCall("wx.getSetting", {}, options);
+  };
+  wx.checkSession = function (options) {
+    return asyncCall("wx.checkSession", {}, options);
+  };
+
+  // ------------------------------------------------------------ base64 ----
+  function bytesOf(value) {
+    if (value === null || value === undefined) return [];
+    if (typeof ArrayBuffer !== "undefined" && value instanceof ArrayBuffer) {
+      return Array.prototype.slice.call(new Uint8Array(value));
+    }
+    if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(value)) {
+      return Array.prototype.slice.call(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+    }
+    if (Array.isArray(value)) return value.slice();
+    return [];
+  }
+  wx.arrayBufferToBase64 = function (buffer) {
+    return base64Encode(bytesOf(buffer));
+  };
+  wx.base64ToArrayBuffer = function (text) {
+    var bytes = base64Decode(text);
+    var buffer = new ArrayBuffer(bytes.length);
+    var view = new Uint8Array(buffer);
+    for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
+    return buffer;
+  };
+  wx.nextTick = function (callback) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    microtask(callback);
+  };
+
+  // --------------------------------------------------------- animation ----
+  var ANIMATION_METHODS = ["translateX", "translateY", "translateZ", "translate",
+    "rotate", "rotateX", "rotateY", "rotateZ", "scale", "scaleX", "scaleY",
+    "skewX", "skewY", "opacity", "backgroundColor", "width", "height"];
+  wx.createAnimation = function (options) {
+    var defaults = options && typeof options === "object" ? options : {};
+    var steps = [];
+    var current = [];
+    var animation = {};
+    function transitionOf(option) {
+      var value = option && typeof option === "object" ? option : {};
+      return {
+        duration: value.duration === undefined ? (defaults.duration === undefined ? 400 : defaults.duration) : value.duration,
+        delay: value.delay === undefined ? (defaults.delay === undefined ? 0 : defaults.delay) : value.delay,
+        timingFunction: value.timingFunction === undefined
+          ? (defaults.timingFunction === undefined ? "linear" : defaults.timingFunction)
+          : value.timingFunction
+      };
+    }
+    for (var methodIndex = 0; methodIndex < ANIMATION_METHODS.length; methodIndex += 1) {
+      (function (type) {
+        animation[type] = function () {
+          current.push({ type: type, args: Array.prototype.slice.call(arguments) });
+          return animation;
+        };
+      })(ANIMATION_METHODS[methodIndex]);
+    }
+    animation.step = function (option) {
+      steps.push({ animates: current, option: { transition: transitionOf(option) } });
+      current = [];
+      return animation;
+    };
+    animation.export = function () {
+      return { actions: clone(steps) };
+    };
+    return animation;
+  };
+
+  // ------------------------------------------------------ managers ----
+  wx.getUpdateManager = function () {
+    var listeners = { check: [], ready: [], failed: [] };
+    function add(name, callback) {
+      if (typeof callback === "function") listeners[name].push(callback);
+      return manager;
+    }
+    var manager = {
+      onCheckForUpdate: function (callback) { return add("check", callback); },
+      onUpdateReady: function (callback) { return add("ready", callback); },
+      onUpdateFailed: function (callback) { return add("failed", callback); },
+      applyUpdate: function () { return undefined; }
+    };
+    return manager;
+  };
+  wx.getPerformance = function () {
+    var origin = Date.now();
+    return {
+      now: function () { return Date.now() - origin; },
+      timeOrigin: origin,
+      memory: undefined
+    };
+  };
+  function logManager() {
+    function log(level) {
+      return function () {
+        try { console[level].apply(console, Array.prototype.slice.call(arguments)); } catch (error) { /* console */ }
+      };
+    }
+    return {
+      log: log("log"),
+      info: log("log"),
+      warn: log("warn"),
+      error: log("error"),
+      debug: log("log"),
+      setFilterMsg: function () { return undefined; },
+      addFilterMsg: function () { return undefined; }
+    };
+  }
+  wx.getLogManager = function () { return logManager(); };
+  wx.getRealtimeLogManager = function () { return logManager(); };
+  wx.setEnableDebug = function () { return undefined; };
+
+  // ------------------------------------------------------ observers ----
+  wx.createIntersectionObserver = function (_component, options) {
+    return pageIntersectionObserver(options);
+  };
+  wx.createMediaQueryObserver = function (_component) {
+    var observer = {};
+    var media = null;
+    observer.observe = function (descriptor, callback) {
+      var query = "(min-width: " + (descriptor && descriptor.minWidth !== undefined ? descriptor.minWidth : 0) + "px)";
+      if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        media = window.matchMedia(query);
+        if (typeof callback === "function") callback({ matches: media.matches });
+      } else if (typeof callback === "function") {
+        callback({ matches: false });
+      }
+      return observer;
+    };
+    observer.disconnect = function () { media = null; };
+    return observer;
+  };
+
+  // ------------------------------------------------------ page APIs ----
+  function currentPage() { return stack[stack.length - 1] || null; }
+  function pageCommand(command, params) {
+    return asyncCall("qchat.page", { command: command, params: params || {} });
+  }
+  wx.pageScrollTo = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.scrollTop !== undefined) params.scrollTop = opts.scrollTop;
+    if (opts.scrollLeft !== undefined) params.scrollLeft = opts.scrollLeft;
+    if (opts.duration !== undefined) params.duration = opts.duration;
+    if (opts.selector !== undefined) params.selector = opts.selector;
+    return pageCommand("scrollTo", params);
+  };
+  wx.startPullDownRefresh = function (options) {
+    var page = currentPage();
+    var promise = pageCommand("startPullDownRefresh", {});
+    if (page && typeof pageOptions(page).onPullDownRefresh === "function") {
+      try { pageOptions(page).onPullDownRefresh.call(page); } catch (error) { /* page handler */ }
+    }
+    if (options && typeof options === "object" && typeof options.success === "function") {
+      promise.then(options.success, options.fail);
+    }
+    return promise;
+  };
+  wx.stopPullDownRefresh = function (options) {
+    var promise = pageCommand("stopPullDownRefresh", {});
+    if (options && typeof options === "object" && typeof options.success === "function") {
+      promise.then(options.success, options.fail);
+    }
+    return promise;
+  };
+
+  // ------------------------------------------------------- canIUse ----
+  function capabilityFor(name) {
+    for (var index = 0; index < COMPONENT_CAPABILITIES.length; index += 1) {
+      if (COMPONENT_CAPABILITIES[index].name === name) return COMPONENT_CAPABILITIES[index];
+    }
+    return null;
+  }
+  wx.canIUse = function (key) {
+    if (typeof key !== "string" || key.length === 0 || key.length > 256) return false;
+    var parts = key.split(".");
+    if (parts[0] === "wx") parts.shift();
+    if (parts.length === 0) return false;
+    if (parts.length === 1) {
+      return typeof wx[parts[0]] === "function" || capabilityFor(parts[0]) !== null;
+    }
+    if (typeof wx[parts[0]] === "function") {
+      if (parts.length === 2) return true;
+      // Result-field claims: the host returns the documented system fields.
+      if (parts[1] === "return" || parts[1] === "success") {
+        return ["getSystemInfoSync", "getSystemInfo"].indexOf(parts[0]) !== -1;
+      }
+      // Option-object claims are only true where the API really accepts it.
+      return false;
+    }
+    var component = capabilityFor(parts[0]);
+    if (!component) return false;
+    if (parts.length === 2) return component.properties.indexOf(parts[1]) !== -1;
+    if (parts.length === 3) {
+      if (component.properties.indexOf(parts[1]) === -1) return false;
+      var values = PROPERTY_VALUES[parts[0] + "." + parts[1]];
+      return Array.isArray(values) && values.indexOf(parts[2]) !== -1;
+    }
+    return false;
+  };
 
   wx.onThemeChange = function (callback) {
     if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
@@ -4111,20 +5790,20 @@ true;`;
       appLaunch(input) {
         return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
       },
-      open(route, query, pageId) {
+      open(route, query, pageId, config) {
         if (!/^p[0-9]{1,6}$/.test(pageId)) {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
         }
-        return after(() => engine.call("__qchatOpenPage", [route, query, pageId]));
+        return after(() => engine.call("__qchatOpenPage", [route, query, pageId, config ?? {}]));
       },
-      navigate(kind, route, query, pageId) {
+      navigate(kind, route, query, pageId, config) {
         if (!/^p[0-9]{1,6}$/.test(pageId)) {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
         }
         if (kind !== "open" && kind !== "redirect" && kind !== "reLaunch" && kind !== "switchTab") {
           return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "Unknown navigation kind."), durationMs: 0 };
         }
-        return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId]));
+        return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId, config ?? {}]));
       },
       deliver(event) {
         return after(() => engine.call("__qchatDeliver", [JSON.stringify(event)]));
@@ -4152,7 +5831,13 @@ true;`;
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid component path."), durationMs: 0 };
         }
         return after(() => engine.call("__qchatComponentMount", [
-          JSON.stringify({ key: input.key, path: input.path, props: input.props ?? {} })
+          JSON.stringify({
+            key: input.key,
+            path: input.path,
+            props: input.props ?? {},
+            ...typeof input.id === "string" ? { id: input.id } : {},
+            ...typeof input.className === "string" ? { className: input.className } : {}
+          })
         ]));
       },
       componentDeliver(input) {
@@ -4719,7 +6404,13 @@ true;`;
             ensure(sdk.loadPage(request.path), `load component ${request.path}`);
             loadedModules.add(request.path);
           }
-          const mounted = sdk.componentMount({ key, path: request.path, props: request.props });
+          const mounted = sdk.componentMount({
+            key,
+            path: request.path,
+            props: request.props,
+            ...typeof request.id === "string" ? { id: request.id } : {},
+            ...typeof request.className === "string" ? { className: request.className } : {}
+          });
           ensure(mounted, `mount component ${request.path}`);
           const value = mounted.value;
           if (!value || value.ok !== true || typeof value.data !== "object" || value.data === null) {
@@ -5050,6 +6741,77 @@ true;`;
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInfo };
+        case "wx.getDeviceInfo": {
+          const result = {};
+          for (const field of ["brand", "model", "system", "platform", "pixelRatio", "abi", "benchmarkLevel", "cpuType", "deviceAbi", "memorySize"]) {
+            if (Object.prototype.hasOwnProperty.call(systemInfo, field)) result[field] = systemInfo[field];
+          }
+          return { ok: true, result };
+        }
+        case "wx.getAppBaseInfo": {
+          const result = {
+            SDKVersion: config.baseLibraryVersion,
+            version: config.appVersion,
+            theme: hostTheme,
+            enableDebug: false,
+            host: "QChat"
+          };
+          if (Object.prototype.hasOwnProperty.call(systemInfo, "language")) result.language = systemInfo.language;
+          return { ok: true, result };
+        }
+        case "wx.getAccountInfoSync":
+          return {
+            ok: true,
+            result: {
+              miniProgram: {
+                appId: config.appId,
+                envVersion: "release",
+                version: config.appVersion
+              }
+            }
+          };
+        case "wx.getAppAuthorizeSetting":
+          return {
+            ok: true,
+            result: {
+              albumAuthorized: "not determined",
+              cameraAuthorized: "not determined",
+              locationAuthorized: "not determined",
+              microphoneAuthorized: "not determined",
+              notificationAuthorized: "not determined",
+              locationReducedAccuracy: false,
+              locationAccuracy: "full"
+            }
+          };
+        case "wx.getSystemSetting": {
+          const result = {};
+          const setting = config.systemSetting ?? {};
+          for (const field of ["bluetoothEnabled", "locationEnabled", "wifiEnabled", "deviceOrientation"]) {
+            if (Object.prototype.hasOwnProperty.call(setting, field)) result[field] = setting[field];
+          }
+          return { ok: true, result };
+        }
+        case "wx.getStorageInfoSync": {
+          let bytes = 0;
+          for (const entry of Object.entries(storage)) {
+            bytes += utf8Length(entry[0]) + utf8Length(JSON.stringify(entry[1]) ?? "");
+          }
+          return {
+            ok: true,
+            result: {
+              keys: Object.keys(storage),
+              currentSize: Math.ceil(bytes / 1024),
+              limitSize: Math.floor(10 * 1024 * 1024 / 1024)
+            }
+          };
+        }
+        case "wx.getBatteryInfoSync": {
+          const info = config.batteryInfo;
+          if (!info || typeof info.level !== "number" || typeof info.isCharging !== "boolean") {
+            return { ok: false, error: { code: "API_UNSUPPORTED", message: "The host has no battery information." } };
+          }
+          return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
+        }
         default:
           return {
             ok: false,
@@ -5137,7 +6899,13 @@ true;`;
         loadedModules.add(`${parsed.route}.js`);
       }
       pageSequence += 1;
-      const step = sdk.navigate(kind, parsed.route, parsed.query, `p${pageSequence}`);
+      const step = sdk.navigate(
+        kind,
+        parsed.route,
+        parsed.query,
+        `p${pageSequence}`,
+        pkg.pages.get(parsed.route)?.config
+      );
       const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
       return refusal ? { ok: false, error: refusal } : { ok: true };
     }
@@ -5260,7 +7028,7 @@ true;`;
         loadedModules.add(`${route}.js`);
       }
       const pageQuery = payload.query === void 0 ? query : asObject(payload.query, "query");
-      ensure(sdk.open(route, pageQuery, pageId), `open ${route}`);
+      ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
     }
     function event(payload) {
       const handler = stringField(payload.handler, "handler");

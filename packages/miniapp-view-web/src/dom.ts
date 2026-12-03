@@ -50,6 +50,9 @@ export interface DomElementLike extends DomNodeLike {
   readonly tagName?: string;
   readonly clientWidth?: number;
   readonly clientHeight?: number;
+  /** Scroll offset when the element is the page scroll owner. */
+  scrollTop?: number;
+  scrollLeft?: number;
   readonly dataset?: Record<string, string | undefined>;
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
@@ -65,8 +68,16 @@ export interface DomElementLike extends DomNodeLike {
   appendChild(child: DomNodeLike): void;
   insertBefore(child: DomNodeLike, reference: DomNodeLike | null): void;
   removeChild(child: DomNodeLike): void;
-  addEventListener(type: string, listener: (event: DomEventLike) => void): void;
-  removeEventListener(type: string, listener: (event: DomEventLike) => void): void;
+  addEventListener(
+    type: string,
+    listener: (event: DomEventLike) => void,
+    options?: { capture?: boolean },
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: (event: DomEventLike) => void,
+    options?: { capture?: boolean },
+  ): void;
 }
 
 export interface DomDocumentLike {
@@ -122,6 +133,7 @@ interface ListenerRecord {
   type: string;
   handler: (event: DomEvent) => void;
   wrapped: (event: DomEventLike) => void;
+  capture: boolean;
 }
 
 function safeDetail(value: unknown): Record<string, unknown> {
@@ -228,17 +240,18 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
       value: string,
       type: string,
       listener: (event: DomEvent) => void,
-      options?: { stopPropagation?: boolean },
+      options?: { stopPropagation?: boolean; capture?: boolean },
     ): void {
       const target = element(value);
       const domType = WXML_TO_DOM_EVENT[type] ?? type;
+      const capture = options?.capture === true;
       const wrapped = (event: DomEventLike): void => {
         if (options?.stopPropagation) event.stopPropagation();
         listener(toDomEvent(type, event));
       };
-      target.addEventListener(domType, wrapped);
+      target.addEventListener(domType, wrapped, { capture });
       const records = listeners.get(value) ?? [];
-      records.push({ type, handler: listener, wrapped });
+      records.push({ type, handler: listener, wrapped, capture });
       listeners.set(value, records);
     },
 
@@ -248,7 +261,11 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
       const index = records.findIndex((record) => record.type === type && record.handler === listener);
       if (index === -1) return;
       const [record] = records.splice(index, 1);
-      element(value).removeEventListener(WXML_TO_DOM_EVENT[type] ?? type, record.wrapped);
+      element(value).removeEventListener(
+        WXML_TO_DOM_EVENT[type] ?? type,
+        record.wrapped,
+        { capture: record.capture },
+      );
       if (records.length === 0) listeners.delete(value);
     },
 
@@ -265,7 +282,11 @@ export function createBrowserDomAdapter(document: DomDocumentLike, root: DomElem
         if (!entry || entry.kind !== "element") continue;
         const target = entry.node as DomElementLike;
         for (const record of records) {
-          target.removeEventListener(WXML_TO_DOM_EVENT[record.type] ?? record.type, record.wrapped);
+          target.removeEventListener(
+            WXML_TO_DOM_EVENT[record.type] ?? record.type,
+            record.wrapped,
+            { capture: record.capture },
+          );
         }
       }
       listeners.clear();

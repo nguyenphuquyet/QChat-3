@@ -67,7 +67,8 @@ type WxsValue =
   | WxsValue[]
   | WxsClosure
   | WxsNative
-  | RegExp;
+  | RegExp
+  | Date;
 
 interface WxsObject {
   [key: string]: WxsValue;
@@ -147,6 +148,116 @@ const ARRAY_METHODS = new Set([
 
 const REGEXP_METHODS = new Set(["test", "exec"]);
 
+/** Read-only Date accessors WXS documents; every one returns a number/string. */
+const DATE_GETTERS: Record<string, (value: Date) => number | string> = {
+  getDate: (value) => value.getDate(),
+  getDay: (value) => value.getDay(),
+  getFullYear: (value) => value.getFullYear(),
+  getHours: (value) => value.getHours(),
+  getMilliseconds: (value) => value.getMilliseconds(),
+  getMinutes: (value) => value.getMinutes(),
+  getMonth: (value) => value.getMonth(),
+  getSeconds: (value) => value.getSeconds(),
+  getTime: (value) => value.getTime(),
+  getTimezoneOffset: (value) => value.getTimezoneOffset(),
+  getUTCDate: (value) => value.getUTCDate(),
+  getUTCDay: (value) => value.getUTCDay(),
+  getUTCFullYear: (value) => value.getUTCFullYear(),
+  getUTCHours: (value) => value.getUTCHours(),
+  getUTCMilliseconds: (value) => value.getUTCMilliseconds(),
+  getUTCMinutes: (value) => value.getUTCMinutes(),
+  getUTCMonth: (value) => value.getUTCMonth(),
+  getUTCSeconds: (value) => value.getUTCSeconds(),
+  toDateString: (value) => value.toDateString(),
+  toISOString: (value) => value.toISOString(),
+  toJSON: (value) => value.toJSON(),
+  toLocaleDateString: (value) => value.toLocaleDateString(),
+  toLocaleString: (value: Date) => value.toLocaleString(),
+  toLocaleTimeString: (value: Date) => value.toLocaleTimeString(),
+  toTimeString: (value: Date) => value.toTimeString(),
+  toUTCString: (value: Date) => value.toUTCString(),
+  toString: (value: Date) => value.toString(),
+  valueOf: (value: Date) => value.valueOf(),
+};
+
+/**
+ * Present arguments as numbers. A setter called with one argument must not
+ * turn the documented optional parts into `NaN`, which would invalidate the
+ * Date and make every later read useless.
+ */
+function dateArgs(args: WxsValue[]): number[] {
+  const values: number[] = [];
+  for (const argument of args) {
+    if (argument === undefined) break;
+    values.push(Number(argument));
+  }
+  return values;
+}
+
+/** Date setters mutate the WXS-owned Date and return the new timestamp. */
+const DATE_SETTERS: Record<string, (value: Date, args: WxsValue[]) => number> = {
+  setDate: (value, args) => {
+    value.setDate(...(dateArgs(args) as [number]));
+    return value.getTime();
+  },
+  setFullYear: (value, args) => {
+    value.setFullYear(...(dateArgs(args) as [number, number, number]));
+    return value.getTime();
+  },
+  setHours: (value, args) => {
+    value.setHours(...(dateArgs(args) as [number, number, number, number]));
+    return value.getTime();
+  },
+  setMilliseconds: (value, args) => {
+    value.setMilliseconds(...(dateArgs(args) as [number]));
+    return value.getTime();
+  },
+  setMinutes: (value, args) => {
+    value.setMinutes(...(dateArgs(args) as [number, number, number]));
+    return value.getTime();
+  },
+  setMonth: (value, args) => {
+    value.setMonth(...(dateArgs(args) as [number, number]));
+    return value.getTime();
+  },
+  setSeconds: (value, args) => {
+    value.setSeconds(...(dateArgs(args) as [number, number]));
+    return value.getTime();
+  },
+  setTime: (value, args) => {
+    value.setTime(...(dateArgs(args) as [number]));
+    return value.getTime();
+  },
+  setUTCDate: (value, args) => {
+    value.setUTCDate(...(dateArgs(args) as [number]));
+    return value.getTime();
+  },
+  setUTCFullYear: (value, args) => {
+    value.setUTCFullYear(...(dateArgs(args) as [number, number, number]));
+    return value.getTime();
+  },
+  setUTCHours: (value, args) => {
+    value.setUTCHours(...(dateArgs(args) as [number, number, number, number]));
+    return value.getTime();
+  },
+  setUTCMilliseconds: (value, args) => {
+    value.setUTCMilliseconds(...(dateArgs(args) as [number]));
+    return value.getTime();
+  },
+  setUTCMinutes: (value, args) => {
+    value.setUTCMinutes(...(dateArgs(args) as [number, number, number]));
+    return value.getTime();
+  },
+  setUTCMonth: (value, args) => {
+    value.setUTCMonth(...(dateArgs(args) as [number, number]));
+    return value.getTime();
+  },
+  setUTCSeconds: (value, args) => {
+    value.setUTCSeconds(...(dateArgs(args) as [number, number]));
+    return value.getTime();
+  },
+};
+
 function isCallable(value: WxsValue): value is WxsFunction {
   return value instanceof WxsClosure || value instanceof WxsNative;
 }
@@ -156,6 +267,7 @@ function isPlainObject(value: WxsValue): value is WxsObject {
     && value !== null
     && !Array.isArray(value)
     && !(value instanceof RegExp)
+    && !(value instanceof Date)
     && !(value instanceof WxsClosure)
     && !(value instanceof WxsNative);
 }
@@ -179,6 +291,7 @@ function display(value: WxsValue): string {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (Array.isArray(value)) return value.map((item) => item === null || item === undefined ? "" : display(item)).join(",");
   if (value instanceof RegExp) return String(value);
+  if (value instanceof Date) return value.toString();
   if (value instanceof WxsClosure) return `[Function ${value.node.name ?? "anonymous"}]`;
   if (value instanceof WxsNative) return `[Function ${value.name}]`;
   return "[object Object]";
@@ -218,6 +331,7 @@ function cloneOut(value: WxsValue, depth = 0): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
   if (value instanceof RegExp) return String(value);
+  if (value instanceof Date) return value.toISOString();
   if (value instanceof WxsClosure || value instanceof WxsNative) {
     throw new WxsError("WXS_RUNTIME_ERROR", "A WXS function cannot cross the runtime boundary.");
   }
@@ -601,6 +715,7 @@ class Interpreter implements WxsRuntime {
     if (value === null) return "object";
     if (Array.isArray(value)) return "object";
     if (value instanceof RegExp) return "object";
+    if (value instanceof Date) return "object";
     return typeof value;
   }
 
@@ -703,6 +818,7 @@ class Interpreter implements WxsRuntime {
     if (typeof object === "boolean") return this.booleanMember(object, key);
     if (Array.isArray(object)) return this.arrayMember(object, key);
     if (object instanceof RegExp) return this.regExpMember(object, key);
+    if (object instanceof Date) return this.dateMember(object, key);
     if (object instanceof WxsClosure) {
       if (key === "length") return object.node.params.length;
       return undefined;
@@ -904,6 +1020,14 @@ class Interpreter implements WxsRuntime {
     }
   }
 
+  private dateMember(value: Date, key: string): WxsValue {
+    const getter = DATE_GETTERS[key];
+    if (getter !== undefined) return new WxsNative(key, () => getter(value));
+    const setter = DATE_SETTERS[key];
+    if (setter !== undefined) return new WxsNative(key, (args) => setter(value, args));
+    return undefined;
+  }
+
   private installGlobals(): void {
     const define = (name: string, value: WxsValue): void => this.globals.define(name, value);
 
@@ -964,6 +1088,12 @@ class Interpreter implements WxsRuntime {
     array.isArray = new WxsNative("isArray", (args) => Array.isArray(args[0]));
     define("Array", array);
 
+    // WXS documents Number/String/Boolean as conversion functions, not only as
+    // constructors. A WXS module such as `Number(n).toFixed(2)` needs the call.
+    define("Number", new WxsNative("Number", (args) => args.length === 0 ? 0 : Number(args[0])));
+    define("String", new WxsNative("String", (args) => args.length === 0 ? "" : display(args[0])));
+    define("Boolean", new WxsNative("Boolean", (args) => Boolean(args[0])));
+
     define("parseInt", new WxsNative("parseInt", (args) => {
       const radix = args[1] === undefined ? undefined : Number(args[1]);
       return Number.parseInt(String(args[0]), radix);
@@ -975,6 +1105,21 @@ class Interpreter implements WxsRuntime {
     define("encodeURI", new WxsNative("encodeURI", (args) => encodeURI(String(args[0]))));
     define("decodeURIComponent", new WxsNative("decodeURIComponent", (args) => decodeURIComponent(String(args[0]))));
     define("encodeURIComponent", new WxsNative("encodeURIComponent", (args) => encodeURIComponent(String(args[0]))));
+
+    define("getDate", new WxsNative("getDate", (args) => {
+      const numbers = args.map((argument) => Number(argument));
+      if (numbers.length === 0) return new Date();
+      if (numbers.length === 1) return new Date(numbers[0]);
+      return new Date(
+        numbers[0],
+        numbers[1] ?? 0,
+        numbers[2] ?? 1,
+        numbers[3] ?? 0,
+        numbers[4] ?? 0,
+        numbers[5] ?? 0,
+        numbers[6] ?? 0,
+      );
+    }));
 
     define("getRegExp", new WxsNative("getRegExp", (args) => {
       const pattern = String(args[0] ?? "");

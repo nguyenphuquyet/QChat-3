@@ -21,6 +21,8 @@ export interface NavigationOptions {
   /** Routes declared by the package; the only routes that can open. */
   routes: readonly string[];
   tabPages?: readonly string[];
+  /** Page-level `page.json` object for the target route, forwarded to the engine. */
+  pageConfig?: (route: string) => Readonly<Record<string, unknown>> | undefined;
 }
 
 export interface NavigationController {
@@ -38,7 +40,7 @@ function engineFailure(code: unknown, fallback: ErrorCode): MiniAppError {
 }
 
 export function createNavigationController(options: NavigationOptions): NavigationController {
-  const { sdk, routes, tabPages = [] } = options;
+  const { sdk, routes, tabPages = [], pageConfig } = options;
   const declared = new Set(routes);
   const tabs = new Set(tabPages);
   const loaded = new Set<string>();
@@ -88,7 +90,7 @@ export function createNavigationController(options: NavigationOptions): Navigati
       const pageId = nextPageId();
       if (pageId === null) return { ok: false, error: miniAppError("RUNTIME_CRASH", "The page id space is exhausted.") };
 
-      const result = sdk.navigate(kind, route, query, pageId);
+      const result = sdk.navigate(kind, route, query, pageId, pageConfig?.(route));
       if (!result.ok) return { ok: false, error: result.error ?? miniAppError("RUNTIME_SCRIPT_ERROR") };
       const value = readValue(result);
       if (!value.ok) return { ok: false, error: engineFailure(value.code, "NAVIGATION_INVALID_ROUTE") };

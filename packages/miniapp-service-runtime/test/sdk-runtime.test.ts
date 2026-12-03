@@ -17,6 +17,9 @@ const SOURCES: Record<string, string> = {
   "utils/count.js": `
     module.exports = { increment: function (n) { return n + 1; } };
   `,
+  "utils/late.js": `
+    module.exports = { load: function () { return require("./count"); } };
+  `,
   "pages/index/index.js": `
     var count = require("../../utils/count");
     Page({
@@ -52,6 +55,13 @@ const SOURCES: Record<string, string> = {
   "pages/evil/evil.js": `
     require("../../../../secret");
     Page({ data: {}, render: function () {} });
+  `,
+  "pages/late/late.js": `
+    var late = require("../../utils/late");
+    Page({
+      data: { value: 0 },
+      onLoad: function () { this.setData({ value: late.load().increment(1) }); }
+    });
   `,
 };
 
@@ -161,6 +171,16 @@ test("module paths resolve relative to the requiring module", () => {
   assert.equal(resolveModulePath("pages/index/index.js", "../../../escape"), null);
   assert.equal(resolveModulePath("pages/index/index.js", "node_modules/x"), null);
   assert.equal(resolveModulePath("pages/index/index.js", "/abs"), null);
+});
+
+test("a require captured by a callback still resolves from its own module", () => {
+  const { runtime, messages } = setup();
+  runtime.loadApp();
+  assert.equal(runtime.loadPage("pages/late/late").ok, true);
+  const opened = runtime.open("pages/late/late", {}, "p1");
+  assert.equal(opened.ok, true, JSON.stringify(opened.error));
+  assert.deepEqual(messages[0].payload.data, { value: 2 });
+  assert.ok(runtime.loader.loaded().includes("utils/count.js"));
 });
 
 test("a page call reaches the host and its response resolves the promise", async () => {

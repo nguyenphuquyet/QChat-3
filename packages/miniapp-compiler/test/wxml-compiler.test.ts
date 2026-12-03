@@ -380,7 +380,18 @@ test("navigator and page-meta compile as registered components", () => {
 
 test("unsupported directives are reported, never ignored", () => {
   fail(`<input model:value="{{ text }}" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");
-  fail(`<view capture-bind:tap="onTap" />`, "COMPILER_UNSUPPORTED_DIRECTIVE");
+});
+
+test("capture-phase bindings compile next to a bubble binding", () => {
+  const tree = render(
+    `<view bindtap="onBubble" capture-bind:tap="onCapture" capture-catch:longpress="onHold" />`,
+  );
+  const node = element(tree);
+  assert.equal(node.events?.tap.handler, "onBubble");
+  assert.equal(node.events?.["capture:tap"]?.handler, "onCapture");
+  assert.equal(node.events?.["capture:tap"]?.capture, true);
+  assert.equal(node.events?.["capture:longpress"]?.capture, true);
+  assert.equal(node.events?.["capture:longpress"]?.catch, true);
 });
 
 test("misplaced conditional and loop directives are reported", () => {
@@ -404,6 +415,20 @@ test("a non-array wx:for renders nothing and warns", () => {
   assert.equal(tree.children.length, 0);
 });
 
+test("wx:for iterates a string character by character", () => {
+  const tree = element(render(
+    `<text wx:for="{{ word }}" wx:key="*this">{{ index }}:{{ item }}</text>`,
+    { word: "abc" },
+  ));
+  const items = tree.children.map(element);
+  assert.deepEqual(items.map((child) => child.children[0] && (child.children[0] as any).text), [
+    "0:a",
+    "1:b",
+    "2:c",
+  ]);
+  assert.deepEqual(items.map((child) => child.key), ["a", "b", "c"]);
+});
+
 test("a missing template is a render error", () => {
   const compiled = compile(`<template is="{{ name }}" />`);
   const result = renderWxml(compiled, { name: "missing" });
@@ -418,4 +443,26 @@ test("P0 components map to their wx-* web component tags", () => {
   ));
   const tags = tree.children.map(element).map((child) => child.tag);
   assert.deepEqual(tags, ["wx-text", "wx-image", "wx-button", "wx-input", "wx-scroll-view"]);
+});
+
+test("view accepts an animation object and page-meta accepts a navigation-bar", () => {
+  const tree = element(render(
+    `<view class="wrap">
+       <view animation="{{ anim }}" />
+       <page-meta>
+         <navigation-bar title="Chat" front-color="#ffffff" background-color="#1f2937" loading="{{ false }}" />
+       </page-meta>
+     </view>`,
+    { anim: { actions: [{ animates: [{ type: "translateX", args: [20] }], option: {} }] } },
+  ));
+  const view = element(tree.children[0]);
+  assert.match(String(view.props.animation), /translateX/);
+  const meta = element(tree.children[1]);
+  assert.equal(meta.tag, "wx-page-meta");
+  const nav = element(meta.children[0]);
+  assert.equal(nav.tag, "wx-navigation-bar");
+  assert.equal(nav.props.title, "Chat");
+  assert.equal(nav.props["front-color"], "#ffffff");
+  assert.equal(nav.props["background-color"], "#1f2937");
+  assert.equal(nav.props.loading, false);
 });

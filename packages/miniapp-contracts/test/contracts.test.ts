@@ -103,6 +103,10 @@ test("navigator and page-meta are P1 components with honest status", () => {
     "open-type",
     "delta",
     "target",
+    "app-id",
+    "path",
+    "extra-data",
+    "version",
     "hover-class",
     "hover-stop-propagation",
     "hover-start-time",
@@ -118,7 +122,7 @@ test("API registry entries are complete and unique", () => {
   for (const api of API_REGISTRY) {
     // `wx.*` is the WeChat surface; a `qchat.*` entry is QChat-namespaced by
     // design (ADR 006 item 2, ADR 015) and must not pretend to be WeChat.
-    assert.match(api.name, /^(wx\.[a-zA-Z]+|qchat\.[a-zA-Z]+)$/);
+    assert.match(api.name, /^(wx\.[a-zA-Z0-9]+|qchat\.[a-zA-Z0-9]+)$/);
     assert.ok(api.summary.length > 0);
     assert.ok(api.platforms.length > 0);
     if (api.permission) assert.equal(isPermission(api.permission), true);
@@ -140,7 +144,7 @@ test("the bridge allowlist is derived from the registry", () => {
   // renamed into the QChat namespace and QChat APIs never pretend to be `wx.*`.
   assert.deepEqual(
     API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
-    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.canvas", "qchat.camera", "qchat.map"],
+    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.page"],
   );
 });
 
@@ -193,7 +197,7 @@ test("view commands validate their target, verb and payload size", () => {
   assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
   assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
   assert.equal(validateViewCommand({ ...command, params: [] }), false);
-  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "navigator", "query"]);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "navigator", "page", "query"]);
   assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
   assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
   const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };

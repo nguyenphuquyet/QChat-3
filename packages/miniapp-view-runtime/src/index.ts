@@ -62,8 +62,17 @@ function attributeValue(value: string | number | boolean): string | null {
   return value === true ? "" : String(value);
 }
 
-function canReuse(previous: Mounted, next: RenderNode): boolean {
-  if (previous.node.type !== next.type) return false;
+/**
+ * The compiler stores a capture binding under `capture:<type>` so `bindtap`
+ * and `capture-bind:tap` can coexist on one element. The DOM must be told the
+ * real event type plus the capture flag.
+ */
+function splitEventKey(key: string): { type: string; capture: boolean } {
+  if (key.startsWith("capture:")) return { type: key.slice("capture:".length), capture: true };
+  return { type: key, capture: false };
+}
+
+function canReuse(previous: Mounted, next: RenderNode): boolean {  if (previous.node.type !== next.type) return false;
   if (next.type === "text") return true;
   return (previous.node as ElementNode).tag === next.tag && (previous.node as ElementNode).key === next.key;
 }
@@ -110,11 +119,15 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
       children: [],
     };
     for (const [type, binding] of Object.entries(node.events ?? {})) {
+      const event = splitEventKey(type);
       const listener: Listener = {
         binding,
-        handle: (event: DomEvent) => emitEvent(binding, record.dataset, event),
+        handle: (domEvent: DomEvent) => emitEvent(binding, record.dataset, domEvent),
       };
-      adapter.addEventListener(handle, type, listener.handle, { stopPropagation: binding.catch ?? false });
+      adapter.addEventListener(handle, event.type, listener.handle, {
+        stopPropagation: binding.catch ?? false,
+        capture: event.capture,
+      });
       record.listeners.set(type, listener);
     }
     record.children = node.children.map((child) => create(child));
@@ -150,22 +163,31 @@ export function createViewRenderer(adapter: DomAdapter, options: ViewRendererOpt
     const nextEvents = element.events ?? {};
     for (const [type, listener] of record.listeners) {
       if (!(type in nextEvents)) {
-        adapter.removeEventListener(record.handle, type, listener.handle);
+        adapter.removeEventListener(record.handle, splitEventKey(type).type, listener.handle);
         record.listeners.delete(type);
       }
     }
     for (const [type, binding] of Object.entries(nextEvents)) {
+      const event = splitEventKey(type);
       const existing = record.listeners.get(type);
-      if (existing && existing.binding.handler === binding.handler && (existing.binding.catch ?? false) === (binding.catch ?? false)) {
+      if (
+        existing &&
+        existing.binding.handler === binding.handler &&
+        (existing.binding.catch ?? false) === (binding.catch ?? false) &&
+        (existing.binding.capture ?? false) === event.capture
+      ) {
         existing.binding = binding;
         continue;
       }
-      if (existing) adapter.removeEventListener(record.handle, type, existing.handle);
+      if (existing) adapter.removeEventListener(record.handle, event.type, existing.handle);
       const listener: Listener = {
         binding,
-        handle: (event: DomEvent) => emitEvent(binding, record.dataset, event),
+        handle: (domEvent: DomEvent) => emitEvent(binding, record.dataset, domEvent),
       };
-      adapter.addEventListener(record.handle, type, listener.handle, { stopPropagation: binding.catch ?? false });
+      adapter.addEventListener(record.handle, event.type, listener.handle, {
+        stopPropagation: binding.catch ?? false,
+        capture: event.capture,
+      });
       record.listeners.set(type, listener);
     }
 

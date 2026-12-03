@@ -62,7 +62,6 @@ export function createModuleLoader(options: ModuleLoaderOptions): ModuleLoader {
   const cache = new Map<string, unknown>();
   const order: string[] = [];
   let loading = new Set<string>();
-  let currentFrom = "";
 
   function fail(error: MiniAppError): EngineEvaluation {
     return { ok: false, error, durationMs: 0 };
@@ -83,26 +82,26 @@ export function createModuleLoader(options: ModuleLoaderOptions): ModuleLoader {
 
     loading.add(path);
     options.beforeEvaluate?.(path);
-    const previousFrom = currentFrom;
-    currentFrom = path;
 
     const wrapper = `globalThis.__qchatModuleFn = (function (require, module, exports) {\n${code}\n});\ntrue;`;
     const prepared = engine.evaluate(wrapper, path);
     if (!prepared.ok) {
       loading.delete(path);
-      currentFrom = previousFrom;
       options.afterEvaluate?.(path);
       return prepared;
     }
 
     const executed = engine.evaluate(
       `globalThis.__qchatModuleObj = { exports: {} };
-       globalThis.__qchatModuleFn(globalThis.__qchatRequireHost, globalThis.__qchatModuleObj, globalThis.__qchatModuleObj.exports);
+       globalThis.__qchatModuleFn(
+         function (request) { return globalThis.__qchatRequireHost(${JSON.stringify(path)}, request); },
+         globalThis.__qchatModuleObj,
+         globalThis.__qchatModuleObj.exports
+       );
        globalThis.__qchatModuleObj.exports`,
       `${path}#run`,
     );
     loading.delete(path);
-    currentFrom = previousFrom;
     options.afterEvaluate?.(path);
     if (!executed.ok) return executed;
     cache.set(path, executed.value);
@@ -110,10 +109,11 @@ export function createModuleLoader(options: ModuleLoaderOptions): ModuleLoader {
     return executed;
   }
 
-  // The host function the module wrapper calls. It is installed once and reads
-  // `currentFrom`, which the loader sets around each evaluation.
-  engine.defineGlobal("__qchatRequireHost", (request: string) => {
-    const resolved = resolveModulePath(currentFrom, request);
+  // The host function the module wrapper calls. The module passes its own path,
+  // so a `require` captured by a callback still resolves relative to the module
+  // that defined it, not to whichever module happens to run later.
+  engine.defineGlobal("__qchatRequireHost", (from: string, request: string) => {
+    const resolved = resolveModulePath(String(from), String(request));
     if (!resolved) throw new Error(`cannot resolve require(${JSON.stringify(request)})`);
     const result = loadModule(resolved);
     if (!result.ok) throw new Error(result.error?.message ?? "module load failed");

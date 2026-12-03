@@ -153,15 +153,7 @@ function readUntil(cursor: CssCursor, stops: readonly string[]): { text: string;
 const RPX = /^([+-]?(?:\d+\.?\d*|\.\d+))rpx\b/;
 
 /** Replace `rpx` outside strings and `url(...)` with a page-width calc. */
-function transformValue(value: string, at: SourceLocation, ctx: WxssContext): string {
-  if (/prefers-color-scheme/i.test(value)) {
-    error(
-      ctx,
-      "WXSS_UNSUPPORTED_FEATURE",
-      "prefers-color-scheme is unsupported; use [data-theme] instead.",
-      at,
-    );
-  }
+function transformValue(value: string, _at: SourceLocation, _ctx: WxssContext): string {
   let output = "";
   let index = 0;
   while (index < value.length) {
@@ -254,19 +246,25 @@ function splitSelectors(selector: string): string[] {
   return parts.map((part) => part.trim()).filter((part) => part.length > 0);
 }
 
-function transformSelector(selector: string, at: SourceLocation, ctx: WxssContext): string {
-  if (/prefers-color-scheme/i.test(selector)) {
-    error(
-      ctx,
-      "WXSS_UNSUPPORTED_FEATURE",
-      "prefers-color-scheme is unsupported; use [data-theme] instead.",
-      at,
-    );
-  }
+function transformSelector(
+  selector: string,
+  _at: SourceLocation,
+  ctx: WxssContext,
+  theme?: "dark" | "light",
+): string {
   const scope = ctx.options.scopeSelector;
-  if (!scope) return splitSelectors(selector).join(", ");
   return splitSelectors(selector)
-    .map((part) => (part.includes(":host") ? part.replaceAll(":host", scope) : `${scope} ${part}`))
+    .map((part) => {
+      const scoped = scope
+        ? part.includes(":host")
+          ? part.replaceAll(":host", scope)
+          : `${scope} ${part}`
+        : part;
+      // `prefers-color-scheme` must follow the Mini App's resolved theme, not
+      // the host OS. The block is rewritten to a document-level attribute so
+      // qxColorScheme / qchat.setColorScheme drive it (ADR 006).
+      return theme ? `[data-theme="${theme}"] ${scoped}` : scoped;
+    })
     .join(", ");
 }
 
@@ -376,7 +374,12 @@ function importTarget(prelude: string): string | null {
   return null;
 }
 
-function parseStylesheet(cursor: CssCursor, ctx: WxssContext, nested: boolean): string {
+function parseStylesheet(
+  cursor: CssCursor,
+  ctx: WxssContext,
+  nested: boolean,
+  theme?: "dark" | "light",
+): string {
   const output: string[] = [];
   let sawRule = false;
   for (;;) {
@@ -458,16 +461,29 @@ function parseStylesheet(cursor: CssCursor, ctx: WxssContext, nested: boolean): 
         }
         if (prelude.length === 0) cursor.fail("WXSS_PARSE_ERROR", `@${name} needs a condition.`, at);
         cursor.advance();
+        let blockTheme: "dark" | "light" | undefined;
         if (/prefers-color-scheme/i.test(prelude)) {
-          error(
-            ctx,
-            "WXSS_UNSUPPORTED_FEATURE",
-            "prefers-color-scheme is unsupported; use [data-theme] instead.",
-            at,
-          );
+          const match = /prefers-color-scheme\s*:\s*(dark|light)/i.exec(prelude);
+          if (match) {
+            blockTheme = match[1].toLowerCase() as "dark" | "light";
+          } else {
+            error(
+              ctx,
+              "WXSS_UNSUPPORTED_FEATURE",
+              "prefers-color-scheme must be followed by dark or light.",
+              at,
+            );
+          }
         }
-        const inner = parseStylesheet(cursor, ctx, true);
-        output.push(`@${name} ${prelude}{${inner}}`);
+        const inner = parseStylesheet(cursor, ctx, true, blockTheme);
+        // A themed block is scoped by [data-theme], so the wrapper media query
+        // would gate it on the host OS again. Drop it when the theme was the
+        // only condition; ordinary width/orientation queries stay intact.
+        if (blockTheme && /^\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)$/i.test(prelude)) {
+          output.push(inner);
+        } else {
+          output.push(`@${name} ${prelude}{${inner}}`);
+        }
         sawRule = true;
         continue;
       }
@@ -515,7 +531,7 @@ function parseStylesheet(cursor: CssCursor, ctx: WxssContext, nested: boolean): 
     }
     cursor.advance();
     if (selector.length === 0) cursor.fail("WXSS_PARSE_ERROR", "A rule has an empty selector.", at);
-    const transformed = transformSelector(selector, at, ctx);
+    const transformed = transformSelector(selector, at, ctx, theme);
     const declarations = parseDeclarations(cursor, ctx);
     output.push(`${transformed}{${formatDeclarations(declarations)}}`);
     sawRule = true;

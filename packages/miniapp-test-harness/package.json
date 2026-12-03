@@ -11,7 +11,8 @@
   },
   "scripts": {
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "conformance": "tsx scripts/conformance.ts"
   },
   "dependencies": {
     "@qchat/miniapp-compiler": "workspace:*",

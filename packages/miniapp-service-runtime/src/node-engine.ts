@@ -21,7 +21,65 @@ import {
   type ServiceEngine,
 } from "./engine.js";
 
-const ALLOWED_GLOBALS = ["globalThis", "JSON", "Math", "Date", "String", "Number", "Boolean", "Array", "Object", "Map", "Set", "Promise", "RegExp", "Error", "TypeError", "RangeError", "Symbol", "parseInt", "parseFloat", "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] as const;
+const ALLOWED_GLOBALS = [
+  "globalThis",
+  "JSON",
+  "Math",
+  "Date",
+  "String",
+  "Number",
+  "Boolean",
+  "Array",
+  "Object",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "Promise",
+  "RegExp",
+  "Error",
+  "TypeError",
+  "RangeError",
+  "Symbol",
+  "Proxy",
+  "Reflect",
+  "ArrayBuffer",
+  "DataView",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt",
+  "BigInt64Array",
+  "BigUint64Array",
+  "Intl",
+  "URL",
+  "URLSearchParams",
+  "TextEncoder",
+  "TextDecoder",
+  "AbortController",
+  "AbortSignal",
+  "structuredClone",
+  "queueMicrotask",
+  "atob",
+  "btoa",
+  "performance",
+  "parseInt",
+  "parseFloat",
+  "isNaN",
+  "isFinite",
+  "encodeURIComponent",
+  "decodeURIComponent",
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+] as const;
 
 function describe(error: unknown): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`;
@@ -47,6 +105,10 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
     sandbox.clearTimeout = (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>);
     sandbox.setInterval = (handler: () => void, ms?: number) => setInterval(handler, Math.max(1, Math.min(Number(ms) || 0, 60_000)));
     sandbox.clearInterval = (handle: unknown) => clearInterval(handle as ReturnType<typeof setInterval>);
+    // A fresh vm context does not inherit Node's `structuredClone` or
+    // `queueMicrotask`; WeChat's engine provides both, so inject the host ones.
+    sandbox.structuredClone = (value: unknown) => structuredClone(value);
+    sandbox.queueMicrotask = (callback: () => void) => queueMicrotask(callback);
     const created = createContext(sandbox, {
       name: "qchat-miniapp",
       codeGeneration: { strings: false, wasm: false },

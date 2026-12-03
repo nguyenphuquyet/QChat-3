@@ -41,6 +41,30 @@ function createHarness(): Harness {
       if (method === "wx.getSystemInfoSync") {
         return JSON.stringify({ ok: true, result: { theme: "dark", SDKVersion: "3.18.1", windowWidth: 390 } });
       }
+      if (method === "wx.getDeviceInfo") {
+        return JSON.stringify({ ok: true, result: { platform: "android", model: "Phone" } });
+      }
+      if (method === "wx.getAppBaseInfo") {
+        return JSON.stringify({ ok: true, result: { SDKVersion: "3.18.1", language: "vi" } });
+      }
+      if (method === "wx.getStorageInfoSync") {
+        return JSON.stringify({
+          ok: true,
+          result: { keys: Array.from(store.keys()), currentSize: 1, limitSize: 10240 },
+        });
+      }
+      if (method === "wx.getBatteryInfoSync") {
+        return JSON.stringify({ ok: true, result: { level: 55, isCharging: true } });
+      }
+      if (method === "wx.getAccountInfoSync") {
+        return JSON.stringify({ ok: true, result: { miniProgram: { appId: "qchat.test" } } });
+      }
+      if (method === "wx.getAppAuthorizeSetting") {
+        return JSON.stringify({ ok: true, result: { cameraAuthorized: "authorized" } });
+      }
+      if (method === "wx.getSystemSetting") {
+        return JSON.stringify({ ok: true, result: { wifiEnabled: true } });
+      }
       if (method === "wx.getMenuButtonBoundingClientRect") {
         return JSON.stringify({ ok: true, result: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 } });
       }
@@ -126,8 +150,13 @@ test("wx.navigateTo posts a typed request and resolves through success and Promi
   h.respond(String(request?.payload.id), { ok: true, result: { errMsg: "wx.navigateTo:ok" } });
   await settle();
 
-  assert.deepEqual(plain(h.read(`globalThis.__out`)), { ok: true, result: { errMsg: "wx.navigateTo:ok" } });
-  assert.deepEqual(plain(h.read(`globalThis.__success`)), { errMsg: "wx.navigateTo:ok" });
+  assert.deepEqual(plain(h.read(`globalThis.__out`)), {
+    ok: true,
+    result: { errMsg: "wx.navigateTo:ok", eventChannel: {} },
+  });
+  assert.deepEqual(plain(h.read(`globalThis.__success`)), { errMsg: "wx.navigateTo:ok", eventChannel: {} });
+  assert.equal(h.read(`typeof globalThis.__success.eventChannel.emit`), "function");
+  assert.equal(h.read(`typeof globalThis.__success.eventChannel.on`), "function");
 });
 
 test("wx.navigateTo rejects the Promise and calls fail", async () => {
@@ -429,4 +458,198 @@ test("a task event for an unknown id is rejected, never guessed", () => {
   const h = createHarness();
   const result = h.engine.call("__qchatTaskEvent", ["u99", "progress", "{}"]);
   assert.equal((result.value as { code?: string }).code, "BRIDGE_PAGE_CLOSED");
+});
+
+test("wx.canIUse answers from the real surface and the component registry", () => {
+  const h = createHarness();
+
+  assert.equal(h.read(`wx.canIUse("getDeviceInfo")`), true);
+  assert.equal(h.read(`wx.canIUse("wx.getDeviceInfo")`), true);
+  assert.equal(h.read(`wx.canIUse("openBluetoothAdapter")`), false);
+  assert.equal(h.read(`wx.canIUse("button")`), true);
+  assert.equal(h.read(`wx.canIUse("view.animation")`), true);
+  assert.equal(h.read(`wx.canIUse("button.size.mini")`), true);
+  assert.equal(h.read(`wx.canIUse("button.open-type.chooseAvatar")`), false);
+  assert.equal(h.read(`wx.canIUse("picker.mode.region")`), false);
+  assert.equal(h.read(`wx.canIUse("")`), false);
+});
+
+test("base64 helpers round-trip bytes and the engine has atob/btoa", () => {
+  const h = createHarness();
+
+  assert.equal(h.read(`wx.arrayBufferToBase64(new Uint8Array([81,67,104,97,116]))`), "UUNoYXQ=");
+  const bytes = h.read<number[]>(`Array.from(new Uint8Array(wx.base64ToArrayBuffer("UUNoYXQ=")))`);
+  assert.deepEqual(plain(bytes), [81, 67, 104, 97, 116]);
+  assert.equal(h.read(`btoa("QChat")`), "UUNoYXQ=");
+  assert.equal(h.read(`atob("UUNoYXQ=")`), "QChat");
+});
+
+test("wx.nextTick runs after the current turn and createAnimation exports steps", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__tick = "waiting";
+    wx.nextTick(function () { globalThis.__tick = "done"; });
+    globalThis.__anim = wx.createAnimation({ duration: 200 })
+      .translateX(10).opacity(0.5).step({ delay: 20 })
+      .export();
+  `);
+  await settle();
+  assert.equal(h.read(`__tick`), "done");
+  const anim = h.read<{ actions: Array<Record<string, unknown>> }>("__anim");
+  assert.equal(anim.actions.length, 1);
+  assert.deepEqual(
+    plain((anim.actions[0] as { animates: unknown }).animates),
+    [
+      { type: "translateX", args: [10] },
+      { type: "opacity", args: [0.5] },
+    ],
+  );
+  assert.deepEqual(plain((anim.actions[0] as { option: unknown }).option), {
+    transition: { duration: 200, delay: 20, timingFunction: "linear" },
+  });
+});
+
+test("managers, observers and page scroll expose the documented surface", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    var manager = wx.getUpdateManager();
+    globalThis.__manager = [typeof manager.onCheckForUpdate, typeof manager.onUpdateReady, typeof manager.applyUpdate].join("|");
+    globalThis.__performance = typeof wx.getPerformance().now();
+    var log = wx.getLogManager({ level: 0 });
+    globalThis.__log = [typeof log.log, typeof log.warn, typeof log.setFilterMsg].join("|");
+    globalThis.__media = "waiting";
+    wx.createMediaQueryObserver().observe({ minWidth: 100 }, function (result) {
+      globalThis.__media = result.matches;
+    });
+    globalThis.__intersection = typeof wx.createIntersectionObserver().observe;
+    wx.pageScrollTo({ scrollTop: 12, duration: 0, selector: "#top" });
+    wx.startPullDownRefresh();
+    wx.stopPullDownRefresh();
+  `);
+  await settle();
+
+  assert.equal(h.read("__manager"), "function|function|function");
+  assert.equal(h.read("__performance"), "number");
+  assert.equal(h.read("__log"), "function|function|function");
+  // The Node engine has no window, so the media query reports no match.
+  assert.equal(h.read("__media"), false);
+  assert.equal(h.read("__intersection"), "function");
+
+  const pageMessages = h.messages.filter(
+    (message) => message.kind === "bridge.request" && message.payload.method === "qchat.page",
+  );
+  const commands = pageMessages.map(
+    (message) => (message.payload.params as Record<string, unknown>).command,
+  );
+  assert.deepEqual(commands, ["scrollTo", "startPullDownRefresh", "stopPullDownRefresh"]);
+  const scroll = pageMessages[0];
+  assert.deepEqual(
+    plain((scroll?.payload.params as Record<string, unknown>).params),
+    { scrollTop: 12, duration: 0, selector: "#top" },
+  );
+});
+
+test("page instance exposes route, options, config, selectors and array setData paths", () => {
+  const h = createHarness();
+  definePage(
+    h,
+    "pages/a/a",
+    `{ onLoad: function () {
+        this.setData({ "deep.a.b": 1, "arr[1]": "x" });
+      } }`,
+  );
+
+  const opened = h.engine.call("__qchatOpenPage", ["pages/a/a", { x: "1" }, "p1", { navigationBarTitleText: "A" }]);
+  assert.equal(opened.ok, true);
+
+  const page = h.read<{
+    route: string;
+    options: Record<string, string>;
+    config: Record<string, unknown>;
+    data: Record<string, unknown>;
+  }>("getCurrentPages()[0]");
+  assert.equal(page.route, "pages/a/a");
+  assert.deepEqual(plain(page.options), { x: "1" });
+  assert.deepEqual(plain(page.config), { navigationBarTitleText: "A" });
+  assert.equal((page.data.deep as { a: { b: number } }).a.b, 1);
+  assert.equal((page.data.arr as unknown[])[1], "x");
+  assert.equal(Array.isArray(page.data.arr), true);
+});
+
+test("selector query nodes chain into exec like WeChat", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__rect = "pending";
+    globalThis.__item = null;
+    globalThis.__chained = wx.createSelectorQuery()
+      .select("#probe")
+      .fields({ rect: true, size: true }, function (item) { globalThis.__item = item; })
+      .exec(function (result) { globalThis.__rect = result; });
+  `);
+
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.query");
+  const params = request?.payload.params as Record<string, unknown>;
+  assert.equal(params.selector, "#probe");
+  assert.equal(params.viewport, false);
+  assert.deepEqual(params.fields, { rect: true, size: true });
+
+  h.respond(String(request?.payload.id), {
+    ok: true,
+    result: { items: [{ left: 1, top: 2, right: 31, bottom: 42, width: 30, height: 40 }] },
+  });
+  await settle();
+
+  assert.deepEqual(plain(h.read("__rect")), [{ left: 1, top: 2, right: 31, bottom: 42, width: 30, height: 40 }]);
+  assert.deepEqual(plain(h.read("__item")), { left: 1, top: 2, right: 31, bottom: 42, width: 30, height: 40 });
+});
+
+test("boundingClientRect and selectViewport chain into exec", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__rect = "pending";
+    globalThis.__viewport = "pending";
+    globalThis.__rectQuery = wx.createSelectorQuery().select(".probe").boundingClientRect();
+    globalThis.__viewportQuery = wx.createSelectorQuery().selectViewport().scrollOffset();
+    globalThis.__rectQuery.exec(function (result) { globalThis.__rect = result; });
+    globalThis.__viewportQuery.exec(function (result) { globalThis.__viewport = result; });
+  `);
+
+  const viewport = h.messages.at(-1);
+  const rect = h.messages.at(-2);
+  assert.equal(viewport?.payload.method, "qchat.query");
+  assert.equal(rect?.payload.method, "qchat.query");
+  assert.deepEqual((rect?.payload.params as Record<string, unknown>).fields, { rect: true, size: true });
+  assert.equal((viewport?.payload.params as Record<string, unknown>).viewport, true);
+  assert.equal((viewport?.payload.params as Record<string, unknown>).selector, "");
+
+  h.respond(String(rect?.payload.id), { ok: true, result: { items: [{ left: 0, top: 0, width: 10, height: 20 }] } });
+  h.respond(String(viewport?.payload.id), { ok: true, result: { items: [{ scrollLeft: 0, scrollTop: 24 }] } });
+  await settle();
+
+  assert.deepEqual(plain(h.read("__rect")), [{ left: 0, top: 0, width: 10, height: 20 }]);
+  assert.deepEqual(plain(h.read("__viewport")), [{ scrollLeft: 0, scrollTop: 24 }]);
+});
+
+test("getSystemInfo and storage info resolve from the synchronous twin", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__info = null;
+    globalThis.__storage = null;
+    wx.getSystemInfo({ success: function (info) { globalThis.__info = info; } });
+    wx.getStorageInfo().then(function (info) { globalThis.__storage = info; });
+  `);
+  await settle();
+  assert.equal(h.read<{ windowWidth: number }>("__info").windowWidth, 390);
+  assert.equal(h.read<{ limitSize: number }>("__storage").limitSize, 10240);
+});
+
+test("device and account sync APIs return the host values", () => {
+  const h = createHarness();
+  assert.deepEqual(plain(h.read("wx.getDeviceInfo()")), { platform: "android", model: "Phone" });
+  assert.deepEqual(plain(h.read("wx.getAppBaseInfo()")), { SDKVersion: "3.18.1", language: "vi" });
+  assert.equal(h.read<{ miniProgram: { appId: string } }>("wx.getAccountInfoSync()").miniProgram.appId, "qchat.test");
+  assert.equal(h.read<{ cameraAuthorized: string }>("wx.getAppAuthorizeSetting()").cameraAuthorized, "authorized");
+  assert.deepEqual(plain(h.read("wx.getSystemSetting()")), { wifiEnabled: true });
+  assert.deepEqual(plain(h.read("wx.getBatteryInfoSync()")), { level: 55, isCharging: true });
 });

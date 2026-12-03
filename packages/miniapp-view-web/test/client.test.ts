@@ -76,13 +76,24 @@ interface Setup {
   client: ViewClient;
 }
 
-function setup(send?: (message: BridgeEvent) => void): Setup {
+function setup(
+  send?: (message: BridgeEvent) => void,
+  window?: {
+    scrollTo?: (x: number, y: number) => void;
+    scrollX?: number;
+    scrollY?: number;
+    pageYOffset?: number;
+    innerWidth?: number;
+    innerHeight?: number;
+  },
+): Setup {
   const page = createFakePage();
   const sent: BridgeEvent[] = [];
   const client = createViewClient({
     document: page.document,
     root: page.root,
     binding,
+    ...(window ? { window } : {}),
     send: send ?? ((message) => sent.push(message)),
     now: () => 42,
   });
@@ -521,6 +532,29 @@ test("view.command query returns the selected nodes", async () => {
   assert.equal(items[0].height, 0);
 });
 
+test("view.command query reports the viewport for selectViewport", async () => {
+  const { sent, client } = setup(undefined, { scrollX: 3, scrollY: 120, innerWidth: 390, innerHeight: 844 });
+  ok(client.receive(event("view.render", commandTree())));
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c4",
+        tag: "query",
+        target: "",
+        command: "select",
+        params: { selector: "", viewport: true, fields: { rect: true, size: true, scrollOffset: true } },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  const items = (replies[0].result as Record<string, unknown>).items as Array<Record<string, unknown>>;
+  assert.deepEqual(items, [
+    { left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844, scrollLeft: 3, scrollTop: 120 },
+  ]);
+});
+
 test("view.command rejects a malformed command before it reaches the DOM", () => {
   const { client } = setup();
   ok(client.receive(event("view.render", commandTree())));
@@ -694,4 +728,75 @@ test("systemEvent is inert after destroy", () => {
   ok(client.destroy());
   assert.equal(client.systemEvent("page-meta", { token: "m1", meta: { backgroundColor: "#000" } }), undefined);
   assert.equal(systemEvents(sent, "__qchatPageMeta").length, 0);
+});
+
+test("view.command scrollTo drives the page scroll owner and pull-down answers", async () => {
+  const scrolls: Array<[number, number]> = [];
+  const { sent, client } = setup(undefined, {
+    scrollTo(x, y) {
+      scrolls.push([x, y]);
+    },
+    scrollY: 25,
+  });
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c10",
+        tag: "page",
+        target: "",
+        command: "scrollTo",
+        params: { scrollLeft: 4, scrollTop: 120 },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.deepEqual(scrolls, [[4, 120]]);
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c11",
+        tag: "page",
+        target: "",
+        command: "startPullDownRefresh",
+        params: {},
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.deepEqual(
+    replies.map((reply) => reply.commandId),
+    ["c10", "c11"],
+  );
+  assert.equal(replies.every((reply) => reply.ok === true), true);
+});
+
+test("view.command scrollTo selector measures the target against the page", async () => {
+  const scrolls: Array<[number, number]> = [];
+  const { root, client } = setup(undefined, {
+    scrollTo(x, y) {
+      scrolls.push([x, y]);
+    },
+    scrollY: 30,
+  });
+  ok(client.receive(event("view.render", tree(1, "hello"))));
+  const target = root.children[0] as FakeElement;
+  target.getBoundingClientRect = () => ({ left: 2, top: 75, right: 12, bottom: 95, width: 10, height: 20 });
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c12",
+        tag: "page",
+        target: "",
+        command: "scrollTo",
+        params: { selector: "wx-view" },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.deepEqual(scrolls, [[2, 105]]);
 });

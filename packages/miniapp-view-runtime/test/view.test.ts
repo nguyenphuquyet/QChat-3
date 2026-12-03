@@ -65,6 +65,24 @@ test("a tap is forwarded with the handler name and dataset", () => {
   assert.equal(events[0].catch, false);
 });
 
+test("a bubble and a capture binding on one element both fire", () => {
+  const dom = new FakeDomAdapter();
+  const events: ViewEvent[] = [];
+  const view = createViewRenderer(dom, { onEvent: (event) => events.push(event) });
+  view.render({
+    type: "element",
+    tag: "wx-view",
+    props: {},
+    events: {
+      tap: { handler: "onBubble" },
+      "capture:tap": { handler: "onCapture", capture: true },
+    },
+    children: [],
+  });
+  dom.dispatch(dom.handleForTag("wx-view"), "tap");
+  assert.deepEqual(events.map((event) => event.handler).sort(), ["onBubble", "onCapture"]);
+});
+
 test("the dataset is fresh after an update", () => {
   const dom = new FakeDomAdapter();
   const events: ViewEvent[] = [];

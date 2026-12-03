@@ -27,6 +27,21 @@ test("dynamic code generation is disabled", () => {
   assert.equal(constructed.ok, false);
 });
 
+test("structuredClone and queueMicrotask exist like the WeChat engine", async () => {
+  const engine = createNodeEngine();
+  const cloned = engine.evaluate(
+    "var source = { a: 1, nested: { b: 2 }, list: [1, 2] }; var copy = structuredClone(source); copy.nested.b = 9; copy",
+    "a.js",
+  );
+  assert.equal(cloned.ok, true, cloned.error?.message);
+  assert.deepEqual(JSON.parse(JSON.stringify(cloned.value)), { a: 1, nested: { b: 9 }, list: [1, 2] });
+  assert.equal(engine.evaluate("typeof structuredClone", "a.js").value, "function");
+  assert.equal(engine.evaluate("typeof queueMicrotask", "a.js").value, "function");
+  engine.evaluate("globalThis.__ran = 0; queueMicrotask(function () { globalThis.__ran = 1; });", "a.js");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(engine.evaluate("__ran", "a.js").value, 1);
+});
+
 test("a runaway script is stopped by the time limit", () => {
   const engine = createNodeEngine({ limits: { timeoutMs: 25 } });
   const result = engine.evaluate("while (true) {}", "loop.js");

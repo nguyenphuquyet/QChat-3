@@ -50,12 +50,12 @@ export interface ComponentImplementation {
 }
 
 export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
-  { name: "view", priority: "P0", status: "Not started", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
-  { name: "text", priority: "P0", status: "Not started", events: [], properties: ["selectable", "user-select", "space", "decode"], inPage: true },
-  { name: "image", priority: "P0", status: "Not started", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress", "webp"], inPage: true },
-  { name: "button", priority: "P0", status: "Not started", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "session-from", "send-message-title", "send-message-path", "show-message-card", "lang", "app-parameter"], inPage: true },
-  { name: "input", priority: "P0", status: "Not started", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "focus", "auto-focus", "confirm-type", "confirm-hold", "cursor-spacing", "adjust-position", "hold-keyboard", "selection-start", "selection-end"], inPage: true },
-  { name: "scroll-view", priority: "P0", status: "Not started", events: ["scroll", "scrolltoupper", "scrolltolower", "refresherpulling", "refresherrefresh", "refresherrestore", "refresherabort"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar", "enable-flex", "scroll-with-animation", "bounces", "enable-back-to-top", "scroll-anchoring", "fast-deceleration", "scroll-into-view", "refresher-enabled", "refresher-threshold", "refresher-default-style", "refresher-background", "refresher-triggered"], inPage: true },
+  { name: "view", priority: "P0", status: "Supported", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time", "animation"], inPage: true },
+  { name: "text", priority: "P0", status: "Supported", events: [], properties: ["selectable", "user-select", "space", "decode"], inPage: true },
+  { name: "image", priority: "P0", status: "Supported", events: ["error", "load"], properties: ["src", "mode", "lazy-load", "show-menu-by-longpress", "webp"], inPage: true },
+  { name: "button", priority: "P0", status: "Supported", events: ["tap", "longpress", "touchstart", "touchmove", "touchend"], properties: ["size", "type", "plain", "disabled", "loading", "form-type", "open-type", "hover-class", "hover-start-time", "hover-stay-time", "hover-stop-propagation", "session-from", "send-message-title", "send-message-path", "show-message-card", "lang", "app-parameter"], inPage: true },
+  { name: "input", priority: "P0", status: "Supported", events: ["input", "focus", "blur", "confirm", "keyboardheightchange"], properties: ["value", "type", "password", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "focus", "auto-focus", "confirm-type", "confirm-hold", "cursor-spacing", "adjust-position", "hold-keyboard", "selection-start", "selection-end"], inPage: true },
+  { name: "scroll-view", priority: "P0", status: "Supported", events: ["scroll", "scrolltoupper", "scrolltolower", "refresherpulling", "refresherrefresh", "refresherrestore", "refresherabort"], properties: ["scroll-x", "scroll-y", "upper-threshold", "lower-threshold", "scroll-top", "scroll-left", "enhanced", "show-scrollbar", "enable-flex", "scroll-with-animation", "bounces", "enable-back-to-top", "scroll-anchoring", "fast-deceleration", "scroll-into-view", "refresher-enabled", "refresher-threshold", "refresher-default-style", "refresher-background", "refresher-triggered"], inPage: true },
   { name: "textarea", priority: "P1", status: "Experimental", events: ["input", "focus", "blur", "confirm", "linechange"], properties: ["value", "placeholder", "placeholder-style", "placeholder-class", "name", "disabled", "maxlength", "auto-height", "fixed", "show-confirm-bar", "cursor-spacing", "disable-default-padding", "confirm-type", "selection-start", "selection-end"], inPage: true },
   { name: "label", priority: "P1", status: "Experimental", events: [], properties: ["for"], inPage: true },
   { name: "checkbox", priority: "P1", status: "Experimental", events: ["change"], properties: ["value", "checked", "disabled", "color"], inPage: true },
@@ -82,8 +82,9 @@ export const COMPONENT_REGISTRY: readonly ComponentDefinition[] = [
   { name: "match-media", priority: "P1", status: "Experimental", events: [], properties: ["min-width", "max-width", "min-height", "max-height", "width", "height", "orientation"], inPage: true },
   { name: "page-container", priority: "P1", status: "Experimental", events: ["beforeenter", "enter", "afterenter", "beforeleave", "leave", "afterleave", "clickoverlay"], properties: ["show", "duration", "position", "round", "overlay", "close-on-slide-down", "overlay-style", "custom-style", "z-index"], inPage: true },
   { name: "tab-bar", priority: "P1", status: "Experimental", events: ["change", "tap"], properties: ["items", "selected", "color", "selected-color", "background-color", "border-style"], inPage: true },
-  { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
+  { name: "navigator", priority: "P1", status: "Partial", events: ["success", "fail", "complete"], properties: ["url", "open-type", "delta", "target", "app-id", "path", "extra-data", "version", "hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time"], inPage: true },
   { name: "page-meta", priority: "P1", status: "Partial", events: [], properties: ["background-color", "background-text-style", "navigation-bar-background-color", "navigation-bar-title-text", "navigation-bar-text-style", "navigation-style", "page-style", "root-font-size"], inPage: true },
+  { name: "navigation-bar", priority: "P1", status: "Partial", events: ["navback"], properties: ["title", "back", "color", "background", "loading", "front-color", "background-color", "home-button"], inPage: true },
   { name: "video", priority: "P2", status: "Partial", events: ["play", "pause", "ended", "timeupdate", "error", "fullscreenchange"], properties: ["src", "controls", "autoplay", "loop", "muted", "poster", "object-fit", "show-fullscreen-btn", "show-play-btn", "show-center-play-btn", "show-progress", "show-mute-btn", "enable-danmu", "danmu-btn", "danmu-list", "initial-time", "play-btn-position"], inPage: true },
   { name: "canvas", priority: "P2", status: "Partial", events: ["touchstart", "touchmove", "touchend", "touchcancel", "longtap", "error"], properties: ["type", "canvas-id", "disable-scroll", "hidpi"], inPage: true },
   { name: "map", priority: "P2", status: "Partial", events: ["markertap", "labeltap", "controltap", "callouttap", "updated", "regionchange", "poitap", "anchorpointtap", "tap"], properties: ["longitude", "latitude", "scale", "min-scale", "max-scale", "markers", "covers", "polyline", "circles", "controls", "include-points", "show-location", "polygons", "subkey", "layer-style", "rotate", "skew", "enable-3D", "show-compass", "show-scale", "enable-overlooking", "enable-zoom", "enable-scroll", "enable-rotate", "enable-satellite", "enable-traffic", "enable-poi", "enable-building", "setting"], inPage: true },
@@ -278,6 +279,19 @@ export const COMPONENT_IMPLEMENTATION: Readonly<Record<string, ComponentImplemen
       target: "target=\"miniProgram\" has no second Mini App host in QChat; the tap fails with API_UNSUPPORTED.",
       success:
         "The tap result is real, but a successful navigation replaces the page tree, so the source page's success/complete DOM events cannot reach its handler. fail/complete do fire when the host refuses the navigation.",
+    },
+  },
+  "navigation-bar": {
+    status: "partial",
+    notes:
+      "Accepted inside <page-meta>; title, front-color, background-color and loading are forwarded to the host system UI. " +
+      "QChat has no in-page title bar, so the element itself draws nothing.",
+    partialProperties: {
+      title: "The host has no title bar to draw (ADR 041); the value is forwarded for the system chrome.",
+      "front-color": "Mapped to the status-bar icon brightness; there is no navigation bar to paint.",
+      "background-color": "Mapped to the status-bar background; there is no navigation bar to paint.",
+      back: "There is no in-page back button; the host/OS owns back navigation.",
+      "home-button": "There is no in-page home button; the value is accepted but not drawn.",
     },
   },
   "page-meta": {

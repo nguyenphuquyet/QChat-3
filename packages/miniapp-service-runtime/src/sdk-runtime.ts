@@ -67,16 +67,16 @@ export interface SdkRuntime {
   /** Load one page module so its `Page()` call registers the definition. */
   loadPage(route: string): EngineEvaluation;
   appLaunch(options: { path: string; query?: Record<string, string> }): EngineEvaluation;
-  open(route: string, query: Record<string, string>, pageId: string): EngineEvaluation;
+  open(route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>): EngineEvaluation;
   /** Open, replace, relaunch or switch a tab; the host loads the module first. */
-  navigate(kind: NavigationKind, route: string, query: Record<string, string>, pageId: string): EngineEvaluation;
+  navigate(kind: NavigationKind, route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>): EngineEvaluation;
   deliver(event: Record<string, unknown>): EngineEvaluation;
   setData(patch: Record<string, unknown>): EngineEvaluation;
   closePage(pageId: string): EngineEvaluation;
   back(delta?: number): EngineEvaluation;
   clearTimers(): EngineEvaluation;
   /** Create or update a component instance; the result carries its data. */
-  componentMount(input: { key: string; path: string; props: Record<string, unknown> }): EngineEvaluation;
+  componentMount(input: { key: string; path: string; props: Record<string, unknown>; id?: string; className?: string }): EngineEvaluation;
   /** Run one component method for an event that happened in its template. */
   componentDeliver(input: { key: string; handler: string; event: Record<string, unknown> }): EngineEvaluation;
   componentUnmount(key: string): EngineEvaluation;
@@ -214,21 +214,21 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
       return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
     },
 
-    open(route, query, pageId) {
+    open(route, query, pageId, config) {
       if (!/^p[0-9]{1,6}$/.test(pageId)) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
       }
-      return after(() => engine.call("__qchatOpenPage", [route, query, pageId]));
+      return after(() => engine.call("__qchatOpenPage", [route, query, pageId, config ?? {}]));
     },
 
-    navigate(kind, route, query, pageId) {
+    navigate(kind, route, query, pageId, config) {
       if (!/^p[0-9]{1,6}$/.test(pageId)) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
       }
       if (kind !== "open" && kind !== "redirect" && kind !== "reLaunch" && kind !== "switchTab") {
         return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "Unknown navigation kind."), durationMs: 0 };
       }
-      return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId]));
+      return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId, config ?? {}]));
     },
 
     deliver(event) {
@@ -262,7 +262,13 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid component path."), durationMs: 0 };
       }
       return after(() => engine.call("__qchatComponentMount", [
-        JSON.stringify({ key: input.key, path: input.path, props: input.props ?? {} }),
+        JSON.stringify({
+          key: input.key,
+          path: input.path,
+          props: input.props ?? {},
+          ...(typeof input.id === "string" ? { id: input.id } : {}),
+          ...(typeof input.className === "string" ? { className: input.className } : {}),
+        }),
       ]));
     },
 

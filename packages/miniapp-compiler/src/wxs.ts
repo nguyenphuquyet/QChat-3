@@ -336,10 +336,19 @@ class Parser {
     return token;
   }
 
+  /**
+   * A statement terminator. WXS follows JavaScript's automatic semicolon
+   * insertion closely enough for the supported grammar: a `;`, `}`, EOF or a
+   * line break after the previous token ends the statement. The tokenizer
+   * keeps each token's line, so a newline between two tokens is observable even
+   * though whitespace itself is discarded.
+   */
   private semicolon(): void {
     if (this.acceptPunct(";")) return;
     const token = this.peek();
     if (token.type === "eof" || (token.type === "punct" && token.value === "}")) return;
+    const previous = this.tokens[Math.max(0, this.index - 1)];
+    if (token.line > previous.line) return;
     throw new WxsSyntaxError("WXS_PARSE_ERROR", "Expected \";\".", token.offset);
   }
 
@@ -564,7 +573,8 @@ class Parser {
       throw new WxsSyntaxError("WXS_PARSE_ERROR", "\"return\" is only allowed inside a function.", start.offset);
     }
     let argument: WxsExpression | null = null;
-    if (!this.atPunct(";") && !this.atPunct("}") && !this.at("eof")) {
+    const lineBreak = this.peek().line > start.line;
+    if (!lineBreak && !this.atPunct(";") && !this.atPunct("}") && !this.at("eof")) {
       argument = this.parseExpression();
     }
     this.semicolon();

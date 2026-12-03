@@ -33,6 +33,8 @@ export interface EventBinding {
   handler: string;
   /** `catch` stops propagation; `bind` lets it bubble. */
   catch?: boolean;
+  /** `capture-bind`/`capture-catch`: the listener runs in the capture phase. */
+  capture?: boolean;
 }
 
 export interface TextNode {
@@ -115,7 +117,7 @@ export const PAGE_META_EVENT_HANDLER = "__qchatPageMeta" as const;
 export const NAVIGATOR_EVENT_HANDLER = "__qchatNavigator" as const;
 
 /** Components and surfaces a command can address. `query` is the document. */
-export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "query"] as const;
+export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"] as const;
 export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
 
 /** One host-to-view command. `target` is a `canvas-id`, `id` or selector. */
@@ -321,14 +323,16 @@ export interface DomAdapter {
   removeChild(parent: string, child: string): void;
   /**
    * `stopPropagation` implements WXML `catch`: the DOM listener stops the
-   * native event at this element before the handler runs. The memory adapter
-   * has no bubbling, so it records the flag without changing its behaviour.
+   * native event at this element before the handler runs. `capture` implements
+   * `capture-bind`/`capture-catch`: the listener runs while the event travels
+   * down to the target. The memory adapter has no bubbling tree, so it records
+   * both flags without changing its behaviour.
    */
   addEventListener(
     handle: string,
     type: string,
     handler: (event: DomEvent) => void,
-    options?: { stopPropagation?: boolean },
+    options?: { stopPropagation?: boolean; capture?: boolean },
   ): void;
   removeEventListener(handle: string, type: string, handler: (event: DomEvent) => void): void;
   setRootTheme(theme: ResolvedTheme): void;
@@ -389,6 +393,7 @@ export function validateEvents(value: unknown): value is Record<string, EventBin
     const entry = binding as Record<string, unknown>;
     if (typeof entry.handler !== "string" || entry.handler.length === 0 || entry.handler.length > 128) return false;
     if (entry.catch !== undefined && typeof entry.catch !== "boolean") return false;
+    if (entry.capture !== undefined && typeof entry.capture !== "boolean") return false;
   }
   return true;
 }

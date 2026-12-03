@@ -89,6 +89,26 @@ test("parses the documented WXS subset", () => {
   assert.ok(program.body.some((statement) => statement.type === "function"));
 });
 
+test("accepts automatic semicolon insertion between statements", () => {
+  const program = parse(`
+    var msg = 'ok'
+    var fmt = function (a, b) { return a + b }
+    module.exports = { msg: msg, sum: fmt }
+  `);
+  assert.equal(program.type, "program");
+  assert.equal(program.body.length, 3);
+});
+
+test("a line break after return ends the return statement", () => {
+  const program = parse(`function f() { return
+    1 }`);
+  const fn = program.body[0];
+  assert.equal(fn.type, "function");
+  if (fn.type !== "function") return;
+  assert.equal(fn.body.length, 2);
+  assert.equal(fn.body[0].type, "return");
+});
+
 test("rejects unsupported WXS syntax with a diagnostic", () => {
   parseFail("let x = 1;", "WXS_UNSUPPORTED_FEATURE");
   parseFail("const x = 1;", "WXS_UNSUPPORTED_FEATURE");
@@ -276,6 +296,42 @@ test("a compiled page bundle keeps WXS through JSON and revive", () => {
   const result = renderWxml(revived, { name: "qchat" });
   assert.equal(result.ok, true, result.ok ? "" : formatDiagnostic(result.diagnostics[0]));
   if (result.ok) assert.equal(textOf(result.value), "QCHAT");
+});
+
+test("getDate returns a Date with the documented accessors and setters", () => {
+  const runtime = createWxsRuntime(bundleFor("m", `
+    var d = getDate(2020, 0, 1, 12, 30, 45, 500);
+    module.exports.year = function () { return d.getFullYear(); };
+    module.exports.month = function () { return d.getMonth(); };
+    module.exports.day = function () { return d.getDate(); };
+    module.exports.hours = function () { return d.getHours(); };
+    module.exports.minutes = function () { return d.getMinutes(); };
+    module.exports.clock = function () { return d.toTimeString().slice(0, 8); };
+    module.exports.bump = function () { d.setFullYear(2024); return d.getFullYear(); };
+    module.exports.kind = function () { return typeof d; };
+  `));
+
+  assert.equal(runtime.call("m.year", []), 2020);
+  assert.equal(runtime.call("m.month", []), 0);
+  assert.equal(runtime.call("m.day", []), 1);
+  assert.equal(runtime.call("m.hours", []), 12);
+  assert.equal(runtime.call("m.minutes", []), 30);
+  assert.equal(runtime.call("m.clock", []), "12:30:45");
+  assert.equal(runtime.call("m.bump", []), 2024);
+  assert.equal(runtime.call("m.kind", []), "object");
+});
+
+test("Number, String and Boolean are callable WXS conversions", () => {
+  const runtime = createWxsRuntime(bundleFor("m", `
+    module.exports.fmt = function (n) { return Number(n).toFixed(2); };
+    module.exports.upper = function (s) { return String(s).toUpperCase(); };
+    module.exports.flag = function (v) { return Boolean(v); };
+  `));
+
+  assert.equal(runtime.call("m.fmt", ["3.14159"]), "3.14");
+  assert.equal(runtime.call("m.upper", ["qchat"]), "QCHAT");
+  assert.equal(runtime.call("m.flag", [0]), false);
+  assert.equal(runtime.call("m.flag", ["x"]), true);
 });
 
 test("a malformed serialized WXS bundle is rejected", () => {

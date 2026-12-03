@@ -6112,3 +6112,65 @@ diagnostics (`pages/c-media/c-media.wxml`) are gone without relaxing validation.
 - `UNVERIFIED`: the phone. Camera capture, map tiles and canvas pixels need the
   APK rebuilt from this commit; the Android/iOS capture grants compile only in
   CI.
+
+### 22.40 The compat project exposed runtime parity gaps, not missing features
+
+Written 2026-12-03, after `wx-compat-test` (14 pages) was run against the pinned
+3.18.1 surface. The build already passed §22.38/§22.39; this pass fixed what the
+pages did at runtime.
+
+- `require` was resolved from a global "current module", so a callback created
+  in `js-test` loaded `./dep` from whichever module ran last. The module loader
+  now binds `require` per module (`__qchatRequireHost(path, request)`), and the
+  callback keeps its defining module.
+- `NodesRef` methods returned `undefined`, so
+  `createSelectorQuery().select(...).boundingClientRect().exec(...)` threw before
+  `exec`. `fields`, `boundingClientRect`, `scrollOffset` and `node` now return
+  the query; `selectViewport()` is implemented; `exec()` treats a failed node as
+  `null` and still runs the other callbacks.
+- WXS rejected ordinary automatic semicolon insertion and a newline after
+  `return`, and lacked `getDate`, `Number`, `String` and `Boolean`. The grammar
+  and conversions now match the WeChat WXS reference; the isolated interpreter
+  still has no `eval`, bridge, DOM, timers or host globals.
+- WXSS rejected `@media (prefers-color-scheme: dark|light)`. It now compiles to
+  `[data-theme="dark|light"]`; a block without a value remains an error.
+- Capture-phase events (`capture-bind`/`capture-catch`) were rejected. They are
+  now `capture:<type>` bindings dispatched before the bubble binding; a capture
+  and a bubble binding on one element both fire.
+- `Behavior()` was absent. It now composes data, properties, methods, lifetimes
+  and observers into `Component()`, including nested behavior lists; the
+  component wins over later behaviors and later behaviors win over earlier ones.
+- A page `.json` was ignored. It is parsed, carried as `page.config` and its
+  `usingComponents` is honoured at build time; window keys are recorded but not
+  drawn (no title bar, ADR 044).
+- The Node engine and SDK added `structuredClone`/`queueMicrotask`,
+  `getSystemInfoAsync`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
+  info, `getStorageInfo(Sync)`, battery/network/settings, `canIUse`, `nextTick`,
+  `createAnimation`, base64 helpers, intersection/media-query observers, page
+  scroll/pull-down and the update/performance/log managers. Values come from the
+  host; an unavailable measurement stays `API_UNSUPPORTED`.
+- Conformance now has an asynchronous probe. `runRuntimeConformance` launches
+  and settles every page and extracts its own `results` and `PASS:`/`FAIL:`
+  fields; `runConformance` remains the build gate. The CLI's `--run` uses it and
+  supplies a simulated 390x844 capsule, battery and system info.
+
+**Labels**
+
+- `VERIFIED`: `wx-compat-test` runtime probe. 92 PASS, 2 FAIL, 0 MISSING,
+  0 TIMEOUT, 0 SKIP across 14 pages. The two FAILs are the expected honest
+  `API_UNSUPPORTED` for `createInnerAudioContext` and
+  `getFileSystemManager`; they are not re-labelled `EXPECTED_FAIL`.
+- `VERIFIED`: per-page observations: `api-run` 32 PASS / 2 FAIL / 0 MISSING /
+  0 TIMEOUT; `c-media` `st2d` and `stOld` PASS; `js-test` 14/14; `js-modern`
+  15/15. No FAIL, MISSING or TIMEOUT on the other pages.
+- `VERIFIED`: `@qchat/miniapp-contracts` 71/71,
+  `@qchat/miniapp-compiler` 152/152, `@qchat/miniapp-service-runtime` 135/135,
+  `@qchat/miniapp-view-runtime` 113/113, `@qchat/miniapp-view-web` 48/48,
+  `@qchat/miniapp-device-host` 27/27, `@qchat/miniapp-test-harness` 47/47;
+  root `pnpm typecheck` clean with `NODE_OPTIONS=--max-old-space-size=4096`.
+- `VERIFIED`: `pnpm check:miniapp`; the WebView bundles, `service-host.js` and
+  the IDE sidecar were regenerated and byte-compared.
+- `UNVERIFIED`: the phone. Navigator taps, `page-meta` system bars, camera/map/
+  canvas pixels and the Dart service host need the APK rebuilt and installed;
+  the Android/iOS changes compile only in CI. `createInnerAudioContext` and
+  `getFileSystemManager` stay unsupported by product scope.

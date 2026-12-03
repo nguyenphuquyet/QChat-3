@@ -82,6 +82,14 @@ export interface ApiHostOptions {
   requestTimeoutMs?: number;
   /** Fields the host measured; `theme` is always the resolved theme. */
   systemInfo?: Readonly<Record<string, unknown>>;
+  /** Device switches the host measured (`bluetoothEnabled`, `wifiEnabled`, ...). */
+  systemSetting?: Readonly<Record<string, unknown>>;
+  /** Battery state the host measured; absent means the sync API is unsupported. */
+  batteryInfo?: Readonly<Record<string, unknown>>;
+  /** Current connection type; absent falls back to `systemInfo.networkType`. */
+  networkType?: () => string;
+  /** Launch options the host passed to `App.onLaunch`. */
+  launchOptions?: Readonly<Record<string, unknown>>;
   /** Capsule rectangle the host measured; absent means the sync API is unsupported. */
   menuButton?: Readonly<Record<string, number>>;
   /** Resolved theme of the current page. */
@@ -427,6 +435,107 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     info.theme = theme();
     info.SDKVersion = identity.baseLibraryVersion;
     return info;
+  }
+
+  /** `wx.getDeviceInfo`: only the fields the host actually measured. */
+  function deviceInformation(): Record<string, unknown> {
+    const source = options.systemInfo ?? {};
+    const result: Record<string, unknown> = {};
+    for (const field of ["brand", "model", "system", "platform", "pixelRatio", "abi", "benchmarkLevel", "cpuType", "deviceAbi", "memorySize"]) {
+      if (Object.prototype.hasOwnProperty.call(source, field)) result[field] = source[field];
+    }
+    return result;
+  }
+
+  /** `wx.getAppBaseInfo`: runtime identity plus the resolved language/theme. */
+  function appBaseInformation(): Record<string, unknown> {
+    const source = options.systemInfo ?? {};
+    const result: Record<string, unknown> = {
+      SDKVersion: identity.baseLibraryVersion,
+      version: identity.appVersion,
+      theme: theme(),
+      enableDebug: false,
+      host: "QChat",
+    };
+    if (Object.prototype.hasOwnProperty.call(source, "language")) result.language = source.language;
+    return result;
+  }
+
+  /** `wx.getStorageInfo(Sync)`: size is KiB, as WeChat reports it. */
+  function storageInformation(): SyncApiResult {
+    if (!storage) return failure("API_UNSUPPORTED", "The host has no storage adapter.");
+    const entries = storage.entries();
+    let bytes = 0;
+    const keys: string[] = [];
+    for (const [key, value] of entries) {
+      keys.push(key);
+      bytes += utf8Bytes(key) + utf8Bytes(value);
+    }
+    return success({
+      keys,
+      currentSize: Math.min(quota, Math.ceil(bytes / 1024)),
+      limitSize: Math.floor(quota / 1024),
+    });
+  }
+
+  function permissionValue(permission: Permission): string {
+    const state = options.permission?.(permission) ?? (IMPLICIT_PERMISSIONS.includes(permission) ? "granted" : "prompt");
+    if (state === "granted") return "authorized";
+    if (state === "denied" || state === "revoked") return "denied";
+    return "not determined";
+  }
+
+  function authorizeSetting(): Record<string, unknown> {
+    return {
+      albumAuthorized: permissionValue("photoLibrary"),
+      cameraAuthorized: permissionValue("camera"),
+      locationAuthorized: permissionValue("location"),
+      microphoneAuthorized: permissionValue("microphone"),
+      notificationAuthorized: "not determined",
+      locationReducedAccuracy: false,
+      locationAccuracy: "full",
+    };
+  }
+
+  function systemSettingInformation(): Record<string, unknown> {
+    const source = options.systemSetting ?? {};
+    const result: Record<string, unknown> = {};
+    for (const field of ["bluetoothEnabled", "locationEnabled", "wifiEnabled", "deviceOrientation"] as const) {
+      if (Object.prototype.hasOwnProperty.call(source, field)) result[field] = source[field];
+    }
+    return result;
+  }
+
+  function batteryInformation(): SyncApiResult {
+    if (!options.batteryInfo) return failure("API_UNSUPPORTED", "The host has no battery information.");
+    const level = options.batteryInfo.level;
+    const isCharging = options.batteryInfo.isCharging;
+    if (typeof level !== "number" || typeof isCharging !== "boolean") {
+      return failure("API_UNSUPPORTED", "The host has no battery information.");
+    }
+    return success({ level, isCharging });
+  }
+
+  function currentNetworkType(): string {
+    if (options.networkType) return options.networkType();
+    const value = options.systemInfo?.networkType;
+    return typeof value === "string" ? value : "unknown";
+  }
+
+  function settingInformation(): Record<string, unknown> {
+    const authSetting: Record<string, boolean> = {};
+    const scopes: ReadonlyArray<readonly [Permission, string]> = [
+      ["camera", "scope.camera"],
+      ["photoLibrary", "scope.album"],
+      ["microphone", "scope.record"],
+      ["location", "scope.userLocation"],
+    ];
+    for (const [permission, scope] of scopes) {
+      const value = permissionValue(permission);
+      if (value === "authorized") authSetting[scope] = true;
+      else if (value === "denied") authSetting[scope] = false;
+    }
+    return { authSetting };
   }
 
   async function requestApi(id: string, method: string, params: Record<string, unknown>): Promise<void> {
@@ -1103,8 +1212,11 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   }
 
   function queryView(id: string, method: string, params: Record<string, unknown>): void {
+    const viewport = params.viewport === true;
     const selector = readString(params.selector, 512);
-    if (selector === null || selector.length === 0) {
+    // `selectViewport()` deliberately has no selector; it asks for the page
+    // viewport itself, which WeChat reports with the same field set.
+    if (!viewport && (selector === null || selector.length === 0)) {
       answer(id, method, failure("API_INVALID_ARGUMENT", "selector must be a non-empty string."));
       return;
     }
@@ -1112,7 +1224,12 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     answerCommand(
       id,
       method,
-      viewCommand("query", "", "select", { selector, all: params.all === true, fields }),
+      viewCommand("query", "", "select", {
+        selector: selector ?? "",
+        all: params.all === true,
+        viewport,
+        fields,
+      }),
     );
   }
 
@@ -1221,6 +1338,29 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         case "wx.request":
           void requestApi(id, method, params);
           return;
+        case "wx.getSystemInfo":
+        case "wx.getSystemInfoAsync":
+          return answer(id, method, success(systemInformation()));
+        case "wx.getStorageInfo":
+          return answer(id, method, storageInformation());
+        case "wx.getNetworkType":
+          return answer(id, method, success({ networkType: currentNetworkType() }));
+        case "wx.getBatteryInfo": {
+          const battery = batteryInformation();
+          return answer(id, method, battery);
+        }
+        case "wx.getSetting":
+          return answer(id, method, success(settingInformation()));
+        case "wx.checkSession":
+          return answer(id, method, success());
+        case "qchat.page": {
+          const command = readString(params.command, 32);
+          if (command === null) {
+            return answer(id, method, failure("API_INVALID_ARGUMENT", "command must be a non-empty string."));
+          }
+          const args = isRecord(params.params) ? params.params : {};
+          return answerCommand(id, method, viewCommand("page", "", command, args));
+        }
         case "wx.showToast": {
           const title = readString(params.title, 128);
           if (title === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "title is required."));
@@ -1313,6 +1453,29 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInformation() };
+        case "wx.getDeviceInfo":
+          return { ok: true, result: deviceInformation() };
+        case "wx.getAppBaseInfo":
+          return { ok: true, result: appBaseInformation() };
+        case "wx.getAccountInfoSync":
+          return {
+            ok: true,
+            result: {
+              miniProgram: {
+                appId: identity.appId,
+                envVersion: "release",
+                version: identity.appVersion,
+              },
+            },
+          };
+        case "wx.getAppAuthorizeSetting":
+          return { ok: true, result: authorizeSetting() };
+        case "wx.getSystemSetting":
+          return { ok: true, result: systemSettingInformation() };
+        case "wx.getStorageInfoSync":
+          return storageInformation();
+        case "wx.getBatteryInfoSync":
+          return batteryInformation();
         case "wx.getWindowInfo": {
           const info = systemInformation();
           const safeArea = isRecord(info.safeArea) ? info.safeArea : {};

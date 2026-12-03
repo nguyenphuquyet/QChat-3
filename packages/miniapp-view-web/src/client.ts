@@ -71,6 +71,15 @@ export interface ViewClientOptions {
   binding: BridgeBinding;
   /** The host channel. It must be the origin-bound message listener. */
   send(message: BridgeEvent): void;
+  /** The scroll owner; absent falls back to the page root element. */
+  window?: {
+    scrollTo?: (x: number, y: number) => void;
+    scrollX?: number;
+    scrollY?: number;
+    pageYOffset?: number;
+    innerWidth?: number;
+    innerHeight?: number;
+  };
   now?: () => number;
   maxNodes?: number;
 }
@@ -404,13 +413,38 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return result;
   }
 
+  function describeViewport(fields: Record<string, unknown>): Record<string, unknown> {
+    const root = options.root;
+    const width = options.window?.innerWidth ?? root.clientWidth ?? 0;
+    const height = options.window?.innerHeight ?? root.clientHeight ?? 0;
+    const scrollLeft = options.window?.scrollX ?? root.scrollLeft ?? 0;
+    const scrollTop = options.window?.scrollY ?? options.window?.pageYOffset ?? root.scrollTop ?? 0;
+    const result: Record<string, unknown> = {};
+    if (fields.rect === true || fields.size === true) {
+      result.left = 0;
+      result.top = 0;
+      result.right = width;
+      result.bottom = height;
+      result.width = width;
+      result.height = height;
+    }
+    if (fields.scrollOffset === true) {
+      result.scrollLeft = scrollLeft;
+      result.scrollTop = scrollTop;
+    }
+    return result;
+  }
+
   function runQuery(params: Record<string, unknown>): { ok: true; result: Record<string, unknown> } | { ok: false; error: { code: string; message: string } } {
+    const fields = isRecord(params.fields) ? params.fields : {};
+    if (params.viewport === true) {
+      return { ok: true, result: { items: [describeViewport(fields)] } };
+    }
     const selector = params.selector;
     if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {
       return { ok: false, error: { code: "VIEW_INVALID_QUERY", message: "A query needs a selector." } };
     }
     const all = params.all === true;
-    const fields = isRecord(params.fields) ? params.fields : {};
     const pageRoot = options.root;
     let nodes: DomElementLike[] = [];
     if (all) {
@@ -431,7 +465,51 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
   }
 
+  function runPageCommand(command: ViewCommand):
+    | { ok: true; result: Record<string, unknown> }
+    | { ok: false; error: { code: string; message: string } } {
+    if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
+      // The pull-down gesture is the page's; the SDK calls onPullDownRefresh.
+      return { ok: true, result: {} };
+    }
+    if (command.command !== "scrollTo") {
+      return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: `page command ${command.command} is not supported.` } };
+    }
+    const params = command.params;
+    let x = typeof params.scrollLeft === "number" && Number.isFinite(params.scrollLeft) ? params.scrollLeft : 0;
+    let y = typeof params.scrollTop === "number" && Number.isFinite(params.scrollTop) ? params.scrollTop : 0;
+    if (typeof params.selector === "string" && params.selector.length > 0) {
+      const node = options.root.querySelector?.(params.selector) ?? null;
+      if (node === null) {
+        return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: `No element matches ${params.selector}.` } };
+      }
+      const rect = node.getBoundingClientRect?.();
+      const current = options.window?.scrollY ?? options.window?.pageYOffset ?? options.root.scrollTop ?? 0;
+      y = (rect?.top ?? 0) + current;
+      x = (rect?.left ?? 0) + (options.window?.scrollX ?? 0);
+    }
+    if (typeof options.window?.scrollTo === "function") {
+      options.window.scrollTo(x, y);
+      return { ok: true, result: {} };
+    }
+    try {
+      if (options.root.scrollTop !== undefined) options.root.scrollTop = y;
+      if (options.root.scrollLeft !== undefined) options.root.scrollLeft = x;
+    } catch {
+      return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "The page cannot scroll." } };
+    }
+    return { ok: true, result: {} };
+  }
+
   function runCommand(command: ViewCommand): Promise<ViewCommandReply> {
+    if (command.tag === "page") {
+      const outcome = runPageCommand(command);
+      return Promise.resolve(
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
     if (command.tag === "query") {
       const outcome = runQuery(command.params);
       return Promise.resolve(

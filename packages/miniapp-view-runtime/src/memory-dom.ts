@@ -99,7 +99,7 @@ export class MemoryDomAdapter implements DomAdapter {
     handle: string,
     type: string,
     handler: (event: DomEvent) => void,
-    _options?: { stopPropagation?: boolean },
+    _options?: { stopPropagation?: boolean; capture?: boolean },
   ): void {
     const node = this.nodes.get(handle);
     if (!node) throw new Error("addEventListener: unknown handle");

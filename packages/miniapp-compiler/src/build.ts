@@ -30,7 +30,7 @@ import { bundleNpmModules } from "./npm.js";
 import { scanRequires } from "./require-scan.js";
 import { detectSourceTarget } from "./source-target.js";
 import { compileWxss, type CompiledWxss } from "./wxss.js";
-import type { CompileResult, Diagnostic } from "./diagnostics.js";
+import { hasErrors, type CompileResult, type Diagnostic } from "./diagnostics.js";
 import {
   createPackage,
   isAllowedPackageFile,
@@ -71,7 +71,7 @@ function at(
   message: string,
   code: Diagnostic["code"] = "COMPILER_DIAGNOSTIC",
 ): Diagnostic {
-  return { code, message, file, line: 1, column: 1 };
+  return { code, message, file, line: 1, column: 1, severity: "error" };
 }
 
 /**
@@ -248,7 +248,10 @@ export function buildViewBundle(
 
   const bundlePages: Record<string, ViewBundlePage> = {};
   const bundleComponents: Record<string, SerializedComponent> = {};
-  for (const route of routes) {
+  // Collect every page's diagnostics before deciding the build failed. A
+  // broken page must not hide the pages after it: the user sees all errors in
+  // one build, each naming its route, instead of deleting one line per run.
+  pageLoop: for (const route of routes) {
     const owner = subPackageForRoute(subPackages, route);
     const independent = owner?.independent === true;
     const configText = read(`${route}.json`);
@@ -256,18 +259,17 @@ export function buildViewBundle(
     if (configText !== null) {
       sources.add(`${route}.json`);
       const parsed = parseJsonObject(configText, `${route}.json`);
-      if (!parsed.ok) return { ok: false, diagnostics: [parsed.diagnostic] };
+      if (!parsed.ok) {
+        diagnostics.push(parsed.diagnostic);
+        continue pageLoop;
+      }
       config = parsed.value;
     }
 
     const wxmlSource = read(`${route}.wxml`);
     if (wxmlSource === null) {
-      return {
-        ok: false,
-        diagnostics: [
-          at(`${route}.wxml`, "A declared page is missing its WXML."),
-        ],
-      };
+      diagnostics.push(at(`${route}.wxml`, "A declared page is missing its WXML."));
+      continue pageLoop;
     }
     sources.add(`${route}.wxml`);
 
@@ -287,7 +289,7 @@ export function buildViewBundle(
         : {}),
     });
     diagnostics.push(...registry.diagnostics);
-    if (!registry.ok) return { ok: false, diagnostics };
+    if (!registry.ok) continue pageLoop;
     for (const file of registry.value.files) sources.add(file);
     let componentCss = "";
     for (const [path, component] of Object.entries(registry.value.templates)) {
@@ -302,7 +304,7 @@ export function buildViewBundle(
       ...(options.components ? { components: options.components } : {}),
     });
     diagnostics.push(...wxml.diagnostics);
-    if (!wxml.ok) return { ok: false, diagnostics };
+    if (!wxml.ok) continue pageLoop;
     for (const file of wxml.value.files) sources.add(file);
 
     const pageWxssSource = read(`${route}.wxss`);
@@ -313,18 +315,14 @@ export function buildViewBundle(
         loadFile: read,
       });
       diagnostics.push(...compiled.diagnostics);
-      if (!compiled.ok) return { ok: false, diagnostics };
+      if (!compiled.ok) continue pageLoop;
       pageWxss = compiled.value;
       for (const file of pageWxss.files) sources.add(file);
     }
 
     if (read(`${route}.js`) === null) {
-      return {
-        ok: false,
-        diagnostics: [
-          at(`${route}.js`, "A declared page is missing its JavaScript."),
-        ],
-      };
+      diagnostics.push(at(`${route}.js`, "A declared page is missing its JavaScript."));
+      continue pageLoop;
     }
     sources.add(`${route}.js`);
 
@@ -340,15 +338,13 @@ export function buildViewBundle(
       for (const file of pageWxss.files) pageFiles.add(file);
       for (const file of pageFiles) {
         if (!isInsidePackage(file, owner.root)) {
-          return {
-            ok: false,
-            diagnostics: [
-              at(
-                "app.json",
-                `Independent subpackage "${owner.root}" may not use "${file}" outside its root.`,
-              ),
-            ],
-          };
+          diagnostics.push(
+            at(
+              "app.json",
+              `Independent subpackage "${owner.root}" may not use "${file}" outside its root.`,
+            ),
+          );
+          continue pageLoop;
         }
       }
 
@@ -362,50 +358,42 @@ export function buildViewBundle(
         if (code === null) continue;
         const scan = scanRequires(code);
         if (scan.dynamic) {
-          return {
-            ok: false,
-            diagnostics: [
-              at(
-                file,
-                `Independent subpackage "${owner.root}" may not use a dynamic require().`,
-              ),
-            ],
-          };
+          diagnostics.push(
+            at(
+              file,
+              `Independent subpackage "${owner.root}" may not use a dynamic require().`,
+            ),
+          );
+          continue pageLoop;
         }
         for (const request of scan.literals) {
           const target = resolveRequireTarget(file, request);
           if (target === null) {
-            return {
-              ok: false,
-              diagnostics: [
-                at(
-                  file,
-                  `Unsafe require("${request}") in an independent subpackage.`,
-                ),
-              ],
-            };
+            diagnostics.push(
+              at(
+                file,
+                `Unsafe require("${request}") in an independent subpackage.`,
+              ),
+            );
+            continue pageLoop;
           }
           if (target.kind === "bare") {
-            return {
-              ok: false,
-              diagnostics: [
-                at(
-                  file,
-                  `Independent subpackage "${owner.root}" may not require "${target.name}"; npm modules and root-relative paths live outside its root.`,
-                ),
-              ],
-            };
+            diagnostics.push(
+              at(
+                file,
+                `Independent subpackage "${owner.root}" may not require "${target.name}"; npm modules and root-relative paths live outside its root.`,
+              ),
+            );
+            continue pageLoop;
           }
           if (!isInsidePackage(target.path, owner.root)) {
-            return {
-              ok: false,
-              diagnostics: [
-                at(
-                  file,
-                  `Independent subpackage "${owner.root}" may not require "${target.path}" outside its root.`,
-                ),
-              ],
-            };
+            diagnostics.push(
+              at(
+                file,
+                `Independent subpackage "${owner.root}" may not require "${target.path}" outside its root.`,
+              ),
+            );
+            continue pageLoop;
           }
           if (target.path.endsWith(".js")) queue.push(target.path);
         }
@@ -427,6 +415,10 @@ export function buildViewBundle(
         : {}),
     };
   }
+
+  // Every page has now been visited. Report the full set at once; warnings
+  // stay informational and do not fail the build.
+  if (hasErrors(diagnostics)) return { ok: false, diagnostics };
 
   const bundle: ViewBundle = {
     format: VIEW_BUNDLE_FORMAT,

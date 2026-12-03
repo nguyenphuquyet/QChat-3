@@ -75,6 +75,10 @@ function createHarness(options: {
   maxResponse?: number;
   requestTimeout?: number;
   systemInfo?: Record<string, unknown>;
+  systemSetting?: Record<string, unknown>;
+  batteryInfo?: Record<string, unknown>;
+  networkType?: () => string;
+  launchOptions?: Record<string, unknown>;
   menuButton?: Record<string, number>;
   permission?: (permission: Permission) => PermissionState;
   themeControl?: ThemeControl;
@@ -142,6 +146,10 @@ function createHarness(options: {
     maxResponseBytes: options.maxResponse,
     requestTimeoutMs: options.requestTimeout ?? 1000,
     systemInfo: options.systemInfo ?? { platform: "android", windowWidth: 390 },
+    systemSetting: options.systemSetting,
+    batteryInfo: options.batteryInfo,
+    networkType: options.networkType,
+    launchOptions: options.launchOptions,
     menuButton: options.menuButton,
     permission: options.permission,
     themeControl: options.themeControl,
@@ -1055,4 +1063,121 @@ test("view command: a channel that times out fails the page call", async () => {
   });
   const result = await h.call("qchat.query", { selector: "#cv" });
   assert.equal(!result.ok && result.error.code, "BRIDGE_TIMEOUT");
+});
+
+test("system APIs: device, app, account and authorization read real host data", async () => {
+  const h = createHarness({
+    systemInfo: {
+      platform: "android",
+      brand: "QChat",
+      model: "Phone",
+      system: "Android 15",
+      language: "vi",
+      windowWidth: 390,
+    },
+    systemSetting: { wifiEnabled: true, bluetoothEnabled: false, deviceOrientation: "portrait" },
+    batteryInfo: { level: 87, isCharging: true },
+    permission: (permission) => (permission === "camera" ? "granted" : "denied"),
+  });
+
+  const asyncInfo = await h.call("wx.getSystemInfo");
+  assert.equal(asyncInfo.ok && (asyncInfo.result as Record<string, unknown>).windowWidth, 390);
+
+  const device = h.sync("wx.getDeviceInfo");
+  assert.deepEqual(device.ok ? device.result : null, {
+    brand: "QChat",
+    model: "Phone",
+    system: "Android 15",
+    platform: "android",
+  });
+
+  const app = h.sync("wx.getAppBaseInfo");
+  assert.equal(app.ok && (app.result as Record<string, unknown>).language, "vi");
+  assert.equal(app.ok && (app.result as Record<string, unknown>).SDKVersion, identity.baseLibraryVersion);
+
+  const account = h.sync("wx.getAccountInfoSync");
+  assert.deepEqual(account.ok ? account.result : null, {
+    miniProgram: { appId: identity.appId, envVersion: "release", version: identity.appVersion },
+  });
+
+  const authorize = h.sync("wx.getAppAuthorizeSetting");
+  assert.equal(authorize.ok && (authorize.result as Record<string, unknown>).cameraAuthorized, "authorized");
+  assert.equal(authorize.ok && (authorize.result as Record<string, unknown>).locationAuthorized, "denied");
+
+  const setting = h.sync("wx.getSystemSetting");
+  assert.deepEqual(setting.ok ? setting.result : null, {
+    wifiEnabled: true,
+    bluetoothEnabled: false,
+    deviceOrientation: "portrait",
+  });
+});
+
+test("storage info, battery, network and settings report what the host measured", async () => {
+  const storage = new MemoryStorageAdapter();
+  storage.write("a", JSON.stringify({ value: "hello" }));
+  const h = createHarness({
+    storage,
+    batteryInfo: { level: 42, isCharging: false },
+    networkType: () => "wifi",
+    permission: (permission) => (permission === "photoLibrary" ? "granted" : "prompt"),
+  });
+
+  const syncInfo = h.sync("wx.getStorageInfoSync");
+  assert.deepEqual(syncInfo.ok ? syncInfo.result : null, {
+    keys: ["a"],
+    currentSize: 1,
+    limitSize: 10 * 1024,
+  });
+  const asyncInfo = await h.call("wx.getStorageInfo");
+  const asyncResult = asyncInfo.ok ? (asyncInfo.result as Record<string, unknown>) : {};
+  assert.deepEqual(
+    { keys: asyncResult.keys, currentSize: asyncResult.currentSize, limitSize: asyncResult.limitSize },
+    { keys: ["a"], currentSize: 1, limitSize: 10 * 1024 },
+  );
+
+  const battery = await h.call("wx.getBatteryInfo");
+  const batteryResult = battery.ok ? (battery.result as Record<string, unknown>) : {};
+  assert.deepEqual({ level: batteryResult.level, isCharging: batteryResult.isCharging }, { level: 42, isCharging: false });
+  const batterySync = h.sync("wx.getBatteryInfoSync");
+  assert.deepEqual(batterySync.ok ? batterySync.result : null, { level: 42, isCharging: false });
+
+  const network = await h.call("wx.getNetworkType");
+  assert.equal(network.ok && (network.result as Record<string, unknown>).networkType, "wifi");
+
+  const setting = await h.call("wx.getSetting");
+  assert.deepEqual(setting.ok ? (setting.result as Record<string, unknown>).authSetting : null, {
+    "scope.album": true,
+  });
+  assert.equal((await h.call("wx.checkSession")).ok, true);
+});
+
+test("battery and storage info are unsupported, never guessed", async () => {
+  const h = createHarness({ storage: null });
+  assert.equal(h.sync("wx.getStorageInfoSync").ok, false);
+  assert.equal(h.sync("wx.getBatteryInfoSync").ok, false);
+  const battery = await h.call("wx.getBatteryInfo");
+  assert.equal(!battery.ok && battery.error.code, "API_UNSUPPORTED");
+});
+
+test("qchat.page sends scroll and pull-down commands through the view channel", async () => {
+  const seen: ViewCommand[] = [];
+  const h = createHarness({
+    onViewCommand(command) {
+      seen.push(command);
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: {} });
+    },
+  });
+
+  await h.call("qchat.page", { command: "scrollTo", params: { scrollTop: 120, duration: 0 } });
+  await h.call("qchat.page", { command: "startPullDownRefresh" });
+  assert.deepEqual(
+    seen.map((command) => [command.tag, command.command, command.params]),
+    [
+      ["page", "scrollTo", { scrollTop: 120, duration: 0 }],
+      ["page", "startPullDownRefresh", {}],
+    ],
+  );
+
+  const invalid = await h.call("qchat.page", { command: "" });
+  assert.equal(!invalid.ok && invalid.error.code, "API_INVALID_ARGUMENT");
 });

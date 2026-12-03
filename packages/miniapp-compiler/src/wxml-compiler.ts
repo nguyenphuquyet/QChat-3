@@ -27,7 +27,7 @@ import {
 } from "@qchat/miniapp-contracts";
 import { createWxsRuntime } from "@qchat/miniapp-view-runtime";
 import type { CompiledComponent } from "./components.js";
-import { diagnostic, type CompileResult, type Diagnostic, type SourceLocation } from "./diagnostics.js";
+import { diagnostic, hasErrors, type CompileResult, type Diagnostic, type SourceLocation } from "./diagnostics.js";
 import {
   evaluateExpression,
   parseExpression,
@@ -84,6 +84,8 @@ export interface EventTemplate {
   type: string;
   handler: string | { expression: Expression; loc: SourceLocation };
   catch: boolean;
+  /** `capture-bind`/`capture-catch` listen during the capture phase. */
+  capture: boolean;
   loc: SourceLocation;
 }
 
@@ -142,7 +144,7 @@ const COMMON_PROPERTIES = new Set(["class", "style", "id", "hidden", "slot"]);
 const DIRECTIVES = new Set([
   "wx:if", "wx:elif", "wx:else", "wx:for", "wx:for-item", "wx:for-index", "wx:key",
 ]);
-const EVENT_PATTERN = /^(bind|catch|mut-bind)(?::?)([a-z][a-z0-9:_-]*)$/;
+const EVENT_PATTERN = /^(capture-bind|capture-catch|mut-bind|bind|catch)(?::?)([a-z][a-z0-9:_-]*)$/;
 const WXS_EVENT_PATTERN = /^wxs:[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)+$/;
 
 interface Context {
@@ -319,7 +321,13 @@ function eventBinding(entry: WxmlAttribute, ctx: Context): EventTemplate | null 
     }
     handler = value;
   }
-  return { type, handler, catch: prefix === "catch", loc: entry.loc };
+  return {
+    type,
+    handler,
+    catch: prefix === "catch" || prefix === "capture-catch",
+    capture: prefix === "capture-bind" || prefix === "capture-catch",
+    loc: entry.loc,
+  };
 }
 
 /**
@@ -480,11 +488,6 @@ function compileAttribute(
         loc: entry.loc,
       },
     };
-  }
-
-  if (entry.name.startsWith("capture-")) {
-    error(ctx, "COMPILER_UNSUPPORTED_DIRECTIVE", `Capture-phase event "${entry.name}" is not supported.`, entry.loc);
-    return null;
   }
 
   if (entry.name.startsWith("wx:") || entry.name.startsWith("model:")) {
@@ -821,7 +824,7 @@ export function compileWxml(source: string, file = "app.wxml", options: CompileO
   };
   collectWxs(parsed.value.children, ctx);
   const nodes = compileChildren(parsed.value.children, ctx);
-  if (ctx.diagnostics.length > 0) return { ok: false, diagnostics: ctx.diagnostics };
+  if (hasErrors(ctx.diagnostics)) return { ok: false, diagnostics: ctx.diagnostics };
   const compiled: CompiledWxml = {
     file,
     nodes,
@@ -850,6 +853,10 @@ export interface ComponentRenderRequest {
   props: Record<string, RenderPropValue>;
   /** Stable key for this component node in this render. */
   instanceKey: string;
+  /** The tag's `id`, used by `selectComponent("#id")`. */
+  id?: string;
+  /** The tag's `class`, used by `selectComponent(".class")`. */
+  className?: string;
   /** Events bound on the tag; the page receives them when the component triggers them. */
   events: Record<string, EventBinding>;
 }
@@ -987,7 +994,13 @@ function renderElement(
       }
       handler = value;
     }
-    events[event.type] = event.catch ? { handler, catch: true } : { handler };
+    // A capture and a bubble listener may coexist on one element, so they
+    // cannot share the same event-type key. `capture:tap` is the internal key;
+    // the View Runtime strips the prefix before adding the DOM listener.
+    const key = event.capture ? `capture:${event.type}` : event.type;
+    const binding: EventBinding = event.catch ? { handler, catch: true } : { handler };
+    if (event.capture) binding.capture = true;
+    events[key] = binding;
   }
 
   const children = renderNodes(node.children, scope, ctx, nodePath);
@@ -1030,11 +1043,15 @@ function renderElement(
   let instanceData: Record<string, unknown> | null = null;
   if (ctx.options.componentData) {
     try {
+      const id = hostProps.id;
+      const className = hostProps.class;
       instanceData = ctx.options.componentData({
         path: node.component,
         tag: node.tag,
         props: componentProps,
         instanceKey: nodePath,
+        ...(typeof id === "string" ? { id } : {}),
+        ...(typeof className === "string" ? { className } : {}),
         events,
       });
     } catch (cause) {
@@ -1197,17 +1214,25 @@ function renderNodes(
       }
       case "for": {
         const list = evaluate(node.list, scope, ctx, node.loc);
-        if (!Array.isArray(list) && (typeof list !== "object" || list === null)) {
+        let entries: [unknown, number][];
+        if (Array.isArray(list)) {
+          entries = list.map((item, index): [unknown, number] => [item, index]);
+        } else if (typeof list === "string") {
+          // WeChat iterates a string character by character (base library
+          // 2.9.0+); the characters are the items and the index is numeric.
+          entries = Array.from(list).map((item, index): [unknown, number] => [item, index]);
+        } else if (typeof list === "object" && list !== null) {
+          entries = Object.values(list as Record<string, unknown>).map(
+            (item, index): [unknown, number] => [item, index],
+          );
+        } else {
           if (list !== undefined && list !== null) {
             ctx.diagnostics.push(
-              diagnostic("WXML_RENDER_WARNING", `wx:for needs an array or object, got ${typeof list}.`, node.loc),
+              diagnostic("WXML_RENDER_WARNING", `wx:for needs an array, object or string, got ${typeof list}.`, node.loc),
             );
           }
           break;
         }
-        const entries: [unknown, number][] = Array.isArray(list)
-          ? list.map((item, index): [unknown, number] => [item, index])
-          : Object.values(list as Record<string, unknown>).map((item, index): [unknown, number] => [item, index]);
         for (const [item, index] of entries) {
           const childScope: Record<string, unknown> = { ...scope, [node.item]: item, [node.index]: index };
           const key = keyFor(node, item, index);
@@ -1294,7 +1319,7 @@ export function renderWxml(
       props: { class: "wx-page" },
       children: nodes,
     };
-  if (ctx.diagnostics.some((entry) => entry.code !== "WXML_RENDER_WARNING")) {
+  if (hasErrors(ctx.diagnostics)) {
     return { ok: false, diagnostics: ctx.diagnostics };
   }
   return { ok: true, value: tree, diagnostics: ctx.diagnostics };
