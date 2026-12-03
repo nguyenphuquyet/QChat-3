@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T10:32:04.664Z",
+  "generatedAt": "2026-12-03T10:47:09.864Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,10 +23,11 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 140,
-    "MISSING": 690,
-    "IMPLEMENTED": 75,
-    "PARTIAL": 9,
+    "VERIFIED": 138,
+    "MISSING": 678,
+    "IMPLEMENTED": 76,
+    "PARTIAL": 8,
+    "BLOCKED": 14,
     "DEFERRED": 14
   },
   "entries": [
@@ -5920,7 +5921,9 @@
       "sourceClassification": "UNVERIFIED",
       "status": "IMPLEMENTED",
       "implementationFiles": [
-        "apps/mobile/lib/features/chats/message_attachment.dart"
+        "apps/mobile/lib/features/chats/message_attachment.dart",
+        "packages/miniapp-view-web/src/dom.ts",
+        "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [],
       "limitations": "Runtime code exists; no behavioural test names this API yet.",
@@ -5935,13 +5938,14 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "PARTIAL",
+      "status": "IMPLEMENTED",
       "implementationFiles": [
+        "packages/miniapp-view-web/src/dom.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [],
-      "limitations": "Declaration/registry only.",
-      "blocker": "Declared in the API registry but no runtime operation was found."
+      "limitations": "Runtime code exists; no behavioural test names this API yet.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0264",
@@ -5956,6 +5960,7 @@
       "implementationFiles": [
         "apps/mobile/lib/features/chats/message_attachment.dart",
         "apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart",
+        "packages/miniapp-view-web/src/dom.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [],
@@ -5973,7 +5978,8 @@
       "sourceClassification": "UNVERIFIED",
       "status": "IMPLEMENTED",
       "implementationFiles": [
-        "apps/mobile/lib/features/chats/message_attachment.dart"
+        "apps/mobile/lib/features/chats/message_attachment.dart",
+        "packages/miniapp-view-web/src/dom.ts"
       ],
       "testFiles": [],
       "limitations": "Runtime code exists; no behavioural test names this API yet.",
@@ -6038,7 +6044,8 @@
       "sourceClassification": "UNVERIFIED",
       "status": "IMPLEMENTED",
       "implementationFiles": [
-        "apps/mobile/lib/features/chats/message_attachment.dart"
+        "apps/mobile/lib/features/chats/message_attachment.dart",
+        "packages/miniapp-view-web/src/dom.ts"
       ],
       "testFiles": [],
       "limitations": "Runtime code exists; no behavioural test names this API yet.",
@@ -6271,6 +6278,7 @@
       "status": "IMPLEMENTED",
       "implementationFiles": [
         "apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart",
+        "packages/miniapp-view-web/src/dom.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [],
@@ -6365,6 +6373,7 @@
       "implementationFiles": [
         "apps/mobile/lib/features/chats/message_attachment.dart",
         "apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart",
+        "packages/miniapp-view-web/src/dom.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [],
@@ -6680,6 +6689,8 @@
       "sourceClassification": "UNVERIFIED",
       "status": "VERIFIED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-contracts/test/contracts.test.ts",
         "packages/miniapp-examples-v2/qchat-demo/pages/about/about.js",
         "packages/miniapp-service-runtime/src/api-host.ts",
@@ -6688,6 +6699,7 @@
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
         "packages/miniapp-contracts/test/contracts.test.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts"
       ],
@@ -6747,6 +6759,7 @@
       "sourceClassification": "UNVERIFIED",
       "status": "VERIFIED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-contracts/test/contracts.test.ts",
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
@@ -6754,6 +6767,7 @@
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
         "packages/miniapp-contracts/test/contracts.test.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts"
       ],
@@ -6799,11 +6813,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner."
     },
     {
       "id": "WXAPI-0235",
@@ -6814,11 +6836,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared and validated; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render."
     },
     {
       "id": "WXAPI-0236",
@@ -6829,18 +6859,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "VERIFIED",
+      "status": "BLOCKED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/api-host.test.ts"
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitations": "",
-      "blocker": ""
+      "limitations": "The API is declared and validated; the device host answers API_UNSUPPORTED instead of faking chrome it does not draw.",
+      "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint."
     },
     {
       "id": "WXAPI-0237",
@@ -6851,11 +6885,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner."
     },
     {
       "id": "WXAPI-0238",
@@ -6881,11 +6923,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared and validated; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat draws no pull-down refresh surface."
     },
     {
       "id": "WXAPI-0240",
@@ -6896,11 +6946,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared and validated; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the page paints its own background and the WebView owns window overscroll."
     },
     {
       "id": "WXAPI-0241",
@@ -6911,11 +6969,14 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0242",
@@ -6926,11 +6987,17 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0243",
@@ -6941,7 +7008,7 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "VERIFIED",
+      "status": "BLOCKED",
       "implementationFiles": [
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
@@ -6951,8 +7018,8 @@
       "testFiles": [
         "packages/miniapp-service-runtime/test/api-host.test.ts"
       ],
-      "limitations": "",
-      "blocker": ""
+      "limitations": "Declared; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws one page in one WebView and has no tab strip. The Node harness emits the event, the device does not."
     },
     {
       "id": "WXAPI-0244",
@@ -6963,11 +7030,14 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0245",
@@ -6978,11 +7048,17 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0246",
@@ -6993,11 +7069,14 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0247",
@@ -7008,11 +7087,14 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0248",
@@ -7023,11 +7105,14 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
+      "status": "BLOCKED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared; the call rejects with API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar."
     },
     {
       "id": "WXAPI-0249",

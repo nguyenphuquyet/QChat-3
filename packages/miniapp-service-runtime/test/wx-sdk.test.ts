@@ -353,6 +353,80 @@ test("menu button rectangle is read synchronously", () => {
   });
 });
 
+test("navigation chrome APIs validate their options and post one request each", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    wx.setNavigationBarTitle({ title: "Details" });
+    wx.showNavigationBarLoading();
+    wx.hideNavigationBarLoading();
+    wx.setBackgroundColor({ backgroundColor: "#ffffff", backgroundColorTop: "#000000" });
+    wx.setBackgroundTextStyle({ textStyle: "dark" });
+    wx.setNavigationBarColor({ frontColor: "#ffffff", backgroundColor: "#000000" });
+  `);
+
+  const sent = h.messages.slice(-6).map((message) => message.payload);
+  assert.deepEqual(sent.map((payload) => payload.method), [
+    "wx.setNavigationBarTitle",
+    "wx.showNavigationBarLoading",
+    "wx.hideNavigationBarLoading",
+    "wx.setBackgroundColor",
+    "wx.setBackgroundTextStyle",
+    "wx.setNavigationBarColor",
+  ]);
+  assert.deepEqual(sent[0]?.params, { title: "Details" });
+  assert.deepEqual(sent[1]?.params, {});
+  assert.deepEqual(sent[3]?.params, {
+    backgroundColor: "#ffffff",
+    backgroundColorTop: "#000000",
+  });
+  assert.deepEqual(sent[4]?.params, { textStyle: "dark" });
+
+  const invalid = h.read<string>(`(function () {
+    var codes = [];
+    function capture(run) {
+      try { run(); codes.push("none"); } catch (error) { codes.push(error.code); }
+    }
+    capture(function () { wx.setNavigationBarTitle({ title: 5 }); });
+    capture(function () { wx.setBackgroundColor({ backgroundColor: "white" }); });
+    capture(function () { wx.setBackgroundTextStyle({ textStyle: "grey" }); });
+    capture(function () { wx.setNavigationBarColor({ frontColor: "white", backgroundColor: "#000000" }); });
+    return codes.join(",");
+  })()`);
+  assert.equal(
+    invalid,
+    [
+      "API_INVALID_ARGUMENT",
+      "API_INVALID_ARGUMENT",
+      "API_INVALID_ARGUMENT",
+      "API_INVALID_ARGUMENT",
+    ].join(","),
+  );
+});
+
+test("tab bar APIs reject with API_UNSUPPORTED instead of doing nothing", async () => {
+  const h = createHarness();
+  const before = h.messages.length;
+  h.evaluate(`
+    globalThis.__tab = [];
+    wx.showTabBar({
+      fail: function (error) { globalThis.__tab.push(error.code); },
+      complete: function () { globalThis.__tab.push("complete"); },
+    });
+    wx.setTabBarBadge({ index: 0, text: "1" }).then(
+      function () { globalThis.__tab.push("resolved"); },
+      function (error) { globalThis.__tab.push("promise:" + error.code); },
+    );
+  `);
+  await settle();
+
+  assert.equal(h.messages.length, before);
+  const events = plain(h.read<string[]>("__tab"));
+  assert.ok(events.includes("API_UNSUPPORTED"));
+  assert.ok(events.includes("complete"));
+  assert.ok(events.includes("promise:API_UNSUPPORTED"));
+  assert.ok(!events.includes("resolved"));
+});
+
 test("audio and file manager fail loudly instead of returning a stub", () => {
   const h = createHarness();
   assert.equal(

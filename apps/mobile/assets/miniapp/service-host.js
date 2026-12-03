@@ -496,6 +496,75 @@
       milestone: "M7"
     },
     {
+      name: "wx.setNavigationBarTitle",
+      summary: "Set the page title; QChat draws no navigation bar.",
+      params: [p("title", "string", true, "The page title.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.showNavigationBarLoading",
+      summary: "Show the navigation bar spinner; QChat draws no navigation bar.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideNavigationBarLoading",
+      summary: "Hide the navigation bar spinner; QChat draws no navigation bar.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setBackgroundColor",
+      summary: "Set the window background colour behind the page.",
+      params: [
+        p("backgroundColor", "string", true, "#RRGGBB top background colour."),
+        p("backgroundColorTop", "string", false, "#RRGGBB top colour."),
+        p("backgroundColorBottom", "string", false, "#RRGGBB bottom colour.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setBackgroundTextStyle",
+      summary: "Set the pull-down text style; QChat draws no pull-down.",
+      params: [p("textStyle", "string", true, "dark or light.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
       name: "wx.setTabBarStyle",
       summary: "Set the developer-owned tab bar colors.",
       params: [
@@ -541,6 +610,105 @@
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED"],
       status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.showTabBar",
+      summary: "Show the tab bar; the QChat host draws none.",
+      params: [p("animation", "boolean", false, "Animate the change.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideTabBar",
+      summary: "Hide the tab bar; the QChat host draws none.",
+      params: [p("animation", "boolean", false, "Animate the change.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.showTabBarRedDot",
+      summary: "Show a tab red dot; the QChat host draws no tab bar.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideTabBarRedDot",
+      summary: "Hide a tab red dot; the QChat host draws no tab bar.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setTabBarItem",
+      summary: "Change a tab item; the QChat host draws no tab bar.",
+      params: [
+        p("index", "number", true, "Tab index."),
+        p("text", "string", false, "Label."),
+        p("iconPath", "string", false, "Icon path."),
+        p("selectedIconPath", "string", false, "Selected icon path.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setTabBarBadge",
+      summary: "Set a tab badge; the QChat host draws no tab bar.",
+      params: [
+        p("index", "number", true, "Tab index."),
+        p("text", "string", true, "Badge text.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.removeTabBarBadge",
+      summary: "Remove a tab badge; the QChat host draws no tab bar.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Unsupported",
       milestone: "M7"
     },
     {
@@ -5466,8 +5634,20 @@ true;`;
   // callback/Promise form. Reading the sync value and delivering it in a
   // microtask behaves the same for page code and keeps working on the device
   // engine, where the asynchronous bridge does not implement these calls.
-  function asyncFromSync(syncMethod, params, options) {
-    var opts = options && typeof options === "object" ? options : {};
+  // An API the host cannot provide still has to settle: the fail/complete
+  // callbacks run on a microtask and the returned Promise rejects with the
+  // WeChat error object, never a synchronous throw and never a fake success.
+  function unsupportedCall(message) {
+    return function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var error = { code: "API_UNSUPPORTED", message: message };
+      var promise = observe(Promise.reject(error));
+      if (typeof opts.fail === "function") microtask(function () { opts.fail(error); });
+      if (typeof opts.complete === "function") microtask(function () { opts.complete(error); });
+      return promise;
+    };
+  }
+  function asyncFromSync(syncMethod, params, options) {    var opts = options && typeof options === "object" ? options : {};
     return observe(new Promise(function (resolve, reject) {
       microtask(function () {
         try {
@@ -5489,6 +5669,16 @@ true;`;
       throw { code: "API_INVALID_ARGUMENT", message: name + " must be a non-empty string." };
     }
     return options[name];
+  }
+
+  // WeChat takes #RRGGBB or #RRGGBBAA for its chrome colours. A named colour
+  // ("white") is not accepted by the real API either, so it is rejected here
+  // rather than silently sent to the host.
+  function colorString(value, name) {
+    if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: name + " must be a #RRGGBB or #RRGGBBAA colour." };
+    }
+    return value;
   }
 
   function storageKey(options) {
@@ -5679,11 +5869,42 @@ true;`;
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
-      frontColor: requiredString(opts, "frontColor"),
-      backgroundColor: requiredString(opts, "backgroundColor"),
+      frontColor: colorString(opts.frontColor, "frontColor"),
+      backgroundColor: colorString(opts.backgroundColor, "backgroundColor"),
     };
     if (opts.animation !== undefined) params.animation = clone(opts.animation);
     return asyncCall("wx.setNavigationBarColor", params, opts);
+  };
+  wx.setNavigationBarTitle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.title !== "string" || opts.title.length > 256) {
+      throw { code: "API_INVALID_ARGUMENT", message: "title must be a string of at most 256 characters." };
+    }
+    return asyncCall("wx.setNavigationBarTitle", { title: opts.title }, opts);
+  };
+  wx.showNavigationBarLoading = function (options) {
+    return asyncCall("wx.showNavigationBarLoading", {}, options);
+  };
+  wx.hideNavigationBarLoading = function (options) {
+    return asyncCall("wx.hideNavigationBarLoading", {}, options);
+  };
+  wx.setBackgroundColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { backgroundColor: colorString(opts.backgroundColor, "backgroundColor") };
+    if (opts.backgroundColorTop !== undefined) {
+      params.backgroundColorTop = colorString(opts.backgroundColorTop, "backgroundColorTop");
+    }
+    if (opts.backgroundColorBottom !== undefined) {
+      params.backgroundColorBottom = colorString(opts.backgroundColorBottom, "backgroundColorBottom");
+    }
+    return asyncCall("wx.setBackgroundColor", params, opts);
+  };
+  wx.setBackgroundTextStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (opts.textStyle !== "dark" && opts.textStyle !== "light") {
+      throw { code: "API_INVALID_ARGUMENT", message: "textStyle must be dark or light." };
+    }
+    return asyncCall("wx.setBackgroundTextStyle", { textStyle: opts.textStyle }, opts);
   };
   wx.setTabBarStyle = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -5694,6 +5915,19 @@ true;`;
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
   };
+  // A package may declare a tabBar, but the QChat host draws one page in one
+  // WebView and has no tab strip. These calls fail with a real error instead of
+  // pretending a badge or an item changed something on screen.
+  var noTabBar = function () {
+    return unsupportedCall("The QChat host draws no tab bar; tabBar APIs are not available.");
+  };
+  wx.showTabBar = noTabBar();
+  wx.hideTabBar = noTabBar();
+  wx.showTabBarRedDot = noTabBar();
+  wx.hideTabBarRedDot = noTabBar();
+  wx.setTabBarItem = noTabBar();
+  wx.setTabBarBadge = noTabBar();
+  wx.removeTabBarBadge = noTabBar();
   wx.showActionSheet = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = { itemList: clone(opts.itemList) };

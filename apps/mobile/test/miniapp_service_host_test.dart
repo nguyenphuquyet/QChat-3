@@ -414,6 +414,48 @@ void main() {
     expect(responses[2]['ok'], isTrue);
   });
 
+  test('navigation-bar and background chrome fail honestly on the device host', () async {
+    final methods = <String>[
+      'wx.setNavigationBarColor',
+      'wx.setNavigationBarTitle',
+      'wx.showNavigationBarLoading',
+      'wx.hideNavigationBarLoading',
+      'wx.setBackgroundColor',
+      'wx.setBackgroundTextStyle',
+    ];
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                for (var i = 0; i < methods.length; i += 1)
+                  <String, Object?>{
+                    'kind': 'host.request',
+                    'payload': <String, Object?>{
+                      'id': 'n$i',
+                      'method': methods[i],
+                      'params': <String, Object?>{},
+                    },
+                  },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(responses, hasLength(methods.length));
+    for (final response in responses) {
+      expect(response['ok'], isFalse);
+      final error = response['error']! as Map<String, Object?>;
+      expect(error['code'], 'API_UNSUPPORTED');
+      expect(error['message'], contains('without a navigation bar'));
+    }
+  });
+
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {
     final requests = <MiniAppModalRequest>[];
     final answers = <MiniAppModalResult?>[

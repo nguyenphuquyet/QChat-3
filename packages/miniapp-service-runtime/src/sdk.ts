@@ -1384,8 +1384,20 @@ export const SDK_SOURCE = String.raw`
   // callback/Promise form. Reading the sync value and delivering it in a
   // microtask behaves the same for page code and keeps working on the device
   // engine, where the asynchronous bridge does not implement these calls.
-  function asyncFromSync(syncMethod, params, options) {
-    var opts = options && typeof options === "object" ? options : {};
+  // An API the host cannot provide still has to settle: the fail/complete
+  // callbacks run on a microtask and the returned Promise rejects with the
+  // WeChat error object, never a synchronous throw and never a fake success.
+  function unsupportedCall(message) {
+    return function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var error = { code: "API_UNSUPPORTED", message: message };
+      var promise = observe(Promise.reject(error));
+      if (typeof opts.fail === "function") microtask(function () { opts.fail(error); });
+      if (typeof opts.complete === "function") microtask(function () { opts.complete(error); });
+      return promise;
+    };
+  }
+  function asyncFromSync(syncMethod, params, options) {    var opts = options && typeof options === "object" ? options : {};
     return observe(new Promise(function (resolve, reject) {
       microtask(function () {
         try {
@@ -1407,6 +1419,16 @@ export const SDK_SOURCE = String.raw`
       throw { code: "API_INVALID_ARGUMENT", message: name + " must be a non-empty string." };
     }
     return options[name];
+  }
+
+  // WeChat takes #RRGGBB or #RRGGBBAA for its chrome colours. A named colour
+  // ("white") is not accepted by the real API either, so it is rejected here
+  // rather than silently sent to the host.
+  function colorString(value, name) {
+    if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: name + " must be a #RRGGBB or #RRGGBBAA colour." };
+    }
+    return value;
   }
 
   function storageKey(options) {
@@ -1597,11 +1619,42 @@ export const SDK_SOURCE = String.raw`
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
-      frontColor: requiredString(opts, "frontColor"),
-      backgroundColor: requiredString(opts, "backgroundColor"),
+      frontColor: colorString(opts.frontColor, "frontColor"),
+      backgroundColor: colorString(opts.backgroundColor, "backgroundColor"),
     };
     if (opts.animation !== undefined) params.animation = clone(opts.animation);
     return asyncCall("wx.setNavigationBarColor", params, opts);
+  };
+  wx.setNavigationBarTitle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.title !== "string" || opts.title.length > 256) {
+      throw { code: "API_INVALID_ARGUMENT", message: "title must be a string of at most 256 characters." };
+    }
+    return asyncCall("wx.setNavigationBarTitle", { title: opts.title }, opts);
+  };
+  wx.showNavigationBarLoading = function (options) {
+    return asyncCall("wx.showNavigationBarLoading", {}, options);
+  };
+  wx.hideNavigationBarLoading = function (options) {
+    return asyncCall("wx.hideNavigationBarLoading", {}, options);
+  };
+  wx.setBackgroundColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { backgroundColor: colorString(opts.backgroundColor, "backgroundColor") };
+    if (opts.backgroundColorTop !== undefined) {
+      params.backgroundColorTop = colorString(opts.backgroundColorTop, "backgroundColorTop");
+    }
+    if (opts.backgroundColorBottom !== undefined) {
+      params.backgroundColorBottom = colorString(opts.backgroundColorBottom, "backgroundColorBottom");
+    }
+    return asyncCall("wx.setBackgroundColor", params, opts);
+  };
+  wx.setBackgroundTextStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (opts.textStyle !== "dark" && opts.textStyle !== "light") {
+      throw { code: "API_INVALID_ARGUMENT", message: "textStyle must be dark or light." };
+    }
+    return asyncCall("wx.setBackgroundTextStyle", { textStyle: opts.textStyle }, opts);
   };
   wx.setTabBarStyle = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -1612,6 +1665,19 @@ export const SDK_SOURCE = String.raw`
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
   };
+  // A package may declare a tabBar, but the QChat host draws one page in one
+  // WebView and has no tab strip. These calls fail with a real error instead of
+  // pretending a badge or an item changed something on screen.
+  var noTabBar = function () {
+    return unsupportedCall("The QChat host draws no tab bar; tabBar APIs are not available.");
+  };
+  wx.showTabBar = noTabBar();
+  wx.hideTabBar = noTabBar();
+  wx.showTabBarRedDot = noTabBar();
+  wx.hideTabBarRedDot = noTabBar();
+  wx.setTabBarItem = noTabBar();
+  wx.setTabBarBadge = noTabBar();
+  wx.removeTabBarBadge = noTabBar();
   wx.showActionSheet = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = { itemList: clone(opts.itemList) };

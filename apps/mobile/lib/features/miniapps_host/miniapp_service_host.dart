@@ -560,6 +560,23 @@ class MiniAppServiceHost {
         _bridge?.hideLoading();
         await _respondOk(id);
         return;
+      case 'wx.setNavigationBarColor':
+      case 'wx.setNavigationBarTitle':
+      case 'wx.showNavigationBarLoading':
+      case 'wx.hideNavigationBarLoading':
+      case 'wx.setBackgroundColor':
+      case 'wx.setBackgroundTextStyle':
+        // QChat draws every Mini App page full screen with only the capsule;
+        // there is no navigation bar or pull-down surface to repaint. The call
+        // settles with a real error instead of pretending it changed chrome
+        // that does not exist. `<page-meta>` still tints the status bar.
+        await _respondError(
+          id,
+          'API_UNSUPPORTED',
+          '$method is not available: QChat draws Mini App pages full screen '
+              'without a navigation bar.',
+        );
+        return;
       case 'wx.showModal':
         final showModal = actions?.showModal;
         if (showModal == null) {

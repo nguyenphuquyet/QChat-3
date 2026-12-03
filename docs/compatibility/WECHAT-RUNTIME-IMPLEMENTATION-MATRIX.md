@@ -7,11 +7,11 @@ Pinned base library: **v3.18.1** (ADR 005).
 
 | Status | Entries |
 | --- | ---: |
-| VERIFIED | 140 |
-| IMPLEMENTED | 75 |
-| PARTIAL | 9 |
-| MISSING | 690 |
-| BLOCKED | 0 |
+| VERIFIED | 138 |
+| IMPLEMENTED | 76 |
+| PARTIAL | 8 |
+| MISSING | 678 |
+| BLOCKED | 14 |
 | UNSUPPORTED | 0 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 0 |
@@ -269,14 +269,14 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0258 | `ScrollViewContext.triggerRefresh` | Font / Refresh / Scroll | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0259 | `ScrollViewContext.triggerTwoLevel` | Font / Refresh / Scroll | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0261 | `Animation.backgroundColor` | Animation | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/apis.ts` | — |
-| RUNTIME-0262 | `Animation.bottom` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart` | — |
-| RUNTIME-0263 | `Animation.export` | Animation | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/apis.ts` | — |
-| RUNTIME-0264 | `Animation.height` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-contracts/src/apis.ts` | — |
-| RUNTIME-0265 | `Animation.left` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart` | — |
+| RUNTIME-0262 | `Animation.bottom` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| RUNTIME-0263 | `Animation.export` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| RUNTIME-0264 | `Animation.height` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| RUNTIME-0265 | `Animation.left` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`packages/miniapp-view-web/src/dom.ts` | — |
 | RUNTIME-0266 | `Animation.matrix` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0267 | `Animation.matrix3d` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0268 | `Animation.opacity` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart` | — |
-| RUNTIME-0269 | `Animation.right` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart` | — |
+| RUNTIME-0269 | `Animation.right` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`packages/miniapp-view-web/src/dom.ts` | — |
 | RUNTIME-0270 | `Animation.rotate` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0271 | `Animation.rotate3d` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0272 | `Animation.rotateX` | Animation | UNVERIFIED | MISSING | — | — |
@@ -291,13 +291,13 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0281 | `Animation.skewX` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0282 | `Animation.skewY` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0283 | `Animation.step` | Animation | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/apis.ts` | — |
-| RUNTIME-0284 | `Animation.top` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| RUNTIME-0284 | `Animation.top` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0285 | `Animation.translate` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0286 | `Animation.translate3d` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0287 | `Animation.translateX` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0288 | `Animation.translateY` | Animation | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0289 | `Animation.translateZ` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0290 | `Animation.width` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| RUNTIME-0290 | `Animation.width` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0309 | `worklet.cancelAnimation` | Worklet | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0310 | `worklet.derived` | Worklet | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0311 | `worklet.getBoundingClientRect` | Worklet | UNVERIFIED | MISSING | — | — |
@@ -315,27 +315,27 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0323 | `worklet.runOnUI` | Worklet | UNVERIFIED | MISSING | — | — |
 | WXAPI-0226 | `wx.showToast` | Tương tác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-contracts/test/bridge.test.ts`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-examples-v2/qchat-demo/pages/detail/detail.js`<br>`packages/miniapp-examples-v2/qchat-hello/pages/index/index.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/bridge-client.test.ts`<br>`packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-test-harness/test/demo.test.ts`<br>`packages/miniapp-test-harness/test/fixtures/m4-api/pages/index/index.js`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-contracts/test/bridge.test.ts`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/bridge-client.test.ts`<br>`packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-test-harness/test/demo.test.ts`<br>`packages/miniapp-test-harness/test/fixtures/m4-api/pages/index/index.js` |
 | WXAPI-0227 | `wx.showModal` | Tương tác | UNVERIFIED | VERIFIED | `apps/miniapp-ide/src/lib/docs.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| WXAPI-0228 | `wx.showLoading` | Tương tác | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
+| WXAPI-0228 | `wx.showLoading` | Tương tác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
 | WXAPI-0229 | `wx.showActionSheet` | Tương tác | UNVERIFIED | VERIFIED | `apps/miniapp-ide/src/lib/docs.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
 | WXAPI-0230 | `wx.hideToast` | Tương tác | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | — |
-| WXAPI-0231 | `wx.hideLoading` | Tương tác | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
+| WXAPI-0231 | `wx.hideLoading` | Tương tác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
 | WXAPI-0232 | `wx.enableAlertBeforeUnload` | Tương tác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0233 | `wx.disableAlertBeforeUnload` | Tương tác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0234 | `wx.showNavigationBarLoading` | Navigation bar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0235 | `wx.setNavigationBarTitle` | Navigation bar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0236 | `wx.setNavigationBarColor` | Navigation bar | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts` |
-| WXAPI-0237 | `wx.hideNavigationBarLoading` | Navigation bar | UNVERIFIED | MISSING | — | — |
+| WXAPI-0234 | `wx.showNavigationBarLoading` | Navigation bar | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0235 | `wx.setNavigationBarTitle` | Navigation bar | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0236 | `wx.setNavigationBarColor` | Navigation bar | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0237 | `wx.hideNavigationBarLoading` | Navigation bar | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0238 | `wx.hideHomeButton` | Navigation bar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0239 | `wx.setBackgroundTextStyle` | Nền | UNVERIFIED | MISSING | — | — |
-| WXAPI-0240 | `wx.setBackgroundColor` | Nền | UNVERIFIED | MISSING | — | — |
-| WXAPI-0241 | `wx.showTabBarRedDot` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0242 | `wx.showTabBar` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0243 | `wx.setTabBarStyle` | TabBar | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts` |
-| WXAPI-0244 | `wx.setTabBarItem` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0245 | `wx.setTabBarBadge` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0246 | `wx.removeTabBarBadge` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0247 | `wx.hideTabBarRedDot` | TabBar | UNVERIFIED | MISSING | — | — |
-| WXAPI-0248 | `wx.hideTabBar` | TabBar | UNVERIFIED | MISSING | — | — |
+| WXAPI-0239 | `wx.setBackgroundTextStyle` | Nền | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0240 | `wx.setBackgroundColor` | Nền | UNVERIFIED | BLOCKED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0241 | `wx.showTabBarRedDot` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| WXAPI-0242 | `wx.showTabBar` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0243 | `wx.setTabBarStyle` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts` |
+| WXAPI-0244 | `wx.setTabBarItem` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| WXAPI-0245 | `wx.setTabBarBadge` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0246 | `wx.removeTabBarBadge` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| WXAPI-0247 | `wx.hideTabBarRedDot` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| WXAPI-0248 | `wx.hideTabBar` | TabBar | UNVERIFIED | BLOCKED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | WXAPI-0249 | `wx.loadFontFace` | Font / Refresh / Scroll | UNVERIFIED | MISSING | — | — |
 | WXAPI-0250 | `wx.loadBuiltInFontFace` | Font / Refresh / Scroll | UNVERIFIED | MISSING | — | — |
 | WXAPI-0251 | `wx.stopPullDownRefresh` | Font / Refresh / Scroll | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |

@@ -1,0 +1,72 @@
+{
+  "wx.setNavigationBarColor": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint.",
+    "limitations": "The API is declared and validated; the device host answers API_UNSUPPORTED instead of faking chrome it does not draw."
+  },
+  "wx.setNavigationBarTitle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.showNavigationBarLoading": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.hideNavigationBarLoading": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setBackgroundColor": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the page paints its own background and the WebView owns window overscroll.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setBackgroundTextStyle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no pull-down refresh surface.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setTabBarStyle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws one page in one WebView and has no tab strip. The Node harness emits the event, the device does not.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.showTabBar": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.hideTabBar": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.showTabBarRedDot": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.hideTabBarRedDot": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.setTabBarItem": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.setTabBarBadge": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.removeTabBarBadge": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  }
+}
