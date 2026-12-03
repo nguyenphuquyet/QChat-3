@@ -26,13 +26,19 @@ class MiniAppHostBridge {
     required Future<void> Function(String messageJson) send,
     required void Function(String code, String message) reportError,
     required void Function(String message) toast,
+    void Function(String title, bool mask)? showLoading,
+    void Function()? hideLoading,
   }) : _send = send,
        _reportError = reportError,
-       _toast = toast;
+       _toast = toast,
+       _showLoading = showLoading,
+       _hideLoading = hideLoading;
 
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
+  final void Function(String title, bool mask)? _showLoading;
+  final void Function()? _hideLoading;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -42,6 +48,13 @@ class MiniAppHostBridge {
 
   /// Show a short host toast (`wx.showToast`).
   void toast(String message) => _toast(message);
+
+  /// `wx.showLoading`: draw the HUD; [mask] blocks touches behind it.
+  bool get hasLoading => _showLoading != null;
+  void showLoading(String title, bool mask) => _showLoading?.call(title, mask);
+
+  /// `wx.hideLoading`: dismiss the HUD, if one is visible.
+  void hideLoading() => _hideLoading?.call();
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -527,6 +540,24 @@ class MiniAppServiceHost {
         return;
       case 'wx.hideToast':
         // The QChat toast dismisses itself; there is no visible toast to keep.
+        await _respondOk(id);
+        return;
+      case 'wx.showLoading':
+        final bridge = _bridge;
+        final title = map['title'];
+        if (bridge == null || !bridge.hasLoading) {
+          await _unsupported(id, method);
+          return;
+        }
+        if (title is! String || title.trim().isEmpty) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'showLoading needs a title.');
+          return;
+        }
+        bridge.showLoading(title.trim(), map['mask'] == true);
+        await _respondOk(id);
+        return;
+      case 'wx.hideLoading':
+        _bridge?.hideLoading();
         await _respondOk(id);
         return;
       case 'wx.showModal':

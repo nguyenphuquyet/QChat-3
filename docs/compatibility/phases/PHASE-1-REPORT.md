@@ -63,13 +63,17 @@ name because the registry validates `wx.<identifier>`.
 ### Dart host (`apps/mobile`)
 
 - `MiniAppHostActions` and `MiniAppServiceHost._answerRequest` now answer
-  `wx.showToast`, `wx.hideToast`, `wx.showModal` (including `editable`),
+  `wx.showToast`, `wx.hideToast`, `wx.showLoading` / `wx.hideLoading` (host
+  HUD with optional mask), `wx.showModal` (including `editable`),
   `wx.showActionSheet` (cancel → `API_CANCELLED`), `wx.setClipboardData`,
   `wx.getClipboardData`, `wx.vibrateShort` / `vibrateLong` and
   `wx.reportPerformance`.
 - `miniapp_launcher.dart` provides those actions with the QChat design system
   (`showQChatDialog`, `showQChatSheet` + `QChatOverlayAction`, `QChatTextInput`),
   the platform clipboard and `HapticFeedback`.
+- `miniapp_host_screen.dart` draws `wx.showLoading` as the WeChat HUD above the
+  WebView; `mask: true` blocks the page, `mask: false` keeps it interactive.
+  An error clears the HUD so a failed page never sits behind a spinner.
 - Any action the build cannot provide stays `null`, so the page receives
   `API_UNSUPPORTED` rather than a fake success.
 
@@ -84,7 +88,7 @@ name because the registry validates `wx.<identifier>`.
 | `pnpm test:miniapp` | pass (all packages) |
 | `wx-sdk.test.ts` | 34 pass |
 | `host.test.ts` | 29 pass |
-| `miniapp_service_host_test.dart` | 20 pass |
+| `miniapp_service_host_test.dart` | 21 pass |
 | `flutter analyze --no-pub` | No issues found |
 | `pnpm check:miniapp` | pass (isolation, assets, service-host) |
 | `node scripts/build-miniapp-device-host.mjs` | `service-host.js` rebuilt |
@@ -110,7 +114,6 @@ Baseline before this batch was `VERIFIED 106`, `IMPLEMENTED 59`, `PARTIAL 9`,
 
 ## Remaining PHASE 1 items
 
-- Loading overlay host surface (`wx.showLoading` / `hideLoading` visuals).
 - Navigation bar and background APIs (`wx.setNavigationBarTitle`,
   `setNavigationBarColor`, `setBackgroundColor`, pull-down refresh styling).
 - Tab bar decisions: the runtime does not own a tab bar, so these should be

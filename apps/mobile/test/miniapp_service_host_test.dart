@@ -116,12 +116,15 @@ class _Harness {
       send: (message) async => sent.add(message),
       reportError: (code, message) => errors.add('$code: $message'),
       toast: toasts.add,
+      showLoading: (title, mask) => loading.add('$title|$mask'),
+      hideLoading: () => loading.add('hide'),
     );
   }
 
   final _FakeHost fake;
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
   final MiniAppHostActions? actions;
+  final List<String> loading = <String>[];
   final _RecordingStorage storage = _RecordingStorage();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
@@ -365,6 +368,50 @@ void main() {
       'API_UNSUPPORTED',
     );
     expect(h.errors, isEmpty);
+  });
+
+  test('wx.showLoading and hideLoading drive the host HUD', () async {
+    Map<String, Object?> request(String id, String method, Map<String, Object?> params) =>
+        <String, Object?>{
+          'kind': 'host.request',
+          'payload': <String, Object?>{
+            'id': id,
+            'method': method,
+            'params': params,
+          },
+        };
+
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                request('l1', 'wx.showLoading', <String, Object?>{
+                  'title': 'Loading',
+                  'mask': true,
+                }),
+                request('l2', 'wx.showLoading', <String, Object?>{'title': '  '}),
+                request('l3', 'wx.hideLoading', <String, Object?>{}),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.loading, <String>['Loading|true', 'hide']);
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(responses, hasLength(3));
+    expect(responses[0]['ok'], isTrue);
+    expect(responses[1]['ok'], isFalse);
+    expect(
+      (responses[1]['error']! as Map<String, Object?>)['code'],
+      'API_INVALID_ARGUMENT',
+    );
+    expect(responses[2]['ok'], isTrue);
   });
 
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {

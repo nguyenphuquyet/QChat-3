@@ -101,6 +101,8 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   bool _ready = false;
   String? _errorCode;
   String? _errorMessage;
+  String? _loadingTitle;
+  bool _loadingMask = false;
 
   MiniAppWebViewRequest get _request => MiniAppWebViewRequest(
     appId: widget.appId,
@@ -145,6 +147,8 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           send: _controller.send,
           reportError: _showError,
           toast: _showToast,
+          showLoading: _showLoading,
+          hideLoading: _hideLoading,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');
@@ -164,12 +168,32 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
     setState(() {
       _errorCode = code;
       _errorMessage = message;
+      _loadingTitle = null;
+      _loadingMask = false;
     });
   }
 
   void _showToast(String message) {
     if (!mounted) return;
     showQChatToast(context, message);
+  }
+
+  /// `wx.showLoading`: a HUD above the page. `mask` blocks the page behind it,
+  /// exactly like WeChat; without a mask the page stays interactive.
+  void _showLoading(String title, bool mask) {
+    if (!mounted) return;
+    setState(() {
+      _loadingTitle = title;
+      _loadingMask = mask;
+    });
+  }
+
+  void _hideLoading() {
+    if (!mounted || _loadingTitle == null) return;
+    setState(() {
+      _loadingTitle = null;
+      _loadingMask = false;
+    });
   }
 
   void _close() {
@@ -244,6 +268,20 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
                 title: widget.title,
                 background: background,
                 icon: widget.icon,
+              ),
+            // `wx.showLoading` draws WeChat's HUD. The mask blocks the page
+            // behind it; without a mask the page keeps receiving touches.
+            if (_loadingTitle != null && _errorCode == null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !_loadingMask,
+                  child: ColoredBox(
+                    color: _loadingMask
+                        ? const Color(0x33000000)
+                        : const Color(0x00000000),
+                    child: QChatLoading(label: _loadingTitle),
+                  ),
+                ),
               ),
             // The capsule is host chrome: it stays above every surface, so a
             // page that paints its own header can never hide the close button.
