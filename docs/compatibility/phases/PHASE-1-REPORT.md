@@ -139,6 +139,15 @@ name because the registry validates `wx.<identifier>`.
   - The call settles once the platform accepted the intent. Neither call reports
     whether the user dialled or sent anything, which matches WeChat; a missing
     action, a torn-down view or a refused intent answers `API_UNSUPPORTED`.
+- `wx.getBatteryInfo` and `wx.getBatteryInfoSync` read the platform battery at
+  launch, so the device answers with the real level and charging state instead
+  of the harness-only value:
+  - Android reads the sticky `ACTION_BATTERY_CHANGED` broadcast
+    (`EXTRA_LEVEL` / `EXTRA_SCALE` / `EXTRA_STATUS`).
+  - iOS enables `UIDevice.isBatteryMonitoringEnabled` and reads `batteryLevel` /
+    `batteryState`; a device that still reports no level leaves the value out.
+  - When the platform cannot read it, the host omits `batteryInfo` and both APIs
+    fail with `API_UNSUPPORTED` instead of inventing a percentage.
 
 ## Navigation bar and tab bar are honestly unsupported
 
@@ -167,7 +176,7 @@ stay real: they tint the status bar area drawn by `miniapp_host_screen.dart`.
 | `pnpm test:miniapp` | pass (all packages) |
 | `wx-sdk.test.ts` | 43 pass |
 | `api-host.test.ts` | 44 pass |
-| `host.test.ts` | 31 pass |
+| `host.test.ts` | 33 pass |
 | `miniapp_service_host_test.dart` | 35 pass |
 | `miniapp_host_screen_test.dart` + service host | 34 pass combined |
 | `flutter analyze --no-pub` | No issues found |

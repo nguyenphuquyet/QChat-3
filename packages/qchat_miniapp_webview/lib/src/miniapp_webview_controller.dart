@@ -145,6 +145,21 @@ class MiniAppWebViewController {
     return opened ?? false;
   }
 
+  /// Read the platform battery level (0-100) and charging state.
+  ///
+  /// Returns null when the platform cannot read it, so the caller fails
+  /// `wx.getBatteryInfo(Sync)` instead of returning a made-up number.
+  Future<Map<String, Object?>?> batteryInfo() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<Object?>('batteryInfo');
+    if (value is! Map) return null;
+    final level = value['level'];
+    final isCharging = value['isCharging'];
+    if (level is! int || isCharging is! bool) return null;
+    return <String, Object?>{'level': level, 'isCharging': isCharging};
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');

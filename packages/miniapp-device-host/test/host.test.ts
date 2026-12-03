@@ -160,6 +160,35 @@ function windowInfoFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that records both battery APIs, including their failure codes. */
+function batteryFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        let sync = null;
+        try { sync = { value: wx.getBatteryInfoSync() }; }
+        catch (error) { sync = { code: error.code }; }
+        wx.setStorageSync("batterySync", sync);
+        wx.getBatteryInfo({
+          success: (res) => wx.setStorageSync("batteryAsync", { value: res }),
+          fail: (error) => wx.setStorageSync("batteryAsync", { code: error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`battery fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -420,6 +449,44 @@ test("wx.getWindowInfo answers with the host viewport and safe area", () => {
     statusBarHeight: 47,
     screenTop: 0,
     safeArea: { left: 0, right: 390, top: 47, bottom: 766, width: 390, height: 719 },
+  });
+});
+
+test("wx.getBatteryInfo and wx.getBatteryInfoSync return the host battery", async () => {
+  const device = createDeviceHost(
+    config({ files: batteryFixture(), batteryInfo: { level: 55, isCharging: true } }),
+  );
+  const opened = must(device.command("open", {}));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.deepEqual(writes.find((write) => write.key === "batterySync")?.value, {
+    value: { level: 55, isCharging: true },
+  });
+  assert.deepEqual(writes.find((write) => write.key === "batteryAsync")?.value, {
+    value: { level: 55, isCharging: true },
+  });
+});
+
+test("a host without battery information fails both battery APIs", async () => {
+  const device = createDeviceHost(config({ files: batteryFixture() }));
+  const opened = must(device.command("open", {}));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.deepEqual(writes.find((write) => write.key === "batterySync")?.value, {
+    code: "API_UNSUPPORTED",
+  });
+  assert.deepEqual(writes.find((write) => write.key === "batteryAsync")?.value, {
+    code: "API_UNSUPPORTED",
   });
 });
 

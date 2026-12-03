@@ -33,6 +33,7 @@ class MiniAppHostBridge {
     Future<bool> Function()? openSystemBluetoothSetting,
     Future<bool> Function(String phoneNumber)? openDialer,
     Future<bool> Function(String phoneNumber, String? content)? openSmsComposer,
+    Future<Map<String, Object?>?> Function()? readBatteryInfo,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
@@ -42,8 +43,8 @@ class MiniAppHostBridge {
        _openAppAuthorizeSetting = openAppAuthorizeSetting,
        _openSystemBluetoothSetting = openSystemBluetoothSetting,
        _openDialer = openDialer,
-       _openSmsComposer = openSmsComposer;
-
+       _openSmsComposer = openSmsComposer,
+       _readBatteryInfo = readBatteryInfo;
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
@@ -54,6 +55,7 @@ class MiniAppHostBridge {
   final Future<bool> Function()? _openSystemBluetoothSetting;
   final Future<bool> Function(String phoneNumber)? _openDialer;
   final Future<bool> Function(String phoneNumber, String? content)? _openSmsComposer;
+  final Future<Map<String, Object?>?> Function()? _readBatteryInfo;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -90,6 +92,10 @@ class MiniAppHostBridge {
   /// prefilled body; null when the page supplied none.
   Future<bool> openSmsComposer(String phoneNumber, String? content) async =>
       (await _openSmsComposer?.call(phoneNumber, content)) ?? false;
+
+  /// The platform battery level and charging state, or null when the device
+  /// cannot read them.
+  Future<Map<String, Object?>?> batteryInfo() async => _readBatteryInfo?.call();
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -272,6 +278,7 @@ class MiniAppHostConfig {
     this.query = const <String, String>{},
     this.storage = const <String, Object?>{},
     this.systemInfo = const <String, Object?>{},
+    this.batteryInfo,
   });
 
   final String appId;
@@ -294,6 +301,11 @@ class MiniAppHostConfig {
   final Map<String, Object?> storage;
   final Map<String, Object?> systemInfo;
 
+  /// Battery level and charging state measured by the platform. Null when the
+  /// device cannot read it, so `wx.getBatteryInfo(Sync)` fails instead of
+  /// returning a made-up number.
+  final Map<String, Object?>? batteryInfo;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'appId': appId,
     'appVersion': appVersion,
@@ -307,6 +319,7 @@ class MiniAppHostConfig {
     'query': query,
     'storage': storage,
     'systemInfo': systemInfo,
+    if (batteryInfo != null) 'batteryInfo': batteryInfo,
   };
 }
 

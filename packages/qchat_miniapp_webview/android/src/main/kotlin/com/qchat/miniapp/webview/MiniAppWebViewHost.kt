@@ -3,9 +3,11 @@ package com.qchat.miniapp.webview
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
+import android.os.BatteryManager
 import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
@@ -456,6 +458,9 @@ internal class MiniAppWebViewHost(
                     reply.success(openSystemIntent(intent))
                 }
             }
+            "batteryInfo" -> {
+                reply.success(readBatteryInfo())
+            }
             else -> reply.notImplemented()
         }
     }
@@ -473,6 +478,33 @@ internal class MiniAppWebViewHost(
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /// Reads the sticky battery broadcast Android keeps for the current level.
+    ///
+    /// A device that reports no scale or level returns null, so the runtime
+    /// fails the call instead of inventing a number.
+    private fun readBatteryInfo(): Map<String, Any>? {
+        if (disposed) return null
+        return try {
+            val intent = webView.context.registerReceiver(
+                null,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            ) ?: return null
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return null
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            mapOf(
+                "level" to ((level * 100) / scale).coerceIn(0, 100),
+                "isCharging" to (
+                    status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+                    )
+            )
+        } catch (_: Exception) {
+            null
         }
     }
 

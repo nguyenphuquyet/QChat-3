@@ -154,6 +154,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           openSystemBluetoothSetting: _controller.openSystemBluetoothSetting,
           openDialer: _controller.makePhoneCall,
           openSmsComposer: _controller.sendSms,
+          readBatteryInfo: _controller.batteryInfo,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');

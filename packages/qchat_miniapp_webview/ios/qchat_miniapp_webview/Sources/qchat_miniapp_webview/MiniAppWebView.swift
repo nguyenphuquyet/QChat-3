@@ -301,6 +301,22 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             presenter.present(composer, animated: true) {
                 result(true)
             }
+        case "batteryInfo":
+            // UIDevice reports -1 until monitoring is enabled; a device that
+            // still has no level answers nil so the runtime fails the call
+            // instead of inventing a number.
+            let device = UIDevice.current
+            device.isBatteryMonitoringEnabled = true
+            let level = device.batteryLevel
+            guard level >= 0 else {
+                result(nil)
+                return
+            }
+            let state = device.batteryState
+            result([
+                "level": Int((level * 100).rounded()),
+                "isCharging": state == .charging || state == .full,
+            ])
         default:
             result(FlutterMethodNotImplemented)
         }
