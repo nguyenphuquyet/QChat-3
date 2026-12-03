@@ -7,10 +7,10 @@ Pinned base library: **v3.18.1** (ADR 005).
 
 | Status | Entries |
 | --- | ---: |
-| VERIFIED | 138 |
+| VERIFIED | 142 |
 | IMPLEMENTED | 76 |
 | PARTIAL | 8 |
-| MISSING | 678 |
+| MISSING | 674 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 0 |
 | VERSION_DEPENDENT | 0 |
@@ -482,10 +482,10 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0418 | `wx.createBufferURL` | Storage | UNVERIFIED | MISSING | — | — |
 | WXAPI-0419 | `wx.clearStorageSync` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
 | WXAPI-0420 | `wx.clearStorage` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
-| WXAPI-0421 | `wx.batchSetStorageSync` | Storage | UNVERIFIED | MISSING | — | — |
-| WXAPI-0422 | `wx.batchSetStorage` | Storage | UNVERIFIED | MISSING | — | — |
-| WXAPI-0423 | `wx.batchGetStorageSync` | Storage | UNVERIFIED | MISSING | — | — |
-| WXAPI-0424 | `wx.batchGetStorage` | Storage | UNVERIFIED | MISSING | — | — |
+| WXAPI-0421 | `wx.batchSetStorageSync` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0422 | `wx.batchSetStorage` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0423 | `wx.batchGetStorageSync` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0424 | `wx.batchGetStorage` | Storage | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0425 | `wx.setBackgroundFetchToken` | Background fetch | UNVERIFIED | MISSING | — | — |
 | WXAPI-0426 | `wx.onBackgroundFetchData` | Background fetch | UNVERIFIED | MISSING | — | — |
 | WXAPI-0427 | `wx.getBackgroundFetchToken` | Background fetch | UNVERIFIED | MISSING | — | — |

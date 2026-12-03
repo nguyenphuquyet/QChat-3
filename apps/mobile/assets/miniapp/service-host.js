@@ -337,6 +337,58 @@
       milestone: "M4"
     },
     {
+      name: "wx.batchSetStorage",
+      summary: "Store several key/value pairs asynchronously.",
+      params: [p("kvList", "array", true, "Array of { key, value } pairs.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: "storage",
+      platforms: ["android", "ios"],
+      errors: ["STORAGE_KEY_INVALID", "STORAGE_QUOTA_EXCEEDED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
+      name: "wx.batchSetStorageSync",
+      summary: "Store several key/value pairs synchronously.",
+      params: [p("kvList", "array", true, "Array of { key, value } pairs.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "storage",
+      platforms: ["android", "ios"],
+      errors: ["STORAGE_KEY_INVALID", "STORAGE_QUOTA_EXCEEDED"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
+      name: "wx.batchGetStorage",
+      summary: "Read several keys asynchronously.",
+      params: [p("keyList", "array", true, "Array of keys.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: "storage",
+      platforms: ["android", "ios"],
+      errors: ["STORAGE_KEY_INVALID", "STORAGE_CORRUPT", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
+      name: "wx.batchGetStorageSync",
+      summary: "Read several keys synchronously.",
+      params: [p("keyList", "array", true, "Array of keys.")],
+      result: "any",
+      calling: "sync",
+      promise: false,
+      permission: "storage",
+      platforms: ["android", "ios"],
+      errors: ["STORAGE_KEY_INVALID", "STORAGE_CORRUPT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
       name: "wx.request",
       summary: "HTTPS request to an allowlisted domain.",
       params: [
@@ -5685,6 +5737,42 @@ true;`;
     return requiredString(options, "key");
   }
 
+  // wx.batchSetStorageSync takes [{ key, value }], while the single-key
+  // wx.setStorageSync calls its payload data. The pair is validated here so a
+  // bad entry rejects before the host is asked to persist anything.
+  function storageKvList(value) {
+    if (!Array.isArray(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "kvList must be an array of { key, value }." };
+    }
+    var list = [];
+    for (var index = 0; index < value.length; index += 1) {
+      var item = value[index];
+      if (!item || typeof item !== "object") {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList[" + index + "] must be an object." };
+      }
+      if (typeof item.key !== "string" || item.key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList[" + index + "].key must be a non-empty string." };
+      }
+      list.push({ key: item.key, value: clone(item.value) });
+    }
+    return list;
+  }
+
+  function storageKeyList(value) {
+    if (!Array.isArray(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "keyList must be an array of keys." };
+    }
+    var keys = [];
+    for (var index = 0; index < value.length; index += 1) {
+      var key = value[index];
+      if (typeof key !== "string" || key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "keyList[" + index + "] must be a non-empty string." };
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+
   function pickRequest(options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = { url: requiredString(opts, "url") };
@@ -5836,6 +5924,20 @@ true;`;
   };
   wx.clearStorageSync = function () {
     return syncCall("wx.clearStorageSync", {});
+  };
+  wx.batchSetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.batchSetStorage", { kvList: storageKvList(opts.kvList) }, opts);
+  };
+  wx.batchSetStorageSync = function (kvList) {
+    return syncCall("wx.batchSetStorageSync", { kvList: storageKvList(kvList) });
+  };
+  wx.batchGetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.batchGetStorage", { keyList: storageKeyList(opts.keyList) }, opts);
+  };
+  wx.batchGetStorageSync = function (keyList) {
+    return syncCall("wx.batchGetStorageSync", { keyList: storageKeyList(keyList) });
   };
 
   wx.request = function (options) {
@@ -8098,6 +8200,27 @@ true;`;
           push({ kind: "storage.write", payload: { op: "clear" } });
           return { ok: true };
         }
+        case "wx.batchGetStorageSync": {
+          const keys = Array.isArray(params.keyList) ? params.keyList : [];
+          return {
+            ok: true,
+            result: keys.map((key) => {
+              const name = String(key);
+              return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+            })
+          };
+        }
+        case "wx.batchSetStorageSync": {
+          const list = Array.isArray(params.kvList) ? params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") continue;
+            const entry = item;
+            if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+            storage[entry.key] = entry.value;
+            push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+          }
+          return { ok: true };
+        }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInfo };
         case "wx.getDeviceInfo": {
@@ -8319,6 +8442,27 @@ true;`;
           push({ kind: "storage.write", payload: { op: "clear" } });
           respond(request.id, { ok: true });
           return true;
+        case "wx.batchSetStorage": {
+          const list = Array.isArray(request.params.kvList) ? request.params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") continue;
+            const entry = item;
+            if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+            storage[entry.key] = entry.value;
+            push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+          }
+          respond(request.id, { ok: true });
+          return true;
+        }
+        case "wx.batchGetStorage": {
+          const keys = Array.isArray(request.params.keyList) ? request.params.keyList : [];
+          const data = keys.map((key2) => {
+            const name = String(key2);
+            return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+          });
+          respond(request.id, { ok: true, result: { data } });
+          return true;
+        }
         default:
           return false;
       }

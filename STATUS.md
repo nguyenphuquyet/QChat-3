@@ -43,12 +43,14 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-1):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 138`,
-  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 678`, `BLOCKED 14`, `DEFERRED 14`
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 142`,
+  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 674`, `BLOCKED 14`, `DEFERRED 14`
   (payment). PHASE 1 added route observers, performance/idle/log APIs, renderer
   probes, referrer/preload APIs, crypto manager, the editable modal, action
-  sheet, clipboard, haptics, the loading HUD and the native renderer user
-  agent (`wx.getRendererUserAgent`). Navigation-bar, background and tab-bar
+  sheet, clipboard, haptics, the loading HUD, the native renderer user
+  agent (`wx.getRendererUserAgent`) and the batch storage APIs
+  (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`). Navigation-bar,
+  background and tab-bar
   APIs are declared and validated but recorded `BLOCKED` /
   `PLATFORM_LIMITATION`, because the host draws pages full screen with only the
   capsule. Reports: `docs/compatibility/phases/PHASE-0-REPORT.md` and

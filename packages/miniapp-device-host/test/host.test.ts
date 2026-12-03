@@ -105,6 +105,39 @@ function commandFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that exercises the batch storage APIs while it loads. */
+function batchFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        const sync = wx.batchGetStorageSync(["a", "missing", "b"]);
+        wx.batchSetStorage({
+          kvList: [{ key: "c", value: 3 }],
+          success: () => {
+            wx.batchGetStorage({
+              keyList: ["a", "c"],
+              success: (res) => {
+                wx.setStorageSync("result", { sync, data: res.data });
+              },
+            });
+          },
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`batch fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -312,6 +345,26 @@ test("storage writes are reported and read back in the same session", () => {
   // A later read returns what the write-behind stored.
   const read = must(device.command("event", tap("onSave")));
   assert.equal(read.messages.some((entry) => entry.kind === "view.render"), false, "no change, no patch");
+});
+
+test("batch storage reads, writes and the async result stay in the session", async () => {
+  const device = createDeviceHost(config({ files: batchFixture(), storage: { a: 1, b: "two" } }));
+  const opened = must(device.command("open", {}));
+
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.ok(
+    writes.some((write) => write.op === "set" && write.key === "c" && write.value === 3),
+    "wx.batchSetStorage should persist every pair",
+  );
+  const result = writes.find((write) => write.key === "result");
+  assert.ok(result, "the async batch read should write its result");
+  assert.deepEqual(result.value, { sync: [1, "", "two"], data: [1, 3] });
 });
 
 test("a stored value is restored on the next launch", () => {

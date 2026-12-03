@@ -38,6 +38,21 @@ function createHarness(): Harness {
         const raw = store.get(String(params.key));
         return JSON.stringify({ ok: true, result: raw === undefined ? "" : (JSON.parse(raw) as unknown) });
       }
+      if (method === "wx.batchSetStorageSync") {
+        const list = Array.isArray(params.kvList) ? params.kvList : [];
+        for (const item of list as Array<{ key: string; value: unknown }>) {
+          store.set(item.key, JSON.stringify(item.value));
+        }
+        return JSON.stringify({ ok: true, result: {} });
+      }
+      if (method === "wx.batchGetStorageSync") {
+        const keys = Array.isArray(params.keyList) ? params.keyList : [];
+        const values = (keys as string[]).map((key) => {
+          const raw = store.get(key);
+          return raw === undefined ? "" : (JSON.parse(raw) as unknown);
+        });
+        return JSON.stringify({ ok: true, result: values });
+      }
       if (method === "wx.getSystemInfoSync") {
         return JSON.stringify({ ok: true, result: { theme: "dark", SDKVersion: "3.18.1", windowWidth: 390 } });
       }
@@ -132,6 +147,57 @@ test("wx exists and the synchronous APIs answer inside the engine", () => {
   assert.equal(info.theme, "dark");
   assert.equal(info.SDKVersion, "3.18.1");
   assert.equal(info.windowWidth, 390);
+});
+
+test("wx.batchSetStorageSync and wx.batchGetStorageSync round-trip values", () => {
+  const h = createHarness();
+
+  h.evaluate(`wx.batchSetStorageSync([{ key: "a", value: 1 }, { key: "b", value: { x: true } }]);`);
+  assert.equal(h.store.get("a"), "1");
+  assert.equal(h.store.get("b"), '{"x":true}');
+  assert.deepEqual(plain(h.read(`wx.batchGetStorageSync(["a", "missing", "b"])`)), [1, "", { x: true }]);
+
+  h.evaluate(`
+    globalThis.__badList = null;
+    try { wx.batchSetStorageSync([{ key: "", value: 1 }]); } catch (error) { globalThis.__badList = error; }
+    globalThis.__badKeys = null;
+    try { wx.batchGetStorageSync(["ok", 2]); } catch (error) { globalThis.__badKeys = error; }
+  `);
+  assert.equal(plain(h.read<{ code: string }>(`globalThis.__badList`)).code, "API_INVALID_ARGUMENT");
+  assert.equal(plain(h.read<{ code: string }>(`globalThis.__badKeys`)).code, "API_INVALID_ARGUMENT");
+});
+
+test("wx.batchSetStorage and wx.batchGetStorage settle through callbacks and Promise", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__saved = "pending";
+    wx.batchSetStorage({
+      kvList: [{ key: "k", value: 7 }],
+      success: function () { globalThis.__saved = "ok"; },
+    });
+  `);
+  const setRequest = h.messages.at(-1);
+  assert.equal(setRequest?.payload.method, "wx.batchSetStorage");
+  assert.deepEqual(setRequest?.payload.params, { kvList: [{ key: "k", value: 7 }] });
+  h.respond(String(setRequest?.payload.id), { ok: true });
+  await settle();
+  assert.equal(h.read(`globalThis.__saved`), "ok");
+
+  h.evaluate(`
+    globalThis.__out = "pending";
+    wx.batchGetStorage({ keyList: ["k"] }).then(function (result) {
+      globalThis.__out = result;
+    }, function (error) {
+      globalThis.__out = { ok: false, error: error };
+    });
+  `);
+  const getRequest = h.messages.at(-1);
+  assert.equal(getRequest?.payload.method, "wx.batchGetStorage");
+  assert.deepEqual(getRequest?.payload.params, { keyList: ["k"] });
+  h.respond(String(getRequest?.payload.id), { ok: true, result: { data: [7] } });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__out`)), { data: [7] });
 });
 
 test("wx.navigateTo posts a typed request and resolves through success and Promise", async () => {

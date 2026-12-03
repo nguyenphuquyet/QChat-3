@@ -770,6 +770,27 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         push({ kind: "storage.write", payload: { op: "clear" } });
         return { ok: true };
       }
+      case "wx.batchGetStorageSync": {
+        const keys = Array.isArray(params.keyList) ? params.keyList : [];
+        return {
+          ok: true,
+          result: keys.map((key) => {
+            const name = String(key);
+            return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+          }),
+        };
+      }
+      case "wx.batchSetStorageSync": {
+        const list = Array.isArray(params.kvList) ? params.kvList : [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const entry = item as { key?: unknown; value?: unknown };
+          if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+          storage[entry.key] = entry.value;
+          push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+        }
+        return { ok: true };
+      }
       case "wx.getSystemInfoSync":
         return { ok: true, result: systemInfo };
       case "wx.getDeviceInfo": {
@@ -1023,6 +1044,27 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         push({ kind: "storage.write", payload: { op: "clear" } });
         respond(request.id, { ok: true });
         return true;
+      case "wx.batchSetStorage": {
+        const list = Array.isArray(request.params.kvList) ? request.params.kvList : [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const entry = item as { key?: unknown; value?: unknown };
+          if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+          storage[entry.key] = entry.value;
+          push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+        }
+        respond(request.id, { ok: true });
+        return true;
+      }
+      case "wx.batchGetStorage": {
+        const keys = Array.isArray(request.params.keyList) ? request.params.keyList : [];
+        const data = keys.map((key) => {
+          const name = String(key);
+          return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+        });
+        respond(request.id, { ok: true, result: { data } });
+        return true;
+      }
       default:
         return false;
     }

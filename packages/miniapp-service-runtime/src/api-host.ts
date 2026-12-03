@@ -1335,6 +1335,32 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           storage.clear();
           return answer(id, method, success());
         }
+        case "wx.batchSetStorage": {
+          const list = Array.isArray(params.kvList) ? params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") {
+              return answer(id, method, failure("API_INVALID_ARGUMENT", "kvList entries must be objects."));
+            }
+            const entry = item as { key?: unknown; value?: unknown };
+            const key = validateStorageKey(entry.key);
+            if (key === null) return answer(id, method, failure("STORAGE_KEY_INVALID"));
+            const result = setStorageValue(key, entry.value);
+            if (!result.ok) return answer(id, method, result);
+          }
+          return answer(id, method, success());
+        }
+        case "wx.batchGetStorage": {
+          const keys = Array.isArray(params.keyList) ? params.keyList : [];
+          const data: unknown[] = [];
+          for (const item of keys) {
+            const key = validateStorageKey(item);
+            if (key === null) return answer(id, method, failure("STORAGE_KEY_INVALID"));
+            const value = readStorageValue(key);
+            if (!value.ok) return answer(id, method, value.error);
+            data.push(value.found ? value.value : "");
+          }
+          return answer(id, method, success({ data }));
+        }
         case "wx.request":
           void requestApi(id, method, params);
           return;
@@ -1450,6 +1476,32 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           if (!storage) return failure("API_UNSUPPORTED", "The host has no storage adapter.");
           storage.clear();
           return success();
+        }
+        case "wx.batchSetStorageSync": {
+          const list = Array.isArray(params.kvList) ? params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") {
+              return failure("API_INVALID_ARGUMENT", "kvList entries must be objects.");
+            }
+            const entry = item as { key?: unknown; value?: unknown };
+            const key = validateStorageKey(entry.key);
+            if (key === null) return failure("STORAGE_KEY_INVALID");
+            const result = setStorageValue(key, entry.value);
+            if (!result.ok) return result;
+          }
+          return success();
+        }
+        case "wx.batchGetStorageSync": {
+          const keys = Array.isArray(params.keyList) ? params.keyList : [];
+          const data: unknown[] = [];
+          for (const item of keys) {
+            const key = validateStorageKey(item);
+            if (key === null) return failure("STORAGE_KEY_INVALID");
+            const value = readStorageValue(key);
+            if (!value.ok) return value.error;
+            data.push(value.found ? value.value : "");
+          }
+          return { ok: true, result: data };
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInformation() };
