@@ -38,6 +38,7 @@ class MiniAppHostScreen extends StatefulWidget {
     this.pageMeta,
     this.onReady,
     this.onEvent,
+    this.onNetworkStatusChange,
     this.onDispose,
   });
 
@@ -85,6 +86,10 @@ class MiniAppHostScreen extends StatefulWidget {
 
   /// Every bridge event the page sends, in arrival order.
   final void Function(String event, Map<String, Object?> payload)? onEvent;
+
+  /// A connectivity change reported by the platform, for
+  /// `wx.onNetworkStatusChange`.
+  final void Function(bool isConnected, String networkType)? onNetworkStatusChange;
 
   /// Called when the screen is removed, before the platform view is destroyed.
   ///
@@ -265,6 +270,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
               controller: _controller,
               onMessage: _onMessage,
               onError: _showError,
+              onNetworkStatusChange: widget.onNetworkStatusChange,
             ),
             if (_errorCode != null)
               _HostError(

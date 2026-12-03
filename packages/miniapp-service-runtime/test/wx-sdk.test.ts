@@ -391,6 +391,51 @@ test("theme listeners stay inside the engine and offThemeChange removes them", (
   assert.equal((h.engine.call("__qchatTheme", ["sepia"]).value as { code?: string }).code, "THEME_INVALID_VALUE");
 });
 
+test("network status listeners receive the platform snapshot and off removes them", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__network = [];
+    globalThis.__netSecond = [];
+    globalThis.__netFirst = function (event) { __network.push([event.isConnected, event.networkType]); };
+    globalThis.__netOther = function (event) { __netSecond.push(event.networkType); };
+    wx.onNetworkStatusChange(__netFirst);
+    wx.onNetworkStatusChange(__netOther);
+    wx.onNetworkStatusChange(__netFirst);
+  `);
+
+  assert.equal(
+    h.engine.call("__qchatNetworkStatusChange", [JSON.stringify({ isConnected: true, networkType: "wifi" })]).ok,
+    true,
+  );
+  assert.deepEqual(plain(h.read("__network")), [[true, "wifi"]], "a duplicate listener is registered once");
+  assert.deepEqual(plain(h.read("__netSecond")), ["wifi"]);
+  assert.equal(h.messages.length, 0, "no network listener crosses the bridge");
+
+  // A listener mutating its event must not leak into the next listener.
+  h.evaluate(`
+    globalThis.__mutating = function (event) { event.networkType = "mutated"; };
+    wx.offNetworkStatusChange(__netFirst);
+    wx.onNetworkStatusChange(__mutating);
+  `);
+  h.engine.call("__qchatNetworkStatusChange", [JSON.stringify({ isConnected: false, networkType: "none" })]);
+  assert.deepEqual(plain(h.read("__network")), [[true, "wifi"]]);
+  assert.deepEqual(plain(h.read("__netSecond")), ["wifi", "none"]);
+
+  h.evaluate(`wx.offNetworkStatusChange();`);
+  h.engine.call("__qchatNetworkStatusChange", [JSON.stringify({ isConnected: true, networkType: "4g" })]);
+  assert.deepEqual(plain(h.read("__netSecond")), ["wifi", "none"]);
+
+  assert.equal(
+    h.read(
+      `(function () {
+        try { wx.onNetworkStatusChange("nope"); return "no-error"; }
+        catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+      })()`,
+    ),
+    true,
+  );
+});
+
 test("qchat.setColorScheme crosses the bridge and keeps its name", async () => {
   const h = createHarness();
   h.evaluate(`

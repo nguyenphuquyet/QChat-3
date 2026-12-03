@@ -105,6 +105,34 @@ function commandFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that records every connectivity change it receives. */
+function networkFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("network", []);
+        globalThis.__net = function (event) {
+          const list = wx.getStorageSync("network");
+          list.push({ isConnected: event.isConnected, networkType: event.networkType });
+          wx.setStorageSync("network", list);
+        };
+        wx.onNetworkStatusChange(__net);
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`network fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 /** A page that exercises the batch storage APIs while it loads. */
 function batchFixture(): Record<string, string> {
   const sources: Record<string, string> = {
@@ -569,6 +597,27 @@ test("an auto app follows the host theme", () => {
   const message = envelope.messages.find((entry) => entry.kind === "view.render");
   assert.ok(message);
   assert.equal((message.payload as { update: { theme: string } }).update.theme, "dark");
+});
+
+test("a connectivity change reaches wx.onNetworkStatusChange listeners", () => {
+  const device = createDeviceHost(config({ files: networkFixture() }));
+  must(device.command("open", {}));
+
+  const changed = must(device.command("networkStatus", { isConnected: true, networkType: "wifi" }));
+  const write = changed.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "network");
+  assert.ok(write, "the listener should have recorded the event");
+  assert.deepEqual(write.value, [{ isConnected: true, networkType: "wifi" }]);
+
+  const bad = device.command("networkStatus", { isConnected: "yes", networkType: "wifi" });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
+
+  const empty = device.command("networkStatus", { isConnected: false, networkType: "" });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.error?.code, "BRIDGE_INVALID_MESSAGE");
 });
 
 test("an unknown route is refused before anything renders", () => {

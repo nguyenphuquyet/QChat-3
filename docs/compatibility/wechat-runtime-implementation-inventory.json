@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T13:31:06.918Z",
+  "generatedAt": "2026-12-03T14:13:44.924Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,8 +24,8 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 611,
-    "IMPLEMENTED": 80,
+    "MISSING": 609,
+    "IMPLEMENTED": 82,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
     "PARTIAL": 8,
@@ -1735,6 +1735,8 @@
         "packages/qchat_miniapp_quickjs/android/src/main/cpp/quickjs/quickjs.h",
         "packages/qchat_miniapp_quickjs/android/src/main/kotlin/com/qchat/miniapp/quickjs/QchatQuickjsPlugin.kt",
         "packages/qchat_miniapp_quickjs/android/src/main/kotlin/com/qchat/miniapp/quickjs/QjsRuntime.kt",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift",
         "packages/qchat_miniapp_webview/lib/src/miniapp_webview.dart",
         "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart"
       ],
@@ -15813,11 +15815,25 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "packages/qchat_miniapp_webview/lib/src/miniapp_webview.dart",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0849",
@@ -15843,11 +15859,15 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0851",

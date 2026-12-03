@@ -86,6 +86,8 @@ export interface SdkRuntime {
   respond(id: string, response: { ok: true; result?: unknown } | { ok: false; error: { code: string; message: string } }): EngineEvaluation;
   /** Push the resolved theme to `wx.onThemeChange` listeners inside the engine. */
   setTheme(theme: ResolvedTheme): EngineEvaluation;
+  /** Push one connectivity change to `wx.onNetworkStatusChange` listeners. */
+  networkStatus(event: { isConnected: boolean; networkType: string }): EngineEvaluation;
   /** Deliver one task event (progress, socket open/message/close/error) to the engine. */
   taskEvent(taskId: string, event: TaskEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Reject every pending call, used on page/app close. */
@@ -317,6 +319,21 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
         return { ok: false, error: miniAppError("THEME_INVALID_VALUE"), durationMs: 0 };
       }
       return after(() => engine.call("__qchatTheme", [theme]));
+    },
+
+    networkStatus(event) {
+      if (
+        typeof event?.isConnected !== "boolean" ||
+        typeof event.networkType !== "string" ||
+        event.networkType.length === 0
+      ) {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid network status."), durationMs: 0 };
+      }
+      return after(() =>
+        engine.call("__qchatNetworkStatusChange", [
+          JSON.stringify({ isConnected: event.isConnected, networkType: event.networkType }),
+        ]),
+      );
     },
 
     taskEvent(taskId, event, data) {

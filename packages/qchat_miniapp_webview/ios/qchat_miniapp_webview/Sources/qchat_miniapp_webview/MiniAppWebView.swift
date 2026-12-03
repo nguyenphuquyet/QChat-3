@@ -1,6 +1,7 @@
 import CoreTelephony
 import Flutter
 import MessageUI
+import Network
 import SystemConfiguration
 import UIKit
 import WebKit
@@ -33,6 +34,12 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
 
     private var started = false
     private var disposed = false
+
+    /// Connectivity monitor for `wx.onNetworkStatusChange`, started once Dart
+    /// has installed its method-call handler.
+    private var networkMonitor: NWPathMonitor?
+    private let networkQueue = DispatchQueue(label: "qchat.miniapp.network")
+    private var lastNetworkStatus: String?
 
     /// Retained while the SMS composer is on screen; the composer only holds its
     /// delegate weakly, so without this the dismissal would never be handled.
@@ -170,6 +177,7 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         // `userContentController` retains `bridgeHandler`, which holds `self`
         // weakly, so there is no cycle to break; the WebView is released with
         // this object when Flutter removes the platform view.
+        stopNetworkMonitor()
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -187,6 +195,7 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
         switch call.method {
         case "ready":
             flushErrors()
+            startNetworkMonitor()
             result(nil)
         case "send":
             guard !disposed, started else {
@@ -409,6 +418,88 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             }
             return "unknown"
         }
+    }
+
+    /// Starts the connectivity monitor that feeds `wx.onNetworkStatusChange`.
+    ///
+    /// The monitor is created once Dart has installed its method-call handler
+    /// (`ready`), so a change raised while the view was being created is not
+    /// delivered to a channel nobody listens on yet. The path update runs on a
+    /// background queue; the status is published on the main thread because the
+    /// Flutter channel is main-thread bound, and a duplicate snapshot is dropped.
+    private func startNetworkMonitor() {
+        guard !disposed, networkMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        lastNetworkStatus = nil
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self = self else { return }
+            let networkType = Self.networkType(for: path)
+            DispatchQueue.main.async {
+                self.publishNetworkStatus(networkType)
+            }
+        }
+        monitor.start(queue: networkQueue)
+        networkMonitor = monitor
+    }
+
+    private func stopNetworkMonitor() {
+        guard let monitor = networkMonitor else { return }
+        networkMonitor = nil
+        monitor.cancel()
+    }
+
+    private func publishNetworkStatus(_ networkType: String) {
+        guard !disposed, started else { return }
+        let isConnected = networkType != "none"
+        let status = "\(isConnected)|\(networkType)"
+        if status == lastNetworkStatus { return }
+        lastNetworkStatus = status
+        channel.invokeMethod(
+            "onNetworkStatusChange",
+            arguments: [
+                "isConnected": isConnected,
+                "networkType": networkType,
+            ]
+        )
+    }
+
+    /// Maps an `NWPath` to the names `wx.onNetworkStatusChange` documents.
+    private static func networkType(for path: NWPath) -> String {
+        guard path.status == .satisfied else { return "none" }
+        if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) {
+            return "wifi"
+        }
+        if path.usesInterfaceType(.cellular) {
+            let info = CTTelephonyNetworkInfo()
+            guard let technology = info.serviceCurrentRadioAccessTechnology?.values.first else {
+                return "unknown"
+            }
+            switch technology {
+            case CTRadioAccessTechnologyGPRS,
+                 CTRadioAccessTechnologyEdge,
+                 CTRadioAccessTechnologyCDMA1x:
+                return "2g"
+            case CTRadioAccessTechnologyWCDMA,
+                 CTRadioAccessTechnologyHSDPA,
+                 CTRadioAccessTechnologyHSUPA,
+                 CTRadioAccessTechnologyCDMAEVDORev0,
+                 CTRadioAccessTechnologyCDMAEVDORevA,
+                 CTRadioAccessTechnologyCDMAEVDORevB,
+                 CTRadioAccessTechnologyeHRPD:
+                return "3g"
+            case CTRadioAccessTechnologyLTE:
+                return "4g"
+            default:
+                if #available(iOS 14.1, *) {
+                    if technology == CTRadioAccessTechnologyNR ||
+                        technology == CTRadioAccessTechnologyNRNSA {
+                        return "5g"
+                    }
+                }
+                return "unknown"
+            }
+        }
+        return "unknown"
     }
 
     /// Builds a dialer/SMS URL with the number percent-encoded.

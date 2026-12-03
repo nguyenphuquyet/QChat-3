@@ -53,6 +53,7 @@ export const SDK_SOURCE = String.raw`
   var audioInterruptionListeners = { begin: [], end: [] };
   var apiCategoryListeners = [];
   var apiCategory = "default";
+  var networkStatusListeners = [];
   // Performance entries live in the engine, not in the host: wx.getPerformance()
   // must answer synchronously and a page can mark before the first render.
   var perfOrigin = Date.now();
@@ -1331,6 +1332,27 @@ export const SDK_SOURCE = String.raw`
     return { ok: true };
   };
 
+  // The platform pushes every connectivity change; a page that never subscribed
+  // pays nothing beyond this function call. Each listener gets a fresh object so
+  // one listener cannot mutate what another receives.
+  globalThis.__qchatNetworkStatusChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    if (!event || typeof event !== "object") return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var isConnected = event.isConnected === true;
+    var networkType = typeof event.networkType === "string" && event.networkType.length > 0
+      ? event.networkType
+      : "unknown";
+    var current = networkStatusListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ isConnected: isConnected, networkType: networkType });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -2294,6 +2316,17 @@ export const SDK_SOURCE = String.raw`
   };
   wx.getNetworkType = function (options) {
     return asyncCall("wx.getNetworkType", {}, options);
+  };
+  // Connectivity changes are pushed by the host; the listeners live in the
+  // engine and receive the same snapshot the platform reported.
+  wx.onNetworkStatusChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(networkStatusListeners, callback);
+  };
+  wx.offNetworkStatusChange = function (callback) {
+    unsubscribe(networkStatusListeners, callback);
   };
   // The screen controls belong to the host window: the page asks the platform to
   // keep the display awake or to change the app window's brightness, and the

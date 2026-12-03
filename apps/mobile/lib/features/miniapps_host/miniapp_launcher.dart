@@ -750,6 +750,12 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
           }),
         );
       },
+      onNetworkStatusChange: (isConnected, networkType) {
+        final host = _host;
+        if (host != null) {
+          unawaited(host.networkStatusChanged(isConnected, networkType));
+        }
+      },
       onDispose: _onDispose,
     );
   }

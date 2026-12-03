@@ -1385,6 +1385,27 @@ void main() {
     expect(h.fake.commands, hasLength(count));
   });
 
+  test('forwards a connectivity change and ignores an empty or closed session', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+
+    await h.host.networkStatusChanged(true, 'wifi');
+    expect(h.fake.commands.last.name, 'networkStatus');
+    expect(h.fake.commands.last.payload, <String, Object?>{
+      'isConnected': true,
+      'networkType': 'wifi',
+    });
+
+    final count = h.fake.commands.length;
+    await h.host.networkStatusChanged(false, '   ');
+    expect(h.fake.commands, hasLength(count), reason: 'an empty type is never forwarded');
+
+    await h.dispose();
+    final closedCount = h.fake.commands.length;
+    await h.host.networkStatusChanged(false, 'none');
+    expect(h.fake.commands, hasLength(closedCount), reason: 'a closed session drops the event');
+  });
+
   test('forwards the page-meta snapshot the page reported', () async {
     final metas = <MiniAppPageMeta?>[];
     final h = _Harness(

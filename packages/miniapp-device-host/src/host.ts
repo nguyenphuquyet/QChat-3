@@ -1296,6 +1296,18 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             ensure(sdk.setTheme(resolved), "set the engine theme");
             break;
           }
+          case "networkStatus": {
+            const isConnected = payload.isConnected;
+            const networkType = payload.networkType;
+            if (typeof isConnected !== "boolean" || typeof networkType !== "string" || networkType.length === 0) {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid network status.");
+            }
+            ensure(
+              sdk.networkStatus({ isConnected, networkType }),
+              "deliver the network status",
+            );
+            break;
+          }
           case "timers": {
             const now = typeof payload.now === "number" ? payload.now : Date.now();
             runDueTimers(now);

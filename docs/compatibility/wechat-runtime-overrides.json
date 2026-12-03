@@ -204,6 +204,38 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.offNetworkStatusChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "wx.onNetworkStatusChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.openBusinessView": {
     "status": "DEFERRED",
     "blocker": "",

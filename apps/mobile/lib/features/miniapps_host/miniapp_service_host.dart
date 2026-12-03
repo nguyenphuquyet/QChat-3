@@ -498,6 +498,19 @@ class MiniAppServiceHost {
     return _enqueue(() => _run('theme', <String, Object?>{'theme': theme}));
   }
 
+  /// Forward one connectivity change the platform reported to the page.
+  ///
+  /// The event is ignored after the session closed, and an empty network type
+  /// is never forwarded because the SDK would have to invent a value.
+  Future<void> networkStatusChanged(bool isConnected, String networkType) {
+    final type = networkType.trim();
+    if (_closed || type.isEmpty) return Future<void>.value();
+    return _enqueue(() => _run('networkStatus', <String, Object?>{
+      'isConnected': isConnected,
+      'networkType': type,
+    }));
+  }
+
   /// Tear the session down. Never throws: the screen may already be gone.
   Future<void> dispose() async {
     if (_closed) return;

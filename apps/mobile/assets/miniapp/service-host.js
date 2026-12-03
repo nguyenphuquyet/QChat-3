@@ -4475,6 +4475,7 @@ true;`;
   var audioInterruptionListeners = { begin: [], end: [] };
   var apiCategoryListeners = [];
   var apiCategory = "default";
+  var networkStatusListeners = [];
   // Performance entries live in the engine, not in the host: wx.getPerformance()
   // must answer synchronously and a page can mark before the first render.
   var perfOrigin = Date.now();
@@ -5753,6 +5754,27 @@ true;`;
     return { ok: true };
   };
 
+  // The platform pushes every connectivity change; a page that never subscribed
+  // pays nothing beyond this function call. Each listener gets a fresh object so
+  // one listener cannot mutate what another receives.
+  globalThis.__qchatNetworkStatusChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    if (!event || typeof event !== "object") return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var isConnected = event.isConnected === true;
+    var networkType = typeof event.networkType === "string" && event.networkType.length > 0
+      ? event.networkType
+      : "unknown";
+    var current = networkStatusListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ isConnected: isConnected, networkType: networkType });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -6717,6 +6739,17 @@ true;`;
   wx.getNetworkType = function (options) {
     return asyncCall("wx.getNetworkType", {}, options);
   };
+  // Connectivity changes are pushed by the host; the listeners live in the
+  // engine and receive the same snapshot the platform reported.
+  wx.onNetworkStatusChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(networkStatusListeners, callback);
+  };
+  wx.offNetworkStatusChange = function (callback) {
+    unsubscribe(networkStatusListeners, callback);
+  };
   // The screen controls belong to the host window: the page asks the platform to
   // keep the display awake or to change the app window's brightness, and the
   // host settles the call once the platform accepted it.
@@ -7445,6 +7478,16 @@ true;`;
           return { ok: false, error: miniAppError("THEME_INVALID_VALUE"), durationMs: 0 };
         }
         return after(() => engine.call("__qchatTheme", [theme]));
+      },
+      networkStatus(event) {
+        if (typeof event?.isConnected !== "boolean" || typeof event.networkType !== "string" || event.networkType.length === 0) {
+          return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid network status."), durationMs: 0 };
+        }
+        return after(
+          () => engine.call("__qchatNetworkStatusChange", [
+            JSON.stringify({ isConnected: event.isConnected, networkType: event.networkType })
+          ])
+        );
       },
       taskEvent(taskId, event, data) {
         if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
@@ -8849,6 +8892,18 @@ true;`;
               const resolved = currentTheme();
               push({ kind: VIEW_THEME_EVENT, payload: { theme: resolved } });
               ensure(sdk.setTheme(resolved), "set the engine theme");
+              break;
+            }
+            case "networkStatus": {
+              const isConnected = payload.isConnected;
+              const networkType = payload.networkType;
+              if (typeof isConnected !== "boolean" || typeof networkType !== "string" || networkType.length === 0) {
+                throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid network status.");
+              }
+              ensure(
+                sdk.networkStatus({ isConnected, networkType }),
+                "deliver the network status"
+              );
               break;
             }
             case "timers": {

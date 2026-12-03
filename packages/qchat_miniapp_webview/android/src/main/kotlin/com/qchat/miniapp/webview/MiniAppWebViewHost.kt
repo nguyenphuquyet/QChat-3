@@ -9,7 +9,9 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.BatteryManager
 import android.provider.Settings
@@ -65,6 +67,8 @@ internal class MiniAppWebViewHost(
     private var pageCss: String = ""
     private var started = false
     private var disposed = false
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastNetworkStatus: String? = null
 
     /**
      * Errors raised before the Dart side has installed its method-call handler
@@ -383,6 +387,7 @@ internal class MiniAppWebViewHost(
         when (call.method) {
             "ready" -> {
                 flushErrors()
+                startNetworkMonitor()
                 reply.success(null)
             }
             "send" -> {
@@ -582,6 +587,67 @@ internal class MiniAppWebViewHost(
         }
     }
 
+    /// Starts the connectivity monitor that feeds `wx.onNetworkStatusChange`.
+    ///
+    /// The callback is registered once the Dart handler is installed (`ready`),
+    /// so a change raised while the view was being created is not delivered to a
+    /// channel nobody is listening on yet. A duplicate snapshot is dropped.
+    private fun startNetworkMonitor() {
+        if (disposed || networkCallback != null) return
+        val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                publishNetworkStatus()
+            }
+
+            override fun onLost(network: Network) {
+                publishNetworkStatus()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities,
+            ) {
+                publishNetworkStatus()
+            }
+        }
+        try {
+            manager.registerNetworkCallback(NetworkRequest.Builder().build(), callback)
+            lastNetworkStatus = null
+            networkCallback = callback
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
+
+    private fun stopNetworkMonitor() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager
+            manager?.unregisterNetworkCallback(callback)
+        } catch (_: Exception) {
+            // The system may already have dropped the callback.
+        }
+    }
+
+    private fun publishNetworkStatus() {
+        if (disposed || !started) return
+        val networkType = readNetworkType() ?: return
+        val status = (networkType != "none").toString() + "|" + networkType
+        if (status == lastNetworkStatus) return
+        lastNetworkStatus = status
+        channel.invokeMethod(
+            "onNetworkStatusChange",
+            mapOf(
+                "isConnected" to (networkType != "none"),
+                "networkType" to networkType,
+            ),
+        )
+    }
+
     /// Keeps the display awake for the page that asked for it.
     private fun setKeepScreenOn(enabled: Boolean): Boolean {
         if (disposed) return false
@@ -668,6 +734,7 @@ internal class MiniAppWebViewHost(
         if (disposed) return
         disposed = true
         channel.setMethodCallHandler(null)
+        stopNetworkMonitor()
         try {
             webView.stopLoading()
         } catch (_: Exception) {
