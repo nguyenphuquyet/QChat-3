@@ -380,11 +380,18 @@ export const COMPONENTS_SOURCE = String.raw`
     if (state.rotateX !== 0) parts.push("rotateX(" + state.rotateX + "deg)");
     if (state.rotateY !== 0) parts.push("rotateY(" + state.rotateY + "deg)");
     if (state.rotateZ !== 0) parts.push("rotateZ(" + state.rotateZ + "deg)");
+    if (state.rotate3d) {
+      parts.push("rotate3d(" + state.rotate3d.join(",") + ")");
+    }
     if (state.scale !== 1) parts.push("scale(" + state.scale + ")");
     if (state.scaleX !== 1) parts.push("scaleX(" + state.scaleX + ")");
     if (state.scaleY !== 1) parts.push("scaleY(" + state.scaleY + ")");
+    if (state.scaleZ !== 1) parts.push("scaleZ(" + state.scaleZ + ")");
+    if (state.scale3d) parts.push("scale3d(" + state.scale3d.join(",") + ")");
     if (state.skewX !== 0) parts.push("skewX(" + state.skewX + "deg)");
     if (state.skewY !== 0) parts.push("skewY(" + state.skewY + "deg)");
+    if (state.matrix) parts.push("matrix(" + state.matrix.join(",") + ")");
+    if (state.matrix3d) parts.push("matrix3d(" + state.matrix3d.join(",") + ")");
     return parts.length === 0 ? "none" : parts.join(" ");
   }
 
@@ -400,15 +407,46 @@ export const COMPONENTS_SOURCE = String.raw`
         state.translateX += isFinite(first) ? first : 0;
         state.translateY += isFinite(second) ? second : 0;
         break;
+      case "translate3d":
+        state.translateX += isFinite(first) ? first : 0;
+        state.translateY += isFinite(second) ? second : 0;
+        state.translateZ += isFinite(Number(args[2])) ? Number(args[2]) : 0;
+        break;
       case "rotate": state.rotate += isFinite(first) ? first : 0; break;
       case "rotateX": state.rotateX += isFinite(first) ? first : 0; break;
       case "rotateY": state.rotateY += isFinite(first) ? first : 0; break;
       case "rotateZ": state.rotateZ += isFinite(first) ? first : 0; break;
+      case "rotate3d":
+        state.rotate3d = [
+          isFinite(first) ? first : 0,
+          isFinite(second) ? second : 0,
+          isFinite(Number(args[2])) ? Number(args[2]) : 0,
+          isFinite(Number(args[3])) ? Number(args[3]) : 0
+        ];
+        break;
       case "scale": state.scale = isFinite(first) ? first : state.scale; break;
       case "scaleX": state.scaleX = isFinite(first) ? first : state.scaleX; break;
       case "scaleY": state.scaleY = isFinite(first) ? first : state.scaleY; break;
+      case "scaleZ": state.scaleZ = isFinite(first) ? first : state.scaleZ; break;
+      case "scale3d":
+        state.scale3d = [
+          isFinite(first) ? first : 1,
+          isFinite(second) ? second : 1,
+          isFinite(Number(args[2])) ? Number(args[2]) : 1
+        ];
+        break;
+      case "skew":
+        state.skewX += isFinite(first) ? first : 0;
+        state.skewY += isFinite(second) ? second : 0;
+        break;
       case "skewX": state.skewX += isFinite(first) ? first : 0; break;
       case "skewY": state.skewY += isFinite(first) ? first : 0; break;
+      case "matrix":
+        state.matrix = numericArgs(args, 6);
+        break;
+      case "matrix3d":
+        state.matrix3d = numericArgs(args, 16);
+        break;
       case "opacity": state.opacity = isFinite(first) ? first : state.opacity; break;
       case "backgroundColor":
         state.backgroundColor = typeof args[0] === "string" ? args[0] : state.backgroundColor;
@@ -416,6 +454,17 @@ export const COMPONENTS_SOURCE = String.raw`
       case "width": state.width = typeof args[0] === "string" ? args[0] : args[0] + "px"; break;
       case "height": state.height = typeof args[0] === "string" ? args[0] : args[0] + "px"; break;
     }
+  }
+
+  /** Reads exactly count finite numbers, or null when an argument is missing. */
+  function numericArgs(args, count) {
+    var values = [];
+    for (var index = 0; index < count; index += 1) {
+      var value = Number(args[index]);
+      if (!isFinite(value)) return null;
+      values.push(value);
+    }
+    return values;
   }
 
   function animationFrames(actions) {
@@ -438,8 +487,9 @@ export const COMPONENTS_SOURCE = String.raw`
 
     var state = {
       translateX: 0, translateY: 0, translateZ: 0,
-      rotate: 0, rotateX: 0, rotateY: 0, rotateZ: 0,
-      scale: 1, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0,
+      rotate: 0, rotateX: 0, rotateY: 0, rotateZ: 0, rotate3d: null,
+      scale: 1, scaleX: 1, scaleY: 1, scaleZ: 1, scale3d: null,
+      skewX: 0, skewY: 0, matrix: null, matrix3d: null,
       opacity: 1, backgroundColor: null, width: null, height: null
     };
     var frames = [{ offset: 0, transform: animationTransform(state), opacity: state.opacity }];

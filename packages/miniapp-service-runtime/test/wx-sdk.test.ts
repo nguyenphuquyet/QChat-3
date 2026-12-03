@@ -700,6 +700,39 @@ test("wx.nextTick runs after the current turn and createAnimation exports steps"
   });
 });
 
+test("every documented animation method exists and exports its step", () => {
+  const h = createHarness();
+  const methods = [
+    "matrix", "matrix3d", "rotate", "rotate3d", "rotateX", "rotateY", "rotateZ",
+    "scale", "scale3d", "scaleX", "scaleY", "scaleZ", "skew", "skewX", "skewY",
+    "translate", "translate3d", "translateX", "translateY", "translateZ",
+    "opacity", "backgroundColor", "width", "height",
+  ];
+  h.evaluate(`
+    globalThis.__animMissing = ${JSON.stringify(methods)}.filter(function (name) {
+      return typeof wx.createAnimation()[name] !== "function";
+    });
+    globalThis.__anim3d = wx.createAnimation()
+      .translate3d(1, 2, 3)
+      .rotate3d(0, 0, 1, 45)
+      .scale3d(2, 2, 2)
+      .scaleZ(3)
+      .skew(10, 20)
+      .matrix(1, 0, 0, 1, 5, 6)
+      .matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 8, 9, 1)
+      .step()
+      .export();
+  `);
+  assert.deepEqual(plain(h.read("__animMissing")), [], "no documented method is missing");
+  const anim = plain(h.read<{ actions: Array<{ animates: Array<{ type: string; args: unknown[] }> }> }>("__anim3d"));
+  assert.deepEqual(
+    anim.actions[0].animates.map((entry) => entry.type),
+    ["translate3d", "rotate3d", "scale3d", "scaleZ", "skew", "matrix", "matrix3d"],
+  );
+  assert.deepEqual(anim.actions[0].animates[0].args, [1, 2, 3]);
+  assert.deepEqual(anim.actions[0].animates[3].args, [3]);
+});
+
 test("managers, observers and page scroll expose the documented surface", async () => {
   const h = createHarness();
   h.evaluate(`

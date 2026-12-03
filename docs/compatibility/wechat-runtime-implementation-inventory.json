@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T14:13:44.924Z",
+  "generatedAt": "2026-12-03T14:22:25.257Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,8 +24,8 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 609,
-    "IMPLEMENTED": 82,
+    "MISSING": 590,
+    "IMPLEMENTED": 101,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
     "PARTIAL": 8,
@@ -6041,11 +6041,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0267",
@@ -6056,11 +6062,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0268",
@@ -6107,11 +6119,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0271",
@@ -6122,11 +6140,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0272",
@@ -6137,11 +6161,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0273",
@@ -6152,11 +6182,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0274",
@@ -6167,11 +6203,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0275",
@@ -6200,11 +6242,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0277",
@@ -6215,11 +6263,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0278",
@@ -6230,11 +6284,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0279",
@@ -6245,11 +6305,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0280",
@@ -6260,11 +6326,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0281",
@@ -6275,11 +6347,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0282",
@@ -6290,11 +6368,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0283",
@@ -6341,11 +6425,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0286",
@@ -6356,11 +6446,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0287",
@@ -6371,11 +6467,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0288",
@@ -6386,11 +6488,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0289",
@@ -6401,11 +6509,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0290",

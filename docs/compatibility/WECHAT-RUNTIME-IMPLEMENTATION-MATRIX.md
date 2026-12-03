@@ -8,9 +8,9 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 146 |
-| IMPLEMENTED | 82 |
+| IMPLEMENTED | 101 |
 | PARTIAL | 8 |
-| MISSING | 609 |
+| MISSING | 590 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -273,30 +273,30 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0263 | `Animation.export` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0264 | `Animation.height` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0265 | `Animation.left` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`packages/miniapp-view-web/src/dom.ts` | — |
-| RUNTIME-0266 | `Animation.matrix` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0267 | `Animation.matrix3d` | Animation | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0266 | `Animation.matrix` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0267 | `Animation.matrix3d` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | RUNTIME-0268 | `Animation.opacity` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart` | — |
 | RUNTIME-0269 | `Animation.right` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`packages/miniapp-view-web/src/dom.ts` | — |
-| RUNTIME-0270 | `Animation.rotate` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0271 | `Animation.rotate3d` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0272 | `Animation.rotateX` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0273 | `Animation.rotateY` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0274 | `Animation.rotateZ` | Animation | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0270 | `Animation.rotate` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0271 | `Animation.rotate3d` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0272 | `Animation.rotateX` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0273 | `Animation.rotateY` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0274 | `Animation.rotateZ` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | RUNTIME-0275 | `Animation.scale` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart` | — |
-| RUNTIME-0276 | `Animation.scale3d` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0277 | `Animation.scaleX` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0278 | `Animation.scaleY` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0279 | `Animation.scaleZ` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0280 | `Animation.skew` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0281 | `Animation.skewX` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0282 | `Animation.skewY` | Animation | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0276 | `Animation.scale3d` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0277 | `Animation.scaleX` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0278 | `Animation.scaleY` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0279 | `Animation.scaleZ` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0280 | `Animation.skew` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0281 | `Animation.skewX` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0282 | `Animation.skewY` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | RUNTIME-0283 | `Animation.step` | Animation | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0284 | `Animation.top` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
-| RUNTIME-0285 | `Animation.translate` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0286 | `Animation.translate3d` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0287 | `Animation.translateX` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0288 | `Animation.translateY` | Animation | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0289 | `Animation.translateZ` | Animation | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0285 | `Animation.translate` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0286 | `Animation.translate3d` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0287 | `Animation.translateX` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0288 | `Animation.translateY` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| RUNTIME-0289 | `Animation.translateZ` | Animation | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | RUNTIME-0290 | `Animation.width` | Animation | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/chats/message_attachment.dart`<br>`apps/mobile/lib/features/payments/red_packet_cover_preview_screen.dart`<br>`packages/miniapp-view-web/src/dom.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0309 | `worklet.cancelAnimation` | Worklet | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0310 | `worklet.derived` | Worklet | UNVERIFIED | MISSING | — | — |

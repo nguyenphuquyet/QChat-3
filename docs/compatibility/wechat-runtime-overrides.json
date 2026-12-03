@@ -1,4 +1,251 @@
 {
+  "Animation.matrix": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.matrix3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotate3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scale3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skew": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skewX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skewY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translate3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
   "GlobalPayment.abort": {
     "status": "DEFERRED",
     "blocker": "",
@@ -197,13 +444,6 @@
     "implementationFiles": [],
     "testFiles": []
   },
-  "wx.onNeedPrivacyAuthorization": {
-    "status": "UNSUPPORTED",
-    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
-    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
-    "implementationFiles": [],
-    "testFiles": []
-  },
   "wx.offNetworkStatusChange": {
     "status": "IMPLEMENTED",
     "blocker": "",
@@ -214,6 +454,13 @@
     "testFiles": [
       "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
     ]
+  },
+  "wx.onNeedPrivacyAuthorization": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
   },
   "wx.onNetworkStatusChange": {
     "status": "IMPLEMENTED",
