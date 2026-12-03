@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T12:42:13.537Z",
+  "generatedAt": "2026-12-03T12:52:11.032Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,8 +24,8 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 616,
-    "IMPLEMENTED": 75,
+    "MISSING": 614,
+    "IMPLEMENTED": 77,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
     "PARTIAL": 8,
@@ -883,6 +883,7 @@
         "packages/qchat_miniapp_quickjs/lib/src/qjs_result.dart",
         "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppResponses.kt",
         "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppResponses.swift",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift",
         "packages/qchat_miniapp_webview/lib/src/miniapp_install_paths.dart",
         "packages/qchat_miniapp_webview/lib/src/miniapp_webview.dart",
         "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
@@ -2645,6 +2646,7 @@
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-view-runtime/src/components.ts",
         "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift",
         "packages/miniapp-contracts/src/components.ts"
       ],
       "testFiles": [
@@ -16183,11 +16185,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0874",
@@ -16462,11 +16472,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0892",

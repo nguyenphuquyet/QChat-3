@@ -121,6 +121,30 @@ class MiniAppWebViewController {
     return opened ?? false;
   }
 
+  /// Open the system dialer prefilled with [phoneNumber].
+  ///
+  /// Returns false when the platform cannot dial, so the caller answers
+  /// `API_UNSUPPORTED` instead of reporting a dialer it never showed.
+  Future<bool> makePhoneCall(String phoneNumber) async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final opened = await channel.invokeMethod<bool>('makePhoneCall', <String, Object?>{
+      'phoneNumber': phoneNumber,
+    });
+    return opened ?? false;
+  }
+
+  /// Open the system SMS composer with [phoneNumber] and an optional [content].
+  Future<bool> sendSms(String phoneNumber, String? content) async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final opened = await channel.invokeMethod<bool>('sendSms', <String, Object?>{
+      'phoneNumber': phoneNumber,
+      if (content != null) 'content': content,
+    });
+    return opened ?? false;
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');

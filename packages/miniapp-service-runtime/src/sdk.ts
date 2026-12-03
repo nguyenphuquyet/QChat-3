@@ -2266,6 +2266,25 @@ export const SDK_SOURCE = String.raw`
   wx.openSystemBluetoothSetting = function (options) {
     return asyncCall("wx.openSystemBluetoothSetting", {}, options);
   };
+  // The dialer and the SMS composer belong to the OS, not to a WeChat service:
+  // the host hands the number to the platform composer and settles the call when
+  // the platform accepted it. The page never learns whether the user dialled or
+  // sent anything, which matches WeChat.
+  wx.makePhoneCall = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.makePhoneCall", { phoneNumber: requiredString(opts, "phoneNumber") }, opts);
+  };
+  wx.sendSms = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { phoneNumber: requiredString(opts, "phoneNumber") };
+    if (opts.content !== undefined) {
+      if (typeof opts.content !== "string") {
+        throw { code: "API_INVALID_ARGUMENT", message: "content must be a string." };
+      }
+      params.content = opts.content;
+    }
+    return asyncCall("wx.sendSms", params, opts);
+  };
 
   wx.getStorageInfoSync = function () {
     return syncCall("wx.getStorageInfoSync", {});

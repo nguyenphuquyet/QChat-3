@@ -600,6 +600,138 @@ void main() {
     expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
   });
 
+  test('wx.makePhoneCall opens the dialer with the requested number', () async {
+    final dialled = <String>[];
+    Map<String, Object?> request(String id, String method, Map<String, Object?> params) =>
+        <String, Object?>{
+          'kind': 'host.request',
+          'payload': <String, Object?>{'id': id, 'method': method, 'params': params},
+        };
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        makePhoneCall: (phoneNumber) async {
+          dialled.add(phoneNumber);
+          return true;
+        },
+        sendSms: (phoneNumber, content) async {
+          dialled.add('$phoneNumber|${content ?? ''}');
+          return true;
+        },
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                request('p1', 'wx.makePhoneCall', <String, Object?>{
+                  'phoneNumber': '  +84 912 345 678  ',
+                }),
+                request('s1', 'wx.sendSms', <String, Object?>{
+                  'phoneNumber': '1000',
+                  'content': 'Hello',
+                }),
+                request('s2', 'wx.sendSms', <String, Object?>{'phoneNumber': '1000'}),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(dialled, <String>['+84 912 345 678', '1000|Hello', '1000|']);
+    final answers = h.fake.commands
+        .where((command) => command.payload.containsKey('response'))
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(answers, hasLength(3));
+    expect(answers.every((answer) => answer['ok'] == true), isTrue);
+  });
+
+  test('wx.makePhoneCall and wx.sendSms fail when the platform cannot open them', () async {
+    Map<String, Object?> request(String id, String method) => <String, Object?>{
+      'kind': 'host.request',
+      'payload': <String, Object?>{
+        'id': id,
+        'method': method,
+        'params': <String, Object?>{'phoneNumber': '1000'},
+      },
+    };
+
+    final unsupported = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                request('p2', 'wx.makePhoneCall'),
+                request('s3', 'wx.sendSms'),
+              ],
+            )
+          : _envelope(),
+    );
+    await unsupported.host.start(unsupported.bridge);
+    addTearDown(unsupported.dispose);
+
+    final rejected = unsupported.fake.commands
+        .where((command) => command.payload.containsKey('response'))
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(rejected, hasLength(2));
+    for (final answer in rejected) {
+      expect(answer['ok'], isFalse);
+      expect((answer['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+    }
+
+    final refused = _Harness(
+      actions: MiniAppHostActions(
+        makePhoneCall: (_) async => false,
+        sendSms: (_, _) async => false,
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                request('p3', 'wx.makePhoneCall'),
+                request('s4', 'wx.sendSms'),
+              ],
+            )
+          : _envelope(),
+    );
+    await refused.host.start(refused.bridge);
+    addTearDown(refused.dispose);
+
+    final answers = refused.fake.commands
+        .where((command) => command.payload.containsKey('response'))
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(answers, hasLength(2));
+    for (final answer in answers) {
+      expect(answer['ok'], isFalse);
+      expect((answer['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+    }
+  });
+
+  test('wx.makePhoneCall rejects a missing phone number', () async {
+    final h = _Harness(
+      actions: MiniAppHostActions(makePhoneCall: (_) async => true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'p4',
+                    'method': 'wx.makePhoneCall',
+                    'params': <String, Object?>{'phoneNumber': '  '},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_INVALID_ARGUMENT');
+  });
+
   test('wx.exitMiniProgram answers the call before closing the session', () async {
     var exited = 0;
     final h = _Harness(

@@ -180,6 +180,11 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.makePhoneCall": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
   "wx.notifyGroupMembers": {
     "status": "DEFERRED",
     "blocker": "",
@@ -443,6 +448,11 @@
     "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
     "implementationFiles": [],
     "testFiles": []
+  },
+  "wx.sendSms": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
   },
   "wx.setBackgroundColor": {
     "status": "BLOCKED",

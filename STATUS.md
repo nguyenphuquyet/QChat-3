@@ -44,14 +44,15 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 146`,
-  `IMPLEMENTED 75`, `PARTIAL 8`, `MISSING 616`, `BLOCKED 14`, `UNSUPPORTED 20`,
+  `IMPLEMENTED 77`, `PARTIAL 8`, `MISSING 614`, `BLOCKED 14`, `UNSUPPORTED 20`,
   `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
   agent (`wx.getRendererUserAgent`), the batch storage APIs
   (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
   openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
-  the latter is Android-only, so iOS answers `API_UNSUPPORTED`). PHASE 2 starts
+  the latter is Android-only, so iOS answers `API_UNSUPPORTED`) and the OS
+  phone/SMS composer (`wx.makePhoneCall`, `wx.sendSms`). PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

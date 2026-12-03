@@ -838,6 +838,79 @@ test("settings-opening APIs post an empty request and settle through callbacks a
   assert.equal(failed.error.code, "API_UNSUPPORTED");
 });
 
+test("wx.makePhoneCall and wx.sendSms post the OS composer request", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__dial = "pending";
+    wx.makePhoneCall({
+      phoneNumber: "+84 912 345 678",
+      success: function (result) { globalThis.__dial = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__dial = { ok: false, error: error }; },
+    });
+  `);
+  const dialRequest = h.messages.at(-1);
+  assert.equal(dialRequest?.payload.method, "wx.makePhoneCall");
+  assert.deepEqual(dialRequest?.payload.params, { phoneNumber: "+84 912 345 678" });
+  h.respond(String(dialRequest?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__dial`)), { ok: true, result: {} });
+
+  h.evaluate(`
+    globalThis.__sms = "pending";
+    wx.sendSms({
+      phoneNumber: "1000",
+      content: "Hello",
+      success: function (result) { globalThis.__sms = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__sms = { ok: false, error: error }; },
+    });
+  `);
+  const smsRequest = h.messages.at(-1);
+  assert.equal(smsRequest?.payload.method, "wx.sendSms");
+  assert.deepEqual(smsRequest?.payload.params, { phoneNumber: "1000", content: "Hello" });
+  h.respond(String(smsRequest?.payload.id), {
+    ok: false,
+    error: { code: "API_UNSUPPORTED", message: "This device has no SMS composer." },
+  });
+  await settle();
+  const failed = plain(h.read<{ ok: boolean; error: { code: string } }>(`globalThis.__sms`));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.error.code, "API_UNSUPPORTED");
+
+  h.evaluate(`
+    globalThis.__smsNoBody = "pending";
+    wx.sendSms({ phoneNumber: "1000" }).then(function (result) {
+      globalThis.__smsNoBody = { ok: true, result: result };
+    }, function (error) {
+      globalThis.__smsNoBody = { ok: false, error: error };
+    });
+  `);
+  const bareRequest = h.messages.at(-1);
+  assert.deepEqual(bareRequest?.payload.params, { phoneNumber: "1000" });
+  h.respond(String(bareRequest?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__smsNoBody`)), { ok: true, result: {} });
+
+  assert.equal(
+    h.read(
+      `(function () {
+        try { wx.makePhoneCall({}); return "no-error"; }
+        catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+      })()`,
+    ),
+    true,
+  );
+  assert.equal(
+    h.read(
+      `(function () {
+        try { wx.sendSms({ phoneNumber: "1000", content: 5 }); return "no-error"; }
+        catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+      })()`,
+    ),
+    true,
+  );
+});
+
 test("wx.exitMiniProgram settles through callbacks and Promise", async () => {
   const h = createHarness();
 

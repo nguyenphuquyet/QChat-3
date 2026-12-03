@@ -522,6 +522,8 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     rendererUserAgent: bridge.userAgent,
     openAppAuthorizeSetting: bridge.openAppAuthorizeSetting,
     openSystemBluetoothSetting: bridge.openSystemBluetoothSetting,
+    makePhoneCall: bridge.openDialer,
+    sendSms: bridge.openSmsComposer,
     exitMiniProgram: () {
       // Answer first, close on the next frame: popping the session route
       // disposes the engine, and the page's success callback must run first.

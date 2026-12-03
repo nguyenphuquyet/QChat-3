@@ -1,4 +1,5 @@
 import Flutter
+import MessageUI
 import UIKit
 import WebKit
 
@@ -30,6 +31,10 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
 
     private var started = false
     private var disposed = false
+
+    /// Retained while the SMS composer is on screen; the composer only holds its
+    /// delegate weakly, so without this the dismissal would never be handled.
+    private var smsComposeDelegate: MiniAppSmsComposeDelegate?
 
     /// Errors raised before the Dart side has installed its method-call handler
     /// are queued, not dropped. Dart sends `ready` right after it attaches, and
@@ -248,9 +253,80 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             // iOS exposes no public URL for the system Bluetooth screen, so the
             // call fails instead of opening an unrelated page.
             result(false)
+        case "makePhoneCall":
+            // tel: only opens the dialer with the number prefilled; iOS asks the
+            // user before placing the call, so nothing is dialled silently.
+            guard !disposed,
+                  let arguments = call.arguments as? [String: Any],
+                  let number = arguments["phoneNumber"] as? String,
+                  !number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let url = phoneURL(scheme: "tel", number: number) else {
+                result(false)
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                result(opened)
+            }
+        case "sendSms":
+            guard !disposed,
+                  let arguments = call.arguments as? [String: Any],
+                  let number = arguments["phoneNumber"] as? String,
+                  !number.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let presenter = topViewController(),
+                  presenter.view.window != nil else {
+                result(false)
+                return
+            }
+            // The sms: URL cannot carry a body, so the composer is the only
+            // surface that can prefill WeChat's `content`. A device that cannot
+            // send text (no Messages account) answers false instead of opening
+            // a composer that would drop the message.
+            guard MFMessageComposeViewController.canSendText() else {
+                result(false)
+                return
+            }
+            let composer = MFMessageComposeViewController()
+            composer.recipients = [number]
+            if let body = arguments["content"] as? String, !body.isEmpty {
+                composer.body = body
+            }
+            // The composer is a popover on iPad; full screen avoids the popover
+            // anchor requirement and matches the iPhone sheet.
+            composer.modalPresentationStyle = .fullScreen
+            let delegate = MiniAppSmsComposeDelegate { [weak self] in
+                self?.smsComposeDelegate = nil
+            }
+            composer.messageComposeDelegate = delegate
+            smsComposeDelegate = delegate
+            presenter.present(composer, animated: true) {
+                result(true)
+            }
         default:
             result(FlutterMethodNotImplemented)
         }
+    }
+
+    /// Builds a dialer/SMS URL with the number percent-encoded.
+    ///
+    /// Only the characters a phone number legitimately uses stay literal, so a
+    /// `#` or a space cannot turn into a URL fragment or break the intent.
+    private func phoneURL(scheme: String, number: String) -> URL? {
+        var allowed = CharacterSet(charactersIn: "+*0123456789")
+        allowed.formUnion(.alphanumerics)
+        guard let encoded = number.addingPercentEncoding(withAllowedCharacters: allowed) else {
+            return nil
+        }
+        return URL(string: "\(scheme):\(encoded)")
+    }
+
+    /// The controller that can present the SMS composer: the window's root with
+    /// any already-presented sheet on top.
+    private func topViewController() -> UIViewController? {
+        var controller = webView.window?.rootViewController
+        while let presented = controller?.presentedViewController {
+            controller = presented
+        }
+        return controller
     }
 
     // MARK: - Bridge
@@ -562,5 +638,23 @@ private final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
         didReceive message: WKScriptMessage
     ) {
         owner?.handleBridgeMessage(message)
+    }
+}
+
+/// Dismisses the SMS composer and releases it when the user finishes.
+private final class MiniAppSmsComposeDelegate: NSObject, MFMessageComposeViewControllerDelegate {
+    private let onFinish: () -> Void
+
+    init(onFinish: @escaping () -> Void) {
+        self.onFinish = onFinish
+    }
+
+    func messageComposeViewController(
+        _ controller: MFMessageComposeViewController,
+        didFinishWith result: MessageComposeResult
+    ) {
+        controller.dismiss(animated: true) { [onFinish] in
+            onFinish()
+        }
     }
 }

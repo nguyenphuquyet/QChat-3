@@ -431,6 +431,31 @@ internal class MiniAppWebViewHost(
             "openSystemBluetoothSetting" -> {
                 reply.success(openSystemIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)))
             }
+            "makePhoneCall" -> {
+                // ACTION_DIAL only prefills the dialer; it never places the call,
+                // so no CALL_PHONE permission is needed and the user stays in
+                // control, exactly like WeChat's dialer.
+                val number = (call.arguments as? Map<*, *>)?.get("phoneNumber") as? String
+                if (number.isNullOrBlank()) {
+                    reply.success(false)
+                } else {
+                    reply.success(
+                        openSystemIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+                    )
+                }
+            }
+            "sendSms" -> {
+                val args = call.arguments as? Map<*, *>
+                val number = args?.get("phoneNumber") as? String
+                val content = args?.get("content") as? String
+                if (number.isNullOrBlank()) {
+                    reply.success(false)
+                } else {
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)))
+                    if (!content.isNullOrEmpty()) intent.putExtra("sms_body", content)
+                    reply.success(openSystemIntent(intent))
+                }
+            }
             else -> reply.notImplemented()
         }
     }

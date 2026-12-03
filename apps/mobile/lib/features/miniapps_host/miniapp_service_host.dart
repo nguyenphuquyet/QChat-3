@@ -31,6 +31,8 @@ class MiniAppHostBridge {
     Future<String?> Function()? readUserAgent,
     Future<bool> Function()? openAppAuthorizeSetting,
     Future<bool> Function()? openSystemBluetoothSetting,
+    Future<bool> Function(String phoneNumber)? openDialer,
+    Future<bool> Function(String phoneNumber, String? content)? openSmsComposer,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
@@ -38,7 +40,9 @@ class MiniAppHostBridge {
        _hideLoading = hideLoading,
        _readUserAgent = readUserAgent,
        _openAppAuthorizeSetting = openAppAuthorizeSetting,
-       _openSystemBluetoothSetting = openSystemBluetoothSetting;
+       _openSystemBluetoothSetting = openSystemBluetoothSetting,
+       _openDialer = openDialer,
+       _openSmsComposer = openSmsComposer;
 
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
@@ -48,6 +52,8 @@ class MiniAppHostBridge {
   final Future<String?> Function()? _readUserAgent;
   final Future<bool> Function()? _openAppAuthorizeSetting;
   final Future<bool> Function()? _openSystemBluetoothSetting;
+  final Future<bool> Function(String phoneNumber)? _openDialer;
+  final Future<bool> Function(String phoneNumber, String? content)? _openSmsComposer;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -75,6 +81,15 @@ class MiniAppHostBridge {
   /// Whether the host opened the system Bluetooth settings page.
   Future<bool> openSystemBluetoothSetting() async =>
       (await _openSystemBluetoothSetting?.call()) ?? false;
+
+  /// Whether the platform opened its dialer with [phoneNumber].
+  Future<bool> openDialer(String phoneNumber) async =>
+      (await _openDialer?.call(phoneNumber)) ?? false;
+
+  /// Whether the platform opened its SMS composer. [content] is the optional
+  /// prefilled body; null when the page supplied none.
+  Future<bool> openSmsComposer(String phoneNumber, String? content) async =>
+      (await _openSmsComposer?.call(phoneNumber, content)) ?? false;
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -136,6 +151,8 @@ class MiniAppHostActions {
     this.rendererUserAgent,
     this.openAppAuthorizeSetting,
     this.openSystemBluetoothSetting,
+    this.makePhoneCall,
+    this.sendSms,
     this.exitMiniProgram,
     this.restartMiniProgram,
   });
@@ -163,6 +180,13 @@ class MiniAppHostActions {
 
   /// Opens the system Bluetooth settings page (Android only).
   final Future<bool> Function()? openSystemBluetoothSetting;
+
+  /// Opens the system dialer prefilled with the number. Returns false when the
+  /// platform has no dialer, so the call fails with `API_UNSUPPORTED`.
+  final Future<bool> Function(String phoneNumber)? makePhoneCall;
+
+  /// Opens the system SMS composer with the number and optional body.
+  final Future<bool> Function(String phoneNumber, String? content)? sendSms;
 
   /// Closes the Mini App session. Called after the call is answered, so the
   /// page's success callback runs before the engine is torn down.
@@ -628,6 +652,38 @@ class MiniAppServiceHost {
       case 'wx.openSystemBluetoothSetting':
         final openBluetoothSettings = actions?.openSystemBluetoothSetting;
         if (openBluetoothSettings == null || !await openBluetoothSettings()) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
+        return;
+      case 'wx.makePhoneCall':
+        final phoneNumber = map['phoneNumber'];
+        if (phoneNumber is! String || phoneNumber.trim().isEmpty) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'makePhoneCall needs a phoneNumber.');
+          return;
+        }
+        final dial = actions?.makePhoneCall;
+        if (dial == null || !await dial(phoneNumber.trim())) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
+        return;
+      case 'wx.sendSms':
+        final phoneNumber = map['phoneNumber'];
+        if (phoneNumber is! String || phoneNumber.trim().isEmpty) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'sendSms needs a phoneNumber.');
+          return;
+        }
+        final content = map['content'];
+        if (content != null && content is! String) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'content must be a string.');
+          return;
+        }
+        final compose = actions?.sendSms;
+        final body = content is String && content.isNotEmpty ? content : null;
+        if (compose == null || !await compose(phoneNumber.trim(), body)) {
           await _unsupported(id, method);
           return;
         }
