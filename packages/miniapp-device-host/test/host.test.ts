@@ -212,6 +212,39 @@ test("a canvas draw becomes a view.command and its reply answers the page", asyn
   assert.ok(flushed.messages.some((entry) => entry.kind === "view.render"), "the draw callback should patch");
 });
 
+test("a successful view.command reply validates without TextEncoder", () => {
+  // QuickJS and bare JavaScriptCore have no WHATWG encoding globals. The reply
+  // size check used to throw a ReferenceError, which `jsonBytes` masked as
+  // Infinity, so every reply carrying a result was rejected as malformed.
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const saved = globals.TextEncoder;
+  delete globals.TextEncoder;
+  try {
+    const device = createDeviceHost(config({ files: commandFixture() }));
+    must(device.command("open", {}));
+    const envelope = must(device.command("event", tap("onDraw")));
+    const command = envelope.messages.find((entry) => entry.kind === "view.command");
+    assert.ok(command, "expected a view.command message");
+    const payload = command.payload as { commandId: string };
+
+    must(
+      device.command("event", {
+        handler: "__qchatViewCommand",
+        type: "command",
+        detail: {
+          commandId: payload.commandId,
+          ok: true,
+          result: { dataUrl: "data:image/png;base64,AA==", width: 10, height: 10 },
+        },
+        dataset: {},
+        catch: false,
+      }),
+    );
+  } finally {
+    if (saved !== undefined) globals.TextEncoder = saved;
+  }
+});
+
 test("a failed view.command rejects the page call instead of resolving it", async () => {
   const files = commandFixture();
   const device = createDeviceHost(config({ files }));

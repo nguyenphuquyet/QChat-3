@@ -7,6 +7,8 @@
  * adapter is an honest `API_UNSUPPORTED`, never a silent memory fallback.
  */
 
+import { utf8Length } from "@qchat/miniapp-contracts";
+
 export interface StorageAdapter {
   /** Raw JSON string for a key, or `null` when the key is absent. */
   read(key: string): string | null;
@@ -41,7 +43,7 @@ export class MemoryStorageAdapter implements StorageAdapter {
   }
 }
 
-/** UTF-8 byte length, without depending on Node's `Buffer`. */
+/** UTF-8 byte length, without depending on Node's `Buffer` or `TextEncoder`. */
 export function utf8Bytes(value: string): number {
-  return new TextEncoder().encode(value).length;
+  return utf8Length(value);
 }

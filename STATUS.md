@@ -6181,3 +6181,44 @@ pages did at runtime.
   canvas pixels and the Dart service host need the APK rebuilt and installed;
   the Android/iOS changes compile only in CI. `createInnerAudioContext` and
   `getFileSystemManager` stay unsupported by product scope.
+
+### 22.41 A successful view command failed because the engine has no TextEncoder
+
+Written 2026-12-03, after an iOS launch reported `BRIDGE_INVALID_MESSAGE` /
+`"A view command reply is malformed."` on a canvas command.
+
+The reply was well formed. `validateViewCommandReply` sizes `reply.result` with
+`jsonBytes`, which called `utf8Length`, which used `new TextEncoder()`. QuickJS
+(bellard 2026-06-04) and bare JavaScriptCore do not provide the WHATWG encoding
+globals, so the call threw a `ReferenceError`; `jsonBytes` caught it and returned
+`Infinity`, and `Infinity > MAX_VIEW_COMMAND_BYTES` rejected every successful
+reply. Error replies carry no `result`, which is why only successful commands
+failed and why the page only showed the generic bridge error. The view WebView
+does have `TextEncoder`, so it sent a valid reply the device host then refused.
+
+- `utf8Length` in `@qchat/miniapp-contracts` is now a pure-JS UTF-8 byte counter.
+  It matches `TextEncoder` for ASCII, multibyte text and lone surrogates (3-byte
+  U+FFFD), and has no host dependency. `utf8Bytes` in
+  `@qchat/miniapp-service-runtime` delegates to it, so storage quota accounting
+  no longer relies on a global either.
+- `client.ts` now catches a synchronous throw from `runQuery`/`describeNode`/
+  `runPageCommand` and answers `{commandId, ok:false, error}`, so a page call can
+  never wait forever for a reply the view failed to produce.
+- iOS `injectCSSAndStart` uses the same wrapper as Android: a missing
+  `window.__qchatView` or a throwing `start` becomes a coded JSON reply instead
+  of `nil`. `receive`/`destroy` were already identical on both platforms.
+
+**Labels**
+
+- `VERIFIED`: a probe that deleted `globalThis.TextEncoder` reproduced the exact
+  `BRIDGE_INVALID_MESSAGE` envelope before the fix and returned `{ok:true}` after
+  it.
+- `VERIFIED`: new regression cases: `utf8Length` without `TextEncoder`
+  (`@qchat/miniapp-contracts`) and a successful canvas reply on a device host
+  with `TextEncoder` removed (`@qchat/miniapp-device-host`).
+- `VERIFIED`: `pnpm typecheck` clean; contracts 72/72, compiler 152/152,
+  service runtime 135/135, view runtime 113/113, view web 48/48, device host
+  28/28, test harness 61/61; `pnpm check:miniapp` matched the regenerated
+  `service-host.js`, `qchat-view.js` and `qchat-components.js`.
+- `UNVERIFIED`: the phone. The Swift wrapper and the rebuilt bundles need the
+  APK/IPA rebuilt in CI before they can be exercised on a device.

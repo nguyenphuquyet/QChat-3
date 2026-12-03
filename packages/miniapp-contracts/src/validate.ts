@@ -65,6 +65,35 @@ export function isAppId(value: unknown): value is string {
   return typeof value === "string" && value.length <= 128 && APP_ID_PATTERN.test(value);
 }
 
+/**
+ * UTF-8 byte length of a string.
+ *
+ * QuickJS and bare JavaScriptCore have no `TextEncoder`, so the device host
+ * cannot use the WHATWG API: a missing global used to turn every size check
+ * into a thrown `ReferenceError`, and `jsonBytes` masked it as `Infinity`,
+ * which rejected every successful view command reply. This loop counts the
+ * encoded bytes itself and matches `TextEncoder` exactly, including the
+ * 3-byte U+FFFD replacement for an unpaired surrogate.
+ */
 export function utf8Length(value: string): number {
-  return new TextEncoder().encode(value).byteLength;
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+      } else {
+        bytes += 3;
+      }
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
 }

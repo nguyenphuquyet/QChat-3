@@ -99,7 +99,26 @@
     return isSafePackagePath(value) && !value.includes("?") && !value.includes("#") && !value.endsWith(".json");
   }
   function utf8Length(value) {
-    return new TextEncoder().encode(value).byteLength;
+    let bytes = 0;
+    for (let index = 0; index < value.length; index += 1) {
+      const code = value.charCodeAt(index);
+      if (code < 128) {
+        bytes += 1;
+      } else if (code < 2048) {
+        bytes += 2;
+      } else if (code >= 55296 && code <= 56319) {
+        const next = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+        if (next >= 56320 && next <= 57343) {
+          bytes += 4;
+          index += 1;
+        } else {
+          bytes += 3;
+        }
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
   }
 
   // packages/miniapp-contracts/src/components.ts

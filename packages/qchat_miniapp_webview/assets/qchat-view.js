@@ -106,7 +106,26 @@ var QChatView = (() => {
     return Object.keys(value).every((key) => allowed.includes(key));
   }
   function utf8Length(value) {
-    return new TextEncoder().encode(value).byteLength;
+    let bytes = 0;
+    for (let index = 0; index < value.length; index += 1) {
+      const code = value.charCodeAt(index);
+      if (code < 128) {
+        bytes += 1;
+      } else if (code < 2048) {
+        bytes += 2;
+      } else if (code >= 55296 && code <= 56319) {
+        const next = index + 1 < value.length ? value.charCodeAt(index + 1) : 0;
+        if (next >= 56320 && next <= 57343) {
+          bytes += 4;
+          index += 1;
+        } else {
+          bytes += 3;
+        }
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
   }
 
   // ../miniapp-contracts/src/bridge.ts
@@ -1332,6 +1351,13 @@ var QChatView = (() => {
       return { ok: true, result: {} };
     }
     function runCommand(command) {
+      try {
+        return runCommandUnchecked(command);
+      } catch (cause) {
+        return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
+      }
+    }
+    function runCommandUnchecked(command) {
       if (command.tag === "page") {
         const outcome = runPageCommand(command);
         return Promise.resolve(

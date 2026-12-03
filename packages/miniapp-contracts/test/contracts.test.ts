@@ -42,6 +42,7 @@ import {
   validatePageMeta,
   validateNavigatorRequest,
   MAX_VIEW_COMMAND_BYTES,
+  utf8Length,
 } from "../src/index.js";
 
 test("lifecycle names are recognised and not treated as wx APIs", () => {
@@ -271,6 +272,25 @@ test("navigator requests accept only the documented open types and targets", () 
 
 test("navigator is an addressable view command tag", () => {
   assert.equal(VIEW_COMMAND_TAGS.includes("navigator"), true);
+});
+
+test("utf8Length counts UTF-8 bytes without TextEncoder", () => {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const saved = globals.TextEncoder;
+  delete globals.TextEncoder;
+  try {
+    assert.equal(utf8Length(""), 0);
+    assert.equal(utf8Length("abc"), 3);
+    assert.equal(utf8Length("é"), 2);
+    assert.equal(utf8Length("€"), 3);
+    assert.equal(utf8Length("😀"), 4);
+    // An unpaired surrogate encodes as the 3-byte U+FFFD, like TextEncoder.
+    assert.equal(utf8Length("\ud800"), 3);
+    assert.equal(utf8Length("\udc00"), 3);
+    assert.equal(utf8Length("\ud800a"), 4);
+  } finally {
+    if (saved !== undefined) globals.TextEncoder = saved;
+  }
 });
 
 test("performance contract: medians, targets and the two-attempt rule", () => {

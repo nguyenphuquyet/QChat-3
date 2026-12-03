@@ -506,7 +506,22 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return { ok: true, result: {} };
   }
 
+  /**
+   * Runs one host command and always resolves to a reply.
+   *
+   * `runQuery`/`describeNode`/`runPageCommand` read the DOM directly, so a
+   * synchronous throw would otherwise escape the message listener and leave the
+   * page waiting for a reply that never comes.
+   */
   function runCommand(command: ViewCommand): Promise<ViewCommandReply> {
+    try {
+      return runCommandUnchecked(command);
+    } catch (cause) {
+      return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
+    }
+  }
+
+  function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
     if (command.tag === "page") {
       const outcome = runPageCommand(command);
       return Promise.resolve(

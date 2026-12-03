@@ -335,9 +335,20 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             return
         }
 
-        webView.evaluateJavaScript(
-            "window.__qchatView.start(\(jsString(startJSON)))"
-        ) { [weak self] result, error in
+        // A bare `window.__qchatView.start(...)` answers `nil` both when the
+        // host bundle did not load and when `start` throws, which only surfaces
+        // as "did not answer start". Android wraps the call the same way, so
+        // both platforms report the same code and message from this seam.
+        let script = "(function(){" +
+            "var v=window.__qchatView;" +
+            "if(!v||typeof v.start!=='function'){" +
+            "return JSON.stringify({ok:false,error:{code:'RUNTIME_CRASH'," +
+            "message:'The view bundle is not loaded.'}});}" +
+            "try{return v.start(\(jsString(startJSON)));}" +
+            "catch(e){return JSON.stringify({ok:false,error:{code:'RUNTIME_CRASH'," +
+            "message:'The view start threw: '+((e&&e.message)||String(e))}});}" +
+            "})()"
+        webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self = self, !self.disposed else { return }
             if let error = error {
                 self.reportError(
