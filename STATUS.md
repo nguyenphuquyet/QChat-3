@@ -42,7 +42,7 @@
   VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
-- **Last updated:** 2026-11-30
+- **Last updated:** 2026-12-03
 
 ## 1. Where the work stands
 
@@ -6116,7 +6116,7 @@ diagnostics (`pages/c-media/c-media.wxml`) are gone without relaxing validation.
 ### 22.40 The compat project exposed runtime parity gaps, not missing features
 
 Written 2026-12-03, after `wx-compat-test` (14 pages) was run against the pinned
-3.18.1 surface. The build already passed §22.38/§22.39; this pass fixed what the
+3.18.1 surface. The build already passed ï¿½22.38/ï¿½22.39; this pass fixed what the
 pages did at runtime.
 
 - `require` was resolved from a global "current module", so a callback created
@@ -6170,6 +6170,13 @@ pages did at runtime.
   root `pnpm typecheck` clean with `NODE_OPTIONS=--max-old-space-size=4096`.
 - `VERIFIED`: `pnpm check:miniapp`; the WebView bundles, `service-host.js` and
   the IDE sidecar were regenerated and byte-compared.
+- `VERIFIED`: the VPS deployment on 2026-12-03. `/opt/qchat` is at `aa4da82`,
+  `QCHAT_VERSION=20261203-aa4da82`, and `server`/`realtime`/`worker` run the new
+  image. PostgreSQL, `qchat_media` and `qchat_miniapps` were backed up first;
+  `/api/health` answered `{"ok":true}` and `infra/smoke-test.mjs` passed HTTPS,
+  database, Redis, registration/login, messaging/WebSocket, private media,
+  profile/moments and admin/refresh/logout. The legacy deployment record in M11
+  remains the 2026-11-30 entry.
 - `UNVERIFIED`: the phone. Navigator taps, `page-meta` system bars, camera/map/
   canvas pixels and the Dart service host need the APK rebuilt and installed;
   the Android/iOS changes compile only in CI. `createInnerAudioContext` and
