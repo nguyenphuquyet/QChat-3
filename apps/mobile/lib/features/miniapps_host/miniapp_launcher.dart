@@ -517,6 +517,8 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       unawaited(feedback());
     },
     rendererUserAgent: bridge.userAgent,
+    openAppAuthorizeSetting: bridge.openAppAuthorizeSetting,
+    openSystemBluetoothSetting: bridge.openSystemBluetoothSetting,
   );
 
   Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {

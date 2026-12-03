@@ -29,12 +29,16 @@ class MiniAppHostBridge {
     void Function(String title, bool mask)? showLoading,
     void Function()? hideLoading,
     Future<String?> Function()? readUserAgent,
+    Future<bool> Function()? openAppAuthorizeSetting,
+    Future<bool> Function()? openSystemBluetoothSetting,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
        _showLoading = showLoading,
        _hideLoading = hideLoading,
-       _readUserAgent = readUserAgent;
+       _readUserAgent = readUserAgent,
+       _openAppAuthorizeSetting = openAppAuthorizeSetting,
+       _openSystemBluetoothSetting = openSystemBluetoothSetting;
 
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
@@ -42,6 +46,8 @@ class MiniAppHostBridge {
   final void Function(String title, bool mask)? _showLoading;
   final void Function()? _hideLoading;
   final Future<String?> Function()? _readUserAgent;
+  final Future<bool> Function()? _openAppAuthorizeSetting;
+  final Future<bool> Function()? _openSystemBluetoothSetting;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -61,6 +67,14 @@ class MiniAppHostBridge {
 
   /// The System WebView user agent, or null when the platform cannot read it.
   Future<String?> userAgent() async => _readUserAgent?.call();
+
+  /// Whether the host opened the app's authorization settings page.
+  Future<bool> openAppAuthorizeSetting() async =>
+      (await _openAppAuthorizeSetting?.call()) ?? false;
+
+  /// Whether the host opened the system Bluetooth settings page.
+  Future<bool> openSystemBluetoothSetting() async =>
+      (await _openSystemBluetoothSetting?.call()) ?? false;
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -120,6 +134,8 @@ class MiniAppHostActions {
     this.vibrate,
     this.reportPerformance,
     this.rendererUserAgent,
+    this.openAppAuthorizeSetting,
+    this.openSystemBluetoothSetting,
   });
 
   final Future<MiniAppModalResult?> Function(MiniAppModalRequest request)? showModal;
@@ -138,6 +154,13 @@ class MiniAppHostActions {
 
   /// A `wx.reportPerformance` metric the host records locally.
   final void Function(String id, double value, Map<String, Object?>? dimensions)? reportPerformance;
+
+  /// Opens the app's system authorization settings page. Returns false when the
+  /// platform has no such page, so the call fails with `API_UNSUPPORTED`.
+  final Future<bool> Function()? openAppAuthorizeSetting;
+
+  /// Opens the system Bluetooth settings page (Android only).
+  final Future<bool> Function()? openSystemBluetoothSetting;
 }
 
 /// Where the service writes the app's key/value storage.
@@ -583,6 +606,22 @@ class MiniAppServiceHost {
           return;
         }
         await _respondOk(id, <String, Object?>{'userAgent': userAgent});
+        return;
+      case 'wx.openAppAuthorizeSetting':
+        final openAppSettings = actions?.openAppAuthorizeSetting;
+        if (openAppSettings == null || !await openAppSettings()) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
+        return;
+      case 'wx.openSystemBluetoothSetting':
+        final openBluetoothSettings = actions?.openSystemBluetoothSetting;
+        if (openBluetoothSettings == null || !await openBluetoothSettings()) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
         return;
       case 'wx.setNavigationBarColor':
       case 'wx.setNavigationBarTitle':

@@ -2249,6 +2249,12 @@ export const SDK_SOURCE = String.raw`
   wx.getSystemSetting = function () {
     return syncCall("wx.getSystemSetting", {});
   };
+  wx.openAppAuthorizeSetting = function (options) {
+    return asyncCall("wx.openAppAuthorizeSetting", {}, options);
+  };
+  wx.openSystemBluetoothSetting = function (options) {
+    return asyncCall("wx.openSystemBluetoothSetting", {}, options);
+  };
 
   wx.getStorageInfoSync = function () {
     return syncCall("wx.getStorageInfoSync", {});

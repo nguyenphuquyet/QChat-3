@@ -2,9 +2,11 @@ package com.qchat.miniapp.webview
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
+import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -419,7 +421,33 @@ internal class MiniAppWebViewHost(
                 }
                 reply.success(agent?.takeIf { it.isNotBlank() })
             }
+            "openAppAuthorizeSetting" -> {
+                // The QChat app's own authorization page is the Android app
+                // details screen; there is no WeChat-specific page to mirror.
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", webView.context.packageName, null))
+                reply.success(openSystemIntent(intent))
+            }
+            "openSystemBluetoothSetting" -> {
+                reply.success(openSystemIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)))
+            }
             else -> reply.notImplemented()
+        }
+    }
+
+    /// Starts a settings screen and reports whether Android accepted it.
+    ///
+    /// The WebView's context is not an Activity, so the intent needs
+    /// FLAG_ACTIVITY_NEW_TASK; a device without the target screen (or a missing
+    /// activity) answers false so the runtime fails instead of claiming success.
+    private fun openSystemIntent(intent: Intent): Boolean {
+        if (disposed) return false
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            webView.context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

@@ -517,6 +517,89 @@ void main() {
     expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
   });
 
+  test('wx.openAppAuthorizeSetting opens the platform settings page', () async {
+    var calls = 0;
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        openAppAuthorizeSetting: () async {
+          calls += 1;
+          return true;
+        },
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'a1',
+                    'method': 'wx.openAppAuthorizeSetting',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(calls, 1);
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isTrue);
+  });
+
+  test('wx.openSystemBluetoothSetting fails when the platform has no page', () async {
+    final h = _Harness(
+      actions: MiniAppHostActions(openSystemBluetoothSetting: () async => false),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'b1',
+                    'method': 'wx.openSystemBluetoothSetting',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+  });
+
+  test('wx.openAppAuthorizeSetting without a host action is API_UNSUPPORTED', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'a2',
+                    'method': 'wx.openAppAuthorizeSetting',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+  });
+
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {
     final requests = <MiniAppModalRequest>[];
     final answers = <MiniAppModalResult?>[

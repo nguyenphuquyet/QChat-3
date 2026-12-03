@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T11:55:28.503Z",
+  "generatedAt": "2026-12-03T12:06:55.450Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,8 +23,8 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 142,
-    "MISSING": 674,
+    "VERIFIED": 144,
+    "MISSING": 672,
     "IMPLEMENTED": 76,
     "PARTIAL": 8,
     "BLOCKED": 14,
@@ -2383,7 +2383,8 @@
         "packages/miniapp-view-runtime/src/index.ts",
         "packages/miniapp-view-runtime/src/session.ts",
         "packages/miniapp-view-runtime/test/components.test.ts",
-        "packages/miniapp-view-runtime/test/roundtrip.test.ts"
+        "packages/miniapp-view-runtime/test/roundtrip.test.ts",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt"
       ],
       "testFiles": [
         "packages/miniapp-contracts/test/contracts.test.ts",
@@ -3600,11 +3601,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "blocker": ""
     },
     {
       "id": "WXAPI-0065",
@@ -3615,11 +3624,19 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "blocker": ""
     },
     {
       "id": "WXAPI-0066",

@@ -232,6 +232,22 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 result(agent?.isEmpty == false ? agent : nil)
             }
+        case "openAppAuthorizeSetting":
+            // iOS has one settings page per app, opened by URL; the call is
+            // answered from the completion handler so a refusal is not a fake
+            // success. A torn-down view answers false.
+            guard !disposed,
+                  let url = URL(string: UIApplication.openSettingsURLString) else {
+                result(false)
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                result(opened)
+            }
+        case "openSystemBluetoothSetting":
+            // iOS exposes no public URL for the system Bluetooth screen, so the
+            // call fails instead of opening an unrelated page.
+            result(false)
         default:
             result(FlutterMethodNotImplemented)
         }

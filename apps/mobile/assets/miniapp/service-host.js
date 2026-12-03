@@ -1243,6 +1243,32 @@
       milestone: "M7"
     },
     {
+      name: "wx.openAppAuthorizeSetting",
+      summary: "Open the host app's system authorization settings page.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.openSystemBluetoothSetting",
+      summary: "Open the system Bluetooth settings page (Android only).",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "wx.getStorageInfo",
       summary: "Return the keys, current size and limit of the host storage.",
       params: [p("success", "function", false, "Receives the storage summary.")],
@@ -6550,6 +6576,12 @@ true;`;
   };
   wx.getSystemSetting = function () {
     return syncCall("wx.getSystemSetting", {});
+  };
+  wx.openAppAuthorizeSetting = function (options) {
+    return asyncCall("wx.openAppAuthorizeSetting", {}, options);
+  };
+  wx.openSystemBluetoothSetting = function (options) {
+    return asyncCall("wx.openSystemBluetoothSetting", {}, options);
   };
 
   wx.getStorageInfoSync = function () {

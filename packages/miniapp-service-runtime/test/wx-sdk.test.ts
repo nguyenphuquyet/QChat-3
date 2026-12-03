@@ -800,6 +800,44 @@ test("device and account sync APIs return the host values", () => {
   assert.deepEqual(plain(h.read("wx.getBatteryInfoSync()")), { level: 55, isCharging: true });
 });
 
+test("settings-opening APIs post an empty request and settle through callbacks and Promise", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__appSetting = "pending";
+    wx.openAppAuthorizeSetting({
+      success: function (result) { globalThis.__appSetting = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__appSetting = { ok: false, error: error }; },
+    });
+  `);
+  const appRequest = h.messages.at(-1);
+  assert.equal(appRequest?.payload.method, "wx.openAppAuthorizeSetting");
+  assert.deepEqual(appRequest?.payload.params, {});
+  h.respond(String(appRequest?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__appSetting`)), { ok: true, result: {} });
+
+  h.evaluate(`
+    globalThis.__bluetooth = "pending";
+    wx.openSystemBluetoothSetting().then(function (result) {
+      globalThis.__bluetooth = { ok: true, result: result };
+    }, function (error) {
+      globalThis.__bluetooth = { ok: false, error: error };
+    });
+  `);
+  const bluetoothRequest = h.messages.at(-1);
+  assert.equal(bluetoothRequest?.payload.method, "wx.openSystemBluetoothSetting");
+  assert.deepEqual(bluetoothRequest?.payload.params, {});
+  h.respond(String(bluetoothRequest?.payload.id), {
+    ok: false,
+    error: { code: "API_UNSUPPORTED", message: "This platform has no Bluetooth settings page." },
+  });
+  await settle();
+  const failed = plain(h.read<{ ok: boolean; error: { code: string } }>(`globalThis.__bluetooth`));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.error.code, "API_UNSUPPORTED");
+});
+
 test("route listeners observe load and unload with the page query", async () => {
   const h = createHarness();
   definePage(h, "pages/index/index", `{ data: {} }`);

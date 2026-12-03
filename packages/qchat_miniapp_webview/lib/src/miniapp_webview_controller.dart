@@ -101,6 +101,26 @@ class MiniAppWebViewController {
     return agent == null || agent.isEmpty ? null : agent;
   }
 
+  /// Open the host app's system authorization settings page.
+  ///
+  /// Returns false when the platform cannot open it (a torn-down view or a
+  /// platform without the surface), so the caller answers `API_UNSUPPORTED`
+  /// instead of reporting a page it never showed.
+  Future<bool> openAppAuthorizeSetting() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final opened = await channel.invokeMethod<bool>('openAppAuthorizeSetting');
+    return opened ?? false;
+  }
+
+  /// Open the system Bluetooth settings page. Android only.
+  Future<bool> openSystemBluetoothSetting() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final opened = await channel.invokeMethod<bool>('openSystemBluetoothSetting');
+    return opened ?? false;
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');
