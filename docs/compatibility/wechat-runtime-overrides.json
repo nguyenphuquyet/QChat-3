@@ -1,28 +1,448 @@
 {
+  "GlobalPayment.abort": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "GlobalPayment.openMethodPicker": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "GlobalPayment.requestGlobalPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.addCard": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.authPrivateMessage": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsAddedToMyMiniProgram": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsSoterEnrolledInDevice": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsSupportSoterAuthentication": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.chooseInvoice": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.chooseInvoiceTitle": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.copyRealname": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createGlobalPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createInterstitialAd": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createRewardedVideoAd": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.enterChatToolMode": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getChannelsLiveInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getChannelsLiveNoticeInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getChatToolInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getGameClubData": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getGroupEnterInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getPrivacySetting": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
   "wx.getRendererUserAgent": {
     "status": "IMPLEMENTED",
     "blocker": "",
     "limitations": "The native WebView user-agent read is implemented on Android (`settings.userAgentString`) and iOS (`navigator.userAgent`); it compiles in CI but has not run on a physical device. The JS-to-Dart routing is covered by Node and Dart host tests."
   },
-  "wx.setNavigationBarColor": {
-    "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint.",
-    "limitations": "The API is declared and validated; the device host answers API_UNSUPPORTED instead of faking chrome it does not draw."
-  },
-  "wx.setNavigationBarTitle": {
-    "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render.",
-    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
-  },
-  "wx.showNavigationBarLoading": {
-    "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
-    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  "wx.getWeRunData": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
   },
   "wx.hideNavigationBarLoading": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
     "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.hideTabBar": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.hideTabBarRedDot": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.jumpToOfflinePay": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.notifyGroupMembers": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.onNeedPrivacyAuthorization": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openBusinessView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openCard": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsActivity": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsEvent": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsLive": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsUserProfile": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChatTool": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openCustomerServiceChat": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openEmoticon": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openHKOfflinePayView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openInquiriesTopic": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountArticle": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountChat": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountProfile": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openPhotoTopicView": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openPrivacyContract": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openSingleStickerView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStickerIPView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStickerSetView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStoreCouponDetail": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStoreOrderDetail": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.postMessageToReferrerMiniProgram": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.removeTabBarBadge": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.requestAppleSubscribeSign": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestAutomaticRepayment": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestCommonPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestMerchantTransfer": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestOrderPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestPluginPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestSubscribeDeviceMessage": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestSubscribeMessage": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestVirtualPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requirePrivacyAuthorize": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.reserveChannelsLive": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.selectGroupMembers": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
   },
   "wx.setBackgroundColor": {
     "status": "BLOCKED",
@@ -34,27 +454,17 @@
     "blocker": "PLATFORM_LIMITATION: QChat draws no pull-down refresh surface.",
     "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
   },
-  "wx.setTabBarStyle": {
+  "wx.setNavigationBarColor": {
     "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: the QChat host draws one page in one WebView and has no tab strip. The Node harness emits the event, the device does not.",
-    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+    "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint.",
+    "limitations": "The API is declared and validated; the device host answers API_UNSUPPORTED instead of faking chrome it does not draw."
   },
-  "wx.showTabBar": {
+  "wx.setNavigationBarTitle": {
     "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
-    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
   },
-  "wx.hideTabBar": {
-    "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
-    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
-  },
-  "wx.showTabBarRedDot": {
-    "status": "BLOCKED",
-    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
-    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
-  },
-  "wx.hideTabBarRedDot": {
+  "wx.setTabBarBadge": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
     "limitations": "Declared; the call rejects with API_UNSUPPORTED."
@@ -64,14 +474,87 @@
     "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
     "limitations": "Declared; the call rejects with API_UNSUPPORTED."
   },
-  "wx.setTabBarBadge": {
+  "wx.setTabBarStyle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws one page in one WebView and has no tab strip. The Node harness emits the event, the device does not.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.shareAppMessageToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareEmojiToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareFileToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareImageToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareToOfficialAccount": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareToWeRun": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareVideoToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.showNavigationBarLoading": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.showTabBar": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
     "limitations": "Declared; the call rejects with API_UNSUPPORTED."
   },
-  "wx.removeTabBarBadge": {
+  "wx.showTabBarRedDot": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
     "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.startSoterAuthentication": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.verifyHKPaymentPassword": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
   }
 }

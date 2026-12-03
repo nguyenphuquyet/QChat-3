@@ -8,14 +8,14 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 146 |
-| IMPLEMENTED | 76 |
+| IMPLEMENTED | 75 |
 | PARTIAL | 8 |
-| MISSING | 670 |
+| MISSING | 616 |
 | BLOCKED | 14 |
-| UNSUPPORTED | 0 |
+| UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 0 |
-| DEFERRED | 14 |
+| DEFERRED | 49 |
 | **Total** | **928** |
 
 A `VERIFIED` row means a behavioural test mentions the name, not that device hardware
@@ -160,7 +160,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0091 | `wx.getEnterOptionsSync` | Vòng đời | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | WXAPI-0092 | `wx.getApiCategory` | Vòng đời | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0093 | `wx.postMessageToReferrerPage` | Sự kiện cấp ứng dụng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| WXAPI-0094 | `wx.postMessageToReferrerMiniProgram` | Sự kiện cấp ứng dụng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
+| WXAPI-0094 | `wx.postMessageToReferrerMiniProgram` | Sự kiện cấp ứng dụng | UNVERIFIED | DEFERRED | — | — |
 | WXAPI-0095 | `wx.onUnhandledRejection` | Sự kiện cấp ứng dụng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | WXAPI-0096 | `wx.onThemeChange` | Sự kiện cấp ứng dụng | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/theme-control.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-test-harness/src/host.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0097 | `wx.onPageNotFound` | Sự kiện cấp ứng dụng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
@@ -224,40 +224,40 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0182 | `wx.navigateBack` | Route | UNVERIFIED | VERIFIED | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-examples-v2/qchat-demo/pages/detail/detail.js`<br>`packages/miniapp-examples-v2/qchat-hello/pages/about/about.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-view-web/test/browser.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/browser.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | WXAPI-0187 | `wx.router` | Custom route | UNVERIFIED | MISSING | — | — |
 | WXAPI-0191 | `wx.restartMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| WXAPI-0192 | `wx.requestAutomaticRepayment` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0193 | `wx.openPhotoTopicView` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0194 | `wx.openOfficialAccountProfile` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0195 | `wx.openOfficialAccountChat` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0196 | `wx.openOfficialAccountArticle` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0197 | `wx.openInquiriesTopic` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
+| WXAPI-0192 | `wx.requestAutomaticRepayment` | Nhảy sang ứng dụng khác | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0193 | `wx.openPhotoTopicView` | Nhảy sang ứng dụng khác | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0194 | `wx.openOfficialAccountProfile` | Nhảy sang ứng dụng khác | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0195 | `wx.openOfficialAccountChat` | Nhảy sang ứng dụng khác | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0196 | `wx.openOfficialAccountArticle` | Nhảy sang ứng dụng khác | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0197 | `wx.openInquiriesTopic` | Nhảy sang ứng dụng khác | UNVERIFIED | UNSUPPORTED | — | — |
 | WXAPI-0198 | `wx.openEmbeddedMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0199 | `wx.onEmbeddedMiniProgramHeightChange` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0200 | `wx.offEmbeddedMiniProgramHeightChange` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0201 | `wx.navigateToMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0202 | `wx.navigateBackMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
 | WXAPI-0203 | `wx.exitMiniProgram` | Nhảy sang ứng dụng khác | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| WXAPI-0204 | `wx.copyRealname` | Nhảy sang ứng dụng khác | UNVERIFIED | MISSING | — | — |
-| WXAPI-0205 | `wx.shareVideoToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0206 | `wx.shareImageToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0207 | `wx.shareFileToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0208 | `wx.shareEmojiToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0209 | `wx.shareAppMessageToGroup` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0210 | `wx.selectGroupMembers` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0211 | `wx.openChatTool` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0212 | `wx.notifyGroupMembers` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0213 | `wx.getChatToolInfo` | Chat tool | UNVERIFIED | MISSING | — | — |
-| WXAPI-0214 | `wx.enterChatToolMode` | Chat tool | UNVERIFIED | MISSING | — | — |
+| WXAPI-0204 | `wx.copyRealname` | Nhảy sang ứng dụng khác | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0205 | `wx.shareVideoToGroup` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0206 | `wx.shareImageToGroup` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0207 | `wx.shareFileToGroup` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0208 | `wx.shareEmojiToGroup` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0209 | `wx.shareAppMessageToGroup` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0210 | `wx.selectGroupMembers` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0211 | `wx.openChatTool` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0212 | `wx.notifyGroupMembers` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0213 | `wx.getChatToolInfo` | Chat tool | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0214 | `wx.enterChatToolMode` | Chat tool | UNVERIFIED | DEFERRED | — | — |
 | WXAPI-0215 | `wx.updateShareMenu` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0216 | `wx.showShareMenu` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0217 | `wx.showShareImageMenu` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0218 | `wx.shareVideoMessage` | Chia sẻ | UNVERIFIED | MISSING | — | — |
-| WXAPI-0219 | `wx.shareToOfficialAccount` | Chia sẻ | UNVERIFIED | MISSING | — | — |
+| WXAPI-0219 | `wx.shareToOfficialAccount` | Chia sẻ | UNVERIFIED | DEFERRED | — | — |
 | WXAPI-0220 | `wx.shareFileMessage` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0221 | `wx.onCopyUrl` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0222 | `wx.offCopyUrl` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0223 | `wx.hideShareMenu` | Chia sẻ | UNVERIFIED | MISSING | — | — |
 | WXAPI-0224 | `wx.getShareInfo` | Chia sẻ | UNVERIFIED | MISSING | — | — |
-| WXAPI-0225 | `wx.authPrivateMessage` | Chia sẻ | UNVERIFIED | MISSING | — | — |
+| WXAPI-0225 | `wx.authPrivateMessage` | Chia sẻ | UNVERIFIED | DEFERRED | — | — |
 ## 3. Giao diện
 
 | ID | Name | Subsection | Source | Status | Implementation | Tests |
@@ -796,42 +796,42 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0729 | `wx.openSetting` | Open API | UNVERIFIED | MISSING | — | — |
 | WXAPI-0730 | `wx.getSetting` | Open API | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts` |
 | WXAPI-0731 | `wx.chooseAddress` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0732 | `wx.openCard` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0733 | `wx.addCard` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0734 | `wx.chooseInvoiceTitle` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0735 | `wx.chooseInvoice` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0736 | `wx.startSoterAuthentication` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0737 | `wx.checkIsSupportSoterAuthentication` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0738 | `wx.checkIsSoterEnrolledInDevice` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0739 | `wx.shareToWeRun` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0740 | `wx.getWeRunData` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0741 | `wx.requestSubscribeMessage` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0742 | `wx.requestSubscribeDeviceMessage` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0743 | `wx.checkIsAddedToMyMiniProgram` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0744 | `wx.requirePrivacyAuthorize` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0745 | `wx.getPrivacySetting` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0746 | `wx.openPrivacyContract` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0747 | `wx.onNeedPrivacyAuthorization` | Open API | UNVERIFIED | MISSING | — | — |
+| WXAPI-0732 | `wx.openCard` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0733 | `wx.addCard` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0734 | `wx.chooseInvoiceTitle` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0735 | `wx.chooseInvoice` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0736 | `wx.startSoterAuthentication` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0737 | `wx.checkIsSupportSoterAuthentication` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0738 | `wx.checkIsSoterEnrolledInDevice` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0739 | `wx.shareToWeRun` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0740 | `wx.getWeRunData` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0741 | `wx.requestSubscribeMessage` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0742 | `wx.requestSubscribeDeviceMessage` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0743 | `wx.checkIsAddedToMyMiniProgram` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0744 | `wx.requirePrivacyAuthorize` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0745 | `wx.getPrivacySetting` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0746 | `wx.openPrivacyContract` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0747 | `wx.onNeedPrivacyAuthorization` | Open API | UNVERIFIED | UNSUPPORTED | — | — |
 | WXAPI-0748 | `wx.initFaceDetect` | Open API | UNVERIFIED | MISSING | — | — |
 | WXAPI-0749 | `wx.faceDetect` | Open API | UNVERIFIED | MISSING | — | — |
 | WXAPI-0750 | `wx.stopFaceDetect` | Open API | UNVERIFIED | MISSING | — | — |
 | WXAPI-0751 | `wx.getUserInfo` | Open API | UNVERIFIED | MISSING | — | — |
 | WXAPI-0752 | `wx.getPhoneNumber(button)` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0753 | `wx.openCustomerServiceChat` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0754 | `wx.openChannelsUserProfile` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0755 | `wx.openChannelsActivity` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0756 | `wx.openChannelsLive` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0757 | `wx.openChannelsEvent` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0758 | `wx.getChannelsLiveInfo` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0759 | `wx.getChannelsLiveNoticeInfo` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0760 | `wx.reserveChannelsLive` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0761 | `wx.openStoreCouponDetail` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0762 | `wx.openStoreOrderDetail` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0763 | `wx.openBusinessView` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0764 | `wx.openSingleStickerView` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0765 | `wx.openStickerIPView` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0766 | `wx.openStickerSetView` | Open API | UNVERIFIED | MISSING | — | — |
-| WXAPI-0767 | `wx.openEmoticon` | Open API | UNVERIFIED | MISSING | — | — |
+| WXAPI-0753 | `wx.openCustomerServiceChat` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0754 | `wx.openChannelsUserProfile` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0755 | `wx.openChannelsActivity` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0756 | `wx.openChannelsLive` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0757 | `wx.openChannelsEvent` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0758 | `wx.getChannelsLiveInfo` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0759 | `wx.getChannelsLiveNoticeInfo` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0760 | `wx.reserveChannelsLive` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0761 | `wx.openStoreCouponDetail` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0762 | `wx.openStoreOrderDetail` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0763 | `wx.openBusinessView` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0764 | `wx.openSingleStickerView` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0765 | `wx.openStickerIPView` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0766 | `wx.openStickerSetView` | Open API | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0767 | `wx.openEmoticon` | Open API | UNVERIFIED | DEFERRED | — | — |
 ## 11. Thiết bị
 
 | ID | Name | Subsection | Source | Status | Implementation | Tests |
@@ -994,10 +994,10 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0916 | `wx.getExtConfigSync` | Third-party | UNVERIFIED | MISSING | — | — |
 | WXAPI-0917 | `wx.getExtConfig` | Third-party | UNVERIFIED | MISSING | — | — |
 | WXAPI-0918 | `wx.createWorker` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
-| WXAPI-0922 | `wx.createRewardedVideoAd` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
-| WXAPI-0923 | `wx.createInterstitialAd` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
+| WXAPI-0922 | `wx.createRewardedVideoAd` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | UNSUPPORTED | — | — |
+| WXAPI-0923 | `wx.createInterstitialAd` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | UNSUPPORTED | — | — |
 | WXAPI-0924 | `wx.createVKSession` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
 | WXAPI-0925 | `wx.createInferenceSession` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
 | WXAPI-0926 | `wx.createVideoDecoder` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
-| WXAPI-0927 | `wx.getGroupEnterInfo` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
-| WXAPI-0928 | `wx.getGameClubData` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
+| WXAPI-0927 | `wx.getGroupEnterInfo` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | DEFERRED | — | — |
+| WXAPI-0928 | `wx.getGameClubData` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | DEFERRED | — | — |

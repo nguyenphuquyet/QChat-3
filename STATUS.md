@@ -44,10 +44,10 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 146`,
-  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 670`, `BLOCKED 14`, `DEFERRED 14`
-  (payment). PHASE 1 added route observers, performance/idle/log APIs, renderer
-  probes, referrer/preload APIs, crypto manager, the editable modal, action
-  sheet, clipboard, haptics, the loading HUD, the native renderer user
+  `IMPLEMENTED 75`, `PARTIAL 8`, `MISSING 616`, `BLOCKED 14`, `UNSUPPORTED 20`,
+  `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
+  renderer probes, referrer/preload APIs, crypto manager, the editable modal,
+  action sheet, clipboard, haptics, the loading HUD, the native renderer user
   agent (`wx.getRendererUserAgent`), the batch storage APIs
   (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
   openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
@@ -57,7 +57,14 @@
   background and tab-bar
   APIs are declared and validated but recorded `BLOCKED` /
   `PLATFORM_LIMITATION`, because the host draws pages full screen with only the
-  capsule. Reports: `docs/compatibility/phases/PHASE-0-REPORT.md`,
+  capsule. The WeChat-exclusive policy (2026-12-03) is applied: payment, the
+  Official Account / Channels / Live / Store / Sticker / Emoticon / Customer
+  Service family, and the chat-tool / WeChat group / WeRun / Mini Program social
+  and private-message family are `DEFERRED` with a future roadmap; the WeChat
+  account, privacy, subscription, card, invoice, identity and advertising family
+  is `UNSUPPORTED` with `EXTERNAL_SERVICE_REQUIRED`. No entry was removed,
+  renamed or given a fake success. Reports:
+  `docs/compatibility/phases/PHASE-0-REPORT.md`,
   `docs/compatibility/phases/PHASE-1-REPORT.md` and
   `docs/compatibility/phases/PHASE-2-REPORT.md`. Device-only APIs remain
   `BLOCKED`.

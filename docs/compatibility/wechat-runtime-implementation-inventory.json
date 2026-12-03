@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T12:24:31.427Z",
+  "generatedAt": "2026-12-03T12:42:13.537Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,11 +24,12 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 670,
-    "IMPLEMENTED": 76,
+    "MISSING": 616,
+    "IMPLEMENTED": 75,
+    "DEFERRED": 49,
+    "UNSUPPORTED": 20,
     "PARTIAL": 8,
-    "BLOCKED": 14,
-    "DEFERRED": 14
+    "BLOCKED": 14
   },
   "entries": [
     {
@@ -4119,13 +4120,10 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "IMPLEMENTED",
-      "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts",
-        "packages/miniapp-contracts/src/apis.ts"
-      ],
+      "status": "DEFERRED",
+      "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Runtime code exists; no behavioural test names this API yet.",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -5336,11 +5334,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0193",
@@ -5351,11 +5349,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0194",
@@ -5366,11 +5364,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0195",
@@ -5381,11 +5379,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0196",
@@ -5396,11 +5394,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0197",
@@ -5411,11 +5409,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0198",
@@ -5524,11 +5522,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0205",
@@ -5539,11 +5537,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0206",
@@ -5554,11 +5552,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0207",
@@ -5569,11 +5567,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0208",
@@ -5584,11 +5582,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0209",
@@ -5599,11 +5597,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0210",
@@ -5614,11 +5612,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0211",
@@ -5629,11 +5627,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0212",
@@ -5644,11 +5642,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0213",
@@ -5659,11 +5657,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0214",
@@ -5674,11 +5672,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0215",
@@ -5749,11 +5747,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0220",
@@ -5839,11 +5837,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0254",
@@ -8686,7 +8684,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8701,7 +8699,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8716,7 +8714,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8731,7 +8729,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8746,7 +8744,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8761,7 +8759,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8776,7 +8774,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8791,7 +8789,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8806,7 +8804,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8821,7 +8819,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8836,7 +8834,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8851,7 +8849,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8866,7 +8864,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -8881,7 +8879,7 @@
       "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "Payment is deliberately deferred by the project owner (execution plan §6).",
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
       "blocker": ""
     },
     {
@@ -14021,11 +14019,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0733",
@@ -14036,11 +14034,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0734",
@@ -14051,11 +14049,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0735",
@@ -14066,11 +14064,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0736",
@@ -14081,11 +14079,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0737",
@@ -14096,11 +14094,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0738",
@@ -14111,11 +14109,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0739",
@@ -14126,11 +14124,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0740",
@@ -14141,11 +14139,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0741",
@@ -14156,11 +14154,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0742",
@@ -14171,11 +14169,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0743",
@@ -14186,11 +14184,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0744",
@@ -14201,11 +14199,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0745",
@@ -14216,11 +14214,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0746",
@@ -14231,11 +14229,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0747",
@@ -14246,11 +14244,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0748",
@@ -14336,11 +14334,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0754",
@@ -14351,11 +14349,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0755",
@@ -14366,11 +14364,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0756",
@@ -14381,11 +14379,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0757",
@@ -14396,11 +14394,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0758",
@@ -14411,11 +14409,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0759",
@@ -14426,11 +14424,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0760",
@@ -14441,11 +14439,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0761",
@@ -14456,11 +14454,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0762",
@@ -14471,11 +14469,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0763",
@@ -14486,11 +14484,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0764",
@@ -14501,11 +14499,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0765",
@@ -14516,11 +14514,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0766",
@@ -14531,11 +14529,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0767",
@@ -14546,11 +14544,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0812",
@@ -16976,11 +16974,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0923",
@@ -16991,11 +16989,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "UNSUPPORTED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide."
     },
     {
       "id": "WXAPI-0924",
@@ -17051,11 +17049,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0928",
@@ -17066,11 +17064,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+      "blocker": ""
     }
   ]
 }
