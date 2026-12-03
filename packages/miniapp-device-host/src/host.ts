@@ -843,6 +843,20 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
       }
+      case "wx.getEnv":
+        // The file manager is not shipped yet; the path is still the prefix the
+        // package's files will live under, so a page can compose it now.
+        return { ok: true, result: { USER_DATA_PATH: "qchat://usr" } };
+      case "wx.getSkylineInfoSync":
+        // QChat renders with the System WebView, so Skyline is not the renderer.
+        return {
+          ok: true,
+          result: {
+            isSupported: false,
+            version: "",
+            reason: "QChat renders Mini App pages with the System WebView.",
+          },
+        };
       default:
         return {
           ok: false,

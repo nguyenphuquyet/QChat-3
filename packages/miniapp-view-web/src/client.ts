@@ -477,6 +477,26 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       // The pull-down gesture is the page's; the SDK calls onPullDownRefresh.
       return { ok: true, result: {} };
     }
+    if (command.command === "clearAnimation") {
+      const selector = typeof command.params.selector === "string" && command.params.selector.length > 0
+        ? command.params.selector
+        : "[animation]";
+      const matches = options.root.querySelectorAll?.(selector);
+      const nodes = matches ? Array.from(matches) : [];
+      for (const node of nodes) {
+        if (node.__qchatAnimationRun) {
+          try {
+            node.__qchatAnimationRun.cancel();
+          } catch {
+            // The animation already finished; clearing the attribute is enough.
+          }
+          node.__qchatAnimationRun = null;
+        }
+        node.removeAttribute?.("animation");
+        node.__qchatAnimationRaw = "";
+      }
+      return { ok: true, result: { cleared: nodes.length } };
+    }
     if (command.command !== "scrollTo") {
       return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: `page command ${command.command} is not supported.` } };
     }

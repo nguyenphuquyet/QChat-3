@@ -71,10 +71,26 @@ function failure(cause: unknown): EngineEvaluation {
  */
 function installConsole(sink: (level: "log" | "warn" | "error", args: unknown[]) => void): void {
   const scope = globalThis as unknown as Record<string, unknown>;
+  let depth = 0;
   const write = (level: "log" | "warn" | "error") => (...args: unknown[]) => {
-    sink(level, args.map((value) => String(value).slice(0, 500)).slice(0, 8));
+    const pad = depth > 0 ? "  ".repeat(Math.min(depth, 8)) : "";
+    const values = args.map((value) => String(value).slice(0, 500)).slice(0, 8);
+    if (pad.length > 0) {
+      if (values.length > 0) values[0] = pad + values[0];
+      else values.push(pad);
+    }
+    sink(level, values);
   };
-  scope.console = { log: write("log"), info: write("log"), warn: write("warn"), error: write("error"), debug: write("log") };
+  scope.console = {
+    log: write("log"),
+    info: write("log"),
+    warn: write("warn"),
+    error: write("error"),
+    debug: write("log"),
+    group: (...args: unknown[]) => { write("log")(...args); depth += 1; },
+    groupCollapsed: (...args: unknown[]) => { write("log")(...args); depth += 1; },
+    groupEnd: () => { if (depth > 0) depth -= 1; },
+  };
 }
 
 export function createDeviceEngine(options: DeviceEngineOptions = {}): ServiceEngine {

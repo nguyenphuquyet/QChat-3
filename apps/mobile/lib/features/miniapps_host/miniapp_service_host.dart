@@ -44,6 +44,76 @@ class MiniAppHostBridge {
   void toast(String message) => _toast(message);
 }
 
+/// A `wx.showModal` request, already validated by the runtime.
+class MiniAppModalRequest {
+  const MiniAppModalRequest({
+    required this.title,
+    required this.content,
+    required this.showCancel,
+    required this.confirmText,
+    required this.cancelText,
+    this.editable = false,
+    this.placeholderText,
+  });
+
+  final String title;
+  final String content;
+  final bool showCancel;
+  final String confirmText;
+  final String cancelText;
+
+  /// WeChat's editable modal: the confirm action returns the typed content.
+  final bool editable;
+  final String? placeholderText;
+}
+
+/// The user's answer to a [MiniAppModalRequest].
+class MiniAppModalResult {
+  const MiniAppModalResult({this.confirm = false, this.cancel = false, this.content});
+
+  final bool confirm;
+  final bool cancel;
+
+  /// The typed value when the modal was editable.
+  final String? content;
+}
+
+/// A `wx.showActionSheet` request, already validated by the runtime.
+class MiniAppActionSheetRequest {
+  const MiniAppActionSheetRequest({required this.itemList, this.alertText});
+
+  /// One label per row, at most six, as WeChat allows.
+  final List<String> itemList;
+  final String? alertText;
+}
+
+/// The device surfaces a Mini App may request while its page is open.
+///
+/// Each member is optional on purpose: a host that cannot show a dialog leaves
+/// it null, and [MiniAppServiceHost] answers `API_UNSUPPORTED` for that call
+/// instead of pretending it happened.
+class MiniAppHostActions {
+  const MiniAppHostActions({
+    this.showModal,
+    this.showActionSheet,
+    this.setClipboard,
+    this.getClipboard,
+    this.vibrate,
+    this.reportPerformance,
+  });
+
+  final Future<MiniAppModalResult?> Function(MiniAppModalRequest request)? showModal;
+  final Future<int?> Function(MiniAppActionSheetRequest request)? showActionSheet;
+  final Future<void> Function(String data)? setClipboard;
+  final Future<String> Function()? getClipboard;
+
+  /// `heavy` is `wx.vibrateLong`, otherwise `wx.vibrateShort`.
+  final void Function(bool heavy)? vibrate;
+
+  /// A `wx.reportPerformance` metric the host records locally.
+  final void Function(String id, double value, Map<String, Object?>? dimensions)? reportPerformance;
+}
+
 /// Where the service writes the app's key/value storage.
 ///
 /// QuickJS storage calls are synchronous, so the JS host answers them from
@@ -164,6 +234,7 @@ class MiniAppServiceHost {
     required String bundle,
     required MiniAppHostConfig config,
     required MiniAppStorageSink storage,
+    this.actions,
     this.onLog,
     this.onFailure,
     this.onPageMeta,
@@ -176,6 +247,9 @@ class MiniAppServiceHost {
   final String _bundle;
   final MiniAppHostConfig _config;
   final MiniAppStorageSink _storage;
+
+  /// The device surfaces this session may use; null means none.
+  final MiniAppHostActions? actions;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -432,33 +506,154 @@ class MiniAppServiceHost {
     }
   }
 
-  /// Answer one `host.request`. The device supports only the surfaces ADR 039
-  /// shipped: `wx.showToast`. Everything else is `API_UNSUPPORTED`, which the
-  /// page's `fail` callback sees, never a made-up success.
+  /// Answer one `host.request`. Only surfaces the device actually provides are
+  /// answered; everything else is `API_UNSUPPORTED`, which the page's `fail`
+  /// callback sees, never a made-up success.
   Future<void> _answerRequest(Map<String, Object?> request) async {
     final id = request['id'];
     final method = request['method'];
     final params = request['params'];
     if (id is! String || method is! String) return;
     final map = params is Map<String, Object?> ? params : const <String, Object?>{};
+    final actions = this.actions;
 
-    if (method == 'wx.showToast') {
-      final title = map['title'];
-      if (title is String && title.trim().isNotEmpty) {
-        _bridge?.toast(title.trim());
-      }
-      await _respond(id, <String, Object?>{'ok': true, 'result': null});
-      return;
+    switch (method) {
+      case 'wx.showToast':
+        final title = map['title'];
+        if (title is String && title.trim().isNotEmpty) {
+          _bridge?.toast(title.trim());
+        }
+        await _respondOk(id);
+        return;
+      case 'wx.hideToast':
+        // The QChat toast dismisses itself; there is no visible toast to keep.
+        await _respondOk(id);
+        return;
+      case 'wx.showModal':
+        final showModal = actions?.showModal;
+        if (showModal == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        final title = map['title'] is String ? map['title']! as String : '';
+        final content = map['content'] is String ? map['content']! as String : '';
+        if (title.trim().isEmpty && content.trim().isEmpty) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'showModal needs a title or content.');
+          return;
+        }
+        final result = await showModal(
+          MiniAppModalRequest(
+            title: title,
+            content: content,
+            showCancel: map['showCancel'] != false,
+            confirmText: map['confirmText'] is String && (map['confirmText']! as String).isNotEmpty
+                ? map['confirmText']! as String
+                : 'OK',
+            cancelText: map['cancelText'] is String && (map['cancelText']! as String).isNotEmpty
+                ? map['cancelText']! as String
+                : 'Cancel',
+            editable: map['editable'] == true,
+            placeholderText: map['placeholderText'] is String ? map['placeholderText']! as String : null,
+          ),
+        );
+        if (result == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id, <String, Object?>{
+          'confirm': result.confirm,
+          'cancel': result.cancel,
+          if (result.content != null) 'content': result.content,
+        });
+        return;
+      case 'wx.showActionSheet':
+        final showActionSheet = actions?.showActionSheet;
+        if (showActionSheet == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        final rawItems = map['itemList'];
+        final items = rawItems is List
+            ? rawItems.whereType<String>().map((item) => item.trim()).where((item) => item.isNotEmpty).toList()
+            : const <String>[];
+        if (items.isEmpty || items.length > 6) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'itemList needs 1-6 labels.');
+          return;
+        }
+        final tapIndex = await showActionSheet(
+          MiniAppActionSheetRequest(
+            itemList: items,
+            alertText: map['alertText'] is String ? map['alertText']! as String : null,
+          ),
+        );
+        if (tapIndex == null) {
+          await _respondError(id, 'API_CANCELLED', 'showActionSheet:cancel');
+          return;
+        }
+        await _respondOk(id, <String, Object?>{'tapIndex': tapIndex});
+        return;
+      case 'wx.setClipboardData':
+        final write = actions?.setClipboard;
+        final data = map['data'];
+        if (write == null || data is! String) {
+          await _unsupported(id, method);
+          return;
+        }
+        await write(data);
+        await _respondOk(id);
+        return;
+      case 'wx.getClipboardData':
+        final read = actions?.getClipboard;
+        if (read == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id, <String, Object?>{'data': await read()});
+        return;
+      case 'wx.vibrateShort':
+      case 'wx.vibrateLong':
+        final vibrate = actions?.vibrate;
+        if (vibrate == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        vibrate(method == 'wx.vibrateLong');
+        await _respondOk(id);
+        return;
+      case 'wx.reportPerformance':
+        final metricId = map['id'];
+        final value = map['value'];
+        if (metricId is! String || metricId.isEmpty || value is! num) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'reportPerformance needs id and value.');
+          return;
+        }
+        final dimensions = map['dimensions'];
+        actions?.reportPerformance?.call(
+          metricId,
+          value.toDouble(),
+          dimensions is Map<String, Object?> ? dimensions : null,
+        );
+        await _respondOk(id);
+        return;
+      default:
+        await _unsupported(id, method);
     }
-
-    await _respond(id, <String, Object?>{
-      'ok': false,
-      'error': <String, Object?>{
-        'code': 'API_UNSUPPORTED',
-        'message': '$method is not available in this QChat build.',
-      },
-    });
   }
+
+  Future<void> _respondOk(String id, [Map<String, Object?>? result]) =>
+      _respond(id, <String, Object?>{'ok': true, 'result': result});
+
+  Future<void> _respondError(String id, String code, String message) =>
+      _respond(id, <String, Object?>{
+        'ok': false,
+        'error': <String, Object?>{'code': code, 'message': message},
+      });
+
+  Future<void> _unsupported(String id, String method) => _respondError(
+    id,
+    'API_UNSUPPORTED',
+    '$method is not available in this QChat build.',
+  );
 
   Future<void> _respond(String id, Map<String, Object?> response) async {
     try {

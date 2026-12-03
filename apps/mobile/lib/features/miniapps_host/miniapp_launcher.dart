@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
 import '../../core/design_system/components.dart';
+import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
@@ -467,6 +468,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         systemInfo: systemInfo,
       ),
       storage: widget.storage,
+      actions: _hostActions(),
       onPageMeta: _onPageMeta,
       onFailure: (code, message) {
         if (!_launched) return;
@@ -496,6 +498,90 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     _host = null;
     widget.crashReporter?.setActive(null);
     await host?.dispose();
+  }
+
+  /// The device surfaces a page may ask for. Every entry is real: the dialog is
+  /// drawn by the QChat design system, the clipboard and haptics are the
+  /// platform's, and a surface the build cannot provide stays null so the page
+  /// receives `API_UNSUPPORTED` instead of a fake success.
+  MiniAppHostActions _hostActions() => MiniAppHostActions(
+    showModal: _showModal,
+    showActionSheet: _showActionSheet,
+    setClipboard: (data) => Clipboard.setData(ClipboardData(text: data)),
+    getClipboard: () async {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      return data?.text ?? '';
+    },
+    vibrate: (heavy) {
+      final feedback = heavy ? HapticFeedback.heavyImpact : HapticFeedback.selectionClick;
+      unawaited(feedback());
+    },
+  );
+
+  Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {
+    if (_disposed || !mounted) return null;
+    final title = request.title.trim();
+    final content = request.content;
+    final actions = <QChatDialogAction>[
+      if (request.showCancel)
+        QChatDialogAction(label: request.cancelText, result: false),
+      QChatDialogAction(label: request.confirmText, result: true, primary: true),
+    ];
+    final controller = request.editable ? TextEditingController(text: content) : null;
+    try {
+      final confirmed = await showQChatDialog<bool>(
+        context,
+        title: title.isEmpty ? null : request.title,
+        message: request.editable || content.trim().isEmpty ? null : content,
+        content: controller == null
+            ? null
+            : QChatTextInput(
+                controller: controller,
+                hint: request.placeholderText ?? '',
+                lines: 3,
+                minLines: 1,
+                autofocus: true,
+              ),
+        barrierDismissible: false,
+        actions: actions,
+      );
+      if (confirmed == null) return null;
+      return MiniAppModalResult(
+        confirm: confirmed,
+        cancel: !confirmed,
+        content: controller?.text,
+      );
+    } finally {
+      controller?.dispose();
+    }
+  }
+
+  Future<int?> _showActionSheet(MiniAppActionSheetRequest request) async {
+    if (_disposed || !mounted) return null;
+    final alertText = request.alertText?.trim() ?? '';
+    return showQChatSheet<int>(
+      context,
+      (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (alertText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+              child: Text(
+                alertText,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: qchatMuted(sheetContext)),
+              ),
+            ),
+          for (var index = 0; index < request.itemList.length; index += 1)
+            QChatOverlayAction(
+              label: request.itemList[index],
+              showDivider: index != request.itemList.length - 1,
+              onTap: () => Navigator.of(sheetContext).pop(index),
+            ),
+        ],
+      ),
+    );
   }
 
   @override

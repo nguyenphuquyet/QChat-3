@@ -40,6 +40,7 @@ function fixture(): Record<string, string> {
   <button class="about" bindtap="onAbout">About</button>
   <button class="toast" bindtap="onToast">Toast</button>
   <button class="save" bindtap="onSave">Save</button>
+  <button class="group" bindtap="onGroup">Group</button>
   <text wx:if="{{saved}}" class="saved">Saved: {{saved}}</text>
 </view>`,
     [`${INDEX}.wxss`]: ".page{padding:8px}",
@@ -52,6 +53,13 @@ function fixture(): Record<string, string> {
       onIncrement() { this.setData({ count: this.data.count + 1 }); },
       onAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
       onToast() { wx.showToast({ title: "Saved", icon: "success" }); },
+      onGroup() {
+        console.group("outer");
+        console.log("inner");
+        console.groupEnd();
+        console.log("after");
+        console.warn("warned");
+      },
       onSave() { wx.setStorageSync("count", this.data.count); this.setData({ saved: String(this.data.count) }); },
     });`,
     [`${ABOUT}.json`]: "{}",
@@ -182,6 +190,25 @@ test("an unsupported API becomes a host request the Dart side answers", () => {
     device.command("respond", { id: payload.id, response: { ok: true, result: null } }),
   );
   assert.equal(answered.ok, true);
+});
+
+test("console.group indents until console.groupEnd", () => {
+  const device = host();
+  must(device.command("open", {}));
+
+  const envelope = must(device.command("event", tap("onGroup")));
+  const logged = envelope.messages
+    .filter((entry) => entry.kind === "console")
+    .map((entry) => entry.payload as { level: string; message: string });
+
+  assert.deepEqual(
+    logged.map((entry) => entry.message),
+    ["outer", "  inner", "after", "warned"],
+  );
+  assert.deepEqual(
+    logged.map((entry) => entry.level),
+    ["log", "log", "log", "warn"],
+  );
 });
 
 test("a canvas draw becomes a view.command and its reply answers the page", async () => {

@@ -102,12 +102,14 @@ class _Harness {
   _Harness({
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
     this.onPageMeta,
+    this.actions,
   }) : fake = _FakeHost(responder: responder) {
     host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
       config: _config,
       storage: storage,
+      actions: actions,
       onPageMeta: onPageMeta,
     );
     bridge = MiniAppHostBridge(
@@ -119,6 +121,7 @@ class _Harness {
 
   final _FakeHost fake;
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
+  final MiniAppHostActions? actions;
   final _RecordingStorage storage = _RecordingStorage();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
@@ -362,6 +365,208 @@ void main() {
       'API_UNSUPPORTED',
     );
     expect(h.errors, isEmpty);
+  });
+
+  test('wx.showModal opens the host dialog and answers confirm/cancel', () async {
+    final requests = <MiniAppModalRequest>[];
+    final answers = <MiniAppModalResult?>[
+      const MiniAppModalResult(confirm: true, cancel: false, content: 'typed'),
+      const MiniAppModalResult(confirm: false, cancel: true),
+      null,
+    ];
+    var index = 0;
+
+    var opened = 0;
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        showModal: (request) async {
+          requests.add(request);
+          return answers[index++];
+        },
+      ),
+      responder: (name, payload) {
+        if (name != 'open') return _envelope();
+        opened += 1;
+        expect(opened, 1);
+        return _envelope(
+          messages: <Object?>[
+            <String, Object?>{
+              'kind': 'host.request',
+              'payload': <String, Object?>{
+                'id': 'm1',
+                'method': 'wx.showModal',
+                'params': <String, Object?>{
+                  'title': 'Rename',
+                  'content': 'Old',
+                  'confirmText': 'Save',
+                  'cancelText': 'Back',
+                  'editable': true,
+                  'placeholderText': 'New name',
+                },
+              },
+            },
+            <String, Object?>{
+              'kind': 'host.request',
+              'payload': <String, Object?>{
+                'id': 'm2',
+                'method': 'wx.showModal',
+                'params': <String, Object?>{'content': 'Delete?'},
+              },
+            },
+            <String, Object?>{
+              'kind': 'host.request',
+              'payload': <String, Object?>{
+                'id': 'm3',
+                'method': 'wx.showModal',
+                'params': <String, Object?>{'title': 'Unavailable'},
+              },
+            },
+          ],
+        );
+      },
+    );
+    await h.host.start(h.bridge);
+
+    expect(requests, hasLength(3));
+    final first = requests[0];
+    expect(first.title, 'Rename');
+    expect(first.content, 'Old');
+    expect(first.confirmText, 'Save');
+    expect(first.cancelText, 'Back');
+    expect(first.showCancel, isTrue);
+    expect(first.editable, isTrue);
+    expect(first.placeholderText, 'New name');
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(responses, hasLength(3));
+    expect(responses[0]['ok'], isTrue);
+    expect(responses[0]['result'], <String, Object?>{
+      'confirm': true,
+      'cancel': false,
+      'content': 'typed',
+    });
+
+    expect(requests[1].title, '');
+    expect(requests[1].content, 'Delete?');
+    expect(responses[1]['result'], <String, Object?>{'confirm': false, 'cancel': true});
+
+    expect(responses[2]['ok'], isFalse);
+    expect((responses[2]['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+
+    addTearDown(h.dispose);
+  });
+
+  test('wx.showActionSheet answers tapIndex and rejects a cancelled sheet', () async {
+    final asked = <MiniAppActionSheetRequest>[];
+    final answers = <int?>[2, null];
+    var index = 0;
+
+    Map<String, Object?> request(String id) => <String, Object?>{
+      'kind': 'host.request',
+      'payload': <String, Object?>{
+        'id': id,
+        'method': 'wx.showActionSheet',
+        'params': <String, Object?>{
+          'itemList': <String>['Copy', 'Share', 'Delete'],
+          'alertText': 'Choose one',
+        },
+      },
+    };
+
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        showActionSheet: (sheet) async {
+          asked.add(sheet);
+          return answers[index++];
+        },
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(messages: <Object?>[request('a1'), request('a2')])
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+
+    expect(asked, hasLength(2));
+    expect(asked[0].itemList, <String>['Copy', 'Share', 'Delete']);
+    expect(asked[0].alertText, 'Choose one');
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(responses, hasLength(2));
+    expect(responses[0]['ok'], isTrue);
+    expect(responses[0]['result'], <String, Object?>{'tapIndex': 2});
+    expect(responses[1]['ok'], isFalse);
+    expect((responses[1]['error']! as Map<String, Object?>)['code'], 'API_CANCELLED');
+
+    addTearDown(h.dispose);
+  });
+
+  test('clipboard, vibration and performance reach the host actions', () async {
+    final written = <String>[];
+    final vibrations = <bool>[];
+    final metrics = <String>[];
+    var clipboard = 'copied';
+    final calls = <String>['setClipboardData', 'getClipboardData', 'vibrateShort', 'vibrateLong', 'reportPerformance'];
+
+    Map<String, Object?> envelope() => _envelope(
+      messages: <Object?>[
+        for (var i = 0; i < calls.length; i += 1)
+          <String, Object?>{
+            'kind': 'host.request',
+            'payload': <String, Object?>{
+              'id': 'c$i',
+              'method': 'wx.${calls[i]}',
+              'params': switch (calls[i]) {
+                'setClipboardData' => <String, Object?>{'data': 'hello'},
+                'vibrateShort' => <String, Object?>{'type': 'light'},
+                'reportPerformance' => <String, Object?>{
+                  'id': 'fcp',
+                  'value': 120,
+                  'dimensions': <String, Object?>{'page': 'index'},
+                },
+                _ => <String, Object?>{},
+              },
+            },
+          },
+      ],
+    );
+
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        setClipboard: (data) async {
+          written.add(data);
+          clipboard = data;
+        },
+        getClipboard: () async => clipboard,
+        vibrate: vibrations.add,
+        reportPerformance: (id, value, dimensions) {
+          metrics.add('$id:$value:${dimensions?['page']}');
+        },
+      ),
+      responder: (name, payload) => name == 'open' ? envelope() : _envelope(),
+    );
+    await h.host.start(h.bridge);
+
+    expect(written, <String>['hello']);
+    expect(vibrations, <bool>[false, true]);
+    expect(metrics, <String>['fcp:120.0:index']);
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .map((command) => command.payload['response']! as Map<String, Object?>)
+        .toList();
+    expect(responses.every((response) => response['ok'] == true), isTrue);
+    expect(
+      responses[1]['result'],
+      <String, Object?>{'data': 'hello'},
+    );
+
+    addTearDown(h.dispose);
   });
 
   test('pumps a due timer back into the engine', () async {

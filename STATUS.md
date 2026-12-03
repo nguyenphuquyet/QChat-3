@@ -42,6 +42,15 @@
   VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
+- **WeChat runtime coverage (PHASE 0-1):** 928-entry inventory generated from
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 140`,
+  `IMPLEMENTED 75`, `PARTIAL 9`, `MISSING 690`, `DEFERRED 14` (payment).
+  PHASE 1 added route observers, performance/idle/log APIs, renderer probes,
+  referrer/preload APIs, crypto manager, the editable modal, action sheet,
+  clipboard and haptics. Reports:
+  `docs/compatibility/phases/PHASE-0-REPORT.md` and
+  `docs/compatibility/phases/PHASE-1-REPORT.md`. Device-only APIs remain
+  `BLOCKED`.
 - **Last updated:** 2026-12-03
 
 ## 1. Where the work stands

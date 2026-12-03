@@ -68,6 +68,12 @@ function createHarness(): Harness {
       if (method === "wx.getMenuButtonBoundingClientRect") {
         return JSON.stringify({ ok: true, result: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 } });
       }
+      if (method === "wx.getEnv") {
+        return JSON.stringify({ ok: true, result: { USER_DATA_PATH: "qchat://usr" } });
+      }
+      if (method === "wx.getSkylineInfoSync") {
+        return JSON.stringify({ ok: true, result: { isSupported: false, version: "", reason: "WebView" } });
+      }
       return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "no" } });
     },
   };
@@ -652,4 +658,214 @@ test("device and account sync APIs return the host values", () => {
   assert.equal(h.read<{ cameraAuthorized: string }>("wx.getAppAuthorizeSetting()").cameraAuthorized, "authorized");
   assert.deepEqual(plain(h.read("wx.getSystemSetting()")), { wifiEnabled: true });
   assert.deepEqual(plain(h.read("wx.getBatteryInfoSync()")), { level: 55, isCharging: true });
+});
+
+test("route listeners observe load and unload with the page query", async () => {
+  const h = createHarness();
+  definePage(h, "pages/index/index", `{ data: {} }`);
+  h.evaluate(`
+    globalThis.__routes = [];
+    function record(tag) {
+      return function (event) {
+        globalThis.__routes.push({ tag: tag, path: event.path, x: event.query.x, pageId: event.pageId });
+      };
+    }
+    globalThis.__onBeforePageLoad = record("beforePageLoad");
+    globalThis.__onAfterPageLoad = record("afterPageLoad");
+    globalThis.__onAppRoute = record("appRoute");
+    globalThis.__onAppRouteDone = record("appRouteDone");
+    globalThis.__onBeforePageUnload = record("beforePageUnload");
+    globalThis.__onAfterPageUnload = record("afterPageUnload");
+    wx.onBeforePageLoad(__onBeforePageLoad);
+    wx.onAfterPageLoad(__onAfterPageLoad);
+    wx.onAppRoute(__onAppRoute);
+    wx.onAppRouteDone(__onAppRouteDone);
+    wx.onBeforePageUnload(__onBeforePageUnload);
+    wx.onAfterPageUnload(__onAfterPageUnload);
+  `);
+
+  const opened = h.read<{ ok: boolean }>(`__qchatNavigate("open", "pages/index/index", { x: "1" }, "p1", {})`);
+  assert.equal(opened.ok, true);
+  await settle();
+
+  const loaded = plain(h.read<Array<Record<string, unknown>>>("__routes"));
+  assert.deepEqual(loaded.map((entry) => entry.tag), ["beforePageLoad", "afterPageLoad", "appRoute", "appRouteDone"]);
+  assert.equal(loaded[0]?.path, "pages/index/index");
+  assert.equal(loaded[0]?.x, "1");
+
+  h.read(`__qchatClosePage("p1")`);
+  const all = plain(h.read<Array<Record<string, unknown>>>("__routes"));
+  assert.deepEqual(all.map((entry) => entry.tag).slice(-2), ["beforePageUnload", "afterPageUnload"]);
+  assert.equal(all.at(-1)?.pageId, "p1");
+
+  h.evaluate(`
+    globalThis.__routes = [];
+    wx.offBeforePageLoad(__onBeforePageLoad);
+    wx.offAfterPageLoad(__onAfterPageLoad);
+    wx.offAppRoute(__onAppRoute);
+    wx.offAppRouteDone(__onAppRouteDone);
+    wx.offBeforePageUnload(__onBeforePageUnload);
+    wx.offAfterPageUnload(__onAfterPageUnload);
+  `);
+  h.read(`__qchatNavigate("open", "pages/index/index", {}, "p2", {})`);
+  await settle();
+  assert.deepEqual(plain(h.read<Array<Record<string, unknown>>>("__routes")), []);
+});
+
+test("lazy-load, audio-interruption and API-category listeners settle", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__lazy = [];
+    globalThis.__audio = [];
+    globalThis.__categories = [];
+    wx.onLazyLoadError(function (event) { globalThis.__lazy.push(event); });
+    wx.onAudioInterruptionBegin(function () { globalThis.__audio.push("begin"); });
+    wx.onAudioInterruptionEnd(function () { globalThis.__audio.push("end"); });
+    wx.onApiCategoryChange(function (event) { globalThis.__categories.push(event.apiCategory); });
+  `);
+
+  h.read(`__qchatLazyLoadError({ packageName: "sub", message: "download failed" })`);
+  h.read(`__qchatAudioInterruption("begin")`);
+  h.read(`__qchatAudioInterruption("end")`);
+  h.read(`__qchatApiCategory("nativeFunctionalPage")`);
+
+  assert.deepEqual(plain(h.read("__lazy")), [{ packageName: "sub", message: "download failed" }]);
+  assert.deepEqual(plain(h.read("__audio")), ["begin", "end"]);
+  assert.deepEqual(plain(h.read("__categories")), ["nativeFunctionalPage"]);
+  assert.equal(h.read<string>("wx.getApiCategory()"), "nativeFunctionalPage");
+
+  h.evaluate(`
+    wx.offLazyLoadError();
+    wx.offAudioInterruptionBegin();
+    wx.offAudioInterruptionEnd();
+    wx.offApiCategoryChange();
+  `);
+  h.read(`__qchatApiCategory("default")`);
+  assert.deepEqual(plain(h.read("__categories")), ["nativeFunctionalPage"]);
+});
+
+test("idle callbacks receive a deadline and can be cancelled", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__idle = [];
+    globalThis.__idleId = wx.requestIdleCallback(function (deadline) {
+      globalThis.__idle.push({ didTimeout: deadline.didTimeout, remaining: deadline.timeRemaining() >= 0 });
+    }, { timeout: 20 });
+    globalThis.__cancelled = [];
+    var handle = wx.requestIdleCallback(function () { globalThis.__cancelled.push(true); });
+    wx.cancelIdleCallback(handle);
+  `);
+
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(plain(h.read("__idle")), [{ didTimeout: false, remaining: true }]);
+  assert.deepEqual(plain(h.read("__cancelled")), []);
+});
+
+test("performance marks, measures and observers stay inside the engine", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__seen = [];
+    globalThis.__perf = wx.getPerformance();
+    globalThis.__observer = __perf.createObserver(function (list) {
+      globalThis.__seen.push(list.getEntries()[0].name);
+    });
+    __observer.observe({ entryTypes: ["mark"] });
+    __perf.mark("boot");
+    __perf.measure("span", 2, 7);
+  `);
+
+  assert.equal(h.read<number>("__perf.getEntriesByType('mark').length"), 1);
+  const span = h.read<{ startTime: number; duration: number; entryType: string }>("__perf.getEntriesByName('span')[0]");
+  assert.equal(span.startTime, 2);
+  assert.equal(span.duration, 5);
+  assert.equal(span.entryType, "measure");
+  assert.deepEqual(plain(h.read("__seen")), ["boot"]);
+
+  h.evaluate(`__observer.disconnect(); __perf.mark("after");`);
+  assert.deepEqual(plain(h.read("__seen")), ["boot"]);
+
+  h.evaluate(`__perf.clearMarks();`);
+  assert.equal(h.read<number>("__perf.getEntriesByType('mark').length"), 0);
+});
+
+test("wx.reportPerformance records the measure and posts one request", async () => {
+  const h = createHarness();
+  h.evaluate(`wx.reportPerformance("fcp", 120, { page: "index" });`);
+
+  const request = h.messages.at(-1);
+  assert.equal(request?.kind, "bridge.request");
+  assert.equal(request?.payload.method, "wx.reportPerformance");
+  assert.deepEqual(request?.payload.params, { id: "fcp", value: 120, dimensions: { page: "index" } });
+
+  const entry = h.read<{ entryType: string; name: string; duration: number }>(
+    "wx.getPerformance().getEntriesByName('fcp')[0]",
+  );
+  assert.equal(entry.entryType, "measure");
+  assert.equal(entry.duration, 120);
+
+  h.respond(String(request?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.equal(
+    h.read<boolean>(`(function () {
+      try { wx.reportPerformance("", 1); return false; }
+      catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+    })()`),
+    true,
+  );
+});
+
+test("wx.env and the renderer probes come from the host", () => {
+  const h = createHarness();
+  assert.equal(h.read<{ USER_DATA_PATH: string }>("wx.env").USER_DATA_PATH, "qchat://usr");
+  const skyline = h.read<{ isSupported: boolean; reason: string }>("wx.getSkylineInfoSync()");
+  assert.equal(skyline.isSupported, false);
+  assert.equal(typeof skyline.reason, "string");
+});
+
+test("referrer and preload APIs validate and post their request", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__posts = [];
+    wx.postMessageToReferrerPage({ data: { hello: "world" } });
+    wx.preloadWebview({ num: 2 });
+    globalThis.__task = wx.preDownloadSubpackage({ packageType: "subpackage", name: "sub", fail: function (error) { globalThis.__taskFail = error; } });
+  `);
+
+  const referrer = h.messages.at(-3);
+  assert.equal(referrer?.payload.method, "wx.postMessageToReferrerPage");
+  assert.deepEqual(referrer?.payload.params, { data: { hello: "world" } });
+  const preload = h.messages.at(-2);
+  assert.equal(preload?.payload.method, "wx.preloadWebview");
+  assert.deepEqual(preload?.payload.params, { num: 2 });
+  const task = h.messages.at(-1);
+  assert.equal(task?.payload.method, "wx.preDownloadSubpackage");
+  assert.equal(h.read<string>("typeof __task.onProgressUpdate"), "function");
+
+  h.respond(String(task?.payload.id), { ok: false, error: { code: "API_UNSUPPORTED", message: "not available" } });
+  await settle();
+  assert.equal(h.read<{ code: string }>("__taskFail").code, "API_UNSUPPORTED");
+  assert.equal(
+    h.read<boolean>(`(function () {
+      try { wx.postMessageToReferrerPage({}); return false; }
+      catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+    })()`),
+    true,
+  );
+});
+
+test("log managers expose a tagged realtime manager and current state", () => {
+  const h = createHarness();
+  const state = h.read<{ startTime: number; runtimeVersion: string; pageRoute: string }>(
+    "wx.getRealtimeLogManager().getCurrentState()",
+  );
+  assert.equal(typeof state.startTime, "number");
+  assert.equal(state.runtimeVersion, "");
+  h.evaluate(`
+    var manager = wx.getRealtimeLogManager();
+    globalThis.__tagged = manager.tag("network");
+    __tagged.info("request", { ok: true });
+    __tagged.setFilterMsg("request");
+  `);
+  assert.equal(h.read<string>("typeof __tagged.error"), "function");
+  assert.equal(h.read<string>("typeof __tagged.getCurrentState"), "function");
 });

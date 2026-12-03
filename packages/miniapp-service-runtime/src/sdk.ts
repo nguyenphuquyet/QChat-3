@@ -45,13 +45,29 @@ export const SDK_SOURCE = String.raw`
   var opened = new Set();
   var launchOptions = { path: "", query: {}, scene: 1001 };
   var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
+  var routeListeners = {
+    beforePageLoad: [], afterPageLoad: [], beforePageUnload: [], afterPageUnload: [],
+    beforeAppRoute: [], appRoute: [], appRouteDone: []
+  };
+  var lazyLoadListeners = [];
+  var audioInterruptionListeners = { begin: [], end: [] };
+  var apiCategoryListeners = [];
+  var apiCategory = "default";
+  // Performance entries live in the engine, not in the host: wx.getPerformance()
+  // must answer synchronously and a page can mark before the first render.
+  var perfOrigin = Date.now();
+  var perfBufferSize = 1024;
+  var perfEntries = [];
+  var perfObservers = [];
+  var idleSeq = 0;
+  var idleHandles = Object.create(null);
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
   // Task objects (upload/download/socket) live here; the host addresses them by
   // the id the SDK generated, never by a host handle (ADR 015).
   var tasks = Object.create(null);
-  var taskSeq = { u: 0, d: 0, w: 0 };
+  var taskSeq = { u: 0, d: 0, w: 0, p: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -178,7 +194,15 @@ export const SDK_SOURCE = String.raw`
     for (var key in patch) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) applyPath(page.data, key, clone(patch[key]));
     }
-    if (opened.has(page.pageId)) {
+    if (page.__qchatGrouping) {
+      // groupSetData paints once, after the callback returns.
+      if (!page.__qchatGroupPatch) page.__qchatGroupPatch = {};
+      for (var groupedKey in patch) {
+        if (Object.prototype.hasOwnProperty.call(patch, groupedKey)) {
+          page.__qchatGroupPatch[groupedKey] = clone(patch[groupedKey]);
+        }
+      }
+    } else if (opened.has(page.pageId)) {
       post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
     }
     if (typeof callback === "function") callback();
@@ -287,6 +311,9 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < behaviors.length; index += 1) {
       mergeBehavior(merged, behaviors[index], seen);
     }
+    // Keep the composed chain so this.hasBehavior(behavior) can answer for a
+    // direct or nested behavior without re-walking the definitions.
+    merged.__qchatBehaviors = seen.slice();
     // The component's own members override a behavior's members. Compose the
     // lifetime callbacks rather than dropping one.
     var compose = function (field) {
@@ -616,9 +643,31 @@ export const SDK_SOURCE = String.raw`
       instance.getRelationNodes = function (relative) {
         return relationNodes(instance, relative);
       };
+      instance.selectOwnerComponent = function () {
+        var owners = ancestorComponentKeys(instance.key);
+        for (var ownerIndex = 0; ownerIndex < owners.length; ownerIndex += 1) {
+          var owner = componentInstances[owners[ownerIndex]];
+          if (owner) return owner;
+        }
+        return null;
+      };
+      instance.hasBehavior = function (behavior) {
+        return instance.__qchatBehaviors.indexOf(behavior) !== -1;
+      };
+      instance.getPageId = function () {
+        return pageId;
+      };
+      instance.clearAnimation = function (selector, callback) {
+        var target = typeof selector === "string" ? selector : "";
+        var done = typeof selector === "function" ? selector : callback;
+        var promise = pageCommand("clearAnimation", { selector: target });
+        if (typeof done === "function") promise.then(done, done);
+        return promise;
+      };
       instance.createSelectorQuery = function () {
         return wx.createSelectorQuery();
       };
+      instance.__qchatBehaviors = def.__qchatBehaviors || [];
       componentInstances[key] = instance;
       // Component methods belong to the instance too, so an instance can call
       // this.onTap() from another method and from a lifetime, as the docs show.
@@ -844,10 +893,12 @@ export const SDK_SOURCE = String.raw`
 
   function unload(page) {
     var options = pageOptions(page);
+    routeEvent("beforePageUnload", page.route, page.options, page);
     if (typeof options.onHide === "function") options.onHide.call(page);
     if (typeof options.onUnload === "function") options.onUnload.call(page);
     opened.delete(page.pageId);
     post("page.close", { pageId: page.pageId, route: page.route });
+    routeEvent("afterPageUnload", page.route, page.options, page);
   }
 
   function routeFromUrl(url) {
@@ -1020,10 +1071,13 @@ export const SDK_SOURCE = String.raw`
     var options = pageDefs[route];
     if (!options) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
     if (stack.length >= MAX_STACK) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
+    var navigationStart = Date.now();
     if (hidePrevious !== false) {
       var previous = stack[stack.length - 1];
       if (previous && typeof pageOptions(previous).onHide === "function") pageOptions(previous).onHide.call(previous);
     }
+    routeEvent("beforeAppRoute", route, query);
+    routeEvent("beforePageLoad", route, query);
     var page = {
       pageId: pageId,
       route: route,
@@ -1046,6 +1100,32 @@ export const SDK_SOURCE = String.raw`
     }
     page.setData = setData;
     page.getOpenerEventChannel = function () { return page.__qchatOpenerChannel; };
+    page.getPageId = function () { return pageId; };
+    page.getTabBar = function () { return null; };
+    page.groupSetData = function (callback) {
+      if (typeof callback !== "function") return;
+      page.__qchatGroupDepth = (page.__qchatGroupDepth || 0) + 1;
+      page.__qchatGrouping = true;
+      try {
+        callback();
+      } finally {
+        page.__qchatGroupDepth -= 1;
+        if (page.__qchatGroupDepth > 0) return;
+        page.__qchatGrouping = false;
+        var patch = page.__qchatGroupPatch || {};
+        page.__qchatGroupPatch = null;
+        if (opened.has(page.pageId) && Object.keys(patch).length > 0) {
+          post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
+        }
+      }
+    };
+    page.clearAnimation = function (selector, callback) {
+      var target = typeof selector === "string" ? selector : "";
+      var done = typeof selector === "function" ? selector : callback;
+      var promise = pageCommand("clearAnimation", { selector: target });
+      if (typeof done === "function") promise.then(done, done);
+      return promise;
+    };
     page.createSelectorQuery = function () { return wx.createSelectorQuery(); };
     page.createIntersectionObserver = function (observerOptions) { return pageIntersectionObserver(observerOptions); };
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
@@ -1060,6 +1140,9 @@ export const SDK_SOURCE = String.raw`
     }
     post("page.open", { pageId: pageId, route: route, data: clone(page.data) });
     opened.add(pageId);
+    perfAdd(route, "navigation", navigationStart - perfOrigin, Date.now() - navigationStart);
+    routeEvent("afterPageLoad", route, query, page);
+    routeEvent("appRoute", route, query, page);
     // onReady runs after the first render. The host handles page.open
     // synchronously, so a zero-delay task is after the page is on screen.
     nativeSetTimeout(function () {
@@ -1067,6 +1150,8 @@ export const SDK_SOURCE = String.raw`
       page.__qchatReady = true;
       if (typeof options.onReady === "function") options.onReady.call(page);
       notifyPageLifetimes(pageId, "show");
+      perfAdd(route, "render", navigationStart - perfOrigin, Date.now() - navigationStart);
+      routeEvent("appRouteDone", route, query, page);
     }, 0);
     return { ok: true, pageId: pageId, data: clone(page.data) };
   }
@@ -1200,6 +1285,28 @@ export const SDK_SOURCE = String.raw`
       if (index !== -1) list.splice(index, 1);
     };
   }
+  function subscribe(list, callback) {
+    if (typeof callback === "function" && list.indexOf(callback) === -1) list.push(callback);
+  }
+  function unsubscribe(list, callback) {
+    if (callback === undefined) {
+      list.length = 0;
+      return;
+    }
+    var index = list.indexOf(callback);
+    if (index !== -1) list.splice(index, 1);
+  }
+  function notify(list, args) {
+    var current = list.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try { current[index].apply(null, args || []); } catch (error) { /* one listener cannot stop the rest */ }
+    }
+  }
+  function routeEvent(name, route, query, page) {
+    var detail = { path: route, route: route, query: clone(query || {}) };
+    if (page) detail.pageId = page.pageId;
+    notify(routeListeners[name], [detail]);
+  }
   globalThis.__qchatClearTimers = function () {
     timers.forEach(function (id) { nativeClearTimeout(id); nativeClearInterval(id); });
     timers.clear();
@@ -1329,6 +1436,57 @@ export const SDK_SOURCE = String.raw`
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+
+  // Route listeners. Every navigation step the SDK performs is observable, so a
+  // framework plugin can measure a route without wrapping navigateTo.
+  wx.onBeforePageLoad = function (callback) { subscribe(routeListeners.beforePageLoad, callback); };
+  wx.offBeforePageLoad = function (callback) { unsubscribe(routeListeners.beforePageLoad, callback); };
+  wx.onAfterPageLoad = function (callback) { subscribe(routeListeners.afterPageLoad, callback); };
+  wx.offAfterPageLoad = function (callback) { unsubscribe(routeListeners.afterPageLoad, callback); };
+  wx.onBeforePageUnload = function (callback) { subscribe(routeListeners.beforePageUnload, callback); };
+  wx.offBeforePageUnload = function (callback) { unsubscribe(routeListeners.beforePageUnload, callback); };
+  wx.onAfterPageUnload = function (callback) { subscribe(routeListeners.afterPageUnload, callback); };
+  wx.offAfterPageUnload = function (callback) { unsubscribe(routeListeners.afterPageUnload, callback); };
+  wx.onBeforeAppRoute = function (callback) { subscribe(routeListeners.beforeAppRoute, callback); };
+  wx.offBeforeAppRoute = function (callback) { unsubscribe(routeListeners.beforeAppRoute, callback); };
+  wx.onAppRoute = function (callback) { subscribe(routeListeners.appRoute, callback); };
+  wx.offAppRoute = function (callback) { unsubscribe(routeListeners.appRoute, callback); };
+  wx.onAppRouteDone = function (callback) { subscribe(routeListeners.appRouteDone, callback); };
+  wx.offAppRouteDone = function (callback) { unsubscribe(routeListeners.appRouteDone, callback); };
+
+  // A subpackage that fails to download never loads its page; the host reports
+  // the failure and the listener sees the same 4-field event object.
+  wx.onLazyLoadError = function (callback) { subscribe(lazyLoadListeners, callback); };
+  wx.offLazyLoadError = function (callback) { unsubscribe(lazyLoadListeners, callback); };
+
+  // Background audio interruption is driven by the host audio session.
+  wx.onAudioInterruptionBegin = function (callback) { subscribe(audioInterruptionListeners.begin, callback); };
+  wx.offAudioInterruptionBegin = function (callback) { unsubscribe(audioInterruptionListeners.begin, callback); };
+  wx.onAudioInterruptionEnd = function (callback) { subscribe(audioInterruptionListeners.end, callback); };
+  wx.offAudioInterruptionEnd = function (callback) { unsubscribe(audioInterruptionListeners.end, callback); };
+
+  // The API category changes when the host enters a plugin/special scene. The
+  // runtime keeps the value and tells the listeners the same event object.
+  wx.getApiCategory = function () { return apiCategory; };
+  wx.onApiCategoryChange = function (callback) { subscribe(apiCategoryListeners, callback); };
+  wx.offApiCategoryChange = function (callback) { unsubscribe(apiCategoryListeners, callback); };
+  globalThis.__qchatLazyLoadError = function (event) {
+    var value = event && typeof event === "object" ? clone(event) : {};
+    notify(lazyLoadListeners, [value]);
+    return { ok: true };
+  };
+  globalThis.__qchatAudioInterruption = function (phase) {
+    if (phase === "begin") notify(audioInterruptionListeners.begin, [{}]);
+    else notify(audioInterruptionListeners.end, [{}]);
+    return { ok: true };
+  };
+  globalThis.__qchatApiCategory = function (value) {
+    var next = String(value === undefined || value === null ? "" : value);
+    if (next.length === 0 || next === apiCategory) return { ok: true, apiCategory: apiCategory };
+    apiCategory = next;
+    notify(apiCategoryListeners, [{ apiCategory: next }]);
+    return { ok: true, apiCategory: apiCategory };
+  };
   function channelNavigation(method, url, options, channel) {
     var opts = options && typeof options === "object" ? options : {};
     var route = routeFromUrl(url);
@@ -1424,6 +1582,8 @@ export const SDK_SOURCE = String.raw`
     if (opts.showCancel !== undefined) params.showCancel = opts.showCancel;
     if (opts.confirmText !== undefined) params.confirmText = opts.confirmText;
     if (opts.cancelText !== undefined) params.cancelText = opts.cancelText;
+    if (opts.editable !== undefined) params.editable = opts.editable;
+    if (opts.placeholderText !== undefined) params.placeholderText = opts.placeholderText;
     return asyncCall("wx.showModal", params, opts);
   };
   wx.showLoading = function (options) {
@@ -1469,6 +1629,13 @@ export const SDK_SOURCE = String.raw`
   };
   wx.getClipboardData = function (options) {
     return asyncCall("wx.getClipboardData", {}, options);
+  };
+  wx.vibrateShort = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.vibrateShort", { type: opts.type }, opts);
+  };
+  wx.vibrateLong = function (options) {
+    return asyncCall("wx.vibrateLong", {}, options);
   };
 
   wx.chooseImage = function (options) {
@@ -2070,31 +2237,306 @@ export const SDK_SOURCE = String.raw`
     return manager;
   };
   wx.getPerformance = function () {
-    var origin = Date.now();
     return {
-      now: function () { return Date.now() - origin; },
-      timeOrigin: origin,
-      memory: undefined
+      now: function () { return Date.now() - perfOrigin; },
+      timeOrigin: perfOrigin,
+      memory: undefined,
+      mark: function (name) {
+        if (typeof name !== "string" || name.length === 0) throw { code: "API_INVALID_ARGUMENT", message: "mark needs a name." };
+        perfAdd(name, "mark", perfNow(), 0);
+      },
+      measure: function (name, start, end) {
+        if (typeof name !== "string" || name.length === 0) throw { code: "API_INVALID_ARGUMENT", message: "measure needs a name." };
+        var from = typeof start === "number" ? start : 0;
+        var to = typeof end === "number" ? end : perfNow();
+        perfAdd(name, "measure", from, Math.max(0, to - from));
+      },
+      clearMarks: function (name) { perfClear("mark", name); },
+      clearMeasures: function (name) { perfClear("measure", name); },
+      addEntries: function (entries) {
+        if (!Array.isArray(entries)) return;
+        for (var index = 0; index < entries.length; index += 1) {
+          var entry = entries[index];
+          if (entry && typeof entry === "object" && typeof entry.name === "string") {
+            perfAdd(entry.name, String(entry.entryType || "custom"), Number(entry.startTime) || 0, Number(entry.duration) || 0);
+          }
+        }
+      },
+      getEntries: function () { return entryList(perfEntries).getEntries(); },
+      getEntriesByType: function (type) { return entryList(perfEntries).getEntriesByType(type); },
+      getEntriesByName: function (name, type) { return entryList(perfEntries).getEntriesByName(name, type); },
+      createObserver: function (callback) { return createPerfObserver(callback); },
+      setBufferSize: function (size) {
+        if (typeof size !== "number" || !isFinite(size) || size < 1) throw { code: "API_INVALID_ARGUMENT", message: "setBufferSize needs a positive number." };
+        perfBufferSize = Math.floor(size);
+        if (perfEntries.length > perfBufferSize) perfEntries.splice(0, perfEntries.length - perfBufferSize);
+      }
     };
   };
-  function logManager() {
-    function log(level) {
-      return function () {
-        try { console[level].apply(console, Array.prototype.slice.call(arguments)); } catch (error) { /* console */ }
-      };
+  wx.reportPerformance = function (id, value, dimensions) {
+    if (typeof id !== "string" || id.length === 0 || id.length > 128) {
+      throw { code: "API_INVALID_ARGUMENT", message: "id must be a non-empty string." };
     }
+    if (typeof value !== "number" || !isFinite(value) || value < 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "value must be a non-negative number." };
+    }
+    perfAdd(id, "measure", perfNow(), value, dimensions);
+    return asyncCall("wx.reportPerformance", { id: id, value: value, dimensions: clone(dimensions) }, {});
+  };
+  globalThis.PerformanceEntry = function PerformanceEntry(name, entryType, startTime, duration) {
+    this.name = String(name);
+    this.entryType = String(entryType);
+    this.startTime = Number(startTime) || 0;
+    this.duration = Number(duration) || 0;
+  };
+  globalThis.PerformanceEntry.prototype.toJSON = function () {
+    return { name: this.name, entryType: this.entryType, startTime: this.startTime, duration: this.duration };
+  };
+  function perfNow() { return Date.now() - perfOrigin; }
+  function perfAdd(name, entryType, startTime, duration, extra) {
+    var entry = new globalThis.PerformanceEntry(name, entryType, startTime, duration);
+    if (extra && typeof extra === "object") {
+      for (var key in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, key) && entry[key] === undefined) entry[key] = clone(extra[key]);
+      }
+    }
+    perfEntries.push(entry);
+    if (perfEntries.length > perfBufferSize) perfEntries.splice(0, perfEntries.length - perfBufferSize);
+    var observers = perfObservers.slice();
+    for (var index = 0; index < observers.length; index += 1) {
+      if (observers[index].types.indexOf(entryType) === -1) continue;
+      try { observers[index].callback(entryList([entry]), observers[index].observer); } catch (error) { /* observer */ }
+    }
+    return entry;
+  }
+  function perfClear(type, name) {
+    for (var index = perfEntries.length - 1; index >= 0; index -= 1) {
+      var entry = perfEntries[index];
+      if (entry.entryType !== type) continue;
+      if (typeof name === "string" && entry.name !== name) continue;
+      perfEntries.splice(index, 1);
+    }
+  }
+  function entryList(entries) {
     return {
-      log: log("log"),
-      info: log("log"),
-      warn: log("warn"),
-      error: log("error"),
-      debug: log("log"),
-      setFilterMsg: function () { return undefined; },
-      addFilterMsg: function () { return undefined; }
+      getEntries: function () { return entries.slice(); },
+      getEntriesByType: function (type) {
+        return entries.filter(function (entry) { return entry.entryType === type; });
+      },
+      getEntriesByName: function (name, type) {
+        return entries.filter(function (entry) {
+          return entry.name === name && (type === undefined || entry.entryType === type);
+        });
+      }
     };
   }
-  wx.getLogManager = function () { return logManager(); };
-  wx.getRealtimeLogManager = function () { return logManager(); };
+  function createPerfObserver(callback) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "createObserver needs a callback." };
+    var observer = {
+      observe: function (options) {
+        var types = null;
+        if (options && Array.isArray(options.entryTypes)) types = options.entryTypes.slice();
+        else if (options && typeof options.type === "string") types = [options.type];
+        if (!types) types = ["navigation", "render", "script", "measure", "resource", "custom"];
+        perfObservers.push({ observer: observer, types: types, callback: callback });
+        return observer;
+      },
+      disconnect: function () {
+        for (var index = perfObservers.length - 1; index >= 0; index -= 1) {
+          if (perfObservers[index].observer === observer) perfObservers.splice(index, 1);
+        }
+      }
+    };
+    return observer;
+  }
+
+  // --------------------------------------------------- idle callbacks ----
+  wx.requestIdleCallback = function (callback, options) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "requestIdleCallback needs a callback." };
+    var opts = options && typeof options === "object" ? options : {};
+    var timeout = typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 0;
+    idleSeq += 1;
+    var id = idleSeq;
+    var startedAt = Date.now();
+    // An idle callback runs as soon as the turn is free; the timeout only
+    // bounds how long it may wait. There is one JS thread, so a free turn is
+    // one macrotask away.
+    var delay = 1;
+    var handle = nativeSetTimeout(function () {
+      delete idleHandles[id];
+      timers.delete(handle);
+      var elapsed = Date.now() - startedAt;
+      var budget = 8;
+      callback({
+        didTimeout: timeout > 0 && elapsed >= timeout,
+        timeRemaining: function () { return Math.max(0, budget - (Date.now() - startedAt)); }
+      });
+    }, delay);
+    timers.add(handle);
+    idleHandles[id] = handle;
+    return id;
+  };
+  wx.cancelIdleCallback = function (id) {
+    var handle = idleHandles[id];
+    if (handle === undefined) return;
+    delete idleHandles[id];
+    timers.delete(handle);
+    nativeClearTimeout(handle);
+  };
+  wx.env = (function () {
+    try {
+      return syncCall("wx.getEnv", {});
+    } catch (error) {
+      return { USER_DATA_PATH: "qchat://usr" };
+    }
+  })();
+
+  // ------------------------------------------------- renderer probes ----
+  wx.getSkylineInfoSync = function () {
+    return syncCall("wx.getSkylineInfoSync", {});
+  };
+  wx.getSkylineInfo = function (options) {
+    return asyncFromSync("wx.getSkylineInfoSync", {}, options);
+  };
+  wx.getRendererUserAgent = function (options) {
+    return asyncCall("wx.getRendererUserAgent", {}, options);
+  };
+  wx.getDeviceBenchmarkInfo = function (options) {
+    return asyncCall("wx.getDeviceBenchmarkInfo", {}, options);
+  };
+  wx.getPluginUpdateManager = function (pluginId) {
+    if (typeof pluginId !== "string" || pluginId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "pluginId must be a non-empty string." };
+    }
+    throw { code: "API_UNSUPPORTED", message: "The plugin runtime is not available in this QChat build." };
+  };
+  wx.updateWeChatApp = function (options) {
+    return asyncCall("wx.updateWeChatApp", {}, options);
+  };
+  wx.postMessageToReferrerPage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!opts.data || typeof opts.data !== "object") {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be an object." };
+    }
+    return asyncCall("wx.postMessageToReferrerPage", { data: clone(opts.data) }, opts);
+  };
+  wx.postMessageToReferrerMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!opts.data || typeof opts.data !== "object") {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be an object." };
+    }
+    return asyncCall("wx.postMessageToReferrerMiniProgram", { data: clone(opts.data) }, opts);
+  };
+  wx.preloadWebview = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.preloadWebview", { num: opts.num }, opts);
+  };
+  wx.preloadSkylineView = function (options) {
+    return asyncCall("wx.preloadSkylineView", {}, options);
+  };
+  wx.preloadAssets = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.preloadAssets", { data: clone(opts.data) }, opts);
+  };
+  wx.preDownloadSubpackage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    taskSeq.p += 1;
+    var taskId = "t" + taskSeq.p;
+    var task = { __qchatId: taskId, handlers: [] };
+    task.onProgressUpdate = function (callback) {
+      if (typeof callback === "function") task.handlers.push(callback);
+      return task;
+    };
+    tasks[taskId] = task;
+    var promise = asyncCall("wx.preDownloadSubpackage", { taskId: taskId, packageType: opts.packageType, name: opts.name }, opts);
+    promise.then(function () { delete tasks[taskId]; }, function () { delete tasks[taskId]; });
+    return task;
+  };
+  wx.getUserCryptoManager = function () {
+    return {
+      getRandomValues: function (array) {
+        var view = array;
+        if (view && view.byteLength !== undefined && !Array.isArray(view)) {
+          var bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+          fillRandom(bytes);
+          return view;
+        }
+        if (Array.isArray(view)) {
+          for (var index = 0; index < view.length; index += 1) view[index] = Math.floor(Math.random() * 256);
+          return view;
+        }
+        throw { code: "API_INVALID_ARGUMENT", message: "getRandomValues needs a typed array." };
+      },
+      getLatestUserKey: function (options) {
+        return asyncCall("wx.getLatestUserKey", {}, options);
+      }
+    };
+  };
+  function fillRandom(bytes) {
+    var cryptoObject = globalThis.crypto;
+    if (cryptoObject && typeof cryptoObject.getRandomValues === "function") {
+      cryptoObject.getRandomValues(bytes);
+      return;
+    }
+    for (var index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  function logManager(realtime, inheritedTags) {
+    var filters = [];
+    var tags = inheritedTags ? inheritedTags.slice() : [];
+    var state = { startTime: Date.now(), runtimeVersion: String(host.runtimeVersion || ""), pageRoute: "" };
+    function write(level) {
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        var line = "";
+        try {
+          line = args.map(function (value) {
+            return typeof value === "string" ? value : JSON.stringify(value);
+          }).join(" ");
+        } catch (error) {
+          line = String(args[0]);
+        }
+        if (filters.length > 0) {
+          var matched = false;
+          for (var index = 0; index < filters.length; index += 1) {
+            if (line.indexOf(filters[index]) !== -1) { matched = true; break; }
+          }
+          if (!matched) return;
+        }
+        try {
+          var prefix = tags.length > 0 ? "[" + tags.join("][") + "] " : "";
+          console[level](prefix + line);
+        } catch (error) {
+          // A console that was replaced by the host still must not break the page.
+        }
+      };
+    }
+    var manager = {
+      log: write("log"),
+      info: write("log"),
+      warn: write("warn"),
+      error: write("error"),
+      debug: write("debug"),
+      setFilterMsg: function (msg) {
+        if (typeof msg === "string" && msg.length > 0 && filters.indexOf(msg) === -1) filters.push(msg);
+      },
+      addFilterMsg: function (msg) {
+        if (typeof msg === "string" && msg.length > 0 && filters.indexOf(msg) === -1) filters.push(msg);
+      },
+      getCurrentState: function () {
+        return { startTime: state.startTime, runtimeVersion: state.runtimeVersion, pageRoute: currentPage() ? currentPage().route : "" };
+      }
+    };
+    if (realtime) {
+      manager.tag = function (tag) {
+        var value = typeof tag === "string" ? tag : String(tag);
+        if (value.length === 0 || tags.indexOf(value) !== -1) return manager;
+        return logManager(true, tags.concat([value]));
+      };
+    }
+    return manager;
+  }
+  wx.getLogManager = function () { return logManager(false); };
+  wx.getRealtimeLogManager = function () { return logManager(true); };
   wx.setEnableDebug = function () { return undefined; };
 
   // ------------------------------------------------------ observers ----

@@ -95,6 +95,9 @@ export interface DomElementLike extends DomNodeLike {
     listener: (event: DomEventLike) => void,
     options?: { capture?: boolean },
   ): void;
+  /** The running Web Animation and the raw JSON it was built from. */
+  __qchatAnimationRun?: { cancel(): void } | null;
+  __qchatAnimationRaw?: string;
 }
 
 export interface DomDocumentLike {
