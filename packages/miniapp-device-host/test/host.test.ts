@@ -138,6 +138,28 @@ function batchFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that records the viewport the host measured. */
+function windowInfoFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("window", wx.getWindowInfo());
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`window fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -365,6 +387,40 @@ test("batch storage reads, writes and the async result stay in the session", asy
   const result = writes.find((write) => write.key === "result");
   assert.ok(result, "the async batch read should write its result");
   assert.deepEqual(result.value, { sync: [1, "", "two"], data: [1, 3] });
+});
+
+test("wx.getWindowInfo answers with the host viewport and safe area", () => {
+  const device = createDeviceHost(
+    config({
+      files: windowInfoFixture(),
+      systemInfo: {
+        pixelRatio: 2.75,
+        screenWidth: 390,
+        screenHeight: 844,
+        windowWidth: 390,
+        windowHeight: 800,
+        statusBarHeight: 47,
+        safeArea: { left: 0, right: 390, top: 47, bottom: 766 },
+      },
+    }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "window");
+  assert.ok(write, "the page should have stored wx.getWindowInfo()");
+  assert.deepEqual(write.value, {
+    pixelRatio: 2.75,
+    screenWidth: 390,
+    screenHeight: 844,
+    windowWidth: 390,
+    windowHeight: 800,
+    statusBarHeight: 47,
+    screenTop: 0,
+    safeArea: { left: 0, right: 390, top: 47, bottom: 766, width: 390, height: 719 },
+  });
 });
 
 test("a stored value is restored on the next launch", () => {

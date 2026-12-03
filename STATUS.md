@@ -52,7 +52,8 @@
   (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
   openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
   the latter is Android-only, so iOS answers `API_UNSUPPORTED`) and the OS
-  phone/SMS composer (`wx.makePhoneCall`, `wx.sendSms`). PHASE 2 starts
+  phone/SMS composer (`wx.makePhoneCall`, `wx.sendSms`), plus the device-host
+  `wx.getWindowInfo` viewport answer. PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

@@ -864,6 +864,47 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
       }
+      case "wx.getWindowInfo": {
+        // The Dart host measures the real viewport (MediaQuery size, device pixel
+        // ratio, status bar and safe-area insets), so the page sees the surface
+        // the WebView actually occupies. Missing fields fall back to the window
+        // instead of inventing a second measurement.
+        const number = (field: string, fallback: number): number => {
+          const value = systemInfo[field];
+          return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+        };
+        const safeArea = isRecord(systemInfo.safeArea) ? systemInfo.safeArea : {};
+        const area = (field: string, fallback: number): number => {
+          const value = safeArea[field];
+          return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+        };
+        const windowWidth = number("windowWidth", number("screenWidth", 0));
+        const windowHeight = number("windowHeight", number("screenHeight", 0));
+        const left = area("left", 0);
+        const right = area("right", windowWidth);
+        const top = area("top", number("statusBarHeight", 0));
+        const bottom = area("bottom", windowHeight);
+        return {
+          ok: true,
+          result: {
+            pixelRatio: number("pixelRatio", 1),
+            screenWidth: number("screenWidth", windowWidth),
+            screenHeight: number("screenHeight", windowHeight),
+            windowWidth,
+            windowHeight,
+            statusBarHeight: number("statusBarHeight", 0),
+            screenTop: 0,
+            safeArea: {
+              left,
+              right,
+              top,
+              bottom,
+              width: Math.max(0, right - left),
+              height: Math.max(0, bottom - top),
+            },
+          },
+        };
+      }
       case "wx.getEnv":
         // The file manager is not shipped yet; the path is still the prefix the
         // package's files will live under, so a page can compose it now.

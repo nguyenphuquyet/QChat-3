@@ -8411,6 +8411,43 @@ true;`;
           }
           return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
         }
+        case "wx.getWindowInfo": {
+          const number = (field, fallback) => {
+            const value = systemInfo[field];
+            return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+          };
+          const safeArea = isRecord2(systemInfo.safeArea) ? systemInfo.safeArea : {};
+          const area = (field, fallback) => {
+            const value = safeArea[field];
+            return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+          };
+          const windowWidth = number("windowWidth", number("screenWidth", 0));
+          const windowHeight = number("windowHeight", number("screenHeight", 0));
+          const left = area("left", 0);
+          const right = area("right", windowWidth);
+          const top = area("top", number("statusBarHeight", 0));
+          const bottom = area("bottom", windowHeight);
+          return {
+            ok: true,
+            result: {
+              pixelRatio: number("pixelRatio", 1),
+              screenWidth: number("screenWidth", windowWidth),
+              screenHeight: number("screenHeight", windowHeight),
+              windowWidth,
+              windowHeight,
+              statusBarHeight: number("statusBarHeight", 0),
+              screenTop: 0,
+              safeArea: {
+                left,
+                right,
+                top,
+                bottom,
+                width: Math.max(0, right - left),
+                height: Math.max(0, bottom - top)
+              }
+            }
+          };
+        }
         case "wx.getEnv":
           return { ok: true, result: { USER_DATA_PATH: "qchat://usr" } };
         case "wx.getSkylineInfoSync":

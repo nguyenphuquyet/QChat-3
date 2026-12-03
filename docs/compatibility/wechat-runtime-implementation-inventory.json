@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T12:52:11.032Z",
+  "generatedAt": "2026-12-03T12:59:58.362Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -3653,12 +3653,15 @@
       "sourceClassification": "UNVERIFIED",
       "status": "VERIFIED",
       "implementationFiles": [
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts"
       ],
       "limitations": "",

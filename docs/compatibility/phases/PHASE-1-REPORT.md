@@ -112,6 +112,11 @@ name because the registry validates `wx.<identifier>`.
 - `wx.getRendererUserAgent` is answered from the attached WebView controller
   (`MiniAppWebViewController.userAgent()`), not from a hard-coded string. The
   controller asks the native platform view over `qchat/miniapp/<viewId>`.
+- `wx.getWindowInfo` is answered by the device host, not only by the Node
+  harness: the synchronous API derives the viewport from the Dart `systemInfo`
+  snapshot (window and screen size, pixel ratio, status bar, safe-area insets)
+  and falls back to the window size when a field is missing. `screenTop` is 0
+  because QChat draws the page from the top of the screen.
 - `wx.openAppAuthorizeSetting` and `wx.openSystemBluetoothSetting` open the
   system pages through the native view:
   - Android: `ACTION_APPLICATION_DETAILS_SETTINGS` with the QChat package URI and
@@ -162,7 +167,7 @@ stay real: they tint the status bar area drawn by `miniapp_host_screen.dart`.
 | `pnpm test:miniapp` | pass (all packages) |
 | `wx-sdk.test.ts` | 43 pass |
 | `api-host.test.ts` | 44 pass |
-| `host.test.ts` | 30 pass |
+| `host.test.ts` | 31 pass |
 | `miniapp_service_host_test.dart` | 35 pass |
 | `miniapp_host_screen_test.dart` + service host | 34 pass combined |
 | `flutter analyze --no-pub` | No issues found |

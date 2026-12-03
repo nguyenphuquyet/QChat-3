@@ -50,7 +50,7 @@ until a host capability exists; a call never returns a made-up success.
 | `pnpm test:miniapp` | pass (all packages) |
 | `wx-sdk.test.ts` | 43 pass |
 | `api-host.test.ts` | 44 pass |
-| `host.test.ts` | 30 pass |
+| `host.test.ts` | 31 pass |
 | `miniapp_service_host_test.dart` | 35 pass |
 | `miniapp_host_screen_test.dart` + service host | 39 pass combined |
 | `pnpm typecheck` | pass |
