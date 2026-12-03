@@ -856,6 +856,37 @@ test("wx.exitMiniProgram settles through callbacks and Promise", async () => {
   assert.deepEqual(plain(h.read(`globalThis.__exited`)), { ok: true, result: {} });
 });
 
+test("wx.restartMiniProgram posts the path and settles through callbacks", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__restarted = "pending";
+    wx.restartMiniProgram({
+      path: "/pages/about/about?x=1",
+      success: function (result) { globalThis.__restarted = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__restarted = { ok: false, error: error }; },
+    });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.restartMiniProgram");
+  assert.deepEqual(request?.payload.params, { path: "/pages/about/about?x=1" });
+  h.respond(String(request?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__restarted`)), { ok: true, result: {} });
+
+  const missing = h.engine.evaluate(`wx.restartMiniProgram({})`, "bad.js");
+  assert.equal(missing.ok, false);
+
+  h.evaluate(`
+    globalThis.__badRestart = null;
+    try { wx.restartMiniProgram({}); } catch (error) { globalThis.__badRestart = error; }
+  `);
+  assert.equal(
+    plain(h.read<{ code: string }>(`globalThis.__badRestart`)).code,
+    "API_INVALID_ARGUMENT",
+  );
+});
+
 test("route listeners observe load and unload with the page query", async () => {
   const h = createHarness();
   definePage(h, "pages/index/index", `{ data: {} }`);

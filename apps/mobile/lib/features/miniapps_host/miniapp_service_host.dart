@@ -137,6 +137,7 @@ class MiniAppHostActions {
     this.openAppAuthorizeSetting,
     this.openSystemBluetoothSetting,
     this.exitMiniProgram,
+    this.restartMiniProgram,
   });
 
   final Future<MiniAppModalResult?> Function(MiniAppModalRequest request)? showModal;
@@ -166,6 +167,10 @@ class MiniAppHostActions {
   /// Closes the Mini App session. Called after the call is answered, so the
   /// page's success callback runs before the engine is torn down.
   final void Function()? exitMiniProgram;
+
+  /// Restarts the Mini App at [path]. Returns false when the path is not a
+  /// declared page, so the call fails instead of opening a blank session.
+  final bool Function(String path)? restartMiniProgram;
 }
 
 /// Where the service writes the app's key/value storage.
@@ -637,6 +642,33 @@ class MiniAppServiceHost {
         // Answer first: the success callback must run before the session closes.
         await _respondOk(id);
         exit();
+        return;
+      case 'wx.restartMiniProgram':
+        final path = map['path'];
+        if (path is! String || path.trim().isEmpty) {
+          await _respondError(
+            id,
+            'API_INVALID_ARGUMENT',
+            'restartMiniProgram needs a path.',
+          );
+          return;
+        }
+        final restart = actions?.restartMiniProgram;
+        if (restart == null) {
+          await _unsupported(id, method);
+          return;
+        }
+        if (!restart(path.trim())) {
+          await _respondError(
+            id,
+            'API_INVALID_ARGUMENT',
+            'The restart path is not a declared page.',
+          );
+          return;
+        }
+        // The replacement session is scheduled for the next frame, so the
+        // page's success callback runs before this engine is torn down.
+        await _respondOk(id);
         return;
       case 'wx.setNavigationBarColor':
       case 'wx.setNavigationBarTitle':

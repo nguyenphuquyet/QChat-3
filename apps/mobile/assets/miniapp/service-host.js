@@ -233,6 +233,19 @@
       milestone: "M4"
     },
     {
+      name: "wx.restartMiniProgram",
+      summary: "Restart the Mini App at a declared page.",
+      params: [p("path", "string", true, "Page path, optionally with a query.")],
+      result: "void",
+      calling: "callback",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M4"
+    },
+    {
       name: "wx.reLaunch",
       summary: "Close every page and open a route.",
       params: [p("url", "string", true, "Declared page route.")],
@@ -5940,6 +5953,12 @@ true;`;
   // action: the page settles its callbacks first, then the session closes.
   wx.exitMiniProgram = function (options) {
     return asyncCall("wx.exitMiniProgram", {}, options);
+  };
+  // Restart replaces the whole session: the host tears the engine down and
+  // starts a fresh one at the requested page, like App.onLaunch again.
+  wx.restartMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.restartMiniProgram", { path: requiredString(opts, "path") }, opts);
   };
 
   wx.setStorage = function (options) {

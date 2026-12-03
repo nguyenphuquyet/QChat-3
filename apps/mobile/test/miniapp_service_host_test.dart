@@ -654,6 +654,92 @@ void main() {
     expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
   });
 
+  test('wx.restartMiniProgram restarts at the requested path', () async {
+    final paths = <String>[];
+    final h = _Harness(
+      actions: MiniAppHostActions(
+        restartMiniProgram: (path) {
+          paths.add(path);
+          return true;
+        },
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'r1',
+                    'method': 'wx.restartMiniProgram',
+                    'params': <String, Object?>{'path': '/pages/about/about?x=1'},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(paths, <String>['/pages/about/about?x=1']);
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isTrue);
+  });
+
+  test('wx.restartMiniProgram refuses an undeclared path', () async {
+    final h = _Harness(
+      actions: MiniAppHostActions(restartMiniProgram: (_) => false),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'r2',
+                    'method': 'wx.restartMiniProgram',
+                    'params': <String, Object?>{'path': '/pages/missing/missing'},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_INVALID_ARGUMENT',
+    );
+  });
+
+  test('wx.restartMiniProgram without a host action is API_UNSUPPORTED', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'r3',
+                    'method': 'wx.restartMiniProgram',
+                    'params': <String, Object?>{'path': '/pages/about/about'},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+  });
+
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {
     final requests = <MiniAppModalRequest>[];
     final answers = <MiniAppModalResult?>[

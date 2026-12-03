@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 145`,
-  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 671`, `BLOCKED 14`, `DEFERRED 14`
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 146`,
+  `IMPLEMENTED 76`, `PARTIAL 8`, `MISSING 670`, `BLOCKED 14`, `DEFERRED 14`
   (payment). PHASE 1 added route observers, performance/idle/log APIs, renderer
   probes, referrer/preload APIs, crypto manager, the editable modal, action
   sheet, clipboard, haptics, the loading HUD, the native renderer user
@@ -52,8 +52,8 @@
   (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
   openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
   the latter is Android-only, so iOS answers `API_UNSUPPORTED`). PHASE 2 starts
-  with `wx.exitMiniProgram`, which answers the page and then closes the session.
-  Navigation-bar,
+  with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
+  and then close or replace the session. Navigation-bar,
   background and tab-bar
   APIs are declared and validated but recorded `BLOCKED` /
   `PLATFORM_LIMITATION`, because the host draws pages full screen with only the

@@ -394,6 +394,7 @@ class _MiniAppSessionScreen extends StatefulWidget {
     required this.storedValues,
     required this.bundle,
     required this.identity,
+    this.query = const <String, String>{},
     this.onAbout,
     this.telemetry,
     this.crashReporter,
@@ -405,6 +406,7 @@ class _MiniAppSessionScreen extends StatefulWidget {
   final String sessionId;
   final String title;
   final String iconUrl;
+  final Map<String, String> query;
   final VoidCallback? onAbout;
   final Map<String, String> files;
   final MiniAppAppStorage storage;
@@ -462,6 +464,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         sessionId: widget.sessionId,
         route: widget.route,
         pageId: 'p1',
+        query: widget.query,
         theme: _theme ?? 'light',
         files: widget.files,
         storage: widget.storedValues,
@@ -528,7 +531,109 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         if (navigator.canPop()) navigator.pop();
       });
     },
+    restartMiniProgram: (path) {
+      if (_disposed || !mounted) return false;
+      final target = _restartTarget(widget.files, path);
+      if (target == null) return false;
+      final navigator = Navigator.of(context);
+      // Same rule as exit: answer the call, then replace the session on the
+      // next frame so the old engine stays alive for the success callback.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        navigator.pushReplacement<void, void>(
+          _miniAppSessionRoute(
+            _MiniAppSessionScreen(
+              appId: widget.appId,
+              version: widget.version,
+              route: target.route,
+              query: target.query,
+              sessionId:
+                  'session_${DateTime.now().microsecondsSinceEpoch.toString()}',
+              title: widget.title,
+              iconUrl: widget.iconUrl,
+              onAbout: widget.onAbout,
+              files: widget.files,
+              storage: widget.storage,
+              storedValues: widget.storedValues,
+              bundle: widget.bundle,
+              identity: widget.identity,
+              telemetry: widget.telemetry,
+              crashReporter: widget.crashReporter,
+            ),
+          ),
+        );
+      });
+      return true;
+    },
   );
+
+  /// Parses a `wx.restartMiniProgram` path against the package's app.json.
+  ///
+  /// WeChat restarts at a declared page and keeps the query; an undeclared
+  /// route is refused by the caller instead of opening a blank session.
+  ({String route, Map<String, String> query})? _restartTarget(
+    Map<String, String> files,
+    String path,
+  ) {
+    final appText = files['app.json'];
+    if (appText == null) return null;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(appText);
+    } on Object {
+      return null;
+    }
+    if (decoded is! Map<String, Object?>) return null;
+    final pages = decoded['pages'];
+    if (pages is! List) return null;
+
+    final declared = <String>{};
+    for (final page in pages) {
+      if (page is String) declared.add(page);
+    }
+    final subPackages = decoded['subPackages'] ?? decoded['subpackages'];
+    if (subPackages is List) {
+      for (final sub in subPackages) {
+        if (sub is! Map) continue;
+        final root = sub['root'];
+        final subPages = sub['pages'];
+        if (root is! String || subPages is! List) continue;
+        final prefix = root.endsWith('/') ? root : '$root/';
+        for (final page in subPages) {
+          if (page is String) declared.add('$prefix$page');
+        }
+      }
+    }
+
+    final mark = path.indexOf('?');
+    final raw = mark == -1 ? path : path.substring(0, mark);
+    final route = raw.startsWith('/') ? raw.substring(1) : raw;
+    if (route.isEmpty || !declared.contains(route)) return null;
+
+    final query = <String, String>{};
+    if (mark != -1) {
+      for (final part in path.substring(mark + 1).split('&')) {
+        if (part.isEmpty) continue;
+        final equals = part.indexOf('=');
+        try {
+          final key = Uri.decodeComponent(
+            equals == -1 ? part : part.substring(0, equals),
+          );
+          final value = equals == -1
+              ? ''
+              : Uri.decodeComponent(part.substring(equals + 1));
+          if (key.isNotEmpty && key.length <= 128) {
+            query[key] = value.length > 1024
+                ? value.substring(0, 1024)
+                : value;
+          }
+        } on ArgumentError {
+          // A malformed escape sequence is dropped, never partly decoded.
+        }
+      }
+    }
+    return (route: route, query: query);
+  }
 
   Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {
     if (_disposed || !mounted) return null;

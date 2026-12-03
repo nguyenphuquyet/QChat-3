@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T12:15:15.012Z",
+  "generatedAt": "2026-12-03T12:24:31.427Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,8 +23,8 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 145,
-    "MISSING": 671,
+    "VERIFIED": 146,
+    "MISSING": 670,
     "IMPLEMENTED": 76,
     "PARTIAL": 8,
     "BLOCKED": 14,
@@ -524,6 +524,7 @@
         "apps/mobile/lib/features/chats/chat_screen.dart",
         "apps/mobile/lib/features/chats/home_screen.dart",
         "apps/mobile/lib/features/contacts/friends_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
         "apps/mobile/lib/features/miniapps_store/store_api.dart",
         "apps/mobile/lib/features/moments/moments_screen.dart",
         "apps/mobile/lib/features/payments/money_screen.dart",
@@ -5311,11 +5312,20 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "blocker": ""
     },
     {
       "id": "WXAPI-0192",
