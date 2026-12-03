@@ -160,6 +160,18 @@ class MiniAppWebViewController {
     return <String, Object?>{'level': level, 'isCharging': isCharging};
   }
 
+  /// Read the platform's current connection type (`wifi`, `4g`, `none`, ...).
+  ///
+  /// Returns null when the platform cannot measure it, so the caller fails
+  /// `wx.getNetworkType` instead of guessing a network.
+  Future<String?> networkType() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<String>('networkType');
+    final type = value?.trim();
+    return type == null || type.isEmpty ? null : type;
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');

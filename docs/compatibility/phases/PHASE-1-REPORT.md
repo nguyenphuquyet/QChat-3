@@ -148,6 +148,15 @@ name because the registry validates `wx.<identifier>`.
     `batteryState`; a device that still reports no level leaves the value out.
   - When the platform cannot read it, the host omits `batteryInfo` and both APIs
     fail with `API_UNSUPPORTED` instead of inventing a percentage.
+- `wx.getNetworkType` is answered live by the platform, not from a launch-time
+  snapshot, so a Wi-Fi toggle or a dropped link is reflected in the next call:
+  - Android reads the active `ConnectivityManager` transport
+    (Wi-Fi / Ethernet / cellular) and maps the telephony radio technology to
+    `2g` / `3g` / `4g` / `5g`; no active network answers `none`.
+  - iOS reads the `SCNetworkReachability` flags for Wi-Fi versus cellular and
+    maps the CoreTelephony radio technology to the same generation names.
+  - A platform that cannot measure the connection, or a torn-down view, answers
+    `API_UNSUPPORTED` instead of guessing a network.
 
 ## Navigation bar and tab bar are honestly unsupported
 

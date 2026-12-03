@@ -33,6 +33,7 @@ class MiniAppHostBridge {
     Future<bool> Function()? openSystemBluetoothSetting,
     Future<bool> Function(String phoneNumber)? openDialer,
     Future<bool> Function(String phoneNumber, String? content)? openSmsComposer,
+    Future<String?> Function()? readNetworkType,
     Future<Map<String, Object?>?> Function()? readBatteryInfo,
   }) : _send = send,
        _reportError = reportError,
@@ -44,6 +45,7 @@ class MiniAppHostBridge {
        _openSystemBluetoothSetting = openSystemBluetoothSetting,
        _openDialer = openDialer,
        _openSmsComposer = openSmsComposer,
+       _readNetworkType = readNetworkType,
        _readBatteryInfo = readBatteryInfo;
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
@@ -55,6 +57,7 @@ class MiniAppHostBridge {
   final Future<bool> Function()? _openSystemBluetoothSetting;
   final Future<bool> Function(String phoneNumber)? _openDialer;
   final Future<bool> Function(String phoneNumber, String? content)? _openSmsComposer;
+  final Future<String?> Function()? _readNetworkType;
   final Future<Map<String, Object?>?> Function()? _readBatteryInfo;
 
   /// Send one full bridge event to the page.
@@ -96,6 +99,9 @@ class MiniAppHostBridge {
   /// The platform battery level and charging state, or null when the device
   /// cannot read them.
   Future<Map<String, Object?>?> batteryInfo() async => _readBatteryInfo?.call();
+
+  /// The platform's current connection type, or null when it cannot be read.
+  Future<String?> networkType() async => _readNetworkType?.call();
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -159,6 +165,7 @@ class MiniAppHostActions {
     this.openSystemBluetoothSetting,
     this.makePhoneCall,
     this.sendSms,
+    this.networkType,
     this.exitMiniProgram,
     this.restartMiniProgram,
   });
@@ -193,6 +200,12 @@ class MiniAppHostActions {
 
   /// Opens the system SMS composer with the number and optional body.
   final Future<bool> Function(String phoneNumber, String? content)? sendSms;
+
+  /// The platform's current connection type, e.g. `wifi`, `4g`, `none`.
+  ///
+  /// Null when the host cannot measure it; the call then fails with
+  /// `API_UNSUPPORTED` instead of guessing a network.
+  final Future<String?> Function()? networkType;
 
   /// Closes the Mini App session. Called after the call is answered, so the
   /// page's success callback runs before the engine is torn down.
@@ -701,6 +714,17 @@ class MiniAppServiceHost {
           return;
         }
         await _respondOk(id);
+        return;
+      case 'wx.getNetworkType':
+        // The connection is measured live by the platform, not at launch: a
+        // Wi-Fi toggle or a dropped link is reflected in the next call.
+        final readNetwork = actions?.networkType;
+        final networkType = await readNetwork?.call();
+        if (networkType == null || networkType.trim().isEmpty) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id, <String, Object?>{'networkType': networkType});
         return;
       case 'wx.exitMiniProgram':
         final exit = actions?.exitMiniProgram;

@@ -911,6 +911,45 @@ test("wx.makePhoneCall and wx.sendSms post the OS composer request", async () =>
   );
 });
 
+test("wx.getNetworkType posts an empty request and settles both ways", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__network = "pending";
+    wx.getNetworkType({
+      success: function (result) { globalThis.__network = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__network = { ok: false, error: error }; },
+    });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.getNetworkType");
+  assert.deepEqual(request?.payload.params, {});
+  h.respond(String(request?.payload.id), { ok: true, result: { networkType: "wifi" } });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__network`)), {
+    ok: true,
+    result: { networkType: "wifi" },
+  });
+
+  h.evaluate(`
+    globalThis.__networkFail = "pending";
+    wx.getNetworkType().then(function (result) {
+      globalThis.__networkFail = { ok: true, result: result };
+    }, function (error) {
+      globalThis.__networkFail = { ok: false, error: error };
+    });
+  `);
+  const failed = h.messages.at(-1);
+  h.respond(String(failed?.payload.id), {
+    ok: false,
+    error: { code: "API_UNSUPPORTED", message: "The host cannot read the connection." },
+  });
+  await settle();
+  const answer = plain(h.read<{ ok: boolean; error: { code: string } }>(`globalThis.__networkFail`));
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, "API_UNSUPPORTED");
+});
+
 test("wx.exitMiniProgram settles through callbacks and Promise", async () => {
   const h = createHarness();
 

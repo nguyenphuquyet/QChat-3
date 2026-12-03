@@ -6,9 +6,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -461,6 +464,9 @@ internal class MiniAppWebViewHost(
             "batteryInfo" -> {
                 reply.success(readBatteryInfo())
             }
+            "networkType" -> {
+                reply.success(readNetworkType())
+            }
             else -> reply.notImplemented()
         }
     }
@@ -505,6 +511,61 @@ internal class MiniAppWebViewHost(
             )
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /// Reads the active connection type for `wx.getNetworkType`.
+    ///
+    /// Android exposes the transport (Wi-Fi, cellular, Ethernet) directly; the
+    /// cellular generation comes from the telephony service. A device that
+    /// denies the telephony read still answers `unknown`, never a made-up
+    /// generation, and a torn-down view answers null.
+    private fun readNetworkType(): String? {
+        if (disposed) return null
+        return try {
+            val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager ?: return null
+            val network = manager.activeNetwork ?: return "none"
+            val capabilities = manager.getNetworkCapabilities(network) ?: return "none"
+            when {
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                    cellularGeneration()
+                else -> "unknown"
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Maps the current cellular radio technology to WeChat's generation names.
+    private fun cellularGeneration(): String {
+        return try {
+            val telephony = webView.context.getSystemService(Context.TELEPHONY_SERVICE)
+                as? TelephonyManager ?: return "unknown"
+            when (telephony.dataNetworkType) {
+                TelephonyManager.NETWORK_TYPE_GPRS,
+                TelephonyManager.NETWORK_TYPE_EDGE,
+                TelephonyManager.NETWORK_TYPE_CDMA,
+                TelephonyManager.NETWORK_TYPE_1xRTT,
+                TelephonyManager.NETWORK_TYPE_IDEN,
+                TelephonyManager.NETWORK_TYPE_GSM -> "2g"
+                TelephonyManager.NETWORK_TYPE_UMTS,
+                TelephonyManager.NETWORK_TYPE_EVDO_0,
+                TelephonyManager.NETWORK_TYPE_EVDO_A,
+                TelephonyManager.NETWORK_TYPE_HSDPA,
+                TelephonyManager.NETWORK_TYPE_HSUPA,
+                TelephonyManager.NETWORK_TYPE_HSPA,
+                TelephonyManager.NETWORK_TYPE_EVDO_B,
+                TelephonyManager.NETWORK_TYPE_EHRPD,
+                TelephonyManager.NETWORK_TYPE_HSPAP -> "3g"
+                TelephonyManager.NETWORK_TYPE_LTE -> "4g"
+                TelephonyManager.NETWORK_TYPE_NR -> "5g"
+                else -> "unknown"
+            }
+        } catch (_: Exception) {
+            "unknown"
         }
     }
 

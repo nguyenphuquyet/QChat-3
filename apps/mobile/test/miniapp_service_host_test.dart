@@ -732,6 +732,64 @@ void main() {
     expect((response['error']! as Map<String, Object?>)['code'], 'API_INVALID_ARGUMENT');
   });
 
+  test('wx.getNetworkType answers the platform connection type', () async {
+    final h = _Harness(
+      actions: MiniAppHostActions(networkType: () async => 'wifi'),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'n1',
+                    'method': 'wx.getNetworkType',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isTrue);
+    expect(response['result'], <String, Object?>{'networkType': 'wifi'});
+  });
+
+  test('wx.getNetworkType fails when the host cannot measure the connection', () async {
+    for (final action in <Future<String?> Function()?>[
+      null,
+      () async => null,
+      () async => '  ',
+    ]) {
+      final h = _Harness(
+        actions: MiniAppHostActions(networkType: action),
+        responder: (name, payload) => name == 'open'
+            ? _envelope(
+                messages: <Object?>[
+                  <String, Object?>{
+                    'kind': 'host.request',
+                    'payload': <String, Object?>{
+                      'id': 'n2',
+                      'method': 'wx.getNetworkType',
+                      'params': <String, Object?>{},
+                    },
+                  },
+                ],
+              )
+            : _envelope(),
+      );
+      await h.host.start(h.bridge);
+      addTearDown(h.dispose);
+
+      final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+      expect(response['ok'], isFalse);
+      expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+    }
+  });
+
   test('wx.exitMiniProgram answers the call before closing the session', () async {
     var exited = 0;
     final h = _Harness(

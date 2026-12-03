@@ -1,5 +1,7 @@
+import CoreTelephony
 import Flutter
 import MessageUI
+import SystemConfiguration
 import UIKit
 import WebKit
 
@@ -317,8 +319,66 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
                 "level": Int((level * 100).rounded()),
                 "isCharging": state == .charging || state == .full,
             ])
+        case "networkType":
+            result(readNetworkType())
         default:
             result(FlutterMethodNotImplemented)
+        }
+    }
+
+    /// Reads the active connection type for `wx.getNetworkType`.
+    ///
+    /// The reachability flags answer Wi-Fi versus cellular without a user
+    /// prompt; the cellular generation comes from CoreTelephony. A device with
+    /// no path answers `none`, and a radio the SDK cannot name answers
+    /// `unknown`, never a made-up generation.
+    private func readNetworkType() -> String? {
+        guard !disposed else { return nil }
+        guard let reachability = SCNetworkReachabilityCreateWithName(nil, "apple.com") else {
+            return nil
+        }
+        var flags = SCNetworkReachabilityFlags()
+        guard SCNetworkReachabilityGetFlags(reachability, &flags) else {
+            return nil
+        }
+        if !flags.contains(.reachable) {
+            return "none"
+        }
+        if !flags.contains(.isWWAN) {
+            return "wifi"
+        }
+        return cellularGeneration()
+    }
+
+    /// Maps the current cellular radio technology to WeChat's generation names.
+    private func cellularGeneration() -> String {
+        let info = CTTelephonyNetworkInfo()
+        guard let technology = info.serviceCurrentRadioAccessTechnology?.values.first else {
+            return "unknown"
+        }
+        switch technology {
+        case CTRadioAccessTechnologyGPRS,
+             CTRadioAccessTechnologyEdge,
+             CTRadioAccessTechnologyCDMA1x:
+            return "2g"
+        case CTRadioAccessTechnologyWCDMA,
+             CTRadioAccessTechnologyHSDPA,
+             CTRadioAccessTechnologyHSUPA,
+             CTRadioAccessTechnologyCDMAEVDORev0,
+             CTRadioAccessTechnologyCDMAEVDORevA,
+             CTRadioAccessTechnologyCDMAEVDORevB,
+             CTRadioAccessTechnologyeHRPD:
+            return "3g"
+        case CTRadioAccessTechnologyLTE:
+            return "4g"
+        default:
+            if #available(iOS 14.1, *) {
+                if technology == CTRadioAccessTechnologyNR ||
+                    technology == CTRadioAccessTechnologyNRNSA {
+                    return "5g"
+                }
+            }
+            return "unknown"
         }
     }
 

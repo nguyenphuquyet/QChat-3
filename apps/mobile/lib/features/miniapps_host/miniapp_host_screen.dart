@@ -154,6 +154,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           openSystemBluetoothSetting: _controller.openSystemBluetoothSetting,
           openDialer: _controller.makePhoneCall,
           openSmsComposer: _controller.sendSms,
+          readNetworkType: _controller.networkType,
           readBatteryInfo: _controller.batteryInfo,
         );
         onReady(bridge).catchError((Object error) {

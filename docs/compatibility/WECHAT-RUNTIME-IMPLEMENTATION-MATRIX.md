@@ -919,7 +919,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0848 | `wx.onNetworkStatusChange` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0849 | `wx.offNetworkWeakChange` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0850 | `wx.offNetworkStatusChange` | Mạng | UNVERIFIED | MISSING | — | — |
-| WXAPI-0851 | `wx.getNetworkType` | Mạng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts` |
+| WXAPI-0851 | `wx.getNetworkType` | Mạng | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt`<br>`packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift`<br>`packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0852 | `wx.getLocalIPAddress` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0853 | `wx.getRandomValues` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0854 | `wx.setVisualEffectOnCapture` | Màn hình | UNVERIFIED | MISSING | — | — |

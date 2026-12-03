@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T13:06:48.704Z",
+  "generatedAt": "2026-12-03T13:24:24.534Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -15860,13 +15860,20 @@
       "sourceClassification": "UNVERIFIED",
       "status": "VERIFIED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift",
+        "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/api-host.test.ts"
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
       "limitations": "",
       "blocker": ""
