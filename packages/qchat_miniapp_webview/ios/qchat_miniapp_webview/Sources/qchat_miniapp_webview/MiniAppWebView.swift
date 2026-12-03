@@ -218,6 +218,20 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
                 started = false
             }
             result(nil)
+        case "userAgent":
+            // The renderer is this WKWebView, so `navigator.userAgent` inside the
+            // document is the real answer to wx.getRendererUserAgent. A
+            // torn-down view, or a platform that cannot report one, answers nil
+            // so the runtime fails with API_UNSUPPORTED instead of a made-up UA.
+            guard !disposed else {
+                result(nil)
+                return
+            }
+            webView.evaluateJavaScript("navigator.userAgent") { value, _ in
+                let agent = (value as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                result(agent?.isEmpty == false ? agent : nil)
+            }
         default:
             result(FlutterMethodNotImplemented)
         }

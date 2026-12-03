@@ -103,6 +103,7 @@ class _Harness {
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
     this.onPageMeta,
     this.actions,
+    Future<String?> Function()? readUserAgent,
   }) : fake = _FakeHost(responder: responder) {
     host = MiniAppServiceHost(
       engine: fake,
@@ -118,6 +119,7 @@ class _Harness {
       toast: toasts.add,
       showLoading: (title, mask) => loading.add('$title|$mask'),
       hideLoading: () => loading.add('hide'),
+      readUserAgent: readUserAgent,
     );
   }
 
@@ -454,6 +456,65 @@ void main() {
       expect(error['code'], 'API_UNSUPPORTED');
       expect(error['message'], contains('without a navigation bar'));
     }
+  });
+
+  test('wx.getRendererUserAgent answers the real WebView user agent', () async {
+    Map<String, Object?> envelopeFor(String id) => _envelope(
+      messages: <Object?>[
+        <String, Object?>{
+          'kind': 'host.request',
+          'payload': <String, Object?>{
+            'id': id,
+            'method': 'wx.getRendererUserAgent',
+            'params': <String, Object?>{},
+          },
+        },
+      ],
+    );
+
+    var opened = 0;
+    final h = _Harness(
+      readUserAgent: () async => 'Mozilla/5.0 (Linux; Android 14) QChat',
+      responder: (name, payload) {
+        if (name != 'open') return _envelope();
+        opened += 1;
+        expect(opened, 1);
+        return envelopeFor('u1');
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isTrue);
+    expect(response['result'], <String, Object?>{
+      'userAgent': 'Mozilla/5.0 (Linux; Android 14) QChat',
+    });
+  });
+
+  test('wx.getRendererUserAgent fails when the platform cannot read a UA', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 'u2',
+                    'method': 'wx.getRendererUserAgent',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
   });
 
   test('wx.showModal opens the host dialog and answers confirm/cancel', () async {

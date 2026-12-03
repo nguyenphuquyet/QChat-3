@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T10:47:09.864Z",
+  "generatedAt": "2026-12-03T11:31:33.756Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -3808,11 +3808,18 @@
       "sourceClassification": "UNVERIFIED",
       "status": "IMPLEMENTED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift",
         "packages/miniapp-contracts/src/apis.ts"
       ],
-      "testFiles": [],
-      "limitations": "Runtime code exists; no behavioural test names this API yet.",
+      "testFiles": [
+        "apps/mobile/test/miniapp_service_host_test.dart",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The native WebView user-agent read is implemented on Android (`settings.userAgentString`) and iOS (`navigator.userAgent`); it compiles in CI but has not run on a physical device. The JS-to-Dart routing is covered by Node and Dart host tests.",
       "blocker": ""
     },
     {

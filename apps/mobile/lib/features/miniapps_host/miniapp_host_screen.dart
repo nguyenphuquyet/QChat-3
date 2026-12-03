@@ -149,6 +149,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           toast: _showToast,
           showLoading: _showLoading,
           hideLoading: _hideLoading,
+          readUserAgent: _controller.userAgent,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');

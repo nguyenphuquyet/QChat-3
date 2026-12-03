@@ -28,7 +28,11 @@ leaves the engine as `bridge.request`, `host.sync` or `host.request`.
   (`didTimeout`, `timeRemaining`).
 - `wx.env` and `wx.getSkylineInfoSync` / `getSkylineInfo` (Skyline is honestly
   reported as unsupported because QChat renders with the System WebView).
-- `wx.getRendererUserAgent`, `wx.getDeviceBenchmarkInfo`,
+- `wx.getRendererUserAgent` returns the System WebView's real user agent:
+  Android reads `settings.userAgentString`, iOS evaluates `navigator.userAgent`
+  inside the page, and the Dart host answers with `{ userAgent }`. A platform
+  that cannot read it answers `API_UNSUPPORTED` instead of inventing a string.
+- `wx.getDeviceBenchmarkInfo`,
   `wx.getPluginUpdateManager` (fails with `API_UNSUPPORTED`: no plugin runtime),
   `wx.updateWeChatApp`.
 - `wx.postMessageToReferrerPage` / `MiniProgram`, `wx.preloadWebview`,
@@ -95,6 +99,9 @@ name because the registry validates `wx.<identifier>`.
   every Mini App page full screen with only the capsule, so there is no
   navigation bar, tab bar or pull-down surface to repaint; `<page-meta>` still
   tints the status bar.
+- `wx.getRendererUserAgent` is answered from the attached WebView controller
+  (`MiniAppWebViewController.userAgent()`), not from a hard-coded string. The
+  controller asks the native platform view over `qchat/miniapp/<viewId>`.
 
 ## Navigation bar and tab bar are honestly unsupported
 
@@ -121,10 +128,10 @@ stay real: they tint the status bar area drawn by `miniapp_host_screen.dart`.
 | `pnpm --filter @qchat/miniapp-device-host exec tsc --noEmit` | pass |
 | `pnpm --filter @qchat/miniapp-test-harness exec tsc --noEmit` | pass |
 | `pnpm test:miniapp` | pass (all packages) |
-| `wx-sdk.test.ts` | 36 pass |
+| `wx-sdk.test.ts` | 37 pass |
 | `host.test.ts` | 29 pass |
-| `miniapp_service_host_test.dart` | 22 pass |
-| `miniapp_host_screen_test.dart` + service host | 29 pass combined |
+| `miniapp_service_host_test.dart` | 24 pass |
+| `miniapp_host_screen_test.dart` + service host | 31 pass combined |
 | `flutter analyze --no-pub` | No issues found |
 | `pnpm check:miniapp` | pass (isolation, assets, service-host) |
 | `node scripts/build-miniapp-device-host.mjs` | `service-host.js` rebuilt |
@@ -151,11 +158,15 @@ Baseline before this batch was `VERIFIED 106`, `IMPLEMENTED 59`, `PARTIAL 9`,
 
 The 14 `BLOCKED` rows are the navigation-bar / background / tab-bar APIs above,
 curated in `docs/compatibility/wechat-runtime-overrides.json` with
-`PLATFORM_LIMITATION`.
+`PLATFORM_LIMITATION`. `wx.getRendererUserAgent` is curated as `IMPLEMENTED`
+because its native user-agent read compiles in CI but has not run on a physical
+device.
 
 ## Remaining PHASE 1 items
 
-- `wx.getRendererUserAgent`: needs a native WebView user-agent getter.
+- No unhandled regression remains. The `MISSING` rows are the hardware,
+  WeChat-service and not-yet-built API groups tracked in the generated matrix;
+  PHASE 2 (route) continues from here.
 
 ## Blockers
 

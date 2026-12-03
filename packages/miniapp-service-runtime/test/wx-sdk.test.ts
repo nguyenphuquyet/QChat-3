@@ -896,6 +896,24 @@ test("wx.env and the renderer probes come from the host", () => {
   assert.equal(typeof skyline.reason, "string");
 });
 
+test("wx.getRendererUserAgent settles with the host user agent", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__ua = null;
+    wx.getRendererUserAgent({
+      success: function (res) { globalThis.__ua = res.userAgent; },
+    });
+  `);
+  const message = h.messages.at(-1);
+  assert.equal(message?.payload.method, "wx.getRendererUserAgent");
+  h.respond(String(message?.payload.id), {
+    ok: true,
+    result: { userAgent: "Mozilla/5.0 (Linux; Android 14) QChat" },
+  });
+  await settle();
+  assert.equal(h.read("__ua"), "Mozilla/5.0 (Linux; Android 14) QChat");
+});
+
 test("referrer and preload APIs validate and post their request", async () => {
   const h = createHarness();
   h.evaluate(`

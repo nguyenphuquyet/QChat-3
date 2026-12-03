@@ -468,7 +468,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         systemInfo: systemInfo,
       ),
       storage: widget.storage,
-      actions: _hostActions(),
+      actions: _hostActions(bridge),
       onPageMeta: _onPageMeta,
       onFailure: (code, message) {
         if (!_launched) return;
@@ -504,7 +504,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
   /// drawn by the QChat design system, the clipboard and haptics are the
   /// platform's, and a surface the build cannot provide stays null so the page
   /// receives `API_UNSUPPORTED` instead of a fake success.
-  MiniAppHostActions _hostActions() => MiniAppHostActions(
+  MiniAppHostActions _hostActions(MiniAppHostBridge bridge) => MiniAppHostActions(
     showModal: _showModal,
     showActionSheet: _showActionSheet,
     setClipboard: (data) => Clipboard.setData(ClipboardData(text: data)),
@@ -516,6 +516,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       final feedback = heavy ? HapticFeedback.heavyImpact : HapticFeedback.selectionClick;
       unawaited(feedback());
     },
+    rendererUserAgent: bridge.userAgent,
   );
 
   Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {

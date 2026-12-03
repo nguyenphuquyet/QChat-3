@@ -88,6 +88,19 @@ class MiniAppWebViewController {
     await channel.invokeMethod<void>('destroy');
   }
 
+  /// The System WebView user agent that renders this page.
+  ///
+  /// Returns null before the platform view is attached, or when the platform
+  /// cannot read its own user agent. The caller answers `API_UNSUPPORTED`
+  /// instead of inventing a value.
+  Future<String?> userAgent() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<String>('userAgent');
+    final agent = value?.trim();
+    return agent == null || agent.isEmpty ? null : agent;
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');

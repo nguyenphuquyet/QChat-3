@@ -1861,14 +1861,14 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
   {
     name: "wx.getRendererUserAgent",
     summary: "Return the WebView user agent that renders Mini App pages.",
-    params: [p("success", "function", false, "Receives the user agent.")],
-    result: "string",
+    params: [p("success", "function", false, "Receives { userAgent }.")],
+    result: "object",
     calling: "callback",
     promise: true,
     permission: null,
     platforms: ["android", "ios"],
     errors: ["API_UNSUPPORTED"],
-    status: "Experimental",
+    status: "Supported",
     milestone: "M8",
   },
   {

@@ -403,6 +403,22 @@ internal class MiniAppWebViewHost(
                 }
                 reply.success(null)
             }
+            "userAgent" -> {
+                // The renderer is this WebView, so its configured user agent is
+                // the real answer to wx.getRendererUserAgent. A torn-down view,
+                // or a platform that cannot report one, answers null so the
+                // runtime fails with API_UNSUPPORTED instead of a made-up UA.
+                val agent = if (disposed) {
+                    null
+                } else {
+                    try {
+                        webView.settings.userAgentString
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                reply.success(agent?.takeIf { it.isNotBlank() })
+            }
             else -> reply.notImplemented()
         }
     }

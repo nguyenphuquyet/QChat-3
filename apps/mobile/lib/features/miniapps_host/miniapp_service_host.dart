@@ -28,17 +28,20 @@ class MiniAppHostBridge {
     required void Function(String message) toast,
     void Function(String title, bool mask)? showLoading,
     void Function()? hideLoading,
+    Future<String?> Function()? readUserAgent,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
        _showLoading = showLoading,
-       _hideLoading = hideLoading;
+       _hideLoading = hideLoading,
+       _readUserAgent = readUserAgent;
 
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
   final void Function(String title, bool mask)? _showLoading;
   final void Function()? _hideLoading;
+  final Future<String?> Function()? _readUserAgent;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -55,6 +58,9 @@ class MiniAppHostBridge {
 
   /// `wx.hideLoading`: dismiss the HUD, if one is visible.
   void hideLoading() => _hideLoading?.call();
+
+  /// The System WebView user agent, or null when the platform cannot read it.
+  Future<String?> userAgent() async => _readUserAgent?.call();
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -113,12 +119,19 @@ class MiniAppHostActions {
     this.getClipboard,
     this.vibrate,
     this.reportPerformance,
+    this.rendererUserAgent,
   });
 
   final Future<MiniAppModalResult?> Function(MiniAppModalRequest request)? showModal;
   final Future<int?> Function(MiniAppActionSheetRequest request)? showActionSheet;
   final Future<void> Function(String data)? setClipboard;
   final Future<String> Function()? getClipboard;
+
+  /// The System WebView user agent, for `wx.getRendererUserAgent`.
+  ///
+  /// Null when the host cannot read it; the call then fails with
+  /// `API_UNSUPPORTED` instead of inventing a string.
+  final Future<String?> Function()? rendererUserAgent;
 
   /// `heavy` is `wx.vibrateLong`, otherwise `wx.vibrateShort`.
   final void Function(bool heavy)? vibrate;
@@ -559,6 +572,17 @@ class MiniAppServiceHost {
       case 'wx.hideLoading':
         _bridge?.hideLoading();
         await _respondOk(id);
+        return;
+      case 'wx.getRendererUserAgent':
+        // The renderer is the System WebView, so its real user agent is the
+        // answer. A platform that cannot read it settles with API_UNSUPPORTED
+        // rather than an invented string.
+        final userAgent = await _bridge?.userAgent();
+        if (userAgent == null || userAgent.trim().isEmpty) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id, <String, Object?>{'userAgent': userAgent});
         return;
       case 'wx.setNavigationBarColor':
       case 'wx.setNavigationBarTitle':
