@@ -44,7 +44,7 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 146`,
-  `IMPLEMENTED 77`, `PARTIAL 8`, `MISSING 614`, `BLOCKED 14`, `UNSUPPORTED 20`,
+  `IMPLEMENTED 80`, `PARTIAL 8`, `MISSING 611`, `BLOCKED 14`, `UNSUPPORTED 20`,
   `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
@@ -55,7 +55,8 @@
   phone/SMS composer (`wx.makePhoneCall`, `wx.sendSms`), plus the device-host
   `wx.getWindowInfo` viewport answer, the platform battery for
   `wx.getBatteryInfo(Sync)` and the live platform connection for
-  `wx.getNetworkType`. PHASE 2 starts
+  `wx.getNetworkType`, plus the screen controls (`wx.setKeepScreenOn`,
+  `wx.getScreenBrightness`, `wx.setScreenBrightness`). PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

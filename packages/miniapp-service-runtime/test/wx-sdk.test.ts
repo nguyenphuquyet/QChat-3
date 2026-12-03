@@ -950,6 +950,63 @@ test("wx.getNetworkType posts an empty request and settles both ways", async () 
   assert.equal(answer.error.code, "API_UNSUPPORTED");
 });
 
+test("screen controls validate their arguments and settle", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__keep = "pending";
+    wx.setKeepScreenOn({
+      keepScreenOn: true,
+      success: function (result) { globalThis.__keep = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__keep = { ok: false, error: error }; },
+    });
+  `);
+  const keepRequest = h.messages.at(-1);
+  assert.equal(keepRequest?.payload.method, "wx.setKeepScreenOn");
+  assert.deepEqual(keepRequest?.payload.params, { keepScreenOn: true });
+  h.respond(String(keepRequest?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__keep`)), { ok: true, result: {} });
+
+  h.evaluate(`
+    globalThis.__bright = "pending";
+    wx.getScreenBrightness().then(function (result) {
+      globalThis.__bright = { ok: true, result: result };
+    }, function (error) {
+      globalThis.__bright = { ok: false, error: error };
+    });
+  `);
+  const brightRequest = h.messages.at(-1);
+  assert.equal(brightRequest?.payload.method, "wx.getScreenBrightness");
+  assert.deepEqual(brightRequest?.payload.params, {});
+  h.respond(String(brightRequest?.payload.id), { ok: true, result: { value: 0.42 } });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__bright`)), { ok: true, result: { value: 0.42 } });
+
+  h.evaluate(`
+    globalThis.__setBright = "pending";
+    wx.setScreenBrightness({
+      value: 0.25,
+      success: function (result) { globalThis.__setBright = { ok: true, result: result }; },
+      fail: function (error) { globalThis.__setBright = { ok: false, error: error }; },
+    });
+  `);
+  const setBrightRequest = h.messages.at(-1);
+  assert.equal(setBrightRequest?.payload.method, "wx.setScreenBrightness");
+  assert.deepEqual(setBrightRequest?.payload.params, { value: 0.25 });
+  h.respond(String(setBrightRequest?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__setBright`)), { ok: true, result: {} });
+
+  const invalid = (source: string) =>
+    h.read(
+      `(function () { try { ${source}; return "no-error"; } catch (error) { return error.code === "API_INVALID_ARGUMENT"; } })()`,
+    );
+  assert.equal(invalid(`wx.setKeepScreenOn({ keepScreenOn: "yes" })`), true);
+  assert.equal(invalid(`wx.setScreenBrightness({ value: 2 })`), true);
+  assert.equal(invalid(`wx.setScreenBrightness({ value: "0.5" })`), true);
+});
+
 test("wx.exitMiniProgram settles through callbacks and Promise", async () => {
   const h = createHarness();
 

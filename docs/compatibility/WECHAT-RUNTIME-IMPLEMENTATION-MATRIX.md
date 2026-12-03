@@ -8,9 +8,9 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 146 |
-| IMPLEMENTED | 77 |
+| IMPLEMENTED | 80 |
 | PARTIAL | 8 |
-| MISSING | 614 |
+| MISSING | 611 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -923,8 +923,8 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0852 | `wx.getLocalIPAddress` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0853 | `wx.getRandomValues` | Mạng | UNVERIFIED | MISSING | — | — |
 | WXAPI-0854 | `wx.setVisualEffectOnCapture` | Màn hình | UNVERIFIED | MISSING | — | — |
-| WXAPI-0855 | `wx.setScreenBrightness` | Màn hình | UNVERIFIED | MISSING | — | — |
-| WXAPI-0856 | `wx.setKeepScreenOn` | Màn hình | UNVERIFIED | MISSING | — | — |
+| WXAPI-0855 | `wx.setScreenBrightness` | Màn hình | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| WXAPI-0856 | `wx.setKeepScreenOn` | Màn hình | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0857 | `wx.onUserCaptureScreen` | Màn hình | UNVERIFIED | MISSING | — | — |
 | WXAPI-0858 | `wx.onScreenRecordingStateChanged` | Màn hình | UNVERIFIED | MISSING | — | — |
 | WXAPI-0859 | `wx.onGeneratePoster` | Màn hình | UNVERIFIED | MISSING | — | — |
@@ -932,7 +932,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0861 | `wx.offScreenRecordingStateChanged` | Màn hình | UNVERIFIED | MISSING | — | — |
 | WXAPI-0862 | `wx.offGeneratePoster` | Màn hình | UNVERIFIED | MISSING | — | — |
 | WXAPI-0863 | `wx.getScreenRecordingState` | Màn hình | UNVERIFIED | MISSING | — | — |
-| WXAPI-0864 | `wx.getScreenBrightness` | Màn hình | UNVERIFIED | MISSING | — | — |
+| WXAPI-0864 | `wx.getScreenBrightness` | Màn hình | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0865 | `wx.onKeyUp` | Bàn phím | UNVERIFIED | MISSING | — | — |
 | WXAPI-0866 | `wx.onKeyDown` | Bàn phím | UNVERIFIED | MISSING | — | — |
 | WXAPI-0867 | `wx.onKeyboardHeightChange` | Bàn phím | UNVERIFIED | MISSING | — | — |

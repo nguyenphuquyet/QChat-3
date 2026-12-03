@@ -529,6 +529,9 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     makePhoneCall: bridge.openDialer,
     sendSms: bridge.openSmsComposer,
     networkType: bridge.networkType,
+    setKeepScreenOn: bridge.keepScreenOn,
+    getScreenBrightness: bridge.screenBrightness,
+    setScreenBrightness: bridge.setScreenBrightness,
     exitMiniProgram: () {
       // Answer first, close on the next frame: popping the session route
       // disposes the engine, and the page's success callback must run first.

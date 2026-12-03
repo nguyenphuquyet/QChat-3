@@ -172,6 +172,39 @@ class MiniAppWebViewController {
     return type == null || type.isEmpty ? null : type;
   }
 
+  /// Keep the display awake. Returns false when the platform refuses, so the
+  /// caller fails `wx.setKeepScreenOn` instead of claiming success.
+  Future<bool> setKeepScreenOn(bool keepScreenOn) async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final accepted = await channel.invokeMethod<bool>('setKeepScreenOn', <String, Object?>{
+      'keepScreenOn': keepScreenOn,
+    });
+    return accepted ?? false;
+  }
+
+  /// Read the app window's brightness (0-1). Null when the platform cannot
+  /// report it, so the caller fails instead of returning a made-up value.
+  Future<double?> screenBrightness() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<num>('getScreenBrightness');
+    if (value == null) return null;
+    final brightness = value.toDouble();
+    return brightness < 0 || brightness > 1 ? null : brightness;
+  }
+
+  /// Set the app window's brightness (0-1). Returns false when the platform
+  /// refuses, so the caller fails `wx.setScreenBrightness`.
+  Future<bool> setScreenBrightness(double value) async {
+    final channel = _channel;
+    if (_disposed || channel == null) return false;
+    final accepted = await channel.invokeMethod<bool>('setScreenBrightness', <String, Object?>{
+      'value': value,
+    });
+    return accepted ?? false;
+  }
+
   void _attach(MethodChannel channel) {
     if (_disposed) {
       throw StateError('The Mini App WebView controller is disposed.');

@@ -151,6 +151,11 @@
     "blocker": "",
     "limitations": "The native WebView user-agent read is implemented on Android (`settings.userAgentString`) and iOS (`navigator.userAgent`); it compiles in CI but has not run on a physical device. The JS-to-Dart routing is covered by Node and Dart host tests."
   },
+  "wx.getScreenBrightness": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
   "wx.getWeRunData": {
     "status": "DEFERRED",
     "blocker": "",
@@ -464,6 +469,11 @@
     "blocker": "PLATFORM_LIMITATION: QChat draws no pull-down refresh surface.",
     "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
   },
+  "wx.setKeepScreenOn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
   "wx.setNavigationBarColor": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint.",
@@ -473,6 +483,11 @@
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render.",
     "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setScreenBrightness": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
   },
   "wx.setTabBarBadge": {
     "status": "BLOCKED",

@@ -1,7 +1,9 @@
 package com.qchat.miniapp.webview
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
@@ -467,6 +469,17 @@ internal class MiniAppWebViewHost(
             "networkType" -> {
                 reply.success(readNetworkType())
             }
+            "setKeepScreenOn" -> {
+                val enabled = (call.arguments as? Map<*, *>)?.get("keepScreenOn") as? Boolean
+                reply.success(if (enabled == null) false else setKeepScreenOn(enabled))
+            }
+            "getScreenBrightness" -> {
+                reply.success(readScreenBrightness())
+            }
+            "setScreenBrightness" -> {
+                val value = (call.arguments as? Map<*, *>)?.get("value") as? Number
+                reply.success(if (value == null) false else writeScreenBrightness(value.toDouble()))
+            }
             else -> reply.notImplemented()
         }
     }
@@ -567,6 +580,69 @@ internal class MiniAppWebViewHost(
         } catch (_: Exception) {
             "unknown"
         }
+    }
+
+    /// Keeps the display awake for the page that asked for it.
+    private fun setKeepScreenOn(enabled: Boolean): Boolean {
+        if (disposed) return false
+        return try {
+            webView.keepScreenOn = enabled
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /// Reads the app window brightness, falling back to the system level.
+    ///
+    /// A window that has no override reports -1; the system setting is then
+    /// converted from 0-255. A device that exposes neither returns null so the
+    /// runtime fails the call instead of inventing a value.
+    private fun readScreenBrightness(): Double? {
+        if (disposed) return null
+        return try {
+            val windowBrightness = activity()?.window?.attributes?.screenBrightness ?: -1f
+            val value = if (windowBrightness >= 0f) {
+                windowBrightness.toDouble()
+            } else {
+                Settings.System.getInt(
+                    webView.context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS,
+                    -1
+                ) / 255.0
+            }
+            if (value < 0.0 || value > 1.0) null else value
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Sets the app window brightness without the WRITE_SETTINGS permission.
+    ///
+    /// WeChat changes its own window, not the system level, so the user's
+    /// global brightness is left alone. A context without an Activity cannot
+    /// own a window and answers false.
+    private fun writeScreenBrightness(value: Double): Boolean {
+        if (disposed) return false
+        val window = activity()?.window ?: return false
+        return try {
+            val attributes = window.attributes
+            attributes.screenBrightness = value.toFloat().coerceIn(0f, 1f)
+            window.attributes = attributes
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /// The Activity that owns the window, walking Flutter's context wrappers.
+    private fun activity(): Activity? {
+        var context = webView.context
+        while (context is ContextWrapper) {
+            if (context is Activity) return context
+            context = context.baseContext
+        }
+        return null
     }
 
     private fun reportError(code: String, message: String) {

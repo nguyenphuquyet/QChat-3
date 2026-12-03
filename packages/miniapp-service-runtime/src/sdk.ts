@@ -2295,6 +2295,26 @@ export const SDK_SOURCE = String.raw`
   wx.getNetworkType = function (options) {
     return asyncCall("wx.getNetworkType", {}, options);
   };
+  // The screen controls belong to the host window: the page asks the platform to
+  // keep the display awake or to change the app window's brightness, and the
+  // host settles the call once the platform accepted it.
+  wx.setKeepScreenOn = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.keepScreenOn !== "boolean") {
+      throw { code: "API_INVALID_ARGUMENT", message: "keepScreenOn must be a boolean." };
+    }
+    return asyncCall("wx.setKeepScreenOn", { keepScreenOn: opts.keepScreenOn }, opts);
+  };
+  wx.getScreenBrightness = function (options) {
+    return asyncCall("wx.getScreenBrightness", {}, options);
+  };
+  wx.setScreenBrightness = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.value !== "number" || !isFinite(opts.value) || opts.value < 0 || opts.value > 1) {
+      throw { code: "API_INVALID_ARGUMENT", message: "value must be a number between 0 and 1." };
+    }
+    return asyncCall("wx.setScreenBrightness", { value: opts.value }, opts);
+  };
   wx.getBatteryInfoSync = function () {
     return syncCall("wx.getBatteryInfoSync", {});
   };

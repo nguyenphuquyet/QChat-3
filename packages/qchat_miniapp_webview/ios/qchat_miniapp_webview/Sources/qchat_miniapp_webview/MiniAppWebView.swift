@@ -321,6 +321,35 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             ])
         case "networkType":
             result(readNetworkType())
+        case "setKeepScreenOn":
+            guard !disposed,
+                  let arguments = call.arguments as? [String: Any],
+                  let enabled = arguments["keepScreenOn"] as? Bool else {
+                result(false)
+                return
+            }
+            UIApplication.shared.isIdleTimerDisabled = enabled
+            result(true)
+        case "getScreenBrightness":
+            guard !disposed else {
+                result(nil)
+                return
+            }
+            result(Double(UIScreen.main.brightness))
+        case "setScreenBrightness":
+            guard !disposed,
+                  let arguments = call.arguments as? [String: Any],
+                  let number = arguments["value"] as? NSNumber else {
+                result(false)
+                return
+            }
+            let value = number.doubleValue
+            guard value >= 0, value <= 1 else {
+                result(false)
+                return
+            }
+            UIScreen.main.brightness = CGFloat(value)
+            result(true)
         default:
             result(FlutterMethodNotImplemented)
         }

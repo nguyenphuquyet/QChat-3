@@ -34,6 +34,9 @@ class MiniAppHostBridge {
     Future<bool> Function(String phoneNumber)? openDialer,
     Future<bool> Function(String phoneNumber, String? content)? openSmsComposer,
     Future<String?> Function()? readNetworkType,
+    Future<bool> Function(bool keepScreenOn)? setKeepScreenOn,
+    Future<double?> Function()? readScreenBrightness,
+    Future<bool> Function(double value)? writeScreenBrightness,
     Future<Map<String, Object?>?> Function()? readBatteryInfo,
   }) : _send = send,
        _reportError = reportError,
@@ -46,6 +49,9 @@ class MiniAppHostBridge {
        _openDialer = openDialer,
        _openSmsComposer = openSmsComposer,
        _readNetworkType = readNetworkType,
+       _setKeepScreenOn = setKeepScreenOn,
+       _readScreenBrightness = readScreenBrightness,
+       _writeScreenBrightness = writeScreenBrightness,
        _readBatteryInfo = readBatteryInfo;
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
@@ -58,6 +64,9 @@ class MiniAppHostBridge {
   final Future<bool> Function(String phoneNumber)? _openDialer;
   final Future<bool> Function(String phoneNumber, String? content)? _openSmsComposer;
   final Future<String?> Function()? _readNetworkType;
+  final Future<bool> Function(bool keepScreenOn)? _setKeepScreenOn;
+  final Future<double?> Function()? _readScreenBrightness;
+  final Future<bool> Function(double value)? _writeScreenBrightness;
   final Future<Map<String, Object?>?> Function()? _readBatteryInfo;
 
   /// Send one full bridge event to the page.
@@ -102,6 +111,17 @@ class MiniAppHostBridge {
 
   /// The platform's current connection type, or null when it cannot be read.
   Future<String?> networkType() async => _readNetworkType?.call();
+
+  /// Whether the platform accepted the keep-awake request.
+  Future<bool> keepScreenOn(bool keepScreenOn) async =>
+      (await _setKeepScreenOn?.call(keepScreenOn)) ?? false;
+
+  /// The app window's brightness (0-1), or null when it cannot be read.
+  Future<double?> screenBrightness() async => _readScreenBrightness?.call();
+
+  /// Whether the platform accepted the brightness change.
+  Future<bool> setScreenBrightness(double value) async =>
+      (await _writeScreenBrightness?.call(value)) ?? false;
 }
 
 /// A `wx.showModal` request, already validated by the runtime.
@@ -166,6 +186,9 @@ class MiniAppHostActions {
     this.makePhoneCall,
     this.sendSms,
     this.networkType,
+    this.setKeepScreenOn,
+    this.getScreenBrightness,
+    this.setScreenBrightness,
     this.exitMiniProgram,
     this.restartMiniProgram,
   });
@@ -206,6 +229,17 @@ class MiniAppHostActions {
   /// Null when the host cannot measure it; the call then fails with
   /// `API_UNSUPPORTED` instead of guessing a network.
   final Future<String?> Function()? networkType;
+
+  /// Keeps the display awake. Returns false when the platform refuses, so the
+  /// call fails with `API_UNSUPPORTED`.
+  final Future<bool> Function(bool keepScreenOn)? setKeepScreenOn;
+
+  /// The app window's brightness (0-1), or null when it cannot be read.
+  final Future<double?> Function()? getScreenBrightness;
+
+  /// Sets the app window's brightness (0-1). Returns false when the platform
+  /// refuses, so the call fails with `API_UNSUPPORTED`.
+  final Future<bool> Function(double value)? setScreenBrightness;
 
   /// Closes the Mini App session. Called after the call is answered, so the
   /// page's success callback runs before the engine is torn down.
@@ -725,6 +759,41 @@ class MiniAppServiceHost {
           return;
         }
         await _respondOk(id, <String, Object?>{'networkType': networkType});
+        return;
+      case 'wx.setKeepScreenOn':
+        final keepScreenOn = map['keepScreenOn'];
+        if (keepScreenOn is! bool) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'keepScreenOn must be a boolean.');
+          return;
+        }
+        final keepAwake = actions?.setKeepScreenOn;
+        if (keepAwake == null || !await keepAwake(keepScreenOn)) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
+        return;
+      case 'wx.getScreenBrightness':
+        final readBrightness = actions?.getScreenBrightness;
+        final brightness = await readBrightness?.call();
+        if (brightness == null || brightness < 0 || brightness > 1) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id, <String, Object?>{'value': brightness});
+        return;
+      case 'wx.setScreenBrightness':
+        final value = map['value'];
+        if (value is! num || value < 0 || value > 1) {
+          await _respondError(id, 'API_INVALID_ARGUMENT', 'value must be between 0 and 1.');
+          return;
+        }
+        final writeBrightness = actions?.setScreenBrightness;
+        if (writeBrightness == null || !await writeBrightness(value.toDouble())) {
+          await _unsupported(id, method);
+          return;
+        }
+        await _respondOk(id);
         return;
       case 'wx.exitMiniProgram':
         final exit = actions?.exitMiniProgram;

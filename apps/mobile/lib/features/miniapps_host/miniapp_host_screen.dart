@@ -155,6 +155,9 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           openDialer: _controller.makePhoneCall,
           openSmsComposer: _controller.sendSms,
           readNetworkType: _controller.networkType,
+          setKeepScreenOn: _controller.setKeepScreenOn,
+          readScreenBrightness: _controller.screenBrightness,
+          writeScreenBrightness: _controller.setScreenBrightness,
           readBatteryInfo: _controller.batteryInfo,
         );
         onReady(bridge).catchError((Object error) {

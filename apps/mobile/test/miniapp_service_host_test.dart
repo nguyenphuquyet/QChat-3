@@ -790,6 +790,134 @@ void main() {
     }
   });
 
+  test('wx.setKeepScreenOn forwards the flag and fails when refused', () async {
+    Future<_Harness> run(Future<bool> Function(bool) action) async {
+      final h = _Harness(
+        actions: MiniAppHostActions(setKeepScreenOn: action),
+        responder: (name, payload) => name == 'open'
+            ? _envelope(
+                messages: <Object?>[
+                  <String, Object?>{
+                    'kind': 'host.request',
+                    'payload': <String, Object?>{
+                      'id': 'k1',
+                      'method': 'wx.setKeepScreenOn',
+                      'params': <String, Object?>{'keepScreenOn': true},
+                    },
+                  },
+                ],
+              )
+            : _envelope(),
+      );
+      await h.host.start(h.bridge);
+      addTearDown(h.dispose);
+      return h;
+    }
+
+    final requested = <bool>[];
+    final ok = await run((value) async {
+      requested.add(value);
+      return true;
+    });
+    expect(requested, <bool>[true]);
+    final okResponse = ok.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(okResponse['ok'], isTrue);
+
+    final refused = await run((_) async => false);
+    final refusedResponse =
+        refused.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(refusedResponse['ok'], isFalse);
+    expect((refusedResponse['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+  });
+
+  test('wx.getScreenBrightness answers the window value or fails', () async {
+    Future<_Harness> run(Future<double?> Function() action) async {
+      final h = _Harness(
+        actions: MiniAppHostActions(getScreenBrightness: action),
+        responder: (name, payload) => name == 'open'
+            ? _envelope(
+                messages: <Object?>[
+                  <String, Object?>{
+                    'kind': 'host.request',
+                    'payload': <String, Object?>{
+                      'id': 'b1',
+                      'method': 'wx.getScreenBrightness',
+                      'params': <String, Object?>{},
+                    },
+                  },
+                ],
+              )
+            : _envelope(),
+      );
+      await h.host.start(h.bridge);
+      addTearDown(h.dispose);
+      return h;
+    }
+
+    final ok = await run(() async => 0.42);
+    final okResponse = ok.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(okResponse['ok'], isTrue);
+    expect(okResponse['result'], <String, Object?>{'value': 0.42});
+
+    for (final action in <Future<double?> Function()?>[
+      null,
+      () async => null,
+      () async => -0.1,
+      () async => 1.5,
+    ]) {
+      final refused = await run(action ?? () async => null);
+      final response = refused.fake.commands.last.payload['response']! as Map<String, Object?>;
+      expect(response['ok'], isFalse);
+      expect((response['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+    }
+  });
+
+  test('wx.setScreenBrightness forwards the value and rejects an invalid one', () async {
+    Future<_Harness> run(Object? value, Future<bool> Function(double) action) async {
+      final h = _Harness(
+        actions: MiniAppHostActions(setScreenBrightness: action),
+        responder: (name, payload) => name == 'open'
+            ? _envelope(
+                messages: <Object?>[
+                  <String, Object?>{
+                    'kind': 'host.request',
+                    'payload': <String, Object?>{
+                      'id': 'b2',
+                      'method': 'wx.setScreenBrightness',
+                      'params': <String, Object?>{'value': value},
+                    },
+                  },
+                ],
+              )
+            : _envelope(),
+      );
+      await h.host.start(h.bridge);
+      addTearDown(h.dispose);
+      return h;
+    }
+
+    final values = <double>[];
+    final ok = await run(0.3, (value) async {
+      values.add(value);
+      return true;
+    });
+    expect(values, <double>[0.3]);
+    final okResponse = ok.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(okResponse['ok'], isTrue);
+
+    final refused = await run(0.8, (_) async => false);
+    final refusedResponse =
+        refused.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(refusedResponse['ok'], isFalse);
+    expect((refusedResponse['error']! as Map<String, Object?>)['code'], 'API_UNSUPPORTED');
+
+    final invalid = await run(1.5, (_) async => true);
+    final invalidResponse =
+        invalid.fake.commands.last.payload['response']! as Map<String, Object?>;
+    expect(invalidResponse['ok'], isFalse);
+    expect((invalidResponse['error']! as Map<String, Object?>)['code'], 'API_INVALID_ARGUMENT');
+  });
+
   test('wx.exitMiniProgram answers the call before closing the session', () async {
     var exited = 0;
     final h = _Harness(

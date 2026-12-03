@@ -1363,6 +1363,45 @@
       milestone: "M7"
     },
     {
+      name: "wx.setKeepScreenOn",
+      summary: "Keep the display awake while the page asks for it.",
+      params: [p("keepScreenOn", "boolean", true, "Whether the screen should stay on.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getScreenBrightness",
+      summary: "Read the app window's screen brightness (0-1).",
+      params: [p("success", "function", false, "Receives `{value}`.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setScreenBrightness",
+      summary: "Set the app window's screen brightness (0-1).",
+      params: [p("value", "number", true, "Brightness from 0 (dark) to 1 (bright).")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "wx.getBatteryInfo",
       summary: "Ask the host for the battery level and charging state.",
       params: [p("success", "function", false, "Receives `{level, isCharging}`.")],
@@ -6677,6 +6716,26 @@ true;`;
   };
   wx.getNetworkType = function (options) {
     return asyncCall("wx.getNetworkType", {}, options);
+  };
+  // The screen controls belong to the host window: the page asks the platform to
+  // keep the display awake or to change the app window's brightness, and the
+  // host settles the call once the platform accepted it.
+  wx.setKeepScreenOn = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.keepScreenOn !== "boolean") {
+      throw { code: "API_INVALID_ARGUMENT", message: "keepScreenOn must be a boolean." };
+    }
+    return asyncCall("wx.setKeepScreenOn", { keepScreenOn: opts.keepScreenOn }, opts);
+  };
+  wx.getScreenBrightness = function (options) {
+    return asyncCall("wx.getScreenBrightness", {}, options);
+  };
+  wx.setScreenBrightness = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.value !== "number" || !isFinite(opts.value) || opts.value < 0 || opts.value > 1) {
+      throw { code: "API_INVALID_ARGUMENT", message: "value must be a number between 0 and 1." };
+    }
+    return asyncCall("wx.setScreenBrightness", { value: opts.value }, opts);
   };
   wx.getBatteryInfoSync = function () {
     return syncCall("wx.getBatteryInfoSync", {});
