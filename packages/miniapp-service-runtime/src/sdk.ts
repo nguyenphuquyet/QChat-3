@@ -45,13 +45,31 @@ export const SDK_SOURCE = String.raw`
   var opened = new Set();
   var launchOptions = { path: "", query: {}, scene: 1001 };
   var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
+  var routeListeners = {
+    beforePageLoad: [], afterPageLoad: [], beforePageUnload: [], afterPageUnload: [],
+    beforeAppRoute: [], appRoute: [], appRouteDone: []
+  };
+  var lazyLoadListeners = [];
+  var audioInterruptionListeners = { begin: [], end: [] };
+  var apiCategoryListeners = [];
+  var apiCategory = "default";
+  var networkStatusListeners = [];
+  var keyboardHeightListeners = [];
+  // Performance entries live in the engine, not in the host: wx.getPerformance()
+  // must answer synchronously and a page can mark before the first render.
+  var perfOrigin = Date.now();
+  var perfBufferSize = 1024;
+  var perfEntries = [];
+  var perfObservers = [];
+  var idleSeq = 0;
+  var idleHandles = Object.create(null);
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
   // Task objects (upload/download/socket) live here; the host addresses them by
   // the id the SDK generated, never by a host handle (ADR 015).
   var tasks = Object.create(null);
-  var taskSeq = { u: 0, d: 0, w: 0 };
+  var taskSeq = { u: 0, d: 0, w: 0, p: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -131,6 +149,54 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < bytes.length; index += 1) text += String.fromCharCode(bytes[index]);
     return text;
   }
+  // The engine's text codec: the file manager and the string/ArrayBuffer APIs
+  // need UTF-8 without depending on TextEncoder, which QuickJS may not ship.
+  function utf8Encode(input) {
+    var source = String(input);
+    var bytes = [];
+    for (var index = 0; index < source.length; index += 1) {
+      var code = source.charCodeAt(index);
+      if (code >= 55296 && code <= 56319 && index + 1 < source.length) {
+        var next = source.charCodeAt(index + 1);
+        if (next >= 56320 && next <= 57343) {
+          code = 65536 + ((code - 55296) << 10) + (next - 56320);
+          index += 1;
+        }
+      }
+      if (code < 128) bytes.push(code);
+      else if (code < 2048) bytes.push(192 | (code >> 6), 128 | (code & 63));
+      else if (code < 65536) bytes.push(224 | (code >> 12), 128 | ((code >> 6) & 63), 128 | (code & 63));
+      else bytes.push(240 | (code >> 18), 128 | ((code >> 12) & 63), 128 | ((code >> 6) & 63), 128 | (code & 63));
+    }
+    return bytes;
+  }
+  function utf8Decode(bytes) {
+    var text = "";
+    for (var index = 0; index < bytes.length;) {
+      var first = bytes[index];
+      index += 1;
+      var code = 65533;
+      if (first < 128) code = first;
+      else if ((first & 224) === 192 && index < bytes.length) {
+        code = ((first & 31) << 6) | (bytes[index] & 63);
+        index += 1;
+      } else if ((first & 240) === 224 && index + 1 < bytes.length) {
+        code = ((first & 15) << 12) | ((bytes[index] & 63) << 6) | (bytes[index + 1] & 63);
+        index += 2;
+      } else if ((first & 248) === 240 && index + 2 < bytes.length) {
+        code = ((first & 7) << 18) | ((bytes[index] & 63) << 12) |
+          ((bytes[index + 1] & 63) << 6) | (bytes[index + 2] & 63);
+        index += 3;
+      }
+      if (code > 65535) {
+        code -= 65536;
+        text += String.fromCharCode(55296 + (code >> 10), 56320 + (code & 1023));
+      } else {
+        text += String.fromCharCode(code);
+      }
+    }
+    return text;
+  }
   function microtask(callback) {
     if (typeof globalThis.queueMicrotask === "function") globalThis.queueMicrotask(callback);
     else Promise.resolve().then(callback);
@@ -178,7 +244,15 @@ export const SDK_SOURCE = String.raw`
     for (var key in patch) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) applyPath(page.data, key, clone(patch[key]));
     }
-    if (opened.has(page.pageId)) {
+    if (page.__qchatGrouping) {
+      // groupSetData paints once, after the callback returns.
+      if (!page.__qchatGroupPatch) page.__qchatGroupPatch = {};
+      for (var groupedKey in patch) {
+        if (Object.prototype.hasOwnProperty.call(patch, groupedKey)) {
+          page.__qchatGroupPatch[groupedKey] = clone(patch[groupedKey]);
+        }
+      }
+    } else if (opened.has(page.pageId)) {
       post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
     }
     if (typeof callback === "function") callback();
@@ -287,6 +361,9 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < behaviors.length; index += 1) {
       mergeBehavior(merged, behaviors[index], seen);
     }
+    // Keep the composed chain so this.hasBehavior(behavior) can answer for a
+    // direct or nested behavior without re-walking the definitions.
+    merged.__qchatBehaviors = seen.slice();
     // The component's own members override a behavior's members. Compose the
     // lifetime callbacks rather than dropping one.
     var compose = function (field) {
@@ -616,9 +693,31 @@ export const SDK_SOURCE = String.raw`
       instance.getRelationNodes = function (relative) {
         return relationNodes(instance, relative);
       };
+      instance.selectOwnerComponent = function () {
+        var owners = ancestorComponentKeys(instance.key);
+        for (var ownerIndex = 0; ownerIndex < owners.length; ownerIndex += 1) {
+          var owner = componentInstances[owners[ownerIndex]];
+          if (owner) return owner;
+        }
+        return null;
+      };
+      instance.hasBehavior = function (behavior) {
+        return instance.__qchatBehaviors.indexOf(behavior) !== -1;
+      };
+      instance.getPageId = function () {
+        return pageId;
+      };
+      instance.clearAnimation = function (selector, callback) {
+        var target = typeof selector === "string" ? selector : "";
+        var done = typeof selector === "function" ? selector : callback;
+        var promise = pageCommand("clearAnimation", { selector: target });
+        if (typeof done === "function") promise.then(done, done);
+        return promise;
+      };
       instance.createSelectorQuery = function () {
         return wx.createSelectorQuery();
       };
+      instance.__qchatBehaviors = def.__qchatBehaviors || [];
       componentInstances[key] = instance;
       // Component methods belong to the instance too, so an instance can call
       // this.onTap() from another method and from a lifetime, as the docs show.
@@ -844,10 +943,12 @@ export const SDK_SOURCE = String.raw`
 
   function unload(page) {
     var options = pageOptions(page);
+    routeEvent("beforePageUnload", page.route, page.options, page);
     if (typeof options.onHide === "function") options.onHide.call(page);
     if (typeof options.onUnload === "function") options.onUnload.call(page);
     opened.delete(page.pageId);
     post("page.close", { pageId: page.pageId, route: page.route });
+    routeEvent("afterPageUnload", page.route, page.options, page);
   }
 
   function routeFromUrl(url) {
@@ -935,6 +1036,7 @@ export const SDK_SOURCE = String.raw`
     }
     function measure() {
       scheduled = false;
+      if (targets.length === 0) return;
       var win = windowSize();
       var viewport = {
         left: 0,
@@ -946,7 +1048,7 @@ export const SDK_SOURCE = String.raw`
         ? queryRect(relative.selector)
         : Promise.resolve(null);
       relativeQuery.then(function (relativeRect) {
-        var frame = relative.kind === "selector" && relativeRect
+        var base = relative.kind === "selector" && relativeRect
           ? {
             left: relativeRect.left,
             top: relativeRect.top,
@@ -954,6 +1056,15 @@ export const SDK_SOURCE = String.raw`
             bottom: relativeRect.bottom
           }
           : viewport;
+        // WeChat's margins expand the reference area: negative space outside the
+        // viewport or the relative node still counts as visible.
+        var margins = relative.margins || {};
+        var frame = {
+          left: Number(base.left) - (Number(margins.left) || 0),
+          top: Number(base.top) - (Number(margins.top) || 0),
+          right: Number(base.right) + (Number(margins.right) || 0),
+          bottom: Number(base.bottom) + (Number(margins.bottom) || 0)
+        };
         for (var index = 0; index < targets.length; index += 1) {
           (function (target) {
             queryRect(target.selector).then(function (rect) {
@@ -1020,10 +1131,13 @@ export const SDK_SOURCE = String.raw`
     var options = pageDefs[route];
     if (!options) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
     if (stack.length >= MAX_STACK) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
+    var navigationStart = Date.now();
     if (hidePrevious !== false) {
       var previous = stack[stack.length - 1];
       if (previous && typeof pageOptions(previous).onHide === "function") pageOptions(previous).onHide.call(previous);
     }
+    routeEvent("beforeAppRoute", route, query);
+    routeEvent("beforePageLoad", route, query);
     var page = {
       pageId: pageId,
       route: route,
@@ -1046,6 +1160,32 @@ export const SDK_SOURCE = String.raw`
     }
     page.setData = setData;
     page.getOpenerEventChannel = function () { return page.__qchatOpenerChannel; };
+    page.getPageId = function () { return pageId; };
+    page.getTabBar = function () { return null; };
+    page.groupSetData = function (callback) {
+      if (typeof callback !== "function") return;
+      page.__qchatGroupDepth = (page.__qchatGroupDepth || 0) + 1;
+      page.__qchatGrouping = true;
+      try {
+        callback();
+      } finally {
+        page.__qchatGroupDepth -= 1;
+        if (page.__qchatGroupDepth > 0) return;
+        page.__qchatGrouping = false;
+        var patch = page.__qchatGroupPatch || {};
+        page.__qchatGroupPatch = null;
+        if (opened.has(page.pageId) && Object.keys(patch).length > 0) {
+          post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
+        }
+      }
+    };
+    page.clearAnimation = function (selector, callback) {
+      var target = typeof selector === "string" ? selector : "";
+      var done = typeof selector === "function" ? selector : callback;
+      var promise = pageCommand("clearAnimation", { selector: target });
+      if (typeof done === "function") promise.then(done, done);
+      return promise;
+    };
     page.createSelectorQuery = function () { return wx.createSelectorQuery(); };
     page.createIntersectionObserver = function (observerOptions) { return pageIntersectionObserver(observerOptions); };
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
@@ -1060,6 +1200,9 @@ export const SDK_SOURCE = String.raw`
     }
     post("page.open", { pageId: pageId, route: route, data: clone(page.data) });
     opened.add(pageId);
+    perfAdd(route, "navigation", navigationStart - perfOrigin, Date.now() - navigationStart);
+    routeEvent("afterPageLoad", route, query, page);
+    routeEvent("appRoute", route, query, page);
     // onReady runs after the first render. The host handles page.open
     // synchronously, so a zero-delay task is after the page is on screen.
     nativeSetTimeout(function () {
@@ -1067,6 +1210,8 @@ export const SDK_SOURCE = String.raw`
       page.__qchatReady = true;
       if (typeof options.onReady === "function") options.onReady.call(page);
       notifyPageLifetimes(pageId, "show");
+      perfAdd(route, "render", navigationStart - perfOrigin, Date.now() - navigationStart);
+      routeEvent("appRouteDone", route, query, page);
     }, 0);
     return { ok: true, pageId: pageId, data: clone(page.data) };
   }
@@ -1200,6 +1345,28 @@ export const SDK_SOURCE = String.raw`
       if (index !== -1) list.splice(index, 1);
     };
   }
+  function subscribe(list, callback) {
+    if (typeof callback === "function" && list.indexOf(callback) === -1) list.push(callback);
+  }
+  function unsubscribe(list, callback) {
+    if (callback === undefined) {
+      list.length = 0;
+      return;
+    }
+    var index = list.indexOf(callback);
+    if (index !== -1) list.splice(index, 1);
+  }
+  function notify(list, args) {
+    var current = list.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try { current[index].apply(null, args || []); } catch (error) { /* one listener cannot stop the rest */ }
+    }
+  }
+  function routeEvent(name, route, query, page) {
+    var detail = { path: route, route: route, query: clone(query || {}) };
+    if (page) detail.pageId = page.pageId;
+    notify(routeListeners[name], [detail]);
+  }
   globalThis.__qchatClearTimers = function () {
     timers.forEach(function (id) { nativeClearTimeout(id); nativeClearInterval(id); });
     timers.clear();
@@ -1219,6 +1386,45 @@ export const SDK_SOURCE = String.raw`
         current[index]({ theme: value });
       } catch (error) {
         // A listener must not stop the others or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
+  // The platform pushes every connectivity change; a page that never subscribed
+  // pays nothing beyond this function call. Each listener gets a fresh object so
+  // one listener cannot mutate what another receives.
+  globalThis.__qchatNetworkStatusChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    if (!event || typeof event !== "object") return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var isConnected = event.isConnected === true;
+    var networkType = typeof event.networkType === "string" && event.networkType.length > 0
+      ? event.networkType
+      : "unknown";
+    var current = networkStatusListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ isConnected: isConnected, networkType: networkType });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
+  // The host reports the on-screen keyboard height as Flutter lays it out. A
+  // value already reported is not re-emitted, and a page that never subscribed
+  // pays nothing beyond this function call.
+  globalThis.__qchatKeyboardHeightChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    var height = typeof event === "number" ? event : event && typeof event.height === "number" ? event.height : NaN;
+    if (!isFinite(height) || height < 0) return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var current = keyboardHeightListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ height: height });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
       }
     }
     return { ok: true };
@@ -1277,8 +1483,20 @@ export const SDK_SOURCE = String.raw`
   // callback/Promise form. Reading the sync value and delivering it in a
   // microtask behaves the same for page code and keeps working on the device
   // engine, where the asynchronous bridge does not implement these calls.
-  function asyncFromSync(syncMethod, params, options) {
-    var opts = options && typeof options === "object" ? options : {};
+  // An API the host cannot provide still has to settle: the fail/complete
+  // callbacks run on a microtask and the returned Promise rejects with the
+  // WeChat error object, never a synchronous throw and never a fake success.
+  function unsupportedCall(message) {
+    return function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var error = { code: "API_UNSUPPORTED", message: message };
+      var promise = observe(Promise.reject(error));
+      if (typeof opts.fail === "function") microtask(function () { opts.fail(error); });
+      if (typeof opts.complete === "function") microtask(function () { opts.complete(error); });
+      return promise;
+    };
+  }
+  function asyncFromSync(syncMethod, params, options) {    var opts = options && typeof options === "object" ? options : {};
     return observe(new Promise(function (resolve, reject) {
       microtask(function () {
         try {
@@ -1302,8 +1520,54 @@ export const SDK_SOURCE = String.raw`
     return options[name];
   }
 
+  // WeChat takes #RRGGBB or #RRGGBBAA for its chrome colours. A named colour
+  // ("white") is not accepted by the real API either, so it is rejected here
+  // rather than silently sent to the host.
+  function colorString(value, name) {
+    if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: name + " must be a #RRGGBB or #RRGGBBAA colour." };
+    }
+    return value;
+  }
+
   function storageKey(options) {
     return requiredString(options, "key");
+  }
+
+  // wx.batchSetStorageSync takes [{ key, value }], while the single-key
+  // wx.setStorageSync calls its payload data. The pair is validated here so a
+  // bad entry rejects before the host is asked to persist anything.
+  function storageKvList(value) {
+    if (!Array.isArray(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "kvList must be an array of { key, value }." };
+    }
+    var list = [];
+    for (var index = 0; index < value.length; index += 1) {
+      var item = value[index];
+      if (!item || typeof item !== "object") {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList[" + index + "] must be an object." };
+      }
+      if (typeof item.key !== "string" || item.key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList[" + index + "].key must be a non-empty string." };
+      }
+      list.push({ key: item.key, value: clone(item.value) });
+    }
+    return list;
+  }
+
+  function storageKeyList(value) {
+    if (!Array.isArray(value)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "keyList must be an array of keys." };
+    }
+    var keys = [];
+    for (var index = 0; index < value.length; index += 1) {
+      var key = value[index];
+      if (typeof key !== "string" || key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "keyList[" + index + "] must be a non-empty string." };
+      }
+      keys.push(key);
+    }
+    return keys;
   }
 
   function pickRequest(options) {
@@ -1329,6 +1593,57 @@ export const SDK_SOURCE = String.raw`
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+
+  // Route listeners. Every navigation step the SDK performs is observable, so a
+  // framework plugin can measure a route without wrapping navigateTo.
+  wx.onBeforePageLoad = function (callback) { subscribe(routeListeners.beforePageLoad, callback); };
+  wx.offBeforePageLoad = function (callback) { unsubscribe(routeListeners.beforePageLoad, callback); };
+  wx.onAfterPageLoad = function (callback) { subscribe(routeListeners.afterPageLoad, callback); };
+  wx.offAfterPageLoad = function (callback) { unsubscribe(routeListeners.afterPageLoad, callback); };
+  wx.onBeforePageUnload = function (callback) { subscribe(routeListeners.beforePageUnload, callback); };
+  wx.offBeforePageUnload = function (callback) { unsubscribe(routeListeners.beforePageUnload, callback); };
+  wx.onAfterPageUnload = function (callback) { subscribe(routeListeners.afterPageUnload, callback); };
+  wx.offAfterPageUnload = function (callback) { unsubscribe(routeListeners.afterPageUnload, callback); };
+  wx.onBeforeAppRoute = function (callback) { subscribe(routeListeners.beforeAppRoute, callback); };
+  wx.offBeforeAppRoute = function (callback) { unsubscribe(routeListeners.beforeAppRoute, callback); };
+  wx.onAppRoute = function (callback) { subscribe(routeListeners.appRoute, callback); };
+  wx.offAppRoute = function (callback) { unsubscribe(routeListeners.appRoute, callback); };
+  wx.onAppRouteDone = function (callback) { subscribe(routeListeners.appRouteDone, callback); };
+  wx.offAppRouteDone = function (callback) { unsubscribe(routeListeners.appRouteDone, callback); };
+
+  // A subpackage that fails to download never loads its page; the host reports
+  // the failure and the listener sees the same 4-field event object.
+  wx.onLazyLoadError = function (callback) { subscribe(lazyLoadListeners, callback); };
+  wx.offLazyLoadError = function (callback) { unsubscribe(lazyLoadListeners, callback); };
+
+  // Background audio interruption is driven by the host audio session.
+  wx.onAudioInterruptionBegin = function (callback) { subscribe(audioInterruptionListeners.begin, callback); };
+  wx.offAudioInterruptionBegin = function (callback) { unsubscribe(audioInterruptionListeners.begin, callback); };
+  wx.onAudioInterruptionEnd = function (callback) { subscribe(audioInterruptionListeners.end, callback); };
+  wx.offAudioInterruptionEnd = function (callback) { unsubscribe(audioInterruptionListeners.end, callback); };
+
+  // The API category changes when the host enters a plugin/special scene. The
+  // runtime keeps the value and tells the listeners the same event object.
+  wx.getApiCategory = function () { return apiCategory; };
+  wx.onApiCategoryChange = function (callback) { subscribe(apiCategoryListeners, callback); };
+  wx.offApiCategoryChange = function (callback) { unsubscribe(apiCategoryListeners, callback); };
+  globalThis.__qchatLazyLoadError = function (event) {
+    var value = event && typeof event === "object" ? clone(event) : {};
+    notify(lazyLoadListeners, [value]);
+    return { ok: true };
+  };
+  globalThis.__qchatAudioInterruption = function (phase) {
+    if (phase === "begin") notify(audioInterruptionListeners.begin, [{}]);
+    else notify(audioInterruptionListeners.end, [{}]);
+    return { ok: true };
+  };
+  globalThis.__qchatApiCategory = function (value) {
+    var next = String(value === undefined || value === null ? "" : value);
+    if (next.length === 0 || next === apiCategory) return { ok: true, apiCategory: apiCategory };
+    apiCategory = next;
+    notify(apiCategoryListeners, [{ apiCategory: next }]);
+    return { ok: true, apiCategory: apiCategory };
+  };
   function channelNavigation(method, url, options, channel) {
     var opts = options && typeof options === "object" ? options : {};
     var route = routeFromUrl(url);
@@ -1379,6 +1694,17 @@ export const SDK_SOURCE = String.raw`
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // QChat hosts the Mini App as one full-screen session, so exiting is a host
+  // action: the page settles its callbacks first, then the session closes.
+  wx.exitMiniProgram = function (options) {
+    return asyncCall("wx.exitMiniProgram", {}, options);
+  };
+  // Restart replaces the whole session: the host tears the engine down and
+  // starts a fresh one at the requested page, like App.onLaunch again.
+  wx.restartMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.restartMiniProgram", { path: requiredString(opts, "path") }, opts);
+  };
 
   wx.setStorage = function (options) {
     return asyncCall("wx.setStorage", { key: storageKey(options), data: clone(options.data) }, options);
@@ -1407,6 +1733,20 @@ export const SDK_SOURCE = String.raw`
   wx.clearStorageSync = function () {
     return syncCall("wx.clearStorageSync", {});
   };
+  wx.batchSetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.batchSetStorage", { kvList: storageKvList(opts.kvList) }, opts);
+  };
+  wx.batchSetStorageSync = function (kvList) {
+    return syncCall("wx.batchSetStorageSync", { kvList: storageKvList(kvList) });
+  };
+  wx.batchGetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.batchGetStorage", { keyList: storageKeyList(opts.keyList) }, opts);
+  };
+  wx.batchGetStorageSync = function (keyList) {
+    return syncCall("wx.batchGetStorageSync", { keyList: storageKeyList(keyList) });
+  };
 
   wx.request = function (options) {
     return asyncCall("wx.request", pickRequest(options), options);
@@ -1424,6 +1764,8 @@ export const SDK_SOURCE = String.raw`
     if (opts.showCancel !== undefined) params.showCancel = opts.showCancel;
     if (opts.confirmText !== undefined) params.confirmText = opts.confirmText;
     if (opts.cancelText !== undefined) params.cancelText = opts.cancelText;
+    if (opts.editable !== undefined) params.editable = opts.editable;
+    if (opts.placeholderText !== undefined) params.placeholderText = opts.placeholderText;
     return asyncCall("wx.showModal", params, opts);
   };
   wx.showLoading = function (options) {
@@ -1437,11 +1779,42 @@ export const SDK_SOURCE = String.raw`
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
-      frontColor: requiredString(opts, "frontColor"),
-      backgroundColor: requiredString(opts, "backgroundColor"),
+      frontColor: colorString(opts.frontColor, "frontColor"),
+      backgroundColor: colorString(opts.backgroundColor, "backgroundColor"),
     };
     if (opts.animation !== undefined) params.animation = clone(opts.animation);
     return asyncCall("wx.setNavigationBarColor", params, opts);
+  };
+  wx.setNavigationBarTitle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.title !== "string" || opts.title.length > 256) {
+      throw { code: "API_INVALID_ARGUMENT", message: "title must be a string of at most 256 characters." };
+    }
+    return asyncCall("wx.setNavigationBarTitle", { title: opts.title }, opts);
+  };
+  wx.showNavigationBarLoading = function (options) {
+    return asyncCall("wx.showNavigationBarLoading", {}, options);
+  };
+  wx.hideNavigationBarLoading = function (options) {
+    return asyncCall("wx.hideNavigationBarLoading", {}, options);
+  };
+  wx.setBackgroundColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { backgroundColor: colorString(opts.backgroundColor, "backgroundColor") };
+    if (opts.backgroundColorTop !== undefined) {
+      params.backgroundColorTop = colorString(opts.backgroundColorTop, "backgroundColorTop");
+    }
+    if (opts.backgroundColorBottom !== undefined) {
+      params.backgroundColorBottom = colorString(opts.backgroundColorBottom, "backgroundColorBottom");
+    }
+    return asyncCall("wx.setBackgroundColor", params, opts);
+  };
+  wx.setBackgroundTextStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (opts.textStyle !== "dark" && opts.textStyle !== "light") {
+      throw { code: "API_INVALID_ARGUMENT", message: "textStyle must be dark or light." };
+    }
+    return asyncCall("wx.setBackgroundTextStyle", { textStyle: opts.textStyle }, opts);
   };
   wx.setTabBarStyle = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -1452,6 +1825,19 @@ export const SDK_SOURCE = String.raw`
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
   };
+  // A package may declare a tabBar, but the QChat host draws one page in one
+  // WebView and has no tab strip. These calls fail with a real error instead of
+  // pretending a badge or an item changed something on screen.
+  var noTabBar = function () {
+    return unsupportedCall("The QChat host draws no tab bar; tabBar APIs are not available.");
+  };
+  wx.showTabBar = noTabBar();
+  wx.hideTabBar = noTabBar();
+  wx.showTabBarRedDot = noTabBar();
+  wx.hideTabBarRedDot = noTabBar();
+  wx.setTabBarItem = noTabBar();
+  wx.setTabBarBadge = noTabBar();
+  wx.removeTabBarBadge = noTabBar();
   wx.showActionSheet = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = { itemList: clone(opts.itemList) };
@@ -1469,6 +1855,13 @@ export const SDK_SOURCE = String.raw`
   };
   wx.getClipboardData = function (options) {
     return asyncCall("wx.getClipboardData", {}, options);
+  };
+  wx.vibrateShort = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.vibrateShort", { type: opts.type }, opts);
+  };
+  wx.vibrateLong = function (options) {
+    return asyncCall("wx.vibrateLong", {}, options);
   };
 
   wx.chooseImage = function (options) {
@@ -1815,9 +2208,9 @@ export const SDK_SOURCE = String.raw`
       return context;
     };
     var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
-      "bezierCurveTo", "quadraticCurveTo", "arc", "rect", "fill", "stroke", "clip",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "rect", "fill", "stroke", "clip",
       "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "translate",
-      "rotate", "scale", "drawImage"];
+      "rotate", "scale", "setTransform", "drawImage"];
     for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
       (function (name) {
         context[name] = function () {
@@ -1927,13 +2320,910 @@ export const SDK_SOURCE = String.raw`
   };
 
   // Registered in the API registry so a package can discover them, but the
-  // runtime version has no audio surface and no file manager (ADR 015). They
-  // fail loudly instead of returning a half-working object.
+  // runtime version has no audio surface (ADR 015). It fails loudly instead of
+  // returning a half-working object.
   wx.createInnerAudioContext = function () {
     throw { code: "API_UNSUPPORTED", message: "wx.createInnerAudioContext is not available in this runtime version." };
   };
+
+  // ------------------------------------------------------ file manager ----
+  // WeChat's FileSystemManager. The tree lives inside the engine for the
+  // session and the device host mirrors every mutation to the app's private
+  // file store, so a reload sees the same files. Only paths under the user-data
+  // root are writable; a host without a file store keeps the session copy and
+  // never reports a file it does not have.
+  var fsEntries = null;
+  var fsManager = null;
+
+  function fsUserRoot() {
+    var root = wx.env && wx.env.USER_DATA_PATH;
+    return typeof root === "string" && root.length > 0 ? root : "qchat://usr";
+  }
+  function fsError(path, code, reason) {
+    var text = reason + (path ? ", " + path : "");
+    return { code: code, errMsg: text, message: text };
+  }
+  function fsNormalize(raw) {
+    if (typeof raw !== "string" || raw.length === 0) {
+      throw fsError("", "EINVAL", "path must be a non-empty string");
+    }
+    var text = raw;
+    var roots = [fsUserRoot(), "wxfile://usr", "qchat://usr"];
+    for (var index = 0; index < roots.length; index += 1) {
+      var root = roots[index];
+      if (text === root) { text = "/"; break; }
+      if (text.indexOf(root + "/") === 0) { text = text.slice(root.length); break; }
+    }
+    if (text.charAt(0) !== "/") {
+      throw fsError(raw, "EINVAL", "path must be absolute");
+    }
+    var parts = text.split("/");
+    var out = [];
+    for (var part = 0; part < parts.length; part += 1) {
+      var item = parts[part];
+      if (!item || item === ".") continue;
+      if (item === "..") {
+        if (out.length === 0) throw fsError(raw, "EINVAL", "path escapes the sandbox");
+        out.pop();
+        continue;
+      }
+      out.push(item);
+    }
+    return "/" + out.join("/");
+  }
+  function fsParent(path) {
+    if (path === "/") return "";
+    var cut = path.lastIndexOf("/");
+    return cut <= 0 ? "/" : path.slice(0, cut);
+  }
+  function fsName(path) {
+    if (path === "/") return "/";
+    return path.slice(path.lastIndexOf("/") + 1);
+  }
+  function fsLoad() {
+    if (fsEntries) return fsEntries;
+    var snapshot = {};
+    try {
+      var loaded = syncCall("qchat.fs.load", {});
+      if (loaded && typeof loaded === "object" && !Array.isArray(loaded)) snapshot = loaded;
+    } catch (error) {
+      snapshot = {};
+    }
+    fsEntries = {};
+    for (var key in snapshot) {
+      if (!Object.prototype.hasOwnProperty.call(snapshot, key)) continue;
+      var entry = snapshot[key];
+      if (!entry || typeof entry !== "object") continue;
+      if (entry.type === "dir") {
+        fsEntries[key] = { type: "dir", mtime: Number(entry.mtime) || 0, atime: Number(entry.atime) || 0 };
+      } else if (entry.type === "file" && typeof entry.data === "string") {
+        fsEntries[key] = {
+          type: "file",
+          data: entry.data,
+          size: typeof entry.size === "number" ? entry.size : base64Decode(entry.data).length,
+          mtime: Number(entry.mtime) || 0,
+          atime: Number(entry.atime) || 0
+        };
+      }
+    }
+    if (!fsEntries["/"]) fsEntries["/"] = { type: "dir", mtime: Date.now(), atime: Date.now() };
+    return fsEntries;
+  }
+  function fsCommit(ops) {
+    if (!ops || ops.length === 0) return;
+    try {
+      syncCall("qchat.fs.save", { ops: ops });
+    } catch (error) {
+      // The host has no persistent file store; the session tree still changed.
+    }
+  }
+  function fsEntry(path) {
+    return fsLoad()[path] || null;
+  }
+  function fsRequire(path, op) {
+    var entry = fsEntry(path);
+    if (!entry) throw fsError(path, "ENOENT", op + ":fail no such file or directory");
+    return entry;
+  }
+  function fsIsDescendant(path, parent) {
+    return parent === "/" ? path !== "/" : path.indexOf(parent + "/") === 0;
+  }
+  function fsChildren(path) {
+    var entries = fsLoad();
+    var names = [];
+    for (var key in entries) {
+      if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+      if (key !== "/" && fsParent(key) === path) names.push(fsName(key));
+    }
+    names.sort();
+    return names;
+  }
+  function fsRemoveTree(path) {
+    var entries = fsLoad();
+    for (var key in entries) {
+      if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+      if (key === path || fsIsDescendant(key, path)) delete entries[key];
+    }
+  }
+  function fsEnsureParent(path, op) {
+    var parent = fsParent(path);
+    if (!parent) throw fsError(path, "EINVAL", op + ":fail cannot write the sandbox root");
+    var entry = fsEntry(parent);
+    if (!entry) throw fsError(path, "ENOENT", op + ":fail parent directory does not exist");
+    if (entry.type !== "dir") throw fsError(path, "ENOTDIR", op + ":fail parent is not a directory");
+  }
+  function fsStringBytes(text, encoding) {
+    var name = typeof encoding === "string" && encoding ? encoding.toLowerCase() : "utf8";
+    if (name === "utf8" || name === "utf-8") return utf8Encode(text);
+    if (name === "base64") return base64Decode(text);
+    if (name === "hex") {
+      var hexBytes = [];
+      var clean = String(text).replace(/[^0-9a-fA-F]/g, "");
+      for (var index = 0; index + 1 < clean.length; index += 2) {
+        hexBytes.push(parseInt(clean.slice(index, index + 2), 16));
+      }
+      return hexBytes;
+    }
+    if (name === "ascii" || name === "binary" || name === "latin1") {
+      var out = [];
+      for (var position = 0; position < text.length; position += 1) out.push(text.charCodeAt(position) & 255);
+      return out;
+    }
+    if (name === "ucs2" || name === "ucs-2" || name === "utf16le" || name === "utf-16le") {
+      var wide = [];
+      for (var index2 = 0; index2 < text.length; index2 += 1) {
+        var code = text.charCodeAt(index2);
+        wide.push(code & 255, (code >> 8) & 255);
+      }
+      return wide;
+    }
+    return utf8Encode(text);
+  }
+  function fsBytesOf(data, encoding) {
+    if (typeof data === "string") return fsStringBytes(data, encoding);
+    if (typeof ArrayBuffer !== "undefined" && data instanceof ArrayBuffer) {
+      return Array.prototype.slice.call(new Uint8Array(data));
+    }
+    if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(data)) {
+      return Array.prototype.slice.call(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    }
+    if (data === undefined || data === null) return [];
+    return fsStringBytes(String(data), encoding);
+  }
+  function fsEncodeBytes(bytes, encoding) {
+    var name = typeof encoding === "string" && encoding ? encoding.toLowerCase() : "";
+    if (name === "base64") return base64Encode(bytes);
+    if (name === "hex") {
+      var hex = "";
+      for (var index = 0; index < bytes.length; index += 1) {
+        hex += (bytes[index] < 16 ? "0" : "") + bytes[index].toString(16);
+      }
+      return hex;
+    }
+    if (name === "ascii" || name === "binary" || name === "latin1") return binaryString(bytes);
+    if (name === "ucs2" || name === "ucs-2" || name === "utf16le" || name === "utf-16le") {
+      var text = "";
+      for (var index2 = 0; index2 + 1 < bytes.length; index2 += 2) {
+        text += String.fromCharCode(bytes[index2] | (bytes[index2 + 1] << 8));
+      }
+      return text;
+    }
+    return utf8Decode(bytes);
+  }
+  function fsBuffer(bytes) {
+    var buffer = new ArrayBuffer(bytes.length);
+    var view = new Uint8Array(buffer);
+    for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
+    return buffer;
+  }
+  // getFileInfo's digest runs inside the engine, where no crypto module exists,
+  // so md5 and sha1 are implemented here over the decoded bytes.
+  function hashRotate(value, bits) {
+    return ((value << bits) | (value >>> (32 - bits))) >>> 0;
+  }
+  function hashWord(hex, value) {
+    var text = (value >>> 0).toString(16);
+    while (text.length < 8) text = "0" + text;
+    return hex + text;
+  }
+  function hashPad(bytes, bigEndian) {
+    var message = bytes.slice();
+    var low = (bytes.length * 8) >>> 0;
+    var high = Math.floor(bytes.length / 536870912) >>> 0;
+    message.push(0x80);
+    while (message.length % 64 !== 56) message.push(0);
+    if (bigEndian) {
+      message.push((high >>> 24) & 255, (high >>> 16) & 255, (high >>> 8) & 255, high & 255);
+      message.push((low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+    } else {
+      message.push(low & 255, (low >>> 8) & 255, (low >>> 16) & 255, (low >>> 24) & 255);
+      message.push(high & 255, (high >>> 8) & 255, (high >>> 16) & 255, (high >>> 24) & 255);
+    }
+    return message;
+  }
+  function hashMd5(bytes) {
+    var shifts = [
+      7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+      5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+      4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+      6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+    ];
+    var table = [];
+    for (var seed = 0; seed < 64; seed += 1) {
+      table[seed] = Math.floor(Math.abs(Math.sin(seed + 1)) * 4294967296) >>> 0;
+    }
+    var message = hashPad(bytes, false);
+    var a0 = 0x67452301;
+    var b0 = 0xefcdab89;
+    var c0 = 0x98badcfe;
+    var d0 = 0x10325476;
+    for (var offset = 0; offset < message.length; offset += 64) {
+      var words = [];
+      for (var word = 0; word < 16; word += 1) {
+        var at = offset + word * 4;
+        words[word] = (message[at] | (message[at + 1] << 8) | (message[at + 2] << 16) | (message[at + 3] << 24)) >>> 0;
+      }
+      var a = a0;
+      var b = b0;
+      var c = c0;
+      var d = d0;
+      for (var step = 0; step < 64; step += 1) {
+        var mix;
+        var pick;
+        if (step < 16) {
+          mix = (b & c) | (~b & d);
+          pick = step;
+        } else if (step < 32) {
+          mix = (d & b) | (~d & c);
+          pick = (5 * step + 1) % 16;
+        } else if (step < 48) {
+          mix = b ^ c ^ d;
+          pick = (3 * step + 5) % 16;
+        } else {
+          mix = c ^ (b | ~d);
+          pick = (7 * step) % 16;
+        }
+        var rotated = (a + mix + table[step] + words[pick]) >>> 0;
+        a = d;
+        d = c;
+        c = b;
+        b = (b + hashRotate(rotated, shifts[step])) >>> 0;
+      }
+      a0 = (a0 + a) >>> 0;
+      b0 = (b0 + b) >>> 0;
+      c0 = (c0 + c) >>> 0;
+      d0 = (d0 + d) >>> 0;
+    }
+    var hex = "";
+    var values = [a0, b0, c0, d0];
+    for (var index = 0; index < 4; index += 1) {
+      var value = values[index];
+      hex = hashWord(hex, ((value & 255) << 24) | (((value >>> 8) & 255) << 16) | (((value >>> 16) & 255) << 8) | ((value >>> 24) & 255));
+    }
+    return hex;
+  }
+  function hashSha1(bytes) {
+    var message = hashPad(bytes, true);
+    var h0 = 0x67452301;
+    var h1 = 0xefcdab89;
+    var h2 = 0x98badcfe;
+    var h3 = 0x10325476;
+    var h4 = 0xc3d2e1f0;
+    for (var offset = 0; offset < message.length; offset += 64) {
+      var words = [];
+      for (var word = 0; word < 16; word += 1) {
+        var at = offset + word * 4;
+        words[word] = ((message[at] << 24) | (message[at + 1] << 16) | (message[at + 2] << 8) | message[at + 3]) >>> 0;
+      }
+      for (var extend = 16; extend < 80; extend += 1) {
+        words[extend] = hashRotate(words[extend - 3] ^ words[extend - 8] ^ words[extend - 14] ^ words[extend - 16], 1);
+      }
+      var a = h0;
+      var b = h1;
+      var c = h2;
+      var d = h3;
+      var e = h4;
+      for (var step = 0; step < 80; step += 1) {
+        var mix;
+        var constant;
+        if (step < 20) {
+          mix = (b & c) | (~b & d);
+          constant = 0x5a827999;
+        } else if (step < 40) {
+          mix = b ^ c ^ d;
+          constant = 0x6ed9eba1;
+        } else if (step < 60) {
+          mix = (b & c) | (b & d) | (c & d);
+          constant = 0x8f1bbcdc;
+        } else {
+          mix = b ^ c ^ d;
+          constant = 0xca62c1d6;
+        }
+        var temp = (hashRotate(a, 5) + mix + e + constant + words[step]) >>> 0;
+        e = d;
+        d = c;
+        c = hashRotate(b, 30);
+        b = a;
+        a = temp;
+      }
+      h0 = (h0 + a) >>> 0;
+      h1 = (h1 + b) >>> 0;
+      h2 = (h2 + c) >>> 0;
+      h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0;
+    }
+    return hashWord(hashWord(hashWord(hashWord(hashWord("", h0), h1), h2), h3), h4);
+  }
+  function hashHex(bytes, algorithm) {
+    return String(algorithm).toLowerCase() === "sha1" ? hashSha1(bytes) : hashMd5(bytes);
+  }
+  globalThis.Stats = function Stats(entry, path) {
+    this.path = path;
+    this.size = entry.type === "file" ? (entry.size || 0) : 0;
+    this.mode = entry.type === "dir" ? 16877 : 33206;
+    this.mtime = entry.mtime || 0;
+    this.atime = entry.atime || 0;
+    this.__type = entry.type;
+  };
+  globalThis.Stats.prototype.isFile = function () { return this.__type === "file"; };
+  globalThis.Stats.prototype.isDirectory = function () { return this.__type === "dir"; };
+  function fsStats(path) {
+    return new globalThis.Stats(fsRequire(path, "stat"), path);
+  }
+  function fsAsync(options, run) {
+    var opts = options && typeof options === "object" ? options : {};
+    return observe(new Promise(function (resolve, reject) {
+      microtask(function () {
+        var value;
+        try {
+          value = run(opts);
+        } catch (error) {
+          if (typeof opts.fail === "function") opts.fail(error);
+          if (typeof opts.complete === "function") opts.complete(error);
+          reject(error);
+          return;
+        }
+        if (typeof opts.success === "function") opts.success(value);
+        if (typeof opts.complete === "function") opts.complete(value);
+        resolve(value);
+      });
+    }));
+  }
+
+  // ------------------------------------------------- file descriptors ----
+  // open() hands the page a string descriptor backed by this table. A record
+  // tracks the path, the access mode and the cursor; every write rewrites the
+  // file entry and persists it, exactly like the path-based APIs.
+  var fsDescriptors = null;
+  var fsFdSeq = 0;
+
+  function fsDescriptorTable() {
+    if (!fsDescriptors) fsDescriptors = Object.create(null);
+    return fsDescriptors;
+  }
+  function fsDescriptor(fd, op) {
+    var record = fsDescriptorTable()[String(fd)];
+    if (!record) throw fsError("", "EBADF", op + ":fail invalid file descriptor");
+    return record;
+  }
+  function fsStoreBytes(path, bytes) {
+    var entry = {
+      type: "file",
+      data: base64Encode(bytes),
+      size: bytes.length,
+      mtime: Date.now(),
+      atime: Date.now()
+    };
+    fsLoad()[path] = entry;
+    fsCommit([{ op: "set", path: path, entry: entry }]);
+    return entry;
+  }
+  function fsFileBytes(path, op) {
+    var entry = fsRequire(path, op);
+    if (entry.type !== "file") throw fsError(path, "EISDIR", op + ":fail is a directory");
+    entry.atime = Date.now();
+    return base64Decode(entry.data);
+  }
+  // Saved files live in the sandbox's /saved directory, which is what
+  // getSavedFileList enumerates. saveFile moves the temp file there (WeChat
+  // removes tempFilePath on success), and removeSavedFile only deletes a file
+  // under that directory so it can never remove an arbitrary page file.
+  var fsSavedSeq = 0;
+  function fsFullPath(normalized) {
+    return normalized === "/" ? fsUserRoot() : fsUserRoot() + normalized;
+  }
+  function fsEnsureSavedDir() {
+    var existing = fsEntry("/saved");
+    if (existing) {
+      if (existing.type !== "dir") throw fsError("/saved", "ENOTDIR", "saveFile:fail saved path is not a directory");
+      return;
+    }
+    var created = { type: "dir", mtime: Date.now(), atime: Date.now() };
+    fsLoad()["/saved"] = created;
+    fsCommit([{ op: "set", path: "/saved", entry: created }]);
+  }
+  function fsSaveFile(tempFilePath, filePath) {
+    var from = fsNormalize(tempFilePath);
+    var source = fsRequire(from, "saveFile");
+    if (source.type !== "file") throw fsError(tempFilePath, "EISDIR", "saveFile:fail is a directory");
+    var to;
+    if (typeof filePath === "string" && filePath.length > 0) {
+      to = fsNormalize(filePath);
+      fsEnsureParent(to, "saveFile");
+    } else {
+      fsEnsureSavedDir();
+      fsSavedSeq += 1;
+      var extension = "";
+      var name = fsName(from);
+      var dot = name.lastIndexOf(".");
+      if (dot > 0) extension = name.slice(dot);
+      to = "/saved/saved_" + Date.now() + "_" + fsSavedSeq + extension;
+    }
+    var target = fsEntry(to);
+    if (target && target.type === "dir") throw fsError(filePath || to, "EISDIR", "saveFile:fail destination is a directory");
+    var copy = {
+      type: "file",
+      data: source.data,
+      size: source.size || 0,
+      mtime: Date.now(),
+      atime: Date.now()
+    };
+    fsLoad()[to] = copy;
+    var ops = [{ op: "set", path: to, entry: copy }];
+    if (to !== from) {
+      delete fsLoad()[from];
+      ops.push({ op: "remove", path: from });
+    }
+    fsCommit(ops);
+    return fsFullPath(to);
+  }
+  function fsSavedFileList() {
+    if (!fsEntry("/saved")) return [];
+    var names = fsChildren("/saved");
+    var files = [];
+    for (var index = 0; index < names.length; index += 1) {
+      var path = "/saved/" + names[index];
+      var entry = fsEntry(path);
+      if (!entry || entry.type !== "file") continue;
+      files.push({ filePath: fsFullPath(path), createTime: entry.mtime || 0, size: entry.size || 0 });
+    }
+    return files;
+  }
+  function fsSavedFile(path, op) {
+    var normalized = fsNormalize(path);
+    if (normalized !== "/saved" && !fsIsDescendant(normalized, "/saved")) {
+      throw fsError(path, "EINVAL", op + ":fail not a saved file");
+    }
+    var entry = fsRequire(normalized, op);
+    if (entry.type !== "file") throw fsError(path, "EISDIR", op + ":fail is a directory");
+    return { path: normalized, entry: entry };
+  }
+  function fsRemoveSavedFile(path) {
+    var record = fsSavedFile(path, "removeSavedFile");
+    delete fsLoad()[record.path];
+    fsCommit([{ op: "remove", path: record.path }]);
+  }
+  function fsFileInfo(path, digestAlgorithm) {
+    var normalized = fsNormalize(path);
+    var entry = fsRequire(normalized, "getFileInfo");
+    if (entry.type !== "file") throw fsError(path, "EISDIR", "getFileInfo:fail is a directory");
+    var algorithm = typeof digestAlgorithm === "string" && digestAlgorithm ? digestAlgorithm.toLowerCase() : "md5";
+    if (algorithm !== "md5" && algorithm !== "sha1") {
+      throw fsError(path, "EINVAL", "getFileInfo:fail unsupported digestAlgorithm");
+    }
+    var bytes = base64Decode(entry.data);
+    return { size: entry.size || bytes.length, digest: hashHex(bytes, algorithm) };
+  }
+  function fsOpenFile(path, flag) {
+    var normalized = fsNormalize(path);
+    var mode = typeof flag === "string" && flag ? flag : "r";
+    var base = mode.charAt(0);
+    var plus = mode.indexOf("+") !== -1;
+    var exclusive = mode.indexOf("x") !== -1;
+    var existing = fsEntry(normalized);
+    if (exclusive && existing) throw fsError(path, "EEXIST", "open:fail file already exists");
+    var position = 0;
+    var append = false;
+    if (base === "r") {
+      if (!existing) throw fsError(path, "ENOENT", "open:fail no such file or directory");
+      if (existing.type !== "file") throw fsError(path, "EISDIR", "open:fail is a directory");
+    } else if (base === "w") {
+      fsEnsureParent(normalized, "open");
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "open:fail is a directory");
+      fsStoreBytes(normalized, []);
+    } else if (base === "a") {
+      fsEnsureParent(normalized, "open");
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "open:fail is a directory");
+      var seeded = existing ? base64Decode(existing.data) : [];
+      position = seeded.length;
+      append = true;
+      if (!existing) fsStoreBytes(normalized, seeded);
+    } else {
+      throw fsError(path, "EINVAL", "open:fail unsupported flag");
+    }
+    fsFdSeq += 1;
+    var descriptor = "fd" + fsFdSeq;
+    fsDescriptorTable()[descriptor] = {
+      path: normalized,
+      flag: mode,
+      readable: base === "r" || plus,
+      writable: base !== "r" || plus,
+      append: append,
+      position: position
+    };
+    return descriptor;
+  }
+  function fsCloseDescriptor(fd) {
+    fsDescriptor(fd, "close");
+    delete fsDescriptorTable()[String(fd)];
+  }
+  function fsReadDescriptor(fd, arrayBuffer, offset, length, position) {
+    var record = fsDescriptor(fd, "read");
+    if (!record.readable) throw fsError(record.path, "EACCES", "read:fail descriptor is not readable");
+    if (typeof ArrayBuffer === "undefined" || !(arrayBuffer instanceof ArrayBuffer)) {
+      throw fsError(record.path, "EINVAL", "read:fail arrayBuffer is required");
+    }
+    var bytes = fsFileBytes(record.path, "read");
+    var start = typeof position === "number" && position >= 0 ? Math.floor(position) : record.position;
+    var available = Math.max(0, bytes.length - start);
+    var requested = typeof length === "number" && length >= 0 ? Math.floor(length) : available;
+    var view = new Uint8Array(arrayBuffer);
+    var into = typeof offset === "number" && offset >= 0 ? Math.floor(offset) : 0;
+    var count = Math.min(requested, available, Math.max(0, view.length - into));
+    for (var index = 0; index < count; index += 1) view[into + index] = bytes[start + index];
+    if (typeof position !== "number") record.position = start + count;
+    return { bytesRead: count, arrayBuffer: arrayBuffer };
+  }
+  function fsWriteDescriptor(fd, data, offset, length, position) {
+    var record = fsDescriptor(fd, "write");
+    if (!record.writable) throw fsError(record.path, "EACCES", "write:fail descriptor is not writable");
+    var incoming = fsBytesOf(data);
+    var start = typeof offset === "number" && offset >= 0 ? Math.floor(offset) : 0;
+    var requested = typeof length === "number" && length >= 0 ? Math.floor(length) : incoming.length - start;
+    var chunk = incoming.slice(start, Math.max(start, start + requested));
+    var bytes = fsFileBytes(record.path, "write");
+    var at = record.append
+      ? bytes.length
+      : (typeof position === "number" && position >= 0 ? Math.floor(position) : record.position);
+    while (bytes.length < at) bytes.push(0);
+    for (var index = 0; index < chunk.length; index += 1) bytes[at + index] = chunk[index];
+    fsStoreBytes(record.path, bytes);
+    if (record.append || typeof position !== "number") record.position = at + chunk.length;
+    return { bytesWritten: chunk.length };
+  }
+  function fsFstatDescriptor(fd) {
+    var record = fsDescriptor(fd, "fstat");
+    return fsStats(record.path);
+  }
+  function fsFtruncateDescriptor(fd, length) {
+    var record = fsDescriptor(fd, "ftruncate");
+    if (!record.writable) throw fsError(record.path, "EACCES", "ftruncate:fail descriptor is not writable");
+    var bytes = fsFileBytes(record.path, "ftruncate");
+    var target = typeof length === "number" && length >= 0 ? Math.floor(length) : 0;
+    if (target < bytes.length) bytes = bytes.slice(0, target);
+    else while (bytes.length < target) bytes.push(0);
+    fsStoreBytes(record.path, bytes);
+    if (record.position > target) record.position = target;
+  }
+
+  function createFileSystemManager() {
+    if (fsManager) return fsManager;
+
+    function readFile(path, encoding, position, length) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "readFile");
+      if (entry.type !== "file") throw fsError(path, "EISDIR", "readFile:fail is a directory");
+      entry.atime = Date.now();
+      var bytes = base64Decode(entry.data);
+      var start = typeof position === "number" && position > 0 ? Math.floor(position) : 0;
+      var count = typeof length === "number" && length >= 0 ? Math.floor(length) : bytes.length;
+      bytes = bytes.slice(start, start + count);
+      return encoding ? fsEncodeBytes(bytes, encoding) : fsBuffer(bytes);
+    }
+    function writeFile(path, data, encoding) {
+      var normalized = fsNormalize(path);
+      fsEnsureParent(normalized, "writeFile");
+      var existing = fsEntry(normalized);
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "writeFile:fail is a directory");
+      var bytes = fsBytesOf(data, encoding);
+      var entry = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[normalized] = entry;
+      fsCommit([{ op: "set", path: normalized, entry: entry }]);
+    }
+    function appendFile(path, data, encoding) {
+      var normalized = fsNormalize(path);
+      fsEnsureParent(normalized, "appendFile");
+      var existing = fsEntry(normalized);
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "appendFile:fail is a directory");
+      var before = existing ? base64Decode(existing.data) : [];
+      var bytes = before.concat(fsBytesOf(data, encoding));
+      var entry = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[normalized] = entry;
+      fsCommit([{ op: "set", path: normalized, entry: entry }]);
+    }
+    function truncateFile(path, length) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "truncate");
+      if (entry.type !== "file") throw fsError(path, "EISDIR", "truncate:fail is a directory");
+      var bytes = base64Decode(entry.data);
+      var target = typeof length === "number" && length >= 0 ? Math.floor(length) : 0;
+      if (target < bytes.length) bytes = bytes.slice(0, target);
+      else while (bytes.length < target) bytes.push(0);
+      var next = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: entry.atime
+      };
+      fsLoad()[normalized] = next;
+      fsCommit([{ op: "set", path: normalized, entry: next }]);
+    }
+    function mkdir(path, recursive) {
+      var normalized = fsNormalize(path);
+      if (normalized === "/") {
+        if (recursive) return;
+        throw fsError(path, "EEXIST", "mkdir:fail file already exists");
+      }
+      var existing = fsEntry(normalized);
+      if (existing) {
+        if (existing.type === "dir" && recursive) return;
+        throw fsError(path, "EEXIST", "mkdir:fail file already exists");
+      }
+      if (recursive) {
+        var parts = normalized.split("/");
+        var walk = "";
+        for (var index = 1; index < parts.length; index += 1) {
+          walk += "/" + parts[index];
+          var node = fsEntry(walk);
+          if (!node) {
+            var created = { type: "dir", mtime: Date.now(), atime: Date.now() };
+            fsLoad()[walk] = created;
+            fsCommit([{ op: "set", path: walk, entry: created }]);
+          } else if (node.type !== "dir") {
+            throw fsError(path, "ENOTDIR", "mkdir:fail a parent is not a directory");
+          }
+        }
+        return;
+      }
+      fsEnsureParent(normalized, "mkdir");
+      var dir = { type: "dir", mtime: Date.now(), atime: Date.now() };
+      fsLoad()[normalized] = dir;
+      fsCommit([{ op: "set", path: normalized, entry: dir }]);
+    }
+    function unlink(path) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "unlink");
+      if (entry.type === "dir") throw fsError(path, "EISDIR", "unlink:fail is a directory");
+      delete fsLoad()[normalized];
+      fsCommit([{ op: "remove", path: normalized }]);
+    }
+    function rmdir(path, recursive) {
+      var normalized = fsNormalize(path);
+      if (normalized === "/") throw fsError(path, "EINVAL", "rmdir:fail cannot remove the sandbox root");
+      var entry = fsRequire(normalized, "rmdir");
+      if (entry.type !== "dir") throw fsError(path, "ENOTDIR", "rmdir:fail not a directory");
+      if (!recursive && fsChildren(normalized).length > 0) {
+        throw fsError(path, "ENOTEMPTY", "rmdir:fail directory not empty");
+      }
+      fsRemoveTree(normalized);
+      fsCommit([{ op: "remove", path: normalized }]);
+    }
+    function readdir(path) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "readdir");
+      if (entry.type !== "dir") throw fsError(path, "ENOTDIR", "readdir:fail not a directory");
+      entry.atime = Date.now();
+      return fsChildren(normalized);
+    }
+    function access(path) {
+      fsRequire(fsNormalize(path), "access");
+    }
+    function statFile(path, recursive) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "stat");
+      if (!recursive || entry.type !== "dir") return fsStats(normalized);
+      var list = [fsStats(normalized)];
+      var entries = fsLoad();
+      for (var key in entries) {
+        if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        if (key !== normalized && fsIsDescendant(key, normalized)) list.push(fsStats(key));
+      }
+      return list;
+    }
+    function copyFile(srcPath, destPath) {
+      var from = fsNormalize(srcPath);
+      var to = fsNormalize(destPath);
+      var entry = fsRequire(from, "copyFile");
+      if (entry.type !== "file") throw fsError(srcPath, "EISDIR", "copyFile:fail is a directory");
+      fsEnsureParent(to, "copyFile");
+      var target = fsEntry(to);
+      if (target && target.type === "dir") throw fsError(destPath, "EISDIR", "copyFile:fail is a directory");
+      var copy = {
+        type: "file",
+        data: entry.data,
+        size: entry.size || 0,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[to] = copy;
+      fsCommit([{ op: "set", path: to, entry: copy }]);
+    }
+    function rename(oldPath, newPath) {
+      var from = fsNormalize(oldPath);
+      var to = fsNormalize(newPath);
+      if (from === "/") throw fsError(oldPath, "EINVAL", "rename:fail cannot move the sandbox root");
+      fsRequire(from, "rename");
+      if (from === to) return;
+      if (fsIsDescendant(to, from)) throw fsError(newPath, "EINVAL", "rename:fail cannot move a directory into itself");
+      if (fsIsDescendant(from, to)) throw fsError(newPath, "EINVAL", "rename:fail cannot replace an ancestor directory");
+      fsEnsureParent(to, "rename");
+      var entries = fsLoad();
+      var replacing = fsEntry(to);
+      if (replacing) fsRemoveTree(to);
+      var moving = [];
+      for (var key in entries) {
+        if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        if (key === from || fsIsDescendant(key, from)) moving.push(key);
+      }
+      var moved = [];
+      for (var index = 0; index < moving.length; index += 1) {
+        moved.push({ to: to + moving[index].slice(from.length), entry: entries[moving[index]] });
+      }
+      for (var index2 = 0; index2 < moving.length; index2 += 1) delete entries[moving[index2]];
+      var ops = [{ op: "remove", path: from }];
+      if (replacing) ops.push({ op: "remove", path: to });
+      for (var index3 = 0; index3 < moved.length; index3 += 1) {
+        entries[moved[index3].to] = moved[index3].entry;
+        ops.push({ op: "set", path: moved[index3].to, entry: moved[index3].entry });
+      }
+      fsCommit(ops);
+    }
+
+    var manager = {};
+    manager.access = function (options) {
+      return fsAsync(options, function (opts) { access(opts.path); });
+    };
+    manager.accessSync = function (path) { access(path); };
+    manager.appendFile = function (options) {
+      return fsAsync(options, function (opts) { appendFile(opts.filePath, opts.data, opts.encoding); });
+    };
+    manager.appendFileSync = function (path, data, encoding) { appendFile(path, data, encoding); };
+    manager.copyFile = function (options) {
+      return fsAsync(options, function (opts) { copyFile(opts.srcPath, opts.destPath); });
+    };
+    manager.copyFileSync = function (srcPath, destPath) { copyFile(srcPath, destPath); };
+    manager.mkdir = function (options) {
+      return fsAsync(options, function (opts) { mkdir(opts.dirPath, opts.recursive === true); });
+    };
+    manager.mkdirSync = function (dirPath, recursive) { mkdir(dirPath, recursive === true); };
+    manager.readdir = function (options) {
+      return fsAsync(options, function (opts) { return readdir(opts.dirPath); });
+    };
+    manager.readdirSync = function (dirPath) { return readdir(dirPath); };
+    manager.readFile = function (options) {
+      return fsAsync(options, function (opts) {
+        return readFile(opts.filePath, opts.encoding, opts.position, opts.length);
+      });
+    };
+    manager.readFileSync = function (filePath, encoding, position, length) {
+      if (typeof encoding === "number") {
+        length = position;
+        position = encoding;
+        encoding = undefined;
+      }
+      return readFile(filePath, encoding, position, length);
+    };
+    manager.rename = function (options) {
+      return fsAsync(options, function (opts) { rename(opts.oldPath, opts.newPath); });
+    };
+    manager.renameSync = function (oldPath, newPath) { rename(oldPath, newPath); };
+    manager.rmdir = function (options) {
+      return fsAsync(options, function (opts) { rmdir(opts.dirPath, opts.recursive === true); });
+    };
+    manager.rmdirSync = function (dirPath, recursive) { rmdir(dirPath, recursive === true); };
+    manager.stat = function (options) {
+      return fsAsync(options, function (opts) { return statFile(opts.path, opts.recursive === true); });
+    };
+    manager.statSync = function (path, recursive) { return statFile(path, recursive === true); };
+    manager.truncate = function (options) {
+      return fsAsync(options, function (opts) { truncateFile(opts.filePath, opts.length); });
+    };
+    manager.truncateSync = function (filePath, length) { truncateFile(filePath, length); };
+    manager.unlink = function (options) {
+      return fsAsync(options, function (opts) { unlink(opts.filePath); });
+    };
+    manager.unlinkSync = function (filePath) { unlink(filePath); };
+    manager.writeFile = function (options) {
+      return fsAsync(options, function (opts) { writeFile(opts.filePath, opts.data, opts.encoding); });
+    };
+    manager.writeFileSync = function (filePath, data, encoding) { writeFile(filePath, data, encoding); };
+    manager.open = function (options) {
+      return fsAsync(options, function (opts) { return { fd: fsOpenFile(opts.filePath, opts.flag) }; });
+    };
+    manager.openSync = function (filePath, flag) { return fsOpenFile(filePath, flag); };
+    manager.close = function (options) {
+      return fsAsync(options, function (opts) { fsCloseDescriptor(opts.fd); return {}; });
+    };
+    manager.closeSync = function (fd) { fsCloseDescriptor(fd); };
+    manager.read = function (options) {
+      return fsAsync(options, function (opts) {
+        return fsReadDescriptor(opts.fd, opts.arrayBuffer, opts.offset, opts.length, opts.position);
+      });
+    };
+    manager.readSync = function (fd, arrayBuffer, offset, length, position) {
+      return fsReadDescriptor(fd, arrayBuffer, offset, length, position);
+    };
+    manager.write = function (options) {
+      return fsAsync(options, function (opts) {
+        return fsWriteDescriptor(opts.fd, opts.data, opts.offset, opts.length, opts.position);
+      });
+    };
+    manager.writeSync = function (fd, data, offset, length, position) {
+      return fsWriteDescriptor(fd, data, offset, length, position);
+    };
+    manager.fstat = function (options) {
+      return fsAsync(options, function (opts) { return fsFstatDescriptor(opts.fd); });
+    };
+    manager.fstatSync = function (fd) { return fsFstatDescriptor(fd); };
+    manager.ftruncate = function (options) {
+      return fsAsync(options, function (opts) { fsFtruncateDescriptor(opts.fd, opts.length); return {}; });
+    };
+    manager.ftruncateSync = function (fd, length) { fsFtruncateDescriptor(fd, length); };
+    manager.getFileInfo = function (options) {
+      return fsAsync(options, function (opts) { return fsFileInfo(opts.filePath, opts.digestAlgorithm); });
+    };
+    manager.getSavedFileList = function (options) {
+      return fsAsync(options, function () { return { fileList: fsSavedFileList() }; });
+    };
+    manager.saveFile = function (options) {
+      return fsAsync(options, function (opts) {
+        return { savedFilePath: fsSaveFile(opts.tempFilePath, opts.filePath) };
+      });
+    };
+    manager.saveFileSync = function (tempFilePath, filePath) { return fsSaveFile(tempFilePath, filePath); };
+    manager.removeSavedFile = function (options) {
+      return fsAsync(options, function (opts) { fsRemoveSavedFile(opts.filePath); return {}; });
+    };
+
+    fsManager = manager;
+    return manager;
+  }
   wx.getFileSystemManager = function () {
-    throw { code: "API_UNSUPPORTED", message: "wx.getFileSystemManager is not available in this runtime version." };
+    return createFileSystemManager();
+  };
+  // The deprecated wx.* aliases delegate to the same manager, so their
+  // callback/Promise and error behaviour cannot drift from the FileSystemManager.
+  wx.saveFile = function (options) {
+    return wx.getFileSystemManager().saveFile(options);
+  };
+  wx.getSavedFileList = function (options) {
+    return wx.getFileSystemManager().getSavedFileList(options);
+  };
+  wx.getSavedFileInfo = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync(opts, function (input) {
+      var record = fsSavedFile(input.filePath, "getSavedFileInfo");
+      return { size: record.entry.size || 0, createTime: record.entry.mtime || 0 };
+    });
+  };
+  wx.removeSavedFile = function (options) {
+    return wx.getFileSystemManager().removeSavedFile(options);
+  };
+  wx.getFileInfo = function (options) {
+    return wx.getFileSystemManager().getFileInfo(options);
   };
 
   wx.getSystemInfoSync = function () {
@@ -1966,6 +3256,31 @@ export const SDK_SOURCE = String.raw`
   wx.getSystemSetting = function () {
     return syncCall("wx.getSystemSetting", {});
   };
+  wx.openAppAuthorizeSetting = function (options) {
+    return asyncCall("wx.openAppAuthorizeSetting", {}, options);
+  };
+  wx.openSystemBluetoothSetting = function (options) {
+    return asyncCall("wx.openSystemBluetoothSetting", {}, options);
+  };
+  // The dialer and the SMS composer belong to the OS, not to a WeChat service:
+  // the host hands the number to the platform composer and settles the call when
+  // the platform accepted it. The page never learns whether the user dialled or
+  // sent anything, which matches WeChat.
+  wx.makePhoneCall = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.makePhoneCall", { phoneNumber: requiredString(opts, "phoneNumber") }, opts);
+  };
+  wx.sendSms = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { phoneNumber: requiredString(opts, "phoneNumber") };
+    if (opts.content !== undefined) {
+      if (typeof opts.content !== "string") {
+        throw { code: "API_INVALID_ARGUMENT", message: "content must be a string." };
+      }
+      params.content = opts.content;
+    }
+    return asyncCall("wx.sendSms", params, opts);
+  };
 
   wx.getStorageInfoSync = function () {
     return syncCall("wx.getStorageInfoSync", {});
@@ -1975,6 +3290,55 @@ export const SDK_SOURCE = String.raw`
   };
   wx.getNetworkType = function (options) {
     return asyncCall("wx.getNetworkType", {}, options);
+  };
+  // Connectivity changes are pushed by the host; the listeners live in the
+  // engine and receive the same snapshot the platform reported.
+  wx.onNetworkStatusChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(networkStatusListeners, callback);
+  };
+  wx.offNetworkStatusChange = function (callback) {
+    unsubscribe(networkStatusListeners, callback);
+  };
+  // The keyboard height is the host window's inset, pushed as it changes. The
+  // listeners live in the engine; hide and selection travel to the WebView
+  // because only the drawn page owns the focused <input>/<textarea>.
+  wx.onKeyboardHeightChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(keyboardHeightListeners, callback);
+  };
+  wx.offKeyboardHeightChange = function (callback) {
+    unsubscribe(keyboardHeightListeners, callback);
+  };
+  wx.hideKeyboard = function (options) {
+    return asyncCall("qchat.keyboard", { command: "hide" }, options);
+  };
+  wx.getSelectedTextRange = function (options) {
+    return asyncCall("qchat.keyboard", { command: "selection" }, options);
+  };
+  // The screen controls belong to the host window: the page asks the platform to
+  // keep the display awake or to change the app window's brightness, and the
+  // host settles the call once the platform accepted it.
+  wx.setKeepScreenOn = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.keepScreenOn !== "boolean") {
+      throw { code: "API_INVALID_ARGUMENT", message: "keepScreenOn must be a boolean." };
+    }
+    return asyncCall("wx.setKeepScreenOn", { keepScreenOn: opts.keepScreenOn }, opts);
+  };
+  wx.getScreenBrightness = function (options) {
+    return asyncCall("wx.getScreenBrightness", {}, options);
+  };
+  wx.setScreenBrightness = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (typeof opts.value !== "number" || !isFinite(opts.value) || opts.value < 0 || opts.value > 1) {
+      throw { code: "API_INVALID_ARGUMENT", message: "value must be a number between 0 and 1." };
+    }
+    return asyncCall("wx.setScreenBrightness", { value: opts.value }, opts);
   };
   wx.getBatteryInfoSync = function () {
     return syncCall("wx.getBatteryInfoSync", {});
@@ -2017,9 +3381,11 @@ export const SDK_SOURCE = String.raw`
   };
 
   // --------------------------------------------------------- animation ----
-  var ANIMATION_METHODS = ["translateX", "translateY", "translateZ", "translate",
-    "rotate", "rotateX", "rotateY", "rotateZ", "scale", "scaleX", "scaleY",
-    "skewX", "skewY", "opacity", "backgroundColor", "width", "height"];
+  var ANIMATION_METHODS = ["translateX", "translateY", "translateZ", "translate", "translate3d",
+    "rotate", "rotateX", "rotateY", "rotateZ", "rotate3d",
+    "scale", "scaleX", "scaleY", "scaleZ", "scale3d",
+    "skew", "skewX", "skewY", "matrix", "matrix3d",
+    "opacity", "backgroundColor", "width", "height"];
   wx.createAnimation = function (options) {
     var defaults = options && typeof options === "object" ? options : {};
     var steps = [];
@@ -2070,31 +3436,306 @@ export const SDK_SOURCE = String.raw`
     return manager;
   };
   wx.getPerformance = function () {
-    var origin = Date.now();
     return {
-      now: function () { return Date.now() - origin; },
-      timeOrigin: origin,
-      memory: undefined
+      now: function () { return Date.now() - perfOrigin; },
+      timeOrigin: perfOrigin,
+      memory: undefined,
+      mark: function (name) {
+        if (typeof name !== "string" || name.length === 0) throw { code: "API_INVALID_ARGUMENT", message: "mark needs a name." };
+        perfAdd(name, "mark", perfNow(), 0);
+      },
+      measure: function (name, start, end) {
+        if (typeof name !== "string" || name.length === 0) throw { code: "API_INVALID_ARGUMENT", message: "measure needs a name." };
+        var from = typeof start === "number" ? start : 0;
+        var to = typeof end === "number" ? end : perfNow();
+        perfAdd(name, "measure", from, Math.max(0, to - from));
+      },
+      clearMarks: function (name) { perfClear("mark", name); },
+      clearMeasures: function (name) { perfClear("measure", name); },
+      addEntries: function (entries) {
+        if (!Array.isArray(entries)) return;
+        for (var index = 0; index < entries.length; index += 1) {
+          var entry = entries[index];
+          if (entry && typeof entry === "object" && typeof entry.name === "string") {
+            perfAdd(entry.name, String(entry.entryType || "custom"), Number(entry.startTime) || 0, Number(entry.duration) || 0);
+          }
+        }
+      },
+      getEntries: function () { return entryList(perfEntries).getEntries(); },
+      getEntriesByType: function (type) { return entryList(perfEntries).getEntriesByType(type); },
+      getEntriesByName: function (name, type) { return entryList(perfEntries).getEntriesByName(name, type); },
+      createObserver: function (callback) { return createPerfObserver(callback); },
+      setBufferSize: function (size) {
+        if (typeof size !== "number" || !isFinite(size) || size < 1) throw { code: "API_INVALID_ARGUMENT", message: "setBufferSize needs a positive number." };
+        perfBufferSize = Math.floor(size);
+        if (perfEntries.length > perfBufferSize) perfEntries.splice(0, perfEntries.length - perfBufferSize);
+      }
     };
   };
-  function logManager() {
-    function log(level) {
-      return function () {
-        try { console[level].apply(console, Array.prototype.slice.call(arguments)); } catch (error) { /* console */ }
-      };
+  wx.reportPerformance = function (id, value, dimensions) {
+    if (typeof id !== "string" || id.length === 0 || id.length > 128) {
+      throw { code: "API_INVALID_ARGUMENT", message: "id must be a non-empty string." };
     }
+    if (typeof value !== "number" || !isFinite(value) || value < 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "value must be a non-negative number." };
+    }
+    perfAdd(id, "measure", perfNow(), value, dimensions);
+    return asyncCall("wx.reportPerformance", { id: id, value: value, dimensions: clone(dimensions) }, {});
+  };
+  globalThis.PerformanceEntry = function PerformanceEntry(name, entryType, startTime, duration) {
+    this.name = String(name);
+    this.entryType = String(entryType);
+    this.startTime = Number(startTime) || 0;
+    this.duration = Number(duration) || 0;
+  };
+  globalThis.PerformanceEntry.prototype.toJSON = function () {
+    return { name: this.name, entryType: this.entryType, startTime: this.startTime, duration: this.duration };
+  };
+  function perfNow() { return Date.now() - perfOrigin; }
+  function perfAdd(name, entryType, startTime, duration, extra) {
+    var entry = new globalThis.PerformanceEntry(name, entryType, startTime, duration);
+    if (extra && typeof extra === "object") {
+      for (var key in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, key) && entry[key] === undefined) entry[key] = clone(extra[key]);
+      }
+    }
+    perfEntries.push(entry);
+    if (perfEntries.length > perfBufferSize) perfEntries.splice(0, perfEntries.length - perfBufferSize);
+    var observers = perfObservers.slice();
+    for (var index = 0; index < observers.length; index += 1) {
+      if (observers[index].types.indexOf(entryType) === -1) continue;
+      try { observers[index].callback(entryList([entry]), observers[index].observer); } catch (error) { /* observer */ }
+    }
+    return entry;
+  }
+  function perfClear(type, name) {
+    for (var index = perfEntries.length - 1; index >= 0; index -= 1) {
+      var entry = perfEntries[index];
+      if (entry.entryType !== type) continue;
+      if (typeof name === "string" && entry.name !== name) continue;
+      perfEntries.splice(index, 1);
+    }
+  }
+  function entryList(entries) {
     return {
-      log: log("log"),
-      info: log("log"),
-      warn: log("warn"),
-      error: log("error"),
-      debug: log("log"),
-      setFilterMsg: function () { return undefined; },
-      addFilterMsg: function () { return undefined; }
+      getEntries: function () { return entries.slice(); },
+      getEntriesByType: function (type) {
+        return entries.filter(function (entry) { return entry.entryType === type; });
+      },
+      getEntriesByName: function (name, type) {
+        return entries.filter(function (entry) {
+          return entry.name === name && (type === undefined || entry.entryType === type);
+        });
+      }
     };
   }
-  wx.getLogManager = function () { return logManager(); };
-  wx.getRealtimeLogManager = function () { return logManager(); };
+  function createPerfObserver(callback) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "createObserver needs a callback." };
+    var observer = {
+      observe: function (options) {
+        var types = null;
+        if (options && Array.isArray(options.entryTypes)) types = options.entryTypes.slice();
+        else if (options && typeof options.type === "string") types = [options.type];
+        if (!types) types = ["navigation", "render", "script", "measure", "resource", "custom"];
+        perfObservers.push({ observer: observer, types: types, callback: callback });
+        return observer;
+      },
+      disconnect: function () {
+        for (var index = perfObservers.length - 1; index >= 0; index -= 1) {
+          if (perfObservers[index].observer === observer) perfObservers.splice(index, 1);
+        }
+      }
+    };
+    return observer;
+  }
+
+  // --------------------------------------------------- idle callbacks ----
+  wx.requestIdleCallback = function (callback, options) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "requestIdleCallback needs a callback." };
+    var opts = options && typeof options === "object" ? options : {};
+    var timeout = typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 0;
+    idleSeq += 1;
+    var id = idleSeq;
+    var startedAt = Date.now();
+    // An idle callback runs as soon as the turn is free; the timeout only
+    // bounds how long it may wait. There is one JS thread, so a free turn is
+    // one macrotask away.
+    var delay = 1;
+    var handle = nativeSetTimeout(function () {
+      delete idleHandles[id];
+      timers.delete(handle);
+      var elapsed = Date.now() - startedAt;
+      var budget = 8;
+      callback({
+        didTimeout: timeout > 0 && elapsed >= timeout,
+        timeRemaining: function () { return Math.max(0, budget - (Date.now() - startedAt)); }
+      });
+    }, delay);
+    timers.add(handle);
+    idleHandles[id] = handle;
+    return id;
+  };
+  wx.cancelIdleCallback = function (id) {
+    var handle = idleHandles[id];
+    if (handle === undefined) return;
+    delete idleHandles[id];
+    timers.delete(handle);
+    nativeClearTimeout(handle);
+  };
+  wx.env = (function () {
+    try {
+      return syncCall("wx.getEnv", {});
+    } catch (error) {
+      return { USER_DATA_PATH: "qchat://usr" };
+    }
+  })();
+
+  // ------------------------------------------------- renderer probes ----
+  wx.getSkylineInfoSync = function () {
+    return syncCall("wx.getSkylineInfoSync", {});
+  };
+  wx.getSkylineInfo = function (options) {
+    return asyncFromSync("wx.getSkylineInfoSync", {}, options);
+  };
+  wx.getRendererUserAgent = function (options) {
+    return asyncCall("wx.getRendererUserAgent", {}, options);
+  };
+  wx.getDeviceBenchmarkInfo = function (options) {
+    return asyncCall("wx.getDeviceBenchmarkInfo", {}, options);
+  };
+  wx.getPluginUpdateManager = function (pluginId) {
+    if (typeof pluginId !== "string" || pluginId.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "pluginId must be a non-empty string." };
+    }
+    throw { code: "API_UNSUPPORTED", message: "The plugin runtime is not available in this QChat build." };
+  };
+  wx.updateWeChatApp = function (options) {
+    return asyncCall("wx.updateWeChatApp", {}, options);
+  };
+  wx.postMessageToReferrerPage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!opts.data || typeof opts.data !== "object") {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be an object." };
+    }
+    return asyncCall("wx.postMessageToReferrerPage", { data: clone(opts.data) }, opts);
+  };
+  wx.postMessageToReferrerMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!opts.data || typeof opts.data !== "object") {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be an object." };
+    }
+    return asyncCall("wx.postMessageToReferrerMiniProgram", { data: clone(opts.data) }, opts);
+  };
+  wx.preloadWebview = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.preloadWebview", { num: opts.num }, opts);
+  };
+  wx.preloadSkylineView = function (options) {
+    return asyncCall("wx.preloadSkylineView", {}, options);
+  };
+  wx.preloadAssets = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.preloadAssets", { data: clone(opts.data) }, opts);
+  };
+  wx.preDownloadSubpackage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    taskSeq.p += 1;
+    var taskId = "t" + taskSeq.p;
+    var task = { __qchatId: taskId, handlers: [] };
+    task.onProgressUpdate = function (callback) {
+      if (typeof callback === "function") task.handlers.push(callback);
+      return task;
+    };
+    tasks[taskId] = task;
+    var promise = asyncCall("wx.preDownloadSubpackage", { taskId: taskId, packageType: opts.packageType, name: opts.name }, opts);
+    promise.then(function () { delete tasks[taskId]; }, function () { delete tasks[taskId]; });
+    return task;
+  };
+  wx.getUserCryptoManager = function () {
+    return {
+      getRandomValues: function (array) {
+        var view = array;
+        if (view && view.byteLength !== undefined && !Array.isArray(view)) {
+          var bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+          fillRandom(bytes);
+          return view;
+        }
+        if (Array.isArray(view)) {
+          for (var index = 0; index < view.length; index += 1) view[index] = Math.floor(Math.random() * 256);
+          return view;
+        }
+        throw { code: "API_INVALID_ARGUMENT", message: "getRandomValues needs a typed array." };
+      },
+      getLatestUserKey: function (options) {
+        return asyncCall("wx.getLatestUserKey", {}, options);
+      }
+    };
+  };
+  function fillRandom(bytes) {
+    var cryptoObject = globalThis.crypto;
+    if (cryptoObject && typeof cryptoObject.getRandomValues === "function") {
+      cryptoObject.getRandomValues(bytes);
+      return;
+    }
+    for (var index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  function logManager(realtime, inheritedTags) {
+    var filters = [];
+    var tags = inheritedTags ? inheritedTags.slice() : [];
+    var state = { startTime: Date.now(), runtimeVersion: String(host.runtimeVersion || ""), pageRoute: "" };
+    function write(level) {
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        var line = "";
+        try {
+          line = args.map(function (value) {
+            return typeof value === "string" ? value : JSON.stringify(value);
+          }).join(" ");
+        } catch (error) {
+          line = String(args[0]);
+        }
+        if (filters.length > 0) {
+          var matched = false;
+          for (var index = 0; index < filters.length; index += 1) {
+            if (line.indexOf(filters[index]) !== -1) { matched = true; break; }
+          }
+          if (!matched) return;
+        }
+        try {
+          var prefix = tags.length > 0 ? "[" + tags.join("][") + "] " : "";
+          console[level](prefix + line);
+        } catch (error) {
+          // A console that was replaced by the host still must not break the page.
+        }
+      };
+    }
+    var manager = {
+      log: write("log"),
+      info: write("log"),
+      warn: write("warn"),
+      error: write("error"),
+      debug: write("debug"),
+      setFilterMsg: function (msg) {
+        if (typeof msg === "string" && msg.length > 0 && filters.indexOf(msg) === -1) filters.push(msg);
+      },
+      addFilterMsg: function (msg) {
+        if (typeof msg === "string" && msg.length > 0 && filters.indexOf(msg) === -1) filters.push(msg);
+      },
+      getCurrentState: function () {
+        return { startTime: state.startTime, runtimeVersion: state.runtimeVersion, pageRoute: currentPage() ? currentPage().route : "" };
+      }
+    };
+    if (realtime) {
+      manager.tag = function (tag) {
+        var value = typeof tag === "string" ? tag : String(tag);
+        if (value.length === 0 || tags.indexOf(value) !== -1) return manager;
+        return logManager(true, tags.concat([value]));
+      };
+    }
+    return manager;
+  }
+  wx.getLogManager = function () { return logManager(false); };
+  wx.getRealtimeLogManager = function () { return logManager(true); };
   wx.setEnableDebug = function () { return undefined; };
 
   // ------------------------------------------------------ observers ----

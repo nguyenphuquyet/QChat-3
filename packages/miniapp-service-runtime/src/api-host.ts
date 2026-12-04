@@ -1269,6 +1269,15 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     answerCommand(id, method, viewCommand("camera", target, "takePhoto", { quality }));
   }
 
+  function keyboardView(id: string, method: string, params: Record<string, unknown>): void {
+    const verb = params.command;
+    if (verb !== "hide" && verb !== "selection") {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "command must be hide or selection."));
+      return;
+    }
+    answerCommand(id, method, viewCommand("keyboard", "", verb, {}));
+  }
+
   function mapView(id: string, method: string, params: Record<string, unknown>): void {
     const target = readString(params.mapId, 128);
     const command = readString(params.command, 32);
@@ -1334,6 +1343,32 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           if (!storage) return answer(id, method, failure("API_UNSUPPORTED", "The host has no storage adapter."));
           storage.clear();
           return answer(id, method, success());
+        }
+        case "wx.batchSetStorage": {
+          const list = Array.isArray(params.kvList) ? params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") {
+              return answer(id, method, failure("API_INVALID_ARGUMENT", "kvList entries must be objects."));
+            }
+            const entry = item as { key?: unknown; value?: unknown };
+            const key = validateStorageKey(entry.key);
+            if (key === null) return answer(id, method, failure("STORAGE_KEY_INVALID"));
+            const result = setStorageValue(key, entry.value);
+            if (!result.ok) return answer(id, method, result);
+          }
+          return answer(id, method, success());
+        }
+        case "wx.batchGetStorage": {
+          const keys = Array.isArray(params.keyList) ? params.keyList : [];
+          const data: unknown[] = [];
+          for (const item of keys) {
+            const key = validateStorageKey(item);
+            if (key === null) return answer(id, method, failure("STORAGE_KEY_INVALID"));
+            const value = readStorageValue(key);
+            if (!value.ok) return answer(id, method, value.error);
+            data.push(value.found ? value.value : "");
+          }
+          return answer(id, method, success({ data }));
         }
         case "wx.request":
           void requestApi(id, method, params);
@@ -1417,6 +1452,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return canvasView(id, method, params);
         case "qchat.camera":
           return cameraView(id, method, params);
+        case "qchat.keyboard":
+          return keyboardView(id, method, params);
         case "qchat.map":
           return mapView(id, method, params);
         default:
@@ -1450,6 +1487,32 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           if (!storage) return failure("API_UNSUPPORTED", "The host has no storage adapter.");
           storage.clear();
           return success();
+        }
+        case "wx.batchSetStorageSync": {
+          const list = Array.isArray(params.kvList) ? params.kvList : [];
+          for (const item of list) {
+            if (!item || typeof item !== "object") {
+              return failure("API_INVALID_ARGUMENT", "kvList entries must be objects.");
+            }
+            const entry = item as { key?: unknown; value?: unknown };
+            const key = validateStorageKey(entry.key);
+            if (key === null) return failure("STORAGE_KEY_INVALID");
+            const result = setStorageValue(key, entry.value);
+            if (!result.ok) return result;
+          }
+          return success();
+        }
+        case "wx.batchGetStorageSync": {
+          const keys = Array.isArray(params.keyList) ? params.keyList : [];
+          const data: unknown[] = [];
+          for (const item of keys) {
+            const key = validateStorageKey(item);
+            if (key === null) return failure("STORAGE_KEY_INVALID");
+            const value = readStorageValue(key);
+            if (!value.ok) return value.error;
+            data.push(value.found ? value.value : "");
+          }
+          return { ok: true, result: data };
         }
         case "wx.getSystemInfoSync":
           return { ok: true, result: systemInformation() };

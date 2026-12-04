@@ -477,6 +477,26 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       // The pull-down gesture is the page's; the SDK calls onPullDownRefresh.
       return { ok: true, result: {} };
     }
+    if (command.command === "clearAnimation") {
+      const selector = typeof command.params.selector === "string" && command.params.selector.length > 0
+        ? command.params.selector
+        : "[animation]";
+      const matches = options.root.querySelectorAll?.(selector);
+      const nodes = matches ? Array.from(matches) : [];
+      for (const node of nodes) {
+        if (node.__qchatAnimationRun) {
+          try {
+            node.__qchatAnimationRun.cancel();
+          } catch {
+            // The animation already finished; clearing the attribute is enough.
+          }
+          node.__qchatAnimationRun = null;
+        }
+        node.removeAttribute?.("animation");
+        node.__qchatAnimationRaw = "";
+      }
+      return { ok: true, result: { cleared: nodes.length } };
+    }
     if (command.command !== "scrollTo") {
       return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: `page command ${command.command} is not supported.` } };
     }
@@ -521,7 +541,58 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     }
   }
 
+  function focusedElement(): DomElementLike | null {
+    // A custom element with a shadow root reports the host as activeElement;
+    // wx-input/wx-textarea keep the real <input>/<textarea> inside, so follow
+    // the open roots down to the element that actually holds the selection.
+    let current: DomElementLike | null = options.document.activeElement ?? null;
+    const seen = new Set<DomElementLike>();
+    while (current !== null && !seen.has(current)) {
+      seen.add(current);
+      const inner = current.shadowRoot?.activeElement ?? null;
+      if (inner === null || inner === current) break;
+      current = inner;
+    }
+    return current;
+  }
+
+  /**
+   * `wx.hideKeyboard` blurs the focused field; `wx.getSelectedTextRange` reads
+   * the selection of the focused field. Both are answered from the live page,
+   * because the service runtime cannot see the DOM.
+   */
+  function runKeyboardCommand(
+    command: ViewCommand,
+  ): { ok: true; result: Record<string, unknown> } | { ok: false; error: { code: string; message: string } } {
+    if (command.command === "hide") {
+      try {
+        focusedElement()?.blur?.();
+      } catch {
+        // A field that refuses blur still leaves the keyboard to the platform.
+      }
+      return { ok: true, result: {} };
+    }
+    if (command.command === "selection") {
+      const focused = focusedElement();
+      const start = focused?.selectionStart;
+      const end = focused?.selectionEnd;
+      if (focused === null || typeof start !== "number" || typeof end !== "number") {
+        return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No input is focused." } };
+      }
+      return { ok: true, result: { start, end } };
+    }
+    return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "Unknown keyboard command." } };
+  }
+
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
+    if (command.tag === "keyboard") {
+      const outcome = runKeyboardCommand(command);
+      return Promise.resolve(
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
     if (command.tag === "page") {
       const outcome = runPageCommand(command);
       return Promise.resolve(

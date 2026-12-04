@@ -42,6 +42,51 @@
   VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
+- **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 198`,
+  `IMPLEMENTED 167`, `PARTIAL 8`, `MISSING 437`, `NOT_APPLICABLE 2`,
+  `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
+  renderer probes, referrer/preload APIs, crypto manager, the editable modal,
+  action sheet, clipboard, haptics, the loading HUD, the native renderer user
+  agent (`wx.getRendererUserAgent`), the batch storage APIs
+  (`wx.batchSetStorage(Sync)`, `wx.batchGetStorage(Sync)`) and the settings
+  openers (`wx.openAppAuthorizeSetting`, `wx.openSystemBluetoothSetting`;
+  the latter is Android-only, so iOS answers `API_UNSUPPORTED`) and the OS
+  phone/SMS composer (`wx.makePhoneCall`, `wx.sendSms`), plus the device-host
+  `wx.getWindowInfo` viewport answer, the platform battery for
+  `wx.getBatteryInfo(Sync)` and the live platform connection for
+  `wx.getNetworkType`, plus the screen controls (`wx.setKeepScreenOn`,
+  `wx.getScreenBrightness`, `wx.setScreenBrightness`), the live connectivity
+  event (`wx.onNetworkStatusChange`, `wx.offNetworkStatusChange`) and the full
+  `Animation.*` step set (3D, skew and matrix included), the legacy
+  `CanvasContext` drawing surface, the tagged log managers, the real platform
+  privacy state for `wx.getAppAuthorizeSetting`, the real device switches for
+  `wx.getSystemSetting`, the navigation EventChannel, the
+  `IntersectionObserver` margins/reference rect and the sandbox
+  `FileSystemManager` tree persisted to `<app>/files.json`, including the
+  descriptor family (`open`/`close`/`read`/`write`/`fstat`/`ftruncate`), and
+  the keyboard surface (`wx.onKeyboardHeightChange` / `wx.offKeyboardHeightChange`
+  driven by the host window inset, plus `wx.hideKeyboard` /
+  `wx.getSelectedTextRange` over a `keyboard` view command), and the saved-file
+  family (`saveFile(Sync)`, `getSavedFileList`, `removeSavedFile`, `getFileInfo`
+  with an in-engine md5/sha1 digest, and the deprecated `wx.*` aliases) over the
+  same `/saved` sandbox. PHASE 2 starts
+  with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
+  and then close or replace the session. Navigation-bar,
+  background and tab-bar
+  APIs are declared and validated but recorded `BLOCKED` /
+  `PLATFORM_LIMITATION`, because the host draws pages full screen with only the
+  capsule. The WeChat-exclusive policy (2026-12-03) is applied: payment, the
+  Official Account / Channels / Live / Store / Sticker / Emoticon / Customer
+  Service family, and the chat-tool / WeChat group / WeRun / Mini Program social
+  and private-message family are `DEFERRED` with a future roadmap; the WeChat
+  account, privacy, subscription, card, invoice, identity and advertising family
+  is `UNSUPPORTED` with `EXTERNAL_SERVICE_REQUIRED`. No entry was removed,
+  renamed or given a fake success. Reports:
+  `docs/compatibility/phases/PHASE-0-REPORT.md`,
+  `docs/compatibility/phases/PHASE-1-REPORT.md` and
+  `docs/compatibility/phases/PHASE-2-REPORT.md`. Device-only APIs remain
+  `BLOCKED`.
 - **Last updated:** 2026-12-03
 
 ## 1. Where the work stands

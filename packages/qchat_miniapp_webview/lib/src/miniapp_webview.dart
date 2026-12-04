@@ -10,6 +10,12 @@ typedef MiniAppWebViewMessage = void Function(String messageJson);
 /// Receives a host rejection or a fatal WebView error.
 typedef MiniAppWebViewError = void Function(String code, String message);
 
+/// Receives one connectivity change reported by the platform.
+typedef MiniAppWebViewNetworkStatus = void Function(
+  bool isConnected,
+  String networkType,
+);
+
 /// The system WebView that draws one Mini App page.
 ///
 /// On Android the page is served from
@@ -28,6 +34,7 @@ class MiniAppWebView extends StatefulWidget {
     this.controller,
     this.onMessage,
     this.onError,
+    this.onNetworkStatusChange,
   });
 
   /// The platform view type registered by both host plugins.
@@ -37,6 +44,7 @@ class MiniAppWebView extends StatefulWidget {
   final MiniAppWebViewController? controller;
   final MiniAppWebViewMessage? onMessage;
   final MiniAppWebViewError? onError;
+  final MiniAppWebViewNetworkStatus? onNetworkStatusChange;
 
   @override
   State<MiniAppWebView> createState() => _MiniAppWebViewState();
@@ -91,6 +99,16 @@ class _MiniAppWebViewState extends State<MiniAppWebView> {
             ? arguments['message'] as String
             : 'The Mini App WebView failed.';
         widget.onError?.call(code, message);
+        return null;
+      case 'onNetworkStatusChange':
+        final arguments = call.arguments;
+        if (arguments is Map) {
+          final isConnected = arguments['isConnected'];
+          final networkType = arguments['networkType'];
+          if (isConnected is bool && networkType is String) {
+            widget.onNetworkStatusChange?.call(isConnected, networkType);
+          }
+        }
         return null;
       default:
         throw MissingPluginException(

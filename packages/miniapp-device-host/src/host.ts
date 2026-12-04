@@ -93,6 +93,13 @@ export interface DeviceHostConfig {
   systemSetting?: Record<string, unknown>;
   /** Battery state measured by the Dart host. */
   batteryInfo?: Record<string, unknown>;
+  /** App privacy state measured by the Dart host. */
+  appAuthorizeSetting?: Record<string, unknown>;
+  /**
+   * The app's private file tree: normalized path to entry. Files carry base64
+   * `data` and a byte `size`; directories carry only their timestamps.
+   */
+  fileSystem?: Record<string, unknown>;
 }
 
 export interface DeviceRequestMessage {
@@ -107,6 +114,12 @@ export interface DeviceStorageMessage {
   value?: unknown;
 }
 
+export interface DeviceFsMessage {
+  op: "set" | "remove";
+  path: string;
+  entry?: unknown;
+}
+
 export type DeviceMessage =
   | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
   | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
@@ -115,6 +128,7 @@ export type DeviceMessage =
   | { kind: "host.request"; payload: DeviceRequestMessage }
   | { kind: "host.pageMeta"; payload: { pageId: string; meta: PageMeta | null } }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
+  | { kind: "fs.write"; payload: { ops: DeviceFsMessage[] } }
   | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
 
 export interface DeviceEnvelope {
@@ -247,6 +261,18 @@ function stringField(value: unknown, what: string, fallback?: string): string {
   throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be a string.`);
 }
 
+/**
+ * Remove a path and every descendant from a flat tree, exactly as
+ * `rmdir({ recursive: true })` removes a directory: a file is deleted when its
+ * own path matches, a directory when its path equals or extends the target.
+ */
+function removeFsTree(tree: Record<string, unknown>, path: string): void {
+  const prefix = path + "/";
+  for (const key of Object.keys(tree)) {
+    if (key === path || key.startsWith(prefix)) delete tree[key];
+  }
+}
+
 function errorOf(cause: unknown): MiniAppError {
   if (cause instanceof DeviceHostError) return miniAppError(cause.code, cause.message);
   if (cause instanceof Error) {
@@ -280,6 +306,9 @@ export function splitUrl(url: string): { route: string; query: Record<string, st
 export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const query = config.query ?? {};
   const storage: Record<string, unknown> = { ...(config.storage ?? {}) };
+  // The file tree is mirrored to the page through qchat.fs.load/save. The host
+  // only validates and persists; the session copy in the SDK is the authority.
+  const fileSystem: Record<string, unknown> = { ...(config.fileSystem ?? {}) };
   const systemInfo = config.systemInfo ?? {};
 
   const pkg: DevicePackage = (() => {
@@ -627,6 +656,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       const args = isRecord(params.params) ? params.params : {};
       return { command: { commandId, tag: "map", target, command: verb, params: args } };
     }
+    if (method === "qchat.keyboard") {
+      const verb = params.command;
+      if (verb !== "hide" && verb !== "selection") {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "command must be hide or selection." } };
+      }
+      return { command: { commandId, tag: "keyboard", target: "", command: verb, params: {} } };
+    }
     return null;
   }
 
@@ -749,6 +785,30 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
 
   function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
     switch (method) {
+      case "qchat.fs.load":
+        // The engine keeps the tree in memory for the session; the host hands it
+        // the persisted snapshot once and mirrors every later mutation back.
+        return { ok: true, result: fileSystem };
+      case "qchat.fs.save": {
+        const ops = Array.isArray(params.ops) ? params.ops : [];
+        const applied: DeviceFsMessage[] = [];
+        for (const item of ops) {
+          if (!item || typeof item !== "object") continue;
+          const op = item as { op?: unknown; path?: unknown; entry?: unknown };
+          if (typeof op.path !== "string") continue;
+          if (!op.path.startsWith("/") || op.path.length > 1024) continue;
+          if (op.op === "remove") {
+            if (op.path === "/") continue;
+            removeFsTree(fileSystem, op.path);
+            applied.push({ op: "remove", path: op.path });
+          } else if (op.op === "set" && isRecord(op.entry)) {
+            fileSystem[op.path] = op.entry;
+            applied.push({ op: "set", path: op.path, entry: op.entry });
+          }
+        }
+        if (applied.length > 0) push({ kind: "fs.write", payload: { ops: applied } });
+        return { ok: true };
+      }
       case "wx.getStorageSync": {
         const key = String(params.key ?? "");
         return { ok: true, result: Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : "" };
@@ -768,6 +828,27 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       case "wx.clearStorageSync": {
         for (const key of Object.keys(storage)) delete storage[key];
         push({ kind: "storage.write", payload: { op: "clear" } });
+        return { ok: true };
+      }
+      case "wx.batchGetStorageSync": {
+        const keys = Array.isArray(params.keyList) ? params.keyList : [];
+        return {
+          ok: true,
+          result: keys.map((key) => {
+            const name = String(key);
+            return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+          }),
+        };
+      }
+      case "wx.batchSetStorageSync": {
+        const list = Array.isArray(params.kvList) ? params.kvList : [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const entry = item as { key?: unknown; value?: unknown };
+          if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+          storage[entry.key] = entry.value;
+          push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+        }
         return { ok: true };
       }
       case "wx.getSystemInfoSync":
@@ -801,19 +882,50 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             },
           },
         };
-      case "wx.getAppAuthorizeSetting":
-        return {
-          ok: true,
-          result: {
-            albumAuthorized: "not determined",
-            cameraAuthorized: "not determined",
-            locationAuthorized: "not determined",
-            microphoneAuthorized: "not determined",
-            notificationAuthorized: "not determined",
-            locationReducedAccuracy: false,
-            locationAccuracy: "full",
-          },
-        };
+      case "wx.getAppAuthorizeSetting": {
+        const setting = config.appAuthorizeSetting;
+        if (!isRecord(setting)) {
+          return {
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "The host has no authorization state." },
+          };
+        }
+        const result: Record<string, unknown> = {};
+        for (const field of [
+          "albumAuthorized",
+          "bluetoothAuthorized",
+          "cameraAuthorized",
+          "locationAuthorized",
+          "microphoneAuthorized",
+          "notificationAuthorized",
+        ]) {
+          const value = setting[field];
+          if (value === "authorized" || value === "denied" || value === "not determined") {
+            result[field] = value;
+          }
+        }
+        if (typeof setting.locationReducedAccuracy === "boolean") {
+          result.locationReducedAccuracy = setting.locationReducedAccuracy;
+        }
+        if (setting.locationAccuracy === "full" || setting.locationAccuracy === "reduced") {
+          result.locationAccuracy = setting.locationAccuracy;
+        }
+        if (
+          typeof result.albumAuthorized !== "string" ||
+          typeof result.cameraAuthorized !== "string" ||
+          typeof result.locationAuthorized !== "string" ||
+          typeof result.microphoneAuthorized !== "string" ||
+          typeof result.notificationAuthorized !== "string" ||
+          typeof result.locationReducedAccuracy !== "boolean" ||
+          typeof result.locationAccuracy !== "string"
+        ) {
+          return {
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "The host authorization state is incomplete." },
+          };
+        }
+        return { ok: true, result };
+      }
       case "wx.getSystemSetting": {
         const result: Record<string, unknown> = {};
         const setting = config.systemSetting ?? {};
@@ -843,6 +955,61 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { ok: true, result: { level: info.level, isCharging: info.isCharging } };
       }
+      case "wx.getWindowInfo": {
+        // The Dart host measures the real viewport (MediaQuery size, device pixel
+        // ratio, status bar and safe-area insets), so the page sees the surface
+        // the WebView actually occupies. Missing fields fall back to the window
+        // instead of inventing a second measurement.
+        const number = (field: string, fallback: number): number => {
+          const value = systemInfo[field];
+          return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+        };
+        const safeArea = isRecord(systemInfo.safeArea) ? systemInfo.safeArea : {};
+        const area = (field: string, fallback: number): number => {
+          const value = safeArea[field];
+          return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+        };
+        const windowWidth = number("windowWidth", number("screenWidth", 0));
+        const windowHeight = number("windowHeight", number("screenHeight", 0));
+        const left = area("left", 0);
+        const right = area("right", windowWidth);
+        const top = area("top", number("statusBarHeight", 0));
+        const bottom = area("bottom", windowHeight);
+        return {
+          ok: true,
+          result: {
+            pixelRatio: number("pixelRatio", 1),
+            screenWidth: number("screenWidth", windowWidth),
+            screenHeight: number("screenHeight", windowHeight),
+            windowWidth,
+            windowHeight,
+            statusBarHeight: number("statusBarHeight", 0),
+            screenTop: 0,
+            safeArea: {
+              left,
+              right,
+              top,
+              bottom,
+              width: Math.max(0, right - left),
+              height: Math.max(0, bottom - top),
+            },
+          },
+        };
+      }
+      case "wx.getEnv":
+        // The file manager is not shipped yet; the path is still the prefix the
+        // package's files will live under, so a page can compose it now.
+        return { ok: true, result: { USER_DATA_PATH: "qchat://usr" } };
+      case "wx.getSkylineInfoSync":
+        // QChat renders with the System WebView, so Skyline is not the renderer.
+        return {
+          ok: true,
+          result: {
+            isSupported: false,
+            version: "",
+            reason: "QChat renders Mini App pages with the System WebView.",
+          },
+        };
       default:
         return {
           ok: false,
@@ -1009,6 +1176,27 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         push({ kind: "storage.write", payload: { op: "clear" } });
         respond(request.id, { ok: true });
         return true;
+      case "wx.batchSetStorage": {
+        const list = Array.isArray(request.params.kvList) ? request.params.kvList : [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const entry = item as { key?: unknown; value?: unknown };
+          if (typeof entry.key !== "string" || entry.key.length === 0) continue;
+          storage[entry.key] = entry.value;
+          push({ kind: "storage.write", payload: { op: "set", key: entry.key, value: entry.value } });
+        }
+        respond(request.id, { ok: true });
+        return true;
+      }
+      case "wx.batchGetStorage": {
+        const keys = Array.isArray(request.params.keyList) ? request.params.keyList : [];
+        const data = keys.map((key) => {
+          const name = String(key);
+          return Object.prototype.hasOwnProperty.call(storage, name) ? storage[name] : "";
+        });
+        respond(request.id, { ok: true, result: { data } });
+        return true;
+      }
       default:
         return false;
     }
@@ -1197,6 +1385,26 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             const resolved = currentTheme();
             push({ kind: VIEW_THEME_EVENT, payload: { theme: resolved } });
             ensure(sdk.setTheme(resolved), "set the engine theme");
+            break;
+          }
+          case "networkStatus": {
+            const isConnected = payload.isConnected;
+            const networkType = payload.networkType;
+            if (typeof isConnected !== "boolean" || typeof networkType !== "string" || networkType.length === 0) {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid network status.");
+            }
+            ensure(
+              sdk.networkStatus({ isConnected, networkType }),
+              "deliver the network status",
+            );
+            break;
+          }
+          case "keyboardHeight": {
+            const height = payload.height;
+            if (typeof height !== "number" || !Number.isFinite(height) || height < 0) {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid keyboard height.");
+            }
+            ensure(sdk.keyboardHeight(height), "deliver the keyboard height");
             break;
           }
           case "timers": {

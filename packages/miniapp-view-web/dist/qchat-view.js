@@ -260,7 +260,7 @@ var QChatView = (() => {
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"];
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "keyboard", "map", "navigator", "page", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -1318,9 +1318,26 @@ var QChatView = (() => {
       return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
     }
     function runPageCommand(command) {
-      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
       if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
         return { ok: true, result: {} };
+      }
+      if (command.command === "clearAnimation") {
+        const selector = typeof command.params.selector === "string" && command.params.selector.length > 0 ? command.params.selector : "[animation]";
+        const matches = (_b = (_a = options.root).querySelectorAll) == null ? void 0 : _b.call(_a, selector);
+        const nodes = matches ? Array.from(matches) : [];
+        for (const node of nodes) {
+          if (node.__qchatAnimationRun) {
+            try {
+              node.__qchatAnimationRun.cancel();
+            } catch (e) {
+            }
+            node.__qchatAnimationRun = null;
+          }
+          (_c = node.removeAttribute) == null ? void 0 : _c.call(node, "animation");
+          node.__qchatAnimationRaw = "";
+        }
+        return { ok: true, result: { cleared: nodes.length } };
       }
       if (command.command !== "scrollTo") {
         return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "page command ".concat(command.command, " is not supported.") } };
@@ -1329,16 +1346,16 @@ var QChatView = (() => {
       let x = typeof params.scrollLeft === "number" && Number.isFinite(params.scrollLeft) ? params.scrollLeft : 0;
       let y = typeof params.scrollTop === "number" && Number.isFinite(params.scrollTop) ? params.scrollTop : 0;
       if (typeof params.selector === "string" && params.selector.length > 0) {
-        const node = (_c = (_b = (_a = options.root).querySelector) == null ? void 0 : _b.call(_a, params.selector)) != null ? _c : null;
+        const node = (_f = (_e = (_d = options.root).querySelector) == null ? void 0 : _e.call(_d, params.selector)) != null ? _f : null;
         if (node === null) {
           return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No element matches ".concat(params.selector, ".") } };
         }
-        const rect = (_d = node.getBoundingClientRect) == null ? void 0 : _d.call(node);
-        const current = (_i = (_h = (_g = (_e = options.window) == null ? void 0 : _e.scrollY) != null ? _g : (_f = options.window) == null ? void 0 : _f.pageYOffset) != null ? _h : options.root.scrollTop) != null ? _i : 0;
-        y = ((_j = rect == null ? void 0 : rect.top) != null ? _j : 0) + current;
-        x = ((_k = rect == null ? void 0 : rect.left) != null ? _k : 0) + ((_m = (_l = options.window) == null ? void 0 : _l.scrollX) != null ? _m : 0);
+        const rect = (_g = node.getBoundingClientRect) == null ? void 0 : _g.call(node);
+        const current = (_l = (_k = (_j = (_h = options.window) == null ? void 0 : _h.scrollY) != null ? _j : (_i = options.window) == null ? void 0 : _i.pageYOffset) != null ? _k : options.root.scrollTop) != null ? _l : 0;
+        y = ((_m = rect == null ? void 0 : rect.top) != null ? _m : 0) + current;
+        x = ((_n = rect == null ? void 0 : rect.left) != null ? _n : 0) + ((_p = (_o = options.window) == null ? void 0 : _o.scrollX) != null ? _p : 0);
       }
-      if (typeof ((_n = options.window) == null ? void 0 : _n.scrollTo) === "function") {
+      if (typeof ((_q = options.window) == null ? void 0 : _q.scrollTo) === "function") {
         options.window.scrollTo(x, y);
         return { ok: true, result: {} };
       }
@@ -1357,7 +1374,45 @@ var QChatView = (() => {
         return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
       }
     }
+    function focusedElement() {
+      var _a, _b, _c;
+      let current = (_a = options.document.activeElement) != null ? _a : null;
+      const seen = /* @__PURE__ */ new Set();
+      while (current !== null && !seen.has(current)) {
+        seen.add(current);
+        const inner = (_c = (_b = current.shadowRoot) == null ? void 0 : _b.activeElement) != null ? _c : null;
+        if (inner === null || inner === current) break;
+        current = inner;
+      }
+      return current;
+    }
+    function runKeyboardCommand(command) {
+      var _a, _b;
+      if (command.command === "hide") {
+        try {
+          (_b = (_a = focusedElement()) == null ? void 0 : _a.blur) == null ? void 0 : _b.call(_a);
+        } catch (e) {
+        }
+        return { ok: true, result: {} };
+      }
+      if (command.command === "selection") {
+        const focused = focusedElement();
+        const start = focused == null ? void 0 : focused.selectionStart;
+        const end = focused == null ? void 0 : focused.selectionEnd;
+        if (focused === null || typeof start !== "number" || typeof end !== "number") {
+          return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No input is focused." } };
+        }
+        return { ok: true, result: { start, end } };
+      }
+      return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "Unknown keyboard command." } };
+    }
     function runCommandUnchecked(command) {
+      if (command.tag === "keyboard") {
+        const outcome = runKeyboardCommand(command);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
       if (command.tag === "page") {
         const outcome = runPageCommand(command);
         return Promise.resolve(

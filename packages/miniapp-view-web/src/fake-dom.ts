@@ -134,11 +134,19 @@ export class FakeElement implements DomElementLike {
   value: unknown = undefined;
   clientWidth = 0;
   clientHeight = 0;
+  selectionStart: number | null = null;
+  selectionEnd: number | null = null;
+  shadowRoot: { readonly activeElement?: DomElementLike | null } | null = null;
+  blurred = false;
   __qchatCommand?: (command: string, params: Record<string, unknown>) => Promise<unknown>;
   __qchatDescribe?: () => Record<string, unknown>;
 
   constructor(tag: string) {
     this.tag = tag;
+  }
+
+  blur(): void {
+    this.blurred = true;
   }
 
   get tagName(): string {
@@ -268,6 +276,7 @@ export class FakeElement implements DomElementLike {
 
 export class FakeDocument implements DomDocumentLike {
   readonly documentElement = new FakeElement("html");
+  activeElement: FakeElement | null = null;
   private readonly byId = new Map<string, FakeElement>();
 
   createElement(tag: string): FakeElement {

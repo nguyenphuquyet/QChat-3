@@ -1,10 +1,29 @@
 package com.qchat.miniapp.webview
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -56,6 +75,8 @@ internal class MiniAppWebViewHost(
     private var pageCss: String = ""
     private var started = false
     private var disposed = false
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastNetworkStatus: String? = null
 
     /**
      * Errors raised before the Dart side has installed its method-call handler
@@ -374,6 +395,7 @@ internal class MiniAppWebViewHost(
         when (call.method) {
             "ready" -> {
                 flushErrors()
+                startNetworkMonitor()
                 reply.success(null)
             }
             "send" -> {
@@ -403,8 +425,422 @@ internal class MiniAppWebViewHost(
                 }
                 reply.success(null)
             }
+            "userAgent" -> {
+                // The renderer is this WebView, so its configured user agent is
+                // the real answer to wx.getRendererUserAgent. A torn-down view,
+                // or a platform that cannot report one, answers null so the
+                // runtime fails with API_UNSUPPORTED instead of a made-up UA.
+                val agent = if (disposed) {
+                    null
+                } else {
+                    try {
+                        webView.settings.userAgentString
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                reply.success(agent?.takeIf { it.isNotBlank() })
+            }
+            "openAppAuthorizeSetting" -> {
+                // The QChat app's own authorization page is the Android app
+                // details screen; there is no WeChat-specific page to mirror.
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", webView.context.packageName, null))
+                reply.success(openSystemIntent(intent))
+            }
+            "openSystemBluetoothSetting" -> {
+                reply.success(openSystemIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)))
+            }
+            "makePhoneCall" -> {
+                // ACTION_DIAL only prefills the dialer; it never places the call,
+                // so no CALL_PHONE permission is needed and the user stays in
+                // control, exactly like WeChat's dialer.
+                val number = (call.arguments as? Map<*, *>)?.get("phoneNumber") as? String
+                if (number.isNullOrBlank()) {
+                    reply.success(false)
+                } else {
+                    reply.success(
+                        openSystemIntent(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+                    )
+                }
+            }
+            "sendSms" -> {
+                val args = call.arguments as? Map<*, *>
+                val number = args?.get("phoneNumber") as? String
+                val content = args?.get("content") as? String
+                if (number.isNullOrBlank()) {
+                    reply.success(false)
+                } else {
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)))
+                    if (!content.isNullOrEmpty()) intent.putExtra("sms_body", content)
+                    reply.success(openSystemIntent(intent))
+                }
+            }
+            "batteryInfo" -> {
+                reply.success(readBatteryInfo())
+            }
+            "networkType" -> {
+                reply.success(readNetworkType())
+            }
+            "appAuthorizeSetting" -> {
+                reply.success(readAppAuthorizeSetting())
+            }
+            "systemSetting" -> {
+                reply.success(readSystemSetting())
+            }
+            "setKeepScreenOn" -> {
+                val enabled = (call.arguments as? Map<*, *>)?.get("keepScreenOn") as? Boolean
+                reply.success(if (enabled == null) false else setKeepScreenOn(enabled))
+            }
+            "getScreenBrightness" -> {
+                reply.success(readScreenBrightness())
+            }
+            "setScreenBrightness" -> {
+                val value = (call.arguments as? Map<*, *>)?.get("value") as? Number
+                reply.success(if (value == null) false else writeScreenBrightness(value.toDouble()))
+            }
             else -> reply.notImplemented()
         }
+    }
+
+    /// Starts a settings screen and reports whether Android accepted it.
+    ///
+    /// The WebView's context is not an Activity, so the intent needs
+    /// FLAG_ACTIVITY_NEW_TASK; a device without the target screen (or a missing
+    /// activity) answers false so the runtime fails instead of claiming success.
+    private fun openSystemIntent(intent: Intent): Boolean {
+        if (disposed) return false
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            webView.context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /// Reads the sticky battery broadcast Android keeps for the current level.
+    ///
+    /// A device that reports no scale or level returns null, so the runtime
+    /// fails the call instead of inventing a number.
+    private fun readBatteryInfo(): Map<String, Any>? {
+        if (disposed) return null
+        return try {
+            val intent = webView.context.registerReceiver(
+                null,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            ) ?: return null
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return null
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            mapOf(
+                "level" to ((level * 100) / scale).coerceIn(0, 100),
+                "isCharging" to (
+                    status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+                    )
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Reads the app's runtime permission state for `wx.getAppAuthorizeSetting`.
+    ///
+    /// Android knows three states per permission: granted, asked-and-denied, and
+    /// never-asked. `shouldShowRequestPermissionRationale` is the only signal
+    /// that separates "denied" from "not determined", and after a permanent
+    /// denial it reports false again, so such a permission is reported as
+    /// `not determined` rather than invented as denied. A torn-down view returns
+    /// null so the runtime fails the call instead of guessing.
+    private fun readAppAuthorizeSetting(): Map<String, Any>? {
+        if (disposed) return null
+        val context = webView.context
+        fun granted(permission: String): Boolean = try {
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) {
+            false
+        }
+        fun state(permission: String): String {
+            if (granted(permission)) return "authorized"
+            val rationale = try {
+                activity()?.shouldShowRequestPermissionRationale(permission) == true
+            } catch (_: Exception) {
+                false
+            }
+            return if (rationale) "denied" else "not determined"
+        }
+        return try {
+            val albumPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Manifest.permission.READ_MEDIA_IMAGES
+            } else {
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+            val bluetoothPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Manifest.permission.BLUETOOTH_CONNECT
+            } else {
+                Manifest.permission.BLUETOOTH
+            }
+            val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+            val coarse = fine || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+            val notificationAuthorized = try {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+                    as? NotificationManager
+                if (manager != null && manager.areNotificationsEnabled()) {
+                    "authorized"
+                } else {
+                    "denied"
+                }
+            } catch (_: Exception) {
+                "not determined"
+            }
+            mapOf(
+                "albumAuthorized" to state(albumPermission),
+                "bluetoothAuthorized" to state(bluetoothPermission),
+                "cameraAuthorized" to state(Manifest.permission.CAMERA),
+                "locationAuthorized" to if (coarse) {
+                    "authorized"
+                } else {
+                    state(Manifest.permission.ACCESS_COARSE_LOCATION)
+                },
+                "microphoneAuthorized" to state(Manifest.permission.RECORD_AUDIO),
+                "notificationAuthorized" to notificationAuthorized,
+                "locationReducedAccuracy" to (coarse && !fine),
+                "locationAccuracy" to if (coarse && !fine) "reduced" else "full",
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Reads the device switches for `wx.getSystemSetting`.
+    ///
+    /// A switch Android refuses to expose (a missing normal permission, or a
+    /// runtime grant for Bluetooth on API 31+) is left out instead of guessed.
+    /// The orientation comes from the current configuration, so it matches the
+    /// window the Mini App is drawn in.
+    @Suppress("DEPRECATION")
+    private fun readSystemSetting(): Map<String, Any>? {
+        if (disposed) return null
+        val context = webView.context
+        val setting = mutableMapOf<String, Any>()
+        try {
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE)
+                as? WifiManager
+            if (wifi != null) setting["wifiEnabled"] = wifi.isWifiEnabled
+        } catch (_: Exception) {
+            // ACCESS_WIFI_STATE refused: report nothing about Wi-Fi.
+        }
+        try {
+            val bluetooth = context.getSystemService(Context.BLUETOOTH_SERVICE)
+                as? BluetoothManager
+            val adapter = bluetooth?.adapter
+            if (adapter != null) setting["bluetoothEnabled"] = adapter.isEnabled
+        } catch (_: Exception) {
+            // BLUETOOTH_CONNECT not granted: report nothing about Bluetooth.
+        }
+        try {
+            val location = context.getSystemService(Context.LOCATION_SERVICE)
+                as? LocationManager
+            if (location != null) {
+                val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    location.isLocationEnabled
+                } else {
+                    location.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                        location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                }
+                setting["locationEnabled"] = enabled
+            }
+        } catch (_: Exception) {
+            // The platform refused the location read: report nothing about it.
+        }
+        setting["deviceOrientation"] =
+            if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                "landscape"
+            } else {
+                "portrait"
+            }
+        return if (setting.isEmpty()) null else setting
+    }
+
+    /// Reads the active connection type for `wx.getNetworkType`.
+    ///
+    /// Android exposes the transport (Wi-Fi, cellular, Ethernet) directly; the
+    /// cellular generation comes from the telephony service. A device that
+    /// denies the telephony read still answers `unknown`, never a made-up
+    /// generation, and a torn-down view answers null.
+    private fun readNetworkType(): String? {
+        if (disposed) return null
+        return try {
+            val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager ?: return null
+            val network = manager.activeNetwork ?: return "none"
+            val capabilities = manager.getNetworkCapabilities(network) ?: return "none"
+            when {
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                    cellularGeneration()
+                else -> "unknown"
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Maps the current cellular radio technology to WeChat's generation names.
+    private fun cellularGeneration(): String {
+        return try {
+            val telephony = webView.context.getSystemService(Context.TELEPHONY_SERVICE)
+                as? TelephonyManager ?: return "unknown"
+            when (telephony.dataNetworkType) {
+                TelephonyManager.NETWORK_TYPE_GPRS,
+                TelephonyManager.NETWORK_TYPE_EDGE,
+                TelephonyManager.NETWORK_TYPE_CDMA,
+                TelephonyManager.NETWORK_TYPE_1xRTT,
+                TelephonyManager.NETWORK_TYPE_IDEN,
+                TelephonyManager.NETWORK_TYPE_GSM -> "2g"
+                TelephonyManager.NETWORK_TYPE_UMTS,
+                TelephonyManager.NETWORK_TYPE_EVDO_0,
+                TelephonyManager.NETWORK_TYPE_EVDO_A,
+                TelephonyManager.NETWORK_TYPE_HSDPA,
+                TelephonyManager.NETWORK_TYPE_HSUPA,
+                TelephonyManager.NETWORK_TYPE_HSPA,
+                TelephonyManager.NETWORK_TYPE_EVDO_B,
+                TelephonyManager.NETWORK_TYPE_EHRPD,
+                TelephonyManager.NETWORK_TYPE_HSPAP -> "3g"
+                TelephonyManager.NETWORK_TYPE_LTE -> "4g"
+                TelephonyManager.NETWORK_TYPE_NR -> "5g"
+                else -> "unknown"
+            }
+        } catch (_: Exception) {
+            "unknown"
+        }
+    }
+
+    /// Starts the connectivity monitor that feeds `wx.onNetworkStatusChange`.
+    ///
+    /// The callback is registered once the Dart handler is installed (`ready`),
+    /// so a change raised while the view was being created is not delivered to a
+    /// channel nobody is listening on yet. A duplicate snapshot is dropped.
+    private fun startNetworkMonitor() {
+        if (disposed || networkCallback != null) return
+        val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                publishNetworkStatus()
+            }
+
+            override fun onLost(network: Network) {
+                publishNetworkStatus()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities,
+            ) {
+                publishNetworkStatus()
+            }
+        }
+        try {
+            manager.registerNetworkCallback(NetworkRequest.Builder().build(), callback)
+            lastNetworkStatus = null
+            networkCallback = callback
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
+
+    private fun stopNetworkMonitor() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            val manager = webView.context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                as? ConnectivityManager
+            manager?.unregisterNetworkCallback(callback)
+        } catch (_: Exception) {
+            // The system may already have dropped the callback.
+        }
+    }
+
+    private fun publishNetworkStatus() {
+        if (disposed || !started) return
+        val networkType = readNetworkType() ?: return
+        val status = (networkType != "none").toString() + "|" + networkType
+        if (status == lastNetworkStatus) return
+        lastNetworkStatus = status
+        channel.invokeMethod(
+            "onNetworkStatusChange",
+            mapOf(
+                "isConnected" to (networkType != "none"),
+                "networkType" to networkType,
+            ),
+        )
+    }
+
+    /// Keeps the display awake for the page that asked for it.
+    private fun setKeepScreenOn(enabled: Boolean): Boolean {
+        if (disposed) return false
+        return try {
+            webView.keepScreenOn = enabled
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /// Reads the app window brightness, falling back to the system level.
+    ///
+    /// A window that has no override reports -1; the system setting is then
+    /// converted from 0-255. A device that exposes neither returns null so the
+    /// runtime fails the call instead of inventing a value.
+    private fun readScreenBrightness(): Double? {
+        if (disposed) return null
+        return try {
+            val windowBrightness = activity()?.window?.attributes?.screenBrightness ?: -1f
+            val value = if (windowBrightness >= 0f) {
+                windowBrightness.toDouble()
+            } else {
+                Settings.System.getInt(
+                    webView.context.contentResolver,
+                    Settings.System.SCREEN_BRIGHTNESS,
+                    -1
+                ) / 255.0
+            }
+            if (value < 0.0 || value > 1.0) null else value
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Sets the app window brightness without the WRITE_SETTINGS permission.
+    ///
+    /// WeChat changes its own window, not the system level, so the user's
+    /// global brightness is left alone. A context without an Activity cannot
+    /// own a window and answers false.
+    private fun writeScreenBrightness(value: Double): Boolean {
+        if (disposed) return false
+        val window = activity()?.window ?: return false
+        return try {
+            val attributes = window.attributes
+            attributes.screenBrightness = value.toFloat().coerceIn(0f, 1f)
+            window.attributes = attributes
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /// The Activity that owns the window, walking Flutter's context wrappers.
+    private fun activity(): Activity? {
+        var context = webView.context
+        while (context is ContextWrapper) {
+            if (context is Activity) return context
+            context = context.baseContext
+        }
+        return null
     }
 
     private fun reportError(code: String, message: String) {
@@ -430,6 +866,7 @@ internal class MiniAppWebViewHost(
         if (disposed) return
         disposed = true
         channel.setMethodCallHandler(null)
+        stopNetworkMonitor()
         try {
             webView.stopLoading()
         } catch (_: Exception) {

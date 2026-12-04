@@ -1,0 +1,2821 @@
+{
+  "Animation.matrix": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.matrix3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotate3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.rotateZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scale3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.scaleZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skew": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skewX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.skewY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translate3d": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateX": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateY": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "Animation.translateZ": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK exports every documented step and the WebView view runtime turns it into a Web Animations keyframe, including translate3d, rotate3d, scale3d, scaleZ, skew, matrix and matrix3d. Covered by Node SDK and view-runtime tests; it renders in the system WebView, not a second engine.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-view-runtime/test/components.test.ts"
+    ]
+  },
+  "CanvasContext.arc": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.arcTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.beginPath": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.bezierCurveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.clearRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.clip": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.closePath": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.createCircularGradient": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.createLinearGradient": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.drawImage": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fill": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fillRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fillText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.lineTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.measureText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.moveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.quadraticCurveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.rect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.restore": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.save": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setFillStyle": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setFontSize": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setGlobalAlpha": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineCap": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineDash": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineJoin": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineWidth": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setMiterLimit": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setShadow": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setStrokeStyle": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTextAlign": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTextBaseline": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTransform": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.strokeRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.strokeText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.translate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasGradient.addColorStop": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EntryList.getEntries": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "EntryList.getEntriesByName": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "EntryList.getEntriesByType": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "EventChannel.emit": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.off": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.on": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.once": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "FileSystemManager.access": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.accessSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.appendFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.appendFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.close": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "close/closeSync drop the descriptor from the engine table; a later read, write, fstat or ftruncate on it fails with EBADF. Closing twice also reports EBADF rather than succeeding silently.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.closeSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "close/closeSync drop the descriptor from the engine table; a later read, write, fstat or ftruncate on it fails with EBADF. Closing twice also reports EBADF rather than succeeding silently.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.copyFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.copyFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.fstat": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "fstat/fstatSync return a Stats object for the descriptor path with real path, size, mode, mtime and atime; isFile()/isDirectory() reflect the stored entry. A closed or unknown descriptor fails with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.fstatSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "fstat/fstatSync return a Stats object for the descriptor path with real path, size, mode, mtime and atime; isFile()/isDirectory() reflect the stored entry. A closed or unknown descriptor fails with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.ftruncate": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "ftruncate/ftruncateSync resize the descriptor file to length, zero-filling when growing, and clamp the cursor when it would sit past the new end. A read-only descriptor fails with EACCES and an unknown descriptor with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.ftruncateSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "ftruncate/ftruncateSync resize the descriptor file to length, zero-filling when growing, and clamp the cursor when it would sit past the new end. A read-only descriptor fails with EACCES and an unknown descriptor with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.getFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returns the real byte size and a digest of the file bytes. digestAlgorithm accepts md5 (the default) and sha1; the digest is computed in the engine because the mini-app VM has no crypto module, so it is a pure-JS md5/sha1. An unknown algorithm fails with EINVAL and a directory with EISDIR.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.getSavedFileList": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Enumerates the files under /saved with their full qchat://usr path, createTime and size. A missing /saved directory yields an empty fileList rather than inventing entries.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.mkdir": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.mkdirSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.open": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "open/openSync hand the page a string descriptor (fdN) backed by an in-engine table. Flags r, r+, w, w+, a, a+ are honoured; x fails with EEXIST when the path exists, and s is accepted and ignored. r requires an existing file, w creates or truncates, and a seeds the cursor at end-of-file and appends even when an explicit position is passed. Descriptors live for the session and persist through the same qchat.fs.save path as the path APIs, but a path deleted while a descriptor is open has no POSIX unlink-after-open guarantee.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.openSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "open/openSync hand the page a string descriptor (fdN) backed by an in-engine table. Flags r, r+, w, w+, a, a+ are honoured; x fails with EEXIST when the path exists, and s is accepted and ignored. r requires an existing file, w creates or truncates, and a seeds the cursor at end-of-file and appends even when an explicit position is passed. Descriptors live for the session and persist through the same qchat.fs.save path as the path APIs, but a path deleted while a descriptor is open has no POSIX unlink-after-open guarantee.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.read": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "read/readSync copy bytes from the descriptor path into the caller ArrayBuffer at offset/length. Passing position reads from that offset without moving the cursor; omitting it reads from the cursor and advances it. A write-only descriptor fails with EACCES and an invalid descriptor with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.readFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.readFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.readSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "read/readSync copy bytes from the descriptor path into the caller ArrayBuffer at offset/length. Passing position reads from that offset without moving the cursor; omitting it reads from the cursor and advances it. A write-only descriptor fails with EACCES and an invalid descriptor with EBADF.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.readdir": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.readdirSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.removeSavedFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deletes a file under /saved. A path outside /saved fails with EINVAL even when the file exists, so the API cannot delete an arbitrary page file; a missing saved file fails with ENOENT.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.rename": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.renameSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.rmdir": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.rmdirSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.saveFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Moves the temp file into /saved (or an explicit filePath) and resolves { savedFilePath }; the temp path is gone afterwards. The default name is saved_<timestamp>_<seq><ext>, the destination may be overwritten, and a directory destination fails with EISDIR.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.saveFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The synchronous twin of saveFile: returns the saved file path string, moves the temp file, and uses the same naming and error rules.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.stat": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.statSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.truncate": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.truncateSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.unlink": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.unlinkSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.write": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "write/writeSync write a string or ArrayBuffer at offset/length into the file bytes. With no position it writes at the cursor and advances it; an append descriptor always writes at end-of-file. A read-only descriptor fails with EACCES. Each write persists the whole file entry through qchat.fs.save.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.writeFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.writeFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.writeSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "write/writeSync write a string or ArrayBuffer at offset/length into the file bytes. With no position it writes at the cursor and advances it; an append descriptor always writes at end-of-file. A read-only descriptor fails with EACCES. Each write persists the whole file entry through qchat.fs.save.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "GlobalPayment.abort": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "GlobalPayment.openMethodPicker": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "GlobalPayment.requestGlobalPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "IntersectionObserver.disconnect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.observe": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.relativeTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.relativeToViewport": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.debug": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.log": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "PerformanceObserver.disconnect": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Removes this observer from the engine; entries recorded afterwards are not delivered and other observers are unaffected.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "PerformanceObserver.observe": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Registers the observer in the engine and honours entryTypes or type. The buffered option is accepted but existing entries are not replayed, and the callback receives a fresh EntryList for each entry.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "PluginUpdateManager.onCheckForUpdate": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
+  "PluginUpdateManager.onUpdateFailed": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
+  "PluginUpdateManager.onUpdateReady": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
+  "RealtimeLogManager.addFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.error": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.getCurrentState": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.in": {
+    "status": "NOT_APPLICABLE",
+    "blocker": "",
+    "limitations": "The source list repeats a truncated name next to RealtimeLogManager.info; no separate method exists, so this row is not an API of its own.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "RealtimeLogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.setFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.tag": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.addFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.error": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.setFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "ScrollViewContext.closeRefresh": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.closeTwoLevel": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.scrollIntoView": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.scrollTo": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.triggerRefresh": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.triggerTwoLevel": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "Stats.isDirectory": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returned by stat/statSync (and by fstat when the descriptor APIs arrive). A directory reports isDirectory() true, a file reports isFile() true, and the entry carries path, size, mode, mtime and atime.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "Stats.isFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returned by stat/statSync (and by fstat when the descriptor APIs arrive). A directory reports isDirectory() true, a file reports isFile() true, and the entry carries path, size, mode, mtime and atime.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "onAddToFavorites": {
+    "status": "DEFERRED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share.",
+    "limitations": "Deferred with the other WeChat-exclusive surfaces."
+  },
+  "onShareTimeline": {
+    "status": "DEFERRED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share.",
+    "limitations": "Deferred with the other WeChat-exclusive surfaces."
+  },
+  "requirePlugin": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated.",
+    "limitations": "The name and contract stay reserved for a future plugin loader."
+  },
+  "requirePlugin.async": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated.",
+    "limitations": "The name and contract stay reserved for a future plugin loader."
+  },
+  "router.addRouteBuilder": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "router.getRouteContext": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "router.removeRouteBuilder": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.Easing": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.cancelAnimation": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.decay": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.delay": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.derived": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.getBoundingClientRect": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.repeat": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.runOnJS": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.runOnUI": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.scrollViewContext": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.scrollViewContext.scrollTo": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.sequence": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.shared": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.spring": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.timing": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "wx.addCard": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.authPrivateMessage": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsAddedToMyMiniProgram": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsSoterEnrolledInDevice": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.checkIsSupportSoterAuthentication": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.chooseInvoice": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.chooseInvoiceTitle": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.copyRealname": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createGlobalPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createInterstitialAd": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.createRewardedVideoAd": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.enterChatToolMode": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getAppAuthorizeSetting": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Android reads the live runtime permissions (media, camera, microphone, location, Bluetooth, notifications) and iOS reads AVFoundation, Photos, CoreLocation, CoreBluetooth and UNUserNotificationCenter. The native code compiles in CI; no physical device has been used, so the status stays IMPLEMENTED rather than VERIFIED.",
+    "implementationFiles": [
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getChannelsLiveInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getChannelsLiveNoticeInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getChatToolInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getFileInfo, including the md5/sha1 digest.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getGameClubData": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getGroupEnterInfo": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getPrivacySetting": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.getRendererUserAgent": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The native WebView user-agent read is implemented on Android (`settings.userAgentString`) and iOS (`navigator.userAgent`); it compiles in CI but has not run on a physical device. The JS-to-Dart routing is covered by Node and Dart host tests."
+  },
+  "wx.getSavedFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returns { size, createTime } for a file under /saved; a path outside /saved fails with EINVAL, matching removeSavedFile.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getSavedFileList": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getSavedFileList.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getScreenBrightness": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
+  "wx.getSelectedTextRange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Posts a qchat.keyboard driver request with command selection; the WebView returns the selectionStart/selectionEnd of the focused input/textarea, following open shadow roots. When no selectable field is focused it fails with VIEW_TARGET_MISSING instead of inventing a range. Device-only.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getSystemSetting": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Android reads the Wi-Fi switch, the Bluetooth adapter, the location switch and the current orientation; a switch the platform refuses to expose is left out. iOS reads location, orientation and Bluetooth; iOS has no public Wi-Fi switch, so wifiEnabled is absent. Native code compiles in CI; no physical device has been used.",
+    "implementationFiles": [
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getWeRunData": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.hideKeyboard": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Posts a qchat.keyboard driver request with command hide; the WebView blurs the focused input/textarea, following open shadow roots because wx-input and wx-textarea draw the real field inside one. A page with no focused field still succeeds. The actual keyboard dismissal is performed by the platform and is device-only.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.hideNavigationBarLoading": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.hideTabBar": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.hideTabBarRedDot": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.jumpToOfflinePay": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.makePhoneCall": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
+  "wx.notifyGroupMembers": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.offKeyboardHeightChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Drops one listener, or every listener when called without a function, from the in-engine keyboard height list. Removing an unregistered listener is a no-op. Covered by the same engine dispatch test that covers onKeyboardHeightChange.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.offNetworkStatusChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "wx.onKeyboardHeightChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The height is the Flutter host window bottom view inset, forwarded by MiniAppHostScreen.didChangeDependencies through keyboardHeightChanged to the device host keyboardHeight command and then to the engine listeners; the value reaches 0 when the keyboard closes. Node tests exercise the engine dispatch and the device-host command, the Dart test exercises the forwarding, but the physical keyboard and its motion are device-only and not verified on hardware.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.onNeedPrivacyAuthorization": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.onNetworkStatusChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK listener list, the device-host `networkStatus` command, the Dart host forwarding and the native Android (`ConnectivityManager.NetworkCallback`) and iOS (`NWPathMonitor`) monitors are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.openBusinessView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openCard": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsActivity": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsEvent": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsLive": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChannelsUserProfile": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openChatTool": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openCustomerServiceChat": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openEmoticon": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openHKOfflinePayView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openInquiriesTopic": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountArticle": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountChat": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openOfficialAccountProfile": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openPhotoTopicView": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openPrivacyContract": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openSingleStickerView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStickerIPView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStickerSetView": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStoreCouponDetail": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.openStoreOrderDetail": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.postMessageToReferrerMiniProgram": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.removeSavedFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().removeSavedFile, including the /saved-only guard.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.removeTabBarBadge": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.requestAppleSubscribeSign": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestAutomaticRepayment": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestCommonPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestMerchantTransfer": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestOrderPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestPluginPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestSubscribeDeviceMessage": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestSubscribeMessage": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requestVirtualPayment": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.requirePrivacyAuthorize": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.reserveChannelsLive": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.router": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "wx.saveFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().saveFile, so its callback/Promise shape, the move semantics and the savedFilePath result cannot drift from the manager.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.saveFileToDisk": {
+    "status": "NOT_APPLICABLE",
+    "blocker": "",
+    "limitations": "wx.saveFileToDisk is a PC-only WeChat API (Windows/macOS) that opens the native save dialog. QChat targets Android and iOS, where the platform exposes no equivalent system save dialog for this surface, so the row is out of scope rather than unimplemented.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.selectGroupMembers": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.sendSms": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (ACTION_DIAL / ACTION_SENDTO) and iOS (tel: / MFMessageComposeViewController) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
+  "wx.setBackgroundColor": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the page paints its own background and the WebView owns window overscroll.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setBackgroundTextStyle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no pull-down refresh surface.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setKeepScreenOn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
+  "wx.setNavigationBarColor": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws every Mini App page full screen with only the capsule; there is no navigation bar to tint. `<page-meta>` still sets the status-bar tint.",
+    "limitations": "The API is declared and validated; the device host answers API_UNSUPPORTED instead of faking chrome it does not draw."
+  },
+  "wx.setNavigationBarTitle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so a page title has nowhere to render.",
+    "limitations": "Declared and validated; the device host answers API_UNSUPPORTED."
+  },
+  "wx.setScreenBrightness": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
+  },
+  "wx.setTabBarBadge": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.setTabBarItem": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.setTabBarStyle": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws one page in one WebView and has no tab strip. The Node harness emits the event, the device does not.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.shareAppMessageToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareEmojiToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareFileToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareImageToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareToOfficialAccount": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareToWeRun": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.shareVideoToGroup": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.showNavigationBarLoading": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat draws no navigation bar, so there is no title spinner.",
+    "limitations": "Declared; the device host answers API_UNSUPPORTED."
+  },
+  "wx.showTabBar": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.showTabBarRedDot": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
+    "limitations": "Declared; the call rejects with API_UNSUPPORTED."
+  },
+  "wx.startSoterAuthentication": {
+    "status": "UNSUPPORTED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",
+    "limitations": "Not implemented; marked UNSUPPORTED by the WeChat-exclusive API policy (2026-12-03).",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.verifyHKPaymentPassword": {
+    "status": "DEFERRED",
+    "blocker": "",
+    "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "wx.worklet": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  }
+}

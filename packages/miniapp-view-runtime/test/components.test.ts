@@ -1386,6 +1386,37 @@ test("view applies an animation object and reports its lifecycle", () => {
   assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "animationend"));
 });
 
+test("animation supports 3d, matrix and skew transforms", () => {
+  const { make } = setup();
+  const view = make("wx-view", {
+    animation: JSON.stringify({
+      actions: [
+        {
+          animates: [
+            { type: "translate3d", args: [1, 2, 3] },
+            { type: "rotate3d", args: [0, 0, 1, 45] },
+            { type: "scale3d", args: [2, 2, 2] },
+            { type: "scaleZ", args: [3] },
+            { type: "skew", args: [10, 20] },
+            { type: "matrix", args: [1, 0, 0, 1, 5, 6] },
+            { type: "matrix3d", args: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 8, 9, 1] },
+          ],
+          option: { transition: { duration: 300, timingFunction: "ease" } },
+        },
+      ],
+    }),
+  });
+  const transform = String(view.style.transform);
+  assert.match(transform, /translate3d\(1px,2px,3px\)/);
+  assert.match(transform, /rotate3d\(0,0,1,45\)/);
+  assert.match(transform, /scale3d\(2,2,2\)/);
+  assert.match(transform, /scaleZ\(3\)/);
+  assert.match(transform, /skewX\(10deg\)/);
+  assert.match(transform, /skewY\(20deg\)/);
+  assert.match(transform, /matrix\(1,0,0,1,5,6\)/);
+  assert.match(transform, /matrix3d\(1,0,0,0,0,1,0,0,0,0,1,0,7,8,9,1\)/);
+});
+
 test("navigator routes a tap through the host and emits the real result", async () => {
   const { shim, make } = setup();
   const calls: Array<{ name: string; payload: any }> = [];

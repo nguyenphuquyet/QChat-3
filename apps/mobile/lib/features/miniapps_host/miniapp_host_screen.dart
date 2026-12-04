@@ -38,6 +38,8 @@ class MiniAppHostScreen extends StatefulWidget {
     this.pageMeta,
     this.onReady,
     this.onEvent,
+    this.onNetworkStatusChange,
+    this.onKeyboardHeightChange,
     this.onDispose,
   });
 
@@ -86,6 +88,15 @@ class MiniAppHostScreen extends StatefulWidget {
   /// Every bridge event the page sends, in arrival order.
   final void Function(String event, Map<String, Object?> payload)? onEvent;
 
+  /// A connectivity change reported by the platform, for
+  /// `wx.onNetworkStatusChange`.
+  final void Function(bool isConnected, String networkType)? onNetworkStatusChange;
+
+  /// The on-screen keyboard height, in logical pixels, for
+  /// `wx.onKeyboardHeightChange`. It follows `MediaQuery.viewInsets`, so it
+  /// reaches 0 when the keyboard closes.
+  final void Function(double height)? onKeyboardHeightChange;
+
   /// Called when the screen is removed, before the platform view is destroyed.
   ///
   /// The service host closes its engine here instead of leaving a QuickJS /
@@ -101,6 +112,9 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   bool _ready = false;
   String? _errorCode;
   String? _errorMessage;
+  String? _loadingTitle;
+  bool _loadingMask = false;
+  double _keyboardInset = 0;
 
   MiniAppWebViewRequest get _request => MiniAppWebViewRequest(
     appId: widget.appId,
@@ -109,6 +123,17 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
     sessionId: widget.sessionId,
     pageId: widget.pageId,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The keyboard is the host window's bottom inset. Follow it here so the page
+    // gets `wx.onKeyboardHeightChange` even though it never sees a Flutter inset.
+    final inset = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0;
+    if (inset == _keyboardInset) return;
+    _keyboardInset = inset;
+    widget.onKeyboardHeightChange?.call(inset);
+  }
 
   @override
   void dispose() {
@@ -145,6 +170,20 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           send: _controller.send,
           reportError: _showError,
           toast: _showToast,
+          showLoading: _showLoading,
+          hideLoading: _hideLoading,
+          readUserAgent: _controller.userAgent,
+          openAppAuthorizeSetting: _controller.openAppAuthorizeSetting,
+          openSystemBluetoothSetting: _controller.openSystemBluetoothSetting,
+          openDialer: _controller.makePhoneCall,
+          openSmsComposer: _controller.sendSms,
+          readNetworkType: _controller.networkType,
+          setKeepScreenOn: _controller.setKeepScreenOn,
+          readScreenBrightness: _controller.screenBrightness,
+          writeScreenBrightness: _controller.setScreenBrightness,
+          readBatteryInfo: _controller.batteryInfo,
+          readAppAuthorizeSetting: _controller.appAuthorizeSetting,
+          readSystemSetting: _controller.systemSetting,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');
@@ -164,12 +203,32 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
     setState(() {
       _errorCode = code;
       _errorMessage = message;
+      _loadingTitle = null;
+      _loadingMask = false;
     });
   }
 
   void _showToast(String message) {
     if (!mounted) return;
     showQChatToast(context, message);
+  }
+
+  /// `wx.showLoading`: a HUD above the page. `mask` blocks the page behind it,
+  /// exactly like WeChat; without a mask the page stays interactive.
+  void _showLoading(String title, bool mask) {
+    if (!mounted) return;
+    setState(() {
+      _loadingTitle = title;
+      _loadingMask = mask;
+    });
+  }
+
+  void _hideLoading() {
+    if (!mounted || _loadingTitle == null) return;
+    setState(() {
+      _loadingTitle = null;
+      _loadingMask = false;
+    });
   }
 
   void _close() {
@@ -231,6 +290,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
               controller: _controller,
               onMessage: _onMessage,
               onError: _showError,
+              onNetworkStatusChange: widget.onNetworkStatusChange,
             ),
             if (_errorCode != null)
               _HostError(
@@ -244,6 +304,20 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
                 title: widget.title,
                 background: background,
                 icon: widget.icon,
+              ),
+            // `wx.showLoading` draws WeChat's HUD. The mask blocks the page
+            // behind it; without a mask the page keeps receiving touches.
+            if (_loadingTitle != null && _errorCode == null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !_loadingMask,
+                  child: ColoredBox(
+                    color: _loadingMask
+                        ? const Color(0x33000000)
+                        : const Color(0x00000000),
+                    child: QChatLoading(label: _loadingTitle),
+                  ),
+                ),
               ),
             // The capsule is host chrome: it stays above every surface, so a
             // page that paints its own header can never hide the close button.

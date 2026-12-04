@@ -290,6 +290,27 @@ test("storage: asynchronous API returns data and fails for a missing key", async
   await h.call("wx.clearStorage");
 });
 
+test("storage: batch set and get mirror the single-key APIs", async () => {
+  const h = createHarness();
+
+  assert.deepEqual(
+    h.sync("wx.batchSetStorageSync", { kvList: [{ key: "a", value: 1 }, { key: "b", value: { x: true } }] }),
+    { ok: true, result: {} },
+  );
+  assert.deepEqual(h.sync("wx.batchGetStorageSync", { keyList: ["a", "missing", "b"] }), {
+    ok: true,
+    result: [1, "", { x: true }],
+  });
+
+  const badKey = h.sync("wx.batchSetStorageSync", { kvList: [{ key: "", value: 1 }] });
+  assert.equal(!badKey.ok && badKey.error.code, "STORAGE_KEY_INVALID");
+
+  const set = await h.call("wx.batchSetStorage", { kvList: [{ key: "c", value: 3 }] });
+  assert.equal(set.ok, true);
+  const get = await h.call("wx.batchGetStorage", { keyList: ["a", "c", "missing"] });
+  assert.deepEqual(get, { ok: true, result: { data: [1, 3, ""], errMsg: "wx.batchGetStorage:ok" } });
+});
+
 test("storage: no adapter is API_UNSUPPORTED, never an in-memory fallback", async () => {
   const h = createHarness({ storage: null });
   const sync = h.sync("wx.setStorageSync", { key: "k", data: 1 });
