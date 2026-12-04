@@ -369,7 +369,7 @@
     },
     {
       name: "wx.showToast",
-      summary: "Show a short host-drawn toast.",
+      summary: "Show a WebView-drawn toast.",
       params: [p("title", "string", true, "Text."), p("icon", "string", false, "success, error, loading or none."), p("duration", "number", false, "Milliseconds.")],
       result: "void",
       calling: "callback",
@@ -395,8 +395,14 @@
     },
     {
       name: "wx.showModal",
-      summary: "Show a host-drawn modal with confirm and cancel.",
-      params: [p("title", "string", false, "Title."), p("content", "string", false, "Body."), p("showCancel", "boolean", false, "Show cancel; default true.")],
+      summary: "Show a WebView-drawn modal with confirm and cancel.",
+      params: [
+        p("title", "string", false, "Title."),
+        p("content", "string", false, "Body."),
+        p("showCancel", "boolean", false, "Show cancel; default true."),
+        p("confirmText", "string", false, "Confirm label, at most 8 characters."),
+        p("cancelText", "string", false, "Cancel label, at most 8 characters.")
+      ],
       result: "object",
       calling: "callback",
       promise: true,
@@ -408,7 +414,7 @@
     },
     {
       name: "wx.showLoading",
-      summary: "Show a host-drawn loading overlay.",
+      summary: "Show a WebView-drawn loading overlay.",
       params: [p("title", "string", true, "Text."), p("mask", "boolean", false, "Block taps.")],
       result: "void",
       calling: "callback",
@@ -708,7 +714,7 @@
     },
     {
       name: "wx.showActionSheet",
-      summary: "Show a host-drawn action sheet and return the chosen index.",
+      summary: "Show a WebView-drawn action sheet and return the chosen index.",
       params: [
         p("itemList", "array", true, "1-6 item labels."),
         p("itemColor", "string", false, "#RRGGBB label color."),
@@ -7316,21 +7322,91 @@ true;`;
       return null;
     }
     const OVERLAY_ICONS = /* @__PURE__ */ new Set(["success", "error", "loading", "none"]);
-    function pushOverlayCommand(command2, params) {
+    function pushOverlayCommand(command2, params, track) {
       commandSeq += 1;
+      const commandId = `c${commandSeq}`;
+      if (track) pendingCommands.set(commandId, track);
       push({
         kind: VIEW_COMMAND_EVENT,
-        payload: { commandId: `c${commandSeq}`, tag: "overlay", target: "", command: command2, params }
+        payload: { commandId, tag: "overlay", target: "", command: command2, params }
       });
+    }
+    function overlayText(value, max, fallback) {
+      if (value === void 0) return fallback;
+      if (typeof value !== "string" || value.length > max) return null;
+      return value;
     }
     function overlayRequest(request) {
       const method = request.method;
-      if (method !== "wx.showToast" && method !== "wx.hideToast" && method !== "wx.showLoading" && method !== "wx.hideLoading") {
+      if (method !== "wx.showToast" && method !== "wx.hideToast" && method !== "wx.showLoading" && method !== "wx.hideLoading" && method !== "wx.showModal" && method !== "wx.showActionSheet") {
         return false;
       }
       if (method === "wx.hideToast" || method === "wx.hideLoading") {
         pushOverlayCommand(method === "wx.hideToast" ? "hideToast" : "hideLoading", {});
         respond(request.id, { ok: true, result: null });
+        return true;
+      }
+      if (method === "wx.showModal") {
+        const title2 = overlayText(request.params.title, 64, "");
+        const content = overlayText(request.params.content, 512, "");
+        const confirmText = overlayText(request.params.confirmText, 8, "OK");
+        const cancelText = overlayText(request.params.cancelText, 8, "Cancel");
+        if (title2 === null || content === null || confirmText === null || cancelText === null) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "title/content/confirmText/cancelText are invalid." }
+          });
+          return true;
+        }
+        pushOverlayCommand(
+          "showModal",
+          { title: title2, content, showCancel: request.params.showCancel !== false, confirmText, cancelText },
+          { requestId: request.id, method }
+        );
+        return true;
+      }
+      if (method === "wx.showActionSheet") {
+        const rawItems = request.params.itemList;
+        if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 6) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "itemList must contain 1-6 labels." }
+          });
+          return true;
+        }
+        const itemList = [];
+        for (const item of rawItems) {
+          if (typeof item !== "string" || item.length === 0 || item.length > 64) {
+            respond(request.id, {
+              ok: false,
+              error: { code: "API_INVALID_ARGUMENT", message: "Every itemList label must be 1-64 characters." }
+            });
+            return true;
+          }
+          itemList.push(item);
+        }
+        const rawColor = request.params.itemColor;
+        const itemColor = rawColor === void 0 ? null : readHexColor(rawColor);
+        if (rawColor !== void 0 && itemColor === null) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "itemColor must be a hex colour." }
+          });
+          return true;
+        }
+        const alertText = overlayText(request.params.alertText, 128, "");
+        if (alertText === null) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "alertText is too long." }
+          });
+          return true;
+        }
+        pushOverlayCommand(
+          "showActionSheet",
+          { itemList, itemColor, alertText },
+          { requestId: request.id, method }
+        );
         return true;
       }
       const title = request.params.title;

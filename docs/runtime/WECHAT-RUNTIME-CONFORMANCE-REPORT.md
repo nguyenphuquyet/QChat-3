@@ -19,10 +19,10 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-compiler` | 152 | pass |
 | `@qchat/miniapp-service-runtime` | 146 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
-| `@qchat/miniapp-view-web` | 65 | pass |
-| `@qchat/miniapp-device-host` | 45 | pass |
+| `@qchat/miniapp-view-web` | 69 | pass |
+| `@qchat/miniapp-device-host` | 46 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **662** | **fail 0** |
+| **Tổng** | **667** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -69,6 +69,15 @@ Test hành vi mới trong lượt này:
   `onPullDownRefresh`; `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng
   indicator; device-host route `qchat.page` thành `view.command` thay vì đẩy
   sang Dart.
+- Modal/action sheet PHASE 3: `wx.showModal`/`wx.showActionSheet` đẩy `overlay`
+  `view.command` và giữ page call chờ tới khi WebView trả lời qua
+  `__qchatViewCommand`. WebView vẽ dialog trên mặt theo theme (`#ffffff` sáng,
+  `#2c2c2c` tối), tiêu đề/nội dung và nút xác nhận/huỷ (mặc định `OK`/`Cancel`,
+  tôn trọng `showCancel`), sheet 1–6 item, `itemColor`, `alertText` và hàng huỷ;
+  chạm mask hoặc huỷ để đóng. Modal xác nhận trả `{confirm:true,cancel:false}`,
+  huỷ trả `{confirm:false,cancel:true}`; sheet trả `tapIndex`, đóng thì page call
+  fail `API_CANCELLED`; page transition fail dialog đang chờ với
+  `VIEW_COMMAND_FAILED`; tham số sai bị host từ chối trước khi gửi command.
 
 ## 2. Tương thích theo section
 
@@ -107,8 +116,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
   progress; WebSocket lifecycle.
 - **UI**: toast/hideToast/loading/hideLoading được device host trả lời ngay và
-  WebView vẽ trong chrome qua `view.command` tag `overlay`; modal/action sheet/nav
-  bar color/tab bar style là host event có kết quả. Navigation bar và tab bar cấp
+  WebView vẽ trong chrome qua `view.command` tag `overlay`; modal/action sheet
+  cũng do WebView vẽ và page call chờ câu trả lời của người dùng; nav bar color
+  và tab bar style là host event có kết quả. Navigation bar và tab bar cấp
   app được WebView vẽ từ `view.chrome`; QChat không thêm native bar/Material
   surface. Tab bar vẽ text, icon, badge/red dot, vị trí và chạm tab phát
   `onTabItemTap`. Nền trang
@@ -131,6 +141,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
+| Modal/action sheet đã được WebView vẽ | `wx.showModal`/`wx.showActionSheet` chờ câu trả lời qua `__qchatViewCommand`; đóng sheet fail `API_CANCELLED`; page transition fail `VIEW_COMMAND_FAILED` | Đã xong; chưa xác minh trên thiết bị |
 | Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |

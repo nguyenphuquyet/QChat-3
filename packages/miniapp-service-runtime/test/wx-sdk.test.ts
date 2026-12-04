@@ -217,6 +217,16 @@ test("wx.showToast and wx.showModal carry their options", () => {
 
   h.evaluate(`wx.showModal({ title: "Delete?", content: "Sure?", showCancel: false });`);
   assert.deepEqual(h.messages.at(-1)?.payload.params, { title: "Delete?", content: "Sure?", showCancel: false });
+
+  h.evaluate(`wx.showModal({ content: "Body", confirmText: "Delete", cancelText: "Keep" });`);
+  assert.deepEqual(h.messages.at(-1)?.payload.params, { content: "Body", confirmText: "Delete", cancelText: "Keep" });
+
+  h.evaluate(`wx.showActionSheet({ itemList: ["Copy", "Share"], itemColor: "#ff0000", alertText: "Pick one" });`);
+  assert.deepEqual(h.messages.at(-1)?.payload.params, {
+    itemList: ["Copy", "Share"],
+    itemColor: "#ff0000",
+    alertText: "Pick one",
+  });
 });
 
 test("navigation primitive: open, redirect, reLaunch and switchTab with lifecycle", () => {

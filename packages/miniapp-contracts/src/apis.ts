@@ -241,7 +241,7 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
   },
   {
     name: "wx.showToast",
-    summary: "Show a short host-drawn toast.",
+    summary: "Show a WebView-drawn toast.",
     params: [p("title", "string", true, "Text."), p("icon", "string", false, "success, error, loading or none."), p("duration", "number", false, "Milliseconds.")],
     result: "void",
     calling: "callback",
@@ -267,8 +267,14 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
   },
   {
     name: "wx.showModal",
-    summary: "Show a host-drawn modal with confirm and cancel.",
-    params: [p("title", "string", false, "Title."), p("content", "string", false, "Body."), p("showCancel", "boolean", false, "Show cancel; default true.")],
+    summary: "Show a WebView-drawn modal with confirm and cancel.",
+    params: [
+      p("title", "string", false, "Title."),
+      p("content", "string", false, "Body."),
+      p("showCancel", "boolean", false, "Show cancel; default true."),
+      p("confirmText", "string", false, "Confirm label, at most 8 characters."),
+      p("cancelText", "string", false, "Cancel label, at most 8 characters."),
+    ],
     result: "object",
     calling: "callback",
     promise: true,
@@ -280,7 +286,7 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
   },
   {
     name: "wx.showLoading",
-    summary: "Show a host-drawn loading overlay.",
+    summary: "Show a WebView-drawn loading overlay.",
     params: [p("title", "string", true, "Text."), p("mask", "boolean", false, "Block taps.")],
     result: "void",
     calling: "callback",
@@ -580,7 +586,7 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
   },
   {
     name: "wx.showActionSheet",
-    summary: "Show a host-drawn action sheet and return the chosen index.",
+    summary: "Show a WebView-drawn action sheet and return the chosen index.",
     params: [
       p("itemList", "array", true, "1-6 item labels."),
       p("itemColor", "string", false, "#RRGGBB label color."),

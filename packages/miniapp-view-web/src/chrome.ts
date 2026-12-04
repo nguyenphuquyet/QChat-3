@@ -62,6 +62,52 @@ export interface ViewLoading {
   mask: boolean;
 }
 
+/** `wx.showModal` options the WebView draws. */
+export interface ViewModal {
+  title: string;
+  content: string;
+  showCancel: boolean;
+  confirmText: string;
+  cancelText: string;
+}
+
+export interface ViewModalResult {
+  confirm: boolean;
+  cancel: boolean;
+}
+
+/** `wx.showActionSheet` options the WebView draws. */
+export interface ViewActionSheet {
+  itemList: string[];
+  /** `#RRGGBB` applied to every label, or `null` for the theme colour. */
+  itemColor: string | null;
+  alertText: string;
+}
+
+export interface ViewActionSheetResult {
+  tapIndex: number;
+}
+
+/**
+ * Why a dialog closed without an answer. `API_CANCELLED` is the user
+ * dismissing an action sheet; `VIEW_COMMAND_FAILED` means the page changed or
+ * closed while the dialog was open.
+ */
+export interface ViewOverlayError {
+  code: "API_CANCELLED" | "VIEW_COMMAND_FAILED";
+  message: string;
+}
+
+interface PendingModal {
+  resolve(result: ViewModalResult): void;
+  reject(error: ViewOverlayError): void;
+}
+
+interface PendingSheet {
+  resolve(result: ViewActionSheetResult): void;
+  reject(error: ViewOverlayError): void;
+}
+
 export interface ViewChromeOptions {
   /** The back affordance routes through the real navigation stack. */
   onBack(): unknown;
@@ -90,6 +136,12 @@ export interface ViewChromeController {
   showLoading(loading: ViewLoading): void;
   /** Remove the loading overlay (`wx.hideLoading` or a page transition). */
   hideLoading(): void;
+  /** Draw a modal and resolve with the user's choice. */
+  showModal(modal: ViewModal): Promise<ViewModalResult>;
+  /** Draw an action sheet; the promise rejects when the user dismisses it. */
+  showActionSheet(sheet: ViewActionSheet): Promise<ViewActionSheetResult>;
+  /** Close an open modal/sheet because its page is gone; pending calls reject. */
+  dismissOverlays(): void;
   /** Remove the chrome (page closed) but keep the controller reusable. */
   clear(): void;
   /** Remove the chrome and the style element. */
@@ -155,6 +207,10 @@ export function createViewChrome(
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let loadingOverlay: DomElementLike | null = null;
   let loadingTitle: DomElementLike | null = null;
+  let modal: DomElementLike | null = null;
+  let pendingModal: PendingModal | null = null;
+  let sheet: DomElementLike | null = null;
+  let pendingSheet: PendingSheet | null = null;
   let style: DomElementLike | null = null;
   let styleHost: DomElementLike | null = null;
   let pendingBack = false;
@@ -658,6 +714,264 @@ export function createViewChrome(
     }
   }
 
+  /** WeChat follows the resolved theme; the host writes it on `<html>`. */
+  function darkTheme(): boolean {
+    return document.documentElement.getAttribute?.("data-theme") === "dark";
+  }
+
+  function closeModal(error?: ViewOverlayError): void {
+    if (modal) {
+      root.removeChild(modal);
+      modal = null;
+    }
+    const pending = pendingModal;
+    pendingModal = null;
+    if (!pending) return;
+    if (error) pending.reject(error);
+    else pending.resolve({ confirm: false, cancel: true });
+  }
+
+  function createDialogButton(label: string, action: string, color: string, borderLeft: boolean, dark: boolean): DomElementLike {
+    const button = document.createElement("div");
+    button.setAttribute("data-qchat-modal-action", action);
+    button.setAttribute("role", "button");
+    button.textContent = label;
+    set(button, "flex", "1");
+    set(button, "padding", "14px 8px");
+    set(button, "text-align", "center");
+    set(button, "font-size", "17px");
+    set(button, "line-height", "1.2");
+    set(button, "color", color);
+    set(button, "cursor", "pointer");
+    if (borderLeft) set(button, "border-left", `0.5px solid ${dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)"}`);
+    return button;
+  }
+
+  /** `wx.showModal` is chrome: the WebView draws it above the page tree. */
+  function showModalOverlay(options: ViewModal): Promise<ViewModalResult> {
+    if (destroyed) {
+      return Promise.reject<ViewModalResult>({ code: "VIEW_COMMAND_FAILED", message: "The view is closed." });
+    }
+    // A second modal replaces the first; the page gets an honest failure for
+    // the call that can no longer be answered.
+    closeModal({ code: "VIEW_COMMAND_FAILED", message: "The modal was replaced by another call." });
+    const dark = darkTheme();
+    const surface = dark ? "#2c2c2c" : "#ffffff";
+    const text = dark ? "#e5e5e5" : "#191919";
+    const secondary = dark ? "#b2b2b2" : "#888888";
+    const line = dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
+
+    const overlay = document.createElement("div");
+    overlay.setAttribute("data-qchat-modal", "");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    set(overlay, "position", "fixed");
+    set(overlay, "top", "0");
+    set(overlay, "left", "0");
+    set(overlay, "right", "0");
+    set(overlay, "bottom", "0");
+    set(overlay, "display", "flex");
+    set(overlay, "align-items", "center");
+    set(overlay, "justify-content", "center");
+    set(overlay, "background", "rgba(0,0,0,0.5)");
+    set(overlay, "z-index", "2147483003");
+
+    const box = document.createElement("div");
+    box.setAttribute("data-qchat-modal-box", "");
+    set(box, "width", "80%");
+    set(box, "max-width", "320px");
+    set(box, "background", surface);
+    set(box, "color", text);
+    set(box, "border-radius", "12px");
+    set(box, "overflow", "hidden");
+    set(box, "display", "flex");
+    set(box, "flex-direction", "column");
+    set(box, "box-shadow", "0 12px 32px rgba(0,0,0,0.28)");
+    overlay.appendChild(box);
+
+    if (options.title.length > 0) {
+      const heading = document.createElement("div");
+      heading.setAttribute("data-qchat-modal-title", "");
+      heading.textContent = options.title;
+      set(heading, "padding", "24px 24px 0");
+      set(heading, "font-size", "17px");
+      set(heading, "font-weight", "600");
+      set(heading, "line-height", "1.35");
+      set(heading, "text-align", "center");
+      set(heading, "word-break", "break-word");
+      box.appendChild(heading);
+    }
+
+    if (options.content.length > 0) {
+      const body = document.createElement("div");
+      body.setAttribute("data-qchat-modal-content", "");
+      body.textContent = options.content;
+      set(body, "padding", "8px 24px 24px");
+      set(body, "font-size", "15px");
+      set(body, "line-height", "1.5");
+      set(body, "color", options.title.length > 0 ? secondary : text);
+      set(body, "text-align", "center");
+      set(body, "white-space", "pre-wrap");
+      set(body, "word-break", "break-word");
+      set(body, "max-height", "50vh");
+      set(body, "overflow-y", "auto");
+      box.appendChild(body);
+    }
+
+    const actions = document.createElement("div");
+    actions.setAttribute("data-qchat-modal-actions", "");
+    set(actions, "display", "flex");
+    set(actions, "border-top", `0.5px solid ${line}`);
+    box.appendChild(actions);
+
+    if (options.showCancel) {
+      const cancel = createDialogButton(options.cancelText, "cancel", secondary, false, dark);
+      cancel.addEventListener("click", () => {
+        const pending = pendingModal;
+        if (modal) {
+          root.removeChild(modal);
+          modal = null;
+        }
+        pendingModal = null;
+        pending?.resolve({ confirm: false, cancel: true });
+      });
+      actions.appendChild(cancel);
+    }
+    const confirm = createDialogButton(options.confirmText, "confirm", "#576B95", options.showCancel, dark);
+    confirm.addEventListener("click", () => {
+      const pending = pendingModal;
+      if (modal) {
+        root.removeChild(modal);
+        modal = null;
+      }
+      pendingModal = null;
+      pending?.resolve({ confirm: true, cancel: false });
+    });
+    actions.appendChild(confirm);
+
+    root.appendChild(overlay);
+    ensureStyle();
+    modal = overlay;
+    return new Promise<ViewModalResult>((resolve, reject) => {
+      pendingModal = { resolve, reject };
+    });
+  }
+
+  function closeSheet(error?: ViewOverlayError): void {
+    if (sheet) {
+      root.removeChild(sheet);
+      sheet = null;
+    }
+    const pending = pendingSheet;
+    pendingSheet = null;
+    if (!pending) return;
+    if (error) pending.reject(error);
+  }
+
+  /** `wx.showActionSheet` is chrome, anchored to the bottom edge. */
+  function showActionSheetOverlay(options: ViewActionSheet): Promise<ViewActionSheetResult> {
+    if (destroyed) {
+      return Promise.reject<ViewActionSheetResult>({ code: "VIEW_COMMAND_FAILED", message: "The view is closed." });
+    }
+    closeSheet({ code: "VIEW_COMMAND_FAILED", message: "The action sheet was replaced by another call." });
+    const dark = darkTheme();
+    const surface = dark ? "#2c2c2c" : "#ffffff";
+    const text = dark ? "#e5e5e5" : "#191919";
+    const secondary = dark ? "#b2b2b2" : "#888888";
+    const line = dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
+
+    const overlay = document.createElement("div");
+    overlay.setAttribute("data-qchat-sheet", "");
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    set(overlay, "position", "fixed");
+    set(overlay, "top", "0");
+    set(overlay, "left", "0");
+    set(overlay, "right", "0");
+    set(overlay, "bottom", "0");
+    set(overlay, "display", "flex");
+    set(overlay, "flex-direction", "column");
+    set(overlay, "justify-content", "flex-end");
+    set(overlay, "background", "rgba(0,0,0,0.5)");
+    set(overlay, "z-index", "2147483003");
+    overlay.addEventListener("click", () => closeSheet({ code: "API_CANCELLED", message: "The action sheet was dismissed." }));
+
+    const panel = document.createElement("div");
+    panel.setAttribute("data-qchat-sheet-panel", "");
+    set(panel, "padding-bottom", "env(safe-area-inset-bottom, 0px)");
+    set(panel, "background", surface);
+    set(panel, "color", text);
+    // A tap on the panel must not reach the dismissing mask behind it.
+    panel.addEventListener("click", (event) => event.stopPropagation());
+    overlay.appendChild(panel);
+
+    if (options.alertText.length > 0) {
+      const alert = document.createElement("div");
+      alert.setAttribute("data-qchat-sheet-alert", "");
+      alert.textContent = options.alertText;
+      set(alert, "padding", "14px 20px");
+      set(alert, "font-size", "13px");
+      set(alert, "line-height", "1.4");
+      set(alert, "color", secondary);
+      set(alert, "text-align", "center");
+      set(alert, "border-bottom", `0.5px solid ${line}`);
+      set(alert, "word-break", "break-word");
+      panel.appendChild(alert);
+    }
+
+    for (let index = 0; index < options.itemList.length; index += 1) {
+      const item = document.createElement("div");
+      item.setAttribute("data-qchat-sheet-item", "");
+      item.setAttribute("data-index", String(index));
+      item.setAttribute("role", "button");
+      item.textContent = options.itemList[index];
+      set(item, "padding", "15px 20px");
+      set(item, "font-size", "17px");
+      set(item, "line-height", "1.3");
+      set(item, "text-align", "center");
+      set(item, "color", options.itemColor ?? text);
+      set(item, "cursor", "pointer");
+      set(item, "border-bottom", `0.5px solid ${line}`);
+      set(item, "word-break", "break-word");
+      item.addEventListener("click", () => {
+        const pending = pendingSheet;
+        if (sheet) {
+          root.removeChild(sheet);
+          sheet = null;
+        }
+        pendingSheet = null;
+        pending?.resolve({ tapIndex: index });
+      });
+      panel.appendChild(item);
+    }
+
+    const cancel = document.createElement("div");
+    cancel.setAttribute("data-qchat-sheet-cancel", "");
+    cancel.setAttribute("role", "button");
+    cancel.textContent = "Cancel";
+    set(cancel, "margin-top", "8px");
+    set(cancel, "padding", "15px 20px");
+    set(cancel, "font-size", "17px");
+    set(cancel, "line-height", "1.3");
+    set(cancel, "text-align", "center");
+    set(cancel, "color", secondary);
+    set(cancel, "cursor", "pointer");
+    cancel.addEventListener("click", () => closeSheet({ code: "API_CANCELLED", message: "The action sheet was dismissed." }));
+    panel.appendChild(cancel);
+
+    root.appendChild(overlay);
+    ensureStyle();
+    sheet = overlay;
+    return new Promise<ViewActionSheetResult>((resolve, reject) => {
+      pendingSheet = { resolve, reject };
+    });
+  }
+
+  function dismissOverlays(): void {
+    closeModal({ code: "VIEW_COMMAND_FAILED", message: "The page changed before the modal was answered." });
+    closeSheet({ code: "VIEW_COMMAND_FAILED", message: "The page changed before an item was chosen." });
+  }
+
   function render(): void {
     if (destroyed) return;
     const navigation = navigationFor(base, meta);
@@ -721,14 +1035,28 @@ export function createViewChrome(
       hideLoadingOverlay();
     },
 
+    showModal(modal: ViewModal): Promise<ViewModalResult> {
+      return showModalOverlay(modal);
+    },
+
+    showActionSheet(sheet: ViewActionSheet): Promise<ViewActionSheetResult> {
+      return showActionSheetOverlay(sheet);
+    },
+
+    dismissOverlays(): void {
+      dismissOverlays();
+    },
+
     clear(): void {
       base = { navigation: null, tabBar: null };
       meta = null;
+      dismissOverlays();
       clearAll();
     },
 
     destroy(): void {
       destroyed = true;
+      dismissOverlays();
       clearAll();
       if (style) {
         styleHost?.removeChild(style);

@@ -401,10 +401,11 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       lastPageScrollTop = 0;
       reachedBottom = false;
       resetPullDown();
-      // Toasts and loaders belong to the page that showed them; a page
+      // Toasts, modals and loaders belong to the page that showed them; a page
       // transition always starts with a whole tree.
       chromeController.hideToast();
       chromeController.hideLoading();
+      chromeController.dismissOverlays();
     }
     let status: ViewClientStatus;
     try {
@@ -708,6 +709,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   const OVERLAY_ICONS = new Set<ViewToastIcon>(["success", "error", "loading", "none"]);
+  const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
   interface OverlayOutcome {
     ok: boolean;
@@ -715,20 +717,30 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     error?: { code: string; message: string };
   }
 
-  /** `wx.showToast`/`wx.showLoading` draw in the chrome, not in the page tree. */
-  function runOverlayCommand(command: ViewCommand): OverlayOutcome {
+  function overlayFailure(message: string): OverlayOutcome {
+    return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message } };
+  }
+
+  function optionalText(value: unknown, max: number): string | null {
+    if (value === undefined) return "";
+    if (typeof value !== "string" || value.length > max) return null;
+    return value;
+  }
+
+  /** `wx.showToast`/`wx.showLoading`/modals draw in the chrome, not the page tree. */
+  function runOverlayCommand(command: ViewCommand): Promise<OverlayOutcome> {
     if (command.command === "hideToast") {
       chromeController.hideToast();
-      return { ok: true, result: {} };
+      return Promise.resolve({ ok: true, result: {} });
     }
     if (command.command === "hideLoading") {
       chromeController.hideLoading();
-      return { ok: true, result: {} };
+      return Promise.resolve({ ok: true, result: {} });
     }
     if (command.command === "showToast") {
       const title = command.params.title;
       if (typeof title !== "string" || title.length === 0 || title.length > 128) {
-        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-128 characters." } };
+        return Promise.resolve(overlayFailure("title must be 1-128 characters."));
       }
       const rawIcon = command.params.icon;
       const icon: ViewToastIcon =
@@ -743,20 +755,71 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
             ? rawDuration
             : null;
       if (duration === null) {
-        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "duration must be 0-10000 ms." } };
+        return Promise.resolve(overlayFailure("duration must be 0-10000 ms."));
       }
       chromeController.showToast({ title, icon, duration });
-      return { ok: true, result: {} };
+      return Promise.resolve({ ok: true, result: {} });
     }
     if (command.command === "showLoading") {
       const title = command.params.title;
       if (typeof title !== "string" || title.length === 0 || title.length > 64) {
-        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-64 characters." } };
+        return Promise.resolve(overlayFailure("title must be 1-64 characters."));
       }
       chromeController.showLoading({ title, mask: command.params.mask === true });
-      return { ok: true, result: {} };
+      return Promise.resolve({ ok: true, result: {} });
     }
-    return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: `unknown overlay command ${command.command}.` } };
+    if (command.command === "showModal") {
+      const title = optionalText(command.params.title, 64);
+      const content = optionalText(command.params.content, 512);
+      const confirmText = command.params.confirmText === undefined ? "OK" : optionalText(command.params.confirmText, 8);
+      const cancelText = command.params.cancelText === undefined ? "Cancel" : optionalText(command.params.cancelText, 8);
+      if (title === null || content === null || confirmText === null || cancelText === null) {
+        return Promise.resolve(overlayFailure("title/content/confirmText/cancelText are invalid."));
+      }
+      const showCancel = command.params.showCancel !== false;
+      return chromeController
+        .showModal({ title, content, showCancel, confirmText, cancelText })
+        .then(
+          (result): OverlayOutcome => ({ ok: true, result: { confirm: result.confirm, cancel: result.cancel } }),
+          (cause): OverlayOutcome => overlayFailure(errorMessageOf(cause, "The modal could not be answered.")),
+        );
+    }
+    if (command.command === "showActionSheet") {
+      const rawItems = command.params.itemList;
+      if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 6) {
+        return Promise.resolve(overlayFailure("itemList must contain 1-6 labels."));
+      }
+      const itemList: string[] = [];
+      for (const item of rawItems) {
+        if (typeof item !== "string" || item.length === 0 || item.length > 64) {
+          return Promise.resolve(overlayFailure("every itemList label must be 1-64 characters."));
+        }
+        itemList.push(item);
+      }
+      const rawColor = command.params.itemColor;
+      if (rawColor !== undefined && (typeof rawColor !== "string" || !HEX_COLOR.test(rawColor))) {
+        return Promise.resolve(overlayFailure("itemColor must be #RRGGBB."));
+      }
+      const alertText = optionalText(command.params.alertText, 128);
+      if (alertText === null) return Promise.resolve(overlayFailure("alertText is too long."));
+      return chromeController.showActionSheet({ itemList, itemColor: rawColor ?? null, alertText }).then(
+        (result): OverlayOutcome => ({ ok: true, result: { tapIndex: result.tapIndex } }),
+        (cause): OverlayOutcome => {
+          const code =
+            typeof (cause as { code?: unknown }).code === "string" &&
+            ((cause as { code: string }).code === "API_CANCELLED" ||
+              (cause as { code: string }).code === "VIEW_COMMAND_FAILED")
+              ? (cause as { code: string }).code
+              : "VIEW_COMMAND_FAILED";
+          return { ok: false, error: { code, message: errorMessageOf(cause, "The action sheet was dismissed.") } };
+        },
+      );
+    }
+    return Promise.resolve(overlayFailure(`unknown overlay command ${command.command}.`));
+  }
+
+  function errorMessageOf(cause: unknown, fallback: string): string {
+    return isRecord(cause) && typeof cause.message === "string" ? cause.message : fallback;
   }
 
   /**
@@ -776,8 +839,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
 
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
     if (command.tag === "overlay") {
-      const outcome = runOverlayCommand(command);
-      return Promise.resolve(
+      return runOverlayCommand(command).then((outcome) =>
         outcome.ok
           ? { commandId: command.commandId, ok: true, result: outcome.result }
           : { commandId: command.commandId, ok: false, error: outcome.error },

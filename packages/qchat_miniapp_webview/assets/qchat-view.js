@@ -1157,6 +1157,10 @@ var QChatView = (() => {
     let toastTimer = null;
     let loadingOverlay = null;
     let loadingTitle = null;
+    let modal = null;
+    let pendingModal = null;
+    let sheet = null;
+    let pendingSheet = null;
     let style = null;
     let styleHost = null;
     let pendingBack = false;
@@ -1606,6 +1610,240 @@ var QChatView = (() => {
         loadingTitle = null;
       }
     }
+    function darkTheme() {
+      var _a, _b;
+      return ((_b = (_a = document.documentElement).getAttribute) == null ? void 0 : _b.call(_a, "data-theme")) === "dark";
+    }
+    function closeModal(error) {
+      if (modal) {
+        root.removeChild(modal);
+        modal = null;
+      }
+      const pending = pendingModal;
+      pendingModal = null;
+      if (!pending) return;
+      if (error) pending.reject(error);
+      else pending.resolve({ confirm: false, cancel: true });
+    }
+    function createDialogButton(label, action, color, borderLeft, dark) {
+      const button = document.createElement("div");
+      button.setAttribute("data-qchat-modal-action", action);
+      button.setAttribute("role", "button");
+      button.textContent = label;
+      set(button, "flex", "1");
+      set(button, "padding", "14px 8px");
+      set(button, "text-align", "center");
+      set(button, "font-size", "17px");
+      set(button, "line-height", "1.2");
+      set(button, "color", color);
+      set(button, "cursor", "pointer");
+      if (borderLeft) set(button, "border-left", "0.5px solid ".concat(dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)"));
+      return button;
+    }
+    function showModalOverlay(options2) {
+      if (destroyed) {
+        return Promise.reject({ code: "VIEW_COMMAND_FAILED", message: "The view is closed." });
+      }
+      closeModal({ code: "VIEW_COMMAND_FAILED", message: "The modal was replaced by another call." });
+      const dark = darkTheme();
+      const surface = dark ? "#2c2c2c" : "#ffffff";
+      const text = dark ? "#e5e5e5" : "#191919";
+      const secondary = dark ? "#b2b2b2" : "#888888";
+      const line = dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
+      const overlay = document.createElement("div");
+      overlay.setAttribute("data-qchat-modal", "");
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      set(overlay, "position", "fixed");
+      set(overlay, "top", "0");
+      set(overlay, "left", "0");
+      set(overlay, "right", "0");
+      set(overlay, "bottom", "0");
+      set(overlay, "display", "flex");
+      set(overlay, "align-items", "center");
+      set(overlay, "justify-content", "center");
+      set(overlay, "background", "rgba(0,0,0,0.5)");
+      set(overlay, "z-index", "2147483003");
+      const box = document.createElement("div");
+      box.setAttribute("data-qchat-modal-box", "");
+      set(box, "width", "80%");
+      set(box, "max-width", "320px");
+      set(box, "background", surface);
+      set(box, "color", text);
+      set(box, "border-radius", "12px");
+      set(box, "overflow", "hidden");
+      set(box, "display", "flex");
+      set(box, "flex-direction", "column");
+      set(box, "box-shadow", "0 12px 32px rgba(0,0,0,0.28)");
+      overlay.appendChild(box);
+      if (options2.title.length > 0) {
+        const heading = document.createElement("div");
+        heading.setAttribute("data-qchat-modal-title", "");
+        heading.textContent = options2.title;
+        set(heading, "padding", "24px 24px 0");
+        set(heading, "font-size", "17px");
+        set(heading, "font-weight", "600");
+        set(heading, "line-height", "1.35");
+        set(heading, "text-align", "center");
+        set(heading, "word-break", "break-word");
+        box.appendChild(heading);
+      }
+      if (options2.content.length > 0) {
+        const body = document.createElement("div");
+        body.setAttribute("data-qchat-modal-content", "");
+        body.textContent = options2.content;
+        set(body, "padding", "8px 24px 24px");
+        set(body, "font-size", "15px");
+        set(body, "line-height", "1.5");
+        set(body, "color", options2.title.length > 0 ? secondary : text);
+        set(body, "text-align", "center");
+        set(body, "white-space", "pre-wrap");
+        set(body, "word-break", "break-word");
+        set(body, "max-height", "50vh");
+        set(body, "overflow-y", "auto");
+        box.appendChild(body);
+      }
+      const actions = document.createElement("div");
+      actions.setAttribute("data-qchat-modal-actions", "");
+      set(actions, "display", "flex");
+      set(actions, "border-top", "0.5px solid ".concat(line));
+      box.appendChild(actions);
+      if (options2.showCancel) {
+        const cancel = createDialogButton(options2.cancelText, "cancel", secondary, false, dark);
+        cancel.addEventListener("click", () => {
+          const pending = pendingModal;
+          if (modal) {
+            root.removeChild(modal);
+            modal = null;
+          }
+          pendingModal = null;
+          pending == null ? void 0 : pending.resolve({ confirm: false, cancel: true });
+        });
+        actions.appendChild(cancel);
+      }
+      const confirm = createDialogButton(options2.confirmText, "confirm", "#576B95", options2.showCancel, dark);
+      confirm.addEventListener("click", () => {
+        const pending = pendingModal;
+        if (modal) {
+          root.removeChild(modal);
+          modal = null;
+        }
+        pendingModal = null;
+        pending == null ? void 0 : pending.resolve({ confirm: true, cancel: false });
+      });
+      actions.appendChild(confirm);
+      root.appendChild(overlay);
+      ensureStyle();
+      modal = overlay;
+      return new Promise((resolve, reject) => {
+        pendingModal = { resolve, reject };
+      });
+    }
+    function closeSheet(error) {
+      if (sheet) {
+        root.removeChild(sheet);
+        sheet = null;
+      }
+      const pending = pendingSheet;
+      pendingSheet = null;
+      if (!pending) return;
+      if (error) pending.reject(error);
+    }
+    function showActionSheetOverlay(options2) {
+      var _a;
+      if (destroyed) {
+        return Promise.reject({ code: "VIEW_COMMAND_FAILED", message: "The view is closed." });
+      }
+      closeSheet({ code: "VIEW_COMMAND_FAILED", message: "The action sheet was replaced by another call." });
+      const dark = darkTheme();
+      const surface = dark ? "#2c2c2c" : "#ffffff";
+      const text = dark ? "#e5e5e5" : "#191919";
+      const secondary = dark ? "#b2b2b2" : "#888888";
+      const line = dark ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)";
+      const overlay = document.createElement("div");
+      overlay.setAttribute("data-qchat-sheet", "");
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      set(overlay, "position", "fixed");
+      set(overlay, "top", "0");
+      set(overlay, "left", "0");
+      set(overlay, "right", "0");
+      set(overlay, "bottom", "0");
+      set(overlay, "display", "flex");
+      set(overlay, "flex-direction", "column");
+      set(overlay, "justify-content", "flex-end");
+      set(overlay, "background", "rgba(0,0,0,0.5)");
+      set(overlay, "z-index", "2147483003");
+      overlay.addEventListener("click", () => closeSheet({ code: "API_CANCELLED", message: "The action sheet was dismissed." }));
+      const panel = document.createElement("div");
+      panel.setAttribute("data-qchat-sheet-panel", "");
+      set(panel, "padding-bottom", "env(safe-area-inset-bottom, 0px)");
+      set(panel, "background", surface);
+      set(panel, "color", text);
+      panel.addEventListener("click", (event) => event.stopPropagation());
+      overlay.appendChild(panel);
+      if (options2.alertText.length > 0) {
+        const alert = document.createElement("div");
+        alert.setAttribute("data-qchat-sheet-alert", "");
+        alert.textContent = options2.alertText;
+        set(alert, "padding", "14px 20px");
+        set(alert, "font-size", "13px");
+        set(alert, "line-height", "1.4");
+        set(alert, "color", secondary);
+        set(alert, "text-align", "center");
+        set(alert, "border-bottom", "0.5px solid ".concat(line));
+        set(alert, "word-break", "break-word");
+        panel.appendChild(alert);
+      }
+      for (let index = 0; index < options2.itemList.length; index += 1) {
+        const item = document.createElement("div");
+        item.setAttribute("data-qchat-sheet-item", "");
+        item.setAttribute("data-index", String(index));
+        item.setAttribute("role", "button");
+        item.textContent = options2.itemList[index];
+        set(item, "padding", "15px 20px");
+        set(item, "font-size", "17px");
+        set(item, "line-height", "1.3");
+        set(item, "text-align", "center");
+        set(item, "color", (_a = options2.itemColor) != null ? _a : text);
+        set(item, "cursor", "pointer");
+        set(item, "border-bottom", "0.5px solid ".concat(line));
+        set(item, "word-break", "break-word");
+        item.addEventListener("click", () => {
+          const pending = pendingSheet;
+          if (sheet) {
+            root.removeChild(sheet);
+            sheet = null;
+          }
+          pendingSheet = null;
+          pending == null ? void 0 : pending.resolve({ tapIndex: index });
+        });
+        panel.appendChild(item);
+      }
+      const cancel = document.createElement("div");
+      cancel.setAttribute("data-qchat-sheet-cancel", "");
+      cancel.setAttribute("role", "button");
+      cancel.textContent = "Cancel";
+      set(cancel, "margin-top", "8px");
+      set(cancel, "padding", "15px 20px");
+      set(cancel, "font-size", "17px");
+      set(cancel, "line-height", "1.3");
+      set(cancel, "text-align", "center");
+      set(cancel, "color", secondary);
+      set(cancel, "cursor", "pointer");
+      cancel.addEventListener("click", () => closeSheet({ code: "API_CANCELLED", message: "The action sheet was dismissed." }));
+      panel.appendChild(cancel);
+      root.appendChild(overlay);
+      ensureStyle();
+      sheet = overlay;
+      return new Promise((resolve, reject) => {
+        pendingSheet = { resolve, reject };
+      });
+    }
+    function dismissOverlays() {
+      closeModal({ code: "VIEW_COMMAND_FAILED", message: "The page changed before the modal was answered." });
+      closeSheet({ code: "VIEW_COMMAND_FAILED", message: "The page changed before an item was chosen." });
+    }
     function render() {
       if (destroyed) return;
       const navigation = navigationFor(base, meta);
@@ -1658,13 +1896,24 @@ var QChatView = (() => {
       hideLoading() {
         hideLoadingOverlay();
       },
+      showModal(modal2) {
+        return showModalOverlay(modal2);
+      },
+      showActionSheet(sheet2) {
+        return showActionSheetOverlay(sheet2);
+      },
+      dismissOverlays() {
+        dismissOverlays();
+      },
       clear() {
         base = { navigation: null, tabBar: null };
         meta = null;
+        dismissOverlays();
         clearAll();
       },
       destroy() {
         destroyed = true;
+        dismissOverlays();
         clearAll();
         if (style) {
           styleHost == null ? void 0 : styleHost.removeChild(style);
@@ -1895,6 +2144,7 @@ var QChatView = (() => {
         resetPullDown();
         chromeController.hideToast();
         chromeController.hideLoading();
+        chromeController.dismissOverlays();
       }
       let status;
       try {
@@ -2170,39 +2420,91 @@ var QChatView = (() => {
       return { ok: true, result: {} };
     }
     const OVERLAY_ICONS = /* @__PURE__ */ new Set(["success", "error", "loading", "none"]);
+    const HEX_COLOR2 = /^#[0-9a-fA-F]{6}$/;
+    function overlayFailure(message) {
+      return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message } };
+    }
+    function optionalText(value, max) {
+      if (value === void 0) return "";
+      if (typeof value !== "string" || value.length > max) return null;
+      return value;
+    }
     function runOverlayCommand(command) {
       if (command.command === "hideToast") {
         chromeController.hideToast();
-        return { ok: true, result: {} };
+        return Promise.resolve({ ok: true, result: {} });
       }
       if (command.command === "hideLoading") {
         chromeController.hideLoading();
-        return { ok: true, result: {} };
+        return Promise.resolve({ ok: true, result: {} });
       }
       if (command.command === "showToast") {
         const title = command.params.title;
         if (typeof title !== "string" || title.length === 0 || title.length > 128) {
-          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-128 characters." } };
+          return Promise.resolve(overlayFailure("title must be 1-128 characters."));
         }
         const rawIcon = command.params.icon;
         const icon = typeof rawIcon === "string" && OVERLAY_ICONS.has(rawIcon) ? rawIcon : "success";
         const rawDuration = command.params.duration;
         const duration = rawDuration === void 0 ? 1500 : typeof rawDuration === "number" && Number.isInteger(rawDuration) && rawDuration >= 0 && rawDuration <= 1e4 ? rawDuration : null;
         if (duration === null) {
-          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "duration must be 0-10000 ms." } };
+          return Promise.resolve(overlayFailure("duration must be 0-10000 ms."));
         }
         chromeController.showToast({ title, icon, duration });
-        return { ok: true, result: {} };
+        return Promise.resolve({ ok: true, result: {} });
       }
       if (command.command === "showLoading") {
         const title = command.params.title;
         if (typeof title !== "string" || title.length === 0 || title.length > 64) {
-          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-64 characters." } };
+          return Promise.resolve(overlayFailure("title must be 1-64 characters."));
         }
         chromeController.showLoading({ title, mask: command.params.mask === true });
-        return { ok: true, result: {} };
+        return Promise.resolve({ ok: true, result: {} });
       }
-      return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "unknown overlay command ".concat(command.command, ".") } };
+      if (command.command === "showModal") {
+        const title = optionalText(command.params.title, 64);
+        const content = optionalText(command.params.content, 512);
+        const confirmText = command.params.confirmText === void 0 ? "OK" : optionalText(command.params.confirmText, 8);
+        const cancelText = command.params.cancelText === void 0 ? "Cancel" : optionalText(command.params.cancelText, 8);
+        if (title === null || content === null || confirmText === null || cancelText === null) {
+          return Promise.resolve(overlayFailure("title/content/confirmText/cancelText are invalid."));
+        }
+        const showCancel = command.params.showCancel !== false;
+        return chromeController.showModal({ title, content, showCancel, confirmText, cancelText }).then(
+          (result) => ({ ok: true, result: { confirm: result.confirm, cancel: result.cancel } }),
+          (cause) => overlayFailure(errorMessageOf(cause, "The modal could not be answered."))
+        );
+      }
+      if (command.command === "showActionSheet") {
+        const rawItems = command.params.itemList;
+        if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 6) {
+          return Promise.resolve(overlayFailure("itemList must contain 1-6 labels."));
+        }
+        const itemList = [];
+        for (const item of rawItems) {
+          if (typeof item !== "string" || item.length === 0 || item.length > 64) {
+            return Promise.resolve(overlayFailure("every itemList label must be 1-64 characters."));
+          }
+          itemList.push(item);
+        }
+        const rawColor = command.params.itemColor;
+        if (rawColor !== void 0 && (typeof rawColor !== "string" || !HEX_COLOR2.test(rawColor))) {
+          return Promise.resolve(overlayFailure("itemColor must be #RRGGBB."));
+        }
+        const alertText = optionalText(command.params.alertText, 128);
+        if (alertText === null) return Promise.resolve(overlayFailure("alertText is too long."));
+        return chromeController.showActionSheet({ itemList, itemColor: rawColor != null ? rawColor : null, alertText }).then(
+          (result) => ({ ok: true, result: { tapIndex: result.tapIndex } }),
+          (cause) => {
+            const code = typeof cause.code === "string" && (cause.code === "API_CANCELLED" || cause.code === "VIEW_COMMAND_FAILED") ? cause.code : "VIEW_COMMAND_FAILED";
+            return { ok: false, error: { code, message: errorMessageOf(cause, "The action sheet was dismissed.") } };
+          }
+        );
+      }
+      return Promise.resolve(overlayFailure("unknown overlay command ".concat(command.command, ".")));
+    }
+    function errorMessageOf(cause, fallback) {
+      return isRecord(cause) && typeof cause.message === "string" ? cause.message : fallback;
     }
     function runCommand(command) {
       try {
@@ -2213,9 +2515,8 @@ var QChatView = (() => {
     }
     function runCommandUnchecked(command) {
       if (command.tag === "overlay") {
-        const outcome = runOverlayCommand(command);
-        return Promise.resolve(
-          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        return runOverlayCommand(command).then(
+          (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
         );
       }
       if (command.tag === "page") {

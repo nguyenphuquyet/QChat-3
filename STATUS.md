@@ -6296,7 +6296,15 @@ also delivered the toast and loading overlays: `wx.showToast`, the new
 `wx.hideToast`, `wx.showLoading` and `wx.hideLoading` are answered by the device
 host in the same turn and drawn by the WebView as `overlay` `view.command`s
 (success/error/loading/none icons, duration with `0` meaning "until hidden", and
-`mask` blocking page taps); a page transition clears them. PHASE 1
+`mask` blocking page taps); a page transition clears them. PHASE 3 also
+delivered the modal and action-sheet overlays: `wx.showModal` and
+`wx.showActionSheet` push an `overlay` `view.command` and the page call stays
+pending until the WebView answers through `__qchatViewCommand`; the WebView draws
+the dialog on the theme surface with title/content and confirm/cancel buttons,
+and the sheet's items, `itemColor`, `alertText` and cancel row. A modal confirms
+`{confirm:true,cancel:false}` or cancels `{confirm:false,cancel:true}`; a sheet
+returns `tapIndex`, dismissal fails the page call with `API_CANCELLED`, and a
+page transition fails a pending dialog with `VIEW_COMMAND_FAILED`. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6313,7 +6321,8 @@ still misses
   operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
 - The navigation bar, the app-level tab bar, the page background, the pull-down
-  indicator and the toast/loading overlays are drawn by the WebView itself
+  indicator, the toast/loading overlays and the modal/action-sheet dialogs are
+  drawn by the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
@@ -6326,7 +6335,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (662 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (667 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

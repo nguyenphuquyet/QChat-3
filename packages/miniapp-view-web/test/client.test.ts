@@ -1278,6 +1278,206 @@ test("overlay commands validate their params and a page transition clears them",
   assert.equal((reply?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
 });
 
+test("view.command overlay draws a modal and answers only after a button", async () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showModal",
+        params: { title: "Delete?", content: "This cannot be undone.", confirmText: "Delete", cancelText: "Keep" },
+      }),
+    ),
+  );
+  const dialog = root.querySelector("[data-qchat-modal]");
+  assert.ok(dialog);
+  assert.equal(dialog.getAttribute("role"), "dialog");
+  assert.equal(dialog.getAttribute("aria-modal"), "true");
+  const box = dialog.querySelector("[data-qchat-modal-box]");
+  assert.equal(box?.style?.properties.get("background"), "#ffffff");
+  assert.equal(dialog.querySelector("[data-qchat-modal-title]")?.textContent, "Delete?");
+  assert.equal(dialog.querySelector("[data-qchat-modal-content]")?.textContent, "This cannot be undone.");
+  assert.equal(
+    dialog.querySelector('[data-qchat-modal-action="confirm"]')?.style?.properties.get("color"),
+    "#576B95",
+  );
+  assert.equal(dialog.querySelector('[data-qchat-modal-action="cancel"]')?.textContent, "Keep");
+  assert.equal(dialog.querySelector('[data-qchat-modal-action="confirm"]')?.textContent, "Delete");
+  // Nothing is answered until the user chooses.
+  assert.equal(commandReplies(sent).length, 0);
+
+  dialog.querySelector('[data-qchat-modal-action="cancel"]')?.dispatchEvent(new FakeEvent("click"));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(root.querySelector("[data-qchat-modal]"), null);
+  assert.deepEqual(commandReplies(sent).at(-1), {
+    commandId: "c1",
+    ok: true,
+    result: { confirm: false, cancel: true },
+  });
+
+  // The dark theme changes the dialog surface; showCancel:false keeps one action.
+  ok(client.receive(event("view.theme", { theme: "dark" })));
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "overlay",
+        target: "",
+        command: "showModal",
+        params: { content: "Only body", showCancel: false },
+      }),
+    ),
+  );
+  assert.equal(
+    root.querySelector("[data-qchat-modal-box]")?.style?.properties.get("background"),
+    "#2c2c2c",
+  );
+  assert.equal(root.querySelector("[data-qchat-modal-title]"), null);
+  assert.equal(root.querySelectorAll("[data-qchat-modal-action]").length, 1);
+  root.querySelector('[data-qchat-modal-action="confirm"]')?.dispatchEvent(new FakeEvent("click"));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.deepEqual(commandReplies(sent).at(-1), {
+    commandId: "c2",
+    ok: true,
+    result: { confirm: true, cancel: false },
+  });
+  assert.equal(document.documentElement.getAttribute("data-theme"), "dark");
+});
+
+test("view.command overlay draws an action sheet, returns the index and reports dismissal", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showActionSheet",
+        params: { itemList: ["Copy", "Share"], itemColor: "#ff0000", alertText: "Choose one" },
+      }),
+    ),
+  );
+  const sheet = root.querySelector("[data-qchat-sheet]");
+  assert.ok(sheet);
+  assert.equal(sheet.getAttribute("role"), "dialog");
+  assert.equal(sheet.querySelector("[data-qchat-sheet-alert]")?.textContent, "Choose one");
+  const items = sheet.querySelectorAll("[data-qchat-sheet-item]");
+  assert.equal(items.length, 2);
+  assert.equal(items[0]?.textContent, "Copy");
+  assert.equal(items[1]?.textContent, "Share");
+  assert.equal(items[1]?.style?.properties.get("color"), "#ff0000");
+
+  // A tap inside the panel but outside an item must not dismiss it.
+  sheet.querySelector("[data-qchat-sheet-panel]")?.dispatchEvent(new FakeEvent("click"));
+  assert.ok(root.querySelector("[data-qchat-sheet]"));
+
+  items[1]?.dispatchEvent(new FakeEvent("click"));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(root.querySelector("[data-qchat-sheet]"), null);
+  assert.deepEqual(commandReplies(sent).at(-1), { commandId: "c1", ok: true, result: { tapIndex: 1 } });
+
+  // The cancel row and the mask both dismiss with API_CANCELLED.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "overlay",
+        target: "",
+        command: "showActionSheet",
+        params: { itemList: ["One"] },
+      }),
+    ),
+  );
+  root.querySelector("[data-qchat-sheet-cancel]")?.dispatchEvent(new FakeEvent("click"));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const cancelled = commandReplies(sent).at(-1);
+  assert.equal(cancelled?.ok, false);
+  assert.equal((cancelled?.error as Record<string, unknown>).code, "API_CANCELLED");
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c3",
+        tag: "overlay",
+        target: "",
+        command: "showActionSheet",
+        params: { itemList: ["One"] },
+      }),
+    ),
+  );
+  root.querySelector("[data-qchat-sheet]")?.dispatchEvent(new FakeEvent("click"));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const dismissed = commandReplies(sent).at(-1);
+  assert.equal(dismissed?.ok, false);
+  assert.equal((dismissed?.error as Record<string, unknown>).code, "API_CANCELLED");
+});
+
+test("a page transition dismisses a modal or sheet with a failed reply", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showModal",
+        params: { title: "Wait", content: "Still open" },
+      }),
+    ),
+  );
+  ok(client.receive(event("view.render", tree(2, "other", "light", "p2"))));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(root.querySelector("[data-qchat-modal]"), null);
+  let reply = commandReplies(sent).at(-1);
+  assert.equal(reply?.ok, false);
+  assert.equal((reply?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "overlay",
+        target: "",
+        command: "showActionSheet",
+        params: { itemList: ["One", "Two"] },
+      }),
+    ),
+  );
+  ok(client.receive(event("view.render", tree(3, "third", "light", "p3"))));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(root.querySelector("[data-qchat-sheet]"), null);
+  reply = commandReplies(sent).at(-1);
+  assert.equal(reply?.ok, false);
+  assert.equal((reply?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+});
+
+test("modal and action-sheet params are validated before any DOM", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  for (const [commandId, command, params] of [
+    ["c1", "showModal", { title: "x".repeat(65) }],
+    ["c2", "showActionSheet", { itemList: [] }],
+    ["c3", "showActionSheet", { itemList: ["One", "Two", "Three", "Four", "Five", "Six", "Seven"] }],
+    ["c4", "showActionSheet", { itemList: ["One"], itemColor: "red" }],
+  ] as const) {
+    ok(client.receive(event("view.command", { commandId, tag: "overlay", target: "", command, params })));
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const reply = commandReplies(sent).at(-1);
+    assert.equal(reply?.ok, false);
+    assert.equal((reply?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+  }
+  assert.equal(root.querySelector("[data-qchat-modal]"), null);
+  assert.equal(root.querySelector("[data-qchat-sheet]"), null);
+});
+
 test("wx.startPullDownRefresh opens the WebView indicator and stop closes it", async () => {
   const { root, sent, client } = setup();
   ok(client.receive(event("view.render", tree(1, "home"))));

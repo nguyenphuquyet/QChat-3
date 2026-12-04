@@ -20,7 +20,8 @@ No native title bar and no second navigation stack were added (§2.4, ADR 044).
 Since PHASE 3 the WebView draws a navigation bar itself from app `window` and
 page config, `<page-meta>` and the `wx.setNavigationBar*` APIs. The same chrome
 also draws the app-level tab bar, the page background, the pull-down indicator,
-and the toast/loading overlays, so no Flutter/Material surface is involved.
+the toast/loading overlays and the modal/action-sheet dialogs, so no
+Flutter/Material surface is involved.
 
 Every component in this document is a WebView custom element. There is no native
 component, no overlay, no platform view and no second renderer. A page is HTML,
@@ -272,9 +273,9 @@ anything.
 | `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **115 pass, 0 fail** |
 | `@qchat/miniapp-compiler` | `test/*.test.ts` | **152 pass, 0 fail** |
 | `@qchat/miniapp-contracts` | `test/*.test.ts` | **76 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **65 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **69 pass, 0 fail** |
 | `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **146 pass, 0 fail** |
-| `@qchat/miniapp-device-host` | `test/host.test.ts` | **45 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **46 pass, 0 fail** |
 | `@qchat/miniapp-test-harness` | `test/*.test.ts` | **63 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
@@ -355,6 +356,18 @@ disconnect path that removes listeners and timers. Specific new coverage:
   `none` icon, title, `duration` where `0` persists) and the loading overlay
   (`mask` blocks taps, no mask lets them through); a page transition clears both;
   a malformed command replies `VIEW_COMMAND_FAILED` without touching the DOM.
+- Modal/action-sheet overlays: `wx.showModal` and `wx.showActionSheet` push an
+  `overlay` `view.command` and the page call stays pending until the WebView
+  replies through `__qchatViewCommand`. The WebView draws the dialog on the
+  theme surface (`#ffffff` light, `#2c2c2c` dark), the modal title/content and
+  the confirm/cancel buttons (defaults `OK`/`Cancel`, `showCancel` honoured),
+  and the action sheet's 1–6 items, optional `itemColor`, `alertText` and cancel
+  row; tapping the mask or cancel row dismisses. A modal confirm resolves
+  `{confirm:true,cancel:false}`, cancel `{confirm:false,cancel:true}`; an
+  action-sheet `tapIndex` resolves, a dismissal fails the page call with
+  `API_CANCELLED`; a page transition fails a pending dialog with
+  `VIEW_COMMAND_FAILED`. Invalid params are refused in the host before any
+  command is sent.
 - Harness and device host: reserved events never reach a page handler; a page's
   metadata is scoped to that page and cleared on transition; a navigator tap
   changes the real stack and is acknowledged through `view.notify`/`view.command`.
@@ -411,7 +424,7 @@ Per-component result:
 ## 8. Build report
 
 - `pnpm --filter @qchat/miniapp-view-web build` produces
-  `dist/qchat-view.js` (108 900 bytes) and `dist/qchat-components.js`
+  `dist/qchat-view.js` (122 293 bytes) and `dist/qchat-components.js`
   (168 082 bytes).
 - `node scripts/sync-miniapp-webview-assets.mjs` mirrors both into
   `packages/qchat_miniapp_webview/assets/`.
@@ -422,7 +435,7 @@ Per-component result:
   `build.mjs` / `simulate.mjs` / `source.mjs` so the Studio validates pages with
   the same registry and compiler as the app.
 - `node scripts/build-miniapp-device-host.mjs` regenerates
-  `apps/mobile/assets/miniapp/service-host.js` (337 230 bytes).
+  `apps/mobile/assets/miniapp/service-host.js` (340 337 bytes).
 - `pnpm check:miniapp` runs the isolation, WebView-asset and `service-host.js`
   checks; all three pass.
 

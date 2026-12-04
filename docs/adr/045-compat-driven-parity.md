@@ -70,9 +70,14 @@ architecture.
    overlays (`wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading`)
    are the same kind of chrome: the device host answers the API in the same turn
    and pushes an `overlay` `view.command`, the WebView draws it above the page
-   tree, and a page transition clears it. There is still no
-   Flutter/Material title, tab bar, background, pull-down, toast or loading
-   surface (ADR 041/044 and the ADR 044 amendments).
+   tree, and a page transition clears it. The modal and action-sheet dialogs
+   (`wx.showModal`/`wx.showActionSheet`) are chrome with a tracked answer: the
+   host pushes the `overlay` command and keeps the page call pending until the
+   WebView replies through `__qchatViewCommand`; a dismissed sheet fails with
+   `API_CANCELLED` and a page transition fails a pending dialog with
+   `VIEW_COMMAND_FAILED`. There is still no
+   Flutter/Material title, tab bar, background, pull-down, toast, loading, modal
+   or action-sheet surface (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

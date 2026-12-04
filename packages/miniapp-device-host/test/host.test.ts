@@ -38,16 +38,20 @@ function fixture(): Record<string, string> {
   <text class="count">Count: {{count}}</text>
   <text class="life">{{scroll}}|{{width}}|{{bottom}}</text>
   <text class="toast-result">{{toastResult}}</text>
+  <text class="modal-result">{{modalResult}}</text>
+  <text class="sheet-result">{{sheetResult}}</text>
   <button class="inc" bindtap="onIncrement">+</button>
   <button class="about" bindtap="onAbout">About</button>
   <button class="toast" bindtap="onToast">Toast</button>
+  <button class="modal" bindtap="onModal">Modal</button>
+  <button class="sheet" bindtap="onSheet">Sheet</button>
   <button class="host" bindtap="onHost">Host</button>
   <button class="save" bindtap="onSave">Save</button>
   <text wx:if="{{saved}}" class="saved">Saved: {{saved}}</text>
 </view>`,
     [`${INDEX}.wxss`]: ".page{padding:8px}",
     [`${INDEX}.js`]: `Page({
-      data: { count: 0, saved: "", scroll: 0, width: 0, bottom: 0, toastResult: "" },
+      data: { count: 0, saved: "", scroll: 0, width: 0, bottom: 0, toastResult: "", modalResult: "", sheetResult: "" },
       onLoad() {
         const saved = wx.getStorageSync("count");
         if (typeof saved === "number" && saved > 0) this.setData({ saved: String(saved) });
@@ -74,6 +78,34 @@ function fixture(): Record<string, string> {
       },
       onStopLoading() {
         wx.hideLoading({ success: () => this.setData({ toastResult: "loading:off" }) });
+      },
+      onModal() {
+        wx.showModal({
+          title: "Delete?",
+          content: "This cannot be undone.",
+          confirmText: "Delete",
+          cancelText: "Keep",
+          success: (result) => this.setData({
+            modalResult: result.confirm ? "confirm" : "cancel",
+          }),
+          fail: (error) => this.setData({ modalResult: "fail:" + error.code }),
+        });
+      },
+      onSheet() {
+        wx.showActionSheet({
+          itemList: ["Copy", "Share"],
+          itemColor: "#ff0000",
+          alertText: "Choose one",
+          success: (result) => this.setData({ sheetResult: "tap:" + result.tapIndex }),
+          fail: (error) => this.setData({ sheetResult: "fail:" + error.code }),
+        });
+      },
+      onBadSheet() {
+        wx.showActionSheet({
+          itemList: [],
+          success: () => this.setData({ sheetResult: "bad:ok" }),
+          fail: (error) => this.setData({ sheetResult: "bad:" + error.code }),
+        });
       },
       onHost() { wx.setClipboardData({ data: "copied" }); },
       onSave() { wx.setStorageSync("count", this.data.count); this.setData({ saved: String(this.data.count) }); },
@@ -197,6 +229,20 @@ function overlayOf(envelope: DeviceEnvelope): OverlayCommand {
   return message.payload as OverlayCommand;
 }
 
+/** The reserved event a WebView sends to answer a `view.command`. */
+function commandReply(
+  commandId: string,
+  reply: { ok: true; result?: Record<string, unknown> } | { ok: false; error: { code: string; message: string } },
+): Record<string, unknown> {
+  return {
+    handler: "__qchatViewCommand",
+    type: "command",
+    detail: { commandId, ...reply },
+    dataset: {},
+    catch: false,
+  };
+}
+
 test("boot and open render the first page", () => {
   const device = host();
   must(device.command("boot"));
@@ -294,6 +340,61 @@ test("wx.showToast, wx.hideToast and wx.showLoading draw in the WebView", async 
   const stopLoading = overlayOf(must(device.command("event", tap("onStopLoading"))));
   assert.equal(stopLoading.command, "hideLoading");
   assert.deepEqual(stopLoading.params, {});
+});
+
+test("wx.showModal and wx.showActionSheet draw in the WebView and settle from its reply", async () => {
+  const device = host();
+  must(device.command("open", {}));
+
+  const modalEnvelope = must(device.command("event", tap("onModal")));
+  assert.equal(modalEnvelope.messages.some((entry) => entry.kind === "host.request"), false);
+  const modal = overlayOf(modalEnvelope);
+  assert.equal(modal.command, "showModal");
+  assert.deepEqual(modal.params, {
+    title: "Delete?",
+    content: "This cannot be undone.",
+    showCancel: true,
+    confirmText: "Delete",
+    cancelText: "Keep",
+  });
+
+  // A modal stays pending until the user answers it.
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), []);
+
+  must(device.command("event", commandReply(modal.commandId, { ok: true, result: { confirm: true, cancel: false } })));
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["confirm"]);
+
+  const sheetEnvelope = must(device.command("event", tap("onSheet")));
+  assert.equal(sheetEnvelope.messages.some((entry) => entry.kind === "host.request"), false);
+  const sheet = overlayOf(sheetEnvelope);
+  assert.equal(sheet.command, "showActionSheet");
+  assert.deepEqual(sheet.params, { itemList: ["Copy", "Share"], itemColor: "#ff0000", alertText: "Choose one" });
+
+  must(device.command("event", commandReply(sheet.commandId, { ok: true, result: { tapIndex: 1 } })));
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["tap:1"]);
+
+  // A dismissed sheet fails the page call with API_CANCELLED.
+  const dismissed = overlayOf(must(device.command("event", tap("onSheet"))));
+  must(
+    device.command(
+      "event",
+      commandReply(dismissed.commandId, {
+        ok: false,
+        error: { code: "API_CANCELLED", message: "The action sheet was dismissed." },
+      }),
+    ),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["fail:API_CANCELLED"]);
+
+  // Invalid params are refused in the host without a WebView command.
+  const bad = must(device.command("event", tap("onBadSheet")));
+  assert.equal(bad.messages.some((entry) => entry.kind === "view.command"), false);
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["bad:API_INVALID_ARGUMENT"]);
 });
 
 test("a canvas draw becomes a view.command and its reply answers the page", async () => {
