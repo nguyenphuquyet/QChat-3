@@ -109,6 +109,15 @@ architecture.
     `runConformance` remains for a build-only gate. The CLI's `--run` flag uses
     the async probe; the Node host supplies a simulated 390x844 capsule, battery
     and system info, and says so in the report.
+11. Status triage follows the schema, not the count. A WeChat-client-only API
+    (`showShareMenu`/`updateShareMenu`, the copy-link listeners,
+    `onUserTriggerTranslation` and friends, the sticker/inquiries/real-name and
+    half-screen journeys, `setTopBarText`) is `UNSUPPORTED`; a PC-only surface or
+    a client-owned resource (window APIs/PiP, capsule layout events,
+    `loadBuiltInFontFace`) is `BLOCKED` `PLATFORM_LIMITATION`; share-to-chat and
+    the payment-adjacent automatic-repayment signing stay `DEFERRED`.
+    `wx.restartMiniProgram` is not triaged away: it stays `MISSING` until the Dart
+    host can rebuild the engine.
 
 ## Consequences
 

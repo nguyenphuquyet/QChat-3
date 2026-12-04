@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit a4c9542
+Generated: 2026-12-04 — commit 08b7c14
 
 ### Theo trạng thái
 
@@ -15,10 +15,10 @@ Generated: 2026-12-04 — commit a4c9542
 | VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 534 |
-| BLOCKED | 31 |
-| UNSUPPORTED | 25 |
-| DEFERRED | 51 |
+| MISSING | 503 |
+| BLOCKED | 42 |
+| UNSUPPORTED | 35 |
+| DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 3 |
 | **Tổng** | **928** |
@@ -29,8 +29,8 @@ Generated: 2026-12-04 — commit a4c9542
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| 2. Route | 49 | 11 | 0 | 0 | 16 | 4 | 3 | 15 | 0 | 0 |
-| 3. Giao diện | 98 | 60 | 0 | 0 | 16 | 22 | 0 | 0 | 0 | 0 |
+| 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
+| 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit a4c9542
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 71 | 0 | 0 | 32 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -129,40 +129,9 @@ Generated: 2026-12-04 — commit a4c9542
 
 </details>
 
-<details><summary>PHASE 3: 32 MISSING</summary>
+<details><summary>PHASE 3: 1 MISSING</summary>
 
 - `wx.restartMiniProgram`
-- `wx.requestAutomaticRepayment`
-- `wx.openPhotoTopicView`
-- `wx.openInquiriesTopic`
-- `wx.onEmbeddedMiniProgramHeightChange`
-- `wx.offEmbeddedMiniProgramHeightChange`
-- `wx.copyRealname`
-- `wx.updateShareMenu`
-- `wx.showShareMenu`
-- `wx.showShareImageMenu`
-- `wx.shareVideoMessage`
-- `wx.shareFileMessage`
-- `wx.onCopyUrl`
-- `wx.offCopyUrl`
-- `wx.hideShareMenu`
-- `wx.getShareInfo`
-- `wx.loadBuiltInFontFace`
-- `wx.setTopBarText`
-- `wx.onUserTriggerTranslation`
-- `wx.onUserOffTranslation`
-- `wx.onMenuButtonBoundingClientRectWeightChange`
-- `wx.offUserTriggerTranslation`
-- `wx.offUserOffTranslation`
-- `wx.offMenuButtonBoundingClientRectWeightChange`
-- `wx.setWindowSize`
-- `wx.onWindowStateChange`
-- `wx.onWindowResize`
-- `wx.onParallelStateChange`
-- `wx.offWindowStateChange`
-- `wx.offWindowResize`
-- `wx.offParallelStateChange`
-- `wx.checkIsPictureInPictureActive`
 
 </details>
 
@@ -637,6 +606,7 @@ Generated: 2026-12-04 — commit a4c9542
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 triage: phân loại 31 entry còn `MISSING` - cửa sổ/PiP PC, sự kiện capsule đổi vị trí và `wx.loadBuiltInFontFace` → `BLOCKED` `PLATFORM_LIMITATION` (11); menu share/capsule, chat WeChat, share ticket và thanh toán định kỳ → `DEFERRED` (10); chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat → `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (10); `wx.restartMiniProgram` giữ `MISSING` vì cần dựng lại engine ở host | PHASE 3 | MISSING → BLOCKED 11, DEFERRED 10, UNSUPPORTED 10 | `pnpm docs:compat`; `pnpm check:miniapp` | Chỉ đổi phân loại theo MASTER-PLAN 9, không thêm handler hay fake success; entry `BLOCKED` có `blockerReason`/`unblockCondition`; PHASE 3 còn 1 `MISSING` |
 | 2026-12-04 | không rõ | PHASE 3 slice 12: thoát Mini App - `wx.exitMiniProgram` chỉ nhận trong handler tap (gọi từ `onLoad`/timer trả `API_FAILED`), device host đẩy `host.request` và giữ page call chờ; `MiniAppHostBridge` có `close`/`canClose`, Dart trả success sau khi đóng màn hình Mini App rồi pop một lần dù page gọi lặp, host không có màn hình để đóng trả `API_UNSUPPORTED` | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (683 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 52, harness 63) + `flutter test test/miniapp_service_host_test.dart` (19 pass) | Chưa xác minh trên thiết bị; chỉ đóng màn hình Mini App của QChat, không phải tiến trình WeChat |
 | 2026-12-04 | không rõ | PHASE 3 slice 11: font do WebView nạp - `wx.loadFontFace` kiểm tra `family`/`source`/`desc`/`global`/`scopes` ở host rồi đẩy `view.command` tag `font` (`loadFontFace`) và giữ page call chờ; WebView nạp bằng `FontFace` + `document.fonts.add`, chỉ trả lời khi file đã nạp thật (lỗi thì `API_FAILED`), WebView không có `FontFace` trả `API_UNSUPPORTED`; chỉ nhận `scopes` chứa `webview` (`native` → `API_UNSUPPORTED`), `desc` giới hạn bảy khoá hợp lệ | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (682 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 51, harness 63) | Chưa xác minh trên thiết bị; font chỉ sống trong WebView, `global` là toàn document, nguồn remote phụ thuộc mạng WebView |
 | 2026-12-04 | không rõ | PHASE 3 slice 10: nút home trên nav bar - `view.chrome` mang `home`/`homeRoute`; WebView vẽ nút home bên trái nav bar (cạnh nút back khi có) trên mọi trang không phải trang đầu `app.json`, chạm nút gửi `__qchatNavigator` `reLaunch` tới route đó nên đi qua đúng navigation engine; `wx.hideHomeButton` tắt nút theo trang (cờ xoá khi trang đóng) và đẩy snapshot `view.chrome` mới ngay | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (680 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 50, harness 63) | Chưa xác minh trên thiết bị; nút home nằm bên trái nav bar thay vì capsule bên phải như WeChat; chỉ hiện trên trang không phải trang đầu `app.json` |
@@ -673,15 +643,36 @@ Generated: 2026-12-04 — commit a4c9542
 | `router.addRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `router.getRouteContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `router.removeRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.openPhotoTopicView` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
+| `wx.openInquiriesTopic` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.openEmbeddedMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
+| `wx.onEmbeddedMiniProgramHeightChange` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
+| `wx.offEmbeddedMiniProgramHeightChange` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.navigateToMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
 | `wx.navigateBackMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
+| `wx.copyRealname` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
+| `wx.loadBuiltInFontFace` | BLOCKED | PLATFORM_LIMITATION | Cần bộ font dựng sẵn do WeChat cấp (không phân phối kèm QChat) hoặc bộ font tương đương do QChat tự cấp. |
 | `ScrollViewContext.closeRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `ScrollViewContext.closeTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `ScrollViewContext.scrollIntoView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `ScrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `ScrollViewContext.triggerRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `ScrollViewContext.triggerTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.setTopBarText` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
+| `wx.onUserTriggerTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
+| `wx.onUserOffTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
+| `wx.onMenuButtonBoundingClientRectWeightChange` | BLOCKED | PLATFORM_LIMITATION | Cần capsule do client WeChat vẽ và đổi vị trí (Windows/HarmonyOS); QChat vẽ capsule trong WebView nên không có sự kiện đổi vị trí. |
+| `wx.offUserTriggerTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
+| `wx.offUserOffTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
+| `wx.offMenuButtonBoundingClientRectWeightChange` | BLOCKED | PLATFORM_LIMITATION | Cần capsule do client WeChat vẽ và đổi vị trí (Windows/HarmonyOS); QChat vẽ capsule trong WebView nên không có sự kiện đổi vị trí. |
+| `wx.setWindowSize` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.onWindowStateChange` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.onWindowResize` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.onParallelStateChange` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.offWindowStateChange` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.offWindowResize` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.offParallelStateChange` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
+| `wx.checkIsPictureInPictureActive` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
 | `wx.worklet` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `worklet.cancelAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
 | `worklet.derived` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |

@@ -12,10 +12,10 @@ Base library: 3.18.1 — total entries: 928
 | VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 534 |
-| BLOCKED | 31 |
-| UNSUPPORTED | 25 |
-| DEFERRED | 51 |
+| MISSING | 503 |
+| BLOCKED | 42 |
+| UNSUPPORTED | 35 |
+| DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 3 |
 
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 71 | 0 | 0 | 32 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -228,19 +228,19 @@ Base library: 3.18.1 — total entries: 928
 | MP-0189 | `router.getRouteContext` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0190 | `router.removeRouteBuilder` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0191 | `wx.restartMiniProgram` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0192 | `wx.requestAutomaticRepayment` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0193 | `wx.openPhotoTopicView` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0192 | `wx.requestAutomaticRepayment` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0193 | `wx.openPhotoTopicView` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0194 | `wx.openOfficialAccountProfile` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0195 | `wx.openOfficialAccountChat` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0196 | `wx.openOfficialAccountArticle` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
-| MP-0197 | `wx.openInquiriesTopic` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0197 | `wx.openInquiriesTopic` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0198 | `wx.openEmbeddedMiniProgram` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
-| MP-0199 | `wx.onEmbeddedMiniProgramHeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0200 | `wx.offEmbeddedMiniProgramHeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0199 | `wx.onEmbeddedMiniProgramHeightChange` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
+| MP-0200 | `wx.offEmbeddedMiniProgramHeightChange` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0201 | `wx.navigateToMiniProgram` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0202 | `wx.navigateBackMiniProgram` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0203 | `wx.exitMiniProgram` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart` | `packages/miniapp-device-host/test/host.test.ts`<br>`apps/mobile/test/miniapp_service_host_test.dart` |
-| MP-0204 | `wx.copyRealname` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0204 | `wx.copyRealname` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0205 | `wx.shareVideoToGroup` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0206 | `wx.shareImageToGroup` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0207 | `wx.shareFileToGroup` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
@@ -251,16 +251,16 @@ Base library: 3.18.1 — total entries: 928
 | MP-0212 | `wx.notifyGroupMembers` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0213 | `wx.getChatToolInfo` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0214 | `wx.enterChatToolMode` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
-| MP-0215 | `wx.updateShareMenu` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0216 | `wx.showShareMenu` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0217 | `wx.showShareImageMenu` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0218 | `wx.shareVideoMessage` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0215 | `wx.updateShareMenu` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0216 | `wx.showShareMenu` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0217 | `wx.showShareImageMenu` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0218 | `wx.shareVideoMessage` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0219 | `wx.shareToOfficialAccount` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
-| MP-0220 | `wx.shareFileMessage` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0221 | `wx.onCopyUrl` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0222 | `wx.offCopyUrl` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0223 | `wx.hideShareMenu` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0224 | `wx.getShareInfo` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0220 | `wx.shareFileMessage` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0221 | `wx.onCopyUrl` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0222 | `wx.offCopyUrl` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0223 | `wx.hideShareMenu` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
+| MP-0224 | `wx.getShareInfo` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0225 | `wx.authPrivateMessage` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0226 | `wx.showToast` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0227 | `wx.showModal` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
@@ -286,7 +286,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0247 | `wx.hideTabBarRedDot` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-test-harness/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-test-harness/test/navigation.test.ts` |
 | MP-0248 | `wx.hideTabBar` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-test-harness/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-test-harness/test/navigation.test.ts` |
 | MP-0249 | `wx.loadFontFace` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
-| MP-0250 | `wx.loadBuiltInFontFace` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0250 | `wx.loadBuiltInFontFace` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0251 | `wx.stopPullDownRefresh` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0252 | `wx.startPullDownRefresh` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0253 | `wx.pageScrollTo` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
@@ -327,23 +327,23 @@ Base library: 3.18.1 — total entries: 928
 | MP-0288 | `Animation.translateY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0289 | `Animation.translateZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0290 | `Animation.width` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
-| MP-0291 | `wx.setTopBarText` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0291 | `wx.setTopBarText` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0292 | `wx.nextTick` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
-| MP-0293 | `wx.onUserTriggerTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0294 | `wx.onUserOffTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0295 | `wx.onMenuButtonBoundingClientRectWeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0296 | `wx.offUserTriggerTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0297 | `wx.offUserOffTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0298 | `wx.offMenuButtonBoundingClientRectWeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0293 | `wx.onUserTriggerTranslation` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
+| MP-0294 | `wx.onUserOffTranslation` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
+| MP-0295 | `wx.onMenuButtonBoundingClientRectWeightChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0296 | `wx.offUserTriggerTranslation` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
+| MP-0297 | `wx.offUserOffTranslation` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
+| MP-0298 | `wx.offMenuButtonBoundingClientRectWeightChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0299 | `wx.getMenuButtonBoundingClientRect` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0300 | `wx.setWindowSize` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0301 | `wx.onWindowStateChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0302 | `wx.onWindowResize` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0303 | `wx.onParallelStateChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0304 | `wx.offWindowStateChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0305 | `wx.offWindowResize` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0306 | `wx.offParallelStateChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0307 | `wx.checkIsPictureInPictureActive` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0300 | `wx.setWindowSize` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0301 | `wx.onWindowStateChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0302 | `wx.onWindowResize` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0303 | `wx.onParallelStateChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0304 | `wx.offWindowStateChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0305 | `wx.offWindowResize` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0306 | `wx.offParallelStateChange` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0307 | `wx.checkIsPictureInPictureActive` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0308 | `wx.worklet` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0309 | `worklet.cancelAnimation` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0310 | `worklet.derived` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |

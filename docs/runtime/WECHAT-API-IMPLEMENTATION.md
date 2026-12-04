@@ -24,9 +24,9 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 |
-| PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 |
+| PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 1 |
+| PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
@@ -65,9 +65,15 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 - `createInnerAudioContext`, `getFileSystemManager`: hiện ném
   `API_UNSUPPORTED`; theo quy tắc khoảng trống host phải được viết, nên là
   `MISSING` (không phải `BLOCKED`).
-- Nav bar/tab bar/pull-down: View Runtime có custom element `wx-navigation-bar`
-  và `wx-tab-bar` nhưng render session chưa compose chúng quanh cây trang; đây là
-  việc PHASE 3, không phải giới hạn nền tảng.
+- `getTabBar` (custom tab bar component) còn `MISSING`; các surface PHASE 3 khác
+  (nav bar, tab bar cấp app, nền trang, pull-down, toast/loading, modal/action
+  sheet, hộp thoại xác nhận rời trang, nút home, font) đã do WebView vẽ hoặc nạp.
+- PHASE 3 đã phân loại 31 entry còn lại: cửa sổ/PiP PC, sự kiện capsule đổi vị trí
+  và `wx.loadBuiltInFontFace` là `BLOCKED` `PLATFORM_LIMITATION`; menu
+  share/capsule, chat WeChat, share ticket và thanh toán định kỳ là `DEFERRED`;
+  chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch
+  của client WeChat là `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`;
+  `wx.restartMiniProgram` còn `MISSING` vì cần dựng lại engine ở host.
 - RequestTask/DownloadTask/UploadTask mới có `abort` và `onProgressUpdate`; các
   `onHeadersReceived`, `onChunkReceived`, `off*` còn thiếu.
 - Bluetooth, Beacon, NFC, Wi-Fi, calendar/contacts, sensors, HCE: chưa có adapter

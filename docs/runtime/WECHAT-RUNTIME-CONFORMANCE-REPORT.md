@@ -124,8 +124,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
-| 2. Route | 49 | 11 | 0 | 16 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 60 | 0 | 16 | 22 | 0 | 0 | 0 |
+| 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
+| 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -135,7 +135,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **264** | **20** | **534** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **264** | **20** | **503** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -190,6 +190,10 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
+| API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
+| Sự kiện capsule và font dựng sẵn của WeChat | Capsule đổi vị trí (Windows/HarmonyOS) và `loadBuiltInFontFace` cần tài nguyên do client WeChat cấp | `BLOCKED` `PLATFORM_LIMITATION` |
+| Menu chia sẻ và chat WeChat | `showShareMenu`/`hideShareMenu`/`updateShareMenu`/`share*Message`/`onCopyUrl`/`getShareInfo` gắn với capsule, chat và share ticket của WeChat; QChat chưa có share sheet của hệ điều hành | `DEFERRED` (MASTER-PLAN 9.3/9.5) |
+| Tính năng client WeChat không có dịch vụ tương đương | Chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat | `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` |
 
 ## 5. Regression
 
@@ -201,6 +205,10 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 ## 6. Kết luận
 
 Runtime đã chứng minh 264/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (534), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
-các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.
+`MISSING` (503), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+nhóm cần adapter host thật; 42 entry `BLOCKED` `PLATFORM_LIMITATION` (Skyline,
+cửa sổ/PiP PC, capsule và font dựng sẵn của WeChat), 35 `UNSUPPORTED`
+`EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat) và 61 `DEFERRED` (thanh
+toán, share/chat WeChat, nhóm phase sau). PHASE 3 chỉ còn `wx.restartMiniProgram`
+là `MISSING`. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các phase chỉ
+đóng khi không còn `MISSING` trong phạm vi của chúng.

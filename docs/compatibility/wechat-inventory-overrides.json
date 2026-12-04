@@ -484,6 +484,69 @@
       "unblockCondition": "Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả.",
       "note": "Chưa có provider quảng cáo trong sản phẩm.",
       "names": ["wx.createRewardedVideoAd", "wx.createInterstitialAd"]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái.",
+      "note": "Tài liệu WeChat ghi setWindowSize/onWindowResize/onWindowStateChange/onParallelStateChange chỉ có trên PC và PiP cần một cửa sổ nổi; QChat mobile không có cửa sổ, không có PiP nên không thể phát các sự kiện này.",
+      "names": [
+        "wx.setWindowSize", "wx.onWindowStateChange", "wx.offWindowStateChange",
+        "wx.onWindowResize", "wx.offWindowResize", "wx.onParallelStateChange",
+        "wx.offParallelStateChange", "wx.checkIsPictureInPictureActive"
+      ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Cần capsule do client WeChat vẽ và đổi vị trí (Windows/HarmonyOS); QChat vẽ capsule trong WebView nên không có sự kiện đổi vị trí.",
+      "note": "WeChat chỉ phát sự kiện này khi capsule của client đổi vị trí; QChat không có capsule của client.",
+      "names": [
+        "wx.onMenuButtonBoundingClientRectWeightChange",
+        "wx.offMenuButtonBoundingClientRectWeightChange"
+      ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Cần bộ font dựng sẵn do WeChat cấp (không phân phối kèm QChat) hoặc bộ font tương đương do QChat tự cấp.",
+      "note": "loadBuiltInFontFace nạp font dựng sẵn trong client WeChat; QChat chỉ có wx.loadFontFace nạp từ URL.",
+      "names": ["wx.loadBuiltInFontFace"]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4).",
+      "note": "Tính năng của client WeChat, không có hạ tầng tương đương trong QChat.",
+      "names": [
+        "wx.openPhotoTopicView", "wx.openInquiriesTopic", "wx.copyRealname",
+        "wx.onEmbeddedMiniProgramHeightChange", "wx.offEmbeddedMiniProgramHeightChange",
+        "wx.setTopBarText"
+      ]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó.",
+      "note": "Sự kiện menu dịch của client WeChat; QChat vẽ capsule riêng và không có dịch vụ dịch.",
+      "names": [
+        "wx.onUserTriggerTranslation", "wx.offUserTriggerTranslation",
+        "wx.onUserOffTranslation", "wx.offUserOffTranslation"
+      ]
+    },
+    {
+      "status": "DEFERRED",
+      "note": "Menu chia sẻ/capsule, chat WeChat và share ticket không tồn tại trong QChat; giữ cùng nhóm WeChat-exclusive (MASTER-PLAN 9.3/9.5) cho tới khi có share sheet của hệ điều hành.",
+      "names": [
+        "wx.showShareMenu", "wx.hideShareMenu", "wx.updateShareMenu",
+        "wx.showShareImageMenu", "wx.shareVideoMessage", "wx.shareFileMessage",
+        "wx.onCopyUrl", "wx.offCopyUrl", "wx.getShareInfo"
+      ]
+    },
+    {
+      "status": "DEFERRED",
+      "note": "Nghiệp vụ thanh toán định kỳ của WeChat Pay; thanh toán là dự án riêng, giữ DEFERRED (MASTER-PLAN 6.1/9).",
+      "names": ["wx.requestAutomaticRepayment"]
     }
   ]
 }

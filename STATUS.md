@@ -6256,10 +6256,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 | VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 534 |
-| BLOCKED | 31 |
-| UNSUPPORTED | 25 |
-| DEFERRED | 51 |
+| MISSING | 503 |
+| BLOCKED | 42 |
+| UNSUPPORTED | 35 |
+| DEFERRED | 61 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
@@ -6331,7 +6331,15 @@ WebView loads the file with `FontFace` and answers only when it is ready (or
 accepted. PHASE 3 also delivered exit: `wx.exitMiniProgram` works from a tap
 handler only, asks the Dart host to close the Mini App screen, and resolves
 after the screen is gone; a call from `onLoad`/a timer fails `API_FAILED`, and a
-host without a screen answers `API_UNSUPPORTED`. PHASE 1
+host without a screen answers `API_UNSUPPORTED`. PHASE 3 then classified the
+remaining 31 `MISSING` entries instead of leaving them open: the PC-only window
+APIs and PiP, the client capsule layout events and `wx.loadBuiltInFontFace` are
+`BLOCKED` `PLATFORM_LIMITATION`; the WeChat share/capsule menu APIs and the
+automatic-repayment signing are `DEFERRED`; the sticker-topic, inquiries, real
+name, half-screen Mini Program, top-bar text and translation-menu APIs are
+`UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`. `wx.restartMiniProgram` stays
+`MISSING` because it needs a host-level engine rebuild that has not been built
+yet. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6358,7 +6366,13 @@ still misses
   `MISSING`.
 - Skyline, cross–Mini Program navigation, WeChat account/privacy services and
   real advertisements stay `BLOCKED`/`UNSUPPORTED` with the reasons and unblock
-  conditions recorded in PROGRESS part D.
+  conditions recorded in PROGRESS part D. So do the PC-only window/PiP APIs, the
+  client capsule layout events, `wx.loadBuiltInFontFace`, the WeChat
+  share/capsule menu and the client-only sticker-topic, inquiries, real-name,
+  half-screen, top-bar-text and translation-menu features; classifying them
+  changed statuses only — no handler, no fake success path was added.
+- PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
+  host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
 - Device evidence remains `BLOCKED` (no phone available in this environment).
 
@@ -6368,4 +6382,7 @@ still misses
 test/miniapp_service_host_test.dart` (19 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding
 `apps/mobile/assets/miniapp/service-host.js` and the view-web/device-host
-bundles. The mobile Material scan is unchanged; no Flutter widget was added.
+bundles. The mobile Material scan is unchanged; no Flutter widget was added. The
+PHASE 3 status triage changed documentation only; `pnpm docs:compat` and
+`pnpm check:miniapp` were re-run and the inventory matches the generated
+PROGRESS/MATRIX.
