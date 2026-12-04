@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:46:57.987Z",
+  "generatedAt": "2026-12-04T06:51:05.993Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,11 +23,11 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 176,
+    "VERIFIED": 188,
     "BLOCKED": 45,
     "IMPLEMENTED": 163,
     "DEFERRED": 51,
-    "MISSING": 464,
+    "MISSING": 452,
     "NOT_APPLICABLE": 1,
     "UNSUPPORTED": 20,
     "PARTIAL": 8
@@ -13284,7 +13284,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13310,7 +13310,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13336,7 +13336,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13362,7 +13362,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13374,15 +13374,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Only the path-based FileSystemManager APIs are implemented. The descriptor family (open, close, read, write, fstat, ftruncate and their Sync twins), the zip APIs, the savedFile APIs and getFileInfo are not implemented, so a page that needs a file descriptor gets no facsimile.",
-      "blocker": "RUNTIME_MISSING"
+      "limitations": "close/closeSync drop the descriptor from the engine table; a later read, write, fstat or ftruncate on it fails with EBADF. Closing twice also reports EBADF rather than succeeding silently.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0679",
@@ -13393,11 +13400,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "close/closeSync drop the descriptor from the engine table; a later read, write, fstat or ftruncate on it fails with EBADF. Closing twice also reports EBADF rather than succeeding silently.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0680",
@@ -13422,7 +13440,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13448,7 +13466,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13460,11 +13478,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "fstat/fstatSync return a Stats object for the descriptor path with real path, size, mode, mtime and atime; isFile()/isDirectory() reflect the stored entry. A closed or unknown descriptor fails with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0683",
@@ -13475,11 +13504,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "fstat/fstatSync return a Stats object for the descriptor path with real path, size, mode, mtime and atime; isFile()/isDirectory() reflect the stored entry. A closed or unknown descriptor fails with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0684",
@@ -13490,11 +13530,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "ftruncate/ftruncateSync resize the descriptor file to length, zero-filling when growing, and clamp the cursor when it would sit past the new end. A read-only descriptor fails with EACCES and an unknown descriptor with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0685",
@@ -13505,11 +13556,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "ftruncate/ftruncateSync resize the descriptor file to length, zero-filling when growing, and clamp the cursor when it would sit past the new end. A read-only descriptor fails with EACCES and an unknown descriptor with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0686",
@@ -13564,7 +13626,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13590,7 +13652,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13602,15 +13664,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Only the path-based FileSystemManager APIs are implemented. The descriptor family (open, close, read, write, fstat, ftruncate and their Sync twins), the zip APIs, the savedFile APIs and getFileInfo are not implemented, so a page that needs a file descriptor gets no facsimile.",
-      "blocker": "RUNTIME_MISSING"
+      "limitations": "open/openSync hand the page a string descriptor (fdN) backed by an in-engine table. Flags r, r+, w, w+, a, a+ are honoured; x fails with EEXIST when the path exists, and s is accepted and ignored. r requires an existing file, w creates or truncates, and a seeds the cursor at end-of-file and appends even when an explicit position is passed. Descriptors live for the session and persist through the same qchat.fs.save path as the path APIs, but a path deleted while a descriptor is open has no POSIX unlink-after-open guarantee.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0691",
@@ -13621,11 +13690,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "open/openSync hand the page a string descriptor (fdN) backed by an in-engine table. Flags r, r+, w, w+, a, a+ are honoured; x fails with EEXIST when the path exists, and s is accepted and ignored. r requires an existing file, w creates or truncates, and a seeds the cursor at end-of-file and appends even when an explicit position is passed. Descriptors live for the session and persist through the same qchat.fs.save path as the path APIs, but a path deleted while a descriptor is open has no POSIX unlink-after-open guarantee.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0692",
@@ -13636,15 +13716,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Only the path-based FileSystemManager APIs are implemented. The descriptor family (open, close, read, write, fstat, ftruncate and their Sync twins), the zip APIs, the savedFile APIs and getFileInfo are not implemented, so a page that needs a file descriptor gets no facsimile.",
-      "blocker": "RUNTIME_MISSING"
+      "limitations": "read/readSync copy bytes from the descriptor path into the caller ArrayBuffer at offset/length. Passing position reads from that offset without moving the cursor; omitting it reads from the cursor and advances it. A write-only descriptor fails with EACCES and an invalid descriptor with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0693",
@@ -13655,11 +13742,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "read/readSync copy bytes from the descriptor path into the caller ArrayBuffer at offset/length. Passing position reads from that offset without moving the cursor; omitting it reads from the cursor and advances it. A write-only descriptor fails with EACCES and an invalid descriptor with EBADF.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0694",
@@ -13714,7 +13812,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13740,7 +13838,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13766,7 +13864,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13792,7 +13890,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13848,7 +13946,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13874,7 +13972,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13900,7 +13998,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13926,7 +14024,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -13982,7 +14080,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14008,7 +14106,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14034,7 +14132,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14060,7 +14158,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14086,7 +14184,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14112,7 +14210,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14139,15 +14237,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Only the path-based FileSystemManager APIs are implemented. The descriptor family (open, close, read, write, fstat, ftruncate and their Sync twins), the zip APIs, the savedFile APIs and getFileInfo are not implemented, so a page that needs a file descriptor gets no facsimile.",
-      "blocker": "RUNTIME_MISSING"
+      "limitations": "write/writeSync write a string or ArrayBuffer at offset/length into the file bytes. With no position it writes at the cursor and advances it; an append descriptor always writes at end-of-file. A read-only descriptor fails with EACCES. Each write persists the whole file entry through qchat.fs.save.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0716",
@@ -14172,7 +14277,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14198,7 +14303,7 @@
         "apps/mobile/test/miniapp_file_store_test.dart",
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The descriptor-based APIs (open/close/read/write/fstat/ftruncate) and the zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+      "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
       "blocker": ""
     },
     {
@@ -14210,11 +14315,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "write/writeSync write a string or ArrayBuffer at offset/length into the file bytes. With no position it writes at the cursor and advances it; an append descriptor always writes at end-of-file. A read-only descriptor fails with EACCES. Each write persists the whole file entry through qchat.fs.save.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0719",

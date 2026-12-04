@@ -732,6 +732,123 @@ test("FileSystemManager copies, renames, truncates and removes trees", async () 
   assert.equal(h.read("__still"), "x");
 });
 
+test("FileSystemManager descriptors read, write, stat and truncate", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    globalThis.__fd = __fs.openSync("/log.txt", "w+");
+    globalThis.__wrote = __fs.writeSync(__fd, "hello", 0, 5);
+    globalThis.__initial = __fs.readFileSync("/log.txt", "utf8");
+    globalThis.__buf = new ArrayBuffer(5);
+    globalThis.__read = __fs.readSync(__fd, __buf, 0, 5, 0);
+    globalThis.__bytes = Array.prototype.slice.call(new Uint8Array(__buf));
+    globalThis.__stat = { size: __fs.fstatSync(__fd).size, isFile: __fs.fstatSync(__fd).isFile() };
+    __fs.ftruncateSync(__fd, 2);
+    globalThis.__truncated = __fs.readFileSync("/log.txt", "utf8");
+    globalThis.__closed = (function () {
+      try { __fs.closeSync(__fd); return "ok"; } catch (error) { return error.code; }
+    })();
+    globalThis.__afterClose = (function () {
+      try { __fs.readSync(__fd, new ArrayBuffer(1)); return "returned"; } catch (error) { return error.code; }
+    })();
+  `);
+
+  assert.equal(h.read<{ bytesWritten: number }>("__wrote").bytesWritten, 5);
+  assert.equal(h.read("__initial"), "hello");
+  assert.equal(h.read<{ bytesRead: number }>("__read").bytesRead, 5);
+  assert.deepEqual(plain(h.read("__bytes")), [104, 101, 108, 108, 111]);
+  assert.deepEqual(plain(h.read("__stat")), { size: 5, isFile: true });
+  assert.equal(h.read("__truncated"), "he");
+  assert.equal(h.read("__closed"), "ok");
+  assert.equal(h.read("__afterClose"), "EBADF");
+
+  h.evaluate(`
+    globalThis.__fdAppend = __fs.openSync("/log.txt", "a");
+    globalThis.__appended = __fs.writeSync(__fdAppend, "!!", 0, 2).bytesWritten;
+    __fs.closeSync(__fdAppend);
+    globalThis.__appendText = __fs.readFileSync("/log.txt", "utf8");
+    globalThis.__ro = __fs.openSync("/log.txt", "r");
+    globalThis.__writeDenied = (function () {
+      try { __fs.writeSync(__ro, "x", 0, 1); return "returned"; } catch (error) { return error.code; }
+    })();
+    __fs.closeSync(__ro);
+    globalThis.__missingOpen = (function () {
+      try { __fs.openSync("/nope", "r"); return "returned"; } catch (error) { return error.code; }
+    })();
+    globalThis.__exclusive = (function () {
+      try { __fs.openSync("/log.txt", "wx"); return "returned"; } catch (error) { return error.code; }
+    })();
+  `);
+
+  assert.equal(h.read("__appended"), 2);
+  assert.equal(h.read("__appendText"), "he!!");
+  assert.equal(h.read("__writeDenied"), "EACCES");
+  assert.equal(h.read("__missingOpen"), "ENOENT");
+  assert.equal(h.read("__exclusive"), "EEXIST");
+});
+
+test("FileSystemManager async descriptors settle through callbacks", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    globalThis.__log = [];
+    globalThis.__readback = [];
+    __fs.open({
+      filePath: "/async.txt",
+      flag: "w+",
+      success: function (opened) {
+        var fd = opened.fd;
+        __fs.write({
+          fd: fd,
+          data: "abcd",
+          success: function (written) {
+            __fs.fstat({
+              fd: fd,
+              success: function (stats) {
+                __fs.ftruncate({
+                  fd: fd,
+                  length: 1,
+                  success: function () {
+                    __fs.close({
+                      fd: fd,
+                      success: function () {
+                        __log.push("done", written.bytesWritten, stats.size, __fs.readFileSync("/async.txt", "utf8"));
+                      },
+                    });
+                  },
+                });
+              },
+            });
+          },
+        });
+      },
+      fail: function (error) { __log.push("open:" + error.code); },
+    });
+    __fs.open({
+      filePath: "/async.txt",
+      flag: "r",
+      success: function (opened) {
+        __fs.read({
+          fd: opened.fd,
+          arrayBuffer: new ArrayBuffer(4),
+          offset: 0,
+          length: 4,
+          position: 0,
+          success: function (result) {
+            __readback.push(result.bytesRead, new Uint8Array(result.arrayBuffer)[0]);
+            __fs.closeSync(opened.fd);
+          },
+          fail: function (error) { __readback.push(error.code); },
+        });
+      },
+    });
+  `);
+  await settle();
+
+  assert.deepEqual(plain(h.read("__log")), ["done", 4, 4, "a"]);
+  assert.deepEqual(plain(h.read("__readback")), [4, 97]);
+});
+
 test("uploadFile returns a task, carries the taskId and delivers progress", async () => {
   const h = createHarness();
   h.evaluate(`

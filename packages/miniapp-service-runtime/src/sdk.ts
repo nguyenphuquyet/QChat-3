@@ -2529,6 +2529,133 @@ export const SDK_SOURCE = String.raw`
       });
     }));
   }
+
+  // ------------------------------------------------- file descriptors ----
+  // open() hands the page a string descriptor backed by this table. A record
+  // tracks the path, the access mode and the cursor; every write rewrites the
+  // file entry and persists it, exactly like the path-based APIs.
+  var fsDescriptors = null;
+  var fsFdSeq = 0;
+
+  function fsDescriptorTable() {
+    if (!fsDescriptors) fsDescriptors = Object.create(null);
+    return fsDescriptors;
+  }
+  function fsDescriptor(fd, op) {
+    var record = fsDescriptorTable()[String(fd)];
+    if (!record) throw fsError("", "EBADF", op + ":fail invalid file descriptor");
+    return record;
+  }
+  function fsStoreBytes(path, bytes) {
+    var entry = {
+      type: "file",
+      data: base64Encode(bytes),
+      size: bytes.length,
+      mtime: Date.now(),
+      atime: Date.now()
+    };
+    fsLoad()[path] = entry;
+    fsCommit([{ op: "set", path: path, entry: entry }]);
+    return entry;
+  }
+  function fsFileBytes(path, op) {
+    var entry = fsRequire(path, op);
+    if (entry.type !== "file") throw fsError(path, "EISDIR", op + ":fail is a directory");
+    entry.atime = Date.now();
+    return base64Decode(entry.data);
+  }
+  function fsOpenFile(path, flag) {
+    var normalized = fsNormalize(path);
+    var mode = typeof flag === "string" && flag ? flag : "r";
+    var base = mode.charAt(0);
+    var plus = mode.indexOf("+") !== -1;
+    var exclusive = mode.indexOf("x") !== -1;
+    var existing = fsEntry(normalized);
+    if (exclusive && existing) throw fsError(path, "EEXIST", "open:fail file already exists");
+    var position = 0;
+    var append = false;
+    if (base === "r") {
+      if (!existing) throw fsError(path, "ENOENT", "open:fail no such file or directory");
+      if (existing.type !== "file") throw fsError(path, "EISDIR", "open:fail is a directory");
+    } else if (base === "w") {
+      fsEnsureParent(normalized, "open");
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "open:fail is a directory");
+      fsStoreBytes(normalized, []);
+    } else if (base === "a") {
+      fsEnsureParent(normalized, "open");
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "open:fail is a directory");
+      var seeded = existing ? base64Decode(existing.data) : [];
+      position = seeded.length;
+      append = true;
+      if (!existing) fsStoreBytes(normalized, seeded);
+    } else {
+      throw fsError(path, "EINVAL", "open:fail unsupported flag");
+    }
+    fsFdSeq += 1;
+    var descriptor = "fd" + fsFdSeq;
+    fsDescriptorTable()[descriptor] = {
+      path: normalized,
+      flag: mode,
+      readable: base === "r" || plus,
+      writable: base !== "r" || plus,
+      append: append,
+      position: position
+    };
+    return descriptor;
+  }
+  function fsCloseDescriptor(fd) {
+    fsDescriptor(fd, "close");
+    delete fsDescriptorTable()[String(fd)];
+  }
+  function fsReadDescriptor(fd, arrayBuffer, offset, length, position) {
+    var record = fsDescriptor(fd, "read");
+    if (!record.readable) throw fsError(record.path, "EACCES", "read:fail descriptor is not readable");
+    if (typeof ArrayBuffer === "undefined" || !(arrayBuffer instanceof ArrayBuffer)) {
+      throw fsError(record.path, "EINVAL", "read:fail arrayBuffer is required");
+    }
+    var bytes = fsFileBytes(record.path, "read");
+    var start = typeof position === "number" && position >= 0 ? Math.floor(position) : record.position;
+    var available = Math.max(0, bytes.length - start);
+    var requested = typeof length === "number" && length >= 0 ? Math.floor(length) : available;
+    var view = new Uint8Array(arrayBuffer);
+    var into = typeof offset === "number" && offset >= 0 ? Math.floor(offset) : 0;
+    var count = Math.min(requested, available, Math.max(0, view.length - into));
+    for (var index = 0; index < count; index += 1) view[into + index] = bytes[start + index];
+    if (typeof position !== "number") record.position = start + count;
+    return { bytesRead: count, arrayBuffer: arrayBuffer };
+  }
+  function fsWriteDescriptor(fd, data, offset, length, position) {
+    var record = fsDescriptor(fd, "write");
+    if (!record.writable) throw fsError(record.path, "EACCES", "write:fail descriptor is not writable");
+    var incoming = fsBytesOf(data);
+    var start = typeof offset === "number" && offset >= 0 ? Math.floor(offset) : 0;
+    var requested = typeof length === "number" && length >= 0 ? Math.floor(length) : incoming.length - start;
+    var chunk = incoming.slice(start, Math.max(start, start + requested));
+    var bytes = fsFileBytes(record.path, "write");
+    var at = record.append
+      ? bytes.length
+      : (typeof position === "number" && position >= 0 ? Math.floor(position) : record.position);
+    while (bytes.length < at) bytes.push(0);
+    for (var index = 0; index < chunk.length; index += 1) bytes[at + index] = chunk[index];
+    fsStoreBytes(record.path, bytes);
+    if (record.append || typeof position !== "number") record.position = at + chunk.length;
+    return { bytesWritten: chunk.length };
+  }
+  function fsFstatDescriptor(fd) {
+    var record = fsDescriptor(fd, "fstat");
+    return fsStats(record.path);
+  }
+  function fsFtruncateDescriptor(fd, length) {
+    var record = fsDescriptor(fd, "ftruncate");
+    if (!record.writable) throw fsError(record.path, "EACCES", "ftruncate:fail descriptor is not writable");
+    var bytes = fsFileBytes(record.path, "ftruncate");
+    var target = typeof length === "number" && length >= 0 ? Math.floor(length) : 0;
+    if (target < bytes.length) bytes = bytes.slice(0, target);
+    else while (bytes.length < target) bytes.push(0);
+    fsStoreBytes(record.path, bytes);
+    if (record.position > target) record.position = target;
+  }
+
   function createFileSystemManager() {
     if (fsManager) return fsManager;
 
@@ -2773,6 +2900,38 @@ export const SDK_SOURCE = String.raw`
       return fsAsync(options, function (opts) { writeFile(opts.filePath, opts.data, opts.encoding); });
     };
     manager.writeFileSync = function (filePath, data, encoding) { writeFile(filePath, data, encoding); };
+    manager.open = function (options) {
+      return fsAsync(options, function (opts) { return { fd: fsOpenFile(opts.filePath, opts.flag) }; });
+    };
+    manager.openSync = function (filePath, flag) { return fsOpenFile(filePath, flag); };
+    manager.close = function (options) {
+      return fsAsync(options, function (opts) { fsCloseDescriptor(opts.fd); return {}; });
+    };
+    manager.closeSync = function (fd) { fsCloseDescriptor(fd); };
+    manager.read = function (options) {
+      return fsAsync(options, function (opts) {
+        return fsReadDescriptor(opts.fd, opts.arrayBuffer, opts.offset, opts.length, opts.position);
+      });
+    };
+    manager.readSync = function (fd, arrayBuffer, offset, length, position) {
+      return fsReadDescriptor(fd, arrayBuffer, offset, length, position);
+    };
+    manager.write = function (options) {
+      return fsAsync(options, function (opts) {
+        return fsWriteDescriptor(opts.fd, opts.data, opts.offset, opts.length, opts.position);
+      });
+    };
+    manager.writeSync = function (fd, data, offset, length, position) {
+      return fsWriteDescriptor(fd, data, offset, length, position);
+    };
+    manager.fstat = function (options) {
+      return fsAsync(options, function (opts) { return fsFstatDescriptor(opts.fd); });
+    };
+    manager.fstatSync = function (fd) { return fsFstatDescriptor(fd); };
+    manager.ftruncate = function (options) {
+      return fsAsync(options, function (opts) { fsFtruncateDescriptor(opts.fd, opts.length); return {}; });
+    };
+    manager.ftruncateSync = function (fd, length) { fsFtruncateDescriptor(fd, length); };
 
     fsManager = manager;
     return manager;
