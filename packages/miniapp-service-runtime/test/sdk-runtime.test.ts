@@ -20,6 +20,27 @@ const SOURCES: Record<string, string> = {
   "utils/late.js": `
     module.exports = { load: function () { return require("./count"); } };
   `,
+  "utils/async-box.js": `
+    module.exports = { value: 42 };
+  `,
+  "pages/async/async.js": `
+    Page({
+      data: { value: 0, order: [] },
+      onLoad: function () {
+        var self = this;
+        try {
+          require.async("../../../../secret", function () {});
+        } catch (error) {
+          globalThis.__asyncError = error.message;
+        }
+        self.setData({ order: ["before"] });
+        require.async("../../utils/async-box", function (box) {
+          self.setData({ value: box.value, order: ["after"] });
+        });
+        self.setData({ order: ["sync"] });
+      }
+    });
+  `,
   "pages/index/index.js": `
     var count = require("../../utils/count");
     Page({
@@ -181,6 +202,30 @@ test("a require captured by a callback still resolves from its own module", () =
   assert.equal(opened.ok, true, JSON.stringify(opened.error));
   assert.deepEqual(messages[0].payload.data, { value: 2 });
   assert.ok(runtime.loader.loaded().includes("utils/count.js"));
+});
+
+test("require.async loads a module after the current turn and rejects escaping paths", async () => {
+  const { engine, runtime, messages } = setup();
+  assert.equal(runtime.install().ok, true);
+  assert.equal(runtime.loadApp().ok, true);
+  assert.equal(runtime.loadPage("pages/async/async").ok, true);
+  const opened = runtime.open("pages/async/async", {}, "p1");
+  assert.equal(opened.ok, true, JSON.stringify(opened.error));
+  assert.deepEqual(messages[0].payload.data, { value: 0, order: ["sync"] });
+  assert.match(
+    String(engine.evaluate("globalThis.__asyncError", "check.js").value),
+    /cannot resolve require\.async/,
+  );
+  assert.equal(runtime.loader.has("utils/async-box.js"), false);
+
+  await tick();
+  const update = messages.filter((message) => message.kind === "page.setData").pop();
+  assert.deepEqual(update?.payload, {
+    pageId: "p1",
+    patch: { value: 42, order: ["after"] },
+    data: { value: 42, order: ["after"] },
+  });
+  assert.equal(runtime.loader.has("utils/async-box.js"), true);
 });
 
 test("a page call reaches the host and its response resolves the promise", async () => {

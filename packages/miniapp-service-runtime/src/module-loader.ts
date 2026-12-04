@@ -94,7 +94,19 @@ export function createModuleLoader(options: ModuleLoaderOptions): ModuleLoader {
     const executed = engine.evaluate(
       `globalThis.__qchatModuleObj = { exports: {} };
        globalThis.__qchatModuleFn(
-         function (request) { return globalThis.__qchatRequireHost(${JSON.stringify(path)}, request); },
+         (function (from) {
+           var req = function (request) { return globalThis.__qchatRequireHost(from, request); };
+           req.async = function (request, callback) {
+             if (typeof callback !== "function") throw new Error("require.async needs a callback");
+             if (globalThis.__qchatResolveModule(from, request) === null) {
+               throw new Error("cannot resolve require.async(" + JSON.stringify(request) + ")");
+             }
+             globalThis.setTimeout(function () {
+               callback(globalThis.__qchatRequireHost(from, request));
+             }, 0);
+           };
+           return req;
+         })(${JSON.stringify(path)}),
          globalThis.__qchatModuleObj,
          globalThis.__qchatModuleObj.exports
        );
@@ -118,6 +130,12 @@ export function createModuleLoader(options: ModuleLoaderOptions): ModuleLoader {
     const result = loadModule(resolved);
     if (!result.ok) throw new Error(result.error?.message ?? "module load failed");
     return result.value;
+  });
+
+  // require.async validates its path synchronously and loads on the next timer
+  // turn, so the module scope and the SDK stay in one engine context.
+  engine.defineGlobal("__qchatResolveModule", (from: string, request: string) => {
+    return resolveModulePath(String(from), String(request));
   });
 
   return {

@@ -1,0 +1,758 @@
+# WECHAT MINI PROGRAM RUNTIME — PROGRESS
+
+> Phần A và D do `scripts/build-progress.mjs` sinh từ inventory JSON. Không sửa tay.
+> Phần B và C do người/agent ghi và được giữ nguyên khi chạy lại.
+
+## A. Tổng quan
+
+<!-- GENERATED:A:START -->
+Generated: 2026-12-04 — commit c742d55
+
+### Theo trạng thái
+
+| Trạng thái | Số lượng |
+| --- | --- |
+| VERIFIED | 216 |
+| IMPLEMENTED | 0 |
+| PARTIAL | 20 |
+| MISSING | 582 |
+| BLOCKED | 31 |
+| UNSUPPORTED | 25 |
+| DEFERRED | 51 |
+| VERSION_DEPENDENT | 0 |
+| NOT_APPLICABLE | 3 |
+| **Tổng** | **928** |
+
+### Theo section
+
+| Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0. Hàm toàn cục / framework | 59 | 43 | 0 | 1 | 10 | 2 | 0 | 2 | 0 | 1 |
+| 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
+| 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
+| 3. Giao diện | 98 | 32 | 0 | 0 | 44 | 22 | 0 | 0 | 0 | 0 |
+| 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
+| 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
+| 7. Canvas | 67 | 43 | 0 | 0 | 24 | 0 | 0 | 0 | 0 | 0 |
+| 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
+| 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
+| 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
+| 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
+| 12. WXML & Third-party | 33 | 15 | 0 | 1 | 12 | 0 | 2 | 2 | 0 | 1 |
+
+### Theo planPhase
+
+| planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PHASE 1 | 59 | 43 | 0 | 1 | 10 | 2 | 0 | 2 | 0 | 1 |
+| PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
+| PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
+
+### Entry chưa có trạng thái cuối (`MISSING`) theo planPhase
+
+<details><summary>PHASE 1: 10 MISSING</summary>
+
+- `requirePlugin`
+- `requirePlugin.async`
+- `onReachBottom`
+- `onShareAppMessage`
+- `onPageScroll`
+- `onResize`
+- `onTabItemTap`
+- `onSaveExitState`
+- `moved`
+- `getTabBar`
+
+</details>
+
+<details><summary>PHASE 2: 70 MISSING</summary>
+
+- `wx.env`
+- `wx.openSystemBluetoothSetting`
+- `wx.openAppAuthorizeSetting`
+- `wx.getRendererUserAgent`
+- `wx.getDeviceBenchmarkInfo`
+- `wx.updateWeChatApp`
+- `wx.getPluginUpdateManager`
+- `PluginUpdateManager.onCheckForUpdate`
+- `PluginUpdateManager.onUpdateFailed`
+- `PluginUpdateManager.onUpdateReady`
+- `wx.onApiCategoryChange`
+- `wx.offApiCategoryChange`
+- `wx.getApiCategory`
+- `wx.postMessageToReferrerPage`
+- `wx.onLazyLoadError`
+- `wx.onAudioInterruptionEnd`
+- `wx.onAudioInterruptionBegin`
+- `wx.offLazyLoadError`
+- `wx.offAudioInterruptionEnd`
+- `wx.offAudioInterruptionBegin`
+- `wx.onBeforePageUnload`
+- `wx.onBeforePageLoad`
+- `wx.onBeforeAppRoute`
+- `wx.onAppRouteDone`
+- `wx.onAppRoute`
+- `wx.onAfterPageUnload`
+- `wx.onAfterPageLoad`
+- `wx.offBeforePageUnload`
+- `wx.offBeforePageLoad`
+- `wx.offBeforeAppRoute`
+- `wx.offAppRouteDone`
+- `wx.offAppRoute`
+- `wx.offAfterPageUnload`
+- `wx.offAfterPageLoad`
+- `console.debug`
+- `console.error`
+- `console.group`
+- `console.groupEnd`
+- `console.info`
+- `console.log`
+- `console.warn`
+- `RealtimeLogManager.getCurrentState`
+- `RealtimeLogManager.in`
+- `RealtimeLogManager.tag`
+- `RealtimeTagLogManager.addFilterMsg`
+- `RealtimeTagLogManager.error`
+- `RealtimeTagLogManager.info`
+- `RealtimeTagLogManager.setFilterMsg`
+- `RealtimeTagLogManager.warn`
+- `wx.requestIdleCallback`
+- `wx.reportPerformance`
+- `wx.preloadWebview`
+- `wx.preloadAssets`
+- `wx.cancelIdleCallback`
+- `PerformanceEntry`
+- `EntryList.getEntries`
+- `EntryList.getEntriesByName`
+- `EntryList.getEntriesByType`
+- `Performance.createObserver`
+- `Performance.getEntries`
+- `Performance.getEntriesByName`
+- `Performance.getEntriesByType`
+- `Performance.setBufferSize`
+- `PerformanceObserver.disconnect`
+- `PerformanceObserver.observe`
+- `wx.preDownloadSubpackage`
+- `PreDownloadSubpackageTask.onProgressUpdate`
+- `wx.getUserCryptoManager`
+- `UserCryptoManager.getLatestUserKey`
+- `UserCryptoManager.getRandomValues`
+
+</details>
+
+<details><summary>PHASE 3: 62 MISSING</summary>
+
+- `wx.rewriteRoute`
+- `wx.restartMiniProgram`
+- `wx.requestAutomaticRepayment`
+- `wx.openPhotoTopicView`
+- `wx.openInquiriesTopic`
+- `wx.onEmbeddedMiniProgramHeightChange`
+- `wx.offEmbeddedMiniProgramHeightChange`
+- `wx.exitMiniProgram`
+- `wx.copyRealname`
+- `wx.updateShareMenu`
+- `wx.showShareMenu`
+- `wx.showShareImageMenu`
+- `wx.shareVideoMessage`
+- `wx.shareFileMessage`
+- `wx.onCopyUrl`
+- `wx.offCopyUrl`
+- `wx.hideShareMenu`
+- `wx.getShareInfo`
+- `wx.hideToast`
+- `wx.enableAlertBeforeUnload`
+- `wx.disableAlertBeforeUnload`
+- `wx.showNavigationBarLoading`
+- `wx.setNavigationBarTitle`
+- `wx.hideNavigationBarLoading`
+- `wx.hideHomeButton`
+- `wx.setBackgroundTextStyle`
+- `wx.setBackgroundColor`
+- `wx.showTabBarRedDot`
+- `wx.showTabBar`
+- `wx.setTabBarItem`
+- `wx.setTabBarBadge`
+- `wx.removeTabBarBadge`
+- `wx.hideTabBarRedDot`
+- `wx.hideTabBar`
+- `wx.loadFontFace`
+- `wx.loadBuiltInFontFace`
+- `Animation.bottom`
+- `Animation.left`
+- `Animation.matrix`
+- `Animation.matrix3d`
+- `Animation.right`
+- `Animation.rotate3d`
+- `Animation.scale3d`
+- `Animation.scaleZ`
+- `Animation.skew`
+- `Animation.top`
+- `Animation.translate3d`
+- `wx.setTopBarText`
+- `wx.onUserTriggerTranslation`
+- `wx.onUserOffTranslation`
+- `wx.onMenuButtonBoundingClientRectWeightChange`
+- `wx.offUserTriggerTranslation`
+- `wx.offUserOffTranslation`
+- `wx.offMenuButtonBoundingClientRectWeightChange`
+- `wx.setWindowSize`
+- `wx.onWindowStateChange`
+- `wx.onWindowResize`
+- `wx.onParallelStateChange`
+- `wx.offWindowStateChange`
+- `wx.offWindowResize`
+- `wx.offParallelStateChange`
+- `wx.checkIsPictureInPictureActive`
+
+</details>
+
+<details><summary>PHASE 4: 141 MISSING</summary>
+
+- `RequestTask.abort`
+- `RequestTask.offChunkReceived`
+- `RequestTask.offHeadersReceived`
+- `RequestTask.onChunkReceived`
+- `RequestTask.onHeadersReceived`
+- `DownloadTask.offHeadersReceived`
+- `DownloadTask.offProgressUpdate`
+- `DownloadTask.onHeadersReceived`
+- `UploadTask.offHeadersReceived`
+- `UploadTask.offProgressUpdate`
+- `UploadTask.onHeadersReceived`
+- `wx.sendSocketMessage`
+- `wx.onSocketOpen`
+- `wx.onSocketMessage`
+- `wx.onSocketError`
+- `wx.onSocketClose`
+- `wx.closeSocket`
+- `wx.stopLocalServiceDiscovery`
+- `wx.startLocalServiceDiscovery`
+- `wx.onLocalServiceResolveFail`
+- `wx.onLocalServiceLost`
+- `wx.onLocalServiceFound`
+- `wx.onLocalServiceDiscoveryStop`
+- `wx.offLocalServiceResolveFail`
+- `wx.offLocalServiceLost`
+- `wx.offLocalServiceFound`
+- `wx.offLocalServiceDiscoveryStop`
+- `wx.createTCPSocket`
+- `TCPSocket.bindWifi`
+- `TCPSocket.close`
+- `TCPSocket.connect`
+- `TCPSocket.offBindWifi`
+- `TCPSocket.offClose`
+- `TCPSocket.offConnect`
+- `TCPSocket.offError`
+- `TCPSocket.offMessage`
+- `TCPSocket.onBindWifi`
+- `TCPSocket.onClose`
+- `TCPSocket.onConnect`
+- `TCPSocket.onError`
+- `TCPSocket.onMessage`
+- `TCPSocket.write`
+- `wx.createUDPSocket`
+- `UDPSocket.bind`
+- `UDPSocket.close`
+- `UDPSocket.connect`
+- `UDPSocket.offClose`
+- `UDPSocket.offError`
+- `UDPSocket.offListening`
+- `UDPSocket.offMessage`
+- `UDPSocket.onClose`
+- `UDPSocket.onError`
+- `UDPSocket.onListening`
+- `UDPSocket.onMessage`
+- `UDPSocket.send`
+- `UDPSocket.setTTL`
+- `UDPSocket.write`
+- `wx.revokeBufferURL`
+- `wx.createBufferURL`
+- `wx.batchSetStorageSync`
+- `wx.batchSetStorage`
+- `wx.batchGetStorageSync`
+- `wx.batchGetStorage`
+- `wx.setBackgroundFetchToken`
+- `wx.onBackgroundFetchData`
+- `wx.getBackgroundFetchToken`
+- `wx.getBackgroundFetchData`
+- `wx.createCacheManager`
+- `CacheManager.addRule`
+- `CacheManager.addRules`
+- `CacheManager.clearCaches`
+- `CacheManager.clearRules`
+- `CacheManager.deleteCache`
+- `CacheManager.deleteCaches`
+- `CacheManager.deleteRule`
+- `CacheManager.deleteRules`
+- `CacheManager.match`
+- `CacheManager.off`
+- `CacheManager.on`
+- `CacheManager.start`
+- `CacheManager.stop`
+- `wx.reportMonitor`
+- `wx.reportEvent`
+- `wx.reportAnalytics`
+- `wx.getExptInfoSync`
+- `wx.getCommonConfig`
+- `wx.getFileSystemManager`
+- `wx.saveFile`
+- `wx.getSavedFileList`
+- `wx.getSavedFileInfo`
+- `wx.removeSavedFile`
+- `wx.getFileInfo`
+- `wx.openDocument`
+- `wx.saveFileToDisk`
+- `FileSystemManager.access`
+- `FileSystemManager.accessSync`
+- `FileSystemManager.appendFile`
+- `FileSystemManager.appendFileSync`
+- `FileSystemManager.close`
+- `FileSystemManager.closeSync`
+- `FileSystemManager.copyFile`
+- `FileSystemManager.copyFileSync`
+- `FileSystemManager.fstat`
+- `FileSystemManager.fstatSync`
+- `FileSystemManager.ftruncate`
+- `FileSystemManager.ftruncateSync`
+- `FileSystemManager.getFileInfo`
+- `FileSystemManager.getSavedFileList`
+- `FileSystemManager.mkdir`
+- `FileSystemManager.mkdirSync`
+- `FileSystemManager.open`
+- `FileSystemManager.openSync`
+- `FileSystemManager.read`
+- `FileSystemManager.readSync`
+- `FileSystemManager.readCompressedFile`
+- `FileSystemManager.readCompressedFileSync`
+- `FileSystemManager.readdir`
+- `FileSystemManager.readdirSync`
+- `FileSystemManager.readFile`
+- `FileSystemManager.readFileSync`
+- `FileSystemManager.readZipEntry`
+- `FileSystemManager.removeSavedFile`
+- `FileSystemManager.rename`
+- `FileSystemManager.renameSync`
+- `FileSystemManager.rmdir`
+- `FileSystemManager.rmdirSync`
+- `FileSystemManager.saveFile`
+- `FileSystemManager.saveFileSync`
+- `FileSystemManager.stat`
+- `FileSystemManager.statSync`
+- `FileSystemManager.truncate`
+- `FileSystemManager.truncateSync`
+- `FileSystemManager.unlink`
+- `FileSystemManager.unlinkSync`
+- `FileSystemManager.unzip`
+- `FileSystemManager.write`
+- `FileSystemManager.writeFile`
+- `FileSystemManager.writeFileSync`
+- `FileSystemManager.writeSync`
+- `Stats.isDirectory`
+- `Stats.isFile`
+
+</details>
+
+<details><summary>PHASE 5: 28 MISSING</summary>
+
+- `wx.createOffscreenCanvas`
+- `wx.canvasPutImageData`
+- `wx.canvasGetImageData`
+- `Canvas.cancelAnimationFrame`
+- `Canvas.createImage`
+- `Canvas.createImageData`
+- `Canvas.createPath2D`
+- `Canvas.requestAnimationFrame`
+- `OffscreenCanvas.createImage`
+- `OffscreenCanvas.getContext`
+- `CanvasContext.arcTo`
+- `CanvasContext.createPattern`
+- `CanvasContext.setTransform`
+- `CanvasContext.transform`
+- `Path2D.addPath`
+- `Path2D.arc`
+- `Path2D.arcTo`
+- `Path2D.bezierCurveTo`
+- `Path2D.closePath`
+- `Path2D.ellipse`
+- `Path2D.lineTo`
+- `Path2D.moveTo`
+- `Path2D.quadraticCurveTo`
+- `Path2D.rect`
+- `NodesRef.context`
+- `NodesRef.ref`
+- `SelectorQuery.selectNode`
+- `TextNode.getBoxesForRange`
+
+</details>
+
+<details><summary>PHASE 6: 136 MISSING</summary>
+
+- `MapContext.addArc`
+- `MapContext.addCustomLayer`
+- `MapContext.addGroundOverlay`
+- `MapContext.addMarkers`
+- `MapContext.addVisualLayer`
+- `MapContext.eraseLines`
+- `MapContext.executeVisualLayerCommand`
+- `MapContext.fromScreenLocation`
+- `MapContext.initMarkerCluster`
+- `MapContext.moveAlong`
+- `MapContext.on`
+- `MapContext.openMapApp`
+- `MapContext.removeArc`
+- `MapContext.removeCustomLayer`
+- `MapContext.removeGroundOverlay`
+- `MapContext.removeMarkers`
+- `MapContext.removeVisualLayer`
+- `MapContext.setBoundary`
+- `MapContext.setLocMarkerIcon`
+- `MapContext.toScreenLocation`
+- `MapContext.updateGroundOverlay`
+- `wx.saveImageToPhotosAlbum`
+- `wx.previewMedia`
+- `wx.previewImage`
+- `wx.getImageInfo`
+- `wx.editImage`
+- `wx.cropImage`
+- `wx.compressImage`
+- `wx.chooseMessageFile`
+- `wx.saveVideoToPhotosAlbum`
+- `wx.saveMediaToPhotosAlbum`
+- `wx.openVideoEditor`
+- `wx.getVideoInfo`
+- `wx.createVideoContext`
+- `wx.compressVideo`
+- `wx.chooseVideo`
+- `wx.checkDeviceSupportHevc`
+- `VideoContext.exitBackgroundPlayback`
+- `VideoContext.exitCasting`
+- `VideoContext.exitFullScreen`
+- `VideoContext.exitPictureInPicture`
+- `VideoContext.hideStatusBar`
+- `VideoContext.pause`
+- `VideoContext.play`
+- `VideoContext.playbackRate`
+- `VideoContext.reconnectCasting`
+- `VideoContext.requestBackgroundPlayback`
+- `VideoContext.requestFullScreen`
+- `VideoContext.seek`
+- `VideoContext.sendDanmu`
+- `VideoContext.showStatusBar`
+- `VideoContext.startCasting`
+- `VideoContext.stop`
+- `VideoContext.switchCasting`
+- `wx.stopVoice`
+- `wx.setInnerAudioOption`
+- `wx.playVoice`
+- `wx.pauseVoice`
+- `wx.getAvailableAudioSources`
+- `wx.createWebAudioContext`
+- `wx.createMediaAudioPlayer`
+- `wx.createInnerAudioContext`
+- `wx.createAudioContext`
+- `AudioBuffer.copyFromChannel`
+- `AudioBuffer.copyToChannel`
+- `AudioBuffer.getChannelData`
+- `AudioContext.pause`
+- `AudioContext.play`
+- `AudioContext.seek`
+- `AudioContext.setSrc`
+- `BufferSourceNode.connect`
+- `BufferSourceNode.disconnect`
+- `BufferSourceNode.start`
+- `BufferSourceNode.stop`
+- `InnerAudioContext.destroy`
+- `InnerAudioContext.offCanplay`
+- `InnerAudioContext.offEnded`
+- `InnerAudioContext.offError`
+- `InnerAudioContext.offPause`
+- `InnerAudioContext.offPlay`
+- `InnerAudioContext.offSeeked`
+- `InnerAudioContext.offSeeking`
+- `InnerAudioContext.offStop`
+- `InnerAudioContext.offTimeUpdate`
+- `InnerAudioContext.offWaiting`
+- `InnerAudioContext.onCanplay`
+- `InnerAudioContext.onEnded`
+- `InnerAudioContext.onError`
+- `InnerAudioContext.onPause`
+- `InnerAudioContext.onPlay`
+- `InnerAudioContext.onSeeked`
+- `InnerAudioContext.onSeeking`
+- `InnerAudioContext.onStop`
+- `InnerAudioContext.onTimeUpdate`
+- `InnerAudioContext.onWaiting`
+- `InnerAudioContext.pause`
+- `InnerAudioContext.play`
+- `InnerAudioContext.seek`
+- `InnerAudioContext.stop`
+- `wx.getBackgroundAudioManager`
+- `wx.getRecorderManager`
+- `wx.createLivePlayerContext`
+- `wx.createLivePusherContext`
+- `wx.createVideoDecoder`
+- `wx.createMediaContainer`
+- `wx.createMediaRecorder`
+- `wx.createVoIPChat`
+- `wx.joinVoIPChat`
+- `wx.startRecord`
+- `wx.stopRecord`
+- `wx.createRealtimeAudio`
+- `RecorderManager.start`
+- `RecorderManager.pause`
+- `RecorderManager.resume`
+- `RecorderManager.stop`
+- `RecorderManager.onFrameRecorded`
+- `RecorderManager.onStart`
+- `RecorderManager.onStop`
+- `BackgroundAudioManager.play`
+- `BackgroundAudioManager.pause`
+- `BackgroundAudioManager.stop`
+- `BackgroundAudioManager.seek`
+- `CameraContext.startRecord`
+- `CameraContext.stopRecord`
+- `CameraContext.onCameraFrame`
+- `wx.stopLocationUpdate`
+- `wx.startLocationUpdateBackground`
+- `wx.startLocationUpdate`
+- `wx.openLocation`
+- `wx.onLocationChangeError`
+- `wx.onLocationChange`
+- `wx.offLocationChangeError`
+- `wx.offLocationChange`
+- `wx.getFuzzyLocation`
+- `wx.choosePoi`
+- `wx.chooseLocation`
+
+</details>
+
+<details><summary>PHASE 7: 122 MISSING</summary>
+
+- `wx.stopBluetoothDevicesDiscovery`
+- `wx.startBluetoothDevicesDiscovery`
+- `wx.openBluetoothAdapter`
+- `wx.onBluetoothDeviceFound`
+- `wx.onBluetoothAdapterStateChange`
+- `wx.offBluetoothDeviceFound`
+- `wx.offBluetoothAdapterStateChange`
+- `wx.getConnectedBluetoothDevices`
+- `wx.getBluetoothDevices`
+- `wx.getBluetoothAdapterState`
+- `wx.closeBluetoothAdapter`
+- `wx.writeBLECharacteristicValue`
+- `wx.setBLEMTU`
+- `wx.readBLECharacteristicValue`
+- `wx.onBLEMTUChange`
+- `wx.onBLEConnectionStateChange`
+- `wx.onBLECharacteristicValueChange`
+- `wx.offBLEMTUChange`
+- `wx.offBLEConnectionStateChange`
+- `wx.offBLECharacteristicValueChange`
+- `wx.notifyBLECharacteristicValueChange`
+- `wx.getBLEMTU`
+- `wx.getBLEDeviceServices`
+- `wx.getBLEDeviceRSSI`
+- `wx.getBLEDeviceCharacteristics`
+- `wx.createBLEConnection`
+- `wx.closeBLEConnection`
+- `wx.makeBluetoothPair`
+- `wx.isBluetoothDevicePaired`
+- `wx.createBLEPeripheralServer`
+- `wx.stopBeaconDiscovery`
+- `wx.startBeaconDiscovery`
+- `wx.onBeaconUpdate`
+- `wx.onBeaconServiceChange`
+- `wx.offBeaconUpdate`
+- `wx.offBeaconServiceChange`
+- `wx.getBeacons`
+- `wx.removeSecureElementPass`
+- `wx.rechargeTransitCard`
+- `wx.issueTransitCard`
+- `wx.getTransitCardList`
+- `wx.getTransitCardInfo`
+- `wx.getSecureElementPasses`
+- `wx.getNFCAdapter`
+- `IsoDep.connect`
+- `IsoDep.close`
+- `IsoDep.transceive`
+- `IsoDep.getHistoricalBytes`
+- `IsoDep.isConnected`
+- `IsoDep.setTimeout`
+- `wx.stopWifi`
+- `wx.startWifi`
+- `wx.setWifiList`
+- `wx.onWifiConnectedWithPartialInfo`
+- `wx.onWifiConnected`
+- `wx.onGetWifiList`
+- `wx.offWifiConnectedWithPartialInfo`
+- `wx.offWifiConnected`
+- `wx.offGetWifiList`
+- `wx.getWifiList`
+- `wx.getConnectedWifi`
+- `wx.connectWifi`
+- `wx.addPhoneRepeatCalendar`
+- `wx.addPhoneCalendar`
+- `wx.chooseContact`
+- `wx.addPhoneContact`
+- `wx.checkIsOpenAccessibility`
+- `wx.onBatteryInfoChange`
+- `wx.offBatteryInfoChange`
+- `wx.stopHCE`
+- `wx.startHCE`
+- `wx.sendHCEMessage`
+- `wx.onHCEMessage`
+- `wx.offHCEMessage`
+- `wx.getHCEState`
+- `wx.onNetworkWeakChange`
+- `wx.onNetworkStatusChange`
+- `wx.offNetworkWeakChange`
+- `wx.offNetworkStatusChange`
+- `wx.getLocalIPAddress`
+- `wx.getRandomValues`
+- `wx.setVisualEffectOnCapture`
+- `wx.setScreenBrightness`
+- `wx.setKeepScreenOn`
+- `wx.onUserCaptureScreen`
+- `wx.onScreenRecordingStateChanged`
+- `wx.onGeneratePoster`
+- `wx.offUserCaptureScreen`
+- `wx.offScreenRecordingStateChanged`
+- `wx.offGeneratePoster`
+- `wx.getScreenRecordingState`
+- `wx.getScreenBrightness`
+- `wx.onKeyUp`
+- `wx.onKeyDown`
+- `wx.onKeyboardHeightChange`
+- `wx.offKeyUp`
+- `wx.offKeyDown`
+- `wx.offKeyboardHeightChange`
+- `wx.hideKeyboard`
+- `wx.getSelectedTextRange`
+- `wx.makePhoneCall`
+- `wx.stopAccelerometer`
+- `wx.startAccelerometer`
+- `wx.onAccelerometerChange`
+- `wx.offAccelerometerChange`
+- `wx.stopCompass`
+- `wx.startCompass`
+- `wx.onCompassChange`
+- `wx.offCompassChange`
+- `wx.stopDeviceMotionListening`
+- `wx.startDeviceMotionListening`
+- `wx.onDeviceMotionChange`
+- `wx.offDeviceMotionChange`
+- `wx.stopGyroscope`
+- `wx.startGyroscope`
+- `wx.onGyroscopeChange`
+- `wx.offGyroscopeChange`
+- `wx.sendSms`
+- `wx.vibrateShort`
+- `wx.vibrateLong`
+- `wx.onMemoryWarning`
+- `wx.offMemoryWarning`
+
+</details>
+
+<details><summary>PHASE 8: 13 MISSING</summary>
+
+- `wx.pluginLogin`
+- `wx.openSetting`
+- `wx.startSoterAuthentication`
+- `wx.checkIsSupportSoterAuthentication`
+- `wx.checkIsSoterEnrolledInDevice`
+- `wx.getExtConfigSync`
+- `wx.getExtConfig`
+- `wx.createWorker`
+- `Worker.postMessage`
+- `Worker.onMessage`
+- `Worker.terminate`
+- `wx.createVKSession`
+- `wx.createInferenceSession`
+
+</details>
+
+<!-- GENERATED:A:END -->
+
+## B. Nhật ký slice
+
+| Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 1 slice 2: `require.async`, Page/Component `groupSetData`, regression nhóm tab bar (`wx.removeTabBarBadge`), tài liệu host/conformance/PHASE 0 | PHASE 1 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (616 pass) | Page event, `requirePlugin`, `moved`, `getTabBar` còn MISSING |
+| 2026-12-04 | không rõ | PHASE 1 slice: requestAnimationFrame/cancelAnimationFrame, page/component getPageId, hasBehavior, selectOwnerComponent, component error lifetime, instance createMediaQueryObserver | PHASE 1 | MISSING → VERIFIED 5; MISSING → PARTIAL 1 | `pnpm --filter @qchat/miniapp-service-runtime test` (138 pass) | rAF là timer 16 ms; onReachBottom/onPageScroll/onResize/onTabItemTap, groupSetData và require.async còn MISSING |
+| 2026-12-04 | không rõ | Baseline: tạo inventory 928 entry, MATRIX, PLAN-PHASE-MAP, PROGRESS | PHASE 0 | MISSING → MISSING (baseline) | chưa chạy | Baseline trung thực; phần lớn entry còn MISSING |
+| 2026-12-04 | không rõ | Áp dụng mặc định mục 9 (Skyline BLOCKED, cross-mini-program/account UNSUPPORTED, share WeChat-exclusive DEFERRED) | PHASE 0 | mới phân loại | chưa chạy | Không có fake success; host trả API_UNSUPPORTED |
+
+## C. Quyết định đang chờ chủ dự án
+
+- Không có quyết định nào đang chờ. Các mặc định ở mục 9 của `MASTER-PLAN.md` đang được áp dụng.
+
+## D. Blocker còn lại
+
+<!-- GENERATED:D:START -->
+| API | Trạng thái | Lý do | Điều kiện gỡ |
+| --- | --- | --- | --- |
+| `animate` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `clearAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.getSkylineInfoSync` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.getSkylineInfo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.preloadSkylineView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.router` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `router.addRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `router.getRouteContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `router.removeRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.openEmbeddedMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
+| `wx.navigateToMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
+| `wx.navigateBackMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
+| `ScrollViewContext.closeRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.closeTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.scrollIntoView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.triggerRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.triggerTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.worklet` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.cancelAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.derived` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.getBoundingClientRect` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.scrollViewContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.scrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.shared` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.decay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.Easing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.spring` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.timing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.delay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.repeat` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.sequence` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.runOnJS` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `worklet.runOnUI` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.getUserProfile` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.getUserInfo` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.authorizeForMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.authorize` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.chooseAddress` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.openCard` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.addCard` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.chooseInvoiceTitle` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.chooseInvoice` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.requestSubscribeMessage` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.requestSubscribeDeviceMessage` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.checkIsAddedToMyMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.requirePrivacyAuthorize` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.getPrivacySetting` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.openPrivacyContract` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.onNeedPrivacyAuthorization` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.initFaceDetect` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.faceDetect` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.stopFaceDetect` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.getPhoneNumber(button)` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `wx.createRewardedVideoAd` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả. |
+| `wx.createInterstitialAd` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả. |
+<!-- GENERATED:D:END -->

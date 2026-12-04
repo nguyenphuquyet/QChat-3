@@ -171,12 +171,56 @@ export const SDK_SOURCE = String.raw`
     cursor[last] = value;
   }
 
+  // groupSetData batches the setData calls made inside one callback into a
+  // single render update. The page data is still updated on every call, so
+  // handlers inside the group read the values they just wrote.
+  function groupSetData(target, callback, flush) {
+    if (typeof callback !== "function") throw new Error("groupSetData needs a callback");
+    if (target.__qchatGrouping) {
+      callback();
+      return { ok: true };
+    }
+    target.__qchatGrouping = true;
+    try {
+      callback();
+    } finally {
+      target.__qchatGrouping = false;
+    }
+    flush();
+    return { ok: true };
+  }
+
+  function flushGroupedPage(page) {
+    var patch = page.__qchatGroupPatch;
+    if (!patch) return;
+    var callbacks = page.__qchatGroupCallbacks || [];
+    page.__qchatGroupPatch = null;
+    page.__qchatGroupCallbacks = null;
+    if (opened.has(page.pageId)) {
+      post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
+    }
+    for (var index = 0; index < callbacks.length; index += 1) {
+      try { callbacks[index](); } catch (error) { /* one callback cannot stop the rest */ }
+    }
+  }
+
   function setData(patch, callback) {
     var page = stack[stack.length - 1];
     if (!page) throw new Error("setData without a page");
     if (!patch || typeof patch !== "object") throw new Error("setData needs an object");
     for (var key in patch) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) applyPath(page.data, key, clone(patch[key]));
+    }
+    if (page.__qchatGrouping) {
+      if (!page.__qchatGroupPatch) page.__qchatGroupPatch = {};
+      for (var grouped in patch) {
+        if (Object.prototype.hasOwnProperty.call(patch, grouped)) page.__qchatGroupPatch[grouped] = clone(patch[grouped]);
+      }
+      if (typeof callback === "function") {
+        if (!page.__qchatGroupCallbacks) page.__qchatGroupCallbacks = [];
+        page.__qchatGroupCallbacks.push(callback);
+      }
+      return { ok: true };
     }
     if (opened.has(page.pageId)) {
       post("page.setData", { pageId: page.pageId, patch: clone(patch), data: clone(page.data) });
@@ -193,7 +237,14 @@ export const SDK_SOURCE = String.raw`
   };
   globalThis.Component = function (options) {
     if (typeof host.currentRoute !== "string" || host.currentRoute.length === 0) throw new Error("Component() outside a module");
-    componentDefs[host.currentRoute] = withBehaviors(options || {});
+    var merged = withBehaviors(options || {});
+    // withBehaviors drops the list from the merged definition. Keep the
+    // original identities so instance.hasBehavior() can answer, as WeChat does.
+    Object.defineProperty(merged, "__qchatBehaviors", {
+      enumerable: false,
+      value: options && Array.isArray(options.behaviors) ? options.behaviors.slice() : [],
+    });
+    componentDefs[host.currentRoute] = merged;
   };
   globalThis.getCurrentPages = function () { return stack.slice(); };
 
@@ -327,6 +378,21 @@ export const SDK_SOURCE = String.raw`
   // A component instance belongs to the engine, never to the view. The host
   // asks for its data while it renders and delivers its methods back here.
 
+  /** True when behavior is in the component's behavior chain, at any depth. */
+  function ownsBehavior(def, behavior, seen) {
+    var list = def && def.__qchatBehaviors;
+    if (!Array.isArray(list) || list.length === 0) return false;
+    var visited = seen || [];
+    for (var index = 0; index < list.length; index += 1) {
+      var candidate = list[index];
+      if (candidate === behavior) return true;
+      if (!candidate || typeof candidate !== "object" || visited.indexOf(candidate) !== -1) continue;
+      visited.push(candidate);
+      if (ownsBehavior(candidate, behavior, visited)) return true;
+    }
+    return false;
+  }
+
   function propertySpec(def, name) {
     var properties = def && def.properties;
     if (!properties || !Object.prototype.hasOwnProperty.call(properties, name)) return null;
@@ -357,11 +423,11 @@ export const SDK_SOURCE = String.raw`
     return JSON.stringify(left) === JSON.stringify(right);
   }
 
-  function callLifecycle(def, instance, name) {
+  function callLifecycle(def, instance, name, args) {
     var lifetimes = def && def.lifetimes;
     var callback = (lifetimes && typeof lifetimes[name] === "function" && lifetimes[name]) ||
       (typeof def[name] === "function" && def[name]) || null;
-    if (callback) callback.call(instance);
+    if (callback) callback.apply(instance, args || []);
   }
 
   function runObserver(def, instance, name, next, previous) {
@@ -595,10 +661,22 @@ export const SDK_SOURCE = String.raw`
         for (var name in patch) {
           if (Object.prototype.hasOwnProperty.call(patch, name)) applyPath(instance.data, name, clone(patch[name]));
         }
+        if (instance.__qchatGrouping) {
+          instance.__qchatGroupDirty = true;
+          return { ok: true };
+        }
         if (!instance.__mounting) {
           post("component.setData", { key: instance.key, path: instance.path, data: clone(instance.data) });
         }
         return { ok: true };
+      };
+      instance.groupSetData = function (callback) {
+        return groupSetData(instance, callback, function () {
+          if (!instance.__qchatGroupDirty) return;
+          instance.__qchatGroupDirty = false;
+          if (instance.__mounting) return;
+          post("component.setData", { key: instance.key, path: instance.path, data: clone(instance.data) });
+        });
       };
       instance.triggerEvent = function (name, detail) {
         if (typeof name !== "string" || !/^[a-z][a-z0-9:_-]*$/i.test(name)) {
@@ -618,6 +696,19 @@ export const SDK_SOURCE = String.raw`
       };
       instance.createSelectorQuery = function () {
         return wx.createSelectorQuery();
+      };
+      instance.createMediaQueryObserver = function (observerOptions) {
+        return wx.createMediaQueryObserver(instance, observerOptions);
+      };
+      instance.getPageId = function () {
+        return pageId;
+      };
+      instance.selectOwnerComponent = function () {
+        var ownerKey = parentComponentKey(key);
+        return ownerKey !== null && componentInstances[ownerKey] ? componentInstances[ownerKey] : null;
+      };
+      instance.hasBehavior = function (behavior) {
+        return ownsBehavior(def, behavior);
       };
       componentInstances[key] = instance;
       // Component methods belong to the instance too, so an instance can call
@@ -685,7 +776,14 @@ export const SDK_SOURCE = String.raw`
     if (typeof handler !== "string" || typeof methods[handler] !== "function") {
       return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
     }
-    methods[handler].call(instance, normalizeEvent(message.event || {}));
+    try {
+      methods[handler].call(instance, normalizeEvent(message.event || {}));
+    } catch (cause) {
+      // WeChat routes a component method failure to its error lifetime, then
+      // still reports the original error to the caller.
+      try { callLifecycle(def, instance, "error", [cause]); } catch (ignored) { /* the first error wins */ }
+      throw cause;
+    }
     return { ok: true };
   }
 
@@ -1045,9 +1143,14 @@ export const SDK_SOURCE = String.raw`
       }
     }
     page.setData = setData;
+    page.groupSetData = function (callback) {
+      return groupSetData(page, callback, function () { flushGroupedPage(page); });
+    };
+    page.getPageId = function () { return pageId; };
     page.getOpenerEventChannel = function () { return page.__qchatOpenerChannel; };
     page.createSelectorQuery = function () { return wx.createSelectorQuery(); };
     page.createIntersectionObserver = function (observerOptions) { return pageIntersectionObserver(observerOptions); };
+    page.createMediaQueryObserver = function (observerOptions) { return wx.createMediaQueryObserver(page, observerOptions); };
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
     page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
@@ -1203,6 +1306,7 @@ export const SDK_SOURCE = String.raw`
   globalThis.__qchatClearTimers = function () {
     timers.forEach(function (id) { nativeClearTimeout(id); nativeClearInterval(id); });
     timers.clear();
+    frames = Object.create(null);
     return { ok: true };
   };
 
@@ -1236,6 +1340,33 @@ export const SDK_SOURCE = String.raw`
     return id;
   };
   globalThis.clearInterval = function (id) { timers.delete(id); nativeClearInterval(id); };
+
+  // requestAnimationFrame is a 16 ms tracked timer: it is cleared with the
+  // session timers, and cancelAnimationFrame removes the same handle.
+  var frameSeq = 0;
+  var frames = Object.create(null);
+  globalThis.requestAnimationFrame = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "requestAnimationFrame needs a callback." };
+    }
+    frameSeq += 1;
+    var frameId = frameSeq;
+    var handle = nativeSetTimeout(function () {
+      delete frames[frameId];
+      timers.delete(handle);
+      callback(Date.now());
+    }, 16);
+    frames[frameId] = handle;
+    timers.add(handle);
+    return frameId;
+  };
+  globalThis.cancelAnimationFrame = function (frameId) {
+    var handle = frames[Number(frameId)];
+    if (handle === undefined) return;
+    delete frames[Number(frameId)];
+    timers.delete(handle);
+    nativeClearTimeout(handle);
+  };
 
   // ---------------------------------------------------------------- wx.* ----
   function syncCall(method, params) {

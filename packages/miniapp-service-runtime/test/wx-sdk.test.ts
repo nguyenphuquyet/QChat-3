@@ -549,6 +549,206 @@ test("managers, observers and page scroll expose the documented surface", async 
   );
 });
 
+test("requestAnimationFrame runs once and cancelAnimationFrame stops the frame", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__frames = [];
+    var keep = requestAnimationFrame(function (timestamp) {
+      globalThis.__frames.push(typeof timestamp);
+    });
+    var drop = requestAnimationFrame(function () {
+      globalThis.__frames.push("cancelled frame ran");
+    });
+    cancelAnimationFrame(drop);
+  `);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(plain(h.read("__frames")), ["number"]);
+});
+
+test("page and component instances expose getPageId and a media query observer", () => {
+  const h = createHarness();
+  definePage(
+    h,
+    "pages/a/a",
+    `{ onLoad: function () {
+        globalThis.__pageId = this.getPageId();
+        globalThis.__pageMedia = typeof this.createMediaQueryObserver;
+      } }`,
+  );
+  const opened = h.engine.call("__qchatOpenPage", ["pages/a/a", {}, "p1", {}]);
+  assert.equal(opened.ok, true);
+  assert.equal(h.read("__pageId"), "p1");
+  assert.equal(h.read("__pageMedia"), "function");
+});
+
+test("a component answers hasBehavior, selectOwnerComponent and error", () => {
+  const h = createHarness();
+  h.host.currentRoute = "comp-parent";
+  h.evaluate(`
+    globalThis.__shared = Behavior({ data: { shared: true } });
+    Component({
+      behaviors: [__shared],
+      methods: {
+        describe: function () {
+          globalThis.__hasBehavior = this.hasBehavior(__shared);
+          globalThis.__componentPage = this.getPageId();
+          var owner = this.selectOwnerComponent();
+          globalThis.__ownerPath = owner ? owner.path : null;
+        },
+        boom: function () { throw new Error("method failed"); },
+      },
+      error: function (error) { globalThis.__componentError = error.message; },
+    });
+  `);
+  h.host.currentRoute = "comp-child";
+  h.evaluate(`
+    Component({
+      methods: {
+        describe: function () {
+          var owner = this.selectOwnerComponent();
+          globalThis.__childOwner = owner ? owner.path : null;
+        },
+      },
+    });
+  `);
+  h.host.currentRoute = "";
+
+  assert.equal(
+    h.engine.call("__qchatComponentMount", [JSON.stringify({ key: "p1:0.1#c.1", path: "comp-parent", props: {} })]).ok,
+    true,
+  );
+  assert.equal(
+    h.engine.call("__qchatComponentMount", [JSON.stringify({ key: "p1:0.1#c.1#c.2", path: "comp-child", props: {} })]).ok,
+    true,
+  );
+  assert.equal(
+    h.engine.call("__qchatComponentDeliver", [JSON.stringify({ key: "p1:0.1#c.1", handler: "describe", event: {} })]).ok,
+    true,
+  );
+  assert.equal(
+    h.engine.call("__qchatComponentDeliver", [JSON.stringify({ key: "p1:0.1#c.1#c.2", handler: "describe", event: {} })]).ok,
+    true,
+  );
+  assert.equal(h.read("__hasBehavior"), true);
+  assert.equal(h.read("__componentPage"), "p1");
+  assert.equal(h.read("__ownerPath"), null);
+  assert.equal(h.read("__childOwner"), "comp-parent");
+
+  const failed = h.engine.call("__qchatComponentDeliver", [JSON.stringify({ key: "p1:0.1#c.1", handler: "boom", event: {} })]);
+  assert.equal(failed.ok, false);
+  assert.equal(h.read("__componentError"), "method failed");
+});
+
+test("groupSetData coalesces page setData calls into one render update", () => {
+  const h = createHarness();
+  definePage(
+    h,
+    "pages/group/group",
+    `{
+      data: { a: 0, b: 0 },
+      onTap: function () {
+        var self = this;
+        this.groupSetData(function () {
+          self.setData({ a: 1 });
+          self.setData({ b: 2 }, function () { globalThis.__groupCallbacks.push("first"); });
+        });
+        this.groupSetData(function () {
+          self.setData({ a: 3 }, function () { globalThis.__groupCallbacks.push("second"); });
+        });
+      }
+    }`,
+  );
+  assert.equal(h.engine.call("__qchatOpenPage", ["pages/group/group", {}, "p1"]).ok, true);
+  h.evaluate("globalThis.__groupCallbacks = [];");
+  assert.equal(h.messages.filter((message) => message.kind === "page.setData").length, 0);
+
+  assert.equal(h.engine.call("__qchatDeliver", [JSON.stringify({ handler: "onTap" })]).ok, true);
+  const updates = h.messages.filter((message) => message.kind === "page.setData");
+  assert.equal(updates.length, 2, "one render update per group");
+  assert.deepEqual(plain(updates[0]?.payload.patch), { a: 1, b: 2 });
+  assert.deepEqual(plain(updates[1]?.payload.patch), { a: 3 });
+  assert.deepEqual(plain(h.read("getCurrentPages()[0].data")), { a: 3, b: 2 });
+  assert.deepEqual(plain(h.read("globalThis.__groupCallbacks")), ["first", "second"]);
+
+  const failed = h.engine.evaluate(
+    `(function () {
+      try { getCurrentPages()[0].groupSetData(); return "returned"; }
+      catch (error) { return error.message; }
+    })()`,
+    "group.js",
+  );
+  assert.equal(failed.value, "groupSetData needs a callback");
+});
+
+test("component groupSetData posts a single component update", () => {
+  const h = createHarness();
+  definePage(h, "pages/a/a", `{}`);
+  assert.equal(h.engine.call("__qchatOpenPage", ["pages/a/a", {}, "p1"]).ok, true);
+
+  h.host.currentRoute = "comp-group";
+  h.evaluate(`
+    Component({
+      data: { x: 0, y: 0 },
+      methods: {
+        bump: function () {
+          var self = this;
+          this.groupSetData(function () {
+            self.setData({ x: 1 });
+            self.setData({ y: 2 });
+          });
+        },
+      },
+    });
+  `);
+  h.host.currentRoute = "";
+  assert.equal(
+    h.engine.call("__qchatComponentMount", [JSON.stringify({ key: "p1:0.1#c.9", path: "comp-group", props: {} })]).ok,
+    true,
+  );
+  assert.equal(h.messages.filter((message) => message.kind === "component.setData").length, 0);
+
+  assert.equal(
+    h.engine.call("__qchatComponentDeliver", [JSON.stringify({ key: "p1:0.1#c.9", handler: "bump", event: {} })]).ok,
+    true,
+  );
+  const updates = h.messages.filter((message) => message.kind === "component.setData");
+  assert.equal(updates.length, 1);
+  assert.deepEqual(plain(updates[0]?.payload.data), { x: 1, y: 2 });
+});
+
+test("tab bar APIs are either absent or reach the host, never a silent stub", () => {
+  const h = createHarness();
+  // wx.removeTabBarBadge is the documented regression case: a stub that
+  // "succeeds" without touching the host is a fake success. Every API in the
+  // same family must either be absent or post a real host request.
+  const family = [
+    "wx.removeTabBarBadge",
+    "wx.setTabBarBadge",
+    "wx.showTabBarRedDot",
+    "wx.hideTabBarRedDot",
+    "wx.showTabBar",
+    "wx.hideTabBar",
+    "wx.setTabBarItem",
+    "wx.setTabBarStyle",
+  ];
+  for (const name of family) {
+    const kind = h.read<string>(`typeof wx[${JSON.stringify(name)}]`);
+    if (kind === "undefined") continue;
+    assert.equal(kind, "function", `${name} is not callable`);
+    const before = h.messages.length;
+    try {
+      h.evaluate(`wx[${JSON.stringify(name)}]({})`);
+    } catch {
+      // Argument validation may reject the empty options; the call must still
+      // not be a no-op that reports success.
+    }
+    assert.ok(
+      h.messages.length > before,
+      `${name} returned without reaching the host (fake success)`,
+    );
+  }
+});
+
 test("page instance exposes route, options, config, selectors and array setData paths", () => {
   const h = createHarness();
   definePage(

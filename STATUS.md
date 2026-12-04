@@ -42,7 +42,10 @@
   VPS on 2026-11-30 (`d97c058`, image `qchat-backend:20261130-d97c058`, gateway
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
-- **Last updated:** 2026-12-03
+- **WeChat runtime compatibility plan:** `IN PROGRESS` — see section 23 and
+  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 216 `VERIFIED`,
+  582 `MISSING`; no entry has a final status yet.
+- **Last updated:** 2026-12-04
 
 ## 1. Where the work stands
 
@@ -6222,3 +6225,69 @@ does have `TextEncoder`, so it sent a valid reply the device host then refused.
   `service-host.js`, `qchat-view.js` and `qchat-components.js`.
 - `UNVERIFIED`: the phone. The Swift wrapper and the rebuilt bundles need the
   APK/IPA rebuilt in CI before they can be exercised on a device.
+
+## 23. WeChat Mini Program runtime compatibility plan
+
+Written 2026-12-04. The authoritative plan is
+`docs/compatibility/MASTER-PLAN.md`; the machine-readable inventory is
+`docs/compatibility/wechat-runtime-implementation-inventory.json`; the generated
+status page is `docs/compatibility/PROGRESS.md`.
+
+### 23.1 Scope and artifacts
+
+- 928 source entries from the WeChat Mini Program runtime function list (870
+  bullets, 15 globals, 7 App, 14 Page and 6 Component lifecycles, 16 instance
+  methods), one record per entry, each with a `planPhase`.
+- `PLAN-PHASE-MAP.json` assigns sections to PHASE 1-8/PAYMENT; no temporary
+  phase names are used.
+- `WECHAT-RUNTIME-IMPLEMENTATION-MATRIX.md` and PROGRESS part A/D are generated
+  by `scripts/build-wechat-inventory.mjs` and `scripts/build-progress.mjs`.
+  `pnpm check:miniapp` fails when PROGRESS drifts from the JSON.
+- `docs/compatibility/phases/PHASE-0-REPORT.md` closes the baseline phase.
+  Later phase reports are written only when a phase closes.
+- Host capability and conformance evidence live in
+  `docs/runtime/WECHAT-HOST-CAPABILITY-IMPLEMENTATION.md` and
+  `docs/runtime/WECHAT-RUNTIME-CONFORMANCE-REPORT.md`.
+
+### 23.2 Current position
+
+| Status | Count |
+| --- | --- |
+| VERIFIED | 216 |
+| IMPLEMENTED | 0 |
+| PARTIAL | 20 |
+| MISSING | 582 |
+| BLOCKED | 31 |
+| UNSUPPORTED | 25 |
+| DEFERRED | 51 |
+| NOT_APPLICABLE | 3 |
+| **Total** | **928** |
+
+PHASE 0 is closed. PHASE 1 is in progress: this turn added `require.async`,
+page and component `groupSetData`, and a tab-bar regression guard, with
+behavioral tests. PHASE 1 still misses `requirePlugin`,
+`requirePlugin.async`, the page events (`onPageScroll`, `onReachBottom`,
+`onResize`, `onTabItemTap`), `onShareAppMessage`, `onSaveExitState`,
+`moved` and `getTabBar`.
+
+### 23.3 Honest limits
+
+- No entry is reported as done without a behavioral test or an implemented host
+  operation. `MISSING` is never rewritten as `BLOCKED` just because a host
+  adapter does not exist yet.
+- The Dart host currently answers only `wx.showToast`; network, media, location
+  and socket operations on a real device still need adapters. Those APIs stay
+  `MISSING`/runtime-verified only, never device-verified.
+- Navigation bar and tab bar are not yet composed around the page tree by the
+  render session, so their control APIs stay `MISSING` until PHASE 3.
+- Skyline, cross–Mini Program navigation, WeChat account/privacy services and
+  real advertisements stay `BLOCKED`/`UNSUPPORTED` with the reasons and unblock
+  conditions recorded in PROGRESS part D.
+- Payment is `DEFERRED`; no scope was invented.
+- Device evidence remains `BLOCKED` (no phone available in this environment).
+
+### 23.4 Checks run
+
+`pnpm test:miniapp` (616 tests, 0 fail), `pnpm typecheck`, and
+`pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`.
+The mobile Material scan is unchanged; no Flutter widget was added.

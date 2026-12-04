@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "generatedFrom": "docs/compatibility/MASTER-PLAN.md",
+  "source": "docs/compatibility/sources/wechat_miniprogram_runtime_functions_full.md",
+  "baseLibrary": "3.18.1",
+  "defaults": {
+    "classification": "OFFICIAL_VERIFIED",
+    "status": "MISSING"
+  },
+  "sections": [
+    { "section": "0", "title": "Hàm toàn cục / framework", "planPhase": "PHASE 1" },
+    { "section": "1", "title": "Cơ bản", "planPhase": "PHASE 2" },
+    { "section": "2", "title": "Route", "planPhase": "PHASE 3" },
+    { "section": "3", "title": "Giao diện", "planPhase": "PHASE 3" },
+    { "section": "4", "title": "Mạng", "planPhase": "PHASE 4" },
+    { "section": "5", "title": "Thanh toán", "planPhase": "PAYMENT" },
+    { "section": "6", "title": "Storage & Analytics", "planPhase": "PHASE 4" },
+    { "section": "7", "title": "Canvas", "planPhase": "PHASE 5" },
+    { "section": "8", "title": "Media", "planPhase": "PHASE 6" },
+    { "section": "9", "title": "Vị trí & File", "planPhase": "PHASE 4" },
+    { "section": "10", "title": "Open API", "planPhase": "PHASE 8" },
+    { "section": "11", "title": "Thiết bị", "planPhase": "PHASE 7" },
+    { "section": "12", "title": "WXML & Third-party", "planPhase": "PHASE 5" }
+  ],
+  "subsectionOverrides": [
+    { "section": "5", "subsection": "Thanh toán (Bỏ qua)", "planPhase": "PAYMENT" },
+    { "section": "9", "subsection": "Vị trí", "planPhase": "PHASE 6" },
+    { "section": "9", "subsection": "File", "planPhase": "PHASE 4" },
+    { "section": "12", "subsection": "WXML", "planPhase": "PHASE 5" },
+    { "section": "12", "subsection": "Third-party", "planPhase": "PHASE 8" },
+    { "section": "12", "subsection": "Worker / Ads / Khác (bổ sung)", "planPhase": "PHASE 8" }
+  ],
+  "section0Groups": {
+    "globals": "PHASE 1",
+    "Lifecycle App": "PHASE 1",
+    "Lifecycle Page": "PHASE 1",
+    "Lifecycle Component": "PHASE 1",
+    "Page/Component instance": "PHASE 1"
+  },
+  "entryOverrides": {
+    "note": "Entry-level planPhase overrides live in docs/compatibility/wechat-inventory-overrides.json under phaseByName. None are applied by default; the master plan asks for unknown entries to be listed in PROGRESS.md instead of being guessed."
+  },
+  "projectDecisions": {
+    "sourceDecisions": "docs/compatibility/MASTER-PLAN.md section 9",
+    "applied": [
+      {
+        "id": "skyline",
+        "decision": "wx.router, wx.worklet, ScrollViewContext.*, getSkylineInfo*, preloadSkylineView are BLOCKED with PLATFORM_LIMITATION. No second router is added.",
+        "status": "BLOCKED",
+        "blockerReason": "PLATFORM_LIMITATION"
+      },
+      {
+        "id": "cross-mini-program",
+        "decision": "navigateToMiniProgram, navigateBackMiniProgram and openEmbeddedMiniProgram are UNSUPPORTED with EXTERNAL_SERVICE_REQUIRED; the host answers API_UNSUPPORTED.",
+        "status": "UNSUPPORTED",
+        "blockerReason": "EXTERNAL_SERVICE_REQUIRED"
+      },
+      {
+        "id": "account-service",
+        "decision": "WeChat account, privacy, subscription, card, invoice, identity and advertising services stay UNSUPPORTED with EXTERNAL_SERVICE_REQUIRED until an equivalent service exists.",
+        "status": "UNSUPPORTED",
+        "blockerReason": "EXTERNAL_SERVICE_REQUIRED"
+      },
+      {
+        "id": "wechat-exclusive-share",
+        "decision": "onShareTimeline and onAddToFavorites are DEFERRED with the WeChat-exclusive share group.",
+        "status": "DEFERRED"
+      },
+      {
+        "id": "nav-tab-pulldown",
+        "decision": "Nav bar, tab bar and pull-down refresh are not BLOCKED. They are implemented in the WebView in PHASE 3.",
+        "status": "MISSING"
+      }
+    ]
+  }
+}

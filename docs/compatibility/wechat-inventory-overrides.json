@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "notes": [
+    "Hand-maintained evidence for docs/compatibility/wechat-runtime-implementation-inventory.json.",
+    "A name that is absent from every group keeps the default status MISSING and is not claimed as done.",
+    "Only add a name to an implemented group after checking the implementation and the behavioral test."
+  ],
+  "classificationBySubsection": {
+    "Chưa lấy chi tiết (bổ sung)": "UNVERIFIED",
+    "Worker / Ads / Khác (bổ sung)": "UNVERIFIED"
+  },
+  "classificationByName": {
+    "requestAnimationFrame": "OFFICIAL_VERIFIED"
+  },
+  "defaultLimitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+  "implementedGroups": [
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/module-loader.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/sdk-runtime.test.ts",
+        "packages/miniapp-service-runtime/test/service.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": null,
+      "names": [
+        "App", "Page", "Component", "Behavior", "getApp", "getCurrentPages",
+        "require", "require.async", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+        "onLaunch", "onShow", "onHide", "onError", "onPageNotFound",
+        "onUnhandledRejection", "onThemeChange",
+        "onLoad", "onReady", "onUnload", "onPullDownRefresh",
+        "created", "attached", "ready", "detached",
+        "setData", "groupSetData", "selectComponent", "selectAllComponents", "getRelationNodes",
+        "triggerEvent", "createSelectorQuery", "createIntersectionObserver",
+        "getOpenerEventChannel", "getPageId", "hasBehavior", "selectOwnerComponent",
+        "error", "requestAnimationFrame"
+      ],
+      "limitationByGroup": null
+    },
+    {
+      "status": "VERIFIED",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": null,
+      "names": [
+        "wx.canIUse", "wx.base64ToArrayBuffer", "wx.arrayBufferToBase64",
+        "wx.nextTick", "wx.createAnimation",
+        "Animation.backgroundColor", "Animation.height", "Animation.opacity",
+        "Animation.rotate", "Animation.rotateX", "Animation.rotateY", "Animation.rotateZ",
+        "Animation.scale", "Animation.scaleX", "Animation.scaleY",
+        "Animation.skewX", "Animation.skewY", "Animation.step", "Animation.export",
+        "Animation.translate", "Animation.translateX", "Animation.translateY",
+        "Animation.translateZ", "Animation.width"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": null,
+      "names": [
+        "wx.navigateTo", "wx.redirectTo", "wx.switchTab", "wx.reLaunch", "wx.navigateBack",
+        "EventChannel.emit", "EventChannel.off", "EventChannel.on", "EventChannel.once",
+        "wx.getWindowInfo", "wx.getSystemSetting", "wx.getSystemInfoSync",
+        "wx.getSystemInfoAsync", "wx.getSystemInfo", "wx.getDeviceInfo",
+        "wx.getAppBaseInfo", "wx.getAppAuthorizeSetting", "wx.getAccountInfoSync",
+        "wx.getLaunchOptionsSync", "wx.getEnterOptionsSync",
+        "wx.getMenuButtonBoundingClientRect", "wx.getStorageInfoSync", "wx.getStorageInfo",
+        "wx.getBatteryInfoSync", "wx.getBatteryInfo", "wx.getNetworkType",
+        "wx.getSetting", "wx.checkSession", "wx.login",
+        "wx.setStorage", "wx.getStorage", "wx.removeStorage", "wx.clearStorage",
+        "wx.setStorageSync", "wx.getStorageSync", "wx.removeStorageSync", "wx.clearStorageSync",
+        "wx.request", "wx.uploadFile", "wx.downloadFile", "wx.connectSocket",
+        "UploadTask.abort", "UploadTask.onProgressUpdate",
+        "DownloadTask.abort", "DownloadTask.onProgressUpdate",
+        "SocketTask.close", "SocketTask.onClose", "SocketTask.onError",
+        "SocketTask.onMessage", "SocketTask.onOpen", "SocketTask.send",
+        "wx.showToast", "wx.showModal", "wx.showLoading", "wx.hideLoading",
+        "wx.showActionSheet", "wx.setNavigationBarColor", "wx.setTabBarStyle",
+        "wx.setClipboardData", "wx.getClipboardData", "wx.chooseImage", "wx.chooseMedia",
+        "wx.scanCode", "wx.getLocation", "wx.pageScrollTo",
+        "wx.startPullDownRefresh", "wx.stopPullDownRefresh",
+        "wx.onAppShow", "wx.offAppShow", "wx.onAppHide", "wx.offAppHide",
+        "wx.onError", "wx.offError", "wx.onUnhandledRejection", "wx.offUnhandledRejection",
+        "wx.onPageNotFound", "wx.offPageNotFound", "wx.onThemeChange", "wx.offThemeChange"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": null,
+      "names": [
+        "wx.createSelectorQuery", "NodesRef.fields", "NodesRef.boundingClientRect",
+        "NodesRef.scrollOffset", "NodesRef.node", "SelectorQuery.exec",
+        "SelectorQuery.in", "SelectorQuery.select", "SelectorQuery.selectAll",
+        "SelectorQuery.selectViewport", "wx.createIntersectionObserver",
+        "IntersectionObserver.disconnect", "IntersectionObserver.observe",
+        "IntersectionObserver.relativeTo", "IntersectionObserver.relativeToViewport",
+        "wx.createCanvasContext", "wx.canvasToTempFilePath", "CanvasGradient.addColorStop",
+        "Canvas.getContext", "Canvas.toDataURL",
+        "wx.createCameraContext", "CameraContext.takePhoto",
+        "wx.createMapContext", "MapContext.getCenterLocation", "MapContext.moveToLocation",
+        "MapContext.getRegion", "MapContext.getScale", "MapContext.getRotate",
+        "MapContext.getSkew", "MapContext.includePoints", "MapContext.translateMarker",
+        "MapContext.setCenterOffset"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": null,
+      "names": [
+        "CanvasContext.arc", "CanvasContext.beginPath", "CanvasContext.bezierCurveTo",
+        "CanvasContext.clearRect", "CanvasContext.clip", "CanvasContext.closePath",
+        "CanvasContext.createCircularGradient", "CanvasContext.createLinearGradient",
+        "CanvasContext.draw", "CanvasContext.drawImage", "CanvasContext.fill",
+        "CanvasContext.fillRect", "CanvasContext.fillText", "CanvasContext.lineTo",
+        "CanvasContext.measureText", "CanvasContext.moveTo", "CanvasContext.quadraticCurveTo",
+        "CanvasContext.rect", "CanvasContext.restore", "CanvasContext.rotate",
+        "CanvasContext.save", "CanvasContext.scale", "CanvasContext.setFillStyle",
+        "CanvasContext.setFontSize", "CanvasContext.setGlobalAlpha",
+        "CanvasContext.setLineCap", "CanvasContext.setLineDash",
+        "CanvasContext.setLineJoin", "CanvasContext.setLineWidth",
+        "CanvasContext.setMiterLimit", "CanvasContext.setShadow",
+        "CanvasContext.setStrokeStyle", "CanvasContext.setTextAlign",
+        "CanvasContext.setTextBaseline", "CanvasContext.stroke",
+        "CanvasContext.strokeRect", "CanvasContext.strokeText", "CanvasContext.translate"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Trả về đối tượng quản lý và listener nhưng chưa có luồng cập nhật gói thật; applyUpdate là no-op.",
+      "names": [
+        "wx.getUpdateManager", "UpdateManager.onCheckForUpdate",
+        "UpdateManager.onUpdateReady", "UpdateManager.onUpdateFailed",
+        "UpdateManager.applyUpdate"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Chỉ có now/timeOrigin; chưa có PerformanceEntry, observer hay buffer size.",
+      "names": ["wx.getPerformance"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "names": [
+        "wx.getLogManager", "LogManager.debug", "LogManager.info", "LogManager.log",
+        "LogManager.warn", "wx.getRealtimeLogManager", "RealtimeLogManager.error",
+        "RealtimeLogManager.info", "RealtimeLogManager.warn",
+        "RealtimeLogManager.setFilterMsg", "RealtimeLogManager.addFilterMsg"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Chỉ là no-op; chưa nối vào cờ debug của host.",
+      "names": ["wx.setEnableDebug"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Engine không có window/matchMedia nên observer luôn trả matches=false; chưa nối phép đo từ View Runtime.",
+      "names": ["wx.createMediaQueryObserver", "createMediaQueryObserver"]
+    }
+  ],
+  "statusGroups": [
+    {
+      "status": "DEFERRED",
+      "planPhase": "PAYMENT",
+      "note": "Thanh toán là dự án riêng; giữ contract, không trả fake success (MASTER-PLAN 6.1).",
+      "names": [
+        "wx.verifyHKPaymentPassword", "wx.requestVirtualPayment", "wx.requestPluginPayment",
+        "wx.requestPayment", "wx.requestOrderPayment", "wx.requestMerchantTransfer",
+        "wx.requestCommonPayment", "wx.requestAppleSubscribeSign", "wx.openHKOfflinePayView",
+        "wx.jumpToOfflinePay", "wx.createGlobalPayment", "GlobalPayment.abort",
+        "GlobalPayment.openMethodPicker", "GlobalPayment.requestGlobalPayment"
+      ]
+    },
+    {
+      "status": "DEFERRED",
+      "note": "Nhóm Official Account / Channels / Live / Store / Sticker / Emoticon / Customer Service (MASTER-PLAN 6.2).",
+      "names": [
+        "wx.openOfficialAccountProfile", "wx.openOfficialAccountChat",
+        "wx.openOfficialAccountArticle", "wx.shareToOfficialAccount",
+        "wx.openChannelsUserProfile", "wx.openChannelsActivity", "wx.openChannelsLive",
+        "wx.openChannelsEvent", "wx.getChannelsLiveInfo", "wx.getChannelsLiveNoticeInfo",
+        "wx.reserveChannelsLive", "wx.openStoreCouponDetail", "wx.openStoreOrderDetail",
+        "wx.openBusinessView", "wx.openSingleStickerView", "wx.openStickerIPView",
+        "wx.openStickerSetView", "wx.openEmoticon", "wx.openCustomerServiceChat"
+      ]
+    },
+    {
+      "status": "DEFERRED",
+      "note": "Nhóm Chat Tool / WeChat Group / WeRun / social & private message (MASTER-PLAN 6.3).",
+      "names": [
+        "wx.shareVideoToGroup", "wx.shareImageToGroup", "wx.shareFileToGroup",
+        "wx.shareEmojiToGroup", "wx.shareAppMessageToGroup", "wx.selectGroupMembers",
+        "wx.openChatTool", "wx.notifyGroupMembers", "wx.getChatToolInfo",
+        "wx.enterChatToolMode", "wx.authPrivateMessage", "wx.shareToWeRun",
+        "wx.getWeRunData", "wx.getGroupEnterInfo", "wx.getGameClubData",
+        "wx.postMessageToReferrerMiniProgram",
+        "onShareTimeline", "onAddToFavorites"
+      ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "note": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "names": [
+        "wx.router", "router.addRouteBuilder", "router.getRouteContext",
+        "router.removeRouteBuilder", "wx.worklet", "worklet.cancelAnimation",
+        "worklet.derived", "worklet.getBoundingClientRect", "worklet.scrollViewContext",
+        "worklet.scrollViewContext.scrollTo", "worklet.shared", "worklet.decay",
+        "worklet.Easing", "worklet.spring", "worklet.timing", "worklet.delay",
+        "worklet.repeat", "worklet.sequence", "worklet.runOnJS", "worklet.runOnUI",
+        "ScrollViewContext.closeRefresh", "ScrollViewContext.closeTwoLevel",
+        "ScrollViewContext.scrollIntoView", "ScrollViewContext.scrollTo",
+        "ScrollViewContext.triggerRefresh", "ScrollViewContext.triggerTwoLevel",
+        "wx.getSkylineInfoSync", "wx.getSkylineInfo", "wx.preloadSkylineView",
+        "animate", "clearAnimation"
+      ]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2).",
+      "note": "Host trả API_UNSUPPORTED, không fake success.",
+      "names": [
+        "wx.navigateToMiniProgram", "wx.navigateBackMiniProgram", "wx.openEmbeddedMiniProgram"
+      ]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4).",
+      "note": "Nhóm dịch vụ WeChat không có hạ tầng tương đương.",
+      "names": [
+        "wx.authorize", "wx.authorizeForMiniProgram", "wx.getUserInfo", "wx.getUserProfile",
+        "wx.chooseAddress", "wx.openCard", "wx.addCard", "wx.chooseInvoiceTitle",
+        "wx.chooseInvoice", "wx.requestSubscribeMessage", "wx.requestSubscribeDeviceMessage",
+        "wx.checkIsAddedToMyMiniProgram", "wx.requirePrivacyAuthorize", "wx.getPrivacySetting",
+        "wx.openPrivacyContract", "wx.onNeedPrivacyAuthorization", "wx.initFaceDetect",
+        "wx.faceDetect", "wx.stopFaceDetect", "wx.getPhoneNumber(button)"
+      ]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả.",
+      "note": "Chưa có provider quảng cáo trong sản phẩm.",
+      "names": ["wx.createRewardedVideoAd", "wx.createInterstitialAd"]
+    }
+  ]
+}
