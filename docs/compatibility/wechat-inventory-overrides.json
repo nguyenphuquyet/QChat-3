@@ -431,6 +431,18 @@
         "console.log",
         "console.warn"
       ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "limitation": "requestIdleCallback không quan sát được nhịp rảnh của trình duyệt vì Service Runtime là script context, không phải trang; nó chạy như timer 1 ms có theo dõi và trả deadline với ngân sách 50 ms, options.timeout đã qua thì didTimeout = true và timeRemaining() = 0; cancelIdleCallback chỉ huỷ callback còn chờ, id không tồn tại thì bỏ qua; chưa xác minh trên thiết bị.",
+      "names": [
+        "wx.requestIdleCallback",
+        "wx.cancelIdleCallback"
+      ]
     }
   ],
   "statusGroups": [

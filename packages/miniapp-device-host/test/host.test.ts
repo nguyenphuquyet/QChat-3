@@ -2128,3 +2128,45 @@ test("console.* reports each line to the host and indents groups", () => {
     ["d", "i", "l", "w", "e", "group", "  nested", "after"],
   );
 });
+
+/** A page that keeps one idle callback and cancels a second one. */
+function idleFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="idle">{{idle}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { idle: "waiting" },
+      onLoad() {
+        var self = this;
+        wx.requestIdleCallback(function (deadline) {
+          self.setData({
+            idle: "ran:" + (deadline.didTimeout ? "timeout" : "idle") + ":" +
+              (deadline.timeRemaining() >= 0 ? "deadline" : "bad"),
+          });
+        });
+        var dropped = wx.requestIdleCallback(function () {
+          self.setData({ idle: "cancelled" });
+        });
+        wx.cancelIdleCallback(dropped);
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(`idle fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  delete sources[`${INDEX}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("wx.requestIdleCallback runs the kept callback and cancelIdleCallback drops the other", async () => {
+  const device = createDeviceHost(config({ files: idleFixture() }));
+  const opened = must(device.command("open", {}));
+  assert.ok(texts(rendered(opened)).includes("waiting"));
+
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), [
+    "ran:idle:deadline",
+  ]);
+});

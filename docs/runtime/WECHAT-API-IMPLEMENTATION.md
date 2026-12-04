@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 46 | 0 | 18 | 49 | 3 | 0 | 1 | 0 |
+| PHASE 2 | 117 | 48 | 0 | 18 | 47 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 |
@@ -55,6 +55,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 - **Console**: `console.log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd` do
   engine device host cài; mỗi dòng thành message `console` đến host, có giới hạn
   kích thước và level.
+- **Idle**: `wx.requestIdleCallback`/`wx.cancelIdleCallback` chạy trên timer có
+  theo dõi với deadline 50 ms, `options.timeout` đã qua thì `didTimeout`.
 - **WXML/Canvas**: `createSelectorQuery` + `NodesRef` + `SelectorQuery`,
   `createIntersectionObserver`, canvas context legacy, canvas node `getContext`
   và `toDataURL`, map/camera command qua view bridge.

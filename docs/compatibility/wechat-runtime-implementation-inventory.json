@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 272,
+    "VERIFIED": 274,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 495,
+    "MISSING": 493,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 46,
+      "VERIFIED": 48,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 49,
+      "MISSING": 47,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 46,
+      "VERIFIED": 48,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 49,
+      "MISSING": 47,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -4213,11 +4213,15 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "requestIdleCallback không quan sát được nhịp rảnh của trình duyệt vì Service Runtime là script context, không phải trang; nó chạy như timer 1 ms có theo dõi và trả deadline với ngân sách 50 ms, options.timeout đã qua thì didTimeout = true và timeRemaining() = 0; cancelIdleCallback chỉ huỷ callback còn chờ, id không tồn tại thì bỏ qua; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4337,11 +4341,15 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "requestIdleCallback không quan sát được nhịp rảnh của trình duyệt vì Service Runtime là script context, không phải trang; nó chạy như timer 1 ms có theo dõi và trả deadline với ngân sách 50 ms, options.timeout đã qua thì didTimeout = true và timeRemaining() = 0; cancelIdleCallback chỉ huỷ callback còn chờ, id không tồn tại thì bỏ qua; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

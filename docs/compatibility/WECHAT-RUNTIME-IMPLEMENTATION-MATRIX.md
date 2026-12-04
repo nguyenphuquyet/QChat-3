@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 272 |
+| VERIFIED | 274 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 495 |
+| MISSING | 493 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 46 | 0 | 18 | 49 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 48 | 0 | 18 | 47 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
@@ -190,13 +190,13 @@ Base library: 3.18.1 — total entries: 928
 | MP-0151 | `RealtimeTagLogManager.info` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0152 | `RealtimeTagLogManager.setFilterMsg` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0153 | `RealtimeTagLogManager.warn` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0154 | `wx.requestIdleCallback` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0154 | `wx.requestIdleCallback` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0155 | `wx.reportPerformance` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0156 | `wx.preloadWebview` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0157 | `wx.preloadSkylineView` | PHASE 2 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0158 | `wx.preloadAssets` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0159 | `wx.getPerformance` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0160 | `wx.cancelIdleCallback` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0160 | `wx.cancelIdleCallback` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0161 | `PerformanceEntry` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0162 | `EntryList.getEntries` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0163 | `EntryList.getEntriesByName` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |

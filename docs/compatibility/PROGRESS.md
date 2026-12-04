@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit c5602d3
+Generated: 2026-12-04 — commit 1c15f4b
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 272 |
+| VERIFIED | 274 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 495 |
+| MISSING | 493 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Generated: 2026-12-04 — commit c5602d3
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 46 | 0 | 18 | 49 | 3 | 0 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 48 | 0 | 18 | 47 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-04 — commit c5602d3
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 46 | 0 | 18 | 49 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 48 | 0 | 18 | 47 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
@@ -67,7 +67,7 @@ Generated: 2026-12-04 — commit c5602d3
 
 </details>
 
-<details><summary>PHASE 2: 49 MISSING</summary>
+<details><summary>PHASE 2: 47 MISSING</summary>
 
 - `wx.env`
 - `wx.openSystemBluetoothSetting`
@@ -97,11 +97,9 @@ Generated: 2026-12-04 — commit c5602d3
 - `RealtimeTagLogManager.info`
 - `RealtimeTagLogManager.setFilterMsg`
 - `RealtimeTagLogManager.warn`
-- `wx.requestIdleCallback`
 - `wx.reportPerformance`
 - `wx.preloadWebview`
 - `wx.preloadAssets`
-- `wx.cancelIdleCallback`
 - `PerformanceEntry`
 - `EntryList.getEntries`
 - `EntryList.getEntriesByName`
@@ -598,6 +596,7 @@ Generated: 2026-12-04 — commit c5602d3
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 2 slice 2: idle callback - `wx.requestIdleCallback` nhận callback + `options.timeout`, chạy trên timer 1 ms có theo dõi và trả `deadline` với ngân sách 50 ms; `timeout` đã qua thì `didTimeout = true`, `timeRemaining()` không bao giờ âm; `wx.cancelIdleCallback` chỉ huỷ callback còn chờ, id lạ thì bỏ qua; callback không phải function trả `API_INVALID_ARGUMENT` | PHASE 2 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (688 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 57, harness 63) | Chưa xác minh trên thiết bị; Service Runtime không phải trang nên không quan sát được nhịp rảnh thật, `deadline` chỉ là xấp xỉ 50 ms |
 | 2026-12-04 | không rõ | PHASE 2 slice 1: console của Mini App - device engine tự cài `console.log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd` (QuickJS/JavaScriptCore không có console sẵn), mỗi dòng cắt 500 ký tự và tối đa 8 tham số rồi gửi thành message `console` cho host, `group` in nhãn và thụt lề hai dấu cách cho các dòng sau, `groupEnd` giảm mức, dòng rỗng không phát gì | PHASE 2 | MISSING → VERIFIED 7 | `pnpm test:miniapp` (687 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 56, harness 63) | Chưa xác minh trên thiết bị; object in thành `[object Object]` thay vì inspector của WeChat; `group` chỉ thụt lề chứ không gấp/mở như devtools |
 | 2026-12-04 | không rõ | PHASE 1 slice 4: trạng thái thoát trang - `onSaveExitState` chạy trên trang trên cùng ngay trước khi engine bị destroy; callback trả `{ data, expireTimeStamp }` (mặc định hết hạn sau 1 ngày), trả không có `data` thì xoá state cũ, `expireTimeStamp` không phải số trả `API_INVALID_ARGUMENT`; device host đẩy `host.exitState` với `{route, state}`; Dart lưu `exit-state.json` riêng của app (ghi atomic, quarantine file hỏng, đọc tối đa 2 MiB, không lẫn `wx.setStorage`), chỉ khôi phục khi lần mở kế tiếp vào đúng route đã lưu rồi xoá state đó, và luôn destroy dù lưu lỗi | PHASE 1 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (686 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 55, harness 63) + `flutter test test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (23 + 5 pass) | Chưa xác minh trên thiết bị; `restartStrategy` (`homePageAndLatestPage`) chưa hỗ trợ nên QChat luôn mở trang entry `app.json` và chỉ khôi phục state khi route trùng; state nằm ngoài `wx.setStorage` nên `wx.clearStorage` không xoá nó |
 | 2026-12-04 | không rõ | PHASE 3 triage: phân loại 31 entry còn `MISSING` - cửa sổ/PiP PC, sự kiện capsule đổi vị trí và `wx.loadBuiltInFontFace` → `BLOCKED` `PLATFORM_LIMITATION` (11); menu share/capsule, chat WeChat, share ticket và thanh toán định kỳ → `DEFERRED` (10); chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat → `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (10); `wx.restartMiniProgram` giữ `MISSING` vì cần dựng lại engine ở host | PHASE 3 | MISSING → BLOCKED 11, DEFERRED 10, UNSUPPORTED 10 | `pnpm docs:compat`; `pnpm check:miniapp` | Chỉ đổi phân loại theo MASTER-PLAN 9, không thêm handler hay fake success; entry `BLOCKED` có `blockerReason`/`unblockCondition`; PHASE 3 còn 1 `MISSING` |

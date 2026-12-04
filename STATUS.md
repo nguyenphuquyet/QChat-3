@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 272 |
+| VERIFIED | 274 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 495 |
+| MISSING | 493 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6350,7 +6350,12 @@ nothing clears the old state, and teardown still destroys the engine when the
 save fails. PHASE 2 gained the Mini Program `console`: the device engine owns
 `log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd`, hands each line to the
 host as a bounded `console` message and indents grouped lines, because QuickJS
-and JavaScriptCore have no console of their own. PHASE 1
+and JavaScriptCore have no console of their own. PHASE 2 also delivered
+`wx.requestIdleCallback`/`wx.cancelIdleCallback`: the Service Runtime is a script
+context, not a page, so a callback runs on a tracked 1 ms timer with a 50 ms
+deadline budget, an elapsed `options.timeout` sets `didTimeout` and
+`timeRemaining()` never goes below zero, and cancelling drops only a waiting
+callback. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6391,6 +6396,9 @@ still misses
   500 characters and 8 arguments, an object prints as `[object Object]`, and
   `group` only indents later lines (no collapsible devtools group). No device
   check yet.
+- `wx.requestIdleCallback` cannot observe a real idle period: it is a tracked
+  1 ms timer with a fixed 50 ms budget, so `timeRemaining()` is an estimate and
+  not the browser's idle clock. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6398,7 +6406,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (687 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (688 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (23 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

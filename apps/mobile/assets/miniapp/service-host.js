@@ -5443,6 +5443,50 @@ true;`;
     nativeClearTimeout(handle);
   };
 
+  // requestIdleCallback cannot observe a browser idle period: the Service
+  // Runtime is a script context, not a page. It runs as a 1 ms tracked timer
+  // and hands the callback a deadline with a small budget, which is the same
+  // approximation WeChat makes on a busy phone. A timeout that has already
+  // elapsed sets didTimeout and leaves no time remaining.
+  var IDLE_BUDGET_MS = 50;
+  var idleSeq = 0;
+  var idleCallbacks = Object.create(null);
+  var wxIdle = function (callback, options) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "requestIdleCallback needs a callback." };
+    }
+    var timeout = options && typeof options.timeout === "number" && isFinite(options.timeout)
+      ? Math.max(0, options.timeout)
+      : 0;
+    var started = Date.now();
+    idleSeq += 1;
+    var idleId = idleSeq;
+    var handle = nativeSetTimeout(function () {
+      delete idleCallbacks[idleId];
+      timers.delete(handle);
+      var now = Date.now();
+      var didTimeout = timeout > 0 && now - started >= timeout;
+      var deadline = didTimeout ? now : now + IDLE_BUDGET_MS;
+      callback({
+        didTimeout: didTimeout,
+        timeRemaining: function () {
+          var left = deadline - Date.now();
+          return left > 0 ? left : 0;
+        }
+      });
+    }, 1);
+    idleCallbacks[idleId] = handle;
+    timers.add(handle);
+    return idleId;
+  };
+  var wxCancelIdle = function (idleId) {
+    var handle = idleCallbacks[Number(idleId)];
+    if (handle === undefined) return;
+    delete idleCallbacks[Number(idleId)];
+    timers.delete(handle);
+    nativeClearTimeout(handle);
+  };
+
   // ---------------------------------------------------------------- wx.* ----
   function syncCall(method, params) {
     if (typeof host.sync !== "function") {
@@ -5532,6 +5576,8 @@ true;`;
   }
 
   var wx = {};
+  wx.requestIdleCallback = wxIdle;
+  wx.cancelIdleCallback = wxCancelIdle;
   wx.onError = appListener("error");
   wx.offError = removeAppListener("error");
   wx.onUnhandledRejection = appListener("unhandled");
