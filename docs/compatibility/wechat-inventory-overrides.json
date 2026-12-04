@@ -334,6 +334,17 @@
         "wx.onAfterPageLoad", "wx.offAfterPageLoad", "wx.onBeforePageUnload", "wx.offBeforePageUnload",
         "wx.onAfterPageUnload", "wx.offAfterPageUnload", "wx.rewriteRoute"
       ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "limitation": "Chỉ hỏi khi rời trang bằng back (nút back trên nav bar, cử chỉ back và wx.navigateBack); redirectTo/switchTab/reLaunch/navigateTo không hỏi; dialog là modal của WebView, chưa xác minh trên thiết bị.",
+      "names": ["wx.enableAlertBeforeUnload", "wx.disableAlertBeforeUnload"]
     }
   ],
   "statusGroups": [

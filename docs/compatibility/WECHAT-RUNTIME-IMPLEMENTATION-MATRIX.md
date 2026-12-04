@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 259 |
+| VERIFIED | 261 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 539 |
+| MISSING | 537 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 66 | 0 | 0 | 37 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 68 | 0 | 0 | 35 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -268,8 +268,8 @@ Base library: 3.18.1 — total entries: 928
 | MP-0229 | `wx.showActionSheet` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0230 | `wx.hideToast` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0231 | `wx.hideLoading` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0232 | `wx.enableAlertBeforeUnload` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0233 | `wx.disableAlertBeforeUnload` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0232 | `wx.enableAlertBeforeUnload` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0233 | `wx.disableAlertBeforeUnload` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0234 | `wx.showNavigationBarLoading` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0235 | `wx.setNavigationBarTitle` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0236 | `wx.setNavigationBarColor` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |

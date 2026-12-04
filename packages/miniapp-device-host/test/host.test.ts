@@ -1600,3 +1600,184 @@ test("wx.startPullDownRefresh reaches the page handler and the WebView", () => {
   );
 });
 
+
+const ALERT_START = "pages/start/start";
+const ALERT_NEXT = "pages/next/next";
+
+/** Two pages; the second page asks before it is left. */
+function alertFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [ALERT_START, ALERT_NEXT], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${ALERT_START}.json`]: "{}",
+    [`${ALERT_START}.wxml`]: `<view class="start">
+  <text class="title">Start</text>
+  <button class="next" bindtap="onNext">Next</button>
+</view>`,
+    [`${ALERT_START}.wxss`]: "",
+    [`${ALERT_START}.js`]: `Page({ onNext() { wx.navigateTo({ url: "/${ALERT_NEXT}" }); } });`,
+    [`${ALERT_NEXT}.json`]: "{}",
+    [`${ALERT_NEXT}.wxml`]: `<view class="next">
+  <text class="title">Next</text>
+  <text class="note">{{note}}</text>
+  <button class="enable" bindtap="onEnable">Enable</button>
+  <button class="disable" bindtap="onDisable">Disable</button>
+  <button class="back" bindtap="onBack">Back</button>
+  <button class="redirect" bindtap="onRedirect">Redirect</button>
+</view>`,
+    [`${ALERT_NEXT}.wxss`]: "",
+    [`${ALERT_NEXT}.js`]: `Page({
+      data: { note: "" },
+      onEnable() {
+        wx.enableAlertBeforeUnload({
+          message: "Leave this page?",
+          success: () => this.setData({ note: "enabled" }),
+          fail: (error) => this.setData({ note: "enable:" + error.code }),
+        });
+      },
+      onDisable() {
+        wx.disableAlertBeforeUnload({
+          success: () => this.setData({ note: "disabled" }),
+          fail: (error) => this.setData({ note: "disable:" + error.code }),
+        });
+      },
+      onBack() {
+        wx.navigateBack({
+          success: () => this.setData({ note: "back:ok" }),
+          fail: (error) => this.setData({ note: "back:" + error.code }),
+        });
+      },
+      onRedirect() {
+        wx.redirectTo({
+          url: "/${ALERT_START}",
+          success: () => this.setData({ note: "redirect:ok" }),
+        });
+      },
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`alert fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  delete sources[`${ALERT_START}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** The overlay command an envelope pushed, or null. */
+function overlayCommandOf(envelope: DeviceEnvelope): { commandId: string; command: string; params: Record<string, unknown> } | null {
+  const message = envelope.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "overlay",
+  );
+  return message ? (message.payload as { commandId: string; command: string; params: Record<string, unknown> }) : null;
+}
+
+/** The text of the last whole tree an envelope rendered. */
+function lastTreeTexts(envelope: DeviceEnvelope): string[] {
+  let found: string[] = [];
+  for (const message of envelope.messages) {
+    if (message.kind !== "view.render") continue;
+    const tree = (message.payload as { update: { tree?: RenderNode } }).update.tree;
+    if (tree) found = texts(tree);
+  }
+  assert.ok(found.length > 0, "expected a whole tree");
+  return found;
+}
+
+test("wx.enableAlertBeforeUnload asks before a back and never before a forward navigation", async () => {
+  const device = createDeviceHost(config({ files: alertFixture(), route: ALERT_START }));
+  must(device.command("boot"));
+  must(device.command("open", { route: ALERT_START, pageId: "p1" }));
+
+  const opened = must(device.command("event", tap("onNext")));
+  assert.ok(lastTreeTexts(opened).includes("Next"));
+
+  // The page enables the confirm; the API itself answers immediately.
+  const enabled = must(device.command("event", tap("onEnable")));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["enabled"]);
+
+  // A back from that page hands the question to the WebView modal, with the
+  // page's own message, and nothing moves until it answers.
+  const back = must(device.command("event", tap("onBack")));
+  const ask = overlayCommandOf(back);
+  assert.ok(ask, "expected the confirm dialog");
+  assert.equal(ask.command, "showModal");
+  assert.deepEqual(ask.params, {
+    title: "",
+    content: "Leave this page?",
+    showCancel: true,
+    confirmText: "OK",
+    cancelText: "Cancel",
+  });
+  // Nothing else happens until the user decides: only the dialog was pushed.
+  assert.deepEqual(
+    back.messages.map((entry) => entry.kind),
+    ["view.command"],
+  );
+
+  // Cancelling keeps the page and fails the pending page call honestly.
+  must(device.command("event", commandReply(ask.commandId, { ok: true, result: { confirm: false, cancel: true } })));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["back:API_CANCELLED"]);
+
+  // Confirming runs the same back the nav-bar arrow would run.
+  const second = must(device.command("event", tap("onBack")));
+  const secondAsk = overlayCommandOf(second);
+  assert.ok(secondAsk);
+  const confirmed = must(
+    device.command("event", commandReply(secondAsk.commandId, { ok: true, result: { confirm: true, cancel: false } })),
+  );
+  assert.ok(lastTreeTexts(confirmed).includes("Start"));
+
+  // Forward navigation never asks: a redirect leaves the guarded page at once.
+  must(device.command("event", tap("onNext")));
+  must(device.command("event", tap("onEnable")));
+  await settle();
+  const redirected = must(device.command("event", tap("onRedirect")));
+  assert.equal(overlayCommandOf(redirected), null);
+  assert.ok(lastTreeTexts(redirected).includes("Start"));
+
+  // The message belongs to the page that set it, so the new page has none, and
+  // disabling on the page that owns it removes the question again.
+  must(device.command("event", tap("onNext")));
+  const noAsk = must(device.command("event", tap("onBack")));
+  assert.equal(overlayCommandOf(noAsk), null);
+  assert.ok(lastTreeTexts(noAsk).includes("Start"));
+  must(device.command("event", tap("onNext")));
+  must(device.command("event", tap("onEnable")));
+  must(device.command("event", tap("onDisable")));
+  await settle();
+  const disabledBack = must(device.command("event", tap("onBack")));
+  assert.equal(overlayCommandOf(disabledBack), null);
+  assert.ok(lastTreeTexts(disabledBack).includes("Start"));
+});
+
+test("the nav-bar back asks the same question and acknowledges the real result", async () => {
+  const device = createDeviceHost(config({ files: alertFixture(), route: ALERT_START }));
+  must(device.command("boot"));
+  must(device.command("open", { route: ALERT_START, pageId: "p1" }));
+  must(device.command("event", tap("onNext")));
+  must(device.command("event", tap("onEnable")));
+  await settle();
+
+  const asked = must(
+    device.command("event", navigatorEvent({ requestId: "n1", url: "", openType: "navigateBack", delta: 1, target: "self" })),
+  );
+  const ask = overlayCommandOf(asked);
+  assert.ok(ask, "expected the confirm dialog");
+  // No answer yet: the arrow stays pending until the user decides.
+  assert.equal(
+    asked.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "navigator"),
+    false,
+  );
+
+  const answered = must(
+    device.command("event", commandReply(ask.commandId, { ok: true, result: { confirm: true, cancel: false } })),
+  );
+  const ack = answered.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "navigator",
+  );
+  assert.ok(ack, "expected the navigator acknowledgement");
+  assert.deepEqual((ack.payload as NavigatorAck).params, { ok: true });
+  assert.ok(lastTreeTexts(answered).includes("Start"));
+});

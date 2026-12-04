@@ -81,9 +81,13 @@ architecture.
    event, never for `navigateBack`, `switchTab` only to a tab page, undeclared
    routes refused); the engine then fires the page load/unload pairs around the
    page lifecycles and `wx.onAppRoute`/`wx.onAppRouteDone` after the change, all
-   carrying one `routeEventId`. There is still no
-   Flutter/Material title, tab bar, background, pull-down, toast, loading, modal
-   or action-sheet surface (ADR 041/044 and the ADR 044 amendments).
+   carrying one `routeEventId`. The confirm-before-leaving dialog is the same
+   chrome with a tracked answer: `wx.enableAlertBeforeUnload` stores the question
+   per page, and every back (nav-bar arrow, system gesture, `wx.navigateBack`, the
+   `navigateBack` navigator) asks through the WebView modal before the back runs,
+   while forward navigation never asks. There is still no
+   Flutter/Material title, tab bar, background, pull-down, toast, loading, modal,
+   action-sheet or back-confirm surface (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

@@ -1829,6 +1829,19 @@ export const SDK_SOURCE = String.raw`
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // The page asks the WebView modal to confirm before it is left. The message
+  // belongs to the page that set it: a back from that page asks the user, a
+  // forward navigation never does.
+  wx.enableAlertBeforeUnload = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.message !== undefined) params.message = opts.message;
+    return asyncCall("wx.enableAlertBeforeUnload", params, opts);
+  };
+  wx.disableAlertBeforeUnload = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.disableAlertBeforeUnload", {}, opts);
+  };
 
   wx.setStorage = function (options) {
     return asyncCall("wx.setStorage", { key: storageKey(options), data: clone(options.data) }, options);

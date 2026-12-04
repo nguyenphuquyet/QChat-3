@@ -87,6 +87,9 @@ import {
   runDueTimers,
 } from "./timers.js";
 
+/** One back attempt: the real result, or the reason it did not happen. */
+type BackStep = { ok: true } | { ok: false; error: { code: ErrorCode; message: string } };
+
 export interface DeviceHostConfig {
   appId: string;
   appVersion: string;
@@ -396,6 +399,16 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   let closed = false;
   /** Commands waiting for the WebView to answer, keyed by `commandId`. */
   const pendingCommands = new Map<string, { requestId: string; method: string }>();
+  /**
+   * Commands whose reply runs host logic instead of settling one page call.
+   * `wx.enableAlertBeforeUnload` needs this: the answer decides whether the
+   * back that asked for it happens at all.
+   */
+  const pendingViewActions = new Map<string, (reply: ViewCommandReply) => void>();
+  /** The confirm-before-leaving message each open page set, keyed by page. */
+  const unloadAlertByPage = new Map<string, string>();
+  /** The confirm command that is still on screen, if any. */
+  let pendingUnloadAsk: string | null = null;
   let commandSeq = 0;
   /** Metadata the active `<page-meta>` reported, per open page. */
   const pageMetaByPage = new Map<string, PageMeta>();
@@ -838,6 +851,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       pageMetaByPage.delete(pageId);
       navigationByPage.delete(pageId);
       backgroundByPage.delete(pageId);
+      unloadAlertByPage.delete(pageId);
       openPages.delete(pageId);
       if (currentPageId === pageId) {
         currentPageId = null;
@@ -1083,6 +1097,41 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return true;
   }
 
+  /**
+   * `wx.enableAlertBeforeUnload` / `wx.disableAlertBeforeUnload`. The message
+   * belongs to the page that set it, so it is stored per page and dropped when
+   * that page closes; the dialog itself is the WebView modal, never a
+   * Flutter/Material surface.
+   */
+  function unloadAlertRequest(request: SdkBridgeRequest): boolean {
+    if (
+      request.method !== "wx.enableAlertBeforeUnload" &&
+      request.method !== "wx.disableAlertBeforeUnload"
+    ) {
+      return false;
+    }
+    if (currentPageId === null) {
+      respond(request.id, { ok: false, error: { code: "BRIDGE_PAGE_CLOSED", message: "No page is open." } });
+      return true;
+    }
+    if (request.method === "wx.disableAlertBeforeUnload") {
+      unloadAlertByPage.delete(currentPageId);
+      respond(request.id, { ok: true, result: null });
+      return true;
+    }
+    const message = request.params.message;
+    if (typeof message !== "string" || message.length === 0 || message.length > 128) {
+      respond(request.id, {
+        ok: false,
+        error: { code: "API_INVALID_ARGUMENT", message: "message must be 1-128 characters." },
+      });
+      return true;
+    }
+    unloadAlertByPage.set(currentPageId, message);
+    respond(request.id, { ok: true, result: null });
+    return true;
+  }
+
   function viewCommandRequest(request: SdkBridgeRequest): boolean {
     const plan = planViewCommand(request.method, request.params);
     if (plan === null) return false;
@@ -1101,6 +1150,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A view command reply is malformed.");
     }
     const reply: ViewCommandReply = detail;
+    const action = pendingViewActions.get(reply.commandId);
+    if (action) {
+      pendingViewActions.delete(reply.commandId);
+      action(reply);
+      return;
+    }
     const pending = pendingCommands.get(reply.commandId);
     if (!pending) return;
     pendingCommands.delete(reply.commandId);
@@ -1200,7 +1255,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       return;
     }
     if (request.openType === "navigateBack") {
-      ackNavigator(requestId, navigateBackTo(request.delta));
+      requestBack(request.delta, (step) => ackNavigator(requestId, step));
       return;
     }
     const kind =
@@ -1482,7 +1537,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   /** `wx.navigateBack` and `<navigator open-type="navigateBack">` share this. */
-  function navigateBackTo(delta: number): { ok: true } | { ok: false; error: { code: ErrorCode; message: string } } {
+  function navigateBackTo(delta: number): BackStep {
     const step = sdk.back(delta, nextRouteEventId());
     const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
     if (refusal) return { ok: false, error: refusal };
@@ -1491,12 +1546,66 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return { ok: true };
   }
 
+  /**
+   * A back that first honours `wx.enableAlertBeforeUnload`: the WebView asks the
+   * user, and only a confirm runs the back. `settle` receives the real result
+   * (or the refusal), so a nav-bar tap and a `wx.navigateBack` call both answer
+   * honestly. Redirect, reLaunch, switchTab and navigateTo never ask — WeChat
+   * guards leaving the page, not forward navigation.
+   */
+  function requestBack(delta: number, settle: (step: BackStep) => void): void {
+    const message = currentPageId === null ? undefined : unloadAlertByPage.get(currentPageId);
+    if (message === undefined) {
+      settle(navigateBackTo(delta));
+      return;
+    }
+    if (pendingUnloadAsk !== null) {
+      settle({ ok: false, error: { code: "API_FAILED", message: "A confirm dialog is already open." } });
+      return;
+    }
+    commandSeq += 1;
+    const commandId = `c${commandSeq}`;
+    pendingUnloadAsk = commandId;
+    pendingViewActions.set(commandId, (reply) => {
+      pendingUnloadAsk = null;
+      if (!reply.ok) {
+        const raw = reply.error?.code;
+        settle({
+          ok: false,
+          error: {
+            code:
+              raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw)
+                ? (raw as ErrorCode)
+                : "API_FAILED",
+            message: reply.error?.message ?? "The confirm dialog could not be answered.",
+          },
+        });
+        return;
+      }
+      const result = isRecord(reply.result) ? reply.result : {};
+      if (result.confirm !== true) {
+        settle({ ok: false, error: { code: "API_CANCELLED", message: "The user stayed on the page." } });
+        return;
+      }
+      settle(navigateBackTo(delta));
+    });
+    push({
+      kind: VIEW_COMMAND_EVENT,
+      payload: {
+        commandId,
+        tag: "overlay",
+        target: "",
+        command: "showModal",
+        params: { title: "", content: message, showCancel: true, confirmText: "OK", cancelText: "Cancel" },
+      },
+    });
+  }
+
   function navigate(request: SdkBridgeRequest): boolean {
     const method = request.method;
     if (method === "wx.navigateBack") {
       const delta = typeof request.params.delta === "number" ? request.params.delta : 1;
-      const step = navigateBackTo(delta);
-      respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error });
+      requestBack(delta, (step) => respond(request.id, step.ok ? { ok: true } : { ok: false, error: step.error }));
       return true;
     }
     const url = typeof request.params.url === "string" ? request.params.url : "";
@@ -1787,6 +1896,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (backgroundRequest(request)) return;
       if (tabBarRequest(request)) return;
       if (storageRequest(request)) return;
+      if (unloadAlertRequest(request)) return;
       if (overlayRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
@@ -2001,6 +2111,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             sdk.clearTimers();
             resetTimers();
             pendingCommands.clear();
+            pendingViewActions.clear();
+            pendingUnloadAsk = null;
             push({ kind: VIEW_DESTROY_EVENT, payload: {} });
             closed = true;
             engine.terminate();

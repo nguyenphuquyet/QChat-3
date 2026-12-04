@@ -20,9 +20,9 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-service-runtime` | 155 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 69 | pass |
-| `@qchat/miniapp-device-host` | 47 | pass |
+| `@qchat/miniapp-device-host` | 49 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **677** | **fail 0** |
+| **Tổng** | **679** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -88,6 +88,14 @@ Test hành vi mới trong lượt này:
   bọc `onUnload`; bốn sự kiện trang và ba sự kiện app dùng chung
   `routeEventId`. Rewrite đổi đích thật (module nạp và trang render là trang
   mới), được kiểm bằng test device-host với DOM thật.
+- Alert-before-unload PHASE 3: `wx.enableAlertBeforeUnload` lưu câu hỏi theo
+  trang (1–128 ký tự, trang đóng thì xoá), `wx.disableAlertBeforeUnload` xoá nó.
+  Mọi lần rời trang bằng back — nút back trên nav bar, cử chỉ back hệ thống,
+  `wx.navigateBack` và `<navigator open-type="navigateBack">` — đẩy `showModal`
+  của WebView với đúng câu hỏi; huỷ thì page call/nav-bar ack fail
+  `API_CANCELLED` và trang ở lại, xác nhận thì back thật chạy; đang mở dialog mà
+  back lần nữa thì `API_FAILED`. Điều hướng tiến (`navigateTo`/`redirectTo`/
+  `switchTab`/`reLaunch`) không bao giờ hỏi.
 
 ## 2. Tương thích theo section
 
@@ -96,7 +104,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 41 | 18 | 54 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 10 | 0 | 17 | 4 | 3 | 15 | 0 |
 | 3. Giao diện | 98 | 56 | 0 | 20 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -108,7 +116,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **259** | **20** | **539** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **261** | **20** | **537** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -154,6 +162,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
 | Modal/action sheet đã được WebView vẽ | `wx.showModal`/`wx.showActionSheet` chờ câu trả lời qua `__qchatViewCommand`; đóng sheet fail `API_CANCELLED`; page transition fail `VIEW_COMMAND_FAILED` | Đã xong; chưa xác minh trên thiết bị |
+| Alert-before-unload chỉ chặn back, không chặn điều hướng tiến | `wx.enableAlertBeforeUnload` không hỏi khi `navigateTo`/`redirectTo`/`switchTab`/`reLaunch`; dialog dùng modal của WebView nên câu chữ nút là `OK`/`Cancel`, chưa khớp từng chữ với WeChat | Cố ý (WeChat cũng chỉ chặn rời trang); chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
@@ -169,7 +178,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 259/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (539), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 261/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (537), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

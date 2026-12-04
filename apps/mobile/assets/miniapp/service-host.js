@@ -245,6 +245,32 @@
       milestone: "M4"
     },
     {
+      name: "wx.enableAlertBeforeUnload",
+      summary: "Ask the WebView modal to confirm before the page is left.",
+      params: [p("message", "string", true, "Question shown in the dialog, 1-128 characters.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "BRIDGE_PAGE_CLOSED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
+      name: "wx.disableAlertBeforeUnload",
+      summary: "Stop confirming before the page is left.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["BRIDGE_PAGE_CLOSED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
       name: "wx.setStorage",
       summary: "Store a value asynchronously in the Mini App sandbox.",
       params: [p("key", "string", true, "Key, 1-256 characters."), p("data", "any", true, "JSON-serialisable value.")],
@@ -5558,6 +5584,19 @@ true;`;
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // The page asks the WebView modal to confirm before it is left. The message
+  // belongs to the page that set it: a back from that page asks the user, a
+  // forward navigation never does.
+  wx.enableAlertBeforeUnload = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.message !== undefined) params.message = opts.message;
+    return asyncCall("wx.enableAlertBeforeUnload", params, opts);
+  };
+  wx.disableAlertBeforeUnload = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.disableAlertBeforeUnload", {}, opts);
+  };
 
   wx.setStorage = function (options) {
     return asyncCall("wx.setStorage", { key: storageKey(options), data: clone(options.data) }, options);
@@ -7245,6 +7284,9 @@ true;`;
     let booted = false;
     let closed = false;
     const pendingCommands = /* @__PURE__ */ new Map();
+    const pendingViewActions = /* @__PURE__ */ new Map();
+    const unloadAlertByPage = /* @__PURE__ */ new Map();
+    let pendingUnloadAsk = null;
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
     const navigationByPage = /* @__PURE__ */ new Map();
@@ -7602,6 +7644,7 @@ true;`;
         pageMetaByPage.delete(pageId);
         navigationByPage.delete(pageId);
         backgroundByPage.delete(pageId);
+        unloadAlertByPage.delete(pageId);
         openPages.delete(pageId);
         if (currentPageId === pageId) {
           currentPageId = null;
@@ -7805,6 +7848,31 @@ true;`;
       respond(request.id, { ok: true, result: null });
       return true;
     }
+    function unloadAlertRequest(request) {
+      if (request.method !== "wx.enableAlertBeforeUnload" && request.method !== "wx.disableAlertBeforeUnload") {
+        return false;
+      }
+      if (currentPageId === null) {
+        respond(request.id, { ok: false, error: { code: "BRIDGE_PAGE_CLOSED", message: "No page is open." } });
+        return true;
+      }
+      if (request.method === "wx.disableAlertBeforeUnload") {
+        unloadAlertByPage.delete(currentPageId);
+        respond(request.id, { ok: true, result: null });
+        return true;
+      }
+      const message = request.params.message;
+      if (typeof message !== "string" || message.length === 0 || message.length > 128) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_INVALID_ARGUMENT", message: "message must be 1-128 characters." }
+        });
+        return true;
+      }
+      unloadAlertByPage.set(currentPageId, message);
+      respond(request.id, { ok: true, result: null });
+      return true;
+    }
     function viewCommandRequest(request) {
       const plan = planViewCommand(request.method, request.params);
       if (plan === null) return false;
@@ -7822,6 +7890,12 @@ true;`;
         throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A view command reply is malformed.");
       }
       const reply = detail;
+      const action = pendingViewActions.get(reply.commandId);
+      if (action) {
+        pendingViewActions.delete(reply.commandId);
+        action(reply);
+        return;
+      }
       const pending = pendingCommands.get(reply.commandId);
       if (!pending) return;
       pendingCommands.delete(reply.commandId);
@@ -7904,7 +7978,7 @@ true;`;
         return;
       }
       if (request.openType === "navigateBack") {
-        ackNavigator(requestId, navigateBackTo(request.delta));
+        requestBack(request.delta, (step) => ackNavigator(requestId, step));
         return;
       }
       const kind = request.openType === "redirect" ? "redirect" : request.openType === "switchTab" ? "switchTab" : request.openType === "reLaunch" ? "reLaunch" : "open";
@@ -8151,12 +8225,55 @@ true;`;
       pushChrome();
       return { ok: true };
     }
+    function requestBack(delta, settle) {
+      const message = currentPageId === null ? void 0 : unloadAlertByPage.get(currentPageId);
+      if (message === void 0) {
+        settle(navigateBackTo(delta));
+        return;
+      }
+      if (pendingUnloadAsk !== null) {
+        settle({ ok: false, error: { code: "API_FAILED", message: "A confirm dialog is already open." } });
+        return;
+      }
+      commandSeq += 1;
+      const commandId = `c${commandSeq}`;
+      pendingUnloadAsk = commandId;
+      pendingViewActions.set(commandId, (reply) => {
+        pendingUnloadAsk = null;
+        if (!reply.ok) {
+          const raw = reply.error?.code;
+          settle({
+            ok: false,
+            error: {
+              code: raw && Object.prototype.hasOwnProperty.call(ERROR_CODES, raw) ? raw : "API_FAILED",
+              message: reply.error?.message ?? "The confirm dialog could not be answered."
+            }
+          });
+          return;
+        }
+        const result = isRecord2(reply.result) ? reply.result : {};
+        if (result.confirm !== true) {
+          settle({ ok: false, error: { code: "API_CANCELLED", message: "The user stayed on the page." } });
+          return;
+        }
+        settle(navigateBackTo(delta));
+      });
+      push({
+        kind: VIEW_COMMAND_EVENT,
+        payload: {
+          commandId,
+          tag: "overlay",
+          target: "",
+          command: "showModal",
+          params: { title: "", content: message, showCancel: true, confirmText: "OK", cancelText: "Cancel" }
+        }
+      });
+    }
     function navigate(request) {
       const method = request.method;
       if (method === "wx.navigateBack") {
         const delta = typeof request.params.delta === "number" ? request.params.delta : 1;
-        const step2 = navigateBackTo(delta);
-        respond(request.id, step2.ok ? { ok: true } : { ok: false, error: step2.error });
+        requestBack(delta, (step2) => respond(request.id, step2.ok ? { ok: true } : { ok: false, error: step2.error }));
         return true;
       }
       const url = typeof request.params.url === "string" ? request.params.url : "";
@@ -8423,6 +8540,7 @@ true;`;
         if (backgroundRequest(request)) return;
         if (tabBarRequest(request)) return;
         if (storageRequest(request)) return;
+        if (unloadAlertRequest(request)) return;
         if (overlayRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
@@ -8619,6 +8737,8 @@ true;`;
               sdk.clearTimers();
               resetTimers();
               pendingCommands.clear();
+              pendingViewActions.clear();
+              pendingUnloadAsk = null;
               push({ kind: VIEW_DESTROY_EVENT, payload: {} });
               closed = true;
               engine.terminate();

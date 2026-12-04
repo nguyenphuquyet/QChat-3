@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 259,
+    "VERIFIED": 261,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 539,
+    "MISSING": 537,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 66,
+      "VERIFIED": 68,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 37,
+      "MISSING": 35,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -151,10 +151,10 @@
       "NOT_APPLICABLE": 0
     },
     "3. Giao diện": {
-      "VERIFIED": 56,
+      "VERIFIED": 58,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 20,
+      "MISSING": 18,
       "BLOCKED": 22,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -5916,11 +5916,17 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ hỏi khi rời trang bằng back (nút back trên nav bar, cử chỉ back và wx.navigateBack); redirectTo/switchTab/reLaunch/navigateTo không hỏi; dialog là modal của WebView, chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -5936,11 +5942,17 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ hỏi khi rời trang bằng back (nút back trên nav bar, cử chỉ back và wx.navigateBack); redirectTo/switchTab/reLaunch/navigateTo không hỏi; dialog là modal của WebView, chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
