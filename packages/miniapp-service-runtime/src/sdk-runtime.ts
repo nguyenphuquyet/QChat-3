@@ -98,7 +98,7 @@ export interface SdkRuntime {
   loadApp(entry?: string): EngineEvaluation;
   /** Load one page module so its `Page()` call registers the definition. */
   loadPage(route: string): EngineEvaluation;
-  appLaunch(options: { path: string; query?: Record<string, string> }): EngineEvaluation;
+  appLaunch(options: { path: string; query?: Record<string, string>; exitState?: { route: string; data: unknown } }): EngineEvaluation;
   open(route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>, routeEvent?: RouteEventContext): EngineEvaluation;
   /** Open, replace, relaunch or switch a tab; the host loads the module first. */
   navigate(
@@ -114,6 +114,8 @@ export interface SdkRuntime {
   deliver(event: Record<string, unknown>): EngineEvaluation;
   /** Run a view-driven page lifecycle (`onPageScroll`, `onReachBottom`, `onResize`, `onTabItemTap`). */
   pageLifecycle(handler: PageViewLifecycle, arg: Record<string, unknown>): EngineEvaluation;
+  /** Ask the page for its exit state; the host runs this before `destroy`. */
+  saveExitState(): EngineEvaluation;
   setData(patch: Record<string, unknown>): EngineEvaluation;
   closePage(pageId: string): EngineEvaluation;
   back(delta?: number, routeEventId?: string): EngineEvaluation;
@@ -255,7 +257,11 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
     },
 
     appLaunch(input) {
-      return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
+      const launch: Record<string, unknown> = { path: input.path, query: input.query ?? {} };
+      if (input.exitState !== undefined) {
+        launch.exitState = { route: input.exitState.route, data: input.exitState.data };
+      }
+      return after(() => engine.call("__qchatAppLaunch", [launch]));
     },
 
     open(route, query, pageId, config, routeEvent) {
@@ -301,6 +307,10 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
 
     pageLifecycle(handler, arg) {
       return after(() => engine.call("__qchatPageLifecycle", [handler, arg ?? {}]));
+    },
+
+    saveExitState() {
+      return after(() => engine.call("__qchatSaveExitState", []));
     },
 
     setData(patch) {

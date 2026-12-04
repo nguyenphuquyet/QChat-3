@@ -3844,6 +3844,9 @@ true;`;
   var stack = [];
   var opened = new Set();
   var launchOptions = { path: "", query: {}, scene: 1001 };
+  // The last onSaveExitState value, waiting for the first page of the next
+  // launch. It is not part of wx.getLaunchOptionsSync, which never carries it.
+  var launchExitState = null;
   var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
   var timers = new Set();
   var calls = Object.create(null);
@@ -5090,6 +5093,14 @@ true;`;
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
     page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
+    // WeChat exposes the state the last exit saved as this.exitState on the
+    // page it restores. Only the first page of a launch receives it.
+    if (stack.length === 1) {
+      if (launchExitState !== null && launchExitState.route === route) {
+        page.exitState = clone(launchExitState.data);
+      }
+      launchExitState = null;
+    }
     firePageEvent("beforePageLoad", page, activeRoute);
     try {
       if (typeof options.onLoad === "function") options.onLoad.call(page, clone(query || {}));
@@ -5275,10 +5286,69 @@ true;`;
       query: value.query && typeof value.query === "object" ? clone(value.query) : {},
       scene: typeof value.scene === "number" ? value.scene : 1001
     };
+    var exitState = value.exitState;
+    if (exitState && typeof exitState === "object" &&
+      typeof exitState.route === "string" && exitState.data !== undefined) {
+      launchExitState = { route: exitState.route, data: clone(exitState.data) };
+    } else {
+      launchExitState = null;
+    }
     if (app && typeof app.onLaunch === "function") app.onLaunch.call(app, value);
     if (app && typeof app.onShow === "function") app.onShow.call(app, value);
     callAppListeners("show", [value]);
     return { ok: true };
+  };
+  // WeChat calls onSaveExitState right before the Mini Program may be
+  // destroyed, so the page can hand back { data, expireTimeStamp }. The next
+  // cold start exposes that data as this.exitState on the page it restores.
+  // Expiry defaults to one day, and only the latest result is kept.
+  globalThis.__qchatSaveExitState = function () {
+    var page = stack[stack.length - 1];
+    if (!page) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
+    var callback = pageOptions(page).onSaveExitState;
+    if (typeof callback !== "function") {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    var result = callback.call(page);
+    if (result === undefined || result === null) {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    if (typeof result !== "object" || Array.isArray(result)) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState must return { data, expireTimeStamp }."
+      };
+    }
+    var data = result.data;
+    if (data === undefined) {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    var stored;
+    try {
+      stored = clone(data);
+    } catch (error) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState data must be JSON-compatible."
+      };
+    }
+    var expire = result.expireTimeStamp;
+    if (expire === undefined || expire === null) expire = Date.now() + 24 * 60 * 60 * 1000;
+    if (typeof expire !== "number" || !isFinite(expire)) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState expireTimeStamp must be a number."
+      };
+    }
+    return {
+      ok: true,
+      pageId: page.pageId,
+      route: page.route,
+      state: { data: stored, expireTimeStamp: expire }
+    };
   };
   globalThis.__qchatAppHide = function () {
     if (app && typeof app.onHide === "function") app.onHide.call(app);
@@ -6677,7 +6747,11 @@ true;`;
         return after(() => loader.load(route.endsWith(".js") ? route : `${route}.js`));
       },
       appLaunch(input) {
-        return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
+        const launch = { path: input.path, query: input.query ?? {} };
+        if (input.exitState !== void 0) {
+          launch.exitState = { route: input.exitState.route, data: input.exitState.data };
+        }
+        return after(() => engine.call("__qchatAppLaunch", [launch]));
       },
       open(route, query, pageId, config, routeEvent) {
         if (!/^p[0-9]{1,6}$/.test(pageId)) {
@@ -6718,6 +6792,9 @@ true;`;
       },
       pageLifecycle(handler, arg) {
         return after(() => engine.call("__qchatPageLifecycle", [handler, arg ?? {}]));
+      },
+      saveExitState() {
+        return after(() => engine.call("__qchatSaveExitState", []));
       },
       setData(patch) {
         return after(() => engine.call("__qchatSetData", [patch]));
@@ -8466,6 +8543,45 @@ true;`;
       push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
       return true;
     }
+    function saveExitState() {
+      if (!booted) return;
+      const step = sdk.saveExitState();
+      ensure(step, "onSaveExitState");
+      const value = step.value;
+      if (!isRecord2(value)) {
+        throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned an invalid result.");
+      }
+      if (value.ok !== true) {
+        const code = value.code === "BRIDGE_PAGE_CLOSED" || value.code === "API_INVALID_ARGUMENT" ? value.code : "API_FAILED";
+        throw new DeviceHostError(
+          code,
+          typeof value.message === "string" ? value.message : "onSaveExitState failed."
+        );
+      }
+      const route = typeof value.route === "string" ? value.route : "";
+      const state = value.state;
+      if (state === null || state === void 0) {
+        push({ kind: "host.exitState", payload: { route, state: null } });
+        return;
+      }
+      if (!isRecord2(state) || typeof state.expireTimeStamp !== "number" || !Number.isFinite(state.expireTimeStamp)) {
+        throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned an invalid state.");
+      }
+      const serialized = JSON.stringify(state.data);
+      if (serialized === void 0) {
+        throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned data that is not JSON-serialisable.");
+      }
+      if (utf8Length(serialized) > 1048576) {
+        throw new DeviceHostError("BRIDGE_TOO_LARGE", "exitState data is larger than 1 MiB.");
+      }
+      push({
+        kind: "host.exitState",
+        payload: {
+          route,
+          state: { data: state.data, expireTimeStamp: state.expireTimeStamp }
+        }
+      });
+    }
     function fontRequest(request) {
       if (request.method !== "wx.loadFontFace") return false;
       const family = request.params.family;
@@ -8764,7 +8880,14 @@ true;`;
       if (booted) return;
       ensure(sdk.install(), "install the SDK");
       ensure(sdk.loadApp("app.js"), "load app.js");
-      ensure(sdk.appLaunch({ path: config.route, query }), "App.onLaunch");
+      ensure(
+        sdk.appLaunch({
+          path: config.route,
+          query,
+          ...config.exitState === void 0 ? {} : { exitState: config.exitState }
+        }),
+        "App.onLaunch"
+      );
       booted = true;
     }
     function open(payload) {
@@ -8903,6 +9026,9 @@ true;`;
               applyStorageWrite(payload);
               break;
             }
+            case "saveExitState":
+              saveExitState();
+              break;
             case "destroy": {
               sdk.rejectCalls();
               sdk.clearTimers();

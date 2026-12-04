@@ -107,6 +107,11 @@ export interface DeviceHostConfig {
   systemSetting?: Record<string, unknown>;
   /** Battery state measured by the Dart host. */
   batteryInfo?: Record<string, unknown>;
+  /**
+   * The state a previous exit saved for `route`, restored as `this.exitState`
+   * on the first page of this launch.
+   */
+  exitState?: { route: string; data: unknown };
 }
 
 export interface DeviceRequestMessage {
@@ -121,6 +126,13 @@ export interface DeviceStorageMessage {
   value?: unknown;
 }
 
+/** The value `onSaveExitState` returned for the page that was open. */
+export interface DeviceExitStateMessage {
+  route: string;
+  /** `null` when the page has no callback or saved nothing. */
+  state: { data: unknown; expireTimeStamp: number } | null;
+}
+
 export type DeviceMessage =
   | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
   | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
@@ -129,6 +141,7 @@ export type DeviceMessage =
   | { kind: typeof VIEW_DESTROY_EVENT; payload: Record<string, never> }
   | { kind: "host.request"; payload: DeviceRequestMessage }
   | { kind: "host.pageMeta"; payload: { pageId: string; meta: PageMeta | null } }
+  | { kind: "host.exitState"; payload: DeviceExitStateMessage }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
   | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
 
@@ -1763,6 +1776,54 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   /**
+   * `onSaveExitState`. WeChat asks the page for its exit state right before the
+   * Mini Program may be destroyed; the SDK runs the callback and this forwards
+   * the result to the Dart host, which owns the persisted file. A session that
+   * never opened a page has nothing to save, so the command is a no-op.
+   */
+  function saveExitState(): void {
+    if (!booted) return;
+    const step = sdk.saveExitState();
+    ensure(step, "onSaveExitState");
+    const value = step.value;
+    if (!isRecord(value)) {
+      throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned an invalid result.");
+    }
+    if (value.ok !== true) {
+      const code = value.code === "BRIDGE_PAGE_CLOSED" || value.code === "API_INVALID_ARGUMENT"
+        ? value.code
+        : "API_FAILED";
+      throw new DeviceHostError(
+        code,
+        typeof value.message === "string" ? value.message : "onSaveExitState failed.",
+      );
+    }
+    const route = typeof value.route === "string" ? value.route : "";
+    const state = value.state;
+    if (state === null || state === undefined) {
+      push({ kind: "host.exitState", payload: { route, state: null } });
+      return;
+    }
+    if (!isRecord(state) || typeof state.expireTimeStamp !== "number" || !Number.isFinite(state.expireTimeStamp)) {
+      throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned an invalid state.");
+    }
+    const serialized = JSON.stringify(state.data);
+    if (serialized === undefined) {
+      throw new DeviceHostError("RUNTIME_CRASH", "onSaveExitState returned data that is not JSON-serialisable.");
+    }
+    if (utf8Length(serialized) > 1_048_576) {
+      throw new DeviceHostError("BRIDGE_TOO_LARGE", "exitState data is larger than 1 MiB.");
+    }
+    push({
+      kind: "host.exitState",
+      payload: {
+        route,
+        state: { data: state.data, expireTimeStamp: state.expireTimeStamp },
+      },
+    });
+  }
+
+  /**
    * `wx.loadFontFace`. The font belongs to the WebView, so the host forwards a
    * `font` command and keeps the page call pending until the view reports
    * whether the file actually loaded. Only the `webview` scope exists here;
@@ -2083,7 +2144,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     if (booted) return;
     ensure(sdk.install(), "install the SDK");
     ensure(sdk.loadApp("app.js"), "load app.js");
-    ensure(sdk.appLaunch({ path: config.route, query }), "App.onLaunch");
+    ensure(
+      sdk.appLaunch({
+        path: config.route,
+        query,
+        ...(config.exitState === undefined ? {} : { exitState: config.exitState }),
+      }),
+      "App.onLaunch",
+    );
     booted = true;
   }
 
@@ -2235,6 +2303,9 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             applyStorageWrite(payload as unknown as DeviceStorageMessage);
             break;
           }
+          case "saveExitState":
+            saveExitState();
+            break;
           case "destroy": {
             sdk.rejectCalls();
             sdk.clearTimers();

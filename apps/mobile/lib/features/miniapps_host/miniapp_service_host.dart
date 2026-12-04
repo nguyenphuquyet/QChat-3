@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'miniapp_exit_state.dart';
 import 'miniapp_js_engine.dart';
 
 /// The bundle protocol this Dart host speaks. The JS side reports it on boot.
@@ -128,6 +129,7 @@ class MiniAppHostConfig {
     this.query = const <String, String>{},
     this.storage = const <String, Object?>{},
     this.systemInfo = const <String, Object?>{},
+    this.exitState,
   });
 
   final String appId;
@@ -150,6 +152,10 @@ class MiniAppHostConfig {
   final Map<String, Object?> storage;
   final Map<String, Object?> systemInfo;
 
+  /// `{route, data}` from the last exit, restored as `this.exitState` on the
+  /// first page. Null when there is no saved state for this launch.
+  final Map<String, Object?>? exitState;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'appId': appId,
     'appVersion': appVersion,
@@ -163,6 +169,7 @@ class MiniAppHostConfig {
     'query': query,
     'storage': storage,
     'systemInfo': systemInfo,
+    if (exitState != null) 'exitState': exitState,
   };
 }
 
@@ -176,6 +183,7 @@ class MiniAppServiceHost {
     this.onLog,
     this.onFailure,
     this.onPageMeta,
+    this.onExitState,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -201,6 +209,14 @@ class MiniAppServiceHost {
   /// The device host resets this on every page transition, so the value always
   /// belongs to the page that is on screen.
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
+
+  /// The value `onSaveExitState` returned while the session was closing.
+  ///
+  /// `null` means the page saved nothing (or has no callback), so a state left
+  /// by an older exit must be forgotten. The callback is awaited before the
+  /// engine is destroyed, so the store is written while the page is still
+  /// alive.
+  final Future<void> Function(MiniAppExitState? state)? onExitState;
 
   MiniAppHostBridge? _bridge;
   Future<void> _tail = Future<void>.value();
@@ -301,9 +317,17 @@ class MiniAppServiceHost {
     _bridge = null;
     try {
       if (bridge != null) {
-        // The page is being torn down, so the result envelope is dropped: it is
-        // only there to reject pending calls and clear timers inside the engine.
         await _enqueue(() async {
+          // WeChat asks the page for its exit state before the Mini Program may
+          // be destroyed. A failure here must not stop the teardown: the screen
+          // is already closing, and the last saved state stays valid.
+          try {
+            await _apply(await _command('saveExitState', null));
+          } on Object {
+            // The page is gone or its callback threw.
+          }
+          // The result envelope is dropped: `destroy` only rejects pending
+          // calls and clears timers inside the engine.
           await _command('destroy', null);
         });
       }
@@ -417,6 +441,25 @@ class MiniAppServiceHost {
           final parsed = MiniAppPageMeta.fromJson(meta);
           onPageMeta?.call(parsed.isEmpty ? null : parsed);
         }
+      case 'host.exitState':
+        final payload = message['payload'];
+        if (payload is! Map<String, Object?>) return;
+        final state = payload['state'];
+        if (state == null) {
+          await onExitState?.call(null);
+          return;
+        }
+        if (state is! Map<String, Object?>) return;
+        final route = payload['route'];
+        final expire = state['expireTimeStamp'];
+        if (route is! String || expire is! num) return;
+        await onExitState?.call(
+          MiniAppExitState(
+            route: route,
+            data: state['data'],
+            expireTimeStamp: expire.toInt(),
+          ),
+        );
       case 'console':
         final payload = message['payload'];
         if (payload is Map<String, Object?>) {

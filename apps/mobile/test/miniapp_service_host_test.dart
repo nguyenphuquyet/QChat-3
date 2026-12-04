@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qchat/features/miniapps_host/miniapp_exit_state.dart';
 import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
 import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
 
@@ -98,18 +99,47 @@ class _RecordingStorage implements MiniAppStorageSink {
   }
 }
 
+const MiniAppHostConfig _testConfig = MiniAppHostConfig(
+  appId: 'com.example.hello',
+  appVersion: '1.0.0',
+  runtimeVersion: '1.0.0',
+  baseLibraryVersion: '1.0.0',
+  sessionId: 'session_1',
+  route: 'pages/index/index',
+  pageId: 'p1',
+  theme: 'light',
+  files: <String, String>{'app.json': '{}'},
+  systemInfo: <String, Object?>{'platform': 'ios'},
+);
+
 class _Harness {
   _Harness({
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
     this.onPageMeta,
+    this.onExitState,
     bool canClose = true,
+    Map<String, Object?>? exitState,
   }) : fake = _FakeHost(responder: responder) {
+    config = MiniAppHostConfig(
+      appId: 'com.example.hello',
+      appVersion: '1.0.0',
+      runtimeVersion: '1.0.0',
+      baseLibraryVersion: '1.0.0',
+      sessionId: 'session_1',
+      route: 'pages/index/index',
+      pageId: 'p1',
+      theme: 'light',
+      files: const <String, String>{'app.json': '{}'},
+      systemInfo: const <String, Object?>{'platform': 'ios'},
+      exitState: exitState,
+    );
     host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
-      config: _config,
+      config: config,
       storage: storage,
       onPageMeta: onPageMeta,
+      onExitState: onExitState,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -121,26 +151,15 @@ class _Harness {
 
   final _FakeHost fake;
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
+  final Future<void> Function(MiniAppExitState? state)? onExitState;
   final _RecordingStorage storage = _RecordingStorage();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
   final List<String> toasts = <String>[];
   int closes = 0;
+  late final MiniAppHostConfig config;
   late final MiniAppServiceHost host;
   late final MiniAppHostBridge bridge;
-
-  static const MiniAppHostConfig _config = MiniAppHostConfig(
-    appId: 'com.example.hello',
-    appVersion: '1.0.0',
-    runtimeVersion: '1.0.0',
-    baseLibraryVersion: '1.0.0',
-    sessionId: 'session_1',
-    route: 'pages/index/index',
-    pageId: 'p1',
-    theme: 'light',
-    files: <String, String>{'app.json': '{}'},
-    systemInfo: <String, Object?>{'platform': 'ios'},
-  );
 
   Map<String, Object?> message(int index) =>
       jsonDecode(sent[index]) as Map<String, Object?>;
@@ -415,7 +434,7 @@ void main() {
     final host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
-      config: _Harness._config,
+      config: _testConfig,
       storage: _RecordingStorage(),
       onFailure: (code, message) => failures.add(code),
     );
@@ -441,7 +460,7 @@ void main() {
     final host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
-      config: _Harness._config,
+      config: _testConfig,
       storage: h.storage,
     );
     final bridge = MiniAppHostBridge(
@@ -638,5 +657,106 @@ void main() {
       'API_UNSUPPORTED',
     );
     expect(h.closes, 0);
+  });
+
+  test('boots with the saved exit state', () async {
+    final h = _Harness(
+      exitState: <String, Object?>{
+        'route': 'pages/index/index',
+        'data': <String, Object?>{'draft': 'hello'},
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.fake.commands.first.payload['exitState'], <String, Object?>{
+      'route': 'pages/index/index',
+      'data': <String, Object?>{'draft': 'hello'},
+    });
+  });
+
+  test('asks for the exit state before destroy and forwards it', () async {
+    final states = <MiniAppExitState?>[];
+    final h = _Harness(
+      onExitState: (state) async => states.add(state),
+      responder: (name, payload) => name == 'saveExitState'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.exitState',
+                  'payload': <String, Object?>{
+                    'route': 'pages/index/index',
+                    'state': <String, Object?>{
+                      'data': <String, Object?>{'draft': 'hello'},
+                      'expireTimeStamp': 1700000000000,
+                    },
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    await h.dispose();
+
+    expect(h.fake.names, <String>[
+      'boot',
+      'open',
+      'saveExitState',
+      'destroy',
+    ]);
+    expect(states, hasLength(1));
+    expect(states.single!.route, 'pages/index/index');
+    expect(states.single!.data, <String, Object?>{'draft': 'hello'});
+    expect(states.single!.expireTimeStamp, 1700000000000);
+    expect(h.fake.closed, isTrue);
+  });
+
+  test('a page that saves nothing clears the stored exit state', () async {
+    final states = <MiniAppExitState?>[];
+    final h = _Harness(
+      onExitState: (state) async => states.add(state),
+      responder: (name, payload) => name == 'saveExitState'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.exitState',
+                  'payload': <String, Object?>{
+                    'route': 'pages/index/index',
+                    'state': null,
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    await h.dispose();
+
+    expect(states, <MiniAppExitState?>[null]);
+  });
+
+  test('a failed save still destroys the engine', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'saveExitState'
+          ? _envelope(
+              error: <String, Object?>{
+                'code': 'API_INVALID_ARGUMENT',
+                'message': 'expireTimeStamp must be a number.',
+              },
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    await h.host.dispose();
+
+    expect(h.fake.names, <String>[
+      'boot',
+      'open',
+      'saveExitState',
+      'destroy',
+    ]);
+    expect(h.fake.closed, isTrue);
+    expect(h.errors, isEmpty);
   });
 }

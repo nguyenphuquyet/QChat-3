@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 08b7c14
+Generated: 2026-12-04 — commit 2b1405f
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 264 |
+| VERIFIED | 265 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 503 |
+| MISSING | 502 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -27,7 +27,7 @@ Generated: 2026-12-04 — commit 08b7c14
 
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
+| 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
@@ -45,7 +45,7 @@ Generated: 2026-12-04 — commit 08b7c14
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
+| PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
@@ -57,12 +57,11 @@ Generated: 2026-12-04 — commit 08b7c14
 
 ### Entry chưa có trạng thái cuối (`MISSING`) theo planPhase
 
-<details><summary>PHASE 1: 6 MISSING</summary>
+<details><summary>PHASE 1: 5 MISSING</summary>
 
 - `requirePlugin`
 - `requirePlugin.async`
 - `onShareAppMessage`
-- `onSaveExitState`
 - `moved`
 - `getTabBar`
 
@@ -606,6 +605,7 @@ Generated: 2026-12-04 — commit 08b7c14
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 1 slice 4: trạng thái thoát trang - `onSaveExitState` chạy trên trang trên cùng ngay trước khi engine bị destroy; callback trả `{ data, expireTimeStamp }` (mặc định hết hạn sau 1 ngày), trả không có `data` thì xoá state cũ, `expireTimeStamp` không phải số trả `API_INVALID_ARGUMENT`; device host đẩy `host.exitState` với `{route, state}`; Dart lưu `exit-state.json` riêng của app (ghi atomic, quarantine file hỏng, đọc tối đa 2 MiB, không lẫn `wx.setStorage`), chỉ khôi phục khi lần mở kế tiếp vào đúng route đã lưu rồi xoá state đó, và luôn destroy dù lưu lỗi | PHASE 1 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (686 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 55, harness 63) + `flutter test test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (23 + 5 pass) | Chưa xác minh trên thiết bị; `restartStrategy` (`homePageAndLatestPage`) chưa hỗ trợ nên QChat luôn mở trang entry `app.json` và chỉ khôi phục state khi route trùng; state nằm ngoài `wx.setStorage` nên `wx.clearStorage` không xoá nó |
 | 2026-12-04 | không rõ | PHASE 3 triage: phân loại 31 entry còn `MISSING` - cửa sổ/PiP PC, sự kiện capsule đổi vị trí và `wx.loadBuiltInFontFace` → `BLOCKED` `PLATFORM_LIMITATION` (11); menu share/capsule, chat WeChat, share ticket và thanh toán định kỳ → `DEFERRED` (10); chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat → `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (10); `wx.restartMiniProgram` giữ `MISSING` vì cần dựng lại engine ở host | PHASE 3 | MISSING → BLOCKED 11, DEFERRED 10, UNSUPPORTED 10 | `pnpm docs:compat`; `pnpm check:miniapp` | Chỉ đổi phân loại theo MASTER-PLAN 9, không thêm handler hay fake success; entry `BLOCKED` có `blockerReason`/`unblockCondition`; PHASE 3 còn 1 `MISSING` |
 | 2026-12-04 | không rõ | PHASE 3 slice 12: thoát Mini App - `wx.exitMiniProgram` chỉ nhận trong handler tap (gọi từ `onLoad`/timer trả `API_FAILED`), device host đẩy `host.request` và giữ page call chờ; `MiniAppHostBridge` có `close`/`canClose`, Dart trả success sau khi đóng màn hình Mini App rồi pop một lần dù page gọi lặp, host không có màn hình để đóng trả `API_UNSUPPORTED` | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (683 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 52, harness 63) + `flutter test test/miniapp_service_host_test.dart` (19 pass) | Chưa xác minh trên thiết bị; chỉ đóng màn hình Mini App của QChat, không phải tiến trình WeChat |
 | 2026-12-04 | không rõ | PHASE 3 slice 11: font do WebView nạp - `wx.loadFontFace` kiểm tra `family`/`source`/`desc`/`global`/`scopes` ở host rồi đẩy `view.command` tag `font` (`loadFontFace`) và giữ page call chờ; WebView nạp bằng `FontFace` + `document.fonts.add`, chỉ trả lời khi file đã nạp thật (lỗi thì `API_FAILED`), WebView không có `FontFace` trả `API_UNSUPPORTED`; chỉ nhận `scopes` chứa `webview` (`native` → `API_UNSUPPORTED`), `desc` giới hạn bảy khoá hợp lệ | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (682 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 51, harness 63) | Chưa xác minh trên thiết bị; font chỉ sống trong WebView, `global` là toàn document, nguồn remote phụ thuộc mạng WebView |

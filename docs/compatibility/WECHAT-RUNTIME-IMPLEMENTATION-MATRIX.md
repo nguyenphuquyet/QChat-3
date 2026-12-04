@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 264 |
+| VERIFIED | 265 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 503 |
+| MISSING | 502 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -24,7 +24,7 @@ Base library: 3.18.1 — total entries: 928
 | planPhase | total | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
-| PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
+| PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
@@ -73,7 +73,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0034 | `onPageScroll` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0035 | `onResize` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0036 | `onTabItemTap` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-test-harness/src/host.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-test-harness/test/navigation.test.ts` |
-| MP-0037 | `onSaveExitState` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0037 | `onSaveExitState` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_exit_state.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart` | `packages/miniapp-device-host/test/host.test.ts`<br>`apps/mobile/test/miniapp_service_host_test.dart`<br>`apps/mobile/test/miniapp_exit_state_test.dart` |
 | MP-0038 | `created` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0039 | `attached` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0040 | `ready` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |

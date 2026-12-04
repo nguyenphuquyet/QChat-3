@@ -24,7 +24,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 1 |
+| PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
@@ -57,6 +57,11 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   và `toDataURL`, map/camera command qua view bridge.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
+- **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi
+  engine bị destroy, trả `{ data, expireTimeStamp }`; device host đẩy
+  `host.exitState`, Dart lưu `exit-state.json` riêng của app và khôi phục thành
+  `this.exitState` ở lần mở kế tiếp nếu route trùng. Chưa có `restartStrategy`
+  (`homePageAndLatestPage`), nên QChat luôn mở trang entry.
 
 ## Những gì chưa đi hết chuỗi
 

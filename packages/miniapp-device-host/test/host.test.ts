@@ -1982,3 +1982,113 @@ test("wx.exitMiniProgram is a host request only from a tap handler", async () =>
   await settle();
   assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["tap:ok"]);
 });
+
+/** A page that reads `this.exitState` on load and saves one before exit. */
+function exitStateFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX, ABOUT], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="state">{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "none" },
+      onLoad() {
+        this.setData({
+          note: this.exitState === undefined ? "state:none" : "state:" + this.exitState.draft,
+        });
+      },
+      onSaveExitState() {
+        return { data: { draft: this.data.note }, expireTimeStamp: Date.now() + 86400000 };
+      }
+    });`,
+    [`${ABOUT}.json`]: "{}",
+    [`${ABOUT}.wxml`]: `<view><text class="title">About</text></view>`,
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: "Page({});",
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`exit state fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  delete sources[`${INDEX}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("onSaveExitState runs before destroy and restores on the same route", async () => {
+  const device = createDeviceHost(config({ files: exitStateFixture() }));
+  const opened = must(device.command("open", {}));
+  assert.ok(texts(rendered(opened)).includes("state:none"));
+
+  // The page's callback result reaches the Dart host with its expiry.
+  const saved = must(device.command("saveExitState"));
+  const message = saved.messages.find((entry) => entry.kind === "host.exitState");
+  assert.ok(message, "expected a host.exitState message");
+  const payload = message.payload as {
+    route: string;
+    state: { data: Record<string, unknown>; expireTimeStamp: number } | null;
+  };
+  assert.equal(payload.route, INDEX);
+  assert.ok(payload.state, "expected saved state");
+  assert.deepEqual(payload.state.data, { draft: "state:none" });
+  assert.ok(payload.state.expireTimeStamp > Date.now());
+
+  // The next launch with that state exposes it as `this.exitState`.
+  const restored = createDeviceHost(
+    config({
+      files: exitStateFixture(),
+      exitState: { route: INDEX, data: { draft: "hello" } },
+    }),
+  );
+  assert.ok(texts(rendered(must(restored.command("open", {})))).includes("state:hello"));
+
+  // State saved for another route is not handed to this page.
+  const other = createDeviceHost(
+    config({
+      files: exitStateFixture(),
+      exitState: { route: ABOUT, data: { draft: "wrong" } },
+    }),
+  );
+  assert.ok(texts(rendered(must(other.command("open", {})))).includes("state:none"));
+});
+
+test("saveExitState clears the state when the page has no callback", () => {
+  const device = createDeviceHost(config());
+  must(device.command("open", {}));
+  const saved = must(device.command("saveExitState"));
+  const message = saved.messages.find((entry) => entry.kind === "host.exitState");
+  assert.ok(message, "expected a host.exitState message");
+  const payload = message.payload as { route: string; state: unknown };
+  assert.equal(payload.route, INDEX);
+  assert.equal(payload.state, null);
+
+  // A session that never booted has nothing to ask, and saves nothing.
+  const fresh = createDeviceHost(config());
+  const idle = must(fresh.command("saveExitState"));
+  assert.equal(idle.messages.some((entry) => entry.kind === "host.exitState"), false);
+});
+
+test("saveExitState rejects an invalid callback result instead of guessing", () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "none" },
+      onSaveExitState() { return { data: { note: "x" }, expireTimeStamp: "later" }; }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error("invalid exit state fixture did not compile");
+  delete sources[`${INDEX}.wsx`];
+  const device = createDeviceHost(
+    config({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } }),
+  );
+  must(device.command("open", {}));
+  const saved = device.command("saveExitState");
+  assert.equal(saved.ok, false);
+  assert.equal(saved.error?.code, "API_INVALID_ARGUMENT");
+  assert.equal(saved.messages.some((entry) => entry.kind === "host.exitState"), false);
+});

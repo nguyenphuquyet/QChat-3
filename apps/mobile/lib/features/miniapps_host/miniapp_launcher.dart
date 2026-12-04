@@ -21,6 +21,7 @@ import '../../core/localization/strings.dart';
 import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
 import 'miniapp_crash_reporter.dart';
+import 'miniapp_exit_state.dart';
 import 'miniapp_host_screen.dart';
 import 'miniapp_installer.dart';
 import 'miniapp_js_engine.dart';
@@ -262,6 +263,17 @@ Future<void> openInstalledMiniApp(
     crashReporter?.setActive(identity);
     final storage = MiniAppAppStorage(directory: installed.appDirectory);
     final loaded = await storage.load();
+    final exitStateStore = MiniAppExitStateStore(
+      directory: installed.appDirectory,
+    );
+    final savedExitState = await exitStateStore.load();
+    // The state belongs to the next cold start of the route it was saved for.
+    // Consume it here, so a second launch without a new save starts clean.
+    final restoreExitState =
+        savedExitState != null && savedExitState.route == installed.entry
+        ? savedExitState
+        : null;
+    if (restoreExitState != null) await exitStateStore.clear();
     final bundle = await rootBundle.loadString(miniAppDeviceHostAsset);
     if (!context.mounted) return;
     await onOpened?.call();
@@ -283,6 +295,8 @@ Future<void> openInstalledMiniApp(
           files: installed.files,
           storage: storage,
           storedValues: loaded.values,
+          exitState: restoreExitState,
+          exitStateStore: exitStateStore,
           bundle: bundle,
           identity: identity,
           telemetry: telemetry,
@@ -391,6 +405,8 @@ class _MiniAppSessionScreen extends StatefulWidget {
     required this.files,
     required this.storage,
     required this.storedValues,
+    required this.exitState,
+    required this.exitStateStore,
     required this.bundle,
     required this.identity,
     this.onAbout,
@@ -408,6 +424,8 @@ class _MiniAppSessionScreen extends StatefulWidget {
   final Map<String, String> files;
   final MiniAppAppStorage storage;
   final Map<String, Object?> storedValues;
+  final MiniAppExitState? exitState;
+  final MiniAppExitStateStore exitStateStore;
   final String bundle;
   final MiniAppPackageIdentity identity;
   final MiniAppTelemetry? telemetry;
@@ -465,9 +483,22 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         files: widget.files,
         storage: widget.storedValues,
         systemInfo: systemInfo,
+        exitState: widget.exitState == null
+            ? null
+            : <String, Object?>{
+                'route': widget.exitState!.route,
+                'data': widget.exitState!.data,
+              },
       ),
       storage: widget.storage,
       onPageMeta: _onPageMeta,
+      onExitState: (state) async {
+        if (state == null) {
+          await widget.exitStateStore.clear();
+          return;
+        }
+        await widget.exitStateStore.save(state);
+      },
       onFailure: (code, message) {
         if (!_launched) return;
         widget.telemetry?.recordEvent(

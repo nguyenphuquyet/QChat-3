@@ -44,6 +44,9 @@ export const SDK_SOURCE = String.raw`
   var stack = [];
   var opened = new Set();
   var launchOptions = { path: "", query: {}, scene: 1001 };
+  // The last onSaveExitState value, waiting for the first page of the next
+  // launch. It is not part of wx.getLaunchOptionsSync, which never carries it.
+  var launchExitState = null;
   var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
   var timers = new Set();
   var calls = Object.create(null);
@@ -1290,6 +1293,14 @@ export const SDK_SOURCE = String.raw`
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
     page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
+    // WeChat exposes the state the last exit saved as this.exitState on the
+    // page it restores. Only the first page of a launch receives it.
+    if (stack.length === 1) {
+      if (launchExitState !== null && launchExitState.route === route) {
+        page.exitState = clone(launchExitState.data);
+      }
+      launchExitState = null;
+    }
     firePageEvent("beforePageLoad", page, activeRoute);
     try {
       if (typeof options.onLoad === "function") options.onLoad.call(page, clone(query || {}));
@@ -1475,10 +1486,69 @@ export const SDK_SOURCE = String.raw`
       query: value.query && typeof value.query === "object" ? clone(value.query) : {},
       scene: typeof value.scene === "number" ? value.scene : 1001
     };
+    var exitState = value.exitState;
+    if (exitState && typeof exitState === "object" &&
+      typeof exitState.route === "string" && exitState.data !== undefined) {
+      launchExitState = { route: exitState.route, data: clone(exitState.data) };
+    } else {
+      launchExitState = null;
+    }
     if (app && typeof app.onLaunch === "function") app.onLaunch.call(app, value);
     if (app && typeof app.onShow === "function") app.onShow.call(app, value);
     callAppListeners("show", [value]);
     return { ok: true };
+  };
+  // WeChat calls onSaveExitState right before the Mini Program may be
+  // destroyed, so the page can hand back { data, expireTimeStamp }. The next
+  // cold start exposes that data as this.exitState on the page it restores.
+  // Expiry defaults to one day, and only the latest result is kept.
+  globalThis.__qchatSaveExitState = function () {
+    var page = stack[stack.length - 1];
+    if (!page) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
+    var callback = pageOptions(page).onSaveExitState;
+    if (typeof callback !== "function") {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    var result = callback.call(page);
+    if (result === undefined || result === null) {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    if (typeof result !== "object" || Array.isArray(result)) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState must return { data, expireTimeStamp }."
+      };
+    }
+    var data = result.data;
+    if (data === undefined) {
+      return { ok: true, pageId: page.pageId, route: page.route, state: null };
+    }
+    var stored;
+    try {
+      stored = clone(data);
+    } catch (error) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState data must be JSON-compatible."
+      };
+    }
+    var expire = result.expireTimeStamp;
+    if (expire === undefined || expire === null) expire = Date.now() + 24 * 60 * 60 * 1000;
+    if (typeof expire !== "number" || !isFinite(expire)) {
+      return {
+        ok: false,
+        code: "API_INVALID_ARGUMENT",
+        message: "onSaveExitState expireTimeStamp must be a number."
+      };
+    }
+    return {
+      ok: true,
+      pageId: page.pageId,
+      route: page.route,
+      state: { data: stored, expireTimeStamp: expire }
+    };
   };
   globalThis.__qchatAppHide = function () {
     if (app && typeof app.onHide === "function") app.onHide.call(app);

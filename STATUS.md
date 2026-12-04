@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 264 |
+| VERIFIED | 265 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 503 |
+| MISSING | 502 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6339,9 +6339,17 @@ automatic-repayment signing are `DEFERRED`; the sticker-topic, inquiries, real
 name, half-screen Mini Program, top-bar text and translation-menu APIs are
 `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`. `wx.restartMiniProgram` stays
 `MISSING` because it needs a host-level engine rebuild that has not been built
-yet. PHASE 1
+yet. PHASE 1 also delivered the page exit state: `onSaveExitState` runs on the
+top page right before the engine is destroyed, returns
+`{ data, expireTimeStamp }` (expiry defaults to one day) and the device host
+forwards it as `host.exitState`; the Dart host writes it to an app-private
+`exit-state.json` (atomic write, corrupt file quarantined, 2 MiB read cap,
+separate from `wx.setStorage`), restores it as `this.exitState` only when the
+next launch opens the same route, then consumes it; a callback that saves
+nothing clears the old state, and teardown still destroys the engine when the
+save fails. PHASE 1
 still misses
-`requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
+`requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
 `MISSING`.
 
@@ -6371,6 +6379,11 @@ still misses
   share/capsule menu and the client-only sticker-topic, inquiries, real-name,
   half-screen, top-bar-text and translation-menu features; classifying them
   changed statuses only — no handler, no fake success path was added.
+- `onSaveExitState` keeps WeChat's data shape, but `restartStrategy`
+  (`homePageAndLatestPage`) is not implemented: QChat always opens the entry
+  route, so a saved state is restored only when that route matches and is
+  dropped otherwise. The state lives beside `storage.json`, not inside
+  `wx.setStorage`, so `wx.clearStorage` does not erase it. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6378,8 +6391,9 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (683 tests, 0 fail), `flutter test
-test/miniapp_service_host_test.dart` (19 tests), `flutter analyze --no-pub`,
+`pnpm test:miniapp` (686 tests, 0 fail), `flutter test
+test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (23 + 5
+tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding
 `apps/mobile/assets/miniapp/service-host.js` and the view-web/device-host
 bundles. The mobile Material scan is unchanged; no Flutter widget was added. The
