@@ -58,8 +58,9 @@ architecture.
    over earlier ones; lifetimes and observers compose. Nested behavior lists are
    merged once per chain.
 8. A page's `.json` is parsed, carried as `page.config` and its
-   `usingComponents` is honoured at build time. Window keys are recorded but not
-   drawn, because the session has no title bar (ADR 041/044).
+   `usingComponents` is honoured at build time. Window keys are recorded and,
+   since PHASE 3, drive the WebView-drawn navigation bar; there is still no
+   Flutter/Material title bar (ADR 041/044 and the ADR 044 amendment).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

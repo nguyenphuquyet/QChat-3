@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 219 |
+| VERIFIED | 222 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 579 |
+| MISSING | 576 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 44 | 0 | 0 | 59 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -270,10 +270,10 @@ Base library: 3.18.1 — total entries: 928
 | MP-0231 | `wx.hideLoading` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0232 | `wx.enableAlertBeforeUnload` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0233 | `wx.disableAlertBeforeUnload` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0234 | `wx.showNavigationBarLoading` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0235 | `wx.setNavigationBarTitle` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0236 | `wx.setNavigationBarColor` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0237 | `wx.hideNavigationBarLoading` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0234 | `wx.showNavigationBarLoading` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0235 | `wx.setNavigationBarTitle` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0236 | `wx.setNavigationBarColor` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0237 | `wx.hideNavigationBarLoading` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-contracts/src/renderer.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0238 | `wx.hideHomeButton` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0239 | `wx.setBackgroundTextStyle` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0240 | `wx.setBackgroundColor` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |

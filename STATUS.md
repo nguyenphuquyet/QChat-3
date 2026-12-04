@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime compatibility plan:** `IN PROGRESS` — see section 23 and
-  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 219 `VERIFIED`,
-  579 `MISSING`; no entry has a final status yet.
+  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 222 `VERIFIED`,
+  576 `MISSING`; no entry has a final status yet.
 - **Last updated:** 2026-12-04
 
 ## 1. Where the work stands
@@ -6253,23 +6253,29 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 219 |
+| VERIFIED | 222 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 579 |
+| MISSING | 576 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
-PHASE 0 is closed. PHASE 1 is in progress: this turn delivered the page view
-lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end (WebView
-scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`, plain
-arguments, dedupe and 50 px bottom threshold), on top of `require.async`, page
-and component `groupSetData`, and the tab-bar regression guard, all with
-behavioral tests. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
-`onTabItemTap`, `onShareAppMessage`, `onSaveExitState`, `moved` and `getTabBar`.
+PHASE 0 is closed. PHASE 1 and PHASE 3 are in progress. PHASE 1 delivered the
+page view lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end
+(WebView scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`,
+plain arguments, dedupe and 50 px bottom threshold), on top of `require.async`,
+page and component `groupSetData`, and the tab-bar regression guard. PHASE 3
+delivered the navigation bar: the WebView draws it from app `window` plus page
+config, `<page-meta>` and `wx.setNavigationBarTitle`/
+`wx.showNavigationBarLoading`/`wx.hideNavigationBarLoading`/
+`wx.setNavigationBarColor`, with the back button following `pageDepth`; the host
+sends one validated `view.chrome` snapshot and the Dart host forwards it to the
+WebView. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
+`onTabItemTap`, `onShareAppMessage`, `onSaveExitState`, `moved` and `getTabBar`;
+PHASE 3 still misses the tab bar and its control APIs.
 
 ### 23.3 Honest limits
 
@@ -6279,8 +6285,9 @@ behavioral tests. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
 - The Dart host currently answers only `wx.showToast`; network, media, location
   and socket operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
-- Navigation bar and tab bar are not yet composed around the page tree by the
-  render session, so their control APIs stay `MISSING` until PHASE 3.
+- Navigation bar is now drawn by the WebView itself (not a Flutter/Material
+  bar); the tab bar is still not composed around the page tree by the render
+  session, so tab-bar control APIs stay `MISSING` until the next PHASE 3 slice.
 - Skyline, cross–Mini Program navigation, WeChat account/privacy services and
   real advertisements stay `BLOCKED`/`UNSUPPORTED` with the reasons and unblock
   conditions recorded in PROGRESS part D.
@@ -6289,6 +6296,7 @@ behavioral tests. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (616 tests, 0 fail), `pnpm typecheck`, and
-`pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`.
-The mobile Material scan is unchanged; no Flutter widget was added.
+`pnpm test:miniapp` (628 tests, 0 fail), `pnpm typecheck`, and
+`pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
+and the view-web/device-host bundles. The mobile Material scan is unchanged; no
+Flutter widget was added.

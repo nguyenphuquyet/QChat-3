@@ -485,6 +485,45 @@
       milestone: "M7"
     },
     {
+      name: "wx.setNavigationBarTitle",
+      summary: "Set the navigation bar title the WebView draws.",
+      params: [p("title", "string", true, "Navigation bar title.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.showNavigationBarLoading",
+      summary: "Show the navigation bar loading indicator.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideNavigationBarLoading",
+      summary: "Hide the navigation bar loading indicator.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.setNavigationBarColor",
       summary: "Set the developer-owned navigation bar colors.",
       params: [
@@ -1474,6 +1513,7 @@
   var VIEW_RENDER_EVENT = "view.render";
   var VIEW_THEME_EVENT = "view.theme";
   var VIEW_DESTROY_EVENT = "view.destroy";
+  var VIEW_CHROME_EVENT = "view.chrome";
   var VIEW_COMMAND_EVENT = "view.command";
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
@@ -5114,6 +5154,10 @@ true;`;
     return asyncCall("wx.hideLoading", {}, options);
   };
 
+  wx.setNavigationBarTitle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setNavigationBarTitle", { title: requiredString(opts, "title") }, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
@@ -5131,6 +5175,12 @@ true;`;
     if (opts.backgroundColor !== undefined) params.backgroundColor = opts.backgroundColor;
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
+  };
+  wx.showNavigationBarLoading = function (options) {
+    return asyncCall("wx.showNavigationBarLoading", {}, options);
+  };
+  wx.hideNavigationBarLoading = function (options) {
+    return asyncCall("wx.hideNavigationBarLoading", {}, options);
   };
   wx.showActionSheet = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -6612,6 +6662,8 @@ true;`;
     const pendingCommands = /* @__PURE__ */ new Map();
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
+    const navigationByPage = /* @__PURE__ */ new Map();
+    let pageDepth = 0;
     function push(message) {
       if (outbox.length >= MAX_MESSAGES) return;
       outbox.push(message);
@@ -6627,6 +6679,57 @@ true;`;
       }
     });
     const tabPages = readTabPages(pkg);
+    const HEX_COLOR2 = /^#[0-9a-fA-F]{6}$/;
+    function readHexColor(value) {
+      if (typeof value !== "string") return null;
+      if (/^#[0-9a-fA-F]{3}$/.test(value)) {
+        return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`.toLowerCase();
+      }
+      return HEX_COLOR2.test(value) ? value.toLowerCase() : null;
+    }
+    function navigationTextColor(value) {
+      return value === "white" ? "#ffffff" : "#000000";
+    }
+    function navigationState(pageId) {
+      let state = navigationByPage.get(pageId);
+      if (!state) {
+        state = { loading: false };
+        navigationByPage.set(pageId, state);
+      }
+      return state;
+    }
+    function chromeFor(pageId) {
+      if (pageId === null) return { navigation: null };
+      const record = openPages.get(pageId);
+      if (!record) return { navigation: null };
+      const page = record.page.config;
+      const appWindow = isRecord2(pkg.app.window) ? pkg.app.window : {};
+      const meta = pageMetaByPage.get(pageId) ?? null;
+      const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
+      if (style === "custom") return { navigation: null };
+      const state = navigationState(pageId);
+      const configTitle = typeof page.navigationBarTitleText === "string" ? page.navigationBarTitleText : typeof appWindow.navigationBarTitleText === "string" ? appWindow.navigationBarTitleText : "";
+      const title = state.title ?? (meta?.navigationBarTitleText !== void 0 ? meta.navigationBarTitleText : configTitle);
+      const background = state.backgroundColor ?? readHexColor(
+        meta?.navigationBarBackgroundColor ?? page.navigationBarBackgroundColor ?? appWindow.navigationBarBackgroundColor
+      ) ?? "#ffffff";
+      const frontColor = state.frontColor ?? navigationTextColor(
+        meta?.navigationBarTextStyle ?? page.navigationBarTextStyle ?? appWindow.navigationBarTextStyle
+      );
+      return {
+        navigation: {
+          visible: true,
+          title: title.slice(0, 256),
+          backgroundColor: background,
+          frontColor,
+          loading: state.loading,
+          back: pageDepth > 1
+        }
+      };
+    }
+    function pushChrome() {
+      push({ kind: VIEW_CHROME_EVENT, payload: chromeFor(currentPageId) });
+    }
     function wxsFor(page) {
       if (!page.wxml.wxs) return null;
       let runtime = wxsRuntimes.get(page.wxml);
@@ -6720,6 +6823,7 @@ true;`;
             ...withCss ? { css } : {}
           }
         });
+        pushChrome();
       } finally {
         rendering = false;
         flushPending();
@@ -6803,6 +6907,7 @@ true;`;
           if (entry.pageId === pageId) componentInstances.delete(key);
         }
         pageMetaByPage.delete(pageId);
+        navigationByPage.delete(pageId);
         openPages.delete(pageId);
         if (currentPageId === pageId) {
           currentPageId = null;
@@ -6921,6 +7026,7 @@ true;`;
         if (currentPageId === null) return;
         pageMetaByPage.delete(currentPageId);
         push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: null } });
+        pushChrome();
         return;
       }
       if (!validatePageMeta(detail.meta)) {
@@ -6928,7 +7034,12 @@ true;`;
       }
       if (currentPageId === null) return;
       pageMetaByPage.set(currentPageId, detail.meta);
+      const state = navigationState(currentPageId);
+      if (detail.meta.navigationBarTitleText !== void 0) delete state.title;
+      if (detail.meta.navigationBarBackgroundColor !== void 0) delete state.backgroundColor;
+      if (detail.meta.navigationBarTextStyle !== void 0) delete state.frontColor;
       push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
+      pushChrome();
     }
     function ackNavigator(requestId, result) {
       commandSeq += 1;
@@ -7167,12 +7278,20 @@ true;`;
         pkg.pages.get(parsed.route)?.config
       );
       const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
-      return refusal ? { ok: false, error: refusal } : { ok: true };
+      if (refusal) return { ok: false, error: refusal };
+      if (kind === "open") pageDepth += 1;
+      else if (kind === "reLaunch" || kind === "switchTab") pageDepth = 1;
+      else if (pageDepth < 1) pageDepth = 1;
+      pushChrome();
+      return { ok: true };
     }
     function navigateBackTo(delta) {
       const step = sdk.back(delta);
       const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
-      return refusal ? { ok: false, error: refusal } : { ok: true };
+      if (refusal) return { ok: false, error: refusal };
+      pageDepth = Math.max(1, pageDepth - delta);
+      pushChrome();
+      return { ok: true };
     }
     function navigate(request) {
       const method = request.method;
@@ -7213,11 +7332,62 @@ true;`;
           return false;
       }
     }
+    function navigationBarRequest(request) {
+      const pageId = currentPageId;
+      if (request.method === "wx.setNavigationBarTitle") {
+        if (pageId === null) {
+          respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+          return true;
+        }
+        const title = request.params.title;
+        if (typeof title !== "string" || title.length === 0 || title.length > 256) {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "title must be a non-empty string." } });
+          return true;
+        }
+        navigationState(pageId).title = title;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (request.method === "wx.showNavigationBarLoading" || request.method === "wx.hideNavigationBarLoading") {
+        if (pageId === null) {
+          respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+          return true;
+        }
+        navigationState(pageId).loading = request.method === "wx.showNavigationBarLoading";
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (request.method === "wx.setNavigationBarColor") {
+        if (pageId === null) {
+          respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+          return true;
+        }
+        const frontColor = readHexColor(request.params.frontColor);
+        const backgroundColor = readHexColor(request.params.backgroundColor);
+        if (frontColor === null || backgroundColor === null) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "frontColor and backgroundColor must be #RRGGBB." }
+          });
+          return true;
+        }
+        const state = navigationState(pageId);
+        state.frontColor = frontColor;
+        state.backgroundColor = backgroundColor;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      return false;
+    }
     function onRequest(request) {
       try {
         if (request.method.startsWith("wx.navigate") || request.method === "wx.redirectTo" || request.method === "wx.reLaunch" || request.method === "wx.switchTab") {
           if (navigate(request)) return;
         }
+        if (navigationBarRequest(request)) return;
         if (storageRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
@@ -7289,6 +7459,8 @@ true;`;
       }
       const pageQuery = payload.query === void 0 ? query : asObject(payload.query, "query");
       ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
+      pageDepth = 1;
+      pushChrome();
     }
     function event(payload) {
       const handler = stringField(payload.handler, "handler");

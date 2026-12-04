@@ -15,6 +15,8 @@ import {
   HOST_MODAL_EVENT,
   HOST_MODAL_RESULT_EVENT,
   HOST_NAVIGATION_BAR_EVENT,
+  HOST_NAVIGATION_BAR_TITLE_EVENT,
+  HOST_NAVIGATION_LOADING_EVENT,
   HOST_TAB_BAR_EVENT,
   HOST_TOAST_EVENT,
   MemoryClipboardAdapter,
@@ -494,6 +496,19 @@ test("bars: navigation bar and tab bar style are host events, not page CSS", asy
   assert.equal(tab.ok, true);
   assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { color: "#333333", borderStyle: "black" } });
 
+  const title = await h.call("wx.setNavigationBarTitle", { title: "Chat" });
+  assert.equal(title.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_NAVIGATION_BAR_TITLE_EVENT, payload: { title: "Chat" } });
+  const emptyTitle = await h.call("wx.setNavigationBarTitle", { title: "" });
+  assert.equal(!emptyTitle.ok && emptyTitle.error.code, "API_INVALID_ARGUMENT");
+
+  const shown = await h.call("wx.showNavigationBarLoading");
+  assert.equal(shown.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_NAVIGATION_LOADING_EVENT, payload: { visible: true } });
+  const hidden = await h.call("wx.hideNavigationBarLoading");
+  assert.equal(hidden.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_NAVIGATION_LOADING_EVENT, payload: { visible: false } });
+
   const empty = await h.call("wx.setTabBarStyle", {});
   assert.equal(!empty.ok && empty.error.code, "API_INVALID_ARGUMENT");
   const border = await h.call("wx.setTabBarStyle", { borderStyle: "grey" });
@@ -502,6 +517,10 @@ test("bars: navigation bar and tab bar style are host events, not page CSS", asy
   const noSurface = createHarness({ noEmit: true });
   const unsupported = await noSurface.call("wx.setNavigationBarColor", { frontColor: "#000000", backgroundColor: "#ffffff" });
   assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+  const noTitle = await noSurface.call("wx.setNavigationBarTitle", { title: "Chat" });
+  assert.equal(!noTitle.ok && noTitle.error.code, "API_UNSUPPORTED");
+  const noLoading = await noSurface.call("wx.showNavigationBarLoading");
+  assert.equal(!noLoading.ok && noLoading.error.code, "API_UNSUPPORTED");
 });
 
 test("tab bar: a package without a tab bar rejects the style call", async () => {

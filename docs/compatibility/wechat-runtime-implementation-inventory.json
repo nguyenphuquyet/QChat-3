@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 219,
+    "VERIFIED": 222,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 579,
+    "MISSING": 576,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 41,
+      "VERIFIED": 44,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 62,
+      "MISSING": 59,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -151,10 +151,10 @@
       "NOT_APPLICABLE": 0
     },
     "3. Giao diện": {
-      "VERIFIED": 32,
+      "VERIFIED": 35,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 44,
+      "MISSING": 41,
       "BLOCKED": 22,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -5611,11 +5611,25 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -5631,11 +5645,25 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -5654,12 +5682,20 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
-        "packages/miniapp-service-runtime/src/api-host.ts"
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts",
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -5677,11 +5713,25 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

@@ -47,6 +47,8 @@ export const HOST_LOADING_EVENT = "host.loading" as const;
 export const HOST_MODAL_EVENT = "host.modal" as const;
 export const HOST_MODAL_RESULT_EVENT = "host.modalResult" as const;
 export const HOST_NAVIGATION_BAR_EVENT = "host.navigationBar" as const;
+export const HOST_NAVIGATION_BAR_TITLE_EVENT = "host.navigationBarTitle" as const;
+export const HOST_NAVIGATION_LOADING_EVENT = "host.navigationBarLoading" as const;
 export const HOST_TAB_BAR_EVENT = "host.tabBar" as const;
 export const HOST_ACTION_SHEET_EVENT = "host.actionSheet" as const;
 export const HOST_ACTION_SHEET_RESULT_EVENT = "host.actionSheetResult" as const;
@@ -747,6 +749,22 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     return { url };
   }
 
+  function setNavigationBarTitle(id: string, method: string, params: Record<string, unknown>): void {
+    const title = readString(params.title, 256);
+    if (title === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "title must be a non-empty string."));
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    options.emit?.(HOST_NAVIGATION_BAR_TITLE_EVENT, { title });
+    return answer(id, method, success());
+  }
+
+  function setNavigationBarLoading(id: string, method: string, visible: boolean): void {
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    options.emit?.(HOST_NAVIGATION_LOADING_EVENT, { visible });
+    return answer(id, method, success());
+  }
+
   function setNavigationBarColor(id: string, method: string, params: Record<string, unknown>): void {
     const frontColor = readColor(params.frontColor);
     const backgroundColor = readColor(params.backgroundColor);
@@ -1381,8 +1399,14 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         case "wx.hideLoading":
           options.emit?.(HOST_LOADING_EVENT, { visible: false });
           return answer(id, method, success());
+        case "wx.setNavigationBarTitle":
+          return setNavigationBarTitle(id, method, params);
         case "wx.setNavigationBarColor":
           return setNavigationBarColor(id, method, params);
+        case "wx.showNavigationBarLoading":
+          return setNavigationBarLoading(id, method, true);
+        case "wx.hideNavigationBarLoading":
+          return setNavigationBarLoading(id, method, false);
         case "wx.setTabBarStyle":
           return setTabBarStyle(id, method, params);
         case "wx.showActionSheet":

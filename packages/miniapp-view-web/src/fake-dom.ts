@@ -87,7 +87,12 @@ function matchesSelector(element: FakeElement, selector: string): boolean {
       const classes = (element.getAttribute("class") ?? "").split(/\s+/).filter((entry) => entry.length > 0);
       if (!classes.includes(part.value)) return false;
     }
-    if (part.kind === "attr" && (element.getAttribute(part.name ?? "") ?? "") !== part.value) return false;
+    if (part.kind === "attr") {
+      const actual = element.getAttribute(part.name ?? "");
+      // CSS `[attr]` means "the attribute is present"; a missing attribute is
+      // never equal to the empty string.
+      if (part.value === "" ? actual === null : actual !== part.value) return false;
+    }
   }
   return true;
 }
@@ -268,7 +273,12 @@ export class FakeElement implements DomElementLike {
 
 export class FakeDocument implements DomDocumentLike {
   readonly documentElement = new FakeElement("html");
+  readonly head = new FakeElement("head");
   private readonly byId = new Map<string, FakeElement>();
+
+  constructor() {
+    this.documentElement.appendChild(this.head);
+  }
 
   createElement(tag: string): FakeElement {
     return new FakeElement(tag);

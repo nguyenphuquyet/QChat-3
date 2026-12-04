@@ -28,6 +28,7 @@ import {
   PAGE_META_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
+  VIEW_CHROME_EVENT,
   VIEW_DESTROY_EVENT,
   VIEW_RENDER_EVENT,
   VIEW_THEME_EVENT,
@@ -50,6 +51,7 @@ import {
   type RenderNode,
   type RenderPayload,
   type ResolvedTheme,
+  type ViewChrome,
   type ViewCommand,
   type ViewCommandReply,
   type ViewEvent,
@@ -111,6 +113,7 @@ export interface DeviceStorageMessage {
 export type DeviceMessage =
   | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
   | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
+  | { kind: typeof VIEW_CHROME_EVENT; payload: ViewChrome }
   | { kind: typeof VIEW_COMMAND_EVENT; payload: ViewCommand }
   | { kind: typeof VIEW_DESTROY_EVENT; payload: Record<string, never> }
   | { kind: "host.request"; payload: DeviceRequestMessage }
@@ -161,6 +164,14 @@ const MAX_MESSAGES = 256;
 interface OpenPage {
   page: DevicePage;
   data: Record<string, unknown>;
+}
+
+/** The navigation-bar state `wx.setNavigationBar*` changed for one page. */
+interface NavigationState {
+  title?: string;
+  backgroundColor?: string;
+  frontColor?: string;
+  loading: boolean;
 }
 
 interface ComponentInstance {
@@ -324,6 +335,10 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   let commandSeq = 0;
   /** Metadata the active `<page-meta>` reported, per open page. */
   const pageMetaByPage = new Map<string, PageMeta>();
+  /** Navigation-bar values `wx.*` set, per open page; they win over config. */
+  const navigationByPage = new Map<string, NavigationState>();
+  /** Pages below the current one; a back affordance exists when this is > 1. */
+  let pageDepth = 0;
 
   function push(message: DeviceMessage): void {
     if (outbox.length >= MAX_MESSAGES) return;
@@ -343,6 +358,82 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   });
 
   const tabPages = readTabPages(pkg);
+
+  const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+  function readHexColor(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    if (/^#[0-9a-fA-F]{3}$/.test(value)) {
+      return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`.toLowerCase();
+    }
+    return HEX_COLOR.test(value) ? value.toLowerCase() : null;
+  }
+
+  function navigationTextColor(value: unknown): string {
+    return value === "white" ? "#ffffff" : "#000000";
+  }
+
+  function navigationState(pageId: string): NavigationState {
+    let state = navigationByPage.get(pageId);
+    if (!state) {
+      state = { loading: false };
+      navigationByPage.set(pageId, state);
+    }
+    return state;
+  }
+
+  /**
+   * The chrome the WebView should draw for one page. The app `window` block is
+   * the default, the page config overrides it, `<page-meta>` overrides both and
+   * `wx.setNavigationBar*` (the last writer) wins on top.
+   */
+  function chromeFor(pageId: string | null): ViewChrome {
+    if (pageId === null) return { navigation: null };
+    const record = openPages.get(pageId);
+    if (!record) return { navigation: null };
+    const page = record.page.config;
+    const appWindow = isRecord(pkg.app.window) ? pkg.app.window : {};
+    const meta = pageMetaByPage.get(pageId) ?? null;
+    const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
+    if (style === "custom") return { navigation: null };
+    const state = navigationState(pageId);
+    const configTitle =
+      typeof page.navigationBarTitleText === "string"
+        ? page.navigationBarTitleText
+        : typeof appWindow.navigationBarTitleText === "string"
+          ? appWindow.navigationBarTitleText
+          : "";
+    const title =
+      state.title ??
+      (meta?.navigationBarTitleText !== undefined ? meta.navigationBarTitleText : configTitle);
+    const background =
+      state.backgroundColor ??
+      readHexColor(
+        meta?.navigationBarBackgroundColor ??
+          page.navigationBarBackgroundColor ??
+          appWindow.navigationBarBackgroundColor,
+      ) ??
+      "#ffffff";
+    const frontColor =
+      state.frontColor ??
+      navigationTextColor(
+        meta?.navigationBarTextStyle ?? page.navigationBarTextStyle ?? appWindow.navigationBarTextStyle,
+      );
+    return {
+      navigation: {
+        visible: true,
+        title: title.slice(0, 256),
+        backgroundColor: background,
+        frontColor,
+        loading: state.loading,
+        back: pageDepth > 1,
+      },
+    };
+  }
+
+  function pushChrome(): void {
+    push({ kind: VIEW_CHROME_EVENT, payload: chromeFor(currentPageId) });
+  }
 
   function wxsFor(page: DevicePage): WxsRuntime | null {
     if (!page.wxml.wxs) return null;
@@ -448,6 +539,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
           ...(withCss ? { css } : {}),
         },
       });
+      pushChrome();
     } finally {
       rendering = false;
       flushPending();
@@ -535,6 +627,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         if (entry.pageId === pageId) componentInstances.delete(key);
       }
       pageMetaByPage.delete(pageId);
+      navigationByPage.delete(pageId);
       openPages.delete(pageId);
       if (currentPageId === pageId) {
         currentPageId = null;
@@ -673,6 +766,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (currentPageId === null) return;
       pageMetaByPage.delete(currentPageId);
       push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: null } });
+      pushChrome();
       return;
     }
     if (!validatePageMeta(detail.meta)) {
@@ -680,7 +774,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
     if (currentPageId === null) return;
     pageMetaByPage.set(currentPageId, detail.meta);
+    // A page-meta that re-declares a navigation-bar field is the newer writer;
+    // the `wx.*` value it replaces no longer applies to this page.
+    const state = navigationState(currentPageId);
+    if (detail.meta.navigationBarTitleText !== undefined) delete state.title;
+    if (detail.meta.navigationBarBackgroundColor !== undefined) delete state.backgroundColor;
+    if (detail.meta.navigationBarTextStyle !== undefined) delete state.frontColor;
     push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
+    pushChrome();
   }
 
   function ackNavigator(
@@ -964,14 +1065,22 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       pkg.pages.get(parsed.route)?.config,
     );
     const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
-    return refusal ? { ok: false, error: refusal } : { ok: true };
+    if (refusal) return { ok: false, error: refusal };
+    if (kind === "open") pageDepth += 1;
+    else if (kind === "reLaunch" || kind === "switchTab") pageDepth = 1;
+    else if (pageDepth < 1) pageDepth = 1;
+    pushChrome();
+    return { ok: true };
   }
 
   /** `wx.navigateBack` and `<navigator open-type="navigateBack">` share this. */
   function navigateBackTo(delta: number): { ok: true } | { ok: false; error: { code: ErrorCode; message: string } } {
     const step = sdk.back(delta);
     const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
-    return refusal ? { ok: false, error: refusal } : { ok: true };
+    if (refusal) return { ok: false, error: refusal };
+    pageDepth = Math.max(1, pageDepth - delta);
+    pushChrome();
+    return { ok: true };
   }
 
   function navigate(request: SdkBridgeRequest): boolean {
@@ -1015,11 +1124,68 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
   }
 
+  /**
+   * `wx.setNavigationBarTitle`, `show|hideNavigationBarLoading` and
+   * `setNavigationBarColor` change the WebView-drawn bar, not a Flutter widget.
+   * They are answered here and the new snapshot is pushed to the view.
+   */
+  function navigationBarRequest(request: SdkBridgeRequest): boolean {
+    const pageId = currentPageId;
+    if (request.method === "wx.setNavigationBarTitle") {
+      if (pageId === null) {
+        respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+        return true;
+      }
+      const title = request.params.title;
+      if (typeof title !== "string" || title.length === 0 || title.length > 256) {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "title must be a non-empty string." } });
+        return true;
+      }
+      navigationState(pageId).title = title;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (request.method === "wx.showNavigationBarLoading" || request.method === "wx.hideNavigationBarLoading") {
+      if (pageId === null) {
+        respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+        return true;
+      }
+      navigationState(pageId).loading = request.method === "wx.showNavigationBarLoading";
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (request.method === "wx.setNavigationBarColor") {
+      if (pageId === null) {
+        respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+        return true;
+      }
+      const frontColor = readHexColor(request.params.frontColor);
+      const backgroundColor = readHexColor(request.params.backgroundColor);
+      if (frontColor === null || backgroundColor === null) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_INVALID_ARGUMENT", message: "frontColor and backgroundColor must be #RRGGBB." },
+        });
+        return true;
+      }
+      const state = navigationState(pageId);
+      state.frontColor = frontColor;
+      state.backgroundColor = backgroundColor;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    return false;
+  }
+
   function onRequest(request: SdkBridgeRequest): void {
     try {
       if (request.method.startsWith("wx.navigate") || request.method === "wx.redirectTo" || request.method === "wx.reLaunch" || request.method === "wx.switchTab") {
         if (navigate(request)) return;
       }
+      if (navigationBarRequest(request)) return;
       if (storageRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
@@ -1097,6 +1263,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
     const pageQuery = payload.query === undefined ? query : asObject(payload.query, "query") as Record<string, string>;
     ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
+    pageDepth = 1;
+    pushChrome();
   }
 
   function event(payload: Record<string, unknown>): void {

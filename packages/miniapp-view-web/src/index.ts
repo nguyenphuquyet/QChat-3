@@ -6,6 +6,7 @@
  */
 
 export * from "./client.js";
+export * from "./chrome.js";
 export * from "./dom.js";
 export * from "./fake-dom.js";
 export * from "./install.js";

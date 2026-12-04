@@ -16,7 +16,9 @@ A third pass implemented `page-meta` and `navigator`, the last two components a
 `pages/c-nav` page uses. They are `P1` and `partial`: page metadata is applied to
 the page document and forwarded to the host chrome, and a navigator tap routes
 through the existing navigation engine and receives the engine's real result.
-No title bar and no second navigation stack were added (§2.4, ADR 044).
+No native title bar and no second navigation stack were added (§2.4, ADR 044).
+Since PHASE 3 the WebView draws a navigation bar itself from app `window` and
+page config, `<page-meta>` and the `wx.setNavigationBar*` APIs.
 
 Every component in this document is a WebView custom element. There is no native
 component, no overlay, no platform view and no second renderer. A page is HTML,
@@ -85,7 +87,8 @@ Current distribution:
   `src` only, codecs are the WebView's), `canvas` (`type="2d"` only, `hidpi`
   always on), `map` (vector adapter only; no network tiles, controls, traffic or
   satellite), `camera` (`mode="scanCode"` unsupported, `frame-size` reflected),
-  `page-meta` (no title bar to paint; title text is recorded only),
+  `page-meta` (the bar is drawn by the PHASE 3 chrome controller, not by this
+  element; title text and colours are reported to it),
   `navigator` (`target="miniProgram"` is refused; a successful navigation cannot
   deliver `success`/`complete` to the page it leaves — see §9).
 - **unsupported (0):** none. `canvas`, `map` and `camera` are implemented and
@@ -150,12 +153,14 @@ system-event path because they are not page handlers:
   host. `background-color` and `root-font-size` are written on
   `document.documentElement`, `page-style` becomes the `#qchat-root` `style`
   attribute, and `background-text-style`/`navigation-style` are reflected as
-  `data-*` attributes. `navigation-bar-*` values are forwarded to the mobile host
-  for the status-bar colour/icons and the session title. The client tracks the
-  connected element's token, so a stale teardown from a previous page cannot
-  reset the new page's metadata; a full tree, `clearPage` and `destroy` reset it.
-  QChat has no in-page title bar (ADR 041), so `navigation-bar-title-text` is
-  recorded and never drawn.
+  `data-*` attributes. `navigation-bar-*` values are forwarded to the mobile host,
+  which merges them into the `view.chrome` snapshot; the WebView chrome
+  controller draws the bar. The client also applies the values locally first, so
+  a page's `<page-meta>` takes effect before the host echo, and the host snapshot
+  wins once it arrives. The client tracks the connected element's token, so a
+  stale teardown from a previous page cannot reset the new page's metadata; a
+  full tree, `clearPage` and `destroy` reset it. `navigationStyle: "custom"`
+  sends `navigation: null`, so no bar is drawn and the page keeps its own header.
 - **`navigator`** renders its children in the light DOM, so page WXSS and events
   keep working, and paints `hover-class` with `hover-start-time`/
   `hover-stay-time`. A tap emits the reserved `__qchatNavigator` view event. The
@@ -259,13 +264,13 @@ anything.
 
 | Package | File | Result |
 |---|---|---|
-| `@qchat/miniapp-view-runtime` | `test/components.test.ts` | **110 pass, 0 fail** |
-| `@qchat/miniapp-compiler` | `test/wxml-compiler.test.ts` | **144 pass, 0 fail** |
-| `@qchat/miniapp-contracts` | `test/contracts.test.ts` | **71 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **45 pass, 0 fail** |
-| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **116 pass, 0 fail** |
-| `@qchat/miniapp-device-host` | `test/host.test.ts` | **27 pass, 0 fail** |
-| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **41 pass, 0 fail** |
+| `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **113 pass, 0 fail** |
+| `@qchat/miniapp-compiler` | `test/*.test.ts` | **152 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/*.test.ts` | **73 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **53 pass, 0 fail** |
+| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **143 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **33 pass, 0 fail** |
+| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **61 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
 property that changes the DOM, every event with its `detail` shape, and the
@@ -362,7 +367,7 @@ Per-component result:
 | `canvas` | real HTML `<canvas>` + 2D context | partial | `type="2d"` only; `hidpi` always on; no WebGL |
 | `map` | Mercator canvas + DOM markers | partial | vector adapter only; no network tiles, controls, traffic or satellite |
 | `camera` | `getUserMedia` + offscreen capture | partial | `scanCode` unsupported; `frame-size` reflected; resolution is a hint |
-| `page-meta` | page-root style/attributes + host metadata | partial | no title bar to paint; title text recorded only |
+| `page-meta` | page-root style/attributes + `view.chrome` snapshot | partial | values drive the WebView-drawn bar; this element does not draw chrome itself |
 | `navigator` | light-DOM child + hover + engine routing | partial | `target="miniProgram"` refused; success/complete after a successful navigation cannot reach the page it left |
 
 ---
@@ -430,9 +435,11 @@ diagnostics in the compiler suite.
   tag subset keeps its text and loses its markup.
 - **`open-data`** has no WeChat user profile to show, so it renders the page's
   `default-text`/`default-avatar` and a neutral silhouette.
-- **`page-meta`** has no title bar to configure: QChat's session chrome is the
-  capsule and the page draws its own header (ADR 041). `navigation-bar-title-text`
-  reaches the host and is recorded, but nothing draws it. `page-style` is one
+- **`page-meta`** does not draw chrome itself: the PHASE 3 chrome controller in
+  the same WebView draws the navigation bar, and this element only supplies its
+  values. A page with `navigation-style: "custom"` gets no bar and keeps its own
+  header. `navigation-bar-title-text` and the colours reach the host and are
+  merged into `view.chrome`. `page-style` is one
   inline style attribute on the page root, so it replaces a previous
   `page-style` instead of merging declarations; unsupported properties are
   rejected by `validatePageMeta` rather than guessed.

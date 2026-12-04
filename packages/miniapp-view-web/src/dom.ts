@@ -103,6 +103,8 @@ export interface DomDocumentLike {
   createElement(tag: string): DomElementLike;
   createTextNode(text: string): DomTextLike;
   readonly documentElement: DomElementLike;
+  /** The browser exposes `<head>`; the fake document may omit it. */
+  readonly head?: DomElementLike;
   getElementById(id: string): DomElementLike | null;
 }
 

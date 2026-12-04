@@ -371,6 +371,7 @@ class MiniAppServiceHost {
     switch (kind) {
       case 'view.render':
       case 'view.theme':
+      case 'view.chrome':
       case 'view.command':
       case 'view.destroy':
         if (bridge == null) return;

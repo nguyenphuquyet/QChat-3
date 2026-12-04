@@ -1580,6 +1580,10 @@ export const SDK_SOURCE = String.raw`
     return asyncCall("wx.hideLoading", {}, options);
   };
 
+  wx.setNavigationBarTitle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setNavigationBarTitle", { title: requiredString(opts, "title") }, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
@@ -1597,6 +1601,12 @@ export const SDK_SOURCE = String.raw`
     if (opts.backgroundColor !== undefined) params.backgroundColor = opts.backgroundColor;
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
+  };
+  wx.showNavigationBarLoading = function (options) {
+    return asyncCall("wx.showNavigationBarLoading", {}, options);
+  };
+  wx.hideNavigationBarLoading = function (options) {
+    return asyncCall("wx.hideNavigationBarLoading", {}, options);
   };
   wx.showActionSheet = function (options) {
     var opts = options && typeof options === "object" ? options : {};

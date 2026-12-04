@@ -445,7 +445,7 @@ test("a stylesheet the host injected before start is reused", () => {
 
   ok(client.receive(event("view.render", { ...tree(1, "home"), css: ".entry{color:red}" })));
   assert.equal(injected.textContent, ".entry{color:red}");
-  assert.equal(page.document.documentElement.children.length, 2, "the page root plus the one style element");
+  assert.equal(page.document.documentElement.children.length, 3, "head, the page root and the one style element");
 });
 
 test("a tree with an oversized stylesheet is rejected before it touches the page", () => {
@@ -864,3 +864,142 @@ test("view.command scrollTo selector measures the target against the page", asyn
   for (let index = 0; index < 3; index += 1) await Promise.resolve();
   assert.deepEqual(scrolls, [[2, 105]]);
 });
+
+const BAR_TOP = "calc(env(safe-area-inset-top, 24px) + 44px)";
+
+function chromeNavigation(
+  overrides: Partial<{
+    visible: boolean;
+    title: string;
+    backgroundColor: string;
+    frontColor: string;
+    loading: boolean;
+    back: boolean;
+  }> = {},
+): {
+  navigation: {
+    visible: boolean;
+    title: string;
+    backgroundColor: string;
+    frontColor: string;
+    loading: boolean;
+    back: boolean;
+  };
+} {
+  return {
+    navigation: {
+      visible: true,
+      title: "Home",
+      backgroundColor: "#112233",
+      frontColor: "#ffffff",
+      loading: false,
+      back: false,
+      ...overrides,
+    },
+  };
+}
+
+test("view.chrome draws WeChat's navigation bar inside the page document", () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  assert.deepEqual(ok(client.receive(event("view.chrome", chromeNavigation()))), { ok: true, status: "chrome" });
+
+  const bar = root.querySelector("[data-qchat-chrome]");
+  assert.ok(bar);
+  assert.equal(bar.getAttribute("role"), "navigation");
+  assert.equal(bar.style?.properties.get("background"), "#112233");
+  assert.equal(bar.style?.properties.get("color"), "#ffffff");
+  assert.equal(bar.style?.properties.get("height"), BAR_TOP);
+  assert.equal(bar.style?.properties.get("padding-top"), "env(safe-area-inset-top, 24px)");
+  assert.equal(bar.querySelector("[data-qchat-chrome-title]")?.textContent, "Home");
+  assert.equal(bar.querySelector("[data-qchat-chrome-action='back']")?.style?.properties.get("display"), "none");
+  assert.equal(bar.querySelector("[data-qchat-chrome-loading]")?.style?.properties.get("display"), "none");
+  // The page tree starts below the bar; a page-style attribute cannot wipe it
+  // because the padding lives in a CSS variable on <html>.
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), BAR_TOP);
+  const injected = document.head.querySelector("#qchat-chrome-style");
+  assert.ok(injected?.textContent.includes("--qchat-chrome-top"));
+  assert.ok(injected?.textContent.includes("@keyframes qchat-chrome-spin"));
+
+  ok(client.receive(event("view.chrome", chromeNavigation({ loading: true }))));
+  assert.equal(root.querySelector("[data-qchat-chrome-loading]")?.style?.properties.get("display"), "block");
+
+  // A malformed snapshot is rejected before it can touch the DOM.
+  const invalid = client.receive(event("view.chrome", { navigation: { ...chromeNavigation().navigation, title: "a\nb" } }));
+  assert.equal(invalid.ok, false);
+  if (!invalid.ok) assert.equal(invalid.error.code, "BRIDGE_INVALID_MESSAGE");
+
+  // The back affordance asks the real navigation stack, like a <navigator>.
+  ok(client.receive(event("view.chrome", chromeNavigation({ back: true }))));
+  const back = root.querySelector("[data-qchat-chrome-action='back']") as FakeElement;
+  assert.equal(back.style.properties.get("display"), "flex");
+  back.dispatchEvent(new FakeEvent("click"));
+  const request = viewEvents(sent).at(-1);
+  assert.equal(request?.payload.handler, "__qchatNavigator");
+  assert.deepEqual(request?.payload.detail, {
+    requestId: (request?.payload.detail as Record<string, unknown>).requestId,
+    url: "",
+    openType: "navigateBack",
+    delta: 1,
+    target: "self",
+  });
+});
+
+test("page-meta overrides the bar locally and the next host snapshot wins", () => {
+  const { root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeNavigation({ title: "Host" }))));
+  client.systemEvent("page-meta", {
+    token: "m1",
+    meta: {
+      navigationBarTitleText: "Meta",
+      navigationBarBackgroundColor: "#222222",
+      navigationBarTextStyle: "black",
+    },
+  });
+  const bar = root.querySelector("[data-qchat-chrome]");
+  assert.equal(bar?.querySelector("[data-qchat-chrome-title]")?.textContent, "Meta");
+  assert.equal(bar?.style?.properties.get("background"), "#222222");
+  assert.equal(bar?.style?.properties.get("color"), "#000000");
+
+  // The host echoes the page-meta values, then a later wx.setNavigationBarTitle
+  // snapshot becomes authoritative again.
+  ok(client.receive(event("view.chrome", chromeNavigation({ title: "Host 2" }))));
+  assert.equal(root.querySelector("[data-qchat-chrome-title]")?.textContent, "Host 2");
+});
+
+test("a custom navigation style hides the bar and removes the page padding", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeNavigation())));
+  assert.ok(root.querySelector("[data-qchat-chrome]"));
+
+  // A custom page (or page-meta) draws its own header, so the WebView must not
+  // reserve the 44px row.
+  ok(client.receive(event("view.chrome", { navigation: null })));
+  assert.equal(root.querySelector("[data-qchat-chrome]"), null);
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), "0px");
+
+  ok(client.receive(event("view.chrome", chromeNavigation())));
+  client.systemEvent("page-meta", { token: "m1", meta: { navigationStyle: "custom" } });
+  assert.equal(root.querySelector("[data-qchat-chrome]"), null);
+});
+
+test("view.destroy removes the bar but a page transition keeps the style", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeNavigation())));
+
+  ok(client.receive(event("view.destroy", {})));
+  assert.equal(root.querySelector("[data-qchat-chrome]"), null);
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), "0px");
+  // The same WebView draws the next page of the session, so the style element
+  // (and the spinner keyframes) stays.
+  ok(client.receive(event("view.render", tree(2, "next"))));
+  ok(client.receive(event("view.chrome", chromeNavigation({ title: "Next" }))));
+  assert.equal(root.querySelector("[data-qchat-chrome-title]")?.textContent, "Next");
+
+  ok(client.destroy());
+  assert.equal(document.head.querySelector("#qchat-chrome-style"), null);
+});
+

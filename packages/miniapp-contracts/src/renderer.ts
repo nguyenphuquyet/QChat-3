@@ -97,6 +97,13 @@ export const VIEW_READY_EVENT = "view.ready" as const;
 export const VIEW_ERROR_EVENT = "view.error" as const;
 
 /**
+ * Host to View Runtime: the chrome the WebView draws around the page tree.
+ * WeChat's navigation bar is part of the page, not QChat's Flutter shell, so a
+ * page config or `wx.setNavigationBar*` call becomes this snapshot.
+ */
+export const VIEW_CHROME_EVENT = "view.chrome" as const;
+
+/**
  * Host to View Runtime: run one command against a live component or the
  * document. Canvas drawing, camera capture and map navigation happen inside the
  * WebView, so a page API call is forwarded here instead of being answered by
@@ -189,8 +196,9 @@ export function validateViewCommandReply(value: unknown): value is ViewCommandRe
 /**
  * `<page-meta>` metadata. Every field is optional; an absent field means "leave
  * the page default alone". The view applies the document fields itself and
- * forwards the navigation-bar fields to the host, which owns the system UI
- * (QChat deliberately has no in-page title bar, ADR 041).
+ * forwards the navigation-bar fields to the host. The WebView also owns the
+ * in-page navigation bar chrome (PHASE 3), so a snapshot can update it locally
+ * before the host sees it.
  */
 export interface PageMeta {
   backgroundColor?: string;
@@ -238,6 +246,52 @@ export function validatePageMeta(value: unknown): value is PageMeta {
     if (/[\u0000-\u001f\u007f]/.test(meta.pageStyle)) return false;
   }
   if (meta.rootFontSize !== undefined && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
+  return true;
+}
+
+/** The navigation bar the WebView draws above the page tree. */
+export interface ViewNavigationBarChrome {
+  /** False when the page asks for `navigationStyle: custom`. */
+  visible: boolean;
+  title: string;
+  /** `#RRGGBB`, from page config, `wx.setNavigationBarColor` or `<page-meta>`. */
+  backgroundColor: string;
+  /** `#RRGGBB`; WeChat's config only carries black or white text. */
+  frontColor: string;
+  /** `wx.showNavigationBarLoading` state. */
+  loading: boolean;
+  /** True when the navigation stack has a page below this one. */
+  back: boolean;
+}
+
+/**
+ * One chrome snapshot. It is idempotent: the view applies the whole object and
+ * keeps drawing it until the next snapshot or `view.destroy`.
+ */
+export interface ViewChrome {
+  navigation: ViewNavigationBarChrome | null;
+}
+
+const CHROME_KEYS = ["navigation"] as const;
+const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"] as const;
+const CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;
+
+/** Validate an untrusted chrome snapshot before it reaches the DOM. */
+export function validateViewChrome(value: unknown): value is ViewChrome {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const chrome = value as Record<string, unknown>;
+  if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
+  if (chrome.navigation === null) return true;
+  if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
+  const navigation = chrome.navigation as Record<string, unknown>;
+  if (!hasOnlyKeys(navigation, NAVIGATION_KEYS)) return false;
+  if (typeof navigation.visible !== "boolean") return false;
+  if (typeof navigation.title !== "string" || navigation.title.length > 256) return false;
+  if (/[\u0000-\u001f\u007f]/.test(navigation.title)) return false;
+  if (typeof navigation.backgroundColor !== "string" || !CHROME_HEX_COLOR.test(navigation.backgroundColor)) return false;
+  if (typeof navigation.frontColor !== "string" || !CHROME_HEX_COLOR.test(navigation.frontColor)) return false;
+  if (typeof navigation.loading !== "boolean") return false;
+  if (typeof navigation.back !== "boolean") return false;
   return true;
 }
 

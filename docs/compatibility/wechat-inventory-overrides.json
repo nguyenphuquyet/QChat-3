@@ -60,6 +60,30 @@
     },
     {
       "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
+      "names": [
+        "wx.setNavigationBarTitle", "wx.showNavigationBarLoading",
+        "wx.hideNavigationBarLoading", "wx.setNavigationBarColor"
+      ]
+    },
+    {
+      "status": "VERIFIED",
       "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": null,

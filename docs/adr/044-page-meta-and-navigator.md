@@ -82,3 +82,25 @@ not pretend to draw one.
   syntax before painting anything.
 - Device verification of navigator taps and the system-bar colours stays
   `UNVERIFIED` until the APK is rebuilt and installed.
+
+## Amendment — PHASE 3 draws a navigation bar inside the WebView
+
+Accepted 2026-12-04. `MASTER-PLAN.md` PHASE 3 requires the navigation bar to be
+drawn inside the WebView, never by Flutter. This supersedes the parts of decision
+2 and the consequences above that say nothing draws a title bar:
+
+- The chrome controller in `packages/miniapp-view-web/src/chrome.ts` draws the
+  bar from app `window` and page config, `<page-meta>` and the
+  `wx.setNavigationBarTitle`/`show|hideNavigationBarLoading`/
+  `setNavigationBarColor` APIs. It is DOM and CSS inside the page document; no
+  native or Material bar is added.
+- The host sends one validated `view.chrome` snapshot. `<page-meta>` still
+  applies its values locally first, and the host snapshot wins once it arrives.
+  A new snapshot re-establishes the config value, so a later `wx` call is again
+  the newest writer.
+- The back button follows `pageDepth` and sends the same reserved
+  `__qchatNavigator` request as `<navigator>`, so there is still one navigation
+  engine and one stack.
+- `navigationStyle: "custom"` sends `navigation: null`; no bar is drawn and the
+  page keeps its own header.
+- `page-meta` itself remains a reporter; it does not draw chrome.

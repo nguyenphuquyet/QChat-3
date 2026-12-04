@@ -768,3 +768,173 @@ test("page-meta rejects a malformed snapshot and clears on null", () => {
   const message = cleared.messages.find((entry) => entry.kind === "host.pageMeta");
   assert.deepEqual(message?.payload, { pageId: "p1", meta: null });
 });
+
+const CHROME_TAB = "pages/chrome/tab";
+
+/** A page whose buttons call the navigation-bar APIs, plus a custom-style tab. */
+function chromeFixture(): Record<string, string> {
+  const routes = [INDEX, ABOUT, CHROME_TAB];
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({
+      pages: routes,
+      qxColorScheme: "light",
+      window: {
+        navigationBarTitleText: "App",
+        navigationBarBackgroundColor: "#101010",
+        navigationBarTextStyle: "white",
+      },
+      tabBar: { list: [{ pagePath: CHROME_TAB }] },
+    }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: "<view><text>home</text></view>",
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      rename() { wx.setNavigationBarTitle({ title: "Chats" }); },
+      spin() { wx.showNavigationBarLoading(); },
+      stop() { wx.hideNavigationBarLoading(); },
+      paint() { wx.setNavigationBarColor({ frontColor: "#000000", backgroundColor: "#ffcc00" }); },
+      openAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
+      toTab() { wx.switchTab({ url: "/${CHROME_TAB}" }); },
+      back() { wx.navigateBack(); },
+    });`,
+    [`${ABOUT}.json`]: JSON.stringify({
+      navigationBarTitleText: "About",
+      navigationBarBackgroundColor: "#fafafa",
+      navigationBarTextStyle: "black",
+    }),
+    [`${ABOUT}.wxml`]: "<view><text>about</text></view>",
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: `Page({ back() { wx.navigateBack(); } });`,
+    [`${CHROME_TAB}.json`]: JSON.stringify({ navigationStyle: "custom" }),
+    [`${CHROME_TAB}.wxml`]: "<view><text>tab</text></view>",
+    [`${CHROME_TAB}.wxss`]: "",
+    [`${CHROME_TAB}.js`]: "Page({});",
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`chrome fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+interface ChromeNavigation {
+  visible: boolean;
+  title: string;
+  backgroundColor: string;
+  frontColor: string;
+  loading: boolean;
+  back: boolean;
+}
+
+function chromeOf(envelope: DeviceEnvelope): ChromeNavigation | null {
+  const message = envelope.messages.filter((entry) => entry.kind === "view.chrome").at(-1);
+  assert.ok(message, `expected a view.chrome message, got ${envelope.messages.map((entry) => entry.kind).join(",")}`);
+  return (message.payload as { navigation: ChromeNavigation | null }).navigation;
+}
+
+function chromeDevice(): DeviceHost {
+  return createDeviceHost(config({ files: chromeFixture() }));
+}
+
+test("the WebView receives the navigation bar from app window and page config", () => {
+  const device = chromeDevice();
+  const opened = must(device.command("open", {}));
+  assert.deepEqual(chromeOf(opened), {
+    visible: true,
+    title: "App",
+    backgroundColor: "#101010",
+    frontColor: "#ffffff",
+    loading: false,
+    back: false,
+  });
+
+  const moved = must(device.command("event", tap("openAbout")));
+  assert.deepEqual(chromeOf(moved), {
+    visible: true,
+    title: "About",
+    backgroundColor: "#fafafa",
+    frontColor: "#000000",
+    loading: false,
+    back: true,
+  });
+
+  const back = must(device.command("event", tap("back")));
+  assert.deepEqual(chromeOf(back), {
+    visible: true,
+    title: "App",
+    backgroundColor: "#101010",
+    frontColor: "#ffffff",
+    loading: false,
+    back: false,
+  });
+});
+
+test("wx.setNavigationBarTitle, loading and colour change the WebView bar", () => {
+  const device = chromeDevice();
+  must(device.command("open", {}));
+
+  const renamed = must(device.command("event", tap("rename")));
+  assert.equal(chromeOf(renamed)?.title, "Chats");
+
+  const shown = must(device.command("event", tap("spin")));
+  assert.equal(chromeOf(shown)?.loading, true);
+  const hidden = must(device.command("event", tap("stop")));
+  assert.equal(chromeOf(hidden)?.loading, false);
+
+  const painted = must(device.command("event", tap("paint")));
+  assert.equal(chromeOf(painted)?.backgroundColor, "#ffcc00");
+  assert.equal(chromeOf(painted)?.frontColor, "#000000");
+});
+
+test("page-meta navigation values override the config and wx calls take them back", () => {
+  const device = chromeDevice();
+  must(device.command("open", {}));
+  const meta = must(
+    device.command("event", {
+      handler: "__qchatPageMeta",
+      type: "page-meta",
+      detail: {
+        token: "m1",
+        meta: {
+          navigationBarTitleText: "Own",
+          navigationBarBackgroundColor: "#202020",
+          navigationBarTextStyle: "black",
+        },
+      },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  assert.deepEqual(chromeOf(meta), {
+    visible: true,
+    title: "Own",
+    backgroundColor: "#202020",
+    frontColor: "#000000",
+    loading: false,
+    back: false,
+  });
+
+  // wx.setNavigationBarTitle is the newer writer.
+  const renamed = must(device.command("event", tap("rename")));
+  assert.equal(chromeOf(renamed)?.title, "Chats");
+
+  // A new page-meta snapshot re-declares the field, so it wins again.
+  const second = must(
+    device.command("event", {
+      handler: "__qchatPageMeta",
+      type: "page-meta",
+      detail: { token: "m2", meta: { navigationBarTitleText: "Own 2" } },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  assert.equal(chromeOf(second)?.title, "Own 2");
+});
+
+test("a custom navigation style sends no bar at all", () => {
+  const device = chromeDevice();
+  must(device.command("open", {}));
+  const switched = must(device.command("event", tap("toTab")));
+  assert.equal(chromeOf(switched), null);
+});

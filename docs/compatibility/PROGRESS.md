@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 38c646b
+Generated: 2026-12-04 — commit 7ca38cc
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 219 |
+| VERIFIED | 222 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 579 |
+| MISSING | 576 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -30,7 +30,7 @@ Generated: 2026-12-04 — commit 38c646b
 | 0. Hàm toàn cục / framework | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
-| 3. Giao diện | 98 | 32 | 0 | 0 | 44 | 22 | 0 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 35 | 0 | 0 | 41 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit 38c646b
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 44 | 0 | 0 | 59 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -144,7 +144,7 @@ Generated: 2026-12-04 — commit 38c646b
 
 </details>
 
-<details><summary>PHASE 3: 62 MISSING</summary>
+<details><summary>PHASE 3: 59 MISSING</summary>
 
 - `wx.rewriteRoute`
 - `wx.restartMiniProgram`
@@ -167,9 +167,6 @@ Generated: 2026-12-04 — commit 38c646b
 - `wx.hideToast`
 - `wx.enableAlertBeforeUnload`
 - `wx.disableAlertBeforeUnload`
-- `wx.showNavigationBarLoading`
-- `wx.setNavigationBarTitle`
-- `wx.hideNavigationBarLoading`
 - `wx.hideHomeButton`
 - `wx.setBackgroundTextStyle`
 - `wx.setBackgroundColor`
@@ -682,6 +679,7 @@ Generated: 2026-12-04 — commit 38c646b
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 1: navigation bar do WebView tự vẽ từ app `window` + page config, `<page-meta>` và `wx.setNavigationBarTitle`/`show\|hideNavigationBarLoading`/`setNavigationBarColor`; `view.chrome` trong contracts, `chrome.ts` trong view-web, device-host tính snapshot + `pageDepth` cho nút back, Dart forward sang WebView | PHASE 3 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (628 pass: contracts 73, service 143, view-web 53, device-host 33) | Tab bar, `onTabItemTap`, `getTabBar` vẫn MISSING; chưa có xác minh trên thiết bị |
 | 2026-12-04 | không rõ | PHASE 1 slice 3: page view lifecycles `onPageScroll`, `onReachBottom`, `onResize` — `PAGE_VIEW_LIFECYCLE`/`isPageViewLifecycle`, `__qchatPageLifecycle`, `sdk.pageLifecycle`, view-web scroll/resize listeners, device-host và harness routing; argument phẳng, dedupe offset, ngưỡng đáy 50 px, gỡ listener khi destroy | PHASE 1 | MISSING → VERIFIED 3 | `pnpm --filter @qchat/miniapp-service-runtime test` (143 pass), `@qchat/miniapp-view-web` (49), `@qchat/miniapp-device-host` (29) | `onTabItemTap` vẫn MISSING vì tab bar chưa được compose |
 | 2026-12-04 | không rõ | PHASE 1 slice 2: `require.async`, Page/Component `groupSetData`, regression nhóm tab bar (`wx.removeTabBarBadge`), tài liệu host/conformance/PHASE 0 | PHASE 1 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (616 pass) | Page event, `requirePlugin`, `moved`, `getTabBar` còn MISSING |
 | 2026-12-04 | không rõ | PHASE 1 slice: requestAnimationFrame/cancelAnimationFrame, page/component getPageId, hasBehavior, selectOwnerComponent, component error lifetime, instance createMediaQueryObserver | PHASE 1 | MISSING → VERIFIED 5; MISSING → PARTIAL 1 | `pnpm --filter @qchat/miniapp-service-runtime test` (138 pass) | rAF là timer 16 ms; onReachBottom/onPageScroll/onResize/onTabItemTap, groupSetData và require.async còn MISSING |

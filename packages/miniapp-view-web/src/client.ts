@@ -23,6 +23,7 @@ import {
   PAGE_META_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
+  VIEW_CHROME_EVENT,
   VIEW_DESTROY_EVENT,
   VIEW_ERROR_EVENT,
   VIEW_INPUT_EVENT,
@@ -39,6 +40,7 @@ import {
   validateNavigatorRequest,
   validatePageMeta,
   validateRenderPayload,
+  validateViewChrome,
   validateViewCommand,
   validateViewCommandReply,
   type BridgeBinding,
@@ -58,8 +60,19 @@ import {
   type DomDocumentLike,
   type DomElementLike,
 } from "./dom.js";
+import { createViewChrome, type ViewChromeController } from "./chrome.js";
 
-export type ViewClientStatus = "ready" | "tree" | "ops" | "ignored" | "theme" | "destroyed" | "command" | "meta" | "navigator";
+export type ViewClientStatus =
+  | "ready"
+  | "tree"
+  | "ops"
+  | "ignored"
+  | "theme"
+  | "destroyed"
+  | "command"
+  | "meta"
+  | "navigator"
+  | "chrome";
 
 export type ViewClientResult =
   | { ok: true; status: ViewClientStatus }
@@ -204,6 +217,14 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   });
   const session: RenderSession = createRenderSession(renderer);
 
+  // PHASE 3: WeChat's navigation bar is drawn by this document, not by QChat's
+  // Flutter shell. The back affordance routes through the same navigation stack
+  // a `<navigator>` tap uses, so a page can never show a dead arrow.
+  const chromeController: ViewChromeController = createViewChrome(options.document, options.root, {
+    onBack: () =>
+      handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" }),
+  });
+
   // Page lifecycles are driven by the scroll owner and the window, not by a
   // WXML binding. The view sends them as `view.event`, and the host calls the
   // page callback with the plain argument (no DOM event wrapper).
@@ -326,6 +347,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
    */
   function resetPageMeta(notifyHost: boolean): void {
     activePageMetaToken = null;
+    chromeController.resetPageMeta();
     const page = options.document.documentElement;
     page.removeAttribute("data-background-text-style");
     page.removeAttribute("data-navigation-style");
@@ -357,6 +379,9 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       options.root.removeAttribute("style");
       pageStyleApplied = false;
     }
+    // `<page-meta>` overrides the navigation bar locally for one tick; the host
+    // echoes the same values in the next `view.chrome` snapshot.
+    chromeController.applyPageMeta(meta);
   }
 
   function sendPageMeta(meta: PageMeta | null): void {
@@ -691,6 +716,14 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return { ok: true, status: "theme" };
   }
 
+  function applyChrome(payload: Record<string, unknown>): ViewClientResult {
+    if (!validateViewChrome(payload)) {
+      return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
+    }
+    chromeController.apply(payload);
+    return { ok: true, status: "chrome" };
+  }
+
   function destroy(): ViewClientResult {
     if (destroyed) return { ok: true, status: "destroyed" };
     destroyed = true;
@@ -698,6 +731,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (scrollTargetIsWindow) options.window?.removeEventListener?.("resize", handlePageResize);
     failPendingNavigations("The page is closed.");
     resetPageMeta(false);
+    chromeController.destroy();
     renderer.destroy();
     adapter.dispose();
     return { ok: true, status: "destroyed" };
@@ -710,6 +744,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function clearPage(): ViewClientResult {
     failPendingNavigations("The page was closed.");
     resetPageMeta(false);
+    chromeController.clear();
     session.clear();
     return { ok: true, status: "destroyed" };
   }
@@ -754,6 +789,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
           return applyTheme(payload);
         case VIEW_COMMAND_EVENT:
           return applyCommand(payload);
+        case VIEW_CHROME_EVENT:
+          return applyChrome(payload);
         case VIEW_DESTROY_EVENT:
           return clearPage();
         default:

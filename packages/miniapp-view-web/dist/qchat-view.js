@@ -256,6 +256,7 @@ var QChatView = (() => {
   var VIEW_INPUT_EVENT = "view.event";
   var VIEW_READY_EVENT = "view.ready";
   var VIEW_ERROR_EVENT = "view.error";
+  var VIEW_CHROME_EVENT = "view.chrome";
   var VIEW_COMMAND_EVENT = "view.command";
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
@@ -332,6 +333,26 @@ var QChatView = (() => {
       if (/[\u0000-\u001f\u007f]/.test(meta.pageStyle)) return false;
     }
     if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
+    return true;
+  }
+  var CHROME_KEYS = ["navigation"];
+  var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"];
+  var CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;
+  function validateViewChrome(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const chrome = value;
+    if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
+    if (chrome.navigation === null) return true;
+    if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
+    const navigation = chrome.navigation;
+    if (!hasOnlyKeys(navigation, NAVIGATION_KEYS)) return false;
+    if (typeof navigation.visible !== "boolean") return false;
+    if (typeof navigation.title !== "string" || navigation.title.length > 256) return false;
+    if (/[\u0000-\u001f\u007f]/.test(navigation.title)) return false;
+    if (typeof navigation.backgroundColor !== "string" || !CHROME_HEX_COLOR.test(navigation.backgroundColor)) return false;
+    if (typeof navigation.frontColor !== "string" || !CHROME_HEX_COLOR.test(navigation.frontColor)) return false;
+    if (typeof navigation.loading !== "boolean") return false;
+    if (typeof navigation.back !== "boolean") return false;
     return true;
   }
   var NAVIGATOR_OPEN_TYPES = ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"];
@@ -1001,6 +1022,196 @@ var QChatView = (() => {
     };
   }
 
+  // src/chrome.ts
+  var CHROME_BAR_HEIGHT = 44;
+  var SAFE_TOP = "env(safe-area-inset-top, 24px)";
+  var ROOT_PADDING = "calc(".concat(SAFE_TOP, " + ").concat(CHROME_BAR_HEIGHT, "px)");
+  var TOP_VARIABLE = "--qchat-chrome-top";
+  var STYLE_ID = "qchat-chrome-style";
+  var STYLE_TEXT = "#".concat(VIEW_ROOT_ID, "{padding-top:var(").concat(TOP_VARIABLE, ", 0px);box-sizing:border-box}@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}");
+  function navigationFor(base, meta) {
+    let navigation = base.navigation;
+    if ((meta == null ? void 0 : meta.navigationStyle) === "custom") return null;
+    if (navigation === null) {
+      if ((meta == null ? void 0 : meta.navigationStyle) !== "default") return null;
+      navigation = {
+        visible: true,
+        title: "",
+        backgroundColor: "#ffffff",
+        frontColor: "#000000",
+        loading: false,
+        back: false
+      };
+    }
+    if (navigation.visible !== true) return null;
+    if (!meta) return navigation;
+    return {
+      ...navigation,
+      ...meta.navigationBarTitleText !== void 0 ? { title: meta.navigationBarTitleText } : {},
+      ...meta.navigationBarBackgroundColor !== void 0 ? { backgroundColor: meta.navigationBarBackgroundColor } : {},
+      ...meta.navigationBarTextStyle !== void 0 ? { frontColor: meta.navigationBarTextStyle === "white" ? "#ffffff" : "#000000" } : {}
+    };
+  }
+  function createViewChrome(document, root, options) {
+    let base = { navigation: null };
+    let meta = null;
+    let bar = null;
+    let title = null;
+    let back = null;
+    let loading = null;
+    let style = null;
+    let styleHost = null;
+    let pending = false;
+    let destroyed = false;
+    function set(node, name, value) {
+      var _a;
+      (_a = node.style) == null ? void 0 : _a.setProperty(name, value);
+    }
+    function ensureStyle() {
+      if (style || !document.head) return;
+      style = document.createElement("style");
+      style.setAttribute("id", STYLE_ID);
+      style.textContent = STYLE_TEXT;
+      styleHost = document.head;
+      styleHost.appendChild(style);
+    }
+    function setPadding(visible) {
+      const page = document.documentElement;
+      if (!page.style) return;
+      if (visible) page.style.setProperty(TOP_VARIABLE, ROOT_PADDING);
+      else page.style.setProperty(TOP_VARIABLE, "0px");
+    }
+    function build() {
+      const element = document.createElement("div");
+      element.setAttribute("data-qchat-chrome", "navigation");
+      element.setAttribute("role", "navigation");
+      set(element, "position", "fixed");
+      set(element, "top", "0");
+      set(element, "left", "0");
+      set(element, "right", "0");
+      set(element, "height", "calc(".concat(SAFE_TOP, " + ").concat(CHROME_BAR_HEIGHT, "px)"));
+      set(element, "padding-top", SAFE_TOP);
+      set(element, "padding-left", "92px");
+      set(element, "padding-right", "92px");
+      set(element, "box-sizing", "border-box");
+      set(element, "display", "flex");
+      set(element, "align-items", "center");
+      set(element, "justify-content", "center");
+      set(element, "z-index", "2147483000");
+      back = document.createElement("div");
+      back.setAttribute("data-qchat-chrome-action", "back");
+      back.setAttribute("role", "button");
+      back.setAttribute("aria-label", "Back");
+      back.textContent = "\u2190";
+      set(back, "position", "absolute");
+      set(back, "left", "8px");
+      set(back, "bottom", "0");
+      set(back, "width", "40px");
+      set(back, "height", "".concat(CHROME_BAR_HEIGHT, "px"));
+      set(back, "display", "flex");
+      set(back, "align-items", "center");
+      set(back, "justify-content", "center");
+      set(back, "font-size", "24px");
+      set(back, "line-height", "1");
+      back.addEventListener("click", () => {
+        if (pending) return;
+        pending = true;
+        let outcome;
+        try {
+          outcome = options.onBack();
+        } catch (e) {
+          pending = false;
+          return;
+        }
+        Promise.resolve(outcome).catch(() => void 0).finally(() => {
+          pending = false;
+        });
+      });
+      element.appendChild(back);
+      title = document.createElement("div");
+      title.setAttribute("data-qchat-chrome-title", "");
+      set(title, "max-width", "100%");
+      set(title, "overflow", "hidden");
+      set(title, "white-space", "nowrap");
+      set(title, "text-overflow", "ellipsis");
+      set(title, "font-size", "17px");
+      set(title, "font-weight", "600");
+      element.appendChild(title);
+      loading = document.createElement("div");
+      loading.setAttribute("data-qchat-chrome-loading", "");
+      set(loading, "position", "absolute");
+      set(loading, "right", "12px");
+      set(loading, "bottom", "".concat((CHROME_BAR_HEIGHT - 16) / 2, "px"));
+      set(loading, "width", "16px");
+      set(loading, "height", "16px");
+      set(loading, "box-sizing", "border-box");
+      set(loading, "border", "2px solid currentColor");
+      set(loading, "border-top-color", "transparent");
+      set(loading, "border-radius", "50%");
+      set(loading, "animation", "qchat-chrome-spin 0.8s linear infinite");
+      element.appendChild(loading);
+      root.appendChild(element);
+      bar = element;
+      ensureStyle();
+    }
+    function render() {
+      if (destroyed) return;
+      const navigation = navigationFor(base, meta);
+      if (navigation === null) {
+        clearBar();
+        return;
+      }
+      if (!bar) build();
+      if (!bar || !title || !back || !loading) return;
+      set(bar, "background", navigation.backgroundColor);
+      set(bar, "color", navigation.frontColor);
+      title.textContent = navigation.title;
+      set(back, "display", navigation.back ? "flex" : "none");
+      set(loading, "display", navigation.loading ? "block" : "none");
+      setPadding(true);
+    }
+    function clearBar() {
+      if (bar) {
+        root.removeChild(bar);
+        bar = null;
+        title = null;
+        back = null;
+        loading = null;
+      }
+      setPadding(false);
+    }
+    return {
+      apply(chrome) {
+        if (!validateViewChrome(chrome)) throw new Error("invalid view chrome");
+        base = chrome;
+        meta = null;
+        render();
+      },
+      applyPageMeta(next) {
+        meta = next;
+        render();
+      },
+      resetPageMeta() {
+        meta = null;
+        render();
+      },
+      clear() {
+        base = { navigation: null };
+        meta = null;
+        clearBar();
+      },
+      destroy() {
+        destroyed = true;
+        clearBar();
+        if (style) {
+          styleHost == null ? void 0 : styleHost.removeChild(style);
+          style = null;
+          styleHost = null;
+        }
+      }
+    };
+  }
+
   // src/client.ts
   var PAGE_ID = /^p[0-9]{1,9}$/;
   var BINDING_KEYS = ["appId", "sessionId", "pageId"];
@@ -1075,6 +1286,9 @@ var QChatView = (() => {
       }
     });
     const session = createRenderSession(renderer);
+    const chromeController = createViewChrome(options.document, options.root, {
+      onBack: () => handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" })
+    });
     let lastPageScrollTop = 0;
     let reachedBottom = false;
     const scrollTargetIsWindow = options.window !== void 0 && typeof options.window.addEventListener === "function";
@@ -1171,6 +1385,7 @@ var QChatView = (() => {
     function resetPageMeta(notifyHost) {
       var _a2, _b2;
       activePageMetaToken = null;
+      chromeController.resetPageMeta();
       const page = options.document.documentElement;
       page.removeAttribute("data-background-text-style");
       page.removeAttribute("data-navigation-style");
@@ -1200,6 +1415,7 @@ var QChatView = (() => {
         options.root.removeAttribute("style");
         pageStyleApplied = false;
       }
+      chromeController.applyPageMeta(meta);
     }
     function sendPageMeta(meta) {
       send(
@@ -1502,6 +1718,13 @@ var QChatView = (() => {
       renderer.setTheme(payload.theme);
       return { ok: true, status: "theme" };
     }
+    function applyChrome(payload) {
+      if (!validateViewChrome(payload)) {
+        return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
+      }
+      chromeController.apply(payload);
+      return { ok: true, status: "chrome" };
+    }
     function destroy() {
       var _a2, _b2, _c2;
       if (destroyed) return { ok: true, status: "destroyed" };
@@ -1510,6 +1733,7 @@ var QChatView = (() => {
       if (scrollTargetIsWindow) (_c2 = (_b2 = options.window) == null ? void 0 : _b2.removeEventListener) == null ? void 0 : _c2.call(_b2, "resize", handlePageResize);
       failPendingNavigations("The page is closed.");
       resetPageMeta(false);
+      chromeController.destroy();
       renderer.destroy();
       adapter.dispose();
       return { ok: true, status: "destroyed" };
@@ -1517,6 +1741,7 @@ var QChatView = (() => {
     function clearPage() {
       failPendingNavigations("The page was closed.");
       resetPageMeta(false);
+      chromeController.clear();
       session.clear();
       return { ok: true, status: "destroyed" };
     }
@@ -1555,6 +1780,8 @@ var QChatView = (() => {
             return applyTheme(payload);
           case VIEW_COMMAND_EVENT:
             return applyCommand(payload);
+          case VIEW_CHROME_EVENT:
+            return applyChrome(payload);
           case VIEW_DESTROY_EVENT:
             return clearPage();
           default:

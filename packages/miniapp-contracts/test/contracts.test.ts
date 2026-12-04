@@ -41,6 +41,8 @@ import {
   NAVIGATOR_TARGETS,
   validatePageMeta,
   validateNavigatorRequest,
+  validateViewChrome,
+  VIEW_CHROME_EVENT,
   MAX_VIEW_COMMAND_BYTES,
   utf8Length,
 } from "../src/index.js";
@@ -137,6 +139,9 @@ test("the bridge allowlist is derived from the registry", () => {
   assert.ok(allowlist.includes("wx.request"));
   assert.ok(allowlist.includes("qchat.setColorScheme"));
   assert.equal(allowlist.includes("wx.notAnApi"), false);
+  for (const method of ["wx.setNavigationBarTitle", "wx.showNavigationBarLoading", "wx.hideNavigationBarLoading"]) {
+    assert.ok(allowlist.includes(method), method);
+  }
   assert.equal(apiByName("wx.showToast")?.milestone, "M4");
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
   // QChat-namespaced entries are the runtime theme switch, the internal task
@@ -252,6 +257,30 @@ test("page-meta snapshots validate every field it accepts", () => {
   assert.equal(validatePageMeta({ pageStyle: "a\u0000b" }), false);
   assert.equal(validatePageMeta({ unknown: true }), false);
   assert.equal(validatePageMeta(null), false);
+});
+
+test("chrome snapshots describe the navigation bar the WebView draws", () => {
+  assert.equal(VIEW_CHROME_EVENT, "view.chrome");
+  const navigation = {
+    visible: true,
+    title: "Chat",
+    backgroundColor: "#ffffff",
+    frontColor: "#000000",
+    loading: false,
+    back: true,
+  };
+  assert.equal(validateViewChrome({ navigation }), true);
+  assert.equal(validateViewChrome({ navigation: null }), true);
+  assert.equal(validateViewChrome({}), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, visible: "yes" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, title: "a\nb" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, backgroundColor: "#fff" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, frontColor: "white" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, loading: 1 } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, back: "no" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, extra: 1 } }), false);
+  assert.equal(validateViewChrome({ navigation, extra: 1 }), false);
+  assert.equal(validateViewChrome([]), false);
 });
 
 test("navigator requests accept only the documented open types and targets", () => {
