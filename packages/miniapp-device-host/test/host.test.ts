@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { buildViewBundle } from "@qchat/miniapp-compiler";
-import type { RenderNode } from "@qchat/miniapp-contracts";
+import type { RenderNode, RenderOp } from "@qchat/miniapp-contracts";
 import {
   DeviceHostError,
   createDeviceHost,
@@ -36,6 +36,7 @@ function fixture(): Record<string, string> {
     [`${INDEX}.json`]: "{}",
     [`${INDEX}.wxml`]: `<view class="page">
   <text class="count">Count: {{count}}</text>
+  <text class="life">{{scroll}}|{{width}}|{{bottom}}</text>
   <button class="inc" bindtap="onIncrement">+</button>
   <button class="about" bindtap="onAbout">About</button>
   <button class="toast" bindtap="onToast">Toast</button>
@@ -44,7 +45,7 @@ function fixture(): Record<string, string> {
 </view>`,
     [`${INDEX}.wxss`]: ".page{padding:8px}",
     [`${INDEX}.js`]: `Page({
-      data: { count: 0, saved: "" },
+      data: { count: 0, saved: "", scroll: 0, width: 0, bottom: 0 },
       onLoad() {
         const saved = wx.getStorageSync("count");
         if (typeof saved === "number" && saved > 0) this.setData({ saved: String(saved) });
@@ -53,6 +54,9 @@ function fixture(): Record<string, string> {
       onAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
       onToast() { wx.showToast({ title: "Saved", icon: "success" }); },
       onSave() { wx.setStorageSync("count", this.data.count); this.setData({ saved: String(this.data.count) }); },
+      onPageScroll(res) { this.setData({ scroll: res.scrollTop }); },
+      onResize(res) { this.setData({ width: res.size.windowWidth }); },
+      onReachBottom() { this.setData({ bottom: this.data.bottom + 1 }); },
     });`,
     [`${ABOUT}.json`]: "{}",
     [`${ABOUT}.wxml`]: `<view class="about">
@@ -137,6 +141,18 @@ function rendered(envelope: DeviceEnvelope): RenderNode {
   return payload.update.tree;
 }
 
+/** Text written by the setText ops of one command. */
+function patchedText(envelope: DeviceEnvelope): string[] {
+  const changed: string[] = [];
+  for (const message of envelope.messages) {
+    if (message.kind !== "view.render") continue;
+    const update = (message.payload as { update: { kind: string; ops?: RenderOp[] } }).update;
+    if (update.kind !== "ops") continue;
+    for (const op of update.ops ?? []) if (op.op === "setText") changed.push(op.text);
+  }
+  return changed;
+}
+
 function tap(handler: string): Record<string, unknown> {
   return { handler, type: "tap", detail: {}, dataset: {}, catch: false };
 }
@@ -165,6 +181,31 @@ test("a tap runs the handler and patches only the changed text", () => {
   const payload = message.payload as { update: { kind: string; ops?: unknown[] } };
   assert.equal(payload.update.kind, "ops");
   assert.ok(Array.isArray(payload.update.ops) && payload.update.ops.length > 0);
+});
+
+test("view-driven page lifecycles run with plain arguments", () => {
+  const device = host();
+  must(device.command("open", {}));
+
+  const scrolled = must(
+    device.command("event", { handler: "onPageScroll", type: "scroll", detail: { scrollTop: 24 } }),
+  );
+  // onPageScroll receives {scrollTop}, not an event whose detail holds it.
+  assert.deepEqual(patchedText(scrolled), ["24|0|0"]);
+
+  const resized = must(
+    device.command("event", {
+      handler: "onResize",
+      type: "resize",
+      detail: { size: { windowWidth: 390, windowHeight: 600 } },
+    }),
+  );
+  assert.deepEqual(patchedText(resized), ["24|390|0"]);
+
+  const bottom = must(
+    device.command("event", { handler: "onReachBottom", type: "reachbottom", detail: {} }),
+  );
+  assert.deepEqual(patchedText(bottom), ["24|390|1"]);
 });
 
 test("an unsupported API becomes a host request the Dart side answers", () => {

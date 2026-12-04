@@ -1263,6 +1263,21 @@ export const SDK_SOURCE = String.raw`
     return { ok: true };
   };
 
+  // Page lifecycle events from the view receive the argument object itself,
+  // not the DOM event wrapper that tap handlers receive. Keeping this separate
+  // from __qchatDeliver means a tap and onPageScroll can never share a shape.
+  globalThis.__qchatPageLifecycle = function (handler, arg) {
+    if (["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"].indexOf(handler) === -1) {
+      return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
+    }
+    var page = stack[stack.length - 1];
+    if (!page) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
+    var callback = pageOptions(page)[handler];
+    if (typeof callback !== "function") return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
+    callback.call(page, clone(arg === undefined || arg === null ? {} : arg));
+    return { ok: true };
+  };
+
   globalThis.__qchatAppLaunch = function (options) {
     var value = options && typeof options === "object" ? options : {};
     launchOptions = {

@@ -79,6 +79,9 @@ export interface ViewClientOptions {
     pageYOffset?: number;
     innerWidth?: number;
     innerHeight?: number;
+    /** The browser window emits `scroll` and `resize`; a test fake may omit it. */
+    addEventListener?: (type: string, listener: () => void) => void;
+    removeEventListener?: (type: string, listener: () => void) => void;
   };
   now?: () => number;
   maxNodes?: number;
@@ -201,6 +204,75 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   });
   const session: RenderSession = createRenderSession(renderer);
 
+  // Page lifecycles are driven by the scroll owner and the window, not by a
+  // WXML binding. The view sends them as `view.event`, and the host calls the
+  // page callback with the plain argument (no DOM event wrapper).
+  let lastPageScrollTop = 0;
+  let reachedBottom = false;
+  const scrollTargetIsWindow =
+    options.window !== undefined && typeof options.window.addEventListener === "function";
+  const scrollTarget = scrollTargetIsWindow && options.window ? options.window : options.root;
+
+  function pageScrollTop(): number {
+    return Math.max(
+      0,
+      Math.round(options.window?.scrollY ?? options.window?.pageYOffset ?? options.root.scrollTop ?? 0),
+    );
+  }
+
+  function pageViewportHeight(): number {
+    return options.window?.innerHeight ?? options.root.clientHeight ?? 0;
+  }
+
+  function pageContentHeight(): number {
+    return options.root.scrollHeight ?? options.document.documentElement.scrollHeight ?? 0;
+  }
+
+  function sendPageLifecycle(
+    handler: "onPageScroll" | "onReachBottom" | "onResize",
+    arg: Record<string, unknown>,
+  ): void {
+    if (destroyed || transportLost || session.pageId() === null) return;
+    send(
+      envelope(VIEW_INPUT_EVENT, {
+        handler,
+        type: handler === "onReachBottom" ? "reachbottom" : handler === "onResize" ? "resize" : "scroll",
+        detail: arg,
+        dataset: {},
+        catch: false,
+        timeStamp: options.now ? options.now() : Date.now(),
+      }),
+    );
+  }
+
+  function handlePageScroll(): void {
+    const top = pageScrollTop();
+    if (top !== lastPageScrollTop) {
+      lastPageScrollTop = top;
+      sendPageLifecycle("onPageScroll", { scrollTop: top });
+    }
+    const content = pageContentHeight();
+    const atBottom = content > 0 && top + pageViewportHeight() >= content - 50;
+    if (atBottom && !reachedBottom) {
+      reachedBottom = true;
+      sendPageLifecycle("onReachBottom", {});
+    } else if (!atBottom) {
+      reachedBottom = false;
+    }
+  }
+
+  function handlePageResize(): void {
+    sendPageLifecycle("onResize", {
+      size: {
+        windowWidth: options.window?.innerWidth ?? options.root.clientWidth ?? 0,
+        windowHeight: options.window?.innerHeight ?? options.root.clientHeight ?? 0,
+      },
+    });
+  }
+
+  scrollTarget.addEventListener?.("scroll", handlePageScroll);
+  if (scrollTargetIsWindow) options.window?.addEventListener?.("resize", handlePageResize);
+
   function applyRender(payload: Record<string, unknown>): ViewClientResult {
     if (!validateRenderPayload(payload)) {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The render payload is invalid."));
@@ -216,6 +288,10 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     // A full tree starts a page. Metadata belongs to the page that is drawn, so
     // it is cleared before the new tree connects its own <page-meta>.
     if (payload.update.kind === "tree" && payload.pageId !== session.pageId()) resetPageMeta(false);
+    if (payload.update.kind === "tree") {
+      lastPageScrollTop = 0;
+      reachedBottom = false;
+    }
     let status: ViewClientStatus;
     try {
       status = session.apply(payload);
@@ -618,6 +694,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function destroy(): ViewClientResult {
     if (destroyed) return { ok: true, status: "destroyed" };
     destroyed = true;
+    scrollTarget.removeEventListener?.("scroll", handlePageScroll);
+    if (scrollTargetIsWindow) options.window?.removeEventListener?.("resize", handlePageResize);
     failPendingNavigations("The page is closed.");
     resetPageMeta(false);
     renderer.destroy();

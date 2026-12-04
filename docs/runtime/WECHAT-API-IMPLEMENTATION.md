@@ -24,7 +24,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 41 | 0 | 1 | 12 | 2 | 0 | 2 | 1 |
+| PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |

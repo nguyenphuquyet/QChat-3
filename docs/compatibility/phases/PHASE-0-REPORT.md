@@ -53,7 +53,7 @@ Tại thời điểm đóng PHASE 0 (baseline, trước các slice PHASE 1):
 | NOT_APPLICABLE | 3 |
 | **Tổng** | **928** |
 
-Sau các slice PHASE 1 đã có 216 VERIFIED / 582 MISSING; con số hiện hành luôn
+Sau các slice PHASE 1 đã có 219 VERIFIED / 579 MISSING; con số hiện hành luôn
 nằm trong PROGRESS phần A.
 
 ## 4. File đã thay đổi

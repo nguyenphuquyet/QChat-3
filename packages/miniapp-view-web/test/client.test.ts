@@ -115,6 +115,66 @@ test("ready announces the binding the host issued", () => {
   assert.equal(sent[0].pageId, binding.pageId);
 });
 
+test("page scroll, reach bottom and resize reach the host as page lifecycles", () => {
+  const listeners = new Map<string, () => void>();
+  const window = {
+    scrollY: 0,
+    innerWidth: 390,
+    innerHeight: 600,
+    addEventListener(type: string, listener: () => void) {
+      listeners.set(type, listener);
+    },
+    removeEventListener(type: string) {
+      listeners.delete(type);
+    },
+  };
+  const { root, sent, client } = setup(undefined, window);
+
+  // No page is drawn yet, so a scroll cannot be attributed to one.
+  listeners.get("scroll")?.();
+  assert.equal(viewEvents(sent).some((message) => message.payload.handler === "onPageScroll"), false);
+
+  ok(client.receive(event("view.render", tree(1, "scrollable"))));
+  (root as unknown as { scrollHeight: number }).scrollHeight = 1000;
+
+  window.scrollY = 120;
+  listeners.get("scroll")?.();
+  const first = viewEvents(sent).filter((message) => message.payload.handler === "onPageScroll");
+  assert.equal(first.length, 1);
+  assert.deepEqual(first[0]?.payload.detail, { scrollTop: 120 });
+
+  // The same offset does not repeat the event.
+  listeners.get("scroll")?.();
+  assert.equal(viewEvents(sent).filter((message) => message.payload.handler === "onPageScroll").length, 1);
+
+  // 400 + 600 is within 50px of the 1000px content: onReachBottom fires once.
+  window.scrollY = 400;
+  listeners.get("scroll")?.();
+  const bottom = viewEvents(sent).filter((message) => message.payload.handler === "onReachBottom");
+  assert.equal(bottom.length, 1);
+  assert.deepEqual(bottom[0]?.payload.detail, {});
+  listeners.get("scroll")?.();
+  assert.equal(viewEvents(sent).filter((message) => message.payload.handler === "onReachBottom").length, 1);
+
+  // Scrolling back up re-arms the bottom event.
+  window.scrollY = 200;
+  listeners.get("scroll")?.();
+  window.scrollY = 400;
+  listeners.get("scroll")?.();
+  assert.equal(viewEvents(sent).filter((message) => message.payload.handler === "onReachBottom").length, 2);
+
+  listeners.get("resize")?.();
+  const resize = viewEvents(sent).filter((message) => message.payload.handler === "onResize");
+  assert.equal(resize.length, 1);
+  assert.deepEqual(resize[0]?.payload.detail, {
+    size: { windowWidth: 390, windowHeight: 600 },
+  });
+
+  ok(client.destroy());
+  assert.equal(listeners.has("scroll"), false, "scroll listener is removed");
+  assert.equal(listeners.has("resize"), false, "resize listener is removed");
+});
+
 test("a full tree renders text, attributes and the page-root theme", () => {
   const { document, root, client } = setup();
   assert.deepEqual(ok(client.receive(event("view.render", tree(1, "hello", "dark")))), { ok: true, status: "tree" });

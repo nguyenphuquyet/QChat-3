@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime compatibility plan:** `IN PROGRESS` — see section 23 and
-  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 216 `VERIFIED`,
-  582 `MISSING`; no entry has a final status yet.
+  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 219 `VERIFIED`,
+  579 `MISSING`; no entry has a final status yet.
 - **Last updated:** 2026-12-04
 
 ## 1. Where the work stands
@@ -6253,22 +6253,23 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 216 |
+| VERIFIED | 219 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 582 |
+| MISSING | 579 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
-PHASE 0 is closed. PHASE 1 is in progress: this turn added `require.async`,
-page and component `groupSetData`, and a tab-bar regression guard, with
-behavioral tests. PHASE 1 still misses `requirePlugin`,
-`requirePlugin.async`, the page events (`onPageScroll`, `onReachBottom`,
-`onResize`, `onTabItemTap`), `onShareAppMessage`, `onSaveExitState`,
-`moved` and `getTabBar`.
+PHASE 0 is closed. PHASE 1 is in progress: this turn delivered the page view
+lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end (WebView
+scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`, plain
+arguments, dedupe and 50 px bottom threshold), on top of `require.async`, page
+and component `groupSetData`, and the tab-bar regression guard, all with
+behavioral tests. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
+`onTabItemTap`, `onShareAppMessage`, `onSaveExitState`, `moved` and `getTabBar`.
 
 ### 23.3 Honest limits
 

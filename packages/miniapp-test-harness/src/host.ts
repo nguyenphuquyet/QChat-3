@@ -16,6 +16,7 @@ import {
   PAGE_META_EVENT_HANDLER,
   bridgeMethodAllowlist,
   diffRenderTree,
+  isPageViewLifecycle,
   type DomAdapter,
   type EventBinding,
   type NavigatorRequest,
@@ -924,6 +925,10 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     }
     if (event.handler === NAVIGATOR_EVENT_HANDLER) {
       applyNavigatorEvent(event.detail);
+      return;
+    }
+    if (isPageViewLifecycle(event.handler)) {
+      ensure(sdk.pageLifecycle(event.handler, event.detail), `page lifecycle ${event.handler}`);
       return;
     }
     options.onEvent?.(structuredClone(event));

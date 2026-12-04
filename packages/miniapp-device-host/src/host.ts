@@ -33,6 +33,7 @@ import {
   VIEW_THEME_EVENT,
   bridgeMethodAllowlist,
   diffRenderTree,
+  isPageViewLifecycle,
   isResolvedTheme,
   miniAppError,
   resolveTheme,
@@ -1118,6 +1119,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
     const type = stringField(payload.type, "type");
     const detail = payload.detail === undefined ? {} : asObject(payload.detail, "detail");
+    // View-driven page lifecycles receive their argument object, not an event
+    // wrapper. Route them before the tap-event path so the shapes never mix.
+    if (isPageViewLifecycle(handler)) {
+      ensure(sdk.pageLifecycle(handler, detail), `page lifecycle ${handler}`);
+      flushPending();
+      return;
+    }
     const dataset = stringDataset(payload.dataset, "dataset");
     const target = eventTarget(payload.target, dataset, "target");
     const currentTarget = eventTarget(payload.currentTarget, dataset, "currentTarget");

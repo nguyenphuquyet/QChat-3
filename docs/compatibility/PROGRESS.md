@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit c742d55
+Generated: 2026-12-04 — commit 38c646b
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 216 |
+| VERIFIED | 219 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 582 |
+| MISSING | 579 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -27,7 +27,7 @@ Generated: 2026-12-04 — commit c742d55
 
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0. Hàm toàn cục / framework | 59 | 43 | 0 | 1 | 10 | 2 | 0 | 2 | 0 | 1 |
+| 0. Hàm toàn cục / framework | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
 | 3. Giao diện | 98 | 32 | 0 | 0 | 44 | 22 | 0 | 0 | 0 | 0 |
@@ -45,7 +45,7 @@ Generated: 2026-12-04 — commit c742d55
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 43 | 0 | 1 | 10 | 2 | 0 | 2 | 0 | 1 |
+| PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
@@ -57,14 +57,11 @@ Generated: 2026-12-04 — commit c742d55
 
 ### Entry chưa có trạng thái cuối (`MISSING`) theo planPhase
 
-<details><summary>PHASE 1: 10 MISSING</summary>
+<details><summary>PHASE 1: 7 MISSING</summary>
 
 - `requirePlugin`
 - `requirePlugin.async`
-- `onReachBottom`
 - `onShareAppMessage`
-- `onPageScroll`
-- `onResize`
 - `onTabItemTap`
 - `onSaveExitState`
 - `moved`
@@ -685,6 +682,7 @@ Generated: 2026-12-04 — commit c742d55
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 1 slice 3: page view lifecycles `onPageScroll`, `onReachBottom`, `onResize` — `PAGE_VIEW_LIFECYCLE`/`isPageViewLifecycle`, `__qchatPageLifecycle`, `sdk.pageLifecycle`, view-web scroll/resize listeners, device-host và harness routing; argument phẳng, dedupe offset, ngưỡng đáy 50 px, gỡ listener khi destroy | PHASE 1 | MISSING → VERIFIED 3 | `pnpm --filter @qchat/miniapp-service-runtime test` (143 pass), `@qchat/miniapp-view-web` (49), `@qchat/miniapp-device-host` (29) | `onTabItemTap` vẫn MISSING vì tab bar chưa được compose |
 | 2026-12-04 | không rõ | PHASE 1 slice 2: `require.async`, Page/Component `groupSetData`, regression nhóm tab bar (`wx.removeTabBarBadge`), tài liệu host/conformance/PHASE 0 | PHASE 1 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (616 pass) | Page event, `requirePlugin`, `moved`, `getTabBar` còn MISSING |
 | 2026-12-04 | không rõ | PHASE 1 slice: requestAnimationFrame/cancelAnimationFrame, page/component getPageId, hasBehavior, selectOwnerComponent, component error lifetime, instance createMediaQueryObserver | PHASE 1 | MISSING → VERIFIED 5; MISSING → PARTIAL 1 | `pnpm --filter @qchat/miniapp-service-runtime test` (138 pass) | rAF là timer 16 ms; onReachBottom/onPageScroll/onResize/onTabItemTap, groupSetData và require.async còn MISSING |
 | 2026-12-04 | không rõ | Baseline: tạo inventory 928 entry, MATRIX, PLAN-PHASE-MAP, PROGRESS | PHASE 0 | MISSING → MISSING (baseline) | chưa chạy | Baseline trung thực; phần lớn entry còn MISSING |

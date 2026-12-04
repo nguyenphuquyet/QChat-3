@@ -43,6 +43,23 @@
     },
     {
       "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/lifecycle.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/sdk-runtime.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
+      "names": ["onPageScroll", "onReachBottom", "onResize"]
+    },
+    {
+      "status": "VERIFIED",
       "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": null,

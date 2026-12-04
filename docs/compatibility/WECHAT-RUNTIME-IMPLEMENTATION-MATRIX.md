@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 216 |
+| VERIFIED | 219 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 582 |
+| MISSING | 579 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -24,7 +24,7 @@ Base library: 3.18.1 — total entries: 928
 | planPhase | total | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
-| PHASE 1 | 59 | 43 | 0 | 1 | 10 | 2 | 0 | 2 | 0 | 1 |
+| PHASE 1 | 59 | 46 | 0 | 1 | 7 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 41 | 0 | 0 | 62 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
@@ -66,12 +66,12 @@ Base library: 3.18.1 — total entries: 928
 | MP-0027 | `onHide` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0028 | `onUnload` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0029 | `onPullDownRefresh` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0030 | `onReachBottom` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0030 | `onReachBottom` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0031 | `onShareAppMessage` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0032 | `onShareTimeline` | PHASE 1 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0033 | `onAddToFavorites` | PHASE 1 | DEFERRED | OFFICIAL_VERIFIED | — | — |
-| MP-0034 | `onPageScroll` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0035 | `onResize` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0034 | `onPageScroll` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0035 | `onResize` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/lifecycle.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0036 | `onTabItemTap` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0037 | `onSaveExitState` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0038 | `created` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |

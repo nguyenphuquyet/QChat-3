@@ -29,6 +29,18 @@ export const PAGE_LIFECYCLE = [
 ] as const;
 export type PageLifecycle = (typeof PAGE_LIFECYCLE)[number];
 
+/**
+ * Page lifecycle callbacks driven by a view interaction instead of the
+ * navigation stack. WeChat calls these with the plain argument object, never
+ * with a DOM event envelope, so the host must not wrap them.
+ */
+export const PAGE_VIEW_LIFECYCLE = ["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"] as const;
+export type PageViewLifecycle = (typeof PAGE_VIEW_LIFECYCLE)[number];
+
+export function isPageViewLifecycle(name: string): name is PageViewLifecycle {
+  return (PAGE_VIEW_LIFECYCLE as readonly string[]).includes(name);
+}
+
 /** Lifecycle of a custom component (`Component({...})`). */
 export const COMPONENT_LIFECYCLE = [
   "created",

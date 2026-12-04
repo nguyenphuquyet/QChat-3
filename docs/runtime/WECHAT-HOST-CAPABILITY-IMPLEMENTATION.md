@@ -54,7 +54,8 @@ Nguồn số liệu: `docs/compatibility/wechat-runtime-implementation-inventory
 | Bluetooth / BLE / Beacon / NFC / Wi-Fi | Không có adapter | Viết adapter và xử lý permission |
 | Calendar / Contacts / Sensors / HCE | Không có adapter | Viết adapter và xử lý permission |
 | Nav bar / tab bar do WXML vẽ | View Runtime có `wx-navigation-bar`, `wx-tab-bar`; render session chưa compose | PHASE 3: compose trong WebView, không dùng Flutter/Material |
-| Page event (`onPageScroll`, `onReachBottom`, `onResize`, `onTabItemTap`) | `__qchatDeliver` nhận được, nhưng view/host chưa phát event | Phát event từ scroll/resize/tab handler trong view runtime |
+| Page event (`onTabItemTap`) | Cần tab bar thật để phát tap | PHASE 3 cùng tab bar |
+| Page event (`onPageScroll`, `onReachBottom`, `onResize`) | Đã phát từ view-web (scroll/resize), route qua device host/harness | Đã đóng ở PHASE 1 slice 3 |
 | `moved` (Component) | Chưa có sự kiện di chuyển node | View Runtime phát khi node đổi chỗ |
 | Custom tab bar (`getTabBar`) | Chưa có instance `custom-tab-bar` | PHASE 3 cùng tab bar |
 | Plugin (`requirePlugin`) | Chưa có plugin registry | PHASE 8 |

@@ -1010,6 +1010,7 @@ var QChatView = (() => {
     return isNonEmptyString(value.appId, 128) && isNonEmptyString(value.sessionId, 128) && isNonEmptyString(value.pageId, 128) && PAGE_ID.test(value.pageId);
   }
   function createViewClient(options) {
+    var _a, _b, _c;
     if (!isViewBinding(options.binding)) throw new Error("invalid view binding");
     const binding = {
       appId: options.binding.appId,
@@ -1074,16 +1075,78 @@ var QChatView = (() => {
       }
     });
     const session = createRenderSession(renderer);
+    let lastPageScrollTop = 0;
+    let reachedBottom = false;
+    const scrollTargetIsWindow = options.window !== void 0 && typeof options.window.addEventListener === "function";
+    const scrollTarget = scrollTargetIsWindow && options.window ? options.window : options.root;
+    function pageScrollTop() {
+      var _a2, _b2, _c2, _d, _e;
+      return Math.max(
+        0,
+        Math.round((_e = (_d = (_c2 = (_a2 = options.window) == null ? void 0 : _a2.scrollY) != null ? _c2 : (_b2 = options.window) == null ? void 0 : _b2.pageYOffset) != null ? _d : options.root.scrollTop) != null ? _e : 0)
+      );
+    }
+    function pageViewportHeight() {
+      var _a2, _b2, _c2;
+      return (_c2 = (_b2 = (_a2 = options.window) == null ? void 0 : _a2.innerHeight) != null ? _b2 : options.root.clientHeight) != null ? _c2 : 0;
+    }
+    function pageContentHeight() {
+      var _a2, _b2;
+      return (_b2 = (_a2 = options.root.scrollHeight) != null ? _a2 : options.document.documentElement.scrollHeight) != null ? _b2 : 0;
+    }
+    function sendPageLifecycle(handler, arg) {
+      if (destroyed || transportLost || session.pageId() === null) return;
+      send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler,
+          type: handler === "onReachBottom" ? "reachbottom" : handler === "onResize" ? "resize" : "scroll",
+          detail: arg,
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now()
+        })
+      );
+    }
+    function handlePageScroll() {
+      const top = pageScrollTop();
+      if (top !== lastPageScrollTop) {
+        lastPageScrollTop = top;
+        sendPageLifecycle("onPageScroll", { scrollTop: top });
+      }
+      const content = pageContentHeight();
+      const atBottom = content > 0 && top + pageViewportHeight() >= content - 50;
+      if (atBottom && !reachedBottom) {
+        reachedBottom = true;
+        sendPageLifecycle("onReachBottom", {});
+      } else if (!atBottom) {
+        reachedBottom = false;
+      }
+    }
+    function handlePageResize() {
+      var _a2, _b2, _c2, _d, _e, _f;
+      sendPageLifecycle("onResize", {
+        size: {
+          windowWidth: (_c2 = (_b2 = (_a2 = options.window) == null ? void 0 : _a2.innerWidth) != null ? _b2 : options.root.clientWidth) != null ? _c2 : 0,
+          windowHeight: (_f = (_e = (_d = options.window) == null ? void 0 : _d.innerHeight) != null ? _e : options.root.clientHeight) != null ? _f : 0
+        }
+      });
+    }
+    (_a = scrollTarget.addEventListener) == null ? void 0 : _a.call(scrollTarget, "scroll", handlePageScroll);
+    if (scrollTargetIsWindow) (_c = (_b = options.window) == null ? void 0 : _b.addEventListener) == null ? void 0 : _c.call(_b, "resize", handlePageResize);
     function applyRender(payload) {
-      var _a;
+      var _a2;
       if (!validateRenderPayload(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The render payload is invalid."));
       }
-      const drawn = (_a = session.pageId()) != null ? _a : binding.pageId;
+      const drawn = (_a2 = session.pageId()) != null ? _a2 : binding.pageId;
       if (payload.pageId !== drawn && payload.update.kind !== "tree") {
         return reject(miniAppError("BRIDGE_PAGE_MISMATCH", "The render payload is bound to another page."));
       }
       if (payload.update.kind === "tree" && payload.pageId !== session.pageId()) resetPageMeta(false);
+      if (payload.update.kind === "tree") {
+        lastPageScrollTop = 0;
+        reachedBottom = false;
+      }
       let status;
       try {
         status = session.apply(payload);
@@ -1106,13 +1169,13 @@ var QChatView = (() => {
       styleElement.textContent = css;
     }
     function resetPageMeta(notifyHost) {
-      var _a, _b;
+      var _a2, _b2;
       activePageMetaToken = null;
       const page = options.document.documentElement;
       page.removeAttribute("data-background-text-style");
       page.removeAttribute("data-navigation-style");
-      (_a = page.style) == null ? void 0 : _a.setProperty("background-color", "");
-      (_b = page.style) == null ? void 0 : _b.setProperty("font-size", "");
+      (_a2 = page.style) == null ? void 0 : _a2.setProperty("background-color", "");
+      (_b2 = page.style) == null ? void 0 : _b2.setProperty("font-size", "");
       if (pageStyleApplied) {
         options.root.removeAttribute("style");
         pageStyleApplied = false;
@@ -1120,11 +1183,11 @@ var QChatView = (() => {
       if (notifyHost) sendPageMeta(null);
     }
     function applyPageMeta(meta) {
-      var _a, _b, _c, _d;
+      var _a2, _b2, _c2, _d;
       const page = options.document.documentElement;
-      if (meta.backgroundColor !== void 0) (_a = page.style) == null ? void 0 : _a.setProperty("background-color", meta.backgroundColor);
-      else (_b = page.style) == null ? void 0 : _b.setProperty("background-color", "");
-      if (meta.rootFontSize !== void 0) (_c = page.style) == null ? void 0 : _c.setProperty("font-size", meta.rootFontSize);
+      if (meta.backgroundColor !== void 0) (_a2 = page.style) == null ? void 0 : _a2.setProperty("background-color", meta.backgroundColor);
+      else (_b2 = page.style) == null ? void 0 : _b2.setProperty("background-color", "");
+      if (meta.rootFontSize !== void 0) (_c2 = page.style) == null ? void 0 : _c2.setProperty("font-size", meta.rootFontSize);
       else (_d = page.style) == null ? void 0 : _d.setProperty("font-size", "");
       if (meta.backgroundTextStyle !== void 0) page.setAttribute("data-background-text-style", meta.backgroundTextStyle);
       else page.removeAttribute("data-background-text-style");
@@ -1172,13 +1235,13 @@ var QChatView = (() => {
       return { ok: true, status: "meta" };
     }
     function handleNavigator(detail) {
-      var _a;
+      var _a2;
       const source = isRecord(detail) ? detail : {};
       const request = {
         url: typeof source.url === "string" ? source.url : "",
         openType: source.openType,
         delta: typeof source.delta === "number" ? source.delta : 1,
-        target: (_a = source.target) != null ? _a : "self"
+        target: (_a2 = source.target) != null ? _a2 : "self"
       };
       if (!validateNavigatorRequest(request)) {
         return Promise.resolve({
@@ -1223,23 +1286,23 @@ var QChatView = (() => {
     }
     const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
     function findTarget(target) {
-      var _a, _b, _c, _d, _e, _f;
+      var _a2, _b2, _c2, _d, _e, _f;
       const pageRoot = options.root;
       if (target.length === 0) {
-        return (_b = (_a = pageRoot.querySelector) == null ? void 0 : _a.call(pageRoot, "wx-camera")) != null ? _b : null;
+        return (_b2 = (_a2 = pageRoot.querySelector) == null ? void 0 : _a2.call(pageRoot, "wx-camera")) != null ? _b2 : null;
       }
       if (!TARGET.test(target)) return null;
       const byId = options.document.getElementById(target);
       if (byId !== null) return byId;
-      return (_f = (_e = (_c = pageRoot.querySelector) == null ? void 0 : _c.call(pageRoot, "#".concat(target))) != null ? _e : (_d = pageRoot.querySelector) == null ? void 0 : _d.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f : null;
+      return (_f = (_e = (_c2 = pageRoot.querySelector) == null ? void 0 : _c2.call(pageRoot, "#".concat(target))) != null ? _e : (_d = pageRoot.querySelector) == null ? void 0 : _d.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f : null;
     }
     function describeNode(node, fields) {
-      var _a, _b, _c, _d, _e, _f, _g;
+      var _a2, _b2, _c2, _d, _e, _f, _g;
       const result = {};
       const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
-      const width = rect ? rect.width : (_a = node.clientWidth) != null ? _a : 0;
-      const height = rect ? rect.height : (_b = node.clientHeight) != null ? _b : 0;
-      if (fields.id === true) result.id = (_d = (_c = node.getAttribute) == null ? void 0 : _c.call(node, "id")) != null ? _d : "";
+      const width = rect ? rect.width : (_a2 = node.clientWidth) != null ? _a2 : 0;
+      const height = rect ? rect.height : (_b2 = node.clientHeight) != null ? _b2 : 0;
+      if (fields.id === true) result.id = (_d = (_c2 = node.getAttribute) == null ? void 0 : _c2.call(node, "id")) != null ? _d : "";
       if (fields.dataset === true) result.dataset = (_e = node.dataset) != null ? _e : {};
       if (fields.rect === true || fields.size === true) {
         result.left = rect ? rect.left : 0;
@@ -1267,9 +1330,9 @@ var QChatView = (() => {
       return result;
     }
     function describeViewport(fields) {
-      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
       const root = options.root;
-      const width = (_c = (_b = (_a = options.window) == null ? void 0 : _a.innerWidth) != null ? _b : root.clientWidth) != null ? _c : 0;
+      const width = (_c2 = (_b2 = (_a2 = options.window) == null ? void 0 : _a2.innerWidth) != null ? _b2 : root.clientWidth) != null ? _c2 : 0;
       const height = (_f = (_e = (_d = options.window) == null ? void 0 : _d.innerHeight) != null ? _e : root.clientHeight) != null ? _f : 0;
       const scrollLeft = (_i = (_h = (_g = options.window) == null ? void 0 : _g.scrollX) != null ? _h : root.scrollLeft) != null ? _i : 0;
       const scrollTop = (_n = (_m = (_l = (_j = options.window) == null ? void 0 : _j.scrollY) != null ? _l : (_k = options.window) == null ? void 0 : _k.pageYOffset) != null ? _m : root.scrollTop) != null ? _n : 0;
@@ -1289,7 +1352,7 @@ var QChatView = (() => {
       return result;
     }
     function runQuery(params) {
-      var _a, _b, _c;
+      var _a2, _b2, _c2;
       const fields = isRecord(params.fields) ? params.fields : {};
       if (params.viewport === true) {
         return { ok: true, result: { items: [describeViewport(fields)] } };
@@ -1302,10 +1365,10 @@ var QChatView = (() => {
       const pageRoot = options.root;
       let nodes = [];
       if (all) {
-        const list = (_a = pageRoot.querySelectorAll) == null ? void 0 : _a.call(pageRoot, selector);
+        const list = (_a2 = pageRoot.querySelectorAll) == null ? void 0 : _a2.call(pageRoot, selector);
         nodes = list ? Array.from(list) : [];
       } else {
-        const node = (_c = (_b = pageRoot.querySelector) == null ? void 0 : _b.call(pageRoot, selector)) != null ? _c : null;
+        const node = (_c2 = (_b2 = pageRoot.querySelector) == null ? void 0 : _b2.call(pageRoot, selector)) != null ? _c2 : null;
         if (node !== null) nodes = [node];
       }
       return { ok: true, result: { items: nodes.map((node) => describeNode(node, fields)) } };
@@ -1318,7 +1381,7 @@ var QChatView = (() => {
       return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
     }
     function runPageCommand(command) {
-      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
       if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
         return { ok: true, result: {} };
       }
@@ -1329,7 +1392,7 @@ var QChatView = (() => {
       let x = typeof params.scrollLeft === "number" && Number.isFinite(params.scrollLeft) ? params.scrollLeft : 0;
       let y = typeof params.scrollTop === "number" && Number.isFinite(params.scrollTop) ? params.scrollTop : 0;
       if (typeof params.selector === "string" && params.selector.length > 0) {
-        const node = (_c = (_b = (_a = options.root).querySelector) == null ? void 0 : _b.call(_a, params.selector)) != null ? _c : null;
+        const node = (_c2 = (_b2 = (_a2 = options.root).querySelector) == null ? void 0 : _b2.call(_a2, params.selector)) != null ? _c2 : null;
         if (node === null) {
           return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No element matches ".concat(params.selector, ".") } };
         }
@@ -1398,7 +1461,7 @@ var QChatView = (() => {
       );
     }
     function applyCommand(payload) {
-      var _a;
+      var _a2;
       if (!validateViewCommand(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The view command is invalid."));
       }
@@ -1412,7 +1475,7 @@ var QChatView = (() => {
         const error = isRecord(rawError) && typeof rawError.code === "string" && typeof rawError.message === "string" ? { code: rawError.code, message: rawError.message } : void 0;
         resolve({
           ok,
-          errMsg: ok ? "navigator:ok" : "navigator:fail ".concat((_a = error == null ? void 0 : error.message) != null ? _a : "navigation failed"),
+          errMsg: ok ? "navigator:ok" : "navigator:fail ".concat((_a2 = error == null ? void 0 : error.message) != null ? _a2 : "navigation failed"),
           ...error ? { error } : {}
         });
         return { ok: true, status: "navigator" };
@@ -1440,8 +1503,11 @@ var QChatView = (() => {
       return { ok: true, status: "theme" };
     }
     function destroy() {
+      var _a2, _b2, _c2;
       if (destroyed) return { ok: true, status: "destroyed" };
       destroyed = true;
+      (_a2 = scrollTarget.removeEventListener) == null ? void 0 : _a2.call(scrollTarget, "scroll", handlePageScroll);
+      if (scrollTargetIsWindow) (_c2 = (_b2 = options.window) == null ? void 0 : _b2.removeEventListener) == null ? void 0 : _c2.call(_b2, "resize", handlePageResize);
       failPendingNavigations("The page is closed.");
       resetPageMeta(false);
       renderer.destroy();

@@ -121,6 +121,12 @@
     return bytes;
   }
 
+  // packages/miniapp-contracts/src/lifecycle.ts
+  var PAGE_VIEW_LIFECYCLE = ["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"];
+  function isPageViewLifecycle(name) {
+    return PAGE_VIEW_LIFECYCLE.includes(name);
+  }
+
   // packages/miniapp-contracts/src/components.ts
   var COMPONENT_REGISTRY = [
     { name: "view", priority: "P0", status: "Supported", events: [], properties: ["hover-class", "hover-stop-propagation", "hover-start-time", "hover-stay-time", "animation"], inPage: true },
@@ -4791,6 +4797,21 @@ true;`;
     return { ok: true };
   };
 
+  // Page lifecycle events from the view receive the argument object itself,
+  // not the DOM event wrapper that tap handlers receive. Keeping this separate
+  // from __qchatDeliver means a tap and onPageScroll can never share a shape.
+  globalThis.__qchatPageLifecycle = function (handler, arg) {
+    if (["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"].indexOf(handler) === -1) {
+      return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
+    }
+    var page = stack[stack.length - 1];
+    if (!page) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
+    var callback = pageOptions(page)[handler];
+    if (typeof callback !== "function") return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
+    callback.call(page, clone(arg === undefined || arg === null ? {} : arg));
+    return { ok: true };
+  };
+
   globalThis.__qchatAppLaunch = function (options) {
     var value = options && typeof options === "object" ? options : {};
     launchOptions = {
@@ -5997,6 +6018,9 @@ true;`;
       },
       deliver(event) {
         return after(() => engine.call("__qchatDeliver", [JSON.stringify(event)]));
+      },
+      pageLifecycle(handler, arg) {
+        return after(() => engine.call("__qchatPageLifecycle", [handler, arg ?? {}]));
       },
       setData(patch) {
         return after(() => engine.call("__qchatSetData", [patch]));
@@ -7282,6 +7306,11 @@ true;`;
       }
       const type = stringField(payload.type, "type");
       const detail = payload.detail === void 0 ? {} : asObject(payload.detail, "detail");
+      if (isPageViewLifecycle(handler)) {
+        ensure(sdk.pageLifecycle(handler, detail), `page lifecycle ${handler}`);
+        flushPending();
+        return;
+      }
       const dataset = stringDataset(payload.dataset, "dataset");
       const target = eventTarget(payload.target, dataset, "target");
       const currentTarget = eventTarget(payload.currentTarget, dataset, "currentTarget");

@@ -70,6 +70,8 @@ export interface DomElementLike extends DomNodeLike {
   /** Scroll offset when the element is the page scroll owner. */
   scrollTop?: number;
   scrollLeft?: number;
+  /** Content height of the page scroll owner, for onReachBottom. */
+  readonly scrollHeight?: number;
   readonly dataset?: Record<string, string | undefined>;
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;

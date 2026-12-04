@@ -5,7 +5,7 @@
  * implementation changes.
  */
 
-import { miniAppError, type ResolvedTheme } from "@qchat/miniapp-contracts";
+import { miniAppError, type PageViewLifecycle, type ResolvedTheme } from "@qchat/miniapp-contracts";
 import type { EngineEvaluation, ServiceEngine } from "./engine.js";
 import { createModuleLoader, type ModuleLoader, type ModuleSource } from "./module-loader.js";
 import { SDK_SOURCE } from "./sdk.js";
@@ -71,6 +71,8 @@ export interface SdkRuntime {
   /** Open, replace, relaunch or switch a tab; the host loads the module first. */
   navigate(kind: NavigationKind, route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>): EngineEvaluation;
   deliver(event: Record<string, unknown>): EngineEvaluation;
+  /** Run a view-driven page lifecycle (`onPageScroll`, `onReachBottom`, `onResize`, `onTabItemTap`). */
+  pageLifecycle(handler: PageViewLifecycle, arg: Record<string, unknown>): EngineEvaluation;
   setData(patch: Record<string, unknown>): EngineEvaluation;
   closePage(pageId: string): EngineEvaluation;
   back(delta?: number): EngineEvaluation;
@@ -233,6 +235,10 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
 
     deliver(event) {
       return after(() => engine.call("__qchatDeliver", [JSON.stringify(event)]));
+    },
+
+    pageLifecycle(handler, arg) {
+      return after(() => engine.call("__qchatPageLifecycle", [handler, arg ?? {}]));
     },
 
     setData(patch) {

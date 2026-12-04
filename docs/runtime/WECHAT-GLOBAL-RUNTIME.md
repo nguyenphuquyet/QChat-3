@@ -34,19 +34,25 @@ và gắn `require` vào module đã định nghĩa callback (ADR 045).
   `getPageId`, `hasBehavior`, `selectOwnerComponent`.
 - `createMediaQueryObserver` trên instance: có mặt nhưng `PARTIAL`, vì observer
   ở engine không có `window.matchMedia` và luôn trả `matches: false`.
+- Page view lifecycles `onPageScroll`, `onReachBottom`, `onResize`: View Web theo
+  dõi scroll/resize, gửi `view.event`, device host/harness route qua
+  `isPageViewLifecycle` tới `sdk.pageLifecycle`, và handler nhận đúng argument
+  phẳng (`{scrollTop}`, `{}`, `{size:{windowWidth,windowHeight}}`) chứ không phải
+  event wrapper của tap. `onPageScroll` chỉ gửi sau khi trang đã vẽ và bỏ qua
+  offset trùng; `onReachBottom` bắn một lần mỗi lần chạm đáy (ngưỡng 50 px) và
+  re-arm khi scroll lên.
 
 ## Còn MISSING (PHASE 1)
 
 | Entry | Ghi chú |
 | --- | --- |
 | `requirePlugin`, `requirePlugin.async` | Chưa có plugin registry (thuộc PHASE 8). |
-| `onReachBottom`, `onPageScroll`, `onResize`, `onTabItemTap` | Engine nhận event qua `__qchatDeliver`, nhưng View Runtime/host chưa phát các event này. |
+| `onTabItemTap` | Cần tab bar thật trong WebView (PHASE 3). |
 | `onShareAppMessage` | Cần luồng share thật ở PHASE 3/8; không được giả lập. |
 | `onSaveExitState` | Cần lưu/khôi phục trạng thái trang ở host. |
 | `moved` (Component) | Chưa có sự kiện di chuyển node từ View Runtime. |
 | `getTabBar` | Chưa có custom tab bar instance. |
 | `animate`, `clearAnimation` | Chỉ có ý nghĩa với Skyline; là `BLOCKED` `PLATFORM_LIMITATION` theo mặc định mục 9. |
-| `getTabBar` | Chưa có custom tab bar instance. |
 
 `onShareTimeline` và `onAddToFavorites` là `DEFERRED` theo mục 6 của kế hoạch.
 

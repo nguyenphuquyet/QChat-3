@@ -32,6 +32,8 @@ export interface BrowserWindowLike {
   readonly scrollX?: number;
   readonly scrollY?: number;
   readonly pageYOffset?: number;
+  addEventListener?(type: string, listener: () => void): void;
+  removeEventListener?(type: string, listener: () => void): void;
   qchatViewBridge?: ViewBridgeChannel;
   __qchatView?: BrowserViewHandle;
   /**
