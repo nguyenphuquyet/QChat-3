@@ -727,6 +727,50 @@
       "packages/miniapp-device-host/test/host.test.ts"
     ]
   },
+  "EventChannel.emit": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.off": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.on": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "EventChannel.once": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
   "GlobalPayment.abort": {
     "status": "DEFERRED",
     "blocker": "",

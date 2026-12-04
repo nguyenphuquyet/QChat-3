@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:11:23.090Z",
+  "generatedAt": "2026-12-04T06:16:15.248Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,9 +23,9 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 144,
-    "MISSING": 536,
-    "IMPLEMENTED": 156,
+    "VERIFIED": 145,
+    "MISSING": 532,
+    "IMPLEMENTED": 159,
     "NOT_APPLICABLE": 1,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
@@ -2733,12 +2733,15 @@
       "version": null,
       "entryType": "instance-method",
       "sourceClassification": "INTERNAL_RUNTIME_MECHANISM",
-      "status": "IMPLEMENTED",
+      "status": "VERIFIED",
       "implementationFiles": [
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/src/sdk.ts"
       ],
-      "testFiles": [],
-      "limitations": "Runtime code exists; no behavioural test names this API yet.",
+      "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "",
       "blocker": ""
     },
     {
@@ -5099,11 +5102,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0184",
@@ -5114,11 +5121,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0185",
@@ -5129,11 +5140,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0186",
@@ -5144,11 +5159,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK owns one channel per navigateTo and hands the target half to the opened page through getOpenerEventChannel(); on, once, off and emit are delivered inside the engine. The device-host test drives the whole path through a real navigation.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0188",

@@ -7,10 +7,10 @@ Pinned base library: **v3.18.1** (ADR 005).
 
 | Status | Entries |
 | --- | ---: |
-| VERIFIED | 144 |
-| IMPLEMENTED | 156 |
+| VERIFIED | 145 |
+| IMPLEMENTED | 159 |
 | PARTIAL | 8 |
-| MISSING | 536 |
+| MISSING | 532 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -83,7 +83,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0056 | `clearAnimation` | — | INTERNAL_RUNTIME_MECHANISM | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-web/src/client.ts` | — |
 | RUNTIME-0057 | `getTabBar` | — | INTERNAL_RUNTIME_MECHANISM | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0058 | `getPageId` | — | INTERNAL_RUNTIME_MECHANISM | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
-| RUNTIME-0059 | `getOpenerEventChannel` | — | INTERNAL_RUNTIME_MECHANISM | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
+| RUNTIME-0059 | `getOpenerEventChannel` | — | INTERNAL_RUNTIME_MECHANISM | VERIFIED | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 ## 1. Cơ bản
 
 | ID | Name | Subsection | Source | Status | Implementation | Tests |
@@ -209,10 +209,10 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 
 | ID | Name | Subsection | Source | Status | Implementation | Tests |
 | --- | --- | --- | --- | --- | --- | --- |
-| RUNTIME-0183 | `EventChannel.emit` | Route | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0184 | `EventChannel.off` | Route | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0185 | `EventChannel.on` | Route | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0186 | `EventChannel.once` | Route | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0183 | `EventChannel.emit` | Route | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0184 | `EventChannel.off` | Route | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0185 | `EventChannel.on` | Route | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0186 | `EventChannel.once` | Route | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0188 | `router.addRouteBuilder` | Custom route | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0189 | `router.getRouteContext` | Custom route | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0190 | `router.removeRouteBuilder` | Custom route | UNVERIFIED | MISSING | — | — |

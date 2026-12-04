@@ -267,6 +267,60 @@ function systemSettingFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** Two pages that exchange data through the navigation EventChannel. */
+function eventChannelFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX, ABOUT], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button class="go" bindtap="onGo">Go</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      onGo() {
+        wx.navigateTo({
+          url: "/${ABOUT}",
+          success(result) {
+            result.eventChannel.emit("greet", { n: 7 });
+            result.eventChannel.emit("greet", { n: 8 });
+            result.eventChannel.emit("gone", { n: 9 });
+          },
+        });
+      }
+    });`,
+    [`${ABOUT}.json`]: "{}",
+    [`${ABOUT}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("channel", []);
+        const channel = this.getOpenerEventChannel();
+        channel.on("greet", (data) => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push(data.n);
+          wx.setStorageSync("channel", list);
+        });
+        channel.once("greet", (data) => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push("once-" + data.n);
+          wx.setStorageSync("channel", list);
+        });
+        channel.on("gone", () => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push("gone");
+          wx.setStorageSync("channel", list);
+        });
+        channel.off("gone");
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`event-channel fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -662,6 +716,27 @@ test("navigateTo opens the next page and navigateBack restores the first", () =>
   assert.ok(back);
   const backTree = (back.payload as { update: { tree?: RenderNode } }).update.tree;
   assert.ok(backTree && texts(backTree).includes("Count: 0"));
+});
+
+test("an EventChannel delivers on, once and off to the opened page", async () => {
+  const device = createDeviceHost(config({ files: eventChannelFixture() }));
+  must(device.command("open", {}));
+
+  const envelope = must(device.command("event", tap("onGo")));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...envelope.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+  const channel = writes.filter((entry) => entry.key === "channel").at(-1);
+  assert.ok(channel, "the opened page should have stored the delivered events");
+  assert.deepEqual(channel.value, [7, "once-7", 8]);
+  assert.equal(
+    writes.some((entry) => JSON.stringify(entry.value).includes("gone")),
+    false,
+    "off removes the listener before the emit",
+  );
 });
 
 test("each page's stylesheet travels with the tree that starts it", () => {
