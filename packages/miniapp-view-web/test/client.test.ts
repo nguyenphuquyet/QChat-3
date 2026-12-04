@@ -559,6 +559,53 @@ test("view.command query reports the viewport for selectViewport", async () => {
   ]);
 });
 
+test("view.command keyboard hide blurs the focused field", async () => {
+  const { document, sent, client } = setup();
+  const input = document.createElement("input");
+  input.selectionStart = 2;
+  input.selectionEnd = 5;
+  document.activeElement = input;
+  ok(client.receive(event("view.command", { commandId: "c5", tag: "keyboard", target: "", command: "hide", params: {} })));
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, true);
+  assert.equal(input.blurred, true);
+});
+
+test("view.command keyboard selection follows the active shadow root", async () => {
+  const { document, sent, client } = setup();
+  const host = document.createElement("wx-input");
+  const inner = document.createElement("input");
+  inner.selectionStart = 1;
+  inner.selectionEnd = 4;
+  host.shadowRoot = { activeElement: inner };
+  document.activeElement = host;
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c6", tag: "keyboard", target: "", command: "selection", params: {} }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.deepEqual(replies[0].result, { start: 1, end: 4 });
+});
+
+test("view.command keyboard selection fails when no field is focused", async () => {
+  const { sent, client } = setup();
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c7", tag: "keyboard", target: "", command: "selection", params: {} }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  assert.equal((replies[0].error as Record<string, unknown>).code, "VIEW_TARGET_MISSING");
+});
+
 test("view.command rejects a malformed command before it reaches the DOM", () => {
   const { client } = setup();
   ok(client.receive(event("view.render", commandTree())));
@@ -804,3 +851,4 @@ test("view.command scrollTo selector measures the target against the page", asyn
   for (let index = 0; index < 3; index += 1) await Promise.resolve();
   assert.deepEqual(scrolls, [[2, 105]]);
 });
+

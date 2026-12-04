@@ -40,6 +40,7 @@ function fixture(): Record<string, string> {
   <button class="about" bindtap="onAbout">About</button>
   <button class="toast" bindtap="onToast">Toast</button>
   <button class="save" bindtap="onSave">Save</button>
+  <button class="group" bindtap="onGroup">Group</button>
   <text wx:if="{{saved}}" class="saved">Saved: {{saved}}</text>
 </view>`,
     [`${INDEX}.wxss`]: ".page{padding:8px}",
@@ -52,6 +53,13 @@ function fixture(): Record<string, string> {
       onIncrement() { this.setData({ count: this.data.count + 1 }); },
       onAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
       onToast() { wx.showToast({ title: "Saved", icon: "success" }); },
+      onGroup() {
+        console.group("outer");
+        console.log("inner");
+        console.groupEnd();
+        console.log("after");
+        console.warn("warned");
+      },
       onSave() { wx.setStorageSync("count", this.data.count); this.setData({ saved: String(this.data.count) }); },
     });`,
     [`${ABOUT}.json`]: "{}",
@@ -93,6 +101,294 @@ function commandFixture(): Record<string, string> {
   const built = buildViewBundle((path) => sources[path] ?? null);
   if (!built.ok) {
     throw new Error(`command fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that records every connectivity change it receives. */
+function networkFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("network", []);
+        globalThis.__net = function (event) {
+          const list = wx.getStorageSync("network");
+          list.push({ isConnected: event.isConnected, networkType: event.networkType });
+          wx.setStorageSync("network", list);
+        };
+        wx.onNetworkStatusChange(__net);
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`network fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that drives the keyboard APIs and records their results. */
+function keyboardFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onHide">Hide</button><button bindtap="onRange">Range</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("heights", []);
+        wx.onKeyboardHeightChange((event) => {
+          const list = wx.getStorageSync("heights");
+          list.push(event.height);
+          wx.setStorageSync("heights", list);
+        });
+      },
+      onHide() {
+        wx.hideKeyboard({
+          complete: () => { wx.setStorageSync("hidden", "yes"); }
+        });
+      },
+      onRange() {
+        wx.getSelectedTextRange({
+          success: (range) => { wx.setStorageSync("range", range.start + "-" + range.end); },
+          fail: (error) => { wx.setStorageSync("range", "fail:" + error.code); }
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`keyboard fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that loads a seeded file tree and reports its mutations. */
+function filesFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        const fs = wx.getFileSystemManager();
+        const seeded = fs.readFileSync("/seed.txt", "utf8");
+        fs.mkdirSync("/dir", true);
+        fs.writeFileSync("/made.txt", "made");
+        fs.renameSync("/made.txt", "/dir/made.txt");
+        fs.unlinkSync("/dir/made.txt");
+        fs.writeFileSync("/dir/kept.txt", "kept");
+        wx.setStorageSync("files", {
+          seeded,
+          list: fs.readdirSync("/dir"),
+          size: fs.statSync("/seed.txt").size,
+          isFile: fs.statSync("/seed.txt").isFile(),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`files fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that exercises the batch storage APIs while it loads. */
+function batchFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        const sync = wx.batchGetStorageSync(["a", "missing", "b"]);
+        wx.batchSetStorage({
+          kvList: [{ key: "c", value: 3 }],
+          success: () => {
+            wx.batchGetStorage({
+              keyList: ["a", "c"],
+              success: (res) => {
+                wx.setStorageSync("result", { sync, data: res.data });
+              },
+            });
+          },
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`batch fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that records the viewport the host measured. */
+function windowInfoFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("window", wx.getWindowInfo());
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`window fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that records both battery APIs, including their failure codes. */
+function batteryFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        let sync = null;
+        try { sync = { value: wx.getBatteryInfoSync() }; }
+        catch (error) { sync = { code: error.code }; }
+        wx.setStorageSync("batterySync", sync);
+        wx.getBatteryInfo({
+          success: (res) => wx.setStorageSync("batteryAsync", { value: res }),
+          fail: (error) => wx.setStorageSync("batteryAsync", { code: error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`battery fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that records wx.getAppAuthorizeSetting, including its failure code. */
+function authorizeFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        let outcome;
+        try {
+          outcome = { value: wx.getAppAuthorizeSetting() };
+        } catch (error) {
+          outcome = { code: error.code };
+        }
+        wx.setStorageSync("authorize", outcome);
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`authorize fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** A page that records wx.getSystemSetting. */
+function systemSettingFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("setting", { value: wx.getSystemSetting() });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`system-setting fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** Two pages that exchange data through the navigation EventChannel. */
+function eventChannelFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX, ABOUT], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button class="go" bindtap="onGo">Go</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      onGo() {
+        wx.navigateTo({
+          url: "/${ABOUT}",
+          success(result) {
+            result.eventChannel.emit("greet", { n: 7 });
+            result.eventChannel.emit("greet", { n: 8 });
+            result.eventChannel.emit("gone", { n: 9 });
+          },
+        });
+      }
+    });`,
+    [`${ABOUT}.json`]: "{}",
+    [`${ABOUT}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("channel", []);
+        const channel = this.getOpenerEventChannel();
+        channel.on("greet", (data) => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push(data.n);
+          wx.setStorageSync("channel", list);
+        });
+        channel.once("greet", (data) => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push("once-" + data.n);
+          wx.setStorageSync("channel", list);
+        });
+        channel.on("gone", () => {
+          const list = wx.getStorageSync("channel") || [];
+          list.push("gone");
+          wx.setStorageSync("channel", list);
+        });
+        channel.off("gone");
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`event-channel fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
   }
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
@@ -182,6 +478,25 @@ test("an unsupported API becomes a host request the Dart side answers", () => {
     device.command("respond", { id: payload.id, response: { ok: true, result: null } }),
   );
   assert.equal(answered.ok, true);
+});
+
+test("console.group indents until console.groupEnd", () => {
+  const device = host();
+  must(device.command("open", {}));
+
+  const envelope = must(device.command("event", tap("onGroup")));
+  const logged = envelope.messages
+    .filter((entry) => entry.kind === "console")
+    .map((entry) => entry.payload as { level: string; message: string });
+
+  assert.deepEqual(
+    logged.map((entry) => entry.message),
+    ["outer", "  inner", "after", "warned"],
+  );
+  assert.deepEqual(
+    logged.map((entry) => entry.level),
+    ["log", "log", "log", "warn"],
+  );
 });
 
 test("a canvas draw becomes a view.command and its reply answers the page", async () => {
@@ -287,6 +602,216 @@ test("storage writes are reported and read back in the same session", () => {
   assert.equal(read.messages.some((entry) => entry.kind === "view.render"), false, "no change, no patch");
 });
 
+test("FileSystemManager seeds from the persisted tree and reports mutations", () => {
+  const device = createDeviceHost(
+    config({
+      files: filesFixture(),
+      fileSystem: {
+        "/": { type: "dir", mtime: 1, atime: 1 },
+        "/seed.txt": {
+          type: "file",
+          data: Buffer.from("seed", "utf8").toString("base64"),
+          size: 4,
+          mtime: 5,
+          atime: 6,
+        },
+      },
+    }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const record = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "files");
+  assert.ok(record, "the page should have stored its file results");
+  assert.deepEqual(record.value, {
+    seeded: "seed",
+    list: ["kept.txt"],
+    size: 4,
+    isFile: true,
+  });
+
+  const ops = opened.messages
+    .filter((entry) => entry.kind === "fs.write")
+    .flatMap(
+      (entry) =>
+        (entry.payload as { ops: Array<{ op: string; path: string }> }).ops,
+    );
+  assert.ok(
+    ops.some((op) => op.op === "set" && op.path === "/dir/kept.txt"),
+    "the final file write should be persisted",
+  );
+  assert.ok(
+    ops.some((op) => op.op === "remove" && op.path === "/dir/made.txt"),
+    "unlink should be persisted",
+  );
+  assert.ok(
+    ops.some((op) => op.op === "remove" && op.path === "/made.txt"),
+    "rename should remove the old path",
+  );
+});
+
+test("batch storage reads, writes and the async result stay in the session", async () => {
+  const device = createDeviceHost(config({ files: batchFixture(), storage: { a: 1, b: "two" } }));
+  const opened = must(device.command("open", {}));
+
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.ok(
+    writes.some((write) => write.op === "set" && write.key === "c" && write.value === 3),
+    "wx.batchSetStorage should persist every pair",
+  );
+  const result = writes.find((write) => write.key === "result");
+  assert.ok(result, "the async batch read should write its result");
+  assert.deepEqual(result.value, { sync: [1, "", "two"], data: [1, 3] });
+});
+
+test("wx.getWindowInfo answers with the host viewport and safe area", () => {
+  const device = createDeviceHost(
+    config({
+      files: windowInfoFixture(),
+      systemInfo: {
+        pixelRatio: 2.75,
+        screenWidth: 390,
+        screenHeight: 844,
+        windowWidth: 390,
+        windowHeight: 800,
+        statusBarHeight: 47,
+        safeArea: { left: 0, right: 390, top: 47, bottom: 766 },
+      },
+    }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "window");
+  assert.ok(write, "the page should have stored wx.getWindowInfo()");
+  assert.deepEqual(write.value, {
+    pixelRatio: 2.75,
+    screenWidth: 390,
+    screenHeight: 844,
+    windowWidth: 390,
+    windowHeight: 800,
+    statusBarHeight: 47,
+    screenTop: 0,
+    safeArea: { left: 0, right: 390, top: 47, bottom: 766, width: 390, height: 719 },
+  });
+});
+
+test("wx.getBatteryInfo and wx.getBatteryInfoSync return the host battery", async () => {
+  const device = createDeviceHost(
+    config({ files: batteryFixture(), batteryInfo: { level: 55, isCharging: true } }),
+  );
+  const opened = must(device.command("open", {}));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.deepEqual(writes.find((write) => write.key === "batterySync")?.value, {
+    value: { level: 55, isCharging: true },
+  });
+  assert.deepEqual(writes.find((write) => write.key === "batteryAsync")?.value, {
+    value: { level: 55, isCharging: true },
+  });
+});
+
+test("a host without battery information fails both battery APIs", async () => {
+  const device = createDeviceHost(config({ files: batteryFixture() }));
+  const opened = must(device.command("open", {}));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...opened.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+
+  assert.deepEqual(writes.find((write) => write.key === "batterySync")?.value, {
+    code: "API_UNSUPPORTED",
+  });
+  assert.deepEqual(writes.find((write) => write.key === "batteryAsync")?.value, {
+    code: "API_UNSUPPORTED",
+  });
+});
+
+test("wx.getAppAuthorizeSetting returns the state measured by the host", () => {
+  const setting = {
+    albumAuthorized: "authorized",
+    bluetoothAuthorized: "denied",
+    cameraAuthorized: "not determined",
+    locationAuthorized: "authorized",
+    microphoneAuthorized: "denied",
+    notificationAuthorized: "authorized",
+    locationReducedAccuracy: true,
+    locationAccuracy: "reduced",
+  };
+  const device = createDeviceHost(
+    config({ files: authorizeFixture(), appAuthorizeSetting: setting }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "authorize");
+  assert.ok(write, "the page should have stored wx.getAppAuthorizeSetting()");
+  assert.deepEqual(write.value, { value: setting });
+});
+
+test("a host without authorization state fails wx.getAppAuthorizeSetting", () => {
+  const device = createDeviceHost(config({ files: authorizeFixture() }));
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "authorize");
+  assert.ok(write, "the page should have stored the failure");
+  assert.deepEqual(write.value, { code: "API_UNSUPPORTED" });
+});
+
+test("wx.getSystemSetting returns the switches measured by the host", () => {
+  const setting = {
+    bluetoothEnabled: false,
+    locationEnabled: true,
+    wifiEnabled: true,
+    deviceOrientation: "landscape",
+  };
+  const device = createDeviceHost(
+    config({ files: systemSettingFixture(), systemSetting: setting }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "setting");
+  assert.ok(write, "the page should have stored wx.getSystemSetting()");
+  assert.deepEqual(write.value, { value: setting });
+});
+
+test("a host without device switches answers wx.getSystemSetting with only what it knows", () => {
+  const device = createDeviceHost(config({ files: systemSettingFixture() }));
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "setting");
+  assert.ok(write, "the page should have stored wx.getSystemSetting()");
+  assert.deepEqual(write.value, { value: {} });
+});
+
 test("a stored value is restored on the next launch", () => {
   const files = fixture();
   const first = createDeviceHost(config({ files }));
@@ -313,6 +838,27 @@ test("navigateTo opens the next page and navigateBack restores the first", () =>
   assert.ok(back);
   const backTree = (back.payload as { update: { tree?: RenderNode } }).update.tree;
   assert.ok(backTree && texts(backTree).includes("Count: 0"));
+});
+
+test("an EventChannel delivers on, once and off to the opened page", async () => {
+  const device = createDeviceHost(config({ files: eventChannelFixture() }));
+  must(device.command("open", {}));
+
+  const envelope = must(device.command("event", tap("onGo")));
+  for (let index = 0; index < 8; index += 1) await Promise.resolve();
+  const flushed = must(device.command("timers", { now: Date.now() }));
+
+  const writes = [...envelope.messages, ...flushed.messages]
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown });
+  const channel = writes.filter((entry) => entry.key === "channel").at(-1);
+  assert.ok(channel, "the opened page should have stored the delivered events");
+  assert.deepEqual(channel.value, [7, "once-7", 8]);
+  assert.equal(
+    writes.some((entry) => JSON.stringify(entry.value).includes("gone")),
+    false,
+    "off removes the listener before the emit",
+  );
 });
 
 test("each page's stylesheet travels with the tree that starts it", () => {
@@ -366,6 +912,98 @@ test("an auto app follows the host theme", () => {
   const message = envelope.messages.find((entry) => entry.kind === "view.render");
   assert.ok(message);
   assert.equal((message.payload as { update: { theme: string } }).update.theme, "dark");
+});
+
+test("a connectivity change reaches wx.onNetworkStatusChange listeners", () => {
+  const device = createDeviceHost(config({ files: networkFixture() }));
+  must(device.command("open", {}));
+
+  const changed = must(device.command("networkStatus", { isConnected: true, networkType: "wifi" }));
+  const write = changed.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "network");
+  assert.ok(write, "the listener should have recorded the event");
+  assert.deepEqual(write.value, [{ isConnected: true, networkType: "wifi" }]);
+
+  const bad = device.command("networkStatus", { isConnected: "yes", networkType: "wifi" });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
+
+  const empty = device.command("networkStatus", { isConnected: false, networkType: "" });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
+test("keyboard hide and selection become view.command messages", async () => {
+  const device = createDeviceHost(config({ files: keyboardFixture() }));
+  must(device.command("open", {}));
+
+  const hideEnvelope = must(device.command("event", tap("onHide")));
+  const hide = hideEnvelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(hide, "hideKeyboard should post a view.command");
+  const hidePayload = hide.payload as { commandId: string; tag: string; target: string; command: string };
+  assert.equal(hidePayload.tag, "keyboard");
+  assert.equal(hidePayload.target, "");
+  assert.equal(hidePayload.command, "hide");
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: hidePayload.commandId, ok: true, result: {} },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const hidden = must(device.command("timers", { now: Date.now() }));
+  const hiddenWrite = hidden.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "hidden");
+  assert.ok(hiddenWrite, "the hide complete callback should run");
+  assert.equal(hiddenWrite.value, "yes");
+
+  const rangeEnvelope = must(device.command("event", tap("onRange")));
+  const range = rangeEnvelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(range, "getSelectedTextRange should post a view.command");
+  const rangePayload = range.payload as { commandId: string; tag: string; command: string };
+  assert.equal(rangePayload.tag, "keyboard");
+  assert.equal(rangePayload.command, "selection");
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: rangePayload.commandId, ok: true, result: { start: 1, end: 3 } },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const ranged = must(device.command("timers", { now: Date.now() }));
+  const rangeWrite = ranged.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "range");
+  assert.ok(rangeWrite, "the selection success callback should run");
+  assert.equal(rangeWrite.value, "1-3");
+});
+
+test("a keyboard height change reaches wx.onKeyboardHeightChange listeners", () => {
+  const device = createDeviceHost(config({ files: keyboardFixture() }));
+  must(device.command("open", {}));
+
+  const changed = must(device.command("keyboardHeight", { height: 285 }));
+  const write = changed.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "heights");
+  assert.ok(write, "the listener should have recorded the height");
+  assert.deepEqual(write.value, [285]);
+
+  const bad = device.command("keyboardHeight", { height: -5 });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
 });
 
 test("an unknown route is refused before anything renders", () => {

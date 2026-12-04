@@ -117,7 +117,7 @@ export const PAGE_META_EVENT_HANDLER = "__qchatPageMeta" as const;
 export const NAVIGATOR_EVENT_HANDLER = "__qchatNavigator" as const;
 
 /** Components and surfaces a command can address. `query` is the document. */
-export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"] as const;
+export const VIEW_COMMAND_TAGS = ["canvas", "camera", "keyboard", "map", "navigator", "page", "query"] as const;
 export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
 
 /** One host-to-view command. `target` is a `canvas-id`, `id` or selector. */

@@ -17,10 +17,12 @@ import 'package:path/path.dart' as p;
 import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
 import '../../core/design_system/components.dart';
+import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
 import 'miniapp_crash_reporter.dart';
+import 'miniapp_file_store.dart';
 import 'miniapp_host_screen.dart';
 import 'miniapp_installer.dart';
 import 'miniapp_js_engine.dart';
@@ -262,6 +264,8 @@ Future<void> openInstalledMiniApp(
     crashReporter?.setActive(identity);
     final storage = MiniAppAppStorage(directory: installed.appDirectory);
     final loaded = await storage.load();
+    final fileStore = MiniAppFileStore(directory: installed.appDirectory);
+    final fileTree = await fileStore.load();
     final bundle = await rootBundle.loadString(miniAppDeviceHostAsset);
     if (!context.mounted) return;
     await onOpened?.call();
@@ -283,6 +287,8 @@ Future<void> openInstalledMiniApp(
           files: installed.files,
           storage: storage,
           storedValues: loaded.values,
+          fileStore: fileStore,
+          fileEntries: fileTree.entries,
           bundle: bundle,
           identity: identity,
           telemetry: telemetry,
@@ -391,8 +397,11 @@ class _MiniAppSessionScreen extends StatefulWidget {
     required this.files,
     required this.storage,
     required this.storedValues,
+    required this.fileStore,
+    required this.fileEntries,
     required this.bundle,
     required this.identity,
+    this.query = const <String, String>{},
     this.onAbout,
     this.telemetry,
     this.crashReporter,
@@ -404,10 +413,13 @@ class _MiniAppSessionScreen extends StatefulWidget {
   final String sessionId;
   final String title;
   final String iconUrl;
+  final Map<String, String> query;
   final VoidCallback? onAbout;
   final Map<String, String> files;
   final MiniAppAppStorage storage;
   final Map<String, Object?> storedValues;
+  final MiniAppFileStore fileStore;
+  final Map<String, Object?> fileEntries;
   final String bundle;
   final MiniAppPackageIdentity identity;
   final MiniAppTelemetry? telemetry;
@@ -445,6 +457,11 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     if (_disposed) return;
     widget.crashReporter?.setActive(widget.identity);
     final systemInfo = _systemInfo(context);
+    // The battery is measured by the platform; a device that cannot read it
+    // leaves the value out, so wx.getBatteryInfo fails instead of inventing one.
+    final batteryInfo = await bridge.batteryInfo();
+    final appAuthorizeSetting = await bridge.appAuthorizeSetting();
+    final systemSetting = await bridge.systemSetting();
     final engine = await QjsMiniAppEngine.create();
     if (_disposed || !mounted) {
       await engine.close();
@@ -461,12 +478,19 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         sessionId: widget.sessionId,
         route: widget.route,
         pageId: 'p1',
+        query: widget.query,
         theme: _theme ?? 'light',
         files: widget.files,
         storage: widget.storedValues,
+        fileSystem: widget.fileEntries,
         systemInfo: systemInfo,
+        batteryInfo: batteryInfo,
+        appAuthorizeSetting: appAuthorizeSetting,
+        systemSetting: systemSetting,
       ),
       storage: widget.storage,
+      files: widget.fileStore,
+      actions: _hostActions(bridge),
       onPageMeta: _onPageMeta,
       onFailure: (code, message) {
         if (!_launched) return;
@@ -496,6 +520,212 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     _host = null;
     widget.crashReporter?.setActive(null);
     await host?.dispose();
+  }
+
+  /// The device surfaces a page may ask for. Every entry is real: the dialog is
+  /// drawn by the QChat design system, the clipboard and haptics are the
+  /// platform's, and a surface the build cannot provide stays null so the page
+  /// receives `API_UNSUPPORTED` instead of a fake success.
+  MiniAppHostActions _hostActions(MiniAppHostBridge bridge) => MiniAppHostActions(
+    showModal: _showModal,
+    showActionSheet: _showActionSheet,
+    setClipboard: (data) => Clipboard.setData(ClipboardData(text: data)),
+    getClipboard: () async {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      return data?.text ?? '';
+    },
+    vibrate: (heavy) {
+      final feedback = heavy ? HapticFeedback.heavyImpact : HapticFeedback.selectionClick;
+      unawaited(feedback());
+    },
+    rendererUserAgent: bridge.userAgent,
+    openAppAuthorizeSetting: bridge.openAppAuthorizeSetting,
+    openSystemBluetoothSetting: bridge.openSystemBluetoothSetting,
+    makePhoneCall: bridge.openDialer,
+    sendSms: bridge.openSmsComposer,
+    networkType: bridge.networkType,
+    setKeepScreenOn: bridge.keepScreenOn,
+    getScreenBrightness: bridge.screenBrightness,
+    setScreenBrightness: bridge.setScreenBrightness,
+    exitMiniProgram: () {
+      // Answer first, close on the next frame: popping the session route
+      // disposes the engine, and the page's success callback must run first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) navigator.pop();
+      });
+    },
+    restartMiniProgram: (path) {
+      if (_disposed || !mounted) return false;
+      final target = _restartTarget(widget.files, path);
+      if (target == null) return false;
+      final navigator = Navigator.of(context);
+      // Same rule as exit: answer the call, then replace the session on the
+      // next frame so the old engine stays alive for the success callback.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        navigator.pushReplacement<void, void>(
+          _miniAppSessionRoute(
+            _MiniAppSessionScreen(
+              appId: widget.appId,
+              version: widget.version,
+              route: target.route,
+              query: target.query,
+              sessionId:
+                  'session_${DateTime.now().microsecondsSinceEpoch.toString()}',
+              title: widget.title,
+              iconUrl: widget.iconUrl,
+              onAbout: widget.onAbout,
+              files: widget.files,
+              storage: widget.storage,
+              storedValues: widget.storedValues,
+              fileStore: widget.fileStore,
+              fileEntries: widget.fileEntries,
+              bundle: widget.bundle,
+              identity: widget.identity,
+              telemetry: widget.telemetry,
+              crashReporter: widget.crashReporter,
+            ),
+          ),
+        );
+      });
+      return true;
+    },
+  );
+
+  /// Parses a `wx.restartMiniProgram` path against the package's app.json.
+  ///
+  /// WeChat restarts at a declared page and keeps the query; an undeclared
+  /// route is refused by the caller instead of opening a blank session.
+  ({String route, Map<String, String> query})? _restartTarget(
+    Map<String, String> files,
+    String path,
+  ) {
+    final appText = files['app.json'];
+    if (appText == null) return null;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(appText);
+    } on Object {
+      return null;
+    }
+    if (decoded is! Map<String, Object?>) return null;
+    final pages = decoded['pages'];
+    if (pages is! List) return null;
+
+    final declared = <String>{};
+    for (final page in pages) {
+      if (page is String) declared.add(page);
+    }
+    final subPackages = decoded['subPackages'] ?? decoded['subpackages'];
+    if (subPackages is List) {
+      for (final sub in subPackages) {
+        if (sub is! Map) continue;
+        final root = sub['root'];
+        final subPages = sub['pages'];
+        if (root is! String || subPages is! List) continue;
+        final prefix = root.endsWith('/') ? root : '$root/';
+        for (final page in subPages) {
+          if (page is String) declared.add('$prefix$page');
+        }
+      }
+    }
+
+    final mark = path.indexOf('?');
+    final raw = mark == -1 ? path : path.substring(0, mark);
+    final route = raw.startsWith('/') ? raw.substring(1) : raw;
+    if (route.isEmpty || !declared.contains(route)) return null;
+
+    final query = <String, String>{};
+    if (mark != -1) {
+      for (final part in path.substring(mark + 1).split('&')) {
+        if (part.isEmpty) continue;
+        final equals = part.indexOf('=');
+        try {
+          final key = Uri.decodeComponent(
+            equals == -1 ? part : part.substring(0, equals),
+          );
+          final value = equals == -1
+              ? ''
+              : Uri.decodeComponent(part.substring(equals + 1));
+          if (key.isNotEmpty && key.length <= 128) {
+            query[key] = value.length > 1024
+                ? value.substring(0, 1024)
+                : value;
+          }
+        } on ArgumentError {
+          // A malformed escape sequence is dropped, never partly decoded.
+        }
+      }
+    }
+    return (route: route, query: query);
+  }
+
+  Future<MiniAppModalResult?> _showModal(MiniAppModalRequest request) async {
+    if (_disposed || !mounted) return null;
+    final title = request.title.trim();
+    final content = request.content;
+    final actions = <QChatDialogAction>[
+      if (request.showCancel)
+        QChatDialogAction(label: request.cancelText, result: false),
+      QChatDialogAction(label: request.confirmText, result: true, primary: true),
+    ];
+    final controller = request.editable ? TextEditingController(text: content) : null;
+    try {
+      final confirmed = await showQChatDialog<bool>(
+        context,
+        title: title.isEmpty ? null : request.title,
+        message: request.editable || content.trim().isEmpty ? null : content,
+        content: controller == null
+            ? null
+            : QChatTextInput(
+                controller: controller,
+                hint: request.placeholderText ?? '',
+                lines: 3,
+                minLines: 1,
+                autofocus: true,
+              ),
+        barrierDismissible: false,
+        actions: actions,
+      );
+      if (confirmed == null) return null;
+      return MiniAppModalResult(
+        confirm: confirmed,
+        cancel: !confirmed,
+        content: controller?.text,
+      );
+    } finally {
+      controller?.dispose();
+    }
+  }
+
+  Future<int?> _showActionSheet(MiniAppActionSheetRequest request) async {
+    if (_disposed || !mounted) return null;
+    final alertText = request.alertText?.trim() ?? '';
+    return showQChatSheet<int>(
+      context,
+      (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (alertText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+              child: Text(
+                alertText,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: qchatMuted(sheetContext)),
+              ),
+            ),
+          for (var index = 0; index < request.itemList.length; index += 1)
+            QChatOverlayAction(
+              label: request.itemList[index],
+              showDivider: index != request.itemList.length - 1,
+              onTap: () => Navigator.of(sheetContext).pop(index),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -536,6 +766,18 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
             );
           }),
         );
+      },
+      onNetworkStatusChange: (isConnected, networkType) {
+        final host = _host;
+        if (host != null) {
+          unawaited(host.networkStatusChanged(isConnected, networkType));
+        }
+      },
+      onKeyboardHeightChange: (height) {
+        final host = _host;
+        if (host != null) {
+          unawaited(host.keyboardHeightChanged(height));
+        }
       },
       onDispose: _onDispose,
     );

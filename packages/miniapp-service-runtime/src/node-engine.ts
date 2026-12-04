@@ -93,10 +93,25 @@ export function createNodeEngine(options: EngineOptions = {}): ServiceEngine {
 
   function createFreshContext(): Context {
     const sandbox: Record<string, unknown> = Object.create(null);
+    let consoleDepth = 0;
+    const write = (level: "log" | "warn" | "error") => (...args: unknown[]) => {
+      const pad = consoleDepth > 0 ? "  ".repeat(Math.min(consoleDepth, 8)) : "";
+      const values = args.slice();
+      if (pad.length > 0) {
+        if (values.length > 0) values[0] = pad + String(values[0]);
+        else values.push(pad);
+      }
+      options.onConsole?.(level, values);
+    };
     sandbox.console = Object.freeze({
-      log: (...args: unknown[]) => options.onConsole?.("log", args),
-      warn: (...args: unknown[]) => options.onConsole?.("warn", args),
-      error: (...args: unknown[]) => options.onConsole?.("error", args),
+      log: write("log"),
+      info: write("log"),
+      debug: write("log"),
+      warn: write("warn"),
+      error: write("error"),
+      group: (...args: unknown[]) => { write("log")(...args); consoleDepth += 1; },
+      groupCollapsed: (...args: unknown[]) => { write("log")(...args); consoleDepth += 1; },
+      groupEnd: () => { if (consoleDepth > 0) consoleDepth -= 1; },
     });
     // Timers are host-provided but bounded: the SDK wraps them so a Mini App
     // cannot keep the host alive after close. Intervals use the same ceiling as
