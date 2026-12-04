@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 188`,
-  `IMPLEMENTED 167`, `PARTIAL 8`, `MISSING 448`, `NOT_APPLICABLE 1`,
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 198`,
+  `IMPLEMENTED 167`, `PARTIAL 8`, `MISSING 437`, `NOT_APPLICABLE 2`,
   `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
@@ -67,7 +67,10 @@
   descriptor family (`open`/`close`/`read`/`write`/`fstat`/`ftruncate`), and
   the keyboard surface (`wx.onKeyboardHeightChange` / `wx.offKeyboardHeightChange`
   driven by the host window inset, plus `wx.hideKeyboard` /
-  `wx.getSelectedTextRange` over a `keyboard` view command). PHASE 2 starts
+  `wx.getSelectedTextRange` over a `keyboard` view command), and the saved-file
+  family (`saveFile(Sync)`, `getSavedFileList`, `removeSavedFile`, `getFileInfo`
+  with an in-engine md5/sha1 digest, and the deprecated `wx.*` aliases) over the
+  same `/saved` sandbox. PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

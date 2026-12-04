@@ -6953,6 +6953,147 @@ true;`;
     for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
     return buffer;
   }
+  // getFileInfo's digest runs inside the engine, where no crypto module exists,
+  // so md5 and sha1 are implemented here over the decoded bytes.
+  function hashRotate(value, bits) {
+    return ((value << bits) | (value >>> (32 - bits))) >>> 0;
+  }
+  function hashWord(hex, value) {
+    var text = (value >>> 0).toString(16);
+    while (text.length < 8) text = "0" + text;
+    return hex + text;
+  }
+  function hashPad(bytes, bigEndian) {
+    var message = bytes.slice();
+    var low = (bytes.length * 8) >>> 0;
+    var high = Math.floor(bytes.length / 536870912) >>> 0;
+    message.push(0x80);
+    while (message.length % 64 !== 56) message.push(0);
+    if (bigEndian) {
+      message.push((high >>> 24) & 255, (high >>> 16) & 255, (high >>> 8) & 255, high & 255);
+      message.push((low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+    } else {
+      message.push(low & 255, (low >>> 8) & 255, (low >>> 16) & 255, (low >>> 24) & 255);
+      message.push(high & 255, (high >>> 8) & 255, (high >>> 16) & 255, (high >>> 24) & 255);
+    }
+    return message;
+  }
+  function hashMd5(bytes) {
+    var shifts = [
+      7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+      5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+      4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+      6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+    ];
+    var table = [];
+    for (var seed = 0; seed < 64; seed += 1) {
+      table[seed] = Math.floor(Math.abs(Math.sin(seed + 1)) * 4294967296) >>> 0;
+    }
+    var message = hashPad(bytes, false);
+    var a0 = 0x67452301;
+    var b0 = 0xefcdab89;
+    var c0 = 0x98badcfe;
+    var d0 = 0x10325476;
+    for (var offset = 0; offset < message.length; offset += 64) {
+      var words = [];
+      for (var word = 0; word < 16; word += 1) {
+        var at = offset + word * 4;
+        words[word] = (message[at] | (message[at + 1] << 8) | (message[at + 2] << 16) | (message[at + 3] << 24)) >>> 0;
+      }
+      var a = a0;
+      var b = b0;
+      var c = c0;
+      var d = d0;
+      for (var step = 0; step < 64; step += 1) {
+        var mix;
+        var pick;
+        if (step < 16) {
+          mix = (b & c) | (~b & d);
+          pick = step;
+        } else if (step < 32) {
+          mix = (d & b) | (~d & c);
+          pick = (5 * step + 1) % 16;
+        } else if (step < 48) {
+          mix = b ^ c ^ d;
+          pick = (3 * step + 5) % 16;
+        } else {
+          mix = c ^ (b | ~d);
+          pick = (7 * step) % 16;
+        }
+        var rotated = (a + mix + table[step] + words[pick]) >>> 0;
+        a = d;
+        d = c;
+        c = b;
+        b = (b + hashRotate(rotated, shifts[step])) >>> 0;
+      }
+      a0 = (a0 + a) >>> 0;
+      b0 = (b0 + b) >>> 0;
+      c0 = (c0 + c) >>> 0;
+      d0 = (d0 + d) >>> 0;
+    }
+    var hex = "";
+    var values = [a0, b0, c0, d0];
+    for (var index = 0; index < 4; index += 1) {
+      var value = values[index];
+      hex = hashWord(hex, ((value & 255) << 24) | (((value >>> 8) & 255) << 16) | (((value >>> 16) & 255) << 8) | ((value >>> 24) & 255));
+    }
+    return hex;
+  }
+  function hashSha1(bytes) {
+    var message = hashPad(bytes, true);
+    var h0 = 0x67452301;
+    var h1 = 0xefcdab89;
+    var h2 = 0x98badcfe;
+    var h3 = 0x10325476;
+    var h4 = 0xc3d2e1f0;
+    for (var offset = 0; offset < message.length; offset += 64) {
+      var words = [];
+      for (var word = 0; word < 16; word += 1) {
+        var at = offset + word * 4;
+        words[word] = ((message[at] << 24) | (message[at + 1] << 16) | (message[at + 2] << 8) | message[at + 3]) >>> 0;
+      }
+      for (var extend = 16; extend < 80; extend += 1) {
+        words[extend] = hashRotate(words[extend - 3] ^ words[extend - 8] ^ words[extend - 14] ^ words[extend - 16], 1);
+      }
+      var a = h0;
+      var b = h1;
+      var c = h2;
+      var d = h3;
+      var e = h4;
+      for (var step = 0; step < 80; step += 1) {
+        var mix;
+        var constant;
+        if (step < 20) {
+          mix = (b & c) | (~b & d);
+          constant = 0x5a827999;
+        } else if (step < 40) {
+          mix = b ^ c ^ d;
+          constant = 0x6ed9eba1;
+        } else if (step < 60) {
+          mix = (b & c) | (b & d) | (c & d);
+          constant = 0x8f1bbcdc;
+        } else {
+          mix = b ^ c ^ d;
+          constant = 0xca62c1d6;
+        }
+        var temp = (hashRotate(a, 5) + mix + e + constant + words[step]) >>> 0;
+        e = d;
+        d = c;
+        c = hashRotate(b, 30);
+        b = a;
+        a = temp;
+      }
+      h0 = (h0 + a) >>> 0;
+      h1 = (h1 + b) >>> 0;
+      h2 = (h2 + c) >>> 0;
+      h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0;
+    }
+    return hashWord(hashWord(hashWord(hashWord(hashWord("", h0), h1), h2), h3), h4);
+  }
+  function hashHex(bytes, algorithm) {
+    return String(algorithm).toLowerCase() === "sha1" ? hashSha1(bytes) : hashMd5(bytes);
+  }
   globalThis.Stats = function Stats(entry, path) {
     this.path = path;
     this.size = entry.type === "file" ? (entry.size || 0) : 0;
@@ -7019,6 +7160,96 @@ true;`;
     if (entry.type !== "file") throw fsError(path, "EISDIR", op + ":fail is a directory");
     entry.atime = Date.now();
     return base64Decode(entry.data);
+  }
+  // Saved files live in the sandbox's /saved directory, which is what
+  // getSavedFileList enumerates. saveFile moves the temp file there (WeChat
+  // removes tempFilePath on success), and removeSavedFile only deletes a file
+  // under that directory so it can never remove an arbitrary page file.
+  var fsSavedSeq = 0;
+  function fsFullPath(normalized) {
+    return normalized === "/" ? fsUserRoot() : fsUserRoot() + normalized;
+  }
+  function fsEnsureSavedDir() {
+    var existing = fsEntry("/saved");
+    if (existing) {
+      if (existing.type !== "dir") throw fsError("/saved", "ENOTDIR", "saveFile:fail saved path is not a directory");
+      return;
+    }
+    var created = { type: "dir", mtime: Date.now(), atime: Date.now() };
+    fsLoad()["/saved"] = created;
+    fsCommit([{ op: "set", path: "/saved", entry: created }]);
+  }
+  function fsSaveFile(tempFilePath, filePath) {
+    var from = fsNormalize(tempFilePath);
+    var source = fsRequire(from, "saveFile");
+    if (source.type !== "file") throw fsError(tempFilePath, "EISDIR", "saveFile:fail is a directory");
+    var to;
+    if (typeof filePath === "string" && filePath.length > 0) {
+      to = fsNormalize(filePath);
+      fsEnsureParent(to, "saveFile");
+    } else {
+      fsEnsureSavedDir();
+      fsSavedSeq += 1;
+      var extension = "";
+      var name = fsName(from);
+      var dot = name.lastIndexOf(".");
+      if (dot > 0) extension = name.slice(dot);
+      to = "/saved/saved_" + Date.now() + "_" + fsSavedSeq + extension;
+    }
+    var target = fsEntry(to);
+    if (target && target.type === "dir") throw fsError(filePath || to, "EISDIR", "saveFile:fail destination is a directory");
+    var copy = {
+      type: "file",
+      data: source.data,
+      size: source.size || 0,
+      mtime: Date.now(),
+      atime: Date.now()
+    };
+    fsLoad()[to] = copy;
+    var ops = [{ op: "set", path: to, entry: copy }];
+    if (to !== from) {
+      delete fsLoad()[from];
+      ops.push({ op: "remove", path: from });
+    }
+    fsCommit(ops);
+    return fsFullPath(to);
+  }
+  function fsSavedFileList() {
+    if (!fsEntry("/saved")) return [];
+    var names = fsChildren("/saved");
+    var files = [];
+    for (var index = 0; index < names.length; index += 1) {
+      var path = "/saved/" + names[index];
+      var entry = fsEntry(path);
+      if (!entry || entry.type !== "file") continue;
+      files.push({ filePath: fsFullPath(path), createTime: entry.mtime || 0, size: entry.size || 0 });
+    }
+    return files;
+  }
+  function fsSavedFile(path, op) {
+    var normalized = fsNormalize(path);
+    if (normalized !== "/saved" && !fsIsDescendant(normalized, "/saved")) {
+      throw fsError(path, "EINVAL", op + ":fail not a saved file");
+    }
+    var entry = fsRequire(normalized, op);
+    if (entry.type !== "file") throw fsError(path, "EISDIR", op + ":fail is a directory");
+    return { path: normalized, entry: entry };
+  }
+  function fsRemoveSavedFile(path) {
+    var record = fsSavedFile(path, "removeSavedFile");
+    delete fsLoad()[record.path];
+    fsCommit([{ op: "remove", path: record.path }]);
+  }
+  function fsFileInfo(path, digestAlgorithm) {
+    var normalized = fsNormalize(path);
+    var entry = fsRequire(normalized, "getFileInfo");
+    if (entry.type !== "file") throw fsError(path, "EISDIR", "getFileInfo:fail is a directory");
+    var algorithm = typeof digestAlgorithm === "string" && digestAlgorithm ? digestAlgorithm.toLowerCase() : "md5";
+    if (algorithm !== "md5" && algorithm !== "sha1") {
+      throw fsError(path, "EINVAL", "getFileInfo:fail unsupported digestAlgorithm");
+    }
+    var bytes = base64Decode(entry.data);
+    return { size: entry.size || bytes.length, digest: hashHex(bytes, algorithm) };
   }
   function fsOpenFile(path, flag) {
     var normalized = fsNormalize(path);
@@ -7388,12 +7619,48 @@ true;`;
       return fsAsync(options, function (opts) { fsFtruncateDescriptor(opts.fd, opts.length); return {}; });
     };
     manager.ftruncateSync = function (fd, length) { fsFtruncateDescriptor(fd, length); };
+    manager.getFileInfo = function (options) {
+      return fsAsync(options, function (opts) { return fsFileInfo(opts.filePath, opts.digestAlgorithm); });
+    };
+    manager.getSavedFileList = function (options) {
+      return fsAsync(options, function () { return { fileList: fsSavedFileList() }; });
+    };
+    manager.saveFile = function (options) {
+      return fsAsync(options, function (opts) {
+        return { savedFilePath: fsSaveFile(opts.tempFilePath, opts.filePath) };
+      });
+    };
+    manager.saveFileSync = function (tempFilePath, filePath) { return fsSaveFile(tempFilePath, filePath); };
+    manager.removeSavedFile = function (options) {
+      return fsAsync(options, function (opts) { fsRemoveSavedFile(opts.filePath); return {}; });
+    };
 
     fsManager = manager;
     return manager;
   }
   wx.getFileSystemManager = function () {
     return createFileSystemManager();
+  };
+  // The deprecated wx.* aliases delegate to the same manager, so their
+  // callback/Promise and error behaviour cannot drift from the FileSystemManager.
+  wx.saveFile = function (options) {
+    return wx.getFileSystemManager().saveFile(options);
+  };
+  wx.getSavedFileList = function (options) {
+    return wx.getFileSystemManager().getSavedFileList(options);
+  };
+  wx.getSavedFileInfo = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync(opts, function (input) {
+      var record = fsSavedFile(input.filePath, "getSavedFileInfo");
+      return { size: record.entry.size || 0, createTime: record.entry.mtime || 0 };
+    });
+  };
+  wx.removeSavedFile = function (options) {
+    return wx.getFileSystemManager().removeSavedFile(options);
+  };
+  wx.getFileInfo = function (options) {
+    return wx.getFileSystemManager().getFileInfo(options);
   };
 
   wx.getSystemInfoSync = function () {

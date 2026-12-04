@@ -1020,6 +1020,42 @@
       "apps/mobile/test/miniapp_service_host_test.dart"
     ]
   },
+  "FileSystemManager.getFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returns the real byte size and a digest of the file bytes. digestAlgorithm accepts md5 (the default) and sha1; the digest is computed in the engine because the mini-app VM has no crypto module, so it is a pure-JS md5/sha1. An unknown algorithm fails with EINVAL and a directory with EISDIR.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.getSavedFileList": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Enumerates the files under /saved with their full qchat://usr path, createTime and size. A missing /saved directory yields an empty fileList rather than inventing entries.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "FileSystemManager.mkdir": {
     "status": "VERIFIED",
     "blocker": "",
@@ -1200,6 +1236,24 @@
       "apps/mobile/test/miniapp_service_host_test.dart"
     ]
   },
+  "FileSystemManager.removeSavedFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deletes a file under /saved. A path outside /saved fails with EINVAL even when the file exists, so the API cannot delete an arbitrary page file; a missing saved file fails with ENOENT.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "FileSystemManager.rename": {
     "status": "VERIFIED",
     "blocker": "",
@@ -1258,6 +1312,42 @@
     "status": "VERIFIED",
     "blocker": "",
     "limitations": "Works only on absolute paths under wx.env.USER_DATA_PATH (qchat://usr), which the engine normalizes and the host re-validates. The session tree is seeded by qchat.fs.load and every mutation is persisted through qchat.fs.save to <app>/files.json, so a relaunch sees the same files. The JSON store is capped at 64 MiB, below the per-app user-data quota WeChat allows, because it is rewritten whole. The zip, savedFile and getFileInfo families are not implemented and stay MISSING.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.saveFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Moves the temp file into /saved (or an explicit filePath) and resolves { savedFilePath }; the temp path is gone afterwards. The default name is saved_<timestamp>_<seq><ext>, the destination may be overwritten, and a directory destination fails with EISDIR.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "FileSystemManager.saveFileSync": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The synchronous twin of saveFile: returns the saved file path string, moves the temp file, and uses the same naming and error rules.",
     "implementationFiles": [
       "packages/miniapp-service-runtime/src/sdk.ts",
       "packages/miniapp-device-host/src/host.ts",
@@ -2035,6 +2125,24 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.getFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getFileInfo, including the md5/sha1 digest.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.getGameClubData": {
     "status": "DEFERRED",
     "blocker": "",
@@ -2060,6 +2168,42 @@
     "status": "IMPLEMENTED",
     "blocker": "",
     "limitations": "The native WebView user-agent read is implemented on Android (`settings.userAgentString`) and iOS (`navigator.userAgent`); it compiles in CI but has not run on a physical device. The JS-to-Dart routing is covered by Node and Dart host tests."
+  },
+  "wx.getSavedFileInfo": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Returns { size, createTime } for a file under /saved; a path outside /saved fails with EINVAL, matching removeSavedFile.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.getSavedFileList": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getSavedFileList.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
   },
   "wx.getScreenBrightness": {
     "status": "IMPLEMENTED",
@@ -2397,6 +2541,24 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.removeSavedFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().removeSavedFile, including the /saved-only guard.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.removeTabBarBadge": {
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: the QChat host draws no tab bar.",
@@ -2490,6 +2652,31 @@
     "status": "BLOCKED",
     "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
     "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "wx.saveFile": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().saveFile, so its callback/Promise shape, the move semantics and the savedFilePath result cannot drift from the manager.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_file_store_test.dart",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
+  "wx.saveFileToDisk": {
+    "status": "NOT_APPLICABLE",
+    "blocker": "",
+    "limitations": "wx.saveFileToDisk is a PC-only WeChat API (Windows/macOS) that opens the native save dialog. QChat targets Android and iOS, where the platform exposes no equivalent system save dialog for this surface, so the row is out of scope rather than unimplemented.",
+    "implementationFiles": [],
+    "testFiles": []
   },
   "wx.selectGroupMembers": {
     "status": "DEFERRED",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T07:13:03.103Z",
+  "generatedAt": "2026-12-04T07:25:20.871Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,12 +23,12 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 188,
+    "VERIFIED": 198,
     "BLOCKED": 45,
     "IMPLEMENTED": 167,
     "DEFERRED": 51,
-    "MISSING": 448,
-    "NOT_APPLICABLE": 1,
+    "MISSING": 437,
+    "NOT_APPLICABLE": 2,
     "UNSUPPORTED": 20,
     "PARTIAL": 8
   },
@@ -1993,6 +1993,7 @@
         "packages/miniapp-examples-v2/qchat-demo/pages/home/home.js",
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/components.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-view-runtime/src/components.ts",
         "packages/miniapp-view-runtime/src/index.ts",
         "packages/miniapp-view-runtime/test/dom-shim.ts",
@@ -2012,6 +2013,7 @@
         "packages/miniapp-contracts/test/renderer-diff.test.ts",
         "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/test/components.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-view-runtime/test/dom-shim.ts",
         "tests/v1-analytics.test.ts",
         "tests/v1-apps.test.ts",
@@ -13586,11 +13588,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Returns the real byte size and a digest of the file bytes. digestAlgorithm accepts md5 (the default) and sha1; the digest is computed in the engine because the mini-app VM has no crypto module, so it is a pure-JS md5/sha1. An unknown algorithm fails with EINVAL and a directory with EISDIR.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0687",
@@ -13601,11 +13614,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Enumerates the files under /saved with their full qchat://usr path, createTime and size. A missing /saved directory yields an empty fileList rather than inventing entries.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0688",
@@ -13921,11 +13945,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Deletes a file under /saved. A path outside /saved fails with EINVAL even when the file exists, so the API cannot delete an arbitrary page file; a missing saved file fails with ENOENT.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0702",
@@ -14040,11 +14075,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Moves the temp file into /saved (or an explicit filePath) and resolves { savedFilePath }; the temp path is gone afterwards. The default name is saved_<timestamp>_<seq><ext>, the destination may be overwritten, and a directory destination fails with EISDIR.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0707",
@@ -14055,11 +14101,22 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "The synchronous twin of saveFile: returns the saved file path string, moves the temp file, and uses the same naming and error rules.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0708",
@@ -14608,11 +14665,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().saveFile, so its callback/Promise shape, the move semantics and the savedFilePath result cannot drift from the manager.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0668",
@@ -14623,11 +14691,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getSavedFileList.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0669",
@@ -14638,11 +14717,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Returns { size, createTime } for a file under /saved; a path outside /saved fails with EINVAL, matching removeSavedFile.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0670",
@@ -14653,11 +14743,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().removeSavedFile, including the /saved-only guard.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0671",
@@ -14668,11 +14769,22 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_store.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_file_store_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Deprecated alias that delegates to wx.getFileSystemManager().getFileInfo, including the md5/sha1 digest.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0672",
@@ -14698,11 +14810,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "NOT_APPLICABLE",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "wx.saveFileToDisk is a PC-only WeChat API (Windows/macOS) that opens the native save dialog. QChat targets Android and iOS, where the platform exposes no equivalent system save dialog for this surface, so the row is out of scope rather than unimplemented.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0721",

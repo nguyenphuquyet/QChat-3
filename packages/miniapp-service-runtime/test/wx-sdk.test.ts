@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createNodeEngine, SDK_SOURCE } from "../src/index.js";
 
@@ -907,6 +908,137 @@ test("FileSystemManager async descriptors settle through callbacks", async () =>
 
   assert.deepEqual(plain(h.read("__log")), ["done", 4, 4, "a"]);
   assert.deepEqual(plain(h.read("__readback")), [4, 97]);
+});
+
+test("FileSystemManager saves, lists, inspects and removes saved files", async () => {
+  const h = createHarness();
+  const content = "hello saved files";
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    __fs.mkdirSync("qchat://usr/tmp", true);
+    __fs.writeFileSync("qchat://usr/tmp/report.txt", ${JSON.stringify(content)});
+    globalThis.__savedPath = __fs.saveFileSync("qchat://usr/tmp/report.txt");
+  `);
+  const savedPath = h.read<string>("__savedPath");
+  assert.match(savedPath, /^qchat:\/\/usr\/saved\/saved_[0-9]+_[0-9]+\.txt$/);
+  assert.equal(
+    h.read(
+      `(function () {
+        try { wx.getFileSystemManager().accessSync("qchat://usr/tmp/report.txt"); return "found"; }
+        catch (error) { return error.code; }
+      })()`,
+    ),
+    "ENOENT",
+    "saveFileSync moves the temp file instead of copying it",
+  );
+
+  h.evaluate(`
+    globalThis.__list = "pending";
+    __fs.getSavedFileList({ success: function (result) { globalThis.__list = result.fileList; } });
+  `);
+  await settle();
+  const list = plain(h.read<Array<{ filePath: string; size: number; createTime: number }>>("__list"));
+  assert.equal(list.length, 1);
+  assert.equal(list[0].filePath, savedPath);
+  assert.equal(list[0].size, content.length);
+  assert.ok(list[0].createTime > 0);
+
+  const md5 = createHash("md5").update(content).digest("hex");
+  const sha1 = createHash("sha1").update(content).digest("hex");
+  h.evaluate(`
+    globalThis.__md5 = "pending";
+    globalThis.__sha1 = "pending";
+    __fs.getFileInfo({ filePath: globalThis.__savedPath, success: function (result) { globalThis.__md5 = result; } });
+    __fs.getFileInfo({
+      filePath: globalThis.__savedPath,
+      digestAlgorithm: "sha1",
+      success: function (result) { globalThis.__sha1 = result; },
+    });
+  `);
+  await settle();
+  const md5Info = plain(h.read<{ size: number; digest: string }>("__md5"));
+  assert.equal(md5Info.size, content.length);
+  assert.equal(md5Info.digest, md5);
+  assert.equal(plain(h.read<{ digest: string }>("__sha1")).digest, sha1);
+
+  h.evaluate(`
+    globalThis.__removed = "pending";
+    __fs.removeSavedFile({ filePath: globalThis.__savedPath, complete: function () { globalThis.__removed = "done"; } });
+  `);
+  await settle();
+  assert.equal(h.read("__removed"), "done");
+  h.evaluate(`
+    globalThis.__after = "pending";
+    __fs.getSavedFileList({ success: function (result) { globalThis.__after = result.fileList.length; } });
+  `);
+  await settle();
+  assert.equal(h.read<number>("__after"), 0);
+});
+
+test("wx.saveFile, getSavedFileInfo and removeSavedFile match the manager", async () => {
+  const h = createHarness();
+  const content = "abcdefghij".repeat(20);
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    __fs.mkdirSync("qchat://usr/tmp", true);
+    __fs.writeFileSync("qchat://usr/tmp/long.bin", ${JSON.stringify(content)});
+    globalThis.__saved = "pending";
+    wx.saveFile({
+      tempFilePath: "qchat://usr/tmp/long.bin",
+      success: function (result) { globalThis.__saved = result; },
+      fail: function (error) { globalThis.__saved = { code: error.code }; },
+    });
+  `);
+  await settle();
+  const saved = plain(h.read<{ savedFilePath: string }>("__saved"));
+  assert.match(saved.savedFilePath, /\/saved\/saved_[0-9]+_[0-9]+\.bin$/);
+
+  h.evaluate(`
+    globalThis.__info = "pending";
+    wx.getSavedFileInfo({
+      filePath: ${JSON.stringify(saved.savedFilePath)},
+      success: function (result) { globalThis.__info = result; },
+      fail: function (error) { globalThis.__info = { code: error.code }; },
+    });
+  `);
+  await settle();
+  const info = plain(h.read<{ size: number; createTime: number }>("__info"));
+  assert.equal(info.size, content.length);
+  assert.ok(info.createTime > 0);
+
+  const sha1 = createHash("sha1").update(content).digest("hex");
+  h.evaluate(`
+    globalThis.__digest = "pending";
+    wx.getFileInfo({
+      filePath: ${JSON.stringify(saved.savedFilePath)},
+      digestAlgorithm: "sha1",
+      success: function (result) { globalThis.__digest = result.digest; },
+      fail: function (error) { globalThis.__digest = error.code; },
+    });
+  `);
+  await settle();
+  assert.equal(h.read("__digest"), sha1);
+
+  // A file outside /saved is not a saved file, even when it exists.
+  h.evaluate(`
+    globalThis.__bad = "pending";
+    wx.removeSavedFile({
+      filePath: "qchat://usr/tmp/long.bin",
+      fail: function (error) { globalThis.__bad = error.code; },
+    });
+  `);
+  await settle();
+  assert.equal(h.read("__bad"), "EINVAL");
+
+  h.evaluate(`
+    globalThis.__removed = "pending";
+    wx.removeSavedFile({
+      filePath: ${JSON.stringify(saved.savedFilePath)},
+      complete: function () { globalThis.__removed = "done"; },
+    });
+  `);
+  await settle();
+  assert.equal(h.read("__removed"), "done");
 });
 
 test("uploadFile returns a task, carries the taskId and delivers progress", async () => {
