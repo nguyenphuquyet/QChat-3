@@ -71,10 +71,31 @@ function failure(cause: unknown): EngineEvaluation {
  */
 function installConsole(sink: (level: "log" | "warn" | "error", args: unknown[]) => void): void {
   const scope = globalThis as unknown as Record<string, unknown>;
+  // `console.group` only indents later lines on the host log: QuickJS and
+  // JavaScriptCore have no devtools console to collapse, and WeChat's grouped
+  // output is a debug aid rather than a value the app can observe.
+  let depth = 0;
   const write = (level: "log" | "warn" | "error") => (...args: unknown[]) => {
-    sink(level, args.map((value) => String(value).slice(0, 500)).slice(0, 8));
+    if (args.length === 0) return;
+    const values = args.map((value) => String(value).slice(0, 500)).slice(0, 8);
+    if (depth > 0) values[0] = `${"  ".repeat(depth)}${values[0]}`;
+    sink(level, values);
   };
-  scope.console = { log: write("log"), info: write("log"), warn: write("warn"), error: write("error"), debug: write("log") };
+  const log = write("log");
+  scope.console = {
+    log,
+    info: log,
+    warn: write("warn"),
+    error: write("error"),
+    debug: log,
+    group: (...args: unknown[]) => {
+      log(...args);
+      depth += 1;
+    },
+    groupEnd: () => {
+      if (depth > 0) depth -= 1;
+    },
+  };
 }
 
 export function createDeviceEngine(options: DeviceEngineOptions = {}): ServiceEngine {

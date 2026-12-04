@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 265,
+    "VERIFIED": 272,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 502,
+    "MISSING": 495,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 39,
+      "VERIFIED": 46,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 56,
+      "MISSING": 49,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 39,
+      "VERIFIED": 46,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 56,
+      "MISSING": 49,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -3662,11 +3662,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3682,11 +3687,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3702,11 +3712,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3722,11 +3737,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3742,11 +3762,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3762,11 +3787,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3782,11 +3812,16 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

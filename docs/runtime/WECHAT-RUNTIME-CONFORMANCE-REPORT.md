@@ -20,9 +20,9 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-service-runtime` | 155 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 55 | pass |
+| `@qchat/miniapp-device-host` | 56 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **686** | **fail 0** |
+| **Tổng** | **687** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (23 test cho
@@ -124,6 +124,10 @@ Test hành vi mới trong lượt này:
   và khôi phục thành `this.exitState` chỉ khi lần mở kế tiếp vào đúng route đã
   lưu, rồi xoá state đó. Khôi phục đúng route, route khác bị bỏ, không callback
   thì state bị xoá, và lưu lỗi vẫn destroy engine.
+- Console PHASE 2: device engine cài `console.log`/`info`/`debug`/`warn`/`error`/
+  `group`/`groupEnd`; mỗi dòng thành message `console` có level, cắt 500 ký tự
+  và tối đa 8 tham số; `group` in nhãn rồi thụt lề các dòng sau, `groupEnd` trả
+  mức cũ, `group` không nhãn không phát dòng nào.
 
 ## 2. Tương thích theo section
 
@@ -132,7 +136,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 46 | 18 | 49 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -144,7 +148,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **265** | **20** | **502** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **272** | **20** | **495** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -174,6 +178,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   pull-down refresh (indicator và gesture) cũng nằm trong WebView.
 - **System**: system/device/app/window info, setting, authorize setting,
   account info, launch/enter options, `canIUse`, base64.
+- **Console**: `log`/`info`/`debug`/`warn`/`error` và `group`/`groupEnd` do
+  engine cài, mỗi dòng đi tới host thành message `console` có level.
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
   `toDataURL`, map/camera command.
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
@@ -195,6 +201,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Font chỉ nạp trong WebView | `wx.loadFontFace` chỉ nhận `scopes: ["webview"]` (native cần cache font của WeChat nên `API_UNSUPPORTED`), `global` được nhận nhưng font là toàn document, và nguồn remote phụ thuộc mạng của WebView | Cố ý cho phạm vi WebView-first; chưa xác minh trên thiết bị |
 | `wx.exitMiniProgram` đóng màn hình Mini App của QChat | Trả về màn hình QChat đã mở app; chỉ nhận khi gọi trong tap handler như WeChat | Đã xong; chưa xác minh trên thiết bị |
 | `onSaveExitState` chỉ khôi phục khi route trùng | `restartStrategy` (`homePageAndLatestPage`) chưa hỗ trợ nên QChat luôn mở trang entry; state lưu trong `exit-state.json` riêng nên `wx.clearStorage` không xoá, và chỉ giữ kết quả mới nhất | Cố ý cho phạm vi hiện tại; chưa xác minh trên thiết bị |
+| `console` là console của engine, không phải devtools | Mỗi dòng cắt 500 ký tự/8 tham số, object in `[object Object]`, `group` chỉ thụt lề chứ không gấp lại được | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |

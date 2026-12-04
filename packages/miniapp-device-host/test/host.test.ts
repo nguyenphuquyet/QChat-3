@@ -2092,3 +2092,39 @@ test("saveExitState rejects an invalid callback result instead of guessing", () 
   assert.equal(saved.error?.code, "API_INVALID_ARGUMENT");
   assert.equal(saved.messages.some((entry) => entry.kind === "host.exitState"), false);
 });
+
+test("console.* reports each line to the host and indents groups", () => {
+  const files = {
+    ...fixture(),
+    "app.js": `App({
+      onLaunch() {
+        console.debug("d");
+        console.info("i");
+        console.log("l");
+        console.warn("w");
+        console.error("e");
+        console.group("group");
+        console.log("nested");
+        console.groupEnd();
+        console.log("after");
+        console.group();
+        console.groupEnd();
+      }
+    });`,
+  };
+  const opened = must(createDeviceHost(config({ files })).command("open", {}));
+  const lines = opened.messages
+    .filter((entry) => entry.kind === "console")
+    .map((entry) => entry.payload as { level: string; message: string });
+
+  assert.deepEqual(
+    lines.map((line) => line.level),
+    ["log", "log", "log", "warn", "error", "log", "log", "log"],
+  );
+  // `group` prints its label; later lines are indented, and a group with no
+  // label prints nothing. `groupEnd` restores the previous depth.
+  assert.deepEqual(
+    lines.map((line) => line.message),
+    ["d", "i", "l", "w", "e", "group", "  nested", "after"],
+  );
+});

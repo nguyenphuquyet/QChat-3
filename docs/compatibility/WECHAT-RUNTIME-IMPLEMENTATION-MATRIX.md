@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 265 |
+| VERIFIED | 272 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 502 |
+| MISSING | 495 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 46 | 0 | 18 | 49 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
@@ -166,13 +166,13 @@ Base library: 3.18.1 — total entries: 928
 | MP-0127 | `wx.setEnableDebug` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0128 | `wx.getRealtimeLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0129 | `wx.getLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0130 | `console.debug` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0131 | `console.error` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0132 | `console.group` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0133 | `console.groupEnd` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0134 | `console.info` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0135 | `console.log` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0136 | `console.warn` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0130 | `console.debug` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0131 | `console.error` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0132 | `console.group` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0133 | `console.groupEnd` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0134 | `console.info` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0135 | `console.log` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| MP-0136 | `console.warn` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0137 | `LogManager.debug` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0138 | `LogManager.info` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0139 | `LogManager.log` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |

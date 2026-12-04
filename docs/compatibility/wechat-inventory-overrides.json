@@ -413,6 +413,24 @@
       ],
       "limitation": "Chỉ hỏi onSaveExitState của trang trên cùng, ngay trước khi màn hình đóng; callback trả { data, expireTimeStamp } (mặc định hết hạn sau 1 ngày), trả không có data thì xoá state cũ, expireTimeStamp không phải số trả API_INVALID_ARGUMENT; state lưu trong exit-state.json riêng của app (không lẫn wx.setStorage) và chỉ khôi phục khi lần mở kế tiếp vào đúng route đã lưu, sau đó xoá ngay; restartStrategy (homePageAndLatestPage) chưa hỗ trợ nên QChat luôn mở trang entry của app.json; chưa xác minh trên thiết bị.",
       "names": ["onSaveExitState"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-device-host/src/engine.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
+      "names": [
+        "console.debug",
+        "console.error",
+        "console.group",
+        "console.groupEnd",
+        "console.info",
+        "console.log",
+        "console.warn"
+      ]
     }
   ],
   "statusGroups": [

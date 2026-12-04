@@ -6976,10 +6976,28 @@ true;`;
   }
   function installConsole(sink) {
     const scope2 = globalThis;
+    let depth = 0;
     const write = (level) => (...args) => {
-      sink(level, args.map((value) => String(value).slice(0, 500)).slice(0, 8));
+      if (args.length === 0) return;
+      const values = args.map((value) => String(value).slice(0, 500)).slice(0, 8);
+      if (depth > 0) values[0] = `${"  ".repeat(depth)}${values[0]}`;
+      sink(level, values);
     };
-    scope2.console = { log: write("log"), info: write("log"), warn: write("warn"), error: write("error"), debug: write("log") };
+    const log = write("log");
+    scope2.console = {
+      log,
+      info: log,
+      warn: write("warn"),
+      error: write("error"),
+      debug: log,
+      group: (...args) => {
+        log(...args);
+        depth += 1;
+      },
+      groupEnd: () => {
+        if (depth > 0) depth -= 1;
+      }
+    };
   }
   function createDeviceEngine(options = {}) {
     const limits = { ...DEFAULT_ENGINE_LIMITS, ...options.limits ?? {} };
