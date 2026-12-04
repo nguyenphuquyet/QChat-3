@@ -61,6 +61,39 @@ const TEST_EXTENSIONS = new Set([".ts", ".mts", ".js", ".mjs", ".dart"]);
 
 const SECTION_0 = "0. Hàm toàn cục / framework";
 
+/**
+ * Original-plan phase for each source section.
+ *
+ * The original execution plan itself is not checked into this repository, so
+ * the mapping is reconstructed from the order recorded in the PHASE reports and
+ * the source list: PHASE 0 was the inventory (section 0), PHASE 1 the basic
+ * runtime / storage / canvas / media / device / WXML surface, PHASE 2 route,
+ * PHASE 3 UI, PHASE 4 network, PHASE 5 payment (policy-deferred), PHASE 6 file,
+ * location and Open API. Anything that does not match a section stays
+ * "không rõ" instead of guessing. `build-progress.mjs` prints this same mapping
+ * so a reviewer can challenge it.
+ */
+const PLAN_PHASE_BY_SECTION = {
+  "0.": "PHASE 0",
+  "1.": "PHASE 1",
+  "2.": "PHASE 2",
+  "3.": "PHASE 3",
+  "4.": "PHASE 4",
+  "5.": "PHASE 5",
+  "6.": "PHASE 1",
+  "7.": "PHASE 1",
+  "8.": "PHASE 1",
+  "9.": "PHASE 6",
+  "10.": "PHASE 6",
+  "11.": "PHASE 1",
+  "12.": "PHASE 1",
+};
+
+function planPhaseFor(category) {
+  const prefix = /^(\d+)\./.exec(category ?? "")?.[1];
+  return prefix ? PLAN_PHASE_BY_SECTION[`${prefix}.`] ?? "không rõ" : "không rõ";
+}
+
 function normalisePath(value) {
   return value.split(sep).join("/");
 }
@@ -283,6 +316,7 @@ async function main() {
       name: entry.name,
       category: entry.category,
       subsection: entry.subsection,
+      planPhase: planPhaseFor(entry.category),
       description: entry.description,
       version: override.version ?? null,
       entryType: entry.entryType,
