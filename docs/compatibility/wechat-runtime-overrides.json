@@ -727,6 +727,39 @@
       "packages/miniapp-device-host/test/host.test.ts"
     ]
   },
+  "EntryList.getEntries": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "EntryList.getEntriesByName": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "EntryList.getEntriesByType": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
   "EventChannel.emit": {
     "status": "IMPLEMENTED",
     "blocker": "",
@@ -1349,6 +1382,28 @@
     "status": "IMPLEMENTED",
     "blocker": "",
     "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "PerformanceObserver.disconnect": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Removes this observer from the engine; entries recorded afterwards are not delivered and other observers are unaffected.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "PerformanceObserver.observe": {
+    "status": "VERIFIED",
+    "blocker": "",
+    "limitations": "Registers the observer in the engine and honours entryTypes or type. The buffered option is accepted but existing entries are not replayed, and the callback receives a fresh EntryList for each entry.",
     "implementationFiles": [
       "packages/miniapp-service-runtime/src/sdk.ts"
     ],

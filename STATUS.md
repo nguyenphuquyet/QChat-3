@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 171`,
-  `IMPLEMENTED 163`, `PARTIAL 8`, `MISSING 469`, `NOT_APPLICABLE 1`,
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 176`,
+  `IMPLEMENTED 163`, `PARTIAL 8`, `MISSING 464`, `NOT_APPLICABLE 1`,
   `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user

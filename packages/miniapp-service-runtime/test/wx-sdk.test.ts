@@ -1554,9 +1554,16 @@ test("performance marks, measures and observers stay inside the engine", () => {
   const h = createHarness();
   h.evaluate(`
     globalThis.__seen = [];
+    globalThis.__lists = [];
     globalThis.__perf = wx.getPerformance();
     globalThis.__observer = __perf.createObserver(function (list) {
       globalThis.__seen.push(list.getEntries()[0].name);
+      globalThis.__lists.push({
+        all: list.getEntries().length,
+        byType: list.getEntriesByType("mark").length,
+        byName: list.getEntriesByName("boot").length,
+        byOtherType: list.getEntriesByName("boot", "measure").length,
+      });
     });
     __observer.observe({ entryTypes: ["mark"] });
     __perf.mark("boot");
@@ -1569,6 +1576,9 @@ test("performance marks, measures and observers stay inside the engine", () => {
   assert.equal(span.duration, 5);
   assert.equal(span.entryType, "measure");
   assert.deepEqual(plain(h.read("__seen")), ["boot"]);
+  assert.deepEqual(plain(h.read("__lists")), [
+    { all: 1, byType: 1, byName: 1, byOtherType: 0 },
+  ]);
 
   h.evaluate(`__observer.disconnect(); __perf.mark("after");`);
   assert.deepEqual(plain(h.read("__seen")), ["boot"]);

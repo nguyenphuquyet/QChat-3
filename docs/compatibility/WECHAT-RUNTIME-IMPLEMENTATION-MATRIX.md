@@ -7,10 +7,10 @@ Pinned base library: **v3.18.1** (ADR 005).
 
 | Status | Entries |
 | --- | ---: |
-| VERIFIED | 171 |
+| VERIFIED | 176 |
 | IMPLEMENTED | 163 |
 | PARTIAL | 8 |
-| MISSING | 469 |
+| MISSING | 464 |
 | BLOCKED | 45 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -120,16 +120,16 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0152 | `RealtimeTagLogManager.setFilterMsg` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0153 | `RealtimeTagLogManager.warn` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0161 | `PerformanceEntry` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
-| RUNTIME-0162 | `EntryList.getEntries` | Hiệu năng | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0163 | `EntryList.getEntriesByName` | Hiệu năng | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0164 | `EntryList.getEntriesByType` | Hiệu năng | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0162 | `EntryList.getEntries` | Hiệu năng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0163 | `EntryList.getEntriesByName` | Hiệu năng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0164 | `EntryList.getEntriesByType` | Hiệu năng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0165 | `Performance.createObserver` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0166 | `Performance.getEntries` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0167 | `Performance.getEntriesByName` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0168 | `Performance.getEntriesByType` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0169 | `Performance.setBufferSize` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
-| RUNTIME-0170 | `PerformanceObserver.disconnect` | Hiệu năng | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0171 | `PerformanceObserver.observe` | Hiệu năng | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0170 | `PerformanceObserver.disconnect` | Hiệu năng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0171 | `PerformanceObserver.observe` | Hiệu năng | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0173 | `PreDownloadSubpackageTask.onProgressUpdate` | Subpackage / Mã hóa | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0175 | `UserCryptoManager.getLatestUserKey` | Subpackage / Mã hóa | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0176 | `UserCryptoManager.getRandomValues` | Subpackage / Mã hóa | UNVERIFIED | MISSING | — | — |

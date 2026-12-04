@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:43:34.095Z",
+  "generatedAt": "2026-12-04T06:46:57.987Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,11 +23,11 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 171,
+    "VERIFIED": 176,
     "BLOCKED": 45,
     "IMPLEMENTED": 163,
     "DEFERRED": 51,
-    "MISSING": 469,
+    "MISSING": 464,
     "NOT_APPLICABLE": 1,
     "UNSUPPORTED": 20,
     "PARTIAL": 8
@@ -3403,11 +3403,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0163",
@@ -3418,11 +3422,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0164",
@@ -3433,11 +3441,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The list is an in-engine snapshot copied out of the performance buffer; getEntriesByType filters by entryType and getEntriesByName accepts an optional entryType. A later buffer mutation does not change a list already handed to a callback.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0165",
@@ -3533,11 +3545,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Removes this observer from the engine; entries recorded afterwards are not delivered and other observers are unaffected.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0171",
@@ -3548,11 +3564,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "VERIFIED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "Registers the observer in the engine and honours entryTypes or type. The buffered option is accepted but existing entries are not replayed, and the callback receives a fresh EntryList for each entry.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0173",
