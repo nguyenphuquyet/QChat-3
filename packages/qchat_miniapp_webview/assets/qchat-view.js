@@ -336,7 +336,8 @@ var QChatView = (() => {
     if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
     return true;
   }
-  var CHROME_KEYS = ["navigation", "tabBar"];
+  var CHROME_KEYS = ["navigation", "tabBar", "background"];
+  var BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"];
   var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"];
   var TAB_BAR_KEYS = [
     "visible",
@@ -393,11 +394,22 @@ var QChatView = (() => {
     if (value.position !== "bottom" && value.position !== "top") return false;
     return true;
   }
+  function validBackground(value) {
+    if (!isPlainRecord(value)) return false;
+    if (!hasOnlyKeys(value, BACKGROUND_KEYS)) return false;
+    if (typeof value.color !== "string" || !CHROME_HEX_COLOR.test(value.color)) return false;
+    for (const name of ["top", "bottom"]) {
+      if (value[name] !== null && (typeof value[name] !== "string" || !CHROME_HEX_COLOR.test(value[name]))) return false;
+    }
+    if (value.textStyle !== "dark" && value.textStyle !== "light") return false;
+    return true;
+  }
   function validateViewChrome(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
     const chrome = value;
     if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
     if (chrome.tabBar !== void 0 && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
+    if (chrome.background !== void 0 && chrome.background !== null && !validBackground(chrome.background)) return false;
     if (chrome.navigation === null) return true;
     if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
     const navigation = chrome.navigation;
@@ -1926,11 +1938,28 @@ var QChatView = (() => {
       return { ok: true, status: "theme" };
     }
     function applyChrome(payload) {
+      var _a2;
       if (!validateViewChrome(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
       }
       chromeController.apply(payload);
+      applyBackground((_a2 = payload.background) != null ? _a2 : null);
       return { ok: true, status: "chrome" };
+    }
+    function applyBackground(background) {
+      var _a2, _b2, _c2, _d, _e, _f, _g, _h;
+      const page = options.document.documentElement;
+      if (!background) {
+        (_a2 = page.style) == null ? void 0 : _a2.setProperty("background-color", "");
+        (_b2 = page.style) == null ? void 0 : _b2.setProperty("--qchat-background-top", "");
+        (_c2 = page.style) == null ? void 0 : _c2.setProperty("--qchat-background-bottom", "");
+        page.removeAttribute("data-background-text-style");
+        return;
+      }
+      (_d = page.style) == null ? void 0 : _d.setProperty("background-color", background.color);
+      (_f = page.style) == null ? void 0 : _f.setProperty("--qchat-background-top", (_e = background.top) != null ? _e : "");
+      (_h = page.style) == null ? void 0 : _h.setProperty("--qchat-background-bottom", (_g = background.bottom) != null ? _g : "");
+      page.setAttribute("data-background-text-style", background.textStyle);
     }
     function destroy() {
       var _a2, _b2, _c2;

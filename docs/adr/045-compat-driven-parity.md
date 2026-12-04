@@ -62,7 +62,10 @@ architecture.
    since PHASE 3, drive the WebView-drawn navigation bar; the app-level tab bar
    from `app.json` is likewise drawn inside the WebView by the chrome controller
    (text/icons/colours/badge/red dot, `onTabItemTap`, and the `wx.*TabBar*`
-   control APIs). There is still no Flutter/Material title or tab bar
+   control APIs). The page background (`window`/page colours, overscroll colours
+   and text style, `wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) is part
+   of the same WebView-drawn chrome. There is still no Flutter/Material title,
+   tab bar or background surface
    (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account

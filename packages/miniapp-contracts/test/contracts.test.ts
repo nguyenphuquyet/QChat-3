@@ -336,6 +336,24 @@ test("chrome snapshots carry a validated tab bar", () => {
   assert.equal(validateViewChrome(badItem({ extra: 1 })), false);
 });
 
+test("chrome snapshots carry a validated page background", () => {
+  const navigation = {
+    visible: true,
+    title: "Chat",
+    backgroundColor: "#ffffff",
+    frontColor: "#000000",
+    loading: false,
+    back: false,
+  };
+  const background = { color: "#101010", top: "#202020", bottom: null, textStyle: "light" as const };
+  assert.equal(validateViewChrome({ navigation, background }), true);
+  assert.equal(validateViewChrome({ navigation, background: null }), true);
+  assert.equal(validateViewChrome({ navigation, background: { ...background, color: "#fff" } }), false);
+  assert.equal(validateViewChrome({ navigation, background: { ...background, top: "red" } }), false);
+  assert.equal(validateViewChrome({ navigation, background: { ...background, textStyle: "auto" } }), false);
+  assert.equal(validateViewChrome({ navigation, background: { ...background, extra: 1 } }), false);
+});
+
 test("navigator requests accept only the documented open types and targets", () => {
   assert.deepEqual([...NAVIGATOR_OPEN_TYPES], ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"]);
   assert.deepEqual([...NAVIGATOR_TARGETS], ["self", "miniProgram"]);

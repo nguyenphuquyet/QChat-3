@@ -1600,6 +1600,17 @@ export const SDK_SOURCE = String.raw`
     if (opts.animation !== undefined) params.animation = clone(opts.animation);
     return asyncCall("wx.setNavigationBarColor", params, opts);
   };
+  wx.setBackgroundColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { backgroundColor: requiredString(opts, "backgroundColor") };
+    if (opts.backgroundColorTop !== undefined) params.backgroundColorTop = opts.backgroundColorTop;
+    if (opts.backgroundColorBottom !== undefined) params.backgroundColorBottom = opts.backgroundColorBottom;
+    return asyncCall("wx.setBackgroundColor", params, opts);
+  };
+  wx.setBackgroundTextStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setBackgroundTextStyle", { textStyle: requiredString(opts, "textStyle") }, opts);
+  };
   wx.setTabBarStyle = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {};

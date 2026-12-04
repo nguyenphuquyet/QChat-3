@@ -1010,6 +1010,54 @@ test("page-meta overrides the bar locally and the next host snapshot wins", () =
   assert.equal(root.querySelector("[data-qchat-chrome-title]")?.textContent, "Host 2");
 });
 
+test("view.chrome draws the page background and text style", () => {
+  const { document, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  const chrome = {
+    ...chromeNavigation(),
+    background: { color: "#101010", top: "#202020", bottom: null, textStyle: "light" },
+  };
+  ok(client.receive(event("view.chrome", chrome)));
+  const page = document.documentElement;
+  assert.equal(page.style.properties.get("background-color"), "#101010");
+  assert.equal(page.style.properties.get("--qchat-background-top"), "#202020");
+  assert.equal(page.style.properties.get("--qchat-background-bottom"), "");
+  assert.equal(page.getAttribute("data-background-text-style"), "light");
+
+  // A page-meta that re-declares a background field is the newer writer.
+  client.systemEvent("page-meta", {
+    token: "m1",
+    meta: { backgroundColor: "#202020", backgroundTextStyle: "dark" },
+  });
+  assert.equal(page.style.properties.get("background-color"), "#202020");
+  assert.equal(page.getAttribute("data-background-text-style"), "dark");
+
+  // The next host snapshot (a wx.setBackground* call) wins again.
+  ok(
+    client.receive(
+      event("view.chrome", {
+        ...chromeNavigation(),
+        background: { color: "#303030", top: null, bottom: "#404040", textStyle: "dark" },
+      }),
+    ),
+  );
+  assert.equal(page.style.properties.get("background-color"), "#303030");
+  assert.equal(page.style.properties.get("--qchat-background-top"), "");
+  assert.equal(page.style.properties.get("--qchat-background-bottom"), "#404040");
+
+  // Removing the background clears the document values.
+  ok(client.receive(event("view.chrome", { navigation: chromeNavigation().navigation, background: null })));
+  assert.equal(page.style.properties.get("background-color") ?? "", "");
+  assert.equal(page.getAttribute("data-background-text-style"), null);
+
+  // A malformed background is rejected before the DOM changes.
+  const invalid = client.receive(
+    event("view.chrome", { ...chromeNavigation(), background: { color: "red", top: null, bottom: null, textStyle: "dark" } }),
+  );
+  assert.equal(invalid.ok, false);
+  if (!invalid.ok) assert.equal(invalid.error.code, "BRIDGE_INVALID_MESSAGE");
+});
+
 test("a custom navigation style hides the bar and removes the page padding", () => {
   const { document, root, client } = setup();
   ok(client.receive(event("view.render", tree(1, "home"))));

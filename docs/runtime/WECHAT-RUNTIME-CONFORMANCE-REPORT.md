@@ -15,14 +15,14 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 
 | Suite | Số test | Kết quả |
 | --- | --- | --- |
-| `@qchat/miniapp-contracts` | 74 | pass |
+| `@qchat/miniapp-contracts` | 75 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 145 | pass |
+| `@qchat/miniapp-service-runtime` | 146 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
-| `@qchat/miniapp-view-web` | 57 | pass |
-| `@qchat/miniapp-device-host` | 40 | pass |
+| `@qchat/miniapp-view-web` | 58 | pass |
+| `@qchat/miniapp-device-host` | 42 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **646** | **fail 0** |
+| **Tổng** | **651** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -57,6 +57,12 @@ Test hành vi mới trong lượt này:
   ghi lại và View Runtime dựng thành keyframe Web Animations; `matrix`/`matrix3d`
   thay thế transform tổng hợp; khi không có Web Animations, frame cuối được ghi
   thẳng vào `transform`/`opacity`/`left`/`right`/`top`/`bottom`.
+- Page background PHASE 3: `view.chrome` mang `background` (màu nền, text style,
+  `backgroundColorTop`/`backgroundColorBottom`) tính từ `wx.setBackgroundColor`/
+  `wx.setBackgroundTextStyle` theo trang, rồi tới `<page-meta>`, page config và
+  `window`; WebView ghi `background-color`, biến overscroll và
+  `data-background-text-style` lên `<html>`; `<page-meta>` khai báo lại nền là
+  writer mới hơn state `wx`.
 
 ## 2. Tương thích theo section
 
@@ -67,7 +73,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 25 | 18 | 70 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 9 | 0 | 18 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 53 | 0 | 23 | 22 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 55 | 0 | 21 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -77,7 +83,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **241** | **20** | **557** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **243** | **20** | **555** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -97,7 +103,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 - **UI**: toast/modal/loading/action sheet/nav bar color/tab bar style là host
   event có kết quả. Navigation bar và tab bar cấp app được WebView vẽ từ
   `view.chrome`; QChat không thêm native bar/Material surface. Tab bar vẽ text,
-  icon, badge/red dot, vị trí và chạm tab phát `onTabItemTap`.
+  icon, badge/red dot, vị trí và chạm tab phát `onTabItemTap`. Nền trang
+  (`wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) cũng do WebView vẽ.
 - **System**: system/device/app/window info, setting, authorize setting,
   account info, launch/enter options, `canIUse`, base64.
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
@@ -109,7 +116,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 | Sai lệch | Ảnh hưởng | Trạng thái |
 | --- | --- | --- |
-| Nav bar và tab bar cấp app đã được WebView vẽ | `wx-navigation-bar` và `wx-tab-bar` dùng `view.chrome`; tab bar chỉ hiện trên trang khai báo | Đã xong; `getTabBar` (custom tab bar component) còn `MISSING` |
+| Nav bar, tab bar cấp app và nền trang đã được WebView vẽ | `wx-navigation-bar`, `wx-tab-bar` và background dùng `view.chrome`; tab bar chỉ hiện trên trang khai báo | Đã xong; `getTabBar` (custom tab bar component) còn `MISSING` |
 | `tabBar.custom: true` không vẽ tab bar host | App component phải tự vẽ; API tab bar trả `NAVIGATION_NO_TAB_BAR` | Cố ý, khớp WeChat |
 | `wx.request` trả Promise; `RequestTask` chỉ có một phần | `onHeadersReceived`, `onChunkReceived`, `off*` chưa có | `MISSING` PHASE 4 |
 | Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
@@ -128,7 +135,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 241/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (557), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 243/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (555), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

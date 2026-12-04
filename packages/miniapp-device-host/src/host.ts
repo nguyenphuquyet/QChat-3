@@ -53,6 +53,7 @@ import {
   type RenderPayload,
   type ResolvedTheme,
   type ViewChrome,
+  type ViewBackground,
   type ViewCommand,
   type ViewCommandReply,
   type ViewEvent,
@@ -177,6 +178,14 @@ interface NavigationState {
   loading: boolean;
 }
 
+/** The page-background state `wx.setBackground*` changed for one page. */
+interface BackgroundState {
+  color?: string;
+  top?: string | null;
+  bottom?: string | null;
+  textStyle?: "dark" | "light";
+}
+
 /** One tab item's mutable state, changed by the `wx.*TabBar*` APIs. */
 interface TabBarItemState {
   text?: string;
@@ -216,6 +225,7 @@ interface TabBarConfig {
 const DEFAULT_TAB_COLOR = "#7a7e83";
 const DEFAULT_TAB_SELECTED_COLOR = "#3cc51f";
 const DEFAULT_TAB_BACKGROUND = "#ffffff";
+const DEFAULT_BACKGROUND = "#ffffff";
 const TAB_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
 
 function tabAssetPath(value: unknown): string {
@@ -387,6 +397,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const pageMetaByPage = new Map<string, PageMeta>();
   /** Navigation-bar values `wx.*` set, per open page; they win over config. */
   const navigationByPage = new Map<string, NavigationState>();
+  /** Page-background values `wx.*` set, per open page; they win over config. */
+  const backgroundByPage = new Map<string, BackgroundState>();
   /** App-level tab bar state (visibility, style, badges); not per page. */
   const tabBarState: TabBarState = { visible: true, items: new Map() };
   /** Pages below the current one; a back affordance exists when this is > 1. */
@@ -432,6 +444,44 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       navigationByPage.set(pageId, state);
     }
     return state;
+  }
+
+  function backgroundState(pageId: string): BackgroundState {
+    let state = backgroundByPage.get(pageId);
+    if (!state) {
+      state = {};
+      backgroundByPage.set(pageId, state);
+    }
+    return state;
+  }
+
+  /**
+   * The page background behind the tree. `wx.setBackground*` wins on this page;
+   * otherwise the `<page-meta>`, page config and app `window` supply it.
+   */
+  function backgroundFor(pageId: string | null): ViewBackground | null {
+    if (pageId === null) return null;
+    const record = openPages.get(pageId);
+    if (!record) return null;
+    const page = record.page.config;
+    const appWindow = isRecord(pkg.app.window) ? pkg.app.window : {};
+    const meta = pageMetaByPage.get(pageId) ?? null;
+    const state = backgroundByPage.get(pageId);
+    const color =
+      state?.color ??
+      readHexColor(meta?.backgroundColor ?? page.backgroundColor ?? appWindow.backgroundColor) ??
+      DEFAULT_BACKGROUND;
+    const textStyle =
+      state?.textStyle ??
+      ((meta?.backgroundTextStyle ?? page.backgroundTextStyle ?? appWindow.backgroundTextStyle) === "light"
+        ? "light"
+        : "dark");
+    return {
+      color,
+      top: state?.top ?? null,
+      bottom: state?.bottom ?? null,
+      textStyle,
+    };
   }
 
   /**
@@ -506,14 +556,15 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
    */
   function chromeFor(pageId: string | null): ViewChrome {
     const tabBar = tabBarFor(pageId);
-    if (pageId === null) return { navigation: null, tabBar };
+    const background = backgroundFor(pageId);
+    if (pageId === null) return { navigation: null, tabBar, background };
     const record = openPages.get(pageId);
-    if (!record) return { navigation: null, tabBar };
+    if (!record) return { navigation: null, tabBar, background };
     const page = record.page.config;
     const appWindow = isRecord(pkg.app.window) ? pkg.app.window : {};
     const meta = pageMetaByPage.get(pageId) ?? null;
     const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-    if (style === "custom") return { navigation: null, tabBar };
+    if (style === "custom") return { navigation: null, tabBar, background };
     const state = navigationState(pageId);
     const configTitle =
       typeof page.navigationBarTitleText === "string"
@@ -524,7 +575,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     const title =
       state.title ??
       (meta?.navigationBarTitleText !== undefined ? meta.navigationBarTitleText : configTitle);
-    const background =
+    const navBackground =
       state.backgroundColor ??
       readHexColor(
         meta?.navigationBarBackgroundColor ??
@@ -541,12 +592,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       navigation: {
         visible: true,
         title: title.slice(0, 256),
-        backgroundColor: background,
+        backgroundColor: navBackground,
         frontColor,
         loading: state.loading,
         back: pageDepth > 1,
       },
       tabBar,
+      background,
     };
   }
 
@@ -747,6 +799,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       }
       pageMetaByPage.delete(pageId);
       navigationByPage.delete(pageId);
+      backgroundByPage.delete(pageId);
       openPages.delete(pageId);
       if (currentPageId === pageId) {
         currentPageId = null;
@@ -899,6 +952,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     if (detail.meta.navigationBarTitleText !== undefined) delete state.title;
     if (detail.meta.navigationBarBackgroundColor !== undefined) delete state.backgroundColor;
     if (detail.meta.navigationBarTextStyle !== undefined) delete state.frontColor;
+    // The same last-writer rule applies to the page background.
+    const background = backgroundByPage.get(currentPageId);
+    if (background) {
+      if (detail.meta.backgroundColor !== undefined) delete background.color;
+      if (detail.meta.backgroundTextStyle !== undefined) delete background.textStyle;
+    }
     push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
     pushChrome();
   }
@@ -1328,6 +1387,64 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return false;
   }
 
+  /**
+   * `wx.setBackgroundColor` and `wx.setBackgroundTextStyle`. The page
+   * background is part of the WebView chrome, so the state is per page and a
+   * `<page-meta>` that re-declares a field becomes the newer writer.
+   */
+  function backgroundRequest(request: SdkBridgeRequest): boolean {
+    if (request.method === "wx.setBackgroundColor") {
+      if (currentPageId === null) {
+        respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+        return true;
+      }
+      const color = readHexColor(request.params.backgroundColor);
+      if (color === null) {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColor must be #RRGGBB." } });
+        return true;
+      }
+      let top: string | null = null;
+      let bottom: string | null = null;
+      if (request.params.backgroundColorTop !== undefined) {
+        top = readHexColor(request.params.backgroundColorTop);
+        if (top === null) {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColorTop must be #RRGGBB." } });
+          return true;
+        }
+      }
+      if (request.params.backgroundColorBottom !== undefined) {
+        bottom = readHexColor(request.params.backgroundColorBottom);
+        if (bottom === null) {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColorBottom must be #RRGGBB." } });
+          return true;
+        }
+      }
+      const state = backgroundState(currentPageId);
+      state.color = color;
+      state.top = top;
+      state.bottom = bottom;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (request.method === "wx.setBackgroundTextStyle") {
+      if (currentPageId === null) {
+        respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+        return true;
+      }
+      const textStyle = request.params.textStyle;
+      if (textStyle !== "dark" && textStyle !== "light") {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "textStyle must be dark or light." } });
+        return true;
+      }
+      backgroundState(currentPageId).textStyle = textStyle;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    return false;
+  }
+
   const TAB_BAR_METHODS = new Set([
     "wx.showTabBar",
     "wx.hideTabBar",
@@ -1466,6 +1583,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         if (navigate(request)) return;
       }
       if (navigationBarRequest(request)) return;
+      if (backgroundRequest(request)) return;
       if (tabBarRequest(request)) return;
       if (storageRequest(request)) return;
       if (viewCommandRequest(request)) return;

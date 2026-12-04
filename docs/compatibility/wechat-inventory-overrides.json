@@ -113,6 +113,27 @@
     {
       "status": "VERIFIED",
       "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
+      "names": [
+        "wx.setBackgroundColor", "wx.setBackgroundTextStyle"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-view-runtime/src/components.ts"
       ],

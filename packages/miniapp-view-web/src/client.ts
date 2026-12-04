@@ -51,6 +51,7 @@ import {
   type PageMeta,
   type ViewCommand,
   type ViewCommandReply,
+  type ViewBackground,
   type ViewEvent,
 } from "@qchat/miniapp-contracts";
 import { createRenderSession, createViewRenderer, type RenderSession } from "@qchat/miniapp-view-runtime";
@@ -733,7 +734,28 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
     }
     chromeController.apply(payload);
+    applyBackground(payload.background ?? null);
     return { ok: true, status: "chrome" };
+  }
+
+  /**
+   * The page background behind the render tree. It is document-level, so a
+   * `<page-meta>` and a `wx.setBackgroundColor` are the two writers; whichever
+   * ran last wins, exactly like the navigation bar.
+   */
+  function applyBackground(background: ViewBackground | null): void {
+    const page = options.document.documentElement;
+    if (!background) {
+      page.style?.setProperty("background-color", "");
+      page.style?.setProperty("--qchat-background-top", "");
+      page.style?.setProperty("--qchat-background-bottom", "");
+      page.removeAttribute("data-background-text-style");
+      return;
+    }
+    page.style?.setProperty("background-color", background.color);
+    page.style?.setProperty("--qchat-background-top", background.top ?? "");
+    page.style?.setProperty("--qchat-background-bottom", background.bottom ?? "");
+    page.setAttribute("data-background-text-style", background.textStyle);
   }
 
   function destroy(): ViewClientResult {

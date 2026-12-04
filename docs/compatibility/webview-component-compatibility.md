@@ -269,10 +269,10 @@ anything.
 |---|---|---|
 | `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **115 pass, 0 fail** |
 | `@qchat/miniapp-compiler` | `test/*.test.ts` | **152 pass, 0 fail** |
-| `@qchat/miniapp-contracts` | `test/*.test.ts` | **74 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **57 pass, 0 fail** |
-| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **145 pass, 0 fail** |
-| `@qchat/miniapp-device-host` | `test/host.test.ts` | **40 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/*.test.ts` | **75 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **58 pass, 0 fail** |
+| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **146 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **42 pass, 0 fail** |
 | `@qchat/miniapp-test-harness` | `test/*.test.ts` | **63 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
@@ -336,6 +336,12 @@ disconnect path that removes listeners and timers. Specific new coverage:
   offsets, and the View Runtime composes them into Web Animations keyframes;
   `matrix`/`matrix3d` replace the composed transform and the fallback path writes
   the final frame straight to the element's style.
+- Page background: `view.chrome.background` carries the per-page colour, text
+  style and `backgroundColorTop`/`backgroundColorBottom`; the WebView writes
+  `background-color`, the overscroll custom properties and
+  `data-background-text-style` on `<html>`; a `<page-meta>` that re-declares a
+  background field is the newer writer over `wx.setBackgroundColor`/
+  `wx.setBackgroundTextStyle`.
 - Harness and device host: reserved events never reach a page handler; a page's
   metadata is scoped to that page and cleared on transition; a navigator tap
   changes the real stack and is acknowledged through `view.notify`/`view.command`.

@@ -11,6 +11,7 @@ import {
   ApiAdapterError,
   HOST_ACTION_SHEET_EVENT,
   HOST_ACTION_SHEET_RESULT_EVENT,
+  HOST_BACKGROUND_EVENT,
   HOST_LOADING_EVENT,
   HOST_MODAL_EVENT,
   HOST_MODAL_RESULT_EVENT,
@@ -583,6 +584,36 @@ test("tab bar: visibility, item, badge and red dot are host events", async () =>
 
   const noSurface = createHarness({ noEmit: true });
   const unsupported = await noSurface.call("wx.hideTabBar");
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+});
+
+test("background: color and text style are host events with validation", async () => {
+  const h = createHarness();
+
+  const color = await h.call("wx.setBackgroundColor", {
+    backgroundColor: "#101010",
+    backgroundColorTop: "#202020",
+    backgroundColorBottom: "#303030",
+  });
+  assert.equal(color.ok, true);
+  assert.deepEqual(h.events.at(-1), {
+    event: HOST_BACKGROUND_EVENT,
+    payload: { backgroundColor: "#101010", backgroundColorTop: "#202020", backgroundColorBottom: "#303030" },
+  });
+
+  const badColor = await h.call("wx.setBackgroundColor", { backgroundColor: "black" });
+  assert.equal(!badColor.ok && badColor.error.code, "API_INVALID_ARGUMENT");
+  const badTop = await h.call("wx.setBackgroundColor", { backgroundColor: "#101010", backgroundColorTop: "x" });
+  assert.equal(!badTop.ok && badTop.error.code, "API_INVALID_ARGUMENT");
+
+  const style = await h.call("wx.setBackgroundTextStyle", { textStyle: "light" });
+  assert.equal(style.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_BACKGROUND_EVENT, payload: { textStyle: "light" } });
+  const badStyle = await h.call("wx.setBackgroundTextStyle", { textStyle: "auto" });
+  assert.equal(!badStyle.ok && badStyle.error.code, "API_INVALID_ARGUMENT");
+
+  const noSurface = createHarness({ noEmit: true });
+  const unsupported = await noSurface.call("wx.setBackgroundColor", { backgroundColor: "#101010" });
   assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
 });
 

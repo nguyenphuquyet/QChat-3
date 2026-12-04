@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 241 |
+| VERIFIED | 243 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 557 |
+| MISSING | 555 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6282,7 +6282,12 @@ engine and fire `onTabItemTap` (including a tap on the already-open tab), and
 validated `host.tabBar` events. PHASE 3 also completed `wx.createAnimation`'s
 transform surface: `translate3d`, `rotate3d`, `scale3d`, `scaleZ`, `skew`,
 `matrix`, `matrix3d` and the `top`/`right`/`bottom`/`left` offsets, all composed
-into Web Animations frames by the View Runtime. PHASE 1 still misses
+into Web Animations frames by the View Runtime. PHASE 3 also delivered the page
+background: the WebView paints `window`/page background plus `backgroundColorTop`/
+`backgroundColorBottom` from the same `view.chrome` snapshot, and
+`wx.setBackgroundColor`/`wx.setBackgroundTextStyle` update it per page, with a
+new `<page-meta>` background declaration treated as the newer writer. PHASE 1
+still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
 `MISSING`.
@@ -6295,7 +6300,8 @@ into Web Animations frames by the View Runtime. PHASE 1 still misses
 - The Dart host currently answers only `wx.showToast`; network, media, location
   and socket operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
-- The navigation bar and the app-level tab bar are drawn by the WebView itself
+- The navigation bar, the app-level tab bar and the page background are drawn by
+  the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
@@ -6308,7 +6314,7 @@ into Web Animations frames by the View Runtime. PHASE 1 still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (646 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (651 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

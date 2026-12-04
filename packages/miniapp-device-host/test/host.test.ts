@@ -955,6 +955,8 @@ function tabBarFixture(tabBar: Record<string, unknown> = {}): Record<string, str
     removeBadge() { wx.removeTabBarBadge({ index: 1 }); },
     redDot() { wx.showTabBarRedDot({ index: 1 }); },
     hideRedDot() { wx.hideTabBarRedDot({ index: 1 }); },
+    background() { wx.setBackgroundColor({ backgroundColor: "#101010", backgroundColorTop: "#202020", backgroundColorBottom: "#303030" }); },
+    backgroundStyle() { wx.setBackgroundTextStyle({ textStyle: "light" }); },
     openAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
   });`;
   const sources: Record<string, string> = {
@@ -1019,6 +1021,19 @@ function chromeTabOf(envelope: DeviceEnvelope): ChromeTabBar | null {
   const message = envelope.messages.filter((entry) => entry.kind === "view.chrome").at(-1);
   assert.ok(message, `expected a view.chrome message, got ${envelope.messages.map((entry) => entry.kind).join(",")}`);
   return (message.payload as { tabBar?: ChromeTabBar | null }).tabBar ?? null;
+}
+
+interface ChromeBackground {
+  color: string;
+  top: string | null;
+  bottom: string | null;
+  textStyle: "dark" | "light";
+}
+
+function chromeBackgroundOf(envelope: DeviceEnvelope): ChromeBackground | null {
+  const message = envelope.messages.filter((entry) => entry.kind === "view.chrome").at(-1);
+  assert.ok(message, `expected a view.chrome message, got ${envelope.messages.map((entry) => entry.kind).join(",")}`);
+  return (message.payload as { background?: ChromeBackground | null }).background ?? null;
 }
 
 function tabDevice(tabBar: Record<string, unknown> = {}): DeviceHost {
@@ -1151,4 +1166,54 @@ test("a top tab bar keeps its position in the snapshot", () => {
   const device = tabDevice({ position: "top" });
   const opened = must(device.command("open", {}));
   assert.equal(chromeTabOf(opened)?.position, "top");
+});
+
+test("the page background starts from config and wx.setBackground* updates it", () => {
+  const device = tabDevice();
+  const opened = must(device.command("open", {}));
+  assert.deepEqual(chromeBackgroundOf(opened), {
+    color: "#ffffff",
+    top: null,
+    bottom: null,
+    textStyle: "dark",
+  });
+
+  const painted = must(device.command("event", tap("background")));
+  assert.deepEqual(chromeBackgroundOf(painted), {
+    color: "#101010",
+    top: "#202020",
+    bottom: "#303030",
+    textStyle: "dark",
+  });
+
+  const styled = must(device.command("event", tap("backgroundStyle")));
+  assert.deepEqual(chromeBackgroundOf(styled), {
+    color: "#101010",
+    top: "#202020",
+    bottom: "#303030",
+    textStyle: "light",
+  });
+});
+
+test("a page-meta that re-declares the background becomes the newer writer", () => {
+  const device = tabDevice();
+  must(device.command("open", {}));
+  must(device.command("event", tap("background")));
+
+  // The page declares its own background; the earlier wx values no longer apply.
+  const meta = must(
+    device.command("event", {
+      handler: "__qchatPageMeta",
+      type: "page-meta",
+      detail: { token: "m1", meta: { backgroundColor: "#123456", backgroundTextStyle: "dark" } },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  assert.equal(chromeBackgroundOf(meta)?.color, "#123456");
+  assert.equal(chromeBackgroundOf(meta)?.textStyle, "dark");
+
+  // A later wx.setBackgroundColor is again the newest writer.
+  const painted = must(device.command("event", tap("background")));
+  assert.equal(chromeBackgroundOf(painted)?.color, "#101010");
 });

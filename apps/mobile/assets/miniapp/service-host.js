@@ -541,6 +541,36 @@
       milestone: "M7"
     },
     {
+      name: "wx.setBackgroundColor",
+      summary: "Set the page background the WebView draws behind the tree.",
+      params: [
+        p("backgroundColor", "string", true, "#RRGGBB page background."),
+        p("backgroundColorTop", "string", false, "#RRGGBB top overscroll color."),
+        p("backgroundColorBottom", "string", false, "#RRGGBB bottom overscroll color.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setBackgroundTextStyle",
+      summary: "Set the pull-down loading text style for the page background.",
+      params: [p("textStyle", "string", true, "dark or light.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.setTabBarStyle",
       summary: "Set the developer-owned tab bar colors.",
       params: [
@@ -5274,6 +5304,17 @@ true;`;
     if (opts.animation !== undefined) params.animation = clone(opts.animation);
     return asyncCall("wx.setNavigationBarColor", params, opts);
   };
+  wx.setBackgroundColor = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { backgroundColor: requiredString(opts, "backgroundColor") };
+    if (opts.backgroundColorTop !== undefined) params.backgroundColorTop = opts.backgroundColorTop;
+    if (opts.backgroundColorBottom !== undefined) params.backgroundColorBottom = opts.backgroundColorBottom;
+    return asyncCall("wx.setBackgroundColor", params, opts);
+  };
+  wx.setBackgroundTextStyle = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setBackgroundTextStyle", { textStyle: requiredString(opts, "textStyle") }, opts);
+  };
   wx.setTabBarStyle = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {};
@@ -6702,6 +6743,7 @@ true;`;
   var DEFAULT_TAB_COLOR = "#7a7e83";
   var DEFAULT_TAB_SELECTED_COLOR = "#3cc51f";
   var DEFAULT_TAB_BACKGROUND = "#ffffff";
+  var DEFAULT_BACKGROUND = "#ffffff";
   var TAB_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
   function tabAssetPath(value) {
     if (typeof value !== "string" || value.length === 0 || value.length > 512) return "";
@@ -6815,6 +6857,7 @@ true;`;
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
     const navigationByPage = /* @__PURE__ */ new Map();
+    const backgroundByPage = /* @__PURE__ */ new Map();
     const tabBarState = { visible: true, items: /* @__PURE__ */ new Map() };
     let pageDepth = 0;
     function push(message) {
@@ -6850,6 +6893,31 @@ true;`;
         navigationByPage.set(pageId, state);
       }
       return state;
+    }
+    function backgroundState(pageId) {
+      let state = backgroundByPage.get(pageId);
+      if (!state) {
+        state = {};
+        backgroundByPage.set(pageId, state);
+      }
+      return state;
+    }
+    function backgroundFor(pageId) {
+      if (pageId === null) return null;
+      const record = openPages.get(pageId);
+      if (!record) return null;
+      const page = record.page.config;
+      const appWindow = isRecord2(pkg.app.window) ? pkg.app.window : {};
+      const meta = pageMetaByPage.get(pageId) ?? null;
+      const state = backgroundByPage.get(pageId);
+      const color = state?.color ?? readHexColor(meta?.backgroundColor ?? page.backgroundColor ?? appWindow.backgroundColor) ?? DEFAULT_BACKGROUND;
+      const textStyle = state?.textStyle ?? ((meta?.backgroundTextStyle ?? page.backgroundTextStyle ?? appWindow.backgroundTextStyle) === "light" ? "light" : "dark");
+      return {
+        color,
+        top: state?.top ?? null,
+        bottom: state?.bottom ?? null,
+        textStyle
+      };
     }
     function readTabBarConfig() {
       const raw = pkg.app.tabBar;
@@ -6910,18 +6978,19 @@ true;`;
     }
     function chromeFor(pageId) {
       const tabBar = tabBarFor(pageId);
-      if (pageId === null) return { navigation: null, tabBar };
+      const background = backgroundFor(pageId);
+      if (pageId === null) return { navigation: null, tabBar, background };
       const record = openPages.get(pageId);
-      if (!record) return { navigation: null, tabBar };
+      if (!record) return { navigation: null, tabBar, background };
       const page = record.page.config;
       const appWindow = isRecord2(pkg.app.window) ? pkg.app.window : {};
       const meta = pageMetaByPage.get(pageId) ?? null;
       const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-      if (style === "custom") return { navigation: null, tabBar };
+      if (style === "custom") return { navigation: null, tabBar, background };
       const state = navigationState(pageId);
       const configTitle = typeof page.navigationBarTitleText === "string" ? page.navigationBarTitleText : typeof appWindow.navigationBarTitleText === "string" ? appWindow.navigationBarTitleText : "";
       const title = state.title ?? (meta?.navigationBarTitleText !== void 0 ? meta.navigationBarTitleText : configTitle);
-      const background = state.backgroundColor ?? readHexColor(
+      const navBackground = state.backgroundColor ?? readHexColor(
         meta?.navigationBarBackgroundColor ?? page.navigationBarBackgroundColor ?? appWindow.navigationBarBackgroundColor
       ) ?? "#ffffff";
       const frontColor = state.frontColor ?? navigationTextColor(
@@ -6931,12 +7000,13 @@ true;`;
         navigation: {
           visible: true,
           title: title.slice(0, 256),
-          backgroundColor: background,
+          backgroundColor: navBackground,
           frontColor,
           loading: state.loading,
           back: pageDepth > 1
         },
-        tabBar
+        tabBar,
+        background
       };
     }
     function pushChrome() {
@@ -7120,6 +7190,7 @@ true;`;
         }
         pageMetaByPage.delete(pageId);
         navigationByPage.delete(pageId);
+        backgroundByPage.delete(pageId);
         openPages.delete(pageId);
         if (currentPageId === pageId) {
           currentPageId = null;
@@ -7250,6 +7321,11 @@ true;`;
       if (detail.meta.navigationBarTitleText !== void 0) delete state.title;
       if (detail.meta.navigationBarBackgroundColor !== void 0) delete state.backgroundColor;
       if (detail.meta.navigationBarTextStyle !== void 0) delete state.frontColor;
+      const background = backgroundByPage.get(currentPageId);
+      if (background) {
+        if (detail.meta.backgroundColor !== void 0) delete background.color;
+        if (detail.meta.backgroundTextStyle !== void 0) delete background.textStyle;
+      }
       push({ kind: "host.pageMeta", payload: { pageId: currentPageId, meta: detail.meta } });
       pushChrome();
     }
@@ -7617,6 +7693,58 @@ true;`;
       }
       return false;
     }
+    function backgroundRequest(request) {
+      if (request.method === "wx.setBackgroundColor") {
+        if (currentPageId === null) {
+          respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+          return true;
+        }
+        const color = readHexColor(request.params.backgroundColor);
+        if (color === null) {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColor must be #RRGGBB." } });
+          return true;
+        }
+        let top = null;
+        let bottom = null;
+        if (request.params.backgroundColorTop !== void 0) {
+          top = readHexColor(request.params.backgroundColorTop);
+          if (top === null) {
+            respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColorTop must be #RRGGBB." } });
+            return true;
+          }
+        }
+        if (request.params.backgroundColorBottom !== void 0) {
+          bottom = readHexColor(request.params.backgroundColorBottom);
+          if (bottom === null) {
+            respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "backgroundColorBottom must be #RRGGBB." } });
+            return true;
+          }
+        }
+        const state = backgroundState(currentPageId);
+        state.color = color;
+        state.top = top;
+        state.bottom = bottom;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (request.method === "wx.setBackgroundTextStyle") {
+        if (currentPageId === null) {
+          respond(request.id, { ok: false, error: { code: "API_FAILED", message: "No page is open." } });
+          return true;
+        }
+        const textStyle = request.params.textStyle;
+        if (textStyle !== "dark" && textStyle !== "light") {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "textStyle must be dark or light." } });
+          return true;
+        }
+        backgroundState(currentPageId).textStyle = textStyle;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      return false;
+    }
     const TAB_BAR_METHODS = /* @__PURE__ */ new Set([
       "wx.showTabBar",
       "wx.hideTabBar",
@@ -7745,6 +7873,7 @@ true;`;
           if (navigate(request)) return;
         }
         if (navigationBarRequest(request)) return;
+        if (backgroundRequest(request)) return;
         if (tabBarRequest(request)) return;
         if (storageRequest(request)) return;
         if (viewCommandRequest(request)) return;

@@ -270,8 +270,7 @@ export interface ViewNavigationBarChrome {
  * One chrome snapshot. It is idempotent: the view applies the whole object and
  * keeps drawing it until the next snapshot or `view.destroy`.
  */
-export interface ViewTabBarItem {
-  /** Route declared in `app.json`, without a leading slash. */
+export interface ViewTabBarItem {  /** Route declared in `app.json`, without a leading slash. */
   pagePath: string;
   text: string;
   /** Package-relative icon path, or an empty string when the item has none. */
@@ -298,13 +297,28 @@ export interface ViewTabBar {
   items: ViewTabBarItem[];
 }
 
+/** The page background behind the render tree. */
+export interface ViewBackground {
+  /** Page background, `#RRGGBB`. */
+  color: string;
+  /** iOS top overscroll colour, or `null` when unset. */
+  top: string | null;
+  /** iOS bottom overscroll colour, or `null` when unset. */
+  bottom: string | null;
+  /** The pull-down indicator drawn on this background. */
+  textStyle: "dark" | "light";
+}
+
 export interface ViewChrome {
   navigation: ViewNavigationBarChrome | null;
   /** Absent on hosts that predate PHASE 3 tab bars, and `null` off tab pages. */
   tabBar?: ViewTabBar | null;
+  /** Absent on hosts that predate PHASE 3 page background control. */
+  background?: ViewBackground | null;
 }
 
-const CHROME_KEYS = ["navigation", "tabBar"] as const;
+const CHROME_KEYS = ["navigation", "tabBar", "background"] as const;
+const BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"] as const;
 const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"] as const;
 const TAB_BAR_KEYS = [
   "visible",
@@ -317,8 +331,7 @@ const TAB_BAR_KEYS = [
   "items",
 ] as const;
 const TAB_BAR_ITEM_KEYS = ["pagePath", "text", "iconPath", "selectedIconPath", "badge", "redDot"] as const;
-const CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;
-/** A package-relative path, never a URL, absolute path or parent traversal. */
+const CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;/** A package-relative path, never a URL, absolute path or parent traversal. */
 const PACKAGE_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
 const PAGE_ROUTE = /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
 
@@ -372,12 +385,24 @@ function validTabBar(value: unknown): value is ViewTabBar {
   return true;
 }
 
+function validBackground(value: unknown): value is ViewBackground {
+  if (!isPlainRecord(value)) return false;
+  if (!hasOnlyKeys(value, BACKGROUND_KEYS)) return false;
+  if (typeof value.color !== "string" || !CHROME_HEX_COLOR.test(value.color)) return false;
+  for (const name of ["top", "bottom"] as const) {
+    if (value[name] !== null && (typeof value[name] !== "string" || !CHROME_HEX_COLOR.test(value[name]))) return false;
+  }
+  if (value.textStyle !== "dark" && value.textStyle !== "light") return false;
+  return true;
+}
+
 /** Validate an untrusted chrome snapshot before it reaches the DOM. */
 export function validateViewChrome(value: unknown): value is ViewChrome {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const chrome = value as Record<string, unknown>;
   if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
   if (chrome.tabBar !== undefined && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
+  if (chrome.background !== undefined && chrome.background !== null && !validBackground(chrome.background)) return false;
   if (chrome.navigation === null) return true;
   if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
   const navigation = chrome.navigation as Record<string, unknown>;
