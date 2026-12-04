@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:16:15.248Z",
+  "generatedAt": "2026-12-04T06:18:06.090Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,13 +24,13 @@
   ],
   "counts": {
     "VERIFIED": 145,
-    "MISSING": 532,
+    "BLOCKED": 45,
     "IMPLEMENTED": 159,
+    "DEFERRED": 51,
+    "MISSING": 499,
     "NOT_APPLICABLE": 1,
-    "DEFERRED": 49,
     "UNSUPPORTED": 20,
-    "PARTIAL": 8,
-    "BLOCKED": 14
+    "PARTIAL": 8
   },
   "entries": [
     {
@@ -961,11 +961,11 @@
       "version": null,
       "entryType": "framework-global",
       "sourceClassification": "INTERNAL_RUNTIME_MECHANISM",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "The name and contract stay reserved for a future plugin loader.",
+      "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated."
     },
     {
       "id": "RUNTIME-0010",
@@ -976,11 +976,11 @@
       "version": null,
       "entryType": "framework-global",
       "sourceClassification": "INTERNAL_RUNTIME_MECHANISM",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "The name and contract stay reserved for a future plugin loader.",
+      "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated."
     },
     {
       "id": "RUNTIME-0011",
@@ -1565,11 +1565,11 @@
       "version": null,
       "entryType": "lifecycle",
       "sourceClassification": "INTERNAL_RUNTIME_MECHANISM",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Deferred with the other WeChat-exclusive surfaces.",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share."
     },
     {
       "id": "RUNTIME-0033",
@@ -1580,11 +1580,11 @@
       "version": null,
       "entryType": "lifecycle",
       "sourceClassification": "INTERNAL_RUNTIME_MECHANISM",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Deferred with the other WeChat-exclusive surfaces.",
+      "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share."
     },
     {
       "id": "RUNTIME-0034",
@@ -2753,11 +2753,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "wx.getPluginUpdateManager honestly fails on this runtime.",
+      "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists."
     },
     {
       "id": "RUNTIME-0082",
@@ -2768,11 +2768,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "wx.getPluginUpdateManager honestly fails on this runtime.",
+      "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists."
     },
     {
       "id": "RUNTIME-0083",
@@ -2783,11 +2783,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "wx.getPluginUpdateManager honestly fails on this runtime.",
+      "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists."
     },
     {
       "id": "RUNTIME-0084",
@@ -5178,11 +5178,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0189",
@@ -5193,11 +5193,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0190",
@@ -5208,11 +5208,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "WXAPI-0177",
@@ -5394,11 +5394,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "WXAPI-0191",
@@ -5951,11 +5951,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0255",
@@ -5966,11 +5966,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0256",
@@ -5981,11 +5981,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0257",
@@ -5996,11 +5996,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0258",
@@ -6011,11 +6011,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0259",
@@ -6026,11 +6026,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0261",
@@ -6642,11 +6642,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0310",
@@ -6657,11 +6657,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0311",
@@ -6672,11 +6672,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0312",
@@ -6687,11 +6687,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0313",
@@ -6702,11 +6702,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0314",
@@ -6717,11 +6717,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0315",
@@ -6732,11 +6732,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0316",
@@ -6747,11 +6747,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0317",
@@ -6762,11 +6762,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0318",
@@ -6777,11 +6777,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0319",
@@ -6792,11 +6792,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0320",
@@ -6807,11 +6807,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0321",
@@ -6822,11 +6822,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0322",
@@ -6837,11 +6837,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0323",
@@ -6852,11 +6852,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "WXAPI-0226",
@@ -7761,11 +7761,11 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED.",
+      "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive."
     },
     {
       "id": "RUNTIME-0325",

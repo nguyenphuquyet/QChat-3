@@ -44,8 +44,8 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 145`,
-  `IMPLEMENTED 159`, `PARTIAL 8`, `MISSING 532`, `NOT_APPLICABLE 1`,
-  `BLOCKED 14`, `UNSUPPORTED 20`, `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
+  `IMPLEMENTED 159`, `PARTIAL 8`, `MISSING 499`, `NOT_APPLICABLE 1`,
+  `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
   agent (`wx.getRendererUserAgent`), the batch storage APIs

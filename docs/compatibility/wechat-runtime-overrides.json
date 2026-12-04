@@ -836,6 +836,21 @@
       "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
     ]
   },
+  "PluginUpdateManager.onCheckForUpdate": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
+  "PluginUpdateManager.onUpdateFailed": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
+  "PluginUpdateManager.onUpdateReady": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: there are no WeChat plugins, so no plugin update manager exists.",
+    "limitations": "wx.getPluginUpdateManager honestly fails on this runtime."
+  },
   "RealtimeLogManager.addFilterMsg": {
     "status": "IMPLEMENTED",
     "blocker": "",
@@ -974,6 +989,146 @@
     "testFiles": [
       "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
     ]
+  },
+  "ScrollViewContext.closeRefresh": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.closeTwoLevel": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.scrollIntoView": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.scrollTo": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.triggerRefresh": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "ScrollViewContext.triggerTwoLevel": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "onAddToFavorites": {
+    "status": "DEFERRED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share.",
+    "limitations": "Deferred with the other WeChat-exclusive surfaces."
+  },
+  "onShareTimeline": {
+    "status": "DEFERRED",
+    "blocker": "EXTERNAL_SERVICE_REQUIRED: WeChat Moments and Favorites belong to the WeChat account surface. The page hook keeps its WeChat name and contract for the future roadmap, but QChat does not invoke it and never reports a share.",
+    "limitations": "Deferred with the other WeChat-exclusive surfaces."
+  },
+  "requirePlugin": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated.",
+    "limitations": "The name and contract stay reserved for a future plugin loader."
+  },
+  "requirePlugin.async": {
+    "status": "BLOCKED",
+    "blocker": "RUNTIME_MISSING: QChat has no WeChat plugin registry, so plugin code cannot be downloaded, verified or evaluated.",
+    "limitations": "The name and contract stay reserved for a future plugin loader."
+  },
+  "router.addRouteBuilder": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "router.getRouteContext": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "router.removeRouteBuilder": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.Easing": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.cancelAnimation": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.decay": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.delay": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.derived": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.getBoundingClientRect": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.repeat": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.runOnJS": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.runOnUI": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.scrollViewContext": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.scrollViewContext.scrollTo": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.sequence": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.shared": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.spring": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
+  "worklet.timing": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
   },
   "wx.addCard": {
     "status": "UNSUPPORTED",
@@ -1468,6 +1623,11 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.router": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
+  },
   "wx.selectGroupMembers": {
     "status": "DEFERRED",
     "blocker": "",
@@ -1602,5 +1762,10 @@
     "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
     "implementationFiles": [],
     "testFiles": []
+  },
+  "wx.worklet": {
+    "status": "BLOCKED",
+    "blocker": "PLATFORM_LIMITATION: QChat renders WXML in the system WebView. Skyline is not shipped (wx.getSkylineInfoSync reports isSupported: false), so there is no Skyline UI thread or Skyline scroll-view context for this surface to drive.",
+    "limitations": "Declared with its WeChat contract; the device host answers API_UNSUPPORTED."
   }
 }
