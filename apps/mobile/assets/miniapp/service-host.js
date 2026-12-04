@@ -1099,6 +1099,21 @@
       milestone: "M7"
     },
     {
+      name: "qchat.keyboard",
+      summary: "Internal driver: hide the on-screen keyboard or read the focused input selection.",
+      params: [
+        p("command", "string", true, "hide or selection.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "qchat.camera",
       summary: "Internal driver: capture a photo from the live camera component.",
       params: [
@@ -4476,6 +4491,7 @@ true;`;
   var apiCategoryListeners = [];
   var apiCategory = "default";
   var networkStatusListeners = [];
+  var keyboardHeightListeners = [];
   // Performance entries live in the engine, not in the host: wx.getPerformance()
   // must answer synchronously and a page can mark before the first render.
   var perfOrigin = Date.now();
@@ -5826,6 +5842,24 @@ true;`;
     for (var index = 0; index < current.length; index += 1) {
       try {
         current[index]({ isConnected: isConnected, networkType: networkType });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
+  // The host reports the on-screen keyboard height as Flutter lays it out. A
+  // value already reported is not re-emitted, and a page that never subscribed
+  // pays nothing beyond this function call.
+  globalThis.__qchatKeyboardHeightChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    var height = typeof event === "number" ? event : event && typeof event.height === "number" ? event.height : NaN;
+    if (!isFinite(height) || height < 0) return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var current = keyboardHeightListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ height: height });
       } catch (error) {
         // One listener must not stop the rest or the host call.
       }
@@ -7438,6 +7472,24 @@ true;`;
   wx.offNetworkStatusChange = function (callback) {
     unsubscribe(networkStatusListeners, callback);
   };
+  // The keyboard height is the host window's inset, pushed as it changes. The
+  // listeners live in the engine; hide and selection travel to the WebView
+  // because only the drawn page owns the focused <input>/<textarea>.
+  wx.onKeyboardHeightChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(keyboardHeightListeners, callback);
+  };
+  wx.offKeyboardHeightChange = function (callback) {
+    unsubscribe(keyboardHeightListeners, callback);
+  };
+  wx.hideKeyboard = function (options) {
+    return asyncCall("qchat.keyboard", { command: "hide" }, options);
+  };
+  wx.getSelectedTextRange = function (options) {
+    return asyncCall("qchat.keyboard", { command: "selection" }, options);
+  };
   // The screen controls belong to the host window: the page asks the platform to
   // keep the display awake or to change the app window's brightness, and the
   // host settles the call once the platform accepted it.
@@ -8178,6 +8230,12 @@ true;`;
             JSON.stringify({ isConnected: event.isConnected, networkType: event.networkType })
           ])
         );
+      },
+      keyboardHeight(height) {
+        if (typeof height !== "number" || !Number.isFinite(height) || height < 0) {
+          return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid keyboard height."), durationMs: 0 };
+        }
+        return after(() => engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height })]));
       },
       taskEvent(taskId, event, data) {
         if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
@@ -8997,6 +9055,13 @@ true;`;
         const args = isRecord2(params.params) ? params.params : {};
         return { command: { commandId, tag: "map", target, command: verb, params: args } };
       }
+      if (method === "qchat.keyboard") {
+        const verb = params.command;
+        if (verb !== "hide" && verb !== "selection") {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "command must be hide or selection." } };
+        }
+        return { command: { commandId, tag: "keyboard", target: "", command: verb, params: {} } };
+      }
       return null;
     }
     function viewCommandRequest(request) {
@@ -9646,6 +9711,14 @@ true;`;
                 sdk.networkStatus({ isConnected, networkType }),
                 "deliver the network status"
               );
+              break;
+            }
+            case "keyboardHeight": {
+              const height = payload.height;
+              if (typeof height !== "number" || !Number.isFinite(height) || height < 0) {
+                throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid keyboard height.");
+              }
+              ensure(sdk.keyboardHeight(height), "deliver the keyboard height");
               break;
             }
             case "timers": {

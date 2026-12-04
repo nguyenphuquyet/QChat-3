@@ -1556,6 +1556,26 @@ void main() {
     expect(h.fake.commands, hasLength(closedCount), reason: 'a closed session drops the event');
   });
 
+  test('forwards the keyboard height and ignores invalid or closed sessions', () async {
+    final h = _Harness();
+    await h.host.start(h.bridge);
+
+    await h.host.keyboardHeightChanged(312.5);
+    expect(h.fake.commands.last.name, 'keyboardHeight');
+    expect(h.fake.commands.last.payload, <String, Object?>{'height': 312.5});
+
+    final count = h.fake.commands.length;
+    await h.host.keyboardHeightChanged(-1);
+    await h.host.keyboardHeightChanged(double.nan);
+    await h.host.keyboardHeightChanged(double.infinity);
+    expect(h.fake.commands, hasLength(count), reason: 'an invalid height is never forwarded');
+
+    await h.dispose();
+    final closedCount = h.fake.commands.length;
+    await h.host.keyboardHeightChanged(0);
+    expect(h.fake.commands, hasLength(closedCount), reason: 'a closed session drops the event');
+  });
+
   test('forwards the page-meta snapshot the page reported', () async {
     final metas = <MiniAppPageMeta?>[];
     final h = _Harness(

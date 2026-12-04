@@ -133,6 +133,44 @@ function networkFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that drives the keyboard APIs and records their results. */
+function keyboardFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onHide">Hide</button><button bindtap="onRange">Range</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("heights", []);
+        wx.onKeyboardHeightChange((event) => {
+          const list = wx.getStorageSync("heights");
+          list.push(event.height);
+          wx.setStorageSync("heights", list);
+        });
+      },
+      onHide() {
+        wx.hideKeyboard({
+          complete: () => { wx.setStorageSync("hidden", "yes"); }
+        });
+      },
+      onRange() {
+        wx.getSelectedTextRange({
+          success: (range) => { wx.setStorageSync("range", range.start + "-" + range.end); },
+          fail: (error) => { wx.setStorageSync("range", "fail:" + error.code); }
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`keyboard fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 /** A page that loads a seeded file tree and reports its mutations. */
 function filesFixture(): Record<string, string> {
   const sources: Record<string, string> = {
@@ -895,6 +933,77 @@ test("a connectivity change reaches wx.onNetworkStatusChange listeners", () => {
   const empty = device.command("networkStatus", { isConnected: false, networkType: "" });
   assert.equal(empty.ok, false);
   assert.equal(empty.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
+test("keyboard hide and selection become view.command messages", async () => {
+  const device = createDeviceHost(config({ files: keyboardFixture() }));
+  must(device.command("open", {}));
+
+  const hideEnvelope = must(device.command("event", tap("onHide")));
+  const hide = hideEnvelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(hide, "hideKeyboard should post a view.command");
+  const hidePayload = hide.payload as { commandId: string; tag: string; target: string; command: string };
+  assert.equal(hidePayload.tag, "keyboard");
+  assert.equal(hidePayload.target, "");
+  assert.equal(hidePayload.command, "hide");
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: hidePayload.commandId, ok: true, result: {} },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const hidden = must(device.command("timers", { now: Date.now() }));
+  const hiddenWrite = hidden.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "hidden");
+  assert.ok(hiddenWrite, "the hide complete callback should run");
+  assert.equal(hiddenWrite.value, "yes");
+
+  const rangeEnvelope = must(device.command("event", tap("onRange")));
+  const range = rangeEnvelope.messages.find((entry) => entry.kind === "view.command");
+  assert.ok(range, "getSelectedTextRange should post a view.command");
+  const rangePayload = range.payload as { commandId: string; tag: string; command: string };
+  assert.equal(rangePayload.tag, "keyboard");
+  assert.equal(rangePayload.command, "selection");
+  must(
+    device.command("event", {
+      handler: "__qchatViewCommand",
+      type: "command",
+      detail: { commandId: rangePayload.commandId, ok: true, result: { start: 1, end: 3 } },
+      dataset: {},
+      catch: false,
+    }),
+  );
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  const ranged = must(device.command("timers", { now: Date.now() }));
+  const rangeWrite = ranged.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "range");
+  assert.ok(rangeWrite, "the selection success callback should run");
+  assert.equal(rangeWrite.value, "1-3");
+});
+
+test("a keyboard height change reaches wx.onKeyboardHeightChange listeners", () => {
+  const device = createDeviceHost(config({ files: keyboardFixture() }));
+  must(device.command("open", {}));
+
+  const changed = must(device.command("keyboardHeight", { height: 285 }));
+  const write = changed.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { key?: string; value?: unknown })
+    .find((entry) => entry.key === "heights");
+  assert.ok(write, "the listener should have recorded the height");
+  assert.deepEqual(write.value, [285]);
+
+  const bad = device.command("keyboardHeight", { height: -5 });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
 });
 
 test("an unknown route is refused before anything renders", () => {

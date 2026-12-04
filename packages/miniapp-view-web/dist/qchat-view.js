@@ -260,7 +260,7 @@ var QChatView = (() => {
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"];
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "keyboard", "map", "navigator", "page", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -1374,7 +1374,45 @@ var QChatView = (() => {
         return Promise.resolve({ commandId: command.commandId, ok: false, error: commandError(cause) });
       }
     }
+    function focusedElement() {
+      var _a, _b, _c;
+      let current = (_a = options.document.activeElement) != null ? _a : null;
+      const seen = /* @__PURE__ */ new Set();
+      while (current !== null && !seen.has(current)) {
+        seen.add(current);
+        const inner = (_c = (_b = current.shadowRoot) == null ? void 0 : _b.activeElement) != null ? _c : null;
+        if (inner === null || inner === current) break;
+        current = inner;
+      }
+      return current;
+    }
+    function runKeyboardCommand(command) {
+      var _a, _b;
+      if (command.command === "hide") {
+        try {
+          (_b = (_a = focusedElement()) == null ? void 0 : _a.blur) == null ? void 0 : _b.call(_a);
+        } catch (e) {
+        }
+        return { ok: true, result: {} };
+      }
+      if (command.command === "selection") {
+        const focused = focusedElement();
+        const start = focused == null ? void 0 : focused.selectionStart;
+        const end = focused == null ? void 0 : focused.selectionEnd;
+        if (focused === null || typeof start !== "number" || typeof end !== "number") {
+          return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No input is focused." } };
+        }
+        return { ok: true, result: { start, end } };
+      }
+      return { ok: false, error: { code: "VIEW_TARGET_UNSUPPORTED", message: "Unknown keyboard command." } };
+    }
     function runCommandUnchecked(command) {
+      if (command.tag === "keyboard") {
+        const outcome = runKeyboardCommand(command);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
       if (command.tag === "page") {
         const outcome = runPageCommand(command);
         return Promise.resolve(

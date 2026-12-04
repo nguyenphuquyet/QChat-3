@@ -39,6 +39,7 @@ class MiniAppHostScreen extends StatefulWidget {
     this.onReady,
     this.onEvent,
     this.onNetworkStatusChange,
+    this.onKeyboardHeightChange,
     this.onDispose,
   });
 
@@ -91,6 +92,11 @@ class MiniAppHostScreen extends StatefulWidget {
   /// `wx.onNetworkStatusChange`.
   final void Function(bool isConnected, String networkType)? onNetworkStatusChange;
 
+  /// The on-screen keyboard height, in logical pixels, for
+  /// `wx.onKeyboardHeightChange`. It follows `MediaQuery.viewInsets`, so it
+  /// reaches 0 when the keyboard closes.
+  final void Function(double height)? onKeyboardHeightChange;
+
   /// Called when the screen is removed, before the platform view is destroyed.
   ///
   /// The service host closes its engine here instead of leaving a QuickJS /
@@ -108,6 +114,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   String? _errorMessage;
   String? _loadingTitle;
   bool _loadingMask = false;
+  double _keyboardInset = 0;
 
   MiniAppWebViewRequest get _request => MiniAppWebViewRequest(
     appId: widget.appId,
@@ -116,6 +123,17 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
     sessionId: widget.sessionId,
     pageId: widget.pageId,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The keyboard is the host window's bottom inset. Follow it here so the page
+    // gets `wx.onKeyboardHeightChange` even though it never sees a Flutter inset.
+    final inset = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0;
+    if (inset == _keyboardInset) return;
+    _keyboardInset = inset;
+    widget.onKeyboardHeightChange?.call(inset);
+  }
 
   @override
   void dispose() {

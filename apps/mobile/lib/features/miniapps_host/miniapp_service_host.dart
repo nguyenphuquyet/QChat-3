@@ -573,6 +573,17 @@ class MiniAppServiceHost {
     }));
   }
 
+  /// Forward the on-screen keyboard height the Flutter view laid out.
+  ///
+  /// The value is dropped after the session closed and a negative or non-finite
+  /// height is never forwarded, because the SDK would have to invent a value.
+  Future<void> keyboardHeightChanged(double height) {
+    if (_closed || !height.isFinite || height < 0) return Future<void>.value();
+    return _enqueue(() => _run('keyboardHeight', <String, Object?>{
+      'height': height,
+    }));
+  }
+
   /// Tear the session down. Never throws: the screen may already be gone.
   Future<void> dispose() async {
     if (_closed) return;

@@ -2066,6 +2066,26 @@
     "blocker": "",
     "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
   },
+  "wx.getSelectedTextRange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Posts a qchat.keyboard driver request with command selection; the WebView returns the selectionStart/selectionEnd of the focused input/textarea, following open shadow roots. When no selectable field is focused it fails with VIEW_TARGET_MISSING instead of inventing a range. Device-only.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.getSystemSetting": {
     "status": "IMPLEMENTED",
     "blocker": "",
@@ -2089,6 +2109,26 @@
     "limitations": "Not implemented in the current phase; a future phase is planned. The API name, parameters and contract stay in the registry so the runtime, bridge and host can be wired without renaming anything.",
     "implementationFiles": [],
     "testFiles": []
+  },
+  "wx.hideKeyboard": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Posts a qchat.keyboard driver request with command hide; the WebView blurs the focused input/textarea, following open shadow roots because wx-input and wx-textarea draw the real field inside one. A page with no focused field still succeeds. The actual keyboard dismissal is performed by the platform and is device-only.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
   },
   "wx.hideNavigationBarLoading": {
     "status": "BLOCKED",
@@ -2124,6 +2164,26 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.offKeyboardHeightChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Drops one listener, or every listener when called without a function, from the in-engine keyboard height list. Removing an unregistered listener is a no-op. Covered by the same engine dispatch test that covers onKeyboardHeightChange.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.offNetworkStatusChange": {
     "status": "IMPLEMENTED",
     "blocker": "",
@@ -2133,6 +2193,26 @@
     ],
     "testFiles": [
       "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "wx.onKeyboardHeightChange": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The height is the Flutter host window bottom view inset, forwarded by MiniAppHostScreen.didChangeDependencies through keyboardHeightChanged to the device host keyboardHeight command and then to the engine listeners; the value reaches 0 when the keyboard closes. Node tests exercise the engine dispatch and the device-host command, the Dart test exercises the forwarding, but the physical keyboard and its motion are device-only and not verified on hardware.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/miniapp-view-web/src/client.ts",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts",
+      "packages/miniapp-view-web/test/client.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
     ]
   },
   "wx.onNeedPrivacyAuthorization": {

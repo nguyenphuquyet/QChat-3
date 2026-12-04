@@ -44,7 +44,7 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 188`,
-  `IMPLEMENTED 163`, `PARTIAL 8`, `MISSING 452`, `NOT_APPLICABLE 1`,
+  `IMPLEMENTED 167`, `PARTIAL 8`, `MISSING 448`, `NOT_APPLICABLE 1`,
   `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
@@ -64,7 +64,10 @@
   `wx.getSystemSetting`, the navigation EventChannel, the
   `IntersectionObserver` margins/reference rect and the sandbox
   `FileSystemManager` tree persisted to `<app>/files.json`, including the
-  descriptor family (`open`/`close`/`read`/`write`/`fstat`/`ftruncate`). PHASE 2 starts
+  descriptor family (`open`/`close`/`read`/`write`/`fstat`/`ftruncate`), and
+  the keyboard surface (`wx.onKeyboardHeightChange` / `wx.offKeyboardHeightChange`
+  driven by the host window inset, plus `wx.hideKeyboard` /
+  `wx.getSelectedTextRange` over a `keyboard` view command). PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

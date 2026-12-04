@@ -983,6 +983,21 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
     milestone: "M7",
   },
   {
+    name: "qchat.keyboard",
+    summary: "Internal driver: hide the on-screen keyboard or read the focused input selection.",
+    params: [
+      p("command", "string", true, "hide or selection."),
+    ],
+    result: "object",
+    calling: "callback",
+    promise: true,
+    permission: null,
+    platforms: ["android", "ios"],
+    errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+    status: "Supported",
+    milestone: "M7",
+  },
+  {
     name: "qchat.camera",
     summary: "Internal driver: capture a photo from the live camera component.",
     params: [

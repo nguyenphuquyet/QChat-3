@@ -54,6 +54,7 @@ export const SDK_SOURCE = String.raw`
   var apiCategoryListeners = [];
   var apiCategory = "default";
   var networkStatusListeners = [];
+  var keyboardHeightListeners = [];
   // Performance entries live in the engine, not in the host: wx.getPerformance()
   // must answer synchronously and a page can mark before the first render.
   var perfOrigin = Date.now();
@@ -1404,6 +1405,24 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < current.length; index += 1) {
       try {
         current[index]({ isConnected: isConnected, networkType: networkType });
+      } catch (error) {
+        // One listener must not stop the rest or the host call.
+      }
+    }
+    return { ok: true };
+  };
+
+  // The host reports the on-screen keyboard height as Flutter lays it out. A
+  // value already reported is not re-emitted, and a page that never subscribed
+  // pays nothing beyond this function call.
+  globalThis.__qchatKeyboardHeightChange = function (json) {
+    var event = typeof json === "string" ? JSON.parse(String(json)) : json;
+    var height = typeof event === "number" ? event : event && typeof event.height === "number" ? event.height : NaN;
+    if (!isFinite(height) || height < 0) return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    var current = keyboardHeightListeners.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try {
+        current[index]({ height: height });
       } catch (error) {
         // One listener must not stop the rest or the host call.
       }
@@ -3015,6 +3034,24 @@ export const SDK_SOURCE = String.raw`
   };
   wx.offNetworkStatusChange = function (callback) {
     unsubscribe(networkStatusListeners, callback);
+  };
+  // The keyboard height is the host window's inset, pushed as it changes. The
+  // listeners live in the engine; hide and selection travel to the WebView
+  // because only the drawn page owns the focused <input>/<textarea>.
+  wx.onKeyboardHeightChange = function (callback) {
+    if (typeof callback !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    }
+    subscribe(keyboardHeightListeners, callback);
+  };
+  wx.offKeyboardHeightChange = function (callback) {
+    unsubscribe(keyboardHeightListeners, callback);
+  };
+  wx.hideKeyboard = function (options) {
+    return asyncCall("qchat.keyboard", { command: "hide" }, options);
+  };
+  wx.getSelectedTextRange = function (options) {
+    return asyncCall("qchat.keyboard", { command: "selection" }, options);
   };
   // The screen controls belong to the host window: the page asks the platform to
   // keep the display awake or to change the app window's brightness, and the

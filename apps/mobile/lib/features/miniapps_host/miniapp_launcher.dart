@@ -773,6 +773,12 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
           unawaited(host.networkStatusChanged(isConnected, networkType));
         }
       },
+      onKeyboardHeightChange: (height) {
+        final host = _host;
+        if (host != null) {
+          unawaited(host.keyboardHeightChanged(height));
+        }
+      },
       onDispose: _onDispose,
     );
   }

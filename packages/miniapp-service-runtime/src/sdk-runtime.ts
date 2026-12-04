@@ -88,6 +88,8 @@ export interface SdkRuntime {
   setTheme(theme: ResolvedTheme): EngineEvaluation;
   /** Push one connectivity change to `wx.onNetworkStatusChange` listeners. */
   networkStatus(event: { isConnected: boolean; networkType: string }): EngineEvaluation;
+  /** Push the on-screen keyboard height to `wx.onKeyboardHeightChange` listeners. */
+  keyboardHeight(height: number): EngineEvaluation;
   /** Deliver one task event (progress, socket open/message/close/error) to the engine. */
   taskEvent(taskId: string, event: TaskEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Reject every pending call, used on page/app close. */
@@ -334,6 +336,13 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
           JSON.stringify({ isConnected: event.isConnected, networkType: event.networkType }),
         ]),
       );
+    },
+
+    keyboardHeight(height) {
+      if (typeof height !== "number" || !Number.isFinite(height) || height < 0) {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid keyboard height."), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height })]));
     },
 
     taskEvent(taskId, event, data) {

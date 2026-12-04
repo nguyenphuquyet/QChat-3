@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:51:05.993Z",
+  "generatedAt": "2026-12-04T07:13:03.103Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -25,9 +25,9 @@
   "counts": {
     "VERIFIED": 188,
     "BLOCKED": 45,
-    "IMPLEMENTED": 163,
+    "IMPLEMENTED": 167,
     "DEFERRED": 51,
-    "MISSING": 452,
+    "MISSING": 448,
     "NOT_APPLICABLE": 1,
     "UNSUPPORTED": 20,
     "PARTIAL": 8
@@ -1233,6 +1233,7 @@
       "status": "VERIFIED",
       "implementationFiles": [
         "packages/miniapp-contracts/src/lifecycle.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-examples-v2/qchat-demo/pages/about/about.js",
         "packages/miniapp-examples-v2/qchat-demo/pages/detail/detail.js",
         "packages/miniapp-examples-v2/qchat-demo/pages/home/home.js",
@@ -1244,6 +1245,7 @@
         "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/index/index.js"
       ],
       "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/test/sdk-runtime.test.ts",
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/index/index.js"
@@ -1460,6 +1462,7 @@
       "status": "VERIFIED",
       "implementationFiles": [
         "packages/miniapp-contracts/src/lifecycle.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-examples-v2/qchat-demo/pages/about/about.js",
         "packages/miniapp-examples-v2/qchat-demo/pages/detail/detail.js",
         "packages/miniapp-examples-v2/qchat-demo/pages/home/home.js",
@@ -1471,6 +1474,7 @@
         "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/index/index.js"
       ],
       "testFiles": [
+        "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/test/sdk-runtime.test.ts",
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/index/index.js"
@@ -17038,11 +17042,24 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "The height is the Flutter host window bottom view inset, forwarded by MiniAppHostScreen.didChangeDependencies through keyboardHeightChanged to the device host keyboardHeight command and then to the engine listeners; the value reaches 0 when the keyboard closes. Node tests exercise the engine dispatch and the device-host command, the Dart test exercises the forwarding, but the physical keyboard and its motion are device-only and not verified on hardware.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0868",
@@ -17083,11 +17100,24 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Drops one listener, or every listener when called without a function, from the in-engine keyboard height list. Removing an unregistered listener is a no-op. Covered by the same engine dispatch test that covers onKeyboardHeightChange.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0871",
@@ -17098,11 +17128,24 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Posts a qchat.keyboard driver request with command hide; the WebView blurs the focused input/textarea, following open shadow roots because wx-input and wx-textarea draw the real field inside one. A page with no focused field still succeeds. The actual keyboard dismissal is performed by the platform and is device-only.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0872",
@@ -17113,11 +17156,24 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitations": "Posts a qchat.keyboard driver request with command selection; the WebView returns the selectionStart/selectionEnd of the focused input/textarea, following open shadow roots. When no selectable field is focused it fails with VIEW_TARGET_MISSING instead of inventing a range. Device-only.",
+      "blocker": ""
     },
     {
       "id": "WXAPI-0873",

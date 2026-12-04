@@ -469,6 +469,66 @@ test("network status listeners receive the platform snapshot and off removes the
   );
 });
 
+test("keyboard height listeners dispatch and keyboard calls reach the view", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__heights = [];
+    globalThis.__heightsSecond = [];
+    globalThis.__heightFirst = function (event) { __heights.push(event.height); };
+    globalThis.__heightOther = function (event) { __heightsSecond.push(event.height); };
+    wx.onKeyboardHeightChange(__heightFirst);
+    wx.onKeyboardHeightChange(__heightOther);
+    wx.onKeyboardHeightChange(__heightFirst);
+  `);
+
+  assert.equal(h.engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height: 320 })]).ok, true);
+  assert.deepEqual(plain(h.read("__heights")), [320], "a duplicate listener is registered once");
+  assert.deepEqual(plain(h.read("__heightsSecond")), [320]);
+  assert.equal(h.messages.length, 0, "no keyboard listener crosses the bridge");
+
+  h.evaluate(`wx.offKeyboardHeightChange(__heightFirst);`);
+  h.engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height: 0 })]);
+  assert.deepEqual(plain(h.read("__heights")), [320]);
+  assert.deepEqual(plain(h.read("__heightsSecond")), [320, 0]);
+
+  h.evaluate(`wx.offKeyboardHeightChange();`);
+  h.engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height: 180 })]);
+  assert.deepEqual(plain(h.read("__heightsSecond")), [320, 0]);
+
+  assert.equal(
+    (h.engine.call("__qchatKeyboardHeightChange", [JSON.stringify({ height: -1 })]).value as { code?: string }).code,
+    "BRIDGE_INVALID_MESSAGE",
+  );
+
+  // hide: the SDK posts the driver request and settles with the view's reply.
+  h.evaluate(`globalThis.__hidden = "pending"; wx.hideKeyboard().then(function () { __hidden = "done"; });`);
+  const hide = h.messages.at(-1);
+  assert.equal(hide?.payload.method, "qchat.keyboard");
+  assert.deepEqual(hide?.payload.params, { command: "hide" });
+  h.respond(String(hide?.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.equal(h.read("__hidden"), "done");
+
+  // selection: the view's start/end reaches the caller unchanged.
+  h.evaluate(`globalThis.__range = "pending"; wx.getSelectedTextRange().then(function (r) { __range = r; });`);
+  const selection = h.messages.at(-1);
+  assert.equal(selection?.payload.method, "qchat.keyboard");
+  assert.deepEqual(selection?.payload.params, { command: "selection" });
+  h.respond(String(selection?.payload.id), { ok: true, result: { start: 2, end: 6 } });
+  await settle();
+  assert.deepEqual(plain(h.read("__range")), { start: 2, end: 6 });
+
+  assert.equal(
+    h.read(
+      `(function () {
+        try { wx.onKeyboardHeightChange("nope"); return "no-error"; }
+        catch (error) { return error.code === "API_INVALID_ARGUMENT"; }
+      })()`,
+    ),
+    true,
+  );
+});
+
 test("qchat.setColorScheme crosses the bridge and keeps its name", async () => {
   const h = createHarness();
   h.evaluate(`

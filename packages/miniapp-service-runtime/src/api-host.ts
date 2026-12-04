@@ -1269,6 +1269,15 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     answerCommand(id, method, viewCommand("camera", target, "takePhoto", { quality }));
   }
 
+  function keyboardView(id: string, method: string, params: Record<string, unknown>): void {
+    const verb = params.command;
+    if (verb !== "hide" && verb !== "selection") {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "command must be hide or selection."));
+      return;
+    }
+    answerCommand(id, method, viewCommand("keyboard", "", verb, {}));
+  }
+
   function mapView(id: string, method: string, params: Record<string, unknown>): void {
     const target = readString(params.mapId, 128);
     const command = readString(params.command, 32);
@@ -1443,6 +1452,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return canvasView(id, method, params);
         case "qchat.camera":
           return cameraView(id, method, params);
+        case "qchat.keyboard":
+          return keyboardView(id, method, params);
         case "qchat.map":
           return mapView(id, method, params);
         default:

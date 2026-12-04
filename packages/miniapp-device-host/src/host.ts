@@ -656,6 +656,13 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       const args = isRecord(params.params) ? params.params : {};
       return { command: { commandId, tag: "map", target, command: verb, params: args } };
     }
+    if (method === "qchat.keyboard") {
+      const verb = params.command;
+      if (verb !== "hide" && verb !== "selection") {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "command must be hide or selection." } };
+      }
+      return { command: { commandId, tag: "keyboard", target: "", command: verb, params: {} } };
+    }
     return null;
   }
 
@@ -1390,6 +1397,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
               sdk.networkStatus({ isConnected, networkType }),
               "deliver the network status",
             );
+            break;
+          }
+          case "keyboardHeight": {
+            const height = payload.height;
+            if (typeof height !== "number" || !Number.isFinite(height) || height < 0) {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid keyboard height.");
+            }
+            ensure(sdk.keyboardHeight(height), "deliver the keyboard height");
             break;
           }
           case "timers": {

@@ -78,6 +78,13 @@ export interface DomElementLike extends DomNodeLike {
   querySelector?(selector: string): DomElementLike | null;
   querySelectorAll?(selector: string): ArrayLike<DomElementLike>;
   getBoundingClientRect?(): DomRectLike;
+  /** Present on `<input>`/`<textarea>`; used by `wx.getSelectedTextRange`. */
+  readonly selectionStart?: number | null;
+  readonly selectionEnd?: number | null;
+  /** Drop focus; used by `wx.hideKeyboard`. */
+  blur?(): void;
+  /** A custom element's open root; `wx-input`/`wx-textarea` draw inside one. */
+  readonly shadowRoot?: { readonly activeElement?: DomElementLike | null } | null;
   /** A live component answers a host command; see `view.command`. */
   __qchatCommand?(command: string, params: Record<string, unknown>): Promise<unknown>;
   /** Component-specific measurements for `wx.createSelectorQuery`. */
@@ -105,6 +112,8 @@ export interface DomDocumentLike {
   createTextNode(text: string): DomTextLike;
   readonly documentElement: DomElementLike;
   getElementById(id: string): DomElementLike | null;
+  /** The focused element, which may be inside a component's shadow root. */
+  readonly activeElement?: DomElementLike | null;
 }
 
 /** The page root the host serves and the renderer draws into. */
