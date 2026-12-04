@@ -39,6 +39,7 @@ class MiniAppHostBridge {
     Future<bool> Function(double value)? writeScreenBrightness,
     Future<Map<String, Object?>?> Function()? readBatteryInfo,
     Future<Map<String, Object?>?> Function()? readAppAuthorizeSetting,
+    Future<Map<String, Object?>?> Function()? readSystemSetting,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
@@ -54,7 +55,8 @@ class MiniAppHostBridge {
        _readScreenBrightness = readScreenBrightness,
        _writeScreenBrightness = writeScreenBrightness,
        _readBatteryInfo = readBatteryInfo,
-       _readAppAuthorizeSetting = readAppAuthorizeSetting;
+       _readAppAuthorizeSetting = readAppAuthorizeSetting,
+       _readSystemSetting = readSystemSetting;
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
@@ -71,6 +73,7 @@ class MiniAppHostBridge {
   final Future<bool> Function(double value)? _writeScreenBrightness;
   final Future<Map<String, Object?>?> Function()? _readBatteryInfo;
   final Future<Map<String, Object?>?> Function()? _readAppAuthorizeSetting;
+  final Future<Map<String, Object?>?> Function()? _readSystemSetting;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -116,6 +119,11 @@ class MiniAppHostBridge {
   /// platform cannot read it.
   Future<Map<String, Object?>?> appAuthorizeSetting() async =>
       _readAppAuthorizeSetting?.call();
+
+  /// The device switches for `wx.getSystemSetting`, or null when the platform
+  /// cannot read any of them.
+  Future<Map<String, Object?>?> systemSetting() async =>
+      _readSystemSetting?.call();
 
   /// The platform's current connection type, or null when it cannot be read.
   Future<String?> networkType() async => _readNetworkType?.call();
@@ -335,6 +343,7 @@ class MiniAppHostConfig {
     this.systemInfo = const <String, Object?>{},
     this.batteryInfo,
     this.appAuthorizeSetting,
+    this.systemSetting,
   });
 
   final String appId;
@@ -367,6 +376,11 @@ class MiniAppHostConfig {
   /// a state the user never chose.
   final Map<String, Object?>? appAuthorizeSetting;
 
+  /// The device switches measured by the platform. Fields the platform cannot
+  /// read are absent, so `wx.getSystemSetting` reports less rather than a made
+  /// up switch position.
+  final Map<String, Object?>? systemSetting;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'appId': appId,
     'appVersion': appVersion,
@@ -382,6 +396,7 @@ class MiniAppHostConfig {
     'systemInfo': systemInfo,
     if (batteryInfo != null) 'batteryInfo': batteryInfo,
     if (appAuthorizeSetting != null) 'appAuthorizeSetting': appAuthorizeSetting,
+    if (systemSetting != null) 'systemSetting': systemSetting,
   };
 }
 

@@ -4,18 +4,22 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
@@ -481,6 +485,9 @@ internal class MiniAppWebViewHost(
             "appAuthorizeSetting" -> {
                 reply.success(readAppAuthorizeSetting())
             }
+            "systemSetting" -> {
+                reply.success(readSystemSetting())
+            }
             "setKeepScreenOn" -> {
                 val enabled = (call.arguments as? Map<*, *>)?.get("keepScreenOn") as? Boolean
                 reply.success(if (enabled == null) false else setKeepScreenOn(enabled))
@@ -605,6 +612,56 @@ internal class MiniAppWebViewHost(
         } catch (_: Exception) {
             null
         }
+    }
+
+    /// Reads the device switches for `wx.getSystemSetting`.
+    ///
+    /// A switch Android refuses to expose (a missing normal permission, or a
+    /// runtime grant for Bluetooth on API 31+) is left out instead of guessed.
+    /// The orientation comes from the current configuration, so it matches the
+    /// window the Mini App is drawn in.
+    @Suppress("DEPRECATION")
+    private fun readSystemSetting(): Map<String, Any>? {
+        if (disposed) return null
+        val context = webView.context
+        val setting = mutableMapOf<String, Any>()
+        try {
+            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE)
+                as? WifiManager
+            if (wifi != null) setting["wifiEnabled"] = wifi.isWifiEnabled
+        } catch (_: Exception) {
+            // ACCESS_WIFI_STATE refused: report nothing about Wi-Fi.
+        }
+        try {
+            val bluetooth = context.getSystemService(Context.BLUETOOTH_SERVICE)
+                as? BluetoothManager
+            val adapter = bluetooth?.adapter
+            if (adapter != null) setting["bluetoothEnabled"] = adapter.isEnabled
+        } catch (_: Exception) {
+            // BLUETOOTH_CONNECT not granted: report nothing about Bluetooth.
+        }
+        try {
+            val location = context.getSystemService(Context.LOCATION_SERVICE)
+                as? LocationManager
+            if (location != null) {
+                val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    location.isLocationEnabled
+                } else {
+                    location.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                        location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                }
+                setting["locationEnabled"] = enabled
+            }
+        } catch (_: Exception) {
+            // The platform refused the location read: report nothing about it.
+        }
+        setting["deviceOrientation"] =
+            if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                "landscape"
+            } else {
+                "portrait"
+            }
+        return if (setting.isEmpty()) null else setting
     }
 
     /// Reads the active connection type for `wx.getNetworkType`.

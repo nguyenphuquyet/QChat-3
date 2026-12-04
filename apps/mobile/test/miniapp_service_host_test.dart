@@ -241,6 +241,33 @@ void main() {
     expect(plain.fake.commands.first.payload.containsKey('appAuthorizeSetting'), isFalse);
   });
 
+  test('boot carries the device switches measured by the platform', () async {
+    const setting = <String, Object?>{
+      'bluetoothEnabled': false,
+      'locationEnabled': true,
+      'wifiEnabled': true,
+      'deviceOrientation': 'landscape',
+    };
+    final h = _Harness(
+      config: const MiniAppHostConfig(
+        appId: 'com.example.hello',
+        appVersion: '1.0.0',
+        runtimeVersion: '1.0.0',
+        baseLibraryVersion: '1.0.0',
+        sessionId: 'session_1',
+        route: 'pages/index/index',
+        pageId: 'p1',
+        theme: 'light',
+        files: <String, String>{'app.json': '{}'},
+        systemSetting: setting,
+      ),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.fake.commands.first.payload['systemSetting'], setting);
+  });
+
   test('start is idempotent', () async {
     final h = _Harness();
     await h.host.start(h.bridge);

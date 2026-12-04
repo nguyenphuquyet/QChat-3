@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:06:51.628Z",
+  "generatedAt": "2026-12-04T06:11:23.090Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -23,9 +23,9 @@
     "DEFERRED"
   ],
   "counts": {
-    "VERIFIED": 145,
+    "VERIFIED": 144,
     "MISSING": 536,
-    "IMPLEMENTED": 155,
+    "IMPLEMENTED": 156,
     "NOT_APPLICABLE": 1,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
@@ -1207,7 +1207,8 @@
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/service.test.ts",
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
-        "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/next/next.js"
+        "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/next/next.js",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
       ],
       "testFiles": [
         "packages/miniapp-service-runtime/test/service.test.ts",
@@ -1409,7 +1410,8 @@
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/service.test.ts",
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
-        "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/next/next.js"
+        "packages/miniapp-test-harness/test/fixtures/runtime-event/pages/next/next.js",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
       ],
       "testFiles": [
         "packages/miniapp-service-runtime/test/service.test.ts",
@@ -3749,20 +3751,20 @@
       "version": null,
       "entryType": "wx-api",
       "sourceClassification": "UNVERIFIED",
-      "status": "VERIFIED",
+      "status": "IMPLEMENTED",
       "implementationFiles": [
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
         "packages/miniapp-device-host/src/host.ts",
-        "packages/miniapp-service-runtime/src/api-host.ts",
-        "packages/miniapp-service-runtime/src/sdk.ts",
-        "packages/miniapp-service-runtime/test/api-host.test.ts",
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
-        "packages/miniapp-contracts/src/apis.ts"
+        "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
+        "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+        "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
       ],
       "testFiles": [
-        "packages/miniapp-service-runtime/test/api-host.test.ts",
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
       ],
-      "limitations": "",
+      "limitations": "Android reads the Wi-Fi switch, the Bluetooth adapter, the location switch and the current orientation; a switch the platform refuses to expose is left out. iOS reads location, orientation and Bluetooth; iOS has no public Wi-Fi switch, so wifiEnabled is absent. Native code compiles in CI; no physical device has been used.",
       "blocker": ""
     },
     {

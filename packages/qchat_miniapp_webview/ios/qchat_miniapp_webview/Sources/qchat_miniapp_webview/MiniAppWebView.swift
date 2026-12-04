@@ -50,6 +50,9 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
     /// delegate weakly, so without this the dismissal would never be handled.
     private var smsComposeDelegate: MiniAppSmsComposeDelegate?
 
+    /// Retained until the asynchronous Bluetooth power read settles.
+    private var bluetoothProbe: MiniAppBluetoothProbe?
+
     /// Errors raised before the Dart side has installed its method-call handler
     /// are queued, not dropped. Dart sends `ready` right after it attaches, and
     /// the queue is flushed then; a validation failure in `init` therefore still
@@ -343,6 +346,14 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             readAppAuthorizeSetting { setting in
                 result(setting)
             }
+        case "systemSetting":
+            guard !disposed else {
+                result(nil)
+                return
+            }
+            readSystemSetting { setting in
+                result(setting)
+            }
         case "setKeepScreenOn":
             guard !disposed,
                   let arguments = call.arguments as? [String: Any],
@@ -374,6 +385,38 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             result(true)
         default:
             result(FlutterMethodNotImplemented)
+        }
+    }
+
+    /// Reads the device switches for `wx.getSystemSetting`.
+    ///
+    /// iOS has no public Wi-Fi switch, so `wifiEnabled` is left out instead of
+    /// guessed. Bluetooth settles through `CBCentralManager` asynchronously;
+    /// location and orientation are read immediately.
+    private func readSystemSetting(_ completion: @escaping ([String: Any]?) -> Void) {
+        var setting: [String: Any] = [:]
+        setting["locationEnabled"] = CLLocationManager.locationServicesEnabled()
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first {
+            switch scene.interfaceOrientation {
+            case .landscapeLeft, .landscapeRight:
+                setting["deviceOrientation"] = "landscape"
+            case .portrait, .portraitUpsideDown:
+                setting["deviceOrientation"] = "portrait"
+            default:
+                break
+            }
+        }
+        let probe = MiniAppBluetoothProbe()
+        bluetoothProbe = probe
+        probe.read { [weak self] enabled in
+            self?.bluetoothProbe = nil
+            var answer = setting
+            if let enabled = enabled {
+                answer["bluetoothEnabled"] = enabled
+            }
+            completion(answer.isEmpty ? nil : answer)
         }
     }
 
@@ -927,5 +970,48 @@ private final class MiniAppSmsComposeDelegate: NSObject, MFMessageComposeViewCon
         controller.dismiss(animated: true) { [onFinish] in
             onFinish()
         }
+    }
+}
+
+/// One-shot Bluetooth power probe for `wx.getSystemSetting`.
+///
+/// `CBCentralManager` reports its state asynchronously, so the probe stays alive
+/// until the first settled state arrives. `.unknown` is not an answer: the probe
+/// waits for the following update, and a manager that never settles answers nil
+/// after a short deadline instead of leaving the Dart call pending forever.
+private final class MiniAppBluetoothProbe: NSObject, CBCentralManagerDelegate {
+    private var manager: CBCentralManager?
+    private var completion: ((Bool?) -> Void)?
+
+    func read(_ completion: @escaping (Bool?) -> Void) {
+        self.completion = completion
+        manager = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionShowPowerAlertKey: false]
+        )
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.finish(nil)
+        }
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        switch central.state {
+        case .poweredOn:
+            finish(true)
+        case .poweredOff:
+            finish(false)
+        case .unknown:
+            return
+        default:
+            finish(nil)
+        }
+    }
+
+    private func finish(_ answer: Bool?) {
+        guard let completion = completion else { return }
+        self.completion = nil
+        manager = nil
+        completion(answer)
     }
 }

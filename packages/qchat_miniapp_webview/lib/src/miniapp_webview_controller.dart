@@ -204,6 +204,32 @@ class MiniAppWebViewController {
     return type == null || type.isEmpty ? null : type;
   }
 
+  /// Read the device switches for `wx.getSystemSetting`.
+  ///
+  /// Only fields the platform actually measures are present: a field it cannot
+  /// read is left out, so the runtime reports less instead of inventing a
+  /// switch position. Null when nothing could be read.
+  Future<Map<String, Object?>?> systemSetting() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<Object?>('systemSetting');
+    if (value is! Map) return null;
+    final setting = <String, Object?>{};
+    for (final key in const <String>[
+      'bluetoothEnabled',
+      'locationEnabled',
+      'wifiEnabled',
+    ]) {
+      final entry = value[key];
+      if (entry is bool) setting[key] = entry;
+    }
+    final orientation = value['deviceOrientation'];
+    if (orientation == 'portrait' || orientation == 'landscape') {
+      setting['deviceOrientation'] = orientation;
+    }
+    return setting.isEmpty ? null : setting;
+  }
+
   /// Keep the display awake. Returns false when the platform refuses, so the
   /// caller fails `wx.setKeepScreenOn` instead of claiming success.
   Future<bool> setKeepScreenOn(bool keepScreenOn) async {

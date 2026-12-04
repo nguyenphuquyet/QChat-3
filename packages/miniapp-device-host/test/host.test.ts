@@ -245,6 +245,28 @@ function authorizeFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that records wx.getSystemSetting. */
+function systemSettingFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.setStorageSync("setting", { value: wx.getSystemSetting() });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`system-setting fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -580,6 +602,38 @@ test("a host without authorization state fails wx.getAppAuthorizeSetting", () =>
     .find((entry) => entry.key === "authorize");
   assert.ok(write, "the page should have stored the failure");
   assert.deepEqual(write.value, { code: "API_UNSUPPORTED" });
+});
+
+test("wx.getSystemSetting returns the switches measured by the host", () => {
+  const setting = {
+    bluetoothEnabled: false,
+    locationEnabled: true,
+    wifiEnabled: true,
+    deviceOrientation: "landscape",
+  };
+  const device = createDeviceHost(
+    config({ files: systemSettingFixture(), systemSetting: setting }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "setting");
+  assert.ok(write, "the page should have stored wx.getSystemSetting()");
+  assert.deepEqual(write.value, { value: setting });
+});
+
+test("a host without device switches answers wx.getSystemSetting with only what it knows", () => {
+  const device = createDeviceHost(config({ files: systemSettingFixture() }));
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "setting");
+  assert.ok(write, "the page should have stored wx.getSystemSetting()");
+  assert.deepEqual(write.value, { value: {} });
 });
 
 test("a stored value is restored on the next launch", () => {

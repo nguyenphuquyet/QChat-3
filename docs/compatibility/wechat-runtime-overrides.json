@@ -1084,6 +1084,23 @@
     "blocker": "",
     "limitations": "The SDK facade, the API registry entry, the Dart host action and the native Android (WebView keepScreenOn, Activity window brightness) and iOS (isIdleTimerDisabled, UIScreen brightness) cases are implemented. The JS-to-Dart routing is covered by Node and Dart host tests; the native code compiles in CI but has not run on a physical device."
   },
+  "wx.getSystemSetting": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Android reads the Wi-Fi switch, the Bluetooth adapter, the location switch and the current orientation; a switch the platform refuses to expose is left out. iOS reads location, orientation and Bluetooth; iOS has no public Wi-Fi switch, so wifiEnabled is absent. Native code compiles in CI; no physical device has been used.",
+    "implementationFiles": [
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.getWeRunData": {
     "status": "DEFERRED",
     "blocker": "",
