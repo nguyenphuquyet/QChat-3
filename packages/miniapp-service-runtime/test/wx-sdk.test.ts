@@ -733,6 +733,62 @@ test("every documented animation method exists and exports its step", () => {
   assert.deepEqual(anim.actions[0].animates[3].args, [3]);
 });
 
+test("the canvas context exposes every documented drawing method", async () => {
+  const h = createHarness();
+  const names = [
+    "arc", "arcTo", "beginPath", "bezierCurveTo", "clearRect", "clip", "closePath",
+    "createCircularGradient", "createLinearGradient", "drawImage", "fill", "fillRect",
+    "fillText", "lineTo", "measureText", "moveTo", "quadraticCurveTo", "rect",
+    "restore", "save", "setFillStyle", "setFontSize", "setGlobalAlpha", "setLineCap",
+    "setLineDash", "setLineJoin", "setLineWidth", "setMiterLimit", "setShadow",
+    "setStrokeStyle", "setTextAlign", "setTextBaseline", "setTransform", "strokeRect",
+    "strokeText", "translate",
+  ];
+  h.evaluate(`
+    globalThis.__canvasMissing = ${JSON.stringify(names)}.filter(function (name) {
+      return typeof wx.createCanvasContext("cv")[name] !== "function";
+    });
+    var ctx = wx.createCanvasContext("cv");
+    ctx.beginPath().moveTo(1, 2).lineTo(3, 4).arcTo(5, 6, 7, 8, 9)
+      .bezierCurveTo(1, 2, 3, 4, 5, 6).quadraticCurveTo(1, 2, 3, 4).arc(5, 6, 7, 0, 1)
+      .rect(0, 0, 10, 10).closePath().save().clip().restore().translate(1, 2)
+      .setTransform(1, 0, 0, 1, 0, 0).setLineDash([2, 2], 0).fill().stroke();
+    var gradient = ctx.createLinearGradient(0, 0, 10, 0);
+    gradient.addColorStop(0, "#fff");
+    ctx.setFillStyle(gradient).setStrokeStyle("#000").setLineWidth(2)
+      .setFontSize(12).setGlobalAlpha(0.5).setLineCap("round").setLineJoin("round")
+      .setMiterLimit(3).setShadow(1, 1, 2, "#000").setTextAlign("center")
+      .setTextBaseline("middle").strokeRect(0, 0, 5, 5).clearRect(1, 1, 2, 2)
+      .fillText("hi", 0, 0).strokeText("hi", 0, 0).drawImage("img.png", 0, 0);
+    globalThis.__measure = ctx.measureText("hello").width;
+    ctx.draw();
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__canvasMissing")), [], "no documented method is missing");
+  assert.ok((plain(h.read<number>("__measure")) ?? 0) > 0);
+
+  const request = h.messages.filter((message) => message.payload.method === "qchat.canvas").at(-1);
+  assert.ok(request, "draw() should post a qchat.canvas request");
+  const params = request?.payload.params as { target: string; actions: Array<Record<string, unknown>> };
+  assert.equal(params.target, "cv");
+  const methods = params.actions.filter((action) => action.op === "call").map((action) => action.method);
+  for (const name of ["arcTo", "setTransform", "bezierCurveTo", "quadraticCurveTo", "clip", "drawImage"]) {
+    assert.ok(methods.includes(name), `${name} should travel to the view`);
+  }
+  assert.ok(
+    params.actions.some((action) => action.op === "gradient" && action.kind === "linear"),
+    "createLinearGradient should create a view gradient",
+  );
+  assert.ok(
+    params.actions.some((action) => action.op === "colorStop" && action.color === "#fff"),
+    "addColorStop should travel with the gradient",
+  );
+  assert.ok(
+    params.actions.some((action) => action.op === "setGradient" && action.key === "fillStyle"),
+    "setFillStyle(gradient) should select the gradient",
+  );
+});
+
 test("managers, observers and page scroll expose the documented surface", async () => {
   const h = createHarness();
   h.evaluate(`

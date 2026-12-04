@@ -246,6 +246,487 @@
       "packages/miniapp-view-runtime/test/components.test.ts"
     ]
   },
+  "CanvasContext.arc": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.arcTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.beginPath": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.bezierCurveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.clearRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.clip": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.closePath": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.createCircularGradient": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.createLinearGradient": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.drawImage": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fill": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fillRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.fillText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.lineTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.measureText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.moveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.quadraticCurveTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.rect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.restore": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.save": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setFillStyle": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setFontSize": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setGlobalAlpha": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineCap": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineDash": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineJoin": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setLineWidth": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setMiterLimit": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setShadow": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setStrokeStyle": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTextAlign": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTextBaseline": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.setTransform": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.strokeRect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.strokeText": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasContext.translate": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
+  "CanvasGradient.addColorStop": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts",
+      "packages/miniapp-view-runtime/src/components.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+      "packages/miniapp-device-host/test/host.test.ts"
+    ]
+  },
   "GlobalPayment.abort": {
     "status": "DEFERRED",
     "blocker": "",

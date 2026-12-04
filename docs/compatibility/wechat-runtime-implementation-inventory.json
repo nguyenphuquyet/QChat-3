@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T14:22:25.257Z",
+  "generatedAt": "2026-12-03T14:37:33.433Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,8 +24,8 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 590,
-    "IMPLEMENTED": 101,
+    "MISSING": 553,
+    "IMPLEMENTED": 138,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
     "PARTIAL": 8,
@@ -9917,11 +9917,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0463",
@@ -9932,11 +9938,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0464",
@@ -9947,11 +9959,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0465",
@@ -9962,11 +9980,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0466",
@@ -9977,11 +10001,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0467",
@@ -9992,11 +10022,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0468",
@@ -10007,11 +10043,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0469",
@@ -10022,11 +10064,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0470",
@@ -10037,11 +10085,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0471",
@@ -10052,11 +10106,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0472",
@@ -10099,11 +10159,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0475",
@@ -10114,11 +10180,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0476",
@@ -10129,11 +10201,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0477",
@@ -10144,11 +10222,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0478",
@@ -10159,11 +10243,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0479",
@@ -10174,11 +10264,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0480",
@@ -10189,11 +10285,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0481",
@@ -10204,11 +10306,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0482",
@@ -10219,11 +10327,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0483",
@@ -10234,11 +10348,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0484",
@@ -10266,11 +10386,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0486",
@@ -10298,11 +10424,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0488",
@@ -10313,11 +10445,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0489",
@@ -10328,11 +10466,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0490",
@@ -10343,11 +10487,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0491",
@@ -10358,11 +10508,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0492",
@@ -10373,11 +10529,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0493",
@@ -10388,11 +10550,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0494",
@@ -10403,11 +10571,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0495",
@@ -10418,11 +10592,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0496",
@@ -10433,11 +10613,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0497",
@@ -10448,11 +10634,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0498",
@@ -10463,11 +10655,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0499",
@@ -10478,11 +10676,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0500",
@@ -10510,11 +10714,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0502",
@@ -10525,11 +10735,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0503",
@@ -10557,11 +10773,17 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitations": "The SDK forwards every drawing call over the validated qchat.canvas channel and the WebView view runtime applies it to the real 2D context in the system WebView. Covered by Node SDK and device-host tests. Pattern fills (createPattern) are still missing.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0505",
@@ -10741,10 +10963,12 @@
       "implementationFiles": [
         "packages/miniapp-device-host/test/host.test.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
-        "packages/miniapp-device-host/test/host.test.ts"
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
       "limitations": "",
       "blocker": ""

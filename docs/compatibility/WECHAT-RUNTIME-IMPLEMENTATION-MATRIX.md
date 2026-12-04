@@ -8,9 +8,9 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 146 |
-| IMPLEMENTED | 101 |
+| IMPLEMENTED | 138 |
 | PARTIAL | 8 |
-| MISSING | 590 |
+| MISSING | 553 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -509,49 +509,49 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0459 | `Canvas.toDataURL` | Canvas | UNVERIFIED | IMPLEMENTED | `packages/miniapp-view-runtime/src/components.ts` | — |
 | RUNTIME-0460 | `OffscreenCanvas.createImage` | Canvas | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0461 | `OffscreenCanvas.getContext` | Canvas | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0462 | `CanvasGradient.addColorStop` | Canvas | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0463 | `CanvasContext.arc` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0464 | `CanvasContext.arcTo` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0465 | `CanvasContext.beginPath` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0466 | `CanvasContext.bezierCurveTo` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0467 | `CanvasContext.clearRect` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0468 | `CanvasContext.clip` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0469 | `CanvasContext.closePath` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0470 | `CanvasContext.createCircularGradient` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0471 | `CanvasContext.createLinearGradient` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0462 | `CanvasGradient.addColorStop` | Canvas | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0463 | `CanvasContext.arc` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0464 | `CanvasContext.arcTo` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0465 | `CanvasContext.beginPath` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0466 | `CanvasContext.bezierCurveTo` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0467 | `CanvasContext.clearRect` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0468 | `CanvasContext.clip` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0469 | `CanvasContext.closePath` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0470 | `CanvasContext.createCircularGradient` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0471 | `CanvasContext.createLinearGradient` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0472 | `CanvasContext.createPattern` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0473 | `CanvasContext.draw` | CanvasContext (legacy) | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/components.ts` | — |
-| RUNTIME-0474 | `CanvasContext.drawImage` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0475 | `CanvasContext.fill` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0476 | `CanvasContext.fillRect` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0477 | `CanvasContext.fillText` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0478 | `CanvasContext.lineTo` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0479 | `CanvasContext.measureText` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0480 | `CanvasContext.moveTo` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0481 | `CanvasContext.quadraticCurveTo` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0482 | `CanvasContext.rect` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0483 | `CanvasContext.restore` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0474 | `CanvasContext.drawImage` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0475 | `CanvasContext.fill` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0476 | `CanvasContext.fillRect` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0477 | `CanvasContext.fillText` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0478 | `CanvasContext.lineTo` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0479 | `CanvasContext.measureText` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0480 | `CanvasContext.moveTo` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0481 | `CanvasContext.quadraticCurveTo` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0482 | `CanvasContext.rect` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0483 | `CanvasContext.restore` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0484 | `CanvasContext.rotate` | CanvasContext (legacy) | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/components.ts` | — |
-| RUNTIME-0485 | `CanvasContext.save` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0485 | `CanvasContext.save` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0486 | `CanvasContext.scale` | CanvasContext (legacy) | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/components.ts` | — |
-| RUNTIME-0487 | `CanvasContext.setFillStyle` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0488 | `CanvasContext.setFontSize` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0489 | `CanvasContext.setGlobalAlpha` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0490 | `CanvasContext.setLineCap` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0491 | `CanvasContext.setLineDash` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0492 | `CanvasContext.setLineJoin` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0493 | `CanvasContext.setLineWidth` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0494 | `CanvasContext.setMiterLimit` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0495 | `CanvasContext.setShadow` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0496 | `CanvasContext.setStrokeStyle` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0497 | `CanvasContext.setTextAlign` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0498 | `CanvasContext.setTextBaseline` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0499 | `CanvasContext.setTransform` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0487 | `CanvasContext.setFillStyle` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0488 | `CanvasContext.setFontSize` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0489 | `CanvasContext.setGlobalAlpha` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0490 | `CanvasContext.setLineCap` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0491 | `CanvasContext.setLineDash` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0492 | `CanvasContext.setLineJoin` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0493 | `CanvasContext.setLineWidth` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0494 | `CanvasContext.setMiterLimit` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0495 | `CanvasContext.setShadow` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0496 | `CanvasContext.setStrokeStyle` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0497 | `CanvasContext.setTextAlign` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0498 | `CanvasContext.setTextBaseline` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0499 | `CanvasContext.setTransform` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0500 | `CanvasContext.stroke` | CanvasContext (legacy) | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/components.ts` | — |
-| RUNTIME-0501 | `CanvasContext.strokeRect` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0502 | `CanvasContext.strokeText` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0501 | `CanvasContext.strokeRect` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| RUNTIME-0502 | `CanvasContext.strokeText` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0503 | `CanvasContext.transform` | CanvasContext (legacy) | UNVERIFIED | PARTIAL | `packages/miniapp-contracts/src/components.ts` | — |
-| RUNTIME-0504 | `CanvasContext.translate` | CanvasContext (legacy) | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0504 | `CanvasContext.translate` | CanvasContext (legacy) | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0505 | `Path2D.addPath` | Path2D | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0506 | `Path2D.arc` | Path2D | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0507 | `Path2D.arcTo` | Path2D | UNVERIFIED | MISSING | — | — |
@@ -563,7 +563,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0513 | `Path2D.quadraticCurveTo` | Path2D | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0514 | `Path2D.rect` | Path2D | UNVERIFIED | MISSING | — | — |
 | WXAPI-0448 | `wx.createOffscreenCanvas` | Canvas | UNVERIFIED | MISSING | — | — |
-| WXAPI-0449 | `wx.createCanvasContext` | Canvas | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts` |
+| WXAPI-0449 | `wx.createCanvasContext` | Canvas | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0450 | `wx.canvasToTempFilePath` | Canvas | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | WXAPI-0451 | `wx.canvasPutImageData` | Canvas | UNVERIFIED | MISSING | — | — |
 | WXAPI-0452 | `wx.canvasGetImageData` | Canvas | UNVERIFIED | MISSING | — | — |

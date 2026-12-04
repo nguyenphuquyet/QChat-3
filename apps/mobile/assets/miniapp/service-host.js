@@ -6553,9 +6553,9 @@ true;`;
       return context;
     };
     var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
-      "bezierCurveTo", "quadraticCurveTo", "arc", "rect", "fill", "stroke", "clip",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "rect", "fill", "stroke", "clip",
       "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "translate",
-      "rotate", "scale", "drawImage"];
+      "rotate", "scale", "setTransform", "drawImage"];
     for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
       (function (name) {
         context[name] = function () {
