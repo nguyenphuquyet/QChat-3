@@ -217,6 +217,34 @@ function batteryFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that records wx.getAppAuthorizeSetting, including its failure code. */
+function authorizeFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        let outcome;
+        try {
+          outcome = { value: wx.getAppAuthorizeSetting() };
+        } catch (error) {
+          outcome = { code: error.code };
+        }
+        wx.setStorageSync("authorize", outcome);
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`authorize fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -516,6 +544,42 @@ test("a host without battery information fails both battery APIs", async () => {
   assert.deepEqual(writes.find((write) => write.key === "batteryAsync")?.value, {
     code: "API_UNSUPPORTED",
   });
+});
+
+test("wx.getAppAuthorizeSetting returns the state measured by the host", () => {
+  const setting = {
+    albumAuthorized: "authorized",
+    bluetoothAuthorized: "denied",
+    cameraAuthorized: "not determined",
+    locationAuthorized: "authorized",
+    microphoneAuthorized: "denied",
+    notificationAuthorized: "authorized",
+    locationReducedAccuracy: true,
+    locationAccuracy: "reduced",
+  };
+  const device = createDeviceHost(
+    config({ files: authorizeFixture(), appAuthorizeSetting: setting }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "authorize");
+  assert.ok(write, "the page should have stored wx.getAppAuthorizeSetting()");
+  assert.deepEqual(write.value, { value: setting });
+});
+
+test("a host without authorization state fails wx.getAppAuthorizeSetting", () => {
+  const device = createDeviceHost(config({ files: authorizeFixture() }));
+  const opened = must(device.command("open", {}));
+
+  const write = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "authorize");
+  assert.ok(write, "the page should have stored the failure");
+  assert.deepEqual(write.value, { code: "API_UNSUPPORTED" });
 });
 
 test("a stored value is restored on the next launch", () => {

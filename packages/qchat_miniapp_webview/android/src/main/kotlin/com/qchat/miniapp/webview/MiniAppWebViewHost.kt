@@ -1,12 +1,15 @@
 package com.qchat.miniapp.webview
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -14,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.view.View
@@ -474,6 +478,9 @@ internal class MiniAppWebViewHost(
             "networkType" -> {
                 reply.success(readNetworkType())
             }
+            "appAuthorizeSetting" -> {
+                reply.success(readAppAuthorizeSetting())
+            }
             "setKeepScreenOn" -> {
                 val enabled = (call.arguments as? Map<*, *>)?.get("keepScreenOn") as? Boolean
                 reply.success(if (enabled == null) false else setKeepScreenOn(enabled))
@@ -526,6 +533,74 @@ internal class MiniAppWebViewHost(
                     status == BatteryManager.BATTERY_STATUS_CHARGING ||
                         status == BatteryManager.BATTERY_STATUS_FULL
                     )
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /// Reads the app's runtime permission state for `wx.getAppAuthorizeSetting`.
+    ///
+    /// Android knows three states per permission: granted, asked-and-denied, and
+    /// never-asked. `shouldShowRequestPermissionRationale` is the only signal
+    /// that separates "denied" from "not determined", and after a permanent
+    /// denial it reports false again, so such a permission is reported as
+    /// `not determined` rather than invented as denied. A torn-down view returns
+    /// null so the runtime fails the call instead of guessing.
+    private fun readAppAuthorizeSetting(): Map<String, Any>? {
+        if (disposed) return null
+        val context = webView.context
+        fun granted(permission: String): Boolean = try {
+            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) {
+            false
+        }
+        fun state(permission: String): String {
+            if (granted(permission)) return "authorized"
+            val rationale = try {
+                activity()?.shouldShowRequestPermissionRationale(permission) == true
+            } catch (_: Exception) {
+                false
+            }
+            return if (rationale) "denied" else "not determined"
+        }
+        return try {
+            val albumPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Manifest.permission.READ_MEDIA_IMAGES
+            } else {
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+            val bluetoothPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Manifest.permission.BLUETOOTH_CONNECT
+            } else {
+                Manifest.permission.BLUETOOTH
+            }
+            val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+            val coarse = fine || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+            val notificationAuthorized = try {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+                    as? NotificationManager
+                if (manager != null && manager.areNotificationsEnabled()) {
+                    "authorized"
+                } else {
+                    "denied"
+                }
+            } catch (_: Exception) {
+                "not determined"
+            }
+            mapOf(
+                "albumAuthorized" to state(albumPermission),
+                "bluetoothAuthorized" to state(bluetoothPermission),
+                "cameraAuthorized" to state(Manifest.permission.CAMERA),
+                "locationAuthorized" to if (coarse) {
+                    "authorized"
+                } else {
+                    state(Manifest.permission.ACCESS_COARSE_LOCATION)
+                },
+                "microphoneAuthorized" to state(Manifest.permission.RECORD_AUDIO),
+                "notificationAuthorized" to notificationAuthorized,
+                "locationReducedAccuracy" to (coarse && !fine),
+                "locationAccuracy" to if (coarse && !fine) "reduced" else "full",
             )
         } catch (_: Exception) {
             null

@@ -1,9 +1,14 @@
+import AVFoundation
+import CoreBluetooth
+import CoreLocation
 import CoreTelephony
 import Flutter
 import MessageUI
 import Network
+import Photos
 import SystemConfiguration
 import UIKit
+import UserNotifications
 import WebKit
 
 /// One Mini App View WKWebView.
@@ -330,6 +335,14 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             ])
         case "networkType":
             result(readNetworkType())
+        case "appAuthorizeSetting":
+            guard !disposed else {
+                result(nil)
+                return
+            }
+            readAppAuthorizeSetting { setting in
+                result(setting)
+            }
         case "setKeepScreenOn":
             guard !disposed,
                   let arguments = call.arguments as? [String: Any],
@@ -361,6 +374,68 @@ final class MiniAppWebView: NSObject, FlutterPlatformView {
             result(true)
         default:
             result(FlutterMethodNotImplemented)
+        }
+    }
+
+    /// Reads the app's privacy state for `wx.getAppAuthorizeSetting`.
+    ///
+    /// Each system framework reports its own authorization status; notifications
+    /// settle asynchronously, so the dictionary is completed once that read
+    /// arrives. A framework that only knows "not determined" keeps that value
+    /// instead of guessing a denial.
+    private func readAppAuthorizeSetting(_ completion: @escaping ([String: Any]) -> Void) {
+        func mediaState(_ status: AVAuthorizationStatus) -> String {
+            switch status {
+            case .authorized: return "authorized"
+            case .denied, .restricted: return "denied"
+            case .notDetermined: return "not determined"
+            @unknown default: return "not determined"
+            }
+        }
+        let album: String
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited: album = "authorized"
+        case .denied, .restricted: album = "denied"
+        case .notDetermined: album = "not determined"
+        @unknown default: album = "not determined"
+        }
+        let location = CLLocationManager()
+        let locationState: String
+        switch location.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: locationState = "authorized"
+        case .denied, .restricted: locationState = "denied"
+        case .notDetermined: locationState = "not determined"
+        @unknown default: locationState = "not determined"
+        }
+        let bluetooth: String
+        switch CBManager.authorization {
+        case .allowedAlways: bluetooth = "authorized"
+        case .denied, .restricted: bluetooth = "denied"
+        case .notDetermined: bluetooth = "not determined"
+        @unknown default: bluetooth = "not determined"
+        }
+        let reduced = location.accuracyAuthorization == .reducedAccuracy
+        var setting: [String: Any] = [
+            "albumAuthorized": album,
+            "bluetoothAuthorized": bluetooth,
+            "cameraAuthorized": mediaState(AVCaptureDevice.authorizationStatus(for: .video)),
+            "locationAuthorized": locationState,
+            "microphoneAuthorized": mediaState(AVCaptureDevice.authorizationStatus(for: .audio)),
+            "locationReducedAccuracy": reduced,
+            "locationAccuracy": reduced ? "reduced" : "full",
+        ]
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let notification: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: notification = "authorized"
+            case .denied: notification = "denied"
+            case .notDetermined: notification = "not determined"
+            @unknown default: notification = "not determined"
+            }
+            setting["notificationAuthorized"] = notification
+            DispatchQueue.main.async {
+                completion(setting)
+            }
         }
     }
 

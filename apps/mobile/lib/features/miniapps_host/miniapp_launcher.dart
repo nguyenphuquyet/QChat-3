@@ -451,6 +451,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     // The battery is measured by the platform; a device that cannot read it
     // leaves the value out, so wx.getBatteryInfo fails instead of inventing one.
     final batteryInfo = await bridge.batteryInfo();
+    final appAuthorizeSetting = await bridge.appAuthorizeSetting();
     final engine = await QjsMiniAppEngine.create();
     if (_disposed || !mounted) {
       await engine.close();
@@ -473,6 +474,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         storage: widget.storedValues,
         systemInfo: systemInfo,
         batteryInfo: batteryInfo,
+        appAuthorizeSetting: appAuthorizeSetting,
       ),
       storage: widget.storage,
       actions: _hostActions(bridge),

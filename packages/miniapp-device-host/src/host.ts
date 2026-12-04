@@ -93,6 +93,8 @@ export interface DeviceHostConfig {
   systemSetting?: Record<string, unknown>;
   /** Battery state measured by the Dart host. */
   batteryInfo?: Record<string, unknown>;
+  /** App privacy state measured by the Dart host. */
+  appAuthorizeSetting?: Record<string, unknown>;
 }
 
 export interface DeviceRequestMessage {
@@ -822,19 +824,50 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             },
           },
         };
-      case "wx.getAppAuthorizeSetting":
-        return {
-          ok: true,
-          result: {
-            albumAuthorized: "not determined",
-            cameraAuthorized: "not determined",
-            locationAuthorized: "not determined",
-            microphoneAuthorized: "not determined",
-            notificationAuthorized: "not determined",
-            locationReducedAccuracy: false,
-            locationAccuracy: "full",
-          },
-        };
+      case "wx.getAppAuthorizeSetting": {
+        const setting = config.appAuthorizeSetting;
+        if (!isRecord(setting)) {
+          return {
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "The host has no authorization state." },
+          };
+        }
+        const result: Record<string, unknown> = {};
+        for (const field of [
+          "albumAuthorized",
+          "bluetoothAuthorized",
+          "cameraAuthorized",
+          "locationAuthorized",
+          "microphoneAuthorized",
+          "notificationAuthorized",
+        ]) {
+          const value = setting[field];
+          if (value === "authorized" || value === "denied" || value === "not determined") {
+            result[field] = value;
+          }
+        }
+        if (typeof setting.locationReducedAccuracy === "boolean") {
+          result.locationReducedAccuracy = setting.locationReducedAccuracy;
+        }
+        if (setting.locationAccuracy === "full" || setting.locationAccuracy === "reduced") {
+          result.locationAccuracy = setting.locationAccuracy;
+        }
+        if (
+          typeof result.albumAuthorized !== "string" ||
+          typeof result.cameraAuthorized !== "string" ||
+          typeof result.locationAuthorized !== "string" ||
+          typeof result.microphoneAuthorized !== "string" ||
+          typeof result.notificationAuthorized !== "string" ||
+          typeof result.locationReducedAccuracy !== "boolean" ||
+          typeof result.locationAccuracy !== "string"
+        ) {
+          return {
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "The host authorization state is incomplete." },
+          };
+        }
+        return { ok: true, result };
+      }
       case "wx.getSystemSetting": {
         const result: Record<string, unknown> = {};
         const setting = config.systemSetting ?? {};

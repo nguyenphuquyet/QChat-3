@@ -164,6 +164,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           readScreenBrightness: _controller.screenBrightness,
           writeScreenBrightness: _controller.setScreenBrightness,
           readBatteryInfo: _controller.batteryInfo,
+          readAppAuthorizeSetting: _controller.appAuthorizeSetting,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');

@@ -1015,6 +1015,23 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "wx.getAppAuthorizeSetting": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "Android reads the live runtime permissions (media, camera, microphone, location, Bluetooth, notifications) and iOS reads AVFoundation, Photos, CoreLocation, CoreBluetooth and UNUserNotificationCenter. The native code compiles in CI; no physical device has been used, so the status stays IMPLEMENTED rather than VERIFIED.",
+    "implementationFiles": [
+      "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+      "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+      "packages/miniapp-device-host/src/host.ts",
+      "packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart",
+      "packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt",
+      "packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift"
+    ],
+    "testFiles": [
+      "packages/miniapp-device-host/test/host.test.ts",
+      "apps/mobile/test/miniapp_service_host_test.dart"
+    ]
+  },
   "wx.getChannelsLiveInfo": {
     "status": "DEFERRED",
     "blocker": "",

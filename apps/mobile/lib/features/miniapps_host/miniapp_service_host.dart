@@ -38,6 +38,7 @@ class MiniAppHostBridge {
     Future<double?> Function()? readScreenBrightness,
     Future<bool> Function(double value)? writeScreenBrightness,
     Future<Map<String, Object?>?> Function()? readBatteryInfo,
+    Future<Map<String, Object?>?> Function()? readAppAuthorizeSetting,
   }) : _send = send,
        _reportError = reportError,
        _toast = toast,
@@ -52,7 +53,8 @@ class MiniAppHostBridge {
        _setKeepScreenOn = setKeepScreenOn,
        _readScreenBrightness = readScreenBrightness,
        _writeScreenBrightness = writeScreenBrightness,
-       _readBatteryInfo = readBatteryInfo;
+       _readBatteryInfo = readBatteryInfo,
+       _readAppAuthorizeSetting = readAppAuthorizeSetting;
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
@@ -68,6 +70,7 @@ class MiniAppHostBridge {
   final Future<double?> Function()? _readScreenBrightness;
   final Future<bool> Function(double value)? _writeScreenBrightness;
   final Future<Map<String, Object?>?> Function()? _readBatteryInfo;
+  final Future<Map<String, Object?>?> Function()? _readAppAuthorizeSetting;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -108,6 +111,11 @@ class MiniAppHostBridge {
   /// The platform battery level and charging state, or null when the device
   /// cannot read them.
   Future<Map<String, Object?>?> batteryInfo() async => _readBatteryInfo?.call();
+
+  /// The app's privacy state for `wx.getAppAuthorizeSetting`, or null when the
+  /// platform cannot read it.
+  Future<Map<String, Object?>?> appAuthorizeSetting() async =>
+      _readAppAuthorizeSetting?.call();
 
   /// The platform's current connection type, or null when it cannot be read.
   Future<String?> networkType() async => _readNetworkType?.call();
@@ -326,6 +334,7 @@ class MiniAppHostConfig {
     this.storage = const <String, Object?>{},
     this.systemInfo = const <String, Object?>{},
     this.batteryInfo,
+    this.appAuthorizeSetting,
   });
 
   final String appId;
@@ -353,6 +362,11 @@ class MiniAppHostConfig {
   /// returning a made-up number.
   final Map<String, Object?>? batteryInfo;
 
+  /// The app's privacy state measured by the platform. Null when the device
+  /// cannot read it, so `wx.getAppAuthorizeSetting` fails instead of reporting
+  /// a state the user never chose.
+  final Map<String, Object?>? appAuthorizeSetting;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'appId': appId,
     'appVersion': appVersion,
@@ -367,6 +381,7 @@ class MiniAppHostConfig {
     'storage': storage,
     'systemInfo': systemInfo,
     if (batteryInfo != null) 'batteryInfo': batteryInfo,
+    if (appAuthorizeSetting != null) 'appAuthorizeSetting': appAuthorizeSetting,
   };
 }
 

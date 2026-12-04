@@ -104,7 +104,9 @@ class _Harness {
     this.onPageMeta,
     this.actions,
     Future<String?> Function()? readUserAgent,
-  }) : fake = _FakeHost(responder: responder) {
+    MiniAppHostConfig config = _defaultConfig,
+  }) : fake = _FakeHost(responder: responder),
+       _config = config {
     host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
@@ -124,6 +126,7 @@ class _Harness {
   }
 
   final _FakeHost fake;
+  final MiniAppHostConfig _config;
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
   final MiniAppHostActions? actions;
   final List<String> loading = <String>[];
@@ -134,7 +137,7 @@ class _Harness {
   late final MiniAppServiceHost host;
   late final MiniAppHostBridge bridge;
 
-  static const MiniAppHostConfig _config = MiniAppHostConfig(
+  static const MiniAppHostConfig _defaultConfig = MiniAppHostConfig(
     appId: 'com.example.hello',
     appVersion: '1.0.0',
     runtimeVersion: '1.0.0',
@@ -199,6 +202,43 @@ void main() {
     final open = h.fake.commands[1].payload;
     expect(open['route'], 'pages/index/index');
     expect(open['pageId'], 'p1');
+  });
+
+  test('boot carries the authorization state measured by the platform', () async {
+    const setting = <String, Object?>{
+      'albumAuthorized': 'authorized',
+      'bluetoothAuthorized': 'denied',
+      'cameraAuthorized': 'not determined',
+      'locationAuthorized': 'authorized',
+      'microphoneAuthorized': 'denied',
+      'notificationAuthorized': 'authorized',
+      'locationReducedAccuracy': true,
+      'locationAccuracy': 'reduced',
+    };
+    final h = _Harness(
+      config: const MiniAppHostConfig(
+        appId: 'com.example.hello',
+        appVersion: '1.0.0',
+        runtimeVersion: '1.0.0',
+        baseLibraryVersion: '1.0.0',
+        sessionId: 'session_1',
+        route: 'pages/index/index',
+        pageId: 'p1',
+        theme: 'light',
+        files: <String, String>{'app.json': '{}'},
+        appAuthorizeSetting: setting,
+      ),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final boot = h.fake.commands.first.payload;
+    expect(boot['appAuthorizeSetting'], setting);
+
+    final plain = _Harness();
+    await plain.host.start(plain.bridge);
+    addTearDown(plain.dispose);
+    expect(plain.fake.commands.first.payload.containsKey('appAuthorizeSetting'), isFalse);
   });
 
   test('start is idempotent', () async {
@@ -1308,7 +1348,7 @@ void main() {
     final host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
-      config: _Harness._config,
+      config: _Harness._defaultConfig,
       storage: _RecordingStorage(),
       onFailure: (code, message) => failures.add(code),
     );
@@ -1334,7 +1374,7 @@ void main() {
     final host = MiniAppServiceHost(
       engine: fake,
       bundle: '/* fake device host bundle */',
-      config: _Harness._config,
+      config: _Harness._defaultConfig,
       storage: h.storage,
     );
     final bridge = MiniAppHostBridge(

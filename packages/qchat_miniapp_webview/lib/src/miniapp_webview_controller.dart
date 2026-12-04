@@ -160,6 +160,38 @@ class MiniAppWebViewController {
     return <String, Object?>{'level': level, 'isCharging': isCharging};
   }
 
+  /// Read the app's privacy state for `wx.getAppAuthorizeSetting`.
+  ///
+  /// Returns null when the platform cannot read it, so the caller fails the
+  /// call instead of reporting a state the user never chose.
+  Future<Map<String, Object?>?> appAuthorizeSetting() async {
+    final channel = _channel;
+    if (_disposed || channel == null) return null;
+    final value = await channel.invokeMethod<Object?>('appAuthorizeSetting');
+    if (value is! Map) return null;
+    const required = <String>[
+      'albumAuthorized',
+      'cameraAuthorized',
+      'locationAuthorized',
+      'microphoneAuthorized',
+      'notificationAuthorized',
+    ];
+    final setting = <String, Object?>{};
+    for (final key in required) {
+      final entry = value[key];
+      if (entry is! String) return null;
+      setting[key] = entry;
+    }
+    final bluetooth = value['bluetoothAuthorized'];
+    if (bluetooth is String) setting['bluetoothAuthorized'] = bluetooth;
+    final reduced = value['locationReducedAccuracy'];
+    final accuracy = value['locationAccuracy'];
+    if (reduced is! bool || accuracy is! String) return null;
+    setting['locationReducedAccuracy'] = reduced;
+    setting['locationAccuracy'] = accuracy;
+    return setting;
+  }
+
   /// Read the platform's current connection type (`wifi`, `4g`, `none`, ...).
   ///
   /// Returns null when the platform cannot measure it, so the caller fails
