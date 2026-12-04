@@ -10,6 +10,7 @@ interface SdkMessage {
 interface Harness {
   engine: ReturnType<typeof createNodeEngine>;
   messages: SdkMessage[];
+  logs: Array<{ level: string; values: unknown[] }>;
   store: Map<string, string>;
   host: Record<string, unknown>;
   evaluate(source: string): void;
@@ -18,7 +19,10 @@ interface Harness {
 }
 
 function createHarness(): Harness {
-  const engine = createNodeEngine();
+  const logs: Array<{ level: string; values: unknown[] }> = [];
+  const engine = createNodeEngine({
+    onConsole: (level, values) => logs.push({ level, values }),
+  });
   const messages: SdkMessage[] = [];
   const store = new Map<string, string>();
   const host: Record<string, unknown> = {
@@ -104,6 +108,7 @@ function createHarness(): Harness {
   return {
     engine,
     messages,
+    logs,
     store,
     host,
     evaluate,
@@ -1401,19 +1406,40 @@ test("referrer and preload APIs validate and post their request", async () => {
   );
 });
 
-test("log managers expose a tagged realtime manager and current state", () => {
+test("log managers write tagged lines and apply their filters", () => {
   const h = createHarness();
+  h.evaluate(`
+    var manager = wx.getLogManager();
+    manager.log("plain", { a: 1 });
+    manager.info("info-line");
+    manager.warn("warn-line");
+    manager.debug("debug-line");
+    var realtime = wx.getRealtimeLogManager();
+    realtime.setFilterMsg("keep");
+    realtime.info("dropped-by-filter");
+    realtime.info("keep-me");
+    var tagged = realtime.tag("network");
+    tagged.error("boom");
+    tagged.addFilterMsg("kept");
+    tagged.warn("kept after add");
+    tagged.warn("dropped again");
+  `);
+  assert.deepEqual(
+    h.logs.map((entry) => `${entry.level}:${entry.values.join(" ")}`),
+    [
+      'log:plain {"a":1}',
+      "log:info-line",
+      "warn:warn-line",
+      "log:debug-line",
+      "log:keep-me",
+      "error:[network] boom",
+      "warn:[network] kept after add",
+    ],
+  );
   const state = h.read<{ startTime: number; runtimeVersion: string; pageRoute: string }>(
     "wx.getRealtimeLogManager().getCurrentState()",
   );
   assert.equal(typeof state.startTime, "number");
   assert.equal(state.runtimeVersion, "");
-  h.evaluate(`
-    var manager = wx.getRealtimeLogManager();
-    globalThis.__tagged = manager.tag("network");
-    __tagged.info("request", { ok: true });
-    __tagged.setFilterMsg("request");
-  `);
-  assert.equal(h.read<string>("typeof __tagged.error"), "function");
-  assert.equal(h.read<string>("typeof __tagged.getCurrentState"), "function");
+  assert.equal(state.pageRoute, "");
 });

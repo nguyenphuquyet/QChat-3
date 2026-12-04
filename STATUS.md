@@ -44,8 +44,8 @@
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
   `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 146`,
-  `IMPLEMENTED 138`, `PARTIAL 8`, `MISSING 553`, `BLOCKED 14`, `UNSUPPORTED 20`,
-  `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
+  `IMPLEMENTED 154`, `PARTIAL 8`, `MISSING 536`, `NOT_APPLICABLE 1`,
+  `BLOCKED 14`, `UNSUPPORTED 20`, `DEFERRED 49`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
   agent (`wx.getRendererUserAgent`), the batch storage APIs
@@ -58,8 +58,8 @@
   `wx.getNetworkType`, plus the screen controls (`wx.setKeepScreenOn`,
   `wx.getScreenBrightness`, `wx.setScreenBrightness`), the live connectivity
   event (`wx.onNetworkStatusChange`, `wx.offNetworkStatusChange`) and the full
-  `Animation.*` step set (3D, skew and matrix included) and the legacy
-  `CanvasContext` drawing surface. PHASE 2 starts
+  `Animation.*` step set (3D, skew and matrix included), the legacy
+  `CanvasContext` drawing surface and the tagged log managers. PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

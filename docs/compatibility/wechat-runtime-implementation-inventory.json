@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T14:37:33.433Z",
+  "generatedAt": "2026-12-04T05:56:15.958Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -24,8 +24,9 @@
   ],
   "counts": {
     "VERIFIED": 146,
-    "MISSING": 553,
-    "IMPLEMENTED": 138,
+    "MISSING": 536,
+    "IMPLEMENTED": 154,
+    "NOT_APPLICABLE": 1,
     "DEFERRED": 49,
     "UNSUPPORTED": 20,
     "PARTIAL": 8,
@@ -3047,11 +3048,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0138",
@@ -3062,11 +3067,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0139",
@@ -3077,11 +3086,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0140",
@@ -3092,11 +3105,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0141",
@@ -3107,11 +3124,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0142",
@@ -3122,11 +3143,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0143",
@@ -3137,11 +3162,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0144",
@@ -3152,11 +3181,11 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "NOT_APPLICABLE",
       "implementationFiles": [],
       "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "limitations": "The source list repeats a truncated name next to RealtimeLogManager.info; no separate method exists, so this row is not an API of its own.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0145",
@@ -3167,11 +3196,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0146",
@@ -3182,11 +3215,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0147",
@@ -3197,11 +3234,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0148",
@@ -3212,11 +3253,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0149",
@@ -3227,11 +3272,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0150",
@@ -3242,11 +3291,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0151",
@@ -3257,11 +3310,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0152",
@@ -3272,11 +3329,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0153",
@@ -3287,11 +3348,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0161",

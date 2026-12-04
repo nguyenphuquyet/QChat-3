@@ -748,6 +748,189 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "LogManager.debug": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.log": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "LogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.addFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.error": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.getCurrentState": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.in": {
+    "status": "NOT_APPLICABLE",
+    "blocker": "",
+    "limitations": "The source list repeats a truncated name next to RealtimeLogManager.info; no separate method exists, so this row is not an API of its own.",
+    "implementationFiles": [],
+    "testFiles": []
+  },
+  "RealtimeLogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.setFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.tag": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeLogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.addFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.error": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.info": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.setFilterMsg": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "RealtimeTagLogManager.warn": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The manager writes tagged, filtered lines to the page console and reports its start time, runtime version and route. No WeChat remote log service is involved. Covered by Node SDK tests.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
   "wx.addCard": {
     "status": "UNSUPPORTED",
     "blocker": "EXTERNAL_SERVICE_REQUIRED: depends on a WeChat account, privacy, subscription, card, invoice, identity or advertising service that QChat does not provide.",

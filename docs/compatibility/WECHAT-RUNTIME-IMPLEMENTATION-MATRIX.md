@@ -8,13 +8,13 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 146 |
-| IMPLEMENTED | 138 |
+| IMPLEMENTED | 154 |
 | PARTIAL | 8 |
-| MISSING | 553 |
+| MISSING | 536 |
 | BLOCKED | 14 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
-| NOT_APPLICABLE | 0 |
+| NOT_APPLICABLE | 1 |
 | DEFERRED | 49 |
 | **Total** | **928** |
 
@@ -102,23 +102,23 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0134 | `console.info` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-service-runtime/src/node-engine.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/wxs.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
 | RUNTIME-0135 | `console.log` | Debug / Log | UNVERIFIED | VERIFIED | `apps/miniapp-ide/src/lib/docs.ts`<br>`apps/miniapp-ide/src/lib/i18n.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`apps/server/src/modules/v1/distribution/prisma-store.ts`<br>`apps/server/src/modules/v1/router.ts`<br>`packages/miniapp-compiler/scripts/generate-miniapp-fixture.ts`<br>`packages/miniapp-compiler/src/wxml-compiler.ts`<br>`packages/miniapp-compiler/src/wxs.ts`<br>`packages/miniapp-compiler/test/wxs.test.ts`<br>`packages/miniapp-contracts/src/wxs.ts`<br>`packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/index.ts`<br>`packages/miniapp-service-runtime/src/node-engine.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-test-harness/src/conformance.ts`<br>`packages/miniapp-test-harness/src/host.ts`<br>`packages/miniapp-view-runtime/src/wxs.ts`<br>`packages/miniapp-view-web/scripts/emit-components.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-compiler/test/wxs.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | RUNTIME-0136 | `console.warn` | Debug / Log | UNVERIFIED | VERIFIED | `apps/server/src/modules/v1/distribution/prisma-store.ts`<br>`packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/node-engine.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-test-harness/src/conformance.ts`<br>`packages/miniapp-test-harness/src/host.ts`<br>`packages/miniapp-view-runtime/src/wxs.ts` | `packages/miniapp-device-host/test/host.test.ts` |
-| RUNTIME-0137 | `LogManager.debug` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0138 | `LogManager.info` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0139 | `LogManager.log` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0140 | `LogManager.warn` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0141 | `RealtimeLogManager.addFilterMsg` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0142 | `RealtimeLogManager.error` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0143 | `RealtimeLogManager.getCurrentState` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0144 | `RealtimeLogManager.in` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0145 | `RealtimeLogManager.info` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0146 | `RealtimeLogManager.setFilterMsg` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0147 | `RealtimeLogManager.tag` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0148 | `RealtimeLogManager.warn` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0149 | `RealtimeTagLogManager.addFilterMsg` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0150 | `RealtimeTagLogManager.error` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0151 | `RealtimeTagLogManager.info` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0152 | `RealtimeTagLogManager.setFilterMsg` | Debug / Log | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0153 | `RealtimeTagLogManager.warn` | Debug / Log | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0137 | `LogManager.debug` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0138 | `LogManager.info` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0139 | `LogManager.log` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0140 | `LogManager.warn` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0141 | `RealtimeLogManager.addFilterMsg` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0142 | `RealtimeLogManager.error` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0143 | `RealtimeLogManager.getCurrentState` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0144 | `RealtimeLogManager.in` | Debug / Log | UNVERIFIED | NOT_APPLICABLE | — | — |
+| RUNTIME-0145 | `RealtimeLogManager.info` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0146 | `RealtimeLogManager.setFilterMsg` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0147 | `RealtimeLogManager.tag` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0148 | `RealtimeLogManager.warn` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0149 | `RealtimeTagLogManager.addFilterMsg` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0150 | `RealtimeTagLogManager.error` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0151 | `RealtimeTagLogManager.info` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0152 | `RealtimeTagLogManager.setFilterMsg` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0153 | `RealtimeTagLogManager.warn` | Debug / Log | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0161 | `PerformanceEntry` | Hiệu năng | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0162 | `EntryList.getEntries` | Hiệu năng | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0163 | `EntryList.getEntriesByName` | Hiệu năng | UNVERIFIED | MISSING | — | — |
