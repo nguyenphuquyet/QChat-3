@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 3e40bbf
+Generated: 2026-12-04 — commit a79f0c0
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 304 |
+| VERIFIED | 308 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 470 |
+| MISSING | 466 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -33,7 +33,7 @@ Generated: 2026-12-04 — commit 3e40bbf
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
-| 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 14 | 0 | 0 | 25 | 0 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 47 | 0 | 0 | 20 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Generated: 2026-12-04 — commit 3e40bbf
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -106,7 +106,7 @@ Generated: 2026-12-04 — commit 3e40bbf
 
 </details>
 
-<details><summary>PHASE 4: 141 MISSING</summary>
+<details><summary>PHASE 4: 137 MISSING</summary>
 
 - `RequestTask.abort`
 - `RequestTask.offChunkReceived`
@@ -167,10 +167,6 @@ Generated: 2026-12-04 — commit 3e40bbf
 - `UDPSocket.write`
 - `wx.revokeBufferURL`
 - `wx.createBufferURL`
-- `wx.batchSetStorageSync`
-- `wx.batchSetStorage`
-- `wx.batchGetStorageSync`
-- `wx.batchGetStorage`
 - `wx.setBackgroundFetchToken`
 - `wx.onBackgroundFetchData`
 - `wx.getBackgroundFetchToken`
@@ -573,6 +569,7 @@ Generated: 2026-12-04 — commit 3e40bbf
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 4 slice: batch storage - `wx.batchSetStorageSync`/`wx.batchSetStorage` ghi từng entry `{ key, value }` của `kvList`, `wx.batchGetStorageSync`/`wx.batchGetStorage` đọc từng key của `keyList` qua đúng các host call một-key đã có, theo thứ tự, một key lỗi làm hỏng cả lô, danh sách sai kiểu trả `API_INVALID_ARGUMENT`; async get trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload thành công | PHASE 4 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (703 pass: contracts 76, compiler 152, service 165, view-runtime 117, view-web 70, device-host 60, harness 63) | Chưa xác minh trên thiết bị; batch chỉ atomic theo từng key (lỗi giữa lô để lại các key đã ghi trước đó), async get trả `dataList` theo đúng thứ tự `keyList` và chuỗi rỗng cho key thiếu |
 | 2026-12-04 | không rõ | PHASE 5 slice: legacy canvas - `CanvasContext` có thêm `arcTo`, `transform`, `setTransform` và `createPattern`; mọi lệnh vẫn đi qua `qchat.canvas`, `createPattern` cấp handle `__qchatPattern`, `setFillStyle`/`setStrokeStyle` nhận handle thành action `setPattern`, view-runtime nạp ảnh pattern qua `window.Image` (không dùng `Image` của wx-image đang che khuất constructor DOM) rồi gọi `ctx.createPattern` và gán pattern vào thuộc tính đích; sửa luôn lỗi cũ làm `drawImage` treo vì `canvasPreload` dựng nhầm wx-image | PHASE 5 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (700 pass: contracts 76, compiler 152, service 163, view-runtime 117, view-web 70, device-host 59, harness 63) | Chưa xác minh trên thiết bị; pattern chỉ nhận nguồn ảnh dạng chuỗi (không nhận canvas hay image data), WebView không có `createPattern` thì trả `CANVAS_UNSUPPORTED_METHOD` |
 | 2026-12-04 | không rõ | PHASE 2 slice 4: performance buffer - `wx.getPerformance` trả singleton (`now`, `timeOrigin`, `getEntries`, `getEntriesByName`, `getEntriesByType`, `setBufferSize`, `createObserver`); entry thật chỉ gồm `appLaunch`/`route`/`firstRender` (SDK đo lúc mở trang/điều hướng) và `evaluateScript` (module loader đo thời gian chạy app/page), không bịa entry paint/package/resource, bỏ `pageId`/`referrerPageId` vì id trang QChat là chuỗi; `PerformanceObserver` giao một batch bất đồng bộ mỗi timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có `supportedEntryTypes`, `disconnect`; buffer mặc định 30 entry, `setBufferSize` bỏ entry cũ nhất, size sai trả `API_INVALID_ARGUMENT`; `__qchatRecordScript` chỉ ghi khi JSON hợp lệ | PHASE 2 | MISSING → VERIFIED 11; PARTIAL → VERIFIED 1 | `pnpm test:miniapp` (697 pass: contracts 76, compiler 152, service 162, view-runtime 115, view-web 70, device-host 59, harness 63) | Chưa xác minh trên thiết bị; không có entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo; observer chạy ở timer 0 chứ không cùng lượt; `wx.reportPerformance` vẫn thiếu |
 | 2026-12-04 | không rõ | PHASE 2 slice 3: realtime log - `wx.getRealtimeLogManager` trả singleton có `info`/`warn`/`error`, `setFilterMsg`/`addFilterMsg`, `in`, `getCurrentState`, `tag`; mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt bị bỏ; mỗi dòng thành message `realtimeLog` (level, message, tag, page, filterMsg) tới device host rồi Dart in qua `onLog` với tiền tố `[tag]`; `RealtimeTagLogManager` nối `key=value`, key không phải chuỗi trả `API_INVALID_ARGUMENT` | PHASE 2 | MISSING → VERIFIED 8; PARTIAL → VERIFIED 6 | `pnpm test:miniapp` (691 pass: contracts 76, compiler 152, service 157, view-runtime 115, view-web 70, device-host 58, harness 63) + `flutter test test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5 pass) | Chưa xác minh trên thiết bị; không có backend realtime của WeChat nên log chỉ tới host/QChat, filter là metadata chứ không lọc phía server, bộ đệm cục bộ bỏ dòng vượt hạn mức |

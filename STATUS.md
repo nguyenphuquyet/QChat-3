@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 304 |
+| VERIFIED | 308 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 470 |
+| MISSING | 466 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6381,7 +6381,13 @@ returns a `__qchatPattern` handle that `setFillStyle`/`setStrokeStyle` turn into
 `setPattern` action, and the View Runtime loads the pattern image through
 `window.Image` and assigns the real `ctx.createPattern` result; the same change
 fixes `canvasPreload`, which had been constructing a wx-image instead of the DOM
-image and left `drawImage` (and any image-backed action) pending forever. PHASE 1
+image and left `drawImage` (and any image-backed action) pending forever. PHASE 4
+gained batch storage: `wx.batchSetStorageSync`/`wx.batchSetStorage` write every
+`kvList` entry and `wx.batchGetStorageSync`/`wx.batchGetStorage` read every
+`keyList` entry through the existing single-key host calls, in order, failing the
+whole batch on the first error; the async get answers
+`{ errMsg: "batchGetStorage:ok", dataList }` because WeChat does not publish that
+payload. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6441,6 +6447,12 @@ still misses
   repeats are limited by the browser's `createPattern`, and a WebView without
   `createPattern` fails the action with `CANVAS_UNSUPPORTED_METHOD`. No device
   check yet.
+- Batch storage reuses the single-key host calls, so it is atomic only per key:
+  a batch that fails midway leaves the keys written before the failure. WeChat
+  does not document the async `wx.batchGetStorage` success payload, so QChat
+  returns `{ errMsg: "batchGetStorage:ok", dataList }` with values in `keyList`
+  order (matching `batchGetStorageSync`) and an empty string for a missing key.
+  No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6448,7 +6460,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (700 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (703 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

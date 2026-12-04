@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 304 |
+| VERIFIED | 308 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 470 |
+| MISSING | 466 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -27,7 +27,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -457,10 +457,10 @@ Base library: 3.18.1 — total entries: 928
 | MP-0418 | `wx.createBufferURL` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0419 | `wx.clearStorageSync` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0420 | `wx.clearStorage` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0421 | `wx.batchSetStorageSync` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0422 | `wx.batchSetStorage` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0423 | `wx.batchGetStorageSync` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0424 | `wx.batchGetStorage` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0421 | `wx.batchSetStorageSync` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0422 | `wx.batchSetStorage` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0423 | `wx.batchGetStorageSync` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0424 | `wx.batchGetStorage` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0425 | `wx.setBackgroundFetchToken` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0426 | `wx.onBackgroundFetchData` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0427 | `wx.getBackgroundFetchToken` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |

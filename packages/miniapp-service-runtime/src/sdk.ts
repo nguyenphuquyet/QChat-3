@@ -2029,6 +2029,116 @@ export const SDK_SOURCE = String.raw`
     return syncCall("wx.clearStorageSync", {});
   };
 
+  // -------------------------------------------------- batch storage ----
+  // WeChat's batch storage APIs (base library 2.25.0) run over the single-key
+  // host calls, so a host that already stores keys needs no new capability.
+  // One failed key fails the whole call, as WeChat does.
+  function batchKeyList(keyList) {
+    if (!Array.isArray(keyList)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "keyList must be an array of non-empty strings." };
+    }
+    var keys = [];
+    for (var keyIndex = 0; keyIndex < keyList.length; keyIndex += 1) {
+      var key = keyList[keyIndex];
+      if (typeof key !== "string" || key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "keyList must be an array of non-empty strings." };
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+  function batchKvList(kvList) {
+    if (!Array.isArray(kvList)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "kvList must be an array of { key, value } entries." };
+    }
+    var entries = [];
+    for (var entryIndex = 0; entryIndex < kvList.length; entryIndex += 1) {
+      var entry = kvList[entryIndex];
+      if (!entry || typeof entry !== "object") {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList must be an array of { key, value } entries." };
+      }
+      if (typeof entry.key !== "string" || entry.key.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "kvList entries need a non-empty string key." };
+      }
+      entries.push({ key: entry.key, data: clone(entry.value) });
+    }
+    return entries;
+  }
+  function asyncSequence(run, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(new Promise(function (resolve, reject) {
+      microtask(function () {
+        var chain;
+        try {
+          chain = run();
+        } catch (error) {
+          reject(error);
+          return;
+        }
+        chain.then(resolve, reject);
+      });
+    }));
+    promise.then(function (result) {
+      if (typeof opts.success === "function") opts.success(result);
+      if (typeof opts.complete === "function") opts.complete(result);
+    }, function (error) {
+      if (typeof opts.fail === "function") opts.fail(error);
+      if (typeof opts.complete === "function") opts.complete(error);
+    });
+    return promise;
+  }
+  wx.batchSetStorageSync = function (kvList) {
+    var entries = batchKvList(kvList);
+    for (var index = 0; index < entries.length; index += 1) {
+      syncCall("wx.setStorageSync", { key: entries[index].key, data: entries[index].data });
+    }
+  };
+  wx.batchGetStorageSync = function (keyList) {
+    var keys = batchKeyList(keyList);
+    var values = [];
+    for (var index = 0; index < keys.length; index += 1) {
+      values.push(syncCall("wx.getStorageSync", { key: keys[index] }));
+    }
+    return values;
+  };
+  wx.batchSetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncSequence(function () {
+      var entries = batchKvList(opts.kvList);
+      var chain = Promise.resolve();
+      for (var index = 0; index < entries.length; index += 1) {
+        (function (entry) {
+          chain = chain.then(function () {
+            return asyncCall("wx.setStorage", { key: entry.key, data: entry.data });
+          });
+        })(entries[index]);
+      }
+      return chain.then(function () { return { errMsg: "batchSetStorage:ok" }; });
+    }, opts);
+  };
+  wx.batchGetStorage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncSequence(function () {
+      var keys = batchKeyList(opts.keyList);
+      var values = [];
+      var chain = Promise.resolve();
+      for (var index = 0; index < keys.length; index += 1) {
+        (function (key) {
+          chain = chain.then(function () {
+            return asyncCall("wx.getStorage", { key: key }).then(function (result) {
+              values.push(result && result.data !== undefined ? result.data : "");
+            });
+          });
+        })(keys[index]);
+      }
+      // WeChat does not publish the async success payload. QChat returns the
+      // values in keyList order, matching batchGetStorageSync.
+      return chain.then(function () {
+        return { errMsg: "batchGetStorage:ok", dataList: values };
+      });
+    }, opts);
+  };
+
   wx.request = function (options) {
     return asyncCall("wx.request", pickRequest(options), options);
   };

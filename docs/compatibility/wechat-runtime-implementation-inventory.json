@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 304,
+    "VERIFIED": 308,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 470,
+    "MISSING": 466,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -50,10 +50,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 4": {
-      "VERIFIED": 24,
+      "VERIFIED": 28,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 141,
+      "MISSING": 137,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -184,10 +184,10 @@
       "NOT_APPLICABLE": 0
     },
     "6. Storage & Analytics": {
-      "VERIFIED": 10,
+      "VERIFIED": 14,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 29,
+      "MISSING": 25,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -10650,11 +10650,16 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "wx.batchGetStorage không công bố payload thành công trong tài liệu WeChat; QChat trả { errMsg: \"batchGetStorage:ok\", dataList: values } với values theo đúng thứ tự keyList, khớp batchGetStorageSync, và trả chuỗi rỗng cho key thiếu; một key lỗi làm hỏng cả lô; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10670,11 +10675,16 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "wx.batchGetStorage không công bố payload thành công trong tài liệu WeChat; QChat trả { errMsg: \"batchGetStorage:ok\", dataList: values } với values theo đúng thứ tự keyList, khớp batchGetStorageSync, và trả chuỗi rỗng cho key thiếu; một key lỗi làm hỏng cả lô; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10690,11 +10700,16 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "wx.batchGetStorage không công bố payload thành công trong tài liệu WeChat; QChat trả { errMsg: \"batchGetStorage:ok\", dataList: values } với values theo đúng thứ tự keyList, khớp batchGetStorageSync, và trả chuỗi rỗng cho key thiếu; một key lỗi làm hỏng cả lô; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10710,11 +10725,16 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "wx.batchGetStorage không công bố payload thành công trong tài liệu WeChat; QChat trả { errMsg: \"batchGetStorage:ok\", dataList: values } với values theo đúng thứ tự keyList, khớp batchGetStorageSync, và trả chuỗi rỗng cho key thiếu; một key lỗi làm hỏng cả lô; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

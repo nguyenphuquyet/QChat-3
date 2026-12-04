@@ -27,7 +27,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
-| PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
@@ -43,7 +43,10 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   đi qua NavigationController hiện có; URL query, tab rule, stack limit, lifecycle
   và `EventChannel` có test.
 - **Storage**: sync + async, remove, clear, storage info; adapter thật, quota,
-  lỗi `STORAGE_CORRUPT`, không fallback in-memory.
+  lỗi `STORAGE_CORRUPT`, không fallback in-memory. Batch storage
+  (`wx.batchSetStorageSync`/`wx.batchSetStorage`,
+  `wx.batchGetStorageSync`/`wx.batchGetStorage`) chạy trên đúng các host call
+  một-key, theo thứ tự `kvList`/`keyList`, dừng ở lỗi đầu tiên.
 - **Network**: `request` qua transport host với domain allowlist, timeout, giới
   hạn kích thước; upload/download có task và progress; WebSocket có lifecycle.
 - **UI**: toast/modal/loading/action sheet là host event có kết quả; navigation bar

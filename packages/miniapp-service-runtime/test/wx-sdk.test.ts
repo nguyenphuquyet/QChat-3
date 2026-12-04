@@ -1237,3 +1237,88 @@ test("the legacy canvas context carries the added path, matrix and pattern actio
   h.respond(String(request?.payload.id), { ok: true, result: { applied: 7 } });
   await settle();
 });
+test("batch storage writes and reads keys through the single-key host calls", async () => {
+  const h = createHarness();
+
+  h.evaluate(`wx.batchSetStorageSync([{ key: "a", value: 1 }, { key: "b", value: { n: 2 } }]);`);
+  assert.equal(h.store.get("a"), "1");
+  assert.deepEqual(
+    plain(h.read<unknown[]>(`wx.batchGetStorageSync(["a", "b", "missing"])`)),
+    [1, { n: 2 }, ""],
+  );
+
+  h.evaluate(`
+    globalThis.__batch = "pending";
+    wx.batchSetStorage({
+      kvList: [{ key: "c", value: "three" }],
+      success: function (setRes) {
+        globalThis.__batchSetRes = setRes;
+        wx.batchGetStorage({
+          keyList: ["a", "c"],
+          success: function (res) { globalThis.__batch = { set: true, res: res }; },
+          fail: function (error) { globalThis.__batch = { stage: "get", error: error }; },
+        });
+      },
+      fail: function (error) { globalThis.__batch = { stage: "set", error: error }; },
+    });
+  `);
+  await settle();
+  const setRequest = h.messages.at(-1);
+  assert.equal(setRequest?.payload.method, "wx.setStorage");
+  assert.deepEqual(setRequest?.payload.params, { key: "c", data: "three" });
+  h.respond(String(setRequest?.payload.id), { ok: true, result: {} });
+
+  await settle();
+  const firstGet = h.messages.at(-1);
+  assert.equal(firstGet?.payload.method, "wx.getStorage");
+  assert.deepEqual(firstGet?.payload.params, { key: "a" });
+  h.respond(String(firstGet?.payload.id), { ok: true, result: { data: 1 } });
+
+  await settle();
+  const secondGet = h.messages.at(-1);
+  assert.deepEqual(secondGet?.payload.params, { key: "c" });
+  h.respond(String(secondGet?.payload.id), { ok: true, result: { data: "three" } });
+
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read(`globalThis.__batch`)), {
+    set: true,
+    res: { errMsg: "batchGetStorage:ok", dataList: [1, "three"] },
+  });
+  assert.deepEqual(plain(h.read(`globalThis.__batchSetRes`)), { errMsg: "batchSetStorage:ok" });
+});
+
+test("batch storage rejects a malformed list and fails the async call", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__batchErrors = [];
+    function captureBatch(fn) {
+      try { fn(); __batchErrors.push(null); } catch (error) { __batchErrors.push(error.code); }
+    }
+    captureBatch(function () { wx.batchSetStorageSync("nope"); });
+    captureBatch(function () { wx.batchSetStorageSync([{ key: "" }]); });
+    captureBatch(function () { wx.batchGetStorageSync([1]); });
+    captureBatch(function () { wx.batchGetStorageSync(); });
+  `);
+  assert.deepEqual(plain(h.read<Array<string | null>>("__batchErrors")), [
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+
+  h.evaluate(`
+    globalThis.__batchFail = "pending";
+    globalThis.__batchComplete = 0;
+    wx.batchSetStorage({
+      kvList: "nope",
+      fail: function (error) { globalThis.__batchFail = error.code; },
+      complete: function () { globalThis.__batchComplete += 1; },
+    }).then(function () { globalThis.__batchFail = "resolved"; }, function () {});
+  `);
+  await settle();
+  await settle();
+  assert.equal(h.read("__batchFail"), "API_INVALID_ARGUMENT");
+  assert.equal(h.read("__batchComplete"), 1);
+});

@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 163 | pass |
+| `@qchat/miniapp-service-runtime` | 165 | pass |
 | `@qchat/miniapp-view-runtime` | 117 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 59 | pass |
+| `@qchat/miniapp-device-host` | 60 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **700** | **fail 0** |
+| **Tổng** | **703** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -161,14 +161,14 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
-| 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 14 | 0 | 25 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 47 | 0 | 20 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 125 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **304** | **13** | **470** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **308** | **13** | **466** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -184,7 +184,10 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   NavigationController, query, tab rule, stack limit, lifecycle, `EventChannel`;
   bộ ba `onBeforeAppRoute`/`onAppRoute`/`onAppRouteDone`, cặp page load/unload và
   `wx.rewriteRoute` (đổi đích trước khi nạp module) dùng chung `routeEventId`.
-- **Storage**: sync + async, remove, clear, info, quota, lỗi corrupt.
+- **Storage**: sync + async, remove, clear, info, quota, lỗi corrupt; batch
+  `wx.batchSetStorageSync`/`wx.batchSetStorage` và
+  `wx.batchGetStorageSync`/`wx.batchGetStorage` chạy trên đúng các host call
+  một-key, theo thứ tự `kvList`/`keyList`.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
   progress; WebSocket lifecycle.
 - **UI**: toast/hideToast/loading/hideLoading được device host trả lời ngay và
@@ -234,6 +237,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
+| Batch storage chỉ atomic theo từng key | Lô lỗi giữa đường để lại các key đã ghi trước đó; async `wx.batchGetStorage` trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload, `dataList` theo thứ tự `keyList` và rỗng cho key thiếu | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |

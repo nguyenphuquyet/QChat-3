@@ -162,6 +162,42 @@ function commandFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that writes and reads several storage keys in one batch call. */
+function batchFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onBatch">Batch</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onBatch() {
+        wx.batchSetStorageSync([{ key: "a", value: 1 }, { key: "b", value: "two" }]);
+        const values = wx.batchGetStorageSync(["a", "b", "missing"]);
+        wx.batchSetStorage({
+          kvList: [{ key: "c", value: 3 }],
+          success: () => {
+            wx.batchGetStorage({
+              keyList: ["a", "c"],
+              success: (res) => this.setData({
+                note: values.join(",") + "|" + res.dataList.join(","),
+              }),
+              fail: (error) => this.setData({ note: "get:" + error.code }),
+            });
+          },
+          fail: (error) => this.setData({ note: "set:" + error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`batch fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -446,6 +482,31 @@ test("a canvas draw becomes a view.command and its reply answers the page", asyn
   for (let index = 0; index < 4; index += 1) await Promise.resolve();
   const flushed = must(device.command("timers", { now: Date.now() }));
   assert.ok(flushed.messages.some((entry) => entry.kind === "view.render"), "the draw callback should patch");
+});
+
+test("batch storage writes and reads several keys in one call", async () => {
+  const device = createDeviceHost(config({ files: batchFixture() }));
+  must(device.command("open", {}));
+  const envelope = must(device.command("event", tap("onBatch")));
+
+  const writes = envelope.messages.filter((entry) => entry.kind === "storage.write");
+  assert.deepEqual(
+    writes.map((entry) => entry.payload),
+    [
+      { op: "set", key: "a", value: 1 },
+      { op: "set", key: "b", value: "two" },
+    ],
+    "the sync batch writes each key through the single-key channel",
+  );
+
+  for (let index = 0; index < 6; index += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+  const flushed = must(device.command("timers", { now: Date.now() }));
+  assert.ok(
+    patchedText(flushed).includes("1,two,|1,3"),
+    `expected the batch round trip, got ${JSON.stringify(patchedText(flushed))}`,
+  );
+  const asyncWrite = flushed.messages.find((entry) => entry.kind === "storage.write");
+  assert.deepEqual(asyncWrite?.payload, { op: "set", key: "c", value: 3 });
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {
