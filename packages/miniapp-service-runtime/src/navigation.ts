@@ -8,7 +8,13 @@
  */
 
 import { ERROR_CODES, miniAppError, type ErrorCode, type MiniAppError } from "@qchat/miniapp-contracts";
-import type { NavigationKind, SdkRuntime } from "./sdk-runtime.js";
+import {
+  ROUTE_OPEN_TYPES,
+  resolveBeforeAppRoute,
+  routeEventRoute,
+  type NavigationKind,
+  type SdkRuntime,
+} from "./sdk-runtime.js";
 
 export interface NavigationResult {
   ok: boolean;
@@ -45,6 +51,7 @@ export function createNavigationController(options: NavigationOptions): Navigati
   const tabs = new Set(tabPages);
   const loaded = new Set<string>();
   let counter = 0;
+  let eventCounter = 0;
 
   function nextPageId(): string | null {
     counter += 1;
@@ -84,13 +91,27 @@ export function createNavigationController(options: NavigationOptions): Navigati
       if (kind === "switchTab" && !tabs.has(route)) {
         return { ok: false, error: miniAppError("NAVIGATION_NO_TAB_BAR", undefined, { route }) };
       }
-      const failed = load(route);
+      // Listeners see the route the host is about to execute; a rewrite moves
+      // the target before the module is loaded or a page id is allocated.
+      eventCounter += 1;
+      const context = resolveBeforeAppRoute(sdk, route, query, ROUTE_OPEN_TYPES[kind], `r${eventCounter}`);
+      const target = routeEventRoute(context);
+      if (!declared.has(target)) {
+        return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", undefined, { route: target }) };
+      }
+      if (kind === "switchTab" && !tabs.has(target)) {
+        return { ok: false, error: miniAppError("NAVIGATION_NO_TAB_BAR", undefined, { route: target }) };
+      }
+      if (kind === "switchTab" && Object.keys(context.query).length > 0) {
+        return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "switchTab does not accept a query.") };
+      }
+      const failed = load(target);
       if (failed) return { ok: false, error: failed };
 
       const pageId = nextPageId();
       if (pageId === null) return { ok: false, error: miniAppError("RUNTIME_CRASH", "The page id space is exhausted.") };
 
-      const result = sdk.navigate(kind, route, query, pageId, pageConfig?.(route));
+      const result = sdk.navigate(kind, target, context.query, pageId, pageConfig?.(target), context);
       if (!result.ok) return { ok: false, error: result.error ?? miniAppError("RUNTIME_SCRIPT_ERROR") };
       const value = readValue(result);
       if (!value.ok) return { ok: false, error: engineFailure(value.code, "NAVIGATION_INVALID_ROUTE") };
@@ -101,7 +122,8 @@ export function createNavigationController(options: NavigationOptions): Navigati
       if (!Number.isSafeInteger(delta) || delta < 1 || delta > 100) {
         return { ok: false, error: miniAppError("API_INVALID_ARGUMENT", "delta must be an integer from 1 to 100.") };
       }
-      const result = sdk.back(delta);
+      eventCounter += 1;
+      const result = sdk.back(delta, `r${eventCounter}`);
       if (!result.ok) return { ok: false, error: result.error ?? miniAppError("RUNTIME_SCRIPT_ERROR") };
       const value = readValue(result);
       if (!value.ok) return { ok: false, error: engineFailure(value.code, "NAVIGATION_STACK_LIMIT") };

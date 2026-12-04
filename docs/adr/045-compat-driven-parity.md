@@ -75,7 +75,13 @@ architecture.
    host pushes the `overlay` command and keeps the page call pending until the
    WebView replies through `__qchatViewCommand`; a dismissed sheet fails with
    `API_CANCELLED` and a page transition fails a pending dialog with
-   `VIEW_COMMAND_FAILED`. There is still no
+   `VIEW_COMMAND_FAILED`. Route events are engine state, not chrome: the host
+   fires `wx.onBeforeAppRoute` before it loads the target module or touches the
+   stack, so `wx.rewriteRoute` can replace the path/query synchronously (once per
+   event, never for `navigateBack`, `switchTab` only to a tab page, undeclared
+   routes refused); the engine then fires the page load/unload pairs around the
+   page lifecycles and `wx.onAppRoute`/`wx.onAppRouteDone` after the change, all
+   carrying one `routeEventId`. There is still no
    Flutter/Material title, tab bar, background, pull-down, toast, loading, modal
    or action-sheet surface (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 244,
+    "VERIFIED": 259,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 554,
+    "MISSING": 539,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 25,
+      "VERIFIED": 39,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 70,
+      "MISSING": 56,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 65,
+      "VERIFIED": 66,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 38,
+      "MISSING": 37,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 25,
+      "VERIFIED": 39,
       "IMPLEMENTED": 0,
       "PARTIAL": 18,
-      "MISSING": 70,
+      "MISSING": 56,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -140,10 +140,10 @@
       "NOT_APPLICABLE": 0
     },
     "2. Route": {
-      "VERIFIED": 9,
+      "VERIFIED": 10,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 18,
+      "MISSING": 17,
       "BLOCKED": 4,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -3187,11 +3187,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3207,11 +3215,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3227,11 +3243,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3247,11 +3271,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3267,11 +3299,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3287,11 +3327,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3307,11 +3355,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3327,11 +3383,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3347,11 +3411,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3367,11 +3439,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3387,11 +3467,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3407,11 +3495,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3427,11 +3523,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3447,11 +3551,19 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4550,11 +4662,19 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

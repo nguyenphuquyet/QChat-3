@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 146 | pass |
+| `@qchat/miniapp-service-runtime` | 155 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 69 | pass |
-| `@qchat/miniapp-device-host` | 46 | pass |
+| `@qchat/miniapp-device-host` | 47 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **667** | **fail 0** |
+| **Tổng** | **677** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -78,6 +78,16 @@ Test hành vi mới trong lượt này:
   huỷ trả `{confirm:false,cancel:true}`; sheet trả `tapIndex`, đóng thì page call
   fail `API_CANCELLED`; page transition fail dialog đang chờ với
   `VIEW_COMMAND_FAILED`; tham số sai bị host từ chối trước khi gửi command.
+- Route event PHASE 3: `wx.onBeforeAppRoute` chạy trước khi module trang được nạp
+  và trước mọi thay đổi page stack; `wx.rewriteRoute` chỉ hợp lệ khi gọi đồng bộ
+  trong callback đó, mỗi event một lần, từ chối `navigateBack`, từ chối
+  `switchTab` sang trang không phải tab và từ chối tuyến chưa khai báo;
+  `preserveQuery: true` giữ query gốc. `wx.onAppRoute` phát ngay sau khi trang
+  mở, `wx.onAppRouteDone` phát ở timer 0; `wx.onBeforePageLoad`/
+  `onAfterPageLoad` bọc `onLoad`, `wx.onBeforePageUnload`/`onAfterPageUnload`
+  bọc `onUnload`; bốn sự kiện trang và ba sự kiện app dùng chung
+  `routeEventId`. Rewrite đổi đích thật (module nạp và trang render là trang
+  mới), được kiểm bằng test device-host với DOM thật.
 
 ## 2. Tương thích theo section
 
@@ -86,8 +96,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 25 | 18 | 70 | 3 | 0 | 1 | 0 |
-| 2. Route | 49 | 9 | 0 | 18 | 4 | 3 | 15 | 0 |
+| 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
+| 2. Route | 49 | 10 | 0 | 17 | 4 | 3 | 15 | 0 |
 | 3. Giao diện | 98 | 56 | 0 | 20 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
@@ -98,7 +108,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **244** | **20** | **554** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **259** | **20** | **539** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -111,7 +121,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   chuỗi WebView → host → SDK với argument phẳng, có test cho dedupe, ngưỡng đáy
   và teardown listener.
 - **Route**: `navigateTo`/`redirectTo`/`switchTab`/`reLaunch`/`navigateBack` qua
-  NavigationController, query, tab rule, stack limit, lifecycle, `EventChannel`.
+  NavigationController, query, tab rule, stack limit, lifecycle, `EventChannel`;
+  bộ ba `onBeforeAppRoute`/`onAppRoute`/`onAppRouteDone`, cặp page load/unload và
+  `wx.rewriteRoute` (đổi đích trước khi nạp module) dùng chung `routeEventId`.
 - **Storage**: sync + async, remove, clear, info, quota, lỗi corrupt.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
   progress; WebSocket lifecycle.
@@ -142,6 +154,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
 | Modal/action sheet đã được WebView vẽ | `wx.showModal`/`wx.showActionSheet` chờ câu trả lời qua `__qchatViewCommand`; đóng sheet fail `API_CANCELLED`; page transition fail `VIEW_COMMAND_FAILED` | Đã xong; chưa xác minh trên thiết bị |
+| Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
@@ -156,7 +169,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 244/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (554), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 259/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (539), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

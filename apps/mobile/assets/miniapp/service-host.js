@@ -3787,6 +3787,16 @@ true;`;
   var nativeClearInterval = globalThis.clearInterval;
   var MAX_STACK = Number(host.maxPageStack) || 10;
   var TAB_PAGES = Array.isArray(host.tabPages) ? host.tabPages.slice() : [];
+  var ROUTE_PAGES = Array.isArray(host.routes) ? host.routes.map(normalizeRoute) : [];
+  // Route listeners live beside the app listeners: they are engine state, not
+  // host state, so wx.rewriteRoute can mutate the event the listeners see.
+  var routeListeners = {
+    beforeAppRoute: [], appRoute: [], appRouteDone: [],
+    beforePageLoad: [], afterPageLoad: [], beforePageUnload: [], afterPageUnload: []
+  };
+  var pendingRouteRewrite = null;
+  var activeRoute = null;
+  var routeSeq = 0;
   var FORBIDDEN = Object.create(null);
   FORBIDDEN["__proto__"] = 1;
   FORBIDDEN.prototype = 1;
@@ -3819,6 +3829,130 @@ true;`;
     return event;
   }
   function isTab(route) { return TAB_PAGES.indexOf(route) !== -1; }
+  function normalizeRoute(value) {
+    var text = String(value === undefined || value === null ? "" : value);
+    return text.charAt(0) === "/" ? text.slice(1) : text;
+  }
+  function routeDeclared(route) {
+    var normalized = normalizeRoute(route);
+    if (!normalized) return false;
+    if (ROUTE_PAGES.length > 0) return ROUTE_PAGES.indexOf(normalized) !== -1;
+    return Object.prototype.hasOwnProperty.call(pageDefs, normalized);
+  }
+  function webviewId() {
+    var top = stack[stack.length - 1];
+    if (!top) return 0;
+    var numeric = parseInt(String(top.pageId).slice(1), 10);
+    return isFinite(numeric) ? numeric : 0;
+  }
+  function newRouteEventId() {
+    routeSeq += 1;
+    return "r" + routeSeq;
+  }
+  // One route event object. wx.onBeforeAppRoute receives this exact object,
+  // so wx.rewriteRoute can change path/query in place before the host
+  // acts on it.
+  function routeEventContext(route, query, openType, routeEventId) {
+    return {
+      path: "/" + normalizeRoute(route),
+      query: query && typeof query === "object" ? clone(query) : {},
+      openType: String(openType || ""),
+      webviewId: webviewId(),
+      timeStamp: Date.now(),
+      renderer: "webview",
+      routeEventId: String(routeEventId || "") || newRouteEventId(),
+      notFound: false
+    };
+  }
+  function routeEventPayload(context) {
+    return {
+      path: context.path,
+      query: clone(context.query || {}),
+      openType: context.openType,
+      webviewId: webviewId(),
+      timeStamp: Date.now(),
+      renderer: "webview",
+      routeEventId: context.routeEventId,
+      notFound: context.notFound === true
+    };
+  }
+  function pageEventPayload(page, context) {
+    return {
+      page: page,
+      path: "/" + normalizeRoute(page.route),
+      query: clone(page.options || {}),
+      openType: context.openType,
+      routeEventId: context.routeEventId,
+      componentFramework: "exparser"
+    };
+  }
+  function fireRouteListeners(name, event) {
+    var list = routeListeners[name];
+    if (!list || list.length === 0) return;
+    var snapshot = list.slice();
+    for (var index = 0; index < snapshot.length; index += 1) {
+      try { snapshot[index](event); } catch (error) { /* one listener cannot stop the route */ }
+    }
+  }
+  function firePageEvent(name, page, context) {
+    if (!context) return;
+    fireRouteListeners(name, pageEventPayload(page, context));
+  }
+  // Run work with the route event that caused it, so page load/unload
+  // listeners see the same event id as the app route listeners.
+  function withRouteEvent(context, work) {
+    var previous = activeRoute;
+    activeRoute = context;
+    try {
+      return work();
+    } finally {
+      activeRoute = previous;
+    }
+  }
+  // The route finished: appRoute now, appRouteDone after the page has had
+  // its first paint (a zero-delay task, like onReady).
+  function completeRouteEvent(context) {
+    if (!context) return;
+    fireRouteListeners("appRoute", routeEventPayload(context));
+    nativeSetTimeout(function () {
+      fireRouteListeners("appRouteDone", routeEventPayload(context));
+    }, 0);
+  }
+  function decodeRouteQuery(text) {
+    var query = {};
+    if (!text) return query;
+    var parts = String(text).split("&");
+    var count = 0;
+    for (var index = 0; index < parts.length; index += 1) {
+      if (parts[index].length === 0) continue;
+      count += 1;
+      if (count > 32) return null;
+      var equals = parts[index].indexOf("=");
+      var key;
+      var value;
+      try {
+        key = decodeURIComponent((equals === -1 ? parts[index] : parts[index].slice(0, equals)).replace(/\+/g, "%20"));
+        value = equals === -1 ? "" : decodeURIComponent(parts[index].slice(equals + 1).replace(/\+/g, "%20"));
+      } catch (error) {
+        return null;
+      }
+      if (!key || key.length > 128 || value.length > 512) return null;
+      if (Object.prototype.hasOwnProperty.call(query, key)) return null;
+      query[key] = value;
+    }
+    return query;
+  }
+  function parseRoutePath(url) {
+    var text = String(url === undefined || url === null ? "" : url);
+    if (!text || text.length > 1024) return null;
+    var mark = text.indexOf("?");
+    var route = normalizeRoute(mark === -1 ? text : text.slice(0, mark));
+    if (!route || route.length > 256) return null;
+    var query = decodeRouteQuery(mark === -1 ? "" : text.slice(mark + 1));
+    if (query === null) return null;
+    return { route: route, query: query };
+  }
+
   var COMPONENT_CAPABILITIES = ${JSON.stringify(CAN_I_USE_COMPONENTS)};
   var PROPERTY_VALUES = ${JSON.stringify(CAN_I_USE_PROPERTY_VALUES)};
 
@@ -4671,10 +4805,12 @@ true;`;
 
   function unload(page) {
     var options = pageOptions(page);
+    firePageEvent("beforePageUnload", page, activeRoute);
     if (typeof options.onHide === "function") options.onHide.call(page);
     if (typeof options.onUnload === "function") options.onUnload.call(page);
     opened.delete(page.pageId);
     post("page.close", { pageId: page.pageId, route: page.route });
+    firePageEvent("afterPageUnload", page, activeRoute);
   }
 
   function routeFromUrl(url) {
@@ -4883,6 +5019,7 @@ true;`;
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
     page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
+    firePageEvent("beforePageLoad", page, activeRoute);
     try {
       if (typeof options.onLoad === "function") options.onLoad.call(page, clone(query || {}));
       if (typeof options.onShow === "function") options.onShow.call(page);
@@ -4890,6 +5027,7 @@ true;`;
       stack.pop();
       throw cause;
     }
+    firePageEvent("afterPageLoad", page, activeRoute);
     post("page.open", { pageId: pageId, route: route, data: clone(page.data) });
     opened.add(pageId);
     // onReady runs after the first render. The host handles page.open
@@ -4918,14 +5056,29 @@ true;`;
     }
   }
 
-  globalThis.__qchatOpenPage = function (route, query, pageId, config) {
-    return openPage(route, query, pageId, undefined, config);
+  // Shape the context the host passes for one route event; a missing context
+  // still gets an id, so every page load has a matching app route event.
+  function routeFromHost(json, route, query, openType) {
+    var raw = json && typeof json === "object" ? json : {};
+    var path = typeof raw.path === "string" && raw.path.length > 0 ? raw.path : route;
+    var values = raw.query && typeof raw.query === "object" ? raw.query : query;
+    var kind = typeof raw.openType === "string" && raw.openType.length > 0 ? raw.openType : openType;
+    return routeEventContext(path, values, kind, typeof raw.routeEventId === "string" ? raw.routeEventId : "");
+  }
+
+  globalThis.__qchatOpenPage = function (route, query, pageId, config, routeContext) {
+    var event = routeFromHost(routeContext, route, query, "appLaunch");
+    return withRouteEvent(event, function () {
+      var result = openPage(route, query, pageId, undefined, config);
+      if (result.ok) completeRouteEvent(event);
+      return result;
+    });
   };
 
   // One primitive for every navigation API. The host allocates the page id and
   // loads the page module before calling this; the engine owns lifecycle and the
   // stack, and reports each change as a page.* message.
-  globalThis.__qchatNavigate = function (kind, route, query, pageId, config) {
+  function navigateInternal(kind, route, query, pageId, config) {
     if (kind === "open") return openPage(route, query, pageId, undefined, config);
     if (!pageDefs[route]) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
 
@@ -4959,19 +5112,53 @@ true;`;
     }
 
     return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
+  }
+
+  globalThis.__qchatNavigate = function (kind, route, query, pageId, config, routeContext) {
+    var openType = kind === "open" ? "navigateTo"
+      : kind === "redirect" ? "redirectTo"
+        : kind === "reLaunch" ? "reLaunch" : "switchTab";
+    var event = routeFromHost(routeContext, route, query, openType);
+    return withRouteEvent(event, function () {
+      var result = navigateInternal(kind, route, query, pageId, config);
+      if (result.ok) completeRouteEvent(event);
+      return result;
+    });
   };
 
-  globalThis.__qchatBack = function (delta) {
+  globalThis.__qchatBack = function (delta, routeEventId) {
     var count = Math.max(1, Number(delta) || 1);
     if (stack.length <= 1) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
-    for (var step = 0; step < count && stack.length > 1; step += 1) {
-      unload(stack.pop());
+    var depth = Math.min(count, stack.length - 1);
+    var target = stack[stack.length - 1 - depth];
+    var event = routeFromHost(
+      null,
+      target ? target.route : "",
+      target ? target.options : {},
+      "navigateBack"
+    );
+    if (typeof routeEventId === "string" && routeEventId.length > 0) event.routeEventId = routeEventId;
+    // onBeforeAppRoute also precedes a back; wx.rewriteRoute refuses it
+    // because a back has no target URL to replace.
+    pendingRouteRewrite = { used: false, target: event };
+    try {
+      fireRouteListeners("beforeAppRoute", event);
+    } finally {
+      pendingRouteRewrite = null;
     }
-    var top = stack[stack.length - 1];
-    if (!top) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
-    if (typeof pageOptions(top).onShow === "function") pageOptions(top).onShow.call(top);
-    post("page.show", { pageId: top.pageId, route: top.route, data: clone(top.data) });
-    return { ok: true, pageId: top.pageId };
+    return withRouteEvent(event, function () {
+      for (var step = 0; step < count && stack.length > 1; step += 1) {
+        unload(stack.pop());
+      }
+      var top = stack[stack.length - 1];
+      if (!top) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
+      if (typeof pageOptions(top).onShow === "function") pageOptions(top).onShow.call(top);
+      post("page.show", { pageId: top.pageId, route: top.route, data: clone(top.data) });
+      event.path = "/" + normalizeRoute(top.route);
+      event.query = clone(top.options || {});
+      completeRouteEvent(event);
+      return { ok: true, pageId: top.pageId };
+    });
   };
 
   globalThis.__qchatClosePage = function (pageId) {
@@ -5214,6 +5401,113 @@ true;`;
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+
+  function routeListener(name) {
+    return function (callback) {
+      if (typeof callback === "function" && routeListeners[name].indexOf(callback) === -1) routeListeners[name].push(callback);
+    };
+  }
+  function removeRouteListener(name) {
+    return function (callback) {
+      var list = routeListeners[name];
+      if (callback === undefined) {
+        list.length = 0;
+        return;
+      }
+      var index = list.indexOf(callback);
+      if (index !== -1) list.splice(index, 1);
+    };
+  }
+  wx.onBeforeAppRoute = routeListener("beforeAppRoute");
+  wx.offBeforeAppRoute = removeRouteListener("beforeAppRoute");
+  wx.onAppRoute = routeListener("appRoute");
+  wx.offAppRoute = removeRouteListener("appRoute");
+  wx.onAppRouteDone = routeListener("appRouteDone");
+  wx.offAppRouteDone = removeRouteListener("appRouteDone");
+  wx.onBeforePageLoad = routeListener("beforePageLoad");
+  wx.offBeforePageLoad = removeRouteListener("beforePageLoad");
+  wx.onAfterPageLoad = routeListener("afterPageLoad");
+  wx.offAfterPageLoad = removeRouteListener("afterPageLoad");
+  wx.onBeforePageUnload = routeListener("beforePageUnload");
+  wx.offBeforePageUnload = removeRouteListener("beforePageUnload");
+  wx.onAfterPageUnload = routeListener("afterPageUnload");
+  wx.offAfterPageUnload = removeRouteListener("afterPageUnload");
+
+  // The host fires the three app-route events by calling this global. The
+  // return value is the effective target: wx.rewriteRoute may have changed
+  // path/query while beforeAppRoute was running.
+  globalThis.__qchatRouteEvent = function (name, json) {
+    if (!Object.prototype.hasOwnProperty.call(routeListeners, name)) {
+      return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    }
+    var raw = {};
+    try { raw = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { raw = {}; }
+    if (!raw || typeof raw !== "object") raw = {};
+    var route = typeof raw.path === "string" && raw.path.length > 0 ? raw.path : raw.route;
+    var event = routeFromHost(raw, route, raw.query, raw.openType);
+    if (name === "beforeAppRoute") {
+      var rewrite = { used: false, target: event };
+      pendingRouteRewrite = rewrite;
+      try {
+        fireRouteListeners(name, event);
+      } finally {
+        pendingRouteRewrite = null;
+      }
+      return {
+        ok: true,
+        path: event.path,
+        query: clone(event.query),
+        openType: event.openType,
+        routeEventId: event.routeEventId,
+        rewritten: rewrite.used
+      };
+    }
+    fireRouteListeners(name, event);
+    return {
+      ok: true,
+      path: event.path,
+      query: clone(event.query),
+      openType: event.openType,
+      routeEventId: event.routeEventId
+    };
+  };
+
+  // Callback-only, synchronous inside onBeforeAppRoute, once per event. The
+  // mutation happens before this returns; the callbacks run in a microtask so
+  // they behave like every other WeChat success/fail pair.
+  wx.rewriteRoute = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    function settle(ok, message) {
+      var value = { errMsg: "rewriteRoute:" + (ok ? "ok" : "fail " + message) };
+      microtask(function () {
+        if (ok) {
+          if (typeof opts.success === "function") opts.success(value);
+        } else if (typeof opts.fail === "function") {
+          opts.fail(value);
+        }
+        if (typeof opts.complete === "function") opts.complete(value);
+      });
+    }
+    var pending = pendingRouteRewrite;
+    if (!pending) return settle(false, "can only rewrite inside wx.onBeforeAppRoute");
+    if (pending.used) return settle(false, "the route event is already rewritten");
+    var parsed = parseRoutePath(opts.url);
+    if (!parsed) {
+      if (typeof opts.url !== "string" || opts.url.length === 0) return settle(false, "url must be a non-empty string");
+      return settle(false, "url is invalid");
+    }
+    if (!routeDeclared(parsed.route)) return settle(false, "the target page is not declared");
+    var openType = String(pending.target.openType || "");
+    if (openType === "navigateBack") return settle(false, "navigateBack cannot be rewritten");
+    if (openType === "switchTab" && !isTab(parsed.route)) return settle(false, "switchTab requires a tab page");
+    pending.used = true;
+    var rewritten = "/" + parsed.route;
+    var query = opts.preserveQuery === true ? clone(pending.target.query) : parsed.query;
+    pending.target.path = rewritten;
+    pending.target.query = query;
+    return settle(true, "");
+  };
+
   function channelNavigation(method, url, options, channel) {
     var opts = options && typeof options === "object" ? options : {};
     var route = routeFromUrl(url);
@@ -6159,6 +6453,15 @@ true;`;
 `;
 
   // packages/miniapp-service-runtime/src/sdk-runtime.ts
+  var ROUTE_EVENT_NAMES = [
+    "beforeAppRoute",
+    "appRoute",
+    "appRouteDone",
+    "beforePageLoad",
+    "afterPageLoad",
+    "beforePageUnload",
+    "afterPageUnload"
+  ];
   var MESSAGE_KINDS = [
     "page.open",
     "page.setData",
@@ -6173,12 +6476,13 @@ true;`;
   var COMPONENT_HANDLER = /^[A-Za-z_$][A-Za-z0-9_$]{0,127}$/;
   var PAGE_ID = /^p[0-9]{1,6}$/;
   function createSdkRuntime(options) {
-    const { engine, source, onMessage, onRequest, onSync, allowlist, tabPages, maxPageStack } = options;
+    const { engine, source, onMessage, onRequest, onSync, allowlist, tabPages, routes, maxPageStack } = options;
     let installed = false;
     const host2 = {
       currentRoute: "",
       maxPageStack: maxPageStack ?? 10,
       tabPages: tabPages ? [...tabPages] : [],
+      routes: routes ? [...routes] : [],
       sync(method, paramsJson) {
         if (!onSync) {
           return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "This host has no synchronous API channel." } });
@@ -6266,20 +6570,39 @@ true;`;
       appLaunch(input) {
         return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
       },
-      open(route, query, pageId, config) {
+      open(route, query, pageId, config, routeEvent) {
         if (!/^p[0-9]{1,6}$/.test(pageId)) {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
         }
-        return after(() => engine.call("__qchatOpenPage", [route, query, pageId, config ?? {}]));
+        return after(() => engine.call("__qchatOpenPage", [
+          route,
+          query,
+          pageId,
+          config ?? {},
+          routeEvent ? { ...routeEvent, query: { ...routeEvent.query } } : {}
+        ]));
       },
-      navigate(kind, route, query, pageId, config) {
+      navigate(kind, route, query, pageId, config, routeEvent) {
         if (!/^p[0-9]{1,6}$/.test(pageId)) {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
         }
         if (kind !== "open" && kind !== "redirect" && kind !== "reLaunch" && kind !== "switchTab") {
           return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "Unknown navigation kind."), durationMs: 0 };
         }
-        return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId, config ?? {}]));
+        return after(() => engine.call("__qchatNavigate", [
+          kind,
+          route,
+          query,
+          pageId,
+          config ?? {},
+          routeEvent ? { ...routeEvent, query: { ...routeEvent.query } } : {}
+        ]));
+      },
+      routeEvent(name, event) {
+        if (!ROUTE_EVENT_NAMES.includes(name)) {
+          return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown route event."), durationMs: 0 };
+        }
+        return after(() => engine.call("__qchatRouteEvent", [name, JSON.stringify(event)]));
       },
       deliver(event) {
         return after(() => engine.call("__qchatDeliver", [JSON.stringify(event)]));
@@ -6293,11 +6616,11 @@ true;`;
       closePage(pageId) {
         return after(() => engine.call("__qchatClosePage", [pageId]));
       },
-      back(delta = 1) {
+      back(delta = 1, routeEventId = "") {
         if (!Number.isSafeInteger(delta) || delta < 1) {
           return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "delta must be a positive integer."), durationMs: 0 };
         }
-        return after(() => engine.call("__qchatBack", [delta]));
+        return after(() => engine.call("__qchatBack", [delta, typeof routeEventId === "string" ? routeEventId : ""]));
       },
       clearTimers() {
         return after(() => engine.call("__qchatClearTimers", []));
@@ -6368,6 +6691,43 @@ true;`;
         return after(() => engine.call("__qchatTaskEvent", [taskId, event, JSON.stringify(data ?? {})]));
       }
     };
+  }
+  var ROUTE_OPEN_TYPES = {
+    open: "navigateTo",
+    redirect: "redirectTo",
+    reLaunch: "reLaunch",
+    switchTab: "switchTab"
+  };
+  function readRouteQuery(value) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+    const query = {};
+    for (const [key, raw] of Object.entries(value)) {
+      if (key.length === 0 || key.length > 128) return null;
+      if (typeof raw !== "string" || raw.length > 512) return null;
+      query[key] = raw;
+    }
+    return query;
+  }
+  function resolveBeforeAppRoute(sdk, route, query, openType, routeEventId) {
+    const context = {
+      path: `/${route.replace(/^\/+/, "")}`,
+      query: { ...query },
+      openType,
+      routeEventId
+    };
+    const result = sdk.routeEvent("beforeAppRoute", context);
+    if (!result.ok || typeof result.value !== "object" || result.value === null) return context;
+    const value = result.value;
+    const path = typeof value.path === "string" && value.path.length > 0 ? value.path : context.path;
+    const rewritten = readRouteQuery(value.query);
+    return {
+      ...context,
+      path: path.startsWith("/") ? path : `/${path}`,
+      query: rewritten ?? context.query
+    };
+  }
+  function routeEventRoute(context) {
+    return context.path.replace(/^\/+/, "");
   }
 
   // packages/miniapp-service-runtime/src/wxs-event.ts
@@ -6891,6 +7251,14 @@ true;`;
     const backgroundByPage = /* @__PURE__ */ new Map();
     const tabBarState = { visible: true, items: /* @__PURE__ */ new Map() };
     let pageDepth = 0;
+    let routeEventSeq = 0;
+    function nextRouteEventId() {
+      routeEventSeq += 1;
+      return `r${routeEventSeq}`;
+    }
+    function beforeAppRoute(route, query2, openType) {
+      return resolveBeforeAppRoute(sdk, route, query2, openType, nextRouteEventId());
+    }
     function push(message) {
       if (outbox.length >= MAX_MESSAGES) return;
       outbox.push(message);
@@ -7734,8 +8102,19 @@ true;`;
       if (kind === "switchTab" && !tabPages.includes(parsed.route)) {
         return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${parsed.route} is not a tab page.` } };
       }
-      if (!loadedModules.has(`${parsed.route}.js`)) {
-        const loaded = sdk.loadPage(parsed.route);
+      const context = beforeAppRoute(parsed.route, parsed.query, ROUTE_OPEN_TYPES[kind]);
+      const route = routeEventRoute(context);
+      if (!pkg.pages.has(route)) {
+        return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: `${route} is not declared.` } };
+      }
+      if (kind === "switchTab" && !tabPages.includes(route)) {
+        return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${route} is not a tab page.` } };
+      }
+      if (kind === "switchTab" && Object.keys(context.query).length > 0) {
+        return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "switchTab does not accept a query." } };
+      }
+      if (!loadedModules.has(`${route}.js`)) {
+        const loaded = sdk.loadPage(route);
         if (!loaded.ok) {
           return {
             ok: false,
@@ -7745,15 +8124,16 @@ true;`;
             }
           };
         }
-        loadedModules.add(`${parsed.route}.js`);
+        loadedModules.add(`${route}.js`);
       }
       pageSequence += 1;
       const step = sdk.navigate(
         kind,
-        parsed.route,
-        parsed.query,
+        route,
+        context.query,
         `p${pageSequence}`,
-        pkg.pages.get(parsed.route)?.config
+        pkg.pages.get(route)?.config,
+        context
       );
       const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
       if (refusal) return { ok: false, error: refusal };
@@ -7764,7 +8144,7 @@ true;`;
       return { ok: true };
     }
     function navigateBackTo(delta) {
-      const step = sdk.back(delta);
+      const step = sdk.back(delta, nextRouteEventId());
       const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
       if (refusal) return { ok: false, error: refusal };
       pageDepth = Math.max(1, pageDepth - delta);
@@ -8059,6 +8439,7 @@ true;`;
       source: { read: (path) => pkg.read(path) },
       allowlist: bridgeMethodAllowlist(),
       tabPages,
+      routes: [...pkg.pages.keys()],
       maxPageStack: 10,
       onMessage,
       onRequest,
@@ -8103,17 +8484,20 @@ true;`;
       booted = true;
     }
     function open(payload) {
-      const route = stringField(payload.route, "route", config.route);
+      const requested = stringField(payload.route, "route", config.route);
       const pageId = stringField(payload.pageId, "pageId", config.pageId);
-      if (!pkg.pages.has(route)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${route} is not declared by the package.`);
+      if (!pkg.pages.has(requested)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${requested} is not declared by the package.`);
       if (!PAGE_ID2.test(pageId)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `Invalid page id ${pageId}.`);
       boot();
+      const requestedQuery = payload.query === void 0 ? query : asObject(payload.query, "query");
+      const context = beforeAppRoute(requested, requestedQuery, "appLaunch");
+      const route = routeEventRoute(context);
+      if (!pkg.pages.has(route)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${route} is not declared by the package.`);
       if (!loadedModules.has(`${route}.js`)) {
         ensure(sdk.loadPage(route), `load ${route}`);
         loadedModules.add(`${route}.js`);
       }
-      const pageQuery = payload.query === void 0 ? query : asObject(payload.query, "query");
-      ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
+      ensure(sdk.open(route, context.query, pageId, pkg.pages.get(route)?.config, context), `open ${route}`);
       pageDepth = 1;
       pushChrome();
     }

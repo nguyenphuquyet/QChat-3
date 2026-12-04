@@ -58,6 +58,16 @@ export const SDK_SOURCE = String.raw`
   var nativeClearInterval = globalThis.clearInterval;
   var MAX_STACK = Number(host.maxPageStack) || 10;
   var TAB_PAGES = Array.isArray(host.tabPages) ? host.tabPages.slice() : [];
+  var ROUTE_PAGES = Array.isArray(host.routes) ? host.routes.map(normalizeRoute) : [];
+  // Route listeners live beside the app listeners: they are engine state, not
+  // host state, so wx.rewriteRoute can mutate the event the listeners see.
+  var routeListeners = {
+    beforeAppRoute: [], appRoute: [], appRouteDone: [],
+    beforePageLoad: [], afterPageLoad: [], beforePageUnload: [], afterPageUnload: []
+  };
+  var pendingRouteRewrite = null;
+  var activeRoute = null;
+  var routeSeq = 0;
   var FORBIDDEN = Object.create(null);
   FORBIDDEN["__proto__"] = 1;
   FORBIDDEN.prototype = 1;
@@ -90,6 +100,130 @@ export const SDK_SOURCE = String.raw`
     return event;
   }
   function isTab(route) { return TAB_PAGES.indexOf(route) !== -1; }
+  function normalizeRoute(value) {
+    var text = String(value === undefined || value === null ? "" : value);
+    return text.charAt(0) === "/" ? text.slice(1) : text;
+  }
+  function routeDeclared(route) {
+    var normalized = normalizeRoute(route);
+    if (!normalized) return false;
+    if (ROUTE_PAGES.length > 0) return ROUTE_PAGES.indexOf(normalized) !== -1;
+    return Object.prototype.hasOwnProperty.call(pageDefs, normalized);
+  }
+  function webviewId() {
+    var top = stack[stack.length - 1];
+    if (!top) return 0;
+    var numeric = parseInt(String(top.pageId).slice(1), 10);
+    return isFinite(numeric) ? numeric : 0;
+  }
+  function newRouteEventId() {
+    routeSeq += 1;
+    return "r" + routeSeq;
+  }
+  // One route event object. wx.onBeforeAppRoute receives this exact object,
+  // so wx.rewriteRoute can change path/query in place before the host
+  // acts on it.
+  function routeEventContext(route, query, openType, routeEventId) {
+    return {
+      path: "/" + normalizeRoute(route),
+      query: query && typeof query === "object" ? clone(query) : {},
+      openType: String(openType || ""),
+      webviewId: webviewId(),
+      timeStamp: Date.now(),
+      renderer: "webview",
+      routeEventId: String(routeEventId || "") || newRouteEventId(),
+      notFound: false
+    };
+  }
+  function routeEventPayload(context) {
+    return {
+      path: context.path,
+      query: clone(context.query || {}),
+      openType: context.openType,
+      webviewId: webviewId(),
+      timeStamp: Date.now(),
+      renderer: "webview",
+      routeEventId: context.routeEventId,
+      notFound: context.notFound === true
+    };
+  }
+  function pageEventPayload(page, context) {
+    return {
+      page: page,
+      path: "/" + normalizeRoute(page.route),
+      query: clone(page.options || {}),
+      openType: context.openType,
+      routeEventId: context.routeEventId,
+      componentFramework: "exparser"
+    };
+  }
+  function fireRouteListeners(name, event) {
+    var list = routeListeners[name];
+    if (!list || list.length === 0) return;
+    var snapshot = list.slice();
+    for (var index = 0; index < snapshot.length; index += 1) {
+      try { snapshot[index](event); } catch (error) { /* one listener cannot stop the route */ }
+    }
+  }
+  function firePageEvent(name, page, context) {
+    if (!context) return;
+    fireRouteListeners(name, pageEventPayload(page, context));
+  }
+  // Run work with the route event that caused it, so page load/unload
+  // listeners see the same event id as the app route listeners.
+  function withRouteEvent(context, work) {
+    var previous = activeRoute;
+    activeRoute = context;
+    try {
+      return work();
+    } finally {
+      activeRoute = previous;
+    }
+  }
+  // The route finished: appRoute now, appRouteDone after the page has had
+  // its first paint (a zero-delay task, like onReady).
+  function completeRouteEvent(context) {
+    if (!context) return;
+    fireRouteListeners("appRoute", routeEventPayload(context));
+    nativeSetTimeout(function () {
+      fireRouteListeners("appRouteDone", routeEventPayload(context));
+    }, 0);
+  }
+  function decodeRouteQuery(text) {
+    var query = {};
+    if (!text) return query;
+    var parts = String(text).split("&");
+    var count = 0;
+    for (var index = 0; index < parts.length; index += 1) {
+      if (parts[index].length === 0) continue;
+      count += 1;
+      if (count > 32) return null;
+      var equals = parts[index].indexOf("=");
+      var key;
+      var value;
+      try {
+        key = decodeURIComponent((equals === -1 ? parts[index] : parts[index].slice(0, equals)).replace(/\+/g, "%20"));
+        value = equals === -1 ? "" : decodeURIComponent(parts[index].slice(equals + 1).replace(/\+/g, "%20"));
+      } catch (error) {
+        return null;
+      }
+      if (!key || key.length > 128 || value.length > 512) return null;
+      if (Object.prototype.hasOwnProperty.call(query, key)) return null;
+      query[key] = value;
+    }
+    return query;
+  }
+  function parseRoutePath(url) {
+    var text = String(url === undefined || url === null ? "" : url);
+    if (!text || text.length > 1024) return null;
+    var mark = text.indexOf("?");
+    var route = normalizeRoute(mark === -1 ? text : text.slice(0, mark));
+    if (!route || route.length > 256) return null;
+    var query = decodeRouteQuery(mark === -1 ? "" : text.slice(mark + 1));
+    if (query === null) return null;
+    return { route: route, query: query };
+  }
+
   var COMPONENT_CAPABILITIES = ${JSON.stringify(CAN_I_USE_COMPONENTS)};
   var PROPERTY_VALUES = ${JSON.stringify(CAN_I_USE_PROPERTY_VALUES)};
 
@@ -942,10 +1076,12 @@ export const SDK_SOURCE = String.raw`
 
   function unload(page) {
     var options = pageOptions(page);
+    firePageEvent("beforePageUnload", page, activeRoute);
     if (typeof options.onHide === "function") options.onHide.call(page);
     if (typeof options.onUnload === "function") options.onUnload.call(page);
     opened.delete(page.pageId);
     post("page.close", { pageId: page.pageId, route: page.route });
+    firePageEvent("afterPageUnload", page, activeRoute);
   }
 
   function routeFromUrl(url) {
@@ -1154,6 +1290,7 @@ export const SDK_SOURCE = String.raw`
     page.selectComponent = function (selector) { return selectComponents(pageId, selector, false); };
     page.selectAllComponents = function (selector) { return selectComponents(pageId, selector, true); };
     stack.push(page);
+    firePageEvent("beforePageLoad", page, activeRoute);
     try {
       if (typeof options.onLoad === "function") options.onLoad.call(page, clone(query || {}));
       if (typeof options.onShow === "function") options.onShow.call(page);
@@ -1161,6 +1298,7 @@ export const SDK_SOURCE = String.raw`
       stack.pop();
       throw cause;
     }
+    firePageEvent("afterPageLoad", page, activeRoute);
     post("page.open", { pageId: pageId, route: route, data: clone(page.data) });
     opened.add(pageId);
     // onReady runs after the first render. The host handles page.open
@@ -1189,14 +1327,29 @@ export const SDK_SOURCE = String.raw`
     }
   }
 
-  globalThis.__qchatOpenPage = function (route, query, pageId, config) {
-    return openPage(route, query, pageId, undefined, config);
+  // Shape the context the host passes for one route event; a missing context
+  // still gets an id, so every page load has a matching app route event.
+  function routeFromHost(json, route, query, openType) {
+    var raw = json && typeof json === "object" ? json : {};
+    var path = typeof raw.path === "string" && raw.path.length > 0 ? raw.path : route;
+    var values = raw.query && typeof raw.query === "object" ? raw.query : query;
+    var kind = typeof raw.openType === "string" && raw.openType.length > 0 ? raw.openType : openType;
+    return routeEventContext(path, values, kind, typeof raw.routeEventId === "string" ? raw.routeEventId : "");
+  }
+
+  globalThis.__qchatOpenPage = function (route, query, pageId, config, routeContext) {
+    var event = routeFromHost(routeContext, route, query, "appLaunch");
+    return withRouteEvent(event, function () {
+      var result = openPage(route, query, pageId, undefined, config);
+      if (result.ok) completeRouteEvent(event);
+      return result;
+    });
   };
 
   // One primitive for every navigation API. The host allocates the page id and
   // loads the page module before calling this; the engine owns lifecycle and the
   // stack, and reports each change as a page.* message.
-  globalThis.__qchatNavigate = function (kind, route, query, pageId, config) {
+  function navigateInternal(kind, route, query, pageId, config) {
     if (kind === "open") return openPage(route, query, pageId, undefined, config);
     if (!pageDefs[route]) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
 
@@ -1230,19 +1383,53 @@ export const SDK_SOURCE = String.raw`
     }
 
     return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
+  }
+
+  globalThis.__qchatNavigate = function (kind, route, query, pageId, config, routeContext) {
+    var openType = kind === "open" ? "navigateTo"
+      : kind === "redirect" ? "redirectTo"
+        : kind === "reLaunch" ? "reLaunch" : "switchTab";
+    var event = routeFromHost(routeContext, route, query, openType);
+    return withRouteEvent(event, function () {
+      var result = navigateInternal(kind, route, query, pageId, config);
+      if (result.ok) completeRouteEvent(event);
+      return result;
+    });
   };
 
-  globalThis.__qchatBack = function (delta) {
+  globalThis.__qchatBack = function (delta, routeEventId) {
     var count = Math.max(1, Number(delta) || 1);
     if (stack.length <= 1) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
-    for (var step = 0; step < count && stack.length > 1; step += 1) {
-      unload(stack.pop());
+    var depth = Math.min(count, stack.length - 1);
+    var target = stack[stack.length - 1 - depth];
+    var event = routeFromHost(
+      null,
+      target ? target.route : "",
+      target ? target.options : {},
+      "navigateBack"
+    );
+    if (typeof routeEventId === "string" && routeEventId.length > 0) event.routeEventId = routeEventId;
+    // onBeforeAppRoute also precedes a back; wx.rewriteRoute refuses it
+    // because a back has no target URL to replace.
+    pendingRouteRewrite = { used: false, target: event };
+    try {
+      fireRouteListeners("beforeAppRoute", event);
+    } finally {
+      pendingRouteRewrite = null;
     }
-    var top = stack[stack.length - 1];
-    if (!top) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
-    if (typeof pageOptions(top).onShow === "function") pageOptions(top).onShow.call(top);
-    post("page.show", { pageId: top.pageId, route: top.route, data: clone(top.data) });
-    return { ok: true, pageId: top.pageId };
+    return withRouteEvent(event, function () {
+      for (var step = 0; step < count && stack.length > 1; step += 1) {
+        unload(stack.pop());
+      }
+      var top = stack[stack.length - 1];
+      if (!top) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
+      if (typeof pageOptions(top).onShow === "function") pageOptions(top).onShow.call(top);
+      post("page.show", { pageId: top.pageId, route: top.route, data: clone(top.data) });
+      event.path = "/" + normalizeRoute(top.route);
+      event.query = clone(top.options || {});
+      completeRouteEvent(event);
+      return { ok: true, pageId: top.pageId };
+    });
   };
 
   globalThis.__qchatClosePage = function (pageId) {
@@ -1485,6 +1672,113 @@ export const SDK_SOURCE = String.raw`
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+
+  function routeListener(name) {
+    return function (callback) {
+      if (typeof callback === "function" && routeListeners[name].indexOf(callback) === -1) routeListeners[name].push(callback);
+    };
+  }
+  function removeRouteListener(name) {
+    return function (callback) {
+      var list = routeListeners[name];
+      if (callback === undefined) {
+        list.length = 0;
+        return;
+      }
+      var index = list.indexOf(callback);
+      if (index !== -1) list.splice(index, 1);
+    };
+  }
+  wx.onBeforeAppRoute = routeListener("beforeAppRoute");
+  wx.offBeforeAppRoute = removeRouteListener("beforeAppRoute");
+  wx.onAppRoute = routeListener("appRoute");
+  wx.offAppRoute = removeRouteListener("appRoute");
+  wx.onAppRouteDone = routeListener("appRouteDone");
+  wx.offAppRouteDone = removeRouteListener("appRouteDone");
+  wx.onBeforePageLoad = routeListener("beforePageLoad");
+  wx.offBeforePageLoad = removeRouteListener("beforePageLoad");
+  wx.onAfterPageLoad = routeListener("afterPageLoad");
+  wx.offAfterPageLoad = removeRouteListener("afterPageLoad");
+  wx.onBeforePageUnload = routeListener("beforePageUnload");
+  wx.offBeforePageUnload = removeRouteListener("beforePageUnload");
+  wx.onAfterPageUnload = routeListener("afterPageUnload");
+  wx.offAfterPageUnload = removeRouteListener("afterPageUnload");
+
+  // The host fires the three app-route events by calling this global. The
+  // return value is the effective target: wx.rewriteRoute may have changed
+  // path/query while beforeAppRoute was running.
+  globalThis.__qchatRouteEvent = function (name, json) {
+    if (!Object.prototype.hasOwnProperty.call(routeListeners, name)) {
+      return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    }
+    var raw = {};
+    try { raw = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { raw = {}; }
+    if (!raw || typeof raw !== "object") raw = {};
+    var route = typeof raw.path === "string" && raw.path.length > 0 ? raw.path : raw.route;
+    var event = routeFromHost(raw, route, raw.query, raw.openType);
+    if (name === "beforeAppRoute") {
+      var rewrite = { used: false, target: event };
+      pendingRouteRewrite = rewrite;
+      try {
+        fireRouteListeners(name, event);
+      } finally {
+        pendingRouteRewrite = null;
+      }
+      return {
+        ok: true,
+        path: event.path,
+        query: clone(event.query),
+        openType: event.openType,
+        routeEventId: event.routeEventId,
+        rewritten: rewrite.used
+      };
+    }
+    fireRouteListeners(name, event);
+    return {
+      ok: true,
+      path: event.path,
+      query: clone(event.query),
+      openType: event.openType,
+      routeEventId: event.routeEventId
+    };
+  };
+
+  // Callback-only, synchronous inside onBeforeAppRoute, once per event. The
+  // mutation happens before this returns; the callbacks run in a microtask so
+  // they behave like every other WeChat success/fail pair.
+  wx.rewriteRoute = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    function settle(ok, message) {
+      var value = { errMsg: "rewriteRoute:" + (ok ? "ok" : "fail " + message) };
+      microtask(function () {
+        if (ok) {
+          if (typeof opts.success === "function") opts.success(value);
+        } else if (typeof opts.fail === "function") {
+          opts.fail(value);
+        }
+        if (typeof opts.complete === "function") opts.complete(value);
+      });
+    }
+    var pending = pendingRouteRewrite;
+    if (!pending) return settle(false, "can only rewrite inside wx.onBeforeAppRoute");
+    if (pending.used) return settle(false, "the route event is already rewritten");
+    var parsed = parseRoutePath(opts.url);
+    if (!parsed) {
+      if (typeof opts.url !== "string" || opts.url.length === 0) return settle(false, "url must be a non-empty string");
+      return settle(false, "url is invalid");
+    }
+    if (!routeDeclared(parsed.route)) return settle(false, "the target page is not declared");
+    var openType = String(pending.target.openType || "");
+    if (openType === "navigateBack") return settle(false, "navigateBack cannot be rewritten");
+    if (openType === "switchTab" && !isTab(parsed.route)) return settle(false, "switchTab requires a tab page");
+    pending.used = true;
+    var rewritten = "/" + parsed.route;
+    var query = opts.preserveQuery === true ? clone(pending.target.query) : parsed.query;
+    pending.target.path = rewritten;
+    pending.target.query = query;
+    return settle(true, "");
+  };
+
   function channelNavigation(method, url, options, channel) {
     var opts = options && typeof options === "object" ? options : {};
     var route = routeFromUrl(url);

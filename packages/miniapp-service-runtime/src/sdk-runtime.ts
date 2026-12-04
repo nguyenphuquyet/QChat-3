@@ -38,6 +38,36 @@ export type SyncApiResult =
 
 export type NavigationKind = "open" | "redirect" | "reLaunch" | "switchTab";
 
+/** Route event listeners the engine exposes; `rewriteRoute` only works in `beforeAppRoute`. */
+export type RouteEventName =
+  | "beforeAppRoute"
+  | "appRoute"
+  | "appRouteDone"
+  | "beforePageLoad"
+  | "afterPageLoad"
+  | "beforePageUnload"
+  | "afterPageUnload";
+
+export const ROUTE_EVENT_NAMES: readonly RouteEventName[] = [
+  "beforeAppRoute",
+  "appRoute",
+  "appRouteDone",
+  "beforePageLoad",
+  "afterPageLoad",
+  "beforePageUnload",
+  "afterPageUnload",
+];
+
+/** One route event, shared by the host and the engine so ids correlate. */
+export interface RouteEventContext {
+  path: string;
+  query: Record<string, string>;
+  openType: string;
+  routeEventId: string;
+  timeStamp?: number;
+  renderer?: string;
+}
+
 /** Task events the host may push into an engine-side task object. */
 export type TaskEventName = "progress" | "open" | "message" | "close" | "error";
 
@@ -54,6 +84,8 @@ export interface SdkRuntimeOptions {
   allowlist?: readonly string[];
   /** Tab pages, for `wx.switchTab` and tab-page reuse. */
   tabPages?: readonly string[];
+  /** Declared routes, so `wx.rewriteRoute` refuses an undeclared target. */
+  routes?: readonly string[];
   /** Engine-side page stack limit. */
   maxPageStack?: number;
 }
@@ -67,15 +99,24 @@ export interface SdkRuntime {
   /** Load one page module so its `Page()` call registers the definition. */
   loadPage(route: string): EngineEvaluation;
   appLaunch(options: { path: string; query?: Record<string, string> }): EngineEvaluation;
-  open(route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>): EngineEvaluation;
+  open(route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>, routeEvent?: RouteEventContext): EngineEvaluation;
   /** Open, replace, relaunch or switch a tab; the host loads the module first. */
-  navigate(kind: NavigationKind, route: string, query: Record<string, string>, pageId: string, config?: Record<string, unknown>): EngineEvaluation;
+  navigate(
+    kind: NavigationKind,
+    route: string,
+    query: Record<string, string>,
+    pageId: string,
+    config?: Record<string, unknown>,
+    routeEvent?: RouteEventContext,
+  ): EngineEvaluation;
+  /** Fire one route event inside the engine; only the host calls `beforeAppRoute`. */
+  routeEvent(name: RouteEventName, event: RouteEventContext): EngineEvaluation;
   deliver(event: Record<string, unknown>): EngineEvaluation;
   /** Run a view-driven page lifecycle (`onPageScroll`, `onReachBottom`, `onResize`, `onTabItemTap`). */
   pageLifecycle(handler: PageViewLifecycle, arg: Record<string, unknown>): EngineEvaluation;
   setData(patch: Record<string, unknown>): EngineEvaluation;
   closePage(pageId: string): EngineEvaluation;
-  back(delta?: number): EngineEvaluation;
+  back(delta?: number, routeEventId?: string): EngineEvaluation;
   clearTimers(): EngineEvaluation;
   /** Create or update a component instance; the result carries its data. */
   componentMount(input: { key: string; path: string; props: Record<string, unknown>; id?: string; className?: string }): EngineEvaluation;
@@ -110,13 +151,14 @@ const COMPONENT_HANDLER = /^[A-Za-z_$][A-Za-z0-9_$]{0,127}$/;
 const PAGE_ID = /^p[0-9]{1,6}$/;
 
 export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
-  const { engine, source, onMessage, onRequest, onSync, allowlist, tabPages, maxPageStack } = options;
+  const { engine, source, onMessage, onRequest, onSync, allowlist, tabPages, routes, maxPageStack } = options;
   let installed = false;
 
   const host = {
     currentRoute: "",
     maxPageStack: maxPageStack ?? 10,
     tabPages: tabPages ? [...tabPages] : [],
+    routes: routes ? [...routes] : [],
     sync(method: string, paramsJson: string): string {
       if (!onSync) {
         return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "This host has no synchronous API channel." } });
@@ -216,21 +258,41 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
       return after(() => engine.call("__qchatAppLaunch", [{ path: input.path, query: input.query ?? {} }]));
     },
 
-    open(route, query, pageId, config) {
+    open(route, query, pageId, config, routeEvent) {
       if (!/^p[0-9]{1,6}$/.test(pageId)) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
       }
-      return after(() => engine.call("__qchatOpenPage", [route, query, pageId, config ?? {}]));
+      return after(() => engine.call("__qchatOpenPage", [
+        route,
+        query,
+        pageId,
+        config ?? {},
+        routeEvent ? { ...routeEvent, query: { ...routeEvent.query } } : {},
+      ]));
     },
 
-    navigate(kind, route, query, pageId, config) {
+    navigate(kind, route, query, pageId, config, routeEvent) {
       if (!/^p[0-9]{1,6}$/.test(pageId)) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid page id."), durationMs: 0 };
       }
       if (kind !== "open" && kind !== "redirect" && kind !== "reLaunch" && kind !== "switchTab") {
         return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "Unknown navigation kind."), durationMs: 0 };
       }
-      return after(() => engine.call("__qchatNavigate", [kind, route, query, pageId, config ?? {}]));
+      return after(() => engine.call("__qchatNavigate", [
+        kind,
+        route,
+        query,
+        pageId,
+        config ?? {},
+        routeEvent ? { ...routeEvent, query: { ...routeEvent.query } } : {},
+      ]));
+    },
+
+    routeEvent(name, event) {
+      if (!ROUTE_EVENT_NAMES.includes(name)) {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Unknown route event."), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatRouteEvent", [name, JSON.stringify(event)]));
     },
 
     deliver(event) {
@@ -249,11 +311,11 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
       return after(() => engine.call("__qchatClosePage", [pageId]));
     },
 
-    back(delta = 1) {
+    back(delta = 1, routeEventId = "") {
       if (!Number.isSafeInteger(delta) || delta < 1) {
         return { ok: false, error: miniAppError("NAVIGATION_INVALID_ROUTE", "delta must be a positive integer."), durationMs: 0 };
       }
-      return after(() => engine.call("__qchatBack", [delta]));
+      return after(() => engine.call("__qchatBack", [delta, typeof routeEventId === "string" ? routeEventId : ""]));
     },
 
     clearTimers() {
@@ -335,4 +397,59 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
       return after(() => engine.call("__qchatTaskEvent", [taskId, event, JSON.stringify(data ?? {})]));
     },
   };
+}
+
+/** `openType` a route listener sees for each host navigation kind. */
+export const ROUTE_OPEN_TYPES: Readonly<Record<NavigationKind, string>> = {
+  open: "navigateTo",
+  redirect: "redirectTo",
+  reLaunch: "reLaunch",
+  switchTab: "switchTab",
+};
+
+function readRouteQuery(value: unknown): Record<string, string> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const query: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (key.length === 0 || key.length > 128) return null;
+    if (typeof raw !== "string" || raw.length > 512) return null;
+    query[key] = raw;
+  }
+  return query;
+}
+
+/**
+ * Fire `wx.onBeforeAppRoute` for a navigation the host is about to perform and
+ * return the effective target. The engine has already validated a rewrite; a
+ * failed dispatch leaves the original target in place, so a thrown listener can
+ * never block navigation.
+ */
+export function resolveBeforeAppRoute(
+  sdk: SdkRuntime,
+  route: string,
+  query: Record<string, string>,
+  openType: string,
+  routeEventId: string,
+): RouteEventContext {
+  const context: RouteEventContext = {
+    path: `/${route.replace(/^\/+/, "")}`,
+    query: { ...query },
+    openType,
+    routeEventId,
+  };
+  const result = sdk.routeEvent("beforeAppRoute", context);
+  if (!result.ok || typeof result.value !== "object" || result.value === null) return context;
+  const value = result.value as Record<string, unknown>;
+  const path = typeof value.path === "string" && value.path.length > 0 ? value.path : context.path;
+  const rewritten = readRouteQuery(value.query);
+  return {
+    ...context,
+    path: path.startsWith("/") ? path : `/${path}`,
+    query: rewritten ?? context.query,
+  };
+}
+
+/** A route event path (`/pages/A/A`) as the package route (`pages/A/A`). */
+export function routeEventRoute(context: RouteEventContext): string {
+  return context.path.replace(/^\/+/, "");
 }

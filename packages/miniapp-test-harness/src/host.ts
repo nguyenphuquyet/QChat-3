@@ -683,6 +683,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     source: { read: (path) => sample.read(path) },
     allowlist: bridgeMethodAllowlist(),
     tabPages,
+    routes: sample.app.pages,
     maxPageStack: 10,
     onRequest(request) {
       if (apiHost === null) throw new SampleError("an API request arrived before the API host was ready");

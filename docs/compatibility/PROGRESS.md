@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 0dfee0d
+Generated: 2026-12-04 — commit fa71041
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 244 |
+| VERIFIED | 259 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 554 |
+| MISSING | 539 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -28,8 +28,8 @@ Generated: 2026-12-04 — commit 0dfee0d
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
+| 1. Cơ bản | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
+| 2. Route | 49 | 10 | 0 | 0 | 17 | 4 | 3 | 15 | 0 | 0 |
 | 3. Giao diện | 98 | 56 | 0 | 0 | 20 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
@@ -46,8 +46,8 @@ Generated: 2026-12-04 — commit 0dfee0d
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 65 | 0 | 0 | 38 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 3 | 147 | 66 | 0 | 0 | 37 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -68,7 +68,7 @@ Generated: 2026-12-04 — commit 0dfee0d
 
 </details>
 
-<details><summary>PHASE 2: 70 MISSING</summary>
+<details><summary>PHASE 2: 56 MISSING</summary>
 
 - `wx.env`
 - `wx.openSystemBluetoothSetting`
@@ -90,20 +90,6 @@ Generated: 2026-12-04 — commit 0dfee0d
 - `wx.offLazyLoadError`
 - `wx.offAudioInterruptionEnd`
 - `wx.offAudioInterruptionBegin`
-- `wx.onBeforePageUnload`
-- `wx.onBeforePageLoad`
-- `wx.onBeforeAppRoute`
-- `wx.onAppRouteDone`
-- `wx.onAppRoute`
-- `wx.onAfterPageUnload`
-- `wx.onAfterPageLoad`
-- `wx.offBeforePageUnload`
-- `wx.offBeforePageLoad`
-- `wx.offBeforeAppRoute`
-- `wx.offAppRouteDone`
-- `wx.offAppRoute`
-- `wx.offAfterPageUnload`
-- `wx.offAfterPageLoad`
 - `console.debug`
 - `console.error`
 - `console.group`
@@ -143,9 +129,8 @@ Generated: 2026-12-04 — commit 0dfee0d
 
 </details>
 
-<details><summary>PHASE 3: 38 MISSING</summary>
+<details><summary>PHASE 3: 37 MISSING</summary>
 
-- `wx.rewriteRoute`
 - `wx.restartMiniProgram`
 - `wx.requestAutomaticRepayment`
 - `wx.openPhotoTopicView`
@@ -657,6 +642,7 @@ Generated: 2026-12-04 — commit 0dfee0d
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 8: route event và `wx.rewriteRoute` - bảy cặp `wx.on*Route*`/`wx.off*Route*` (`onBeforeAppRoute`, `onAppRoute`, `onAppRouteDone`, `onBeforePageLoad`, `onAfterPageLoad`, `onBeforePageUnload`, `onAfterPageUnload`) là state của engine; host phát `onBeforeAppRoute` trước khi nạp module và trước khi đổi page stack nên `wx.rewriteRoute` (chỉ trong callback, mỗi event một lần, từ chối `navigateBack`/`switchTab` ngoài tab/route chưa khai báo, `preserveQuery` giữ query gốc) đổi đích thật; engine phát `onAppRoute` ngay sau, `onAppRouteDone` ở timer 0, cặp load/unload bọc `onLoad`/`onUnload`; cả bảy dùng chung `routeEventId` host sinh ra | PHASE 3 | MISSING → VERIFIED 15 | `pnpm test:miniapp` (677 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 47, harness 63) | Chưa xác minh trên thiết bị; chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi, điều hướng bị host từ chối (sai URL/tab rule) không phát sự kiện nào |
 | 2026-12-04 | không rõ | PHASE 3 slice 7: modal/action sheet do WebView vẽ - `wx.showModal` (title/content, `showCancel`, `confirmText`/`cancelText`) và `wx.showActionSheet` (1-6 item, `itemColor`, `alertText`, hàng huỷ) đẩy `overlay` `view.command` và giữ page call chờ; `chrome.ts` dựng dialog trên mặt theo theme sáng/tối, chạm nút/mask để đóng; `client.ts` trả lời `__qchatViewCommand`, modal trả `{confirm,cancel}`, sheet trả `tapIndex`, đóng thì `API_CANCELLED`, đổi trang thì `VIEW_COMMAND_FAILED`; device-host đăng ký `pendingCommands` và để `answerViewCommand` trả kết quả SDK | PHASE 3 | Không đổi trạng thái; bổ sung hành vi cho `wx.showModal`/`wx.showActionSheet` | `pnpm --filter @qchat/miniapp-view-web test` (69), `@qchat/miniapp-device-host` (46), `@qchat/miniapp-service-runtime` (146) | Chưa xác minh trên thiết bị; dialog dựng bằng CSS, chưa có ảnh so sánh với WeChat |
 | 2026-12-04 | không rõ | PHASE 3 slice 6: toast/loading do WebView vẽ - `wx.showToast` (icon success/error/loading/none, duration, duration 0 giữ nguyên), `wx.hideToast` mới, `wx.showLoading` (mask chặn chạm) và `wx.hideLoading`; tag `view.command` mới `overlay` trong contracts, `chrome.ts` dựng DOM toast/loading trong chrome, `client.ts` áp lệnh overlay và xoá khi đổi trang, device-host trả lời SDK ngay và đẩy lệnh overlay thay vì gọi Dart host | PHASE 3 | MISSING → VERIFIED 1 (`wx.hideToast`); bổ sung hành vi cho `wx.showToast`/`wx.showLoading`/`wx.hideLoading` | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (65), `@qchat/miniapp-device-host` (45) | Chưa xác minh trên thiết bị; DOM toast/loading dựng bằng CSS, chưa có ảnh so sánh với WeChat |
 | 2026-12-04 | không rõ | PHASE 3 slice 5: pull-down refresh do WebView vẽ - `ViewPullDownRefresh` trong `view.chrome` từ `enablePullDownRefresh` của page config (màu nền/text style theo nền trang), `chrome.ts` dựng indicator dưới nav bar, `client.ts` theo dõi gesture chạm và phát `onPullDownRefresh`, `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng indicator, device-host route `qchat.page` thành `view.command` thay vì đẩy sang Dart | PHASE 3 | Không đổi trạng thái (start/stop đã VERIFIED); bổ sung hành vi | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (62), `@qchat/miniapp-device-host` (44), `@qchat/miniapp-test-harness` (63) | Chưa xác minh trên thiết bị; gesture dùng touch event của WebView, chưa có kiểm thử iOS rubber-band |

@@ -314,6 +314,26 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "Engine không có window/matchMedia nên observer luôn trả matches=false; chưa nối phép đo từ View Runtime.",
       "names": ["wx.createMediaQueryObserver", "createMediaQueryObserver"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/navigation.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/route-events.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
+      "names": [
+        "wx.onBeforeAppRoute", "wx.offBeforeAppRoute", "wx.onAppRoute", "wx.offAppRoute",
+        "wx.onAppRouteDone", "wx.offAppRouteDone", "wx.onBeforePageLoad", "wx.offBeforePageLoad",
+        "wx.onAfterPageLoad", "wx.offAfterPageLoad", "wx.onBeforePageUnload", "wx.offBeforePageUnload",
+        "wx.onAfterPageUnload", "wx.offAfterPageUnload", "wx.rewriteRoute"
+      ]
     }
   ],
   "statusGroups": [

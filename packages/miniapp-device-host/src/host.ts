@@ -65,7 +65,11 @@ import {
 import { formatDiagnostic } from "@qchat/miniapp-compiler/diagnostics";
 import { renderWxml, type ComponentRenderRequest } from "@qchat/miniapp-compiler/wxml-compiler";
 import {
+  ROUTE_OPEN_TYPES,
   createSdkRuntime,
+  resolveBeforeAppRoute,
+  routeEventRoute,
+  type RouteEventContext,
   type SdkBridgeRequest,
   type SdkMessage,
   type SdkRuntime,
@@ -403,6 +407,22 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const tabBarState: TabBarState = { visible: true, items: new Map() };
   /** Pages below the current one; a back affordance exists when this is > 1. */
   let pageDepth = 0;
+  /** Monotonic route event id; the engine and the host share it verbatim. */
+  let routeEventSeq = 0;
+
+  function nextRouteEventId(): string {
+    routeEventSeq += 1;
+    return `r${routeEventSeq}`;
+  }
+
+  /** Fire `wx.onBeforeAppRoute`; the engine returns the effective target. */
+  function beforeAppRoute(
+    route: string,
+    query: Record<string, string>,
+    openType: string,
+  ): RouteEventContext {
+    return resolveBeforeAppRoute(sdk, route, query, openType, nextRouteEventId());
+  }
 
   function push(message: DeviceMessage): void {
     if (outbox.length >= MAX_MESSAGES) return;
@@ -1417,8 +1437,21 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     if (kind === "switchTab" && !tabPages.includes(parsed.route)) {
       return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${parsed.route} is not a tab page.` } };
     }
-    if (!loadedModules.has(`${parsed.route}.js`)) {
-      const loaded = sdk.loadPage(parsed.route);
+    // The route listeners run once the event is accepted but before it has any
+    // effect, so `wx.rewriteRoute` can still replace the target.
+    const context = beforeAppRoute(parsed.route, parsed.query, ROUTE_OPEN_TYPES[kind]);
+    const route = routeEventRoute(context);
+    if (!pkg.pages.has(route)) {
+      return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: `${route} is not declared.` } };
+    }
+    if (kind === "switchTab" && !tabPages.includes(route)) {
+      return { ok: false, error: { code: "NAVIGATION_NO_TAB_BAR", message: `${route} is not a tab page.` } };
+    }
+    if (kind === "switchTab" && Object.keys(context.query).length > 0) {
+      return { ok: false, error: { code: "NAVIGATION_INVALID_ROUTE", message: "switchTab does not accept a query." } };
+    }
+    if (!loadedModules.has(`${route}.js`)) {
+      const loaded = sdk.loadPage(route);
       if (!loaded.ok) {
         return {
           ok: false,
@@ -1428,15 +1461,16 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
           },
         };
       }
-      loadedModules.add(`${parsed.route}.js`);
+      loadedModules.add(`${route}.js`);
     }
     pageSequence += 1;
     const step = sdk.navigate(
       kind,
-      parsed.route,
-      parsed.query,
+      route,
+      context.query,
       `p${pageSequence}`,
-      pkg.pages.get(parsed.route)?.config,
+      pkg.pages.get(route)?.config,
+      context,
     );
     const refusal = engineRefusal(step, "NAVIGATION_INVALID_ROUTE");
     if (refusal) return { ok: false, error: refusal };
@@ -1449,7 +1483,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
 
   /** `wx.navigateBack` and `<navigator open-type="navigateBack">` share this. */
   function navigateBackTo(delta: number): { ok: true } | { ok: false; error: { code: ErrorCode; message: string } } {
-    const step = sdk.back(delta);
+    const step = sdk.back(delta, nextRouteEventId());
     const refusal = engineRefusal(step, "NAVIGATION_STACK_LIMIT");
     if (refusal) return { ok: false, error: refusal };
     pageDepth = Math.max(1, pageDepth - delta);
@@ -1772,6 +1806,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     source: { read: (path) => pkg.read(path) },
     allowlist: bridgeMethodAllowlist(),
     tabPages,
+    routes: [...pkg.pages.keys()],
     maxPageStack: 10,
     onMessage,
     onRequest,
@@ -1819,17 +1854,22 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   function open(payload: Record<string, unknown>): void {
-    const route = stringField(payload.route, "route", config.route);
+    const requested = stringField(payload.route, "route", config.route);
     const pageId = stringField(payload.pageId, "pageId", config.pageId);
-    if (!pkg.pages.has(route)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${route} is not declared by the package.`);
+    if (!pkg.pages.has(requested)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${requested} is not declared by the package.`);
     if (!PAGE_ID.test(pageId)) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `Invalid page id ${pageId}.`);
     boot();
+    // The launch is a route event too, so it fires the same listeners before
+    // the first page module is loaded.
+    const requestedQuery = payload.query === undefined ? query : asObject(payload.query, "query") as Record<string, string>;
+    const context = beforeAppRoute(requested, requestedQuery, "appLaunch");
+    const route = routeEventRoute(context);
+    if (!pkg.pages.has(route)) throw new DeviceHostError("NAVIGATION_INVALID_ROUTE", `${route} is not declared by the package.`);
     if (!loadedModules.has(`${route}.js`)) {
       ensure(sdk.loadPage(route), `load ${route}`);
       loadedModules.add(`${route}.js`);
     }
-    const pageQuery = payload.query === undefined ? query : asObject(payload.query, "query") as Record<string, string>;
-    ensure(sdk.open(route, pageQuery, pageId, pkg.pages.get(route)?.config), `open ${route}`);
+    ensure(sdk.open(route, context.query, pageId, pkg.pages.get(route)?.config, context), `open ${route}`);
     pageDepth = 1;
     pushChrome();
   }

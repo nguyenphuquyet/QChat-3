@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 244 |
+| VERIFIED | 259 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 554 |
+| MISSING | 539 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6304,7 +6304,16 @@ the dialog on the theme surface with title/content and confirm/cancel buttons,
 and the sheet's items, `itemColor`, `alertText` and cancel row. A modal confirms
 `{confirm:true,cancel:false}` or cancels `{confirm:false,cancel:true}`; a sheet
 returns `tapIndex`, dismissal fails the page call with `API_CANCELLED`, and a
-page transition fails a pending dialog with `VIEW_COMMAND_FAILED`. PHASE 1
+page transition fails a pending dialog with `VIEW_COMMAND_FAILED`. PHASE 3 also
+delivered the route event pipeline: `wx.onBeforeAppRoute` runs before the target
+page module loads and before the stack changes, `wx.rewriteRoute` works only
+synchronously inside that callback once per event (refusing `navigateBack`, a
+`switchTab` target outside the tab list, and undeclared routes;
+`preserveQuery` keeps the original query), and the engine fires `wx.onAppRoute`
+as the page opens and `wx.onAppRouteDone` on a zero-delay timer.
+`wx.onBeforePageLoad`/`onAfterPageLoad` wrap `onLoad` and
+`wx.onBeforePageUnload`/`onAfterPageUnload` wrap `onUnload`; all seven event
+families share one `routeEventId`. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6335,7 +6344,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (667 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (677 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

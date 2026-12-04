@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Device host tests: the same code the phone runs, driven from Node.
  *
  * The host is engine-agnostic: it evaluates source in `globalThis` and the SDK
@@ -526,6 +526,128 @@ test("navigateTo opens the next page and navigateBack restores the first", () =>
   assert.ok(back);
   const backTree = (back.payload as { update: { tree?: RenderNode } }).update.tree;
   assert.ok(backTree && texts(backTree).includes("Count: 0"));
+});
+
+const ROUTE_START = "pages/start/start";
+const ROUTE_ONE = "pages/one/one";
+const ROUTE_TWO = "pages/two/two";
+
+/** An app that records every route event and rewrites `one` to `two`. */
+function routeFixture(): Record<string, string> {
+  function page(title: string, body: string): Record<string, string> {
+    const route = title.toLowerCase();
+    return {
+      [`pages/${route}/${route}.json`]: "{}",
+      [`pages/${route}/${route}.wxml`]: `<view class="page">
+  <text class="title">${title}</text>
+  <text class="events">{{events}}</text>
+  <button class="go" bindtap="onGo">Go</button>
+  <button class="dump" bindtap="onDump">Dump</button>
+  <button class="back" bindtap="onBack">Back</button>
+</view>`,
+      [`pages/${route}/${route}.js`]: `Page({
+        data: { events: "" },
+        ${body}
+        onGo() { wx.navigateTo({ url: "/${ROUTE_ONE}" }); },
+        onDump() { this.setData({ events: globalThis.__route.join("|") }); },
+        onBack() { wx.navigateBack(); },
+      });`,
+    };
+  }
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [ROUTE_START, ROUTE_ONE, ROUTE_TWO], qxColorScheme: "light" }),
+    "app.js": `
+      globalThis.__route = [];
+      function note(value) { globalThis.__route.push(value); }
+      wx.onBeforeAppRoute(function (res) {
+        note("before:" + res.openType + ":" + res.path);
+        if (res.path === "/${ROUTE_ONE}") {
+          wx.rewriteRoute({
+            url: "/${ROUTE_TWO}?from=rewrite",
+            success: function () { note("rewrite:ok"); },
+            fail: function (error) { note("rewrite:fail:" + error.errMsg); }
+          });
+        }
+      });
+      wx.onAppRoute(function (res) { note("route:" + res.path + ":" + res.openType); });
+      wx.onAppRouteDone(function (res) { note("done:" + res.path); });
+      wx.onBeforePageLoad(function (res) { note("load:" + res.path); });
+      wx.onAfterPageLoad(function (res) { note("loaded:" + res.path); });
+      wx.onBeforePageUnload(function (res) { note("unload:" + res.path); });
+      wx.onAfterPageUnload(function (res) { note("unloaded:" + res.path); });
+      App({ onLaunch: function () { note("launch"); } });
+    `,
+    ...page("Start", ""),
+    ...page("One", ""),
+    ...page("Two", ""),
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`route fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  delete sources[`${ROUTE_START}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+/** The text a `setData` patch wrote, joined. */
+function eventsText(envelope: DeviceEnvelope): string {
+  return patchedText(envelope).join("");
+}
+
+async function settle(): Promise<void> {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("route listeners and wx.rewriteRoute move a real navigation", async () => {
+  const device = createDeviceHost(config({ files: routeFixture(), route: ROUTE_START }));
+  must(device.command("boot"));
+  must(device.command("open", { route: ROUTE_START, pageId: "p1" }));
+  await settle();
+  must(device.command("timers", { now: Date.now() }));
+
+  // The launch route event also fires, before the first page renders.
+  const launch = must(device.command("event", tap("onDump")));
+  const launchEvents = eventsText(launch);
+  assert.match(launchEvents, new RegExp(`before:appLaunch:/${ROUTE_START}`));
+  assert.match(launchEvents, new RegExp(`load:/${ROUTE_START}`));
+  assert.match(launchEvents, new RegExp(`route:/${ROUTE_START}:appLaunch`));
+  assert.match(launchEvents, /done:\/pages\/start\/start/);
+
+  // `wx.navigateTo` targets `one`; the listener rewrites it to `two` before
+  // the module is loaded, so the rendered page is the rewritten one.
+  const opened = must(device.command("event", tap("onGo")));
+  const tree = rendered(opened);
+  assert.ok(texts(tree).includes("Two"), texts(tree).join("|"));
+  await settle();
+  must(device.command("timers", { now: Date.now() }));
+
+  const dump = must(device.command("event", tap("onDump")));
+  const events = eventsText(dump);
+  const order = [
+    `before:navigateTo:/${ROUTE_ONE}`,
+    `load:/${ROUTE_TWO}`,
+    `route:/${ROUTE_TWO}:navigateTo`,
+    "rewrite:ok",
+    `done:/${ROUTE_TWO}`,
+  ];
+  const at = order.map((entry) => events.indexOf(entry));
+  assert.ok(
+    at.every((index, position) => index !== -1 && (position === 0 || index > at[position - 1])),
+    `${JSON.stringify(order)} in ${events}`,
+  );
+  assert.equal(events.includes("rewrite:fail"), false);
+
+  // A back unloads the rewritten page and reports the target page.
+  const returned = must(device.command("event", tap("onBack")));
+  assert.ok(texts(rendered(returned)).includes("Start"));
+  await settle();
+  must(device.command("timers", { now: Date.now() }));
+  const backDump = eventsText(must(device.command("event", tap("onDump"))));
+  assert.match(backDump, new RegExp(`before:navigateBack:/${ROUTE_START}`));
+  assert.match(backDump, new RegExp(`unload:/${ROUTE_TWO}`));
+  assert.match(backDump, new RegExp(`unloaded:/${ROUTE_TWO}`));
+  assert.match(backDump, new RegExp(`route:/${ROUTE_START}:navigateBack`));
 });
 
 test("each page's stylesheet travels with the tree that starts it", () => {

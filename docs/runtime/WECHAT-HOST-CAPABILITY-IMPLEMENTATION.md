@@ -33,7 +33,7 @@ Nguồn số liệu: `docs/compatibility/wechat-runtime-implementation-inventory
 | Timer | Timer của engine, có `clearTimers` khi đóng trang | `packages/miniapp-device-host/src/timers.ts` |
 | UI cơ bản | Device host trả lời `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` và WebView vẽ overlay; `wx.showModal`/`wx.showActionSheet` chờ câu trả lời của WebView qua `__qchatViewCommand`; `miniapp_service_host.dart` chỉ còn là fallback | `packages/miniapp-device-host/src/host.ts` (`overlayRequest`, `answerViewCommand`), `packages/miniapp-view-web/src/chrome.ts` |
 | View | Cây WXML render trong WebView thật; `page.setData`, `component.setData`, canvas/map/camera command | `packages/miniapp-view-web`, device host |
-| Navigation | Stack trang, tab rule, URL query, giới hạn stack | `packages/miniapp-device-host/src/host.ts` |
+| Navigation | Stack trang, tab rule, URL query, giới hạn stack; `onBeforeAppRoute` phát trước khi nạp module/đổi stack nên `wx.rewriteRoute` đổi đích thật, `onAppRoute`/`onAppRouteDone` và cặp page load/unload dùng chung `routeEventId` | `packages/miniapp-device-host/src/host.ts`, `packages/miniapp-service-runtime/src/navigation.ts` |
 | Đóng gói | Đọc bundle đã xác minh, chặn path thoát package | `miniapp_package.dart`, `module-loader.ts` |
 | System info | `getSystemInfo`, `getDeviceInfo`, `getAppBaseInfo`, `getWindowInfo`, `getSystemSetting`, `getAppAuthorizeSetting`, `getAccountInfoSync` | device host `syncApi` + test |
 | Theme | `onThemeChange`, `qchat.setColorScheme` | service runtime + view runtime |

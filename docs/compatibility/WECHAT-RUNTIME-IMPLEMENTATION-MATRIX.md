@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 244 |
+| VERIFIED | 259 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 554 |
+| MISSING | 539 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -25,8 +25,8 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 65 | 0 | 0 | 38 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 3 | 147 | 66 | 0 | 0 | 37 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -149,20 +149,20 @@ Base library: 3.18.1 — total entries: 928
 | MP-0110 | `wx.offAudioInterruptionBegin` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0111 | `wx.offAppShow` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0112 | `wx.offAppHide` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0113 | `wx.onBeforePageUnload` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0114 | `wx.onBeforePageLoad` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0115 | `wx.onBeforeAppRoute` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0116 | `wx.onAppRouteDone` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0117 | `wx.onAppRoute` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0118 | `wx.onAfterPageUnload` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0119 | `wx.onAfterPageLoad` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0120 | `wx.offBeforePageUnload` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0121 | `wx.offBeforePageLoad` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0122 | `wx.offBeforeAppRoute` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0123 | `wx.offAppRouteDone` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0124 | `wx.offAppRoute` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0125 | `wx.offAfterPageUnload` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0126 | `wx.offAfterPageLoad` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0113 | `wx.onBeforePageUnload` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0114 | `wx.onBeforePageLoad` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0115 | `wx.onBeforeAppRoute` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0116 | `wx.onAppRouteDone` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0117 | `wx.onAppRoute` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0118 | `wx.onAfterPageUnload` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0119 | `wx.onAfterPageLoad` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0120 | `wx.offBeforePageUnload` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0121 | `wx.offBeforePageLoad` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0122 | `wx.offBeforeAppRoute` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0123 | `wx.offAppRouteDone` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0124 | `wx.offAppRoute` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0125 | `wx.offAfterPageUnload` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0126 | `wx.offAfterPageLoad` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0127 | `wx.setEnableDebug` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0128 | `wx.getRealtimeLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0129 | `wx.getLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
@@ -214,7 +214,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0175 | `UserCryptoManager.getLatestUserKey` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0176 | `UserCryptoManager.getRandomValues` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0177 | `wx.switchTab` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0178 | `wx.rewriteRoute` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0178 | `wx.rewriteRoute` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0179 | `wx.reLaunch` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0180 | `wx.redirectTo` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0181 | `wx.navigateTo` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
