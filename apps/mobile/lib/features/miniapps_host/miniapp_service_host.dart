@@ -276,6 +276,29 @@ abstract class MiniAppStorageSink {
   Future<void> clear();
 }
 
+/// One mutation the engine reported for the app's private file tree.
+class MiniAppFileOp {
+  const MiniAppFileOp.set(this.path, this.entry) : removed = false;
+  const MiniAppFileOp.remove(this.path) : entry = null, removed = true;
+
+  /// A normalized absolute path inside the sandbox (`/notes/a.txt`).
+  final String path;
+
+  /// The stored entry for a `set`: a `dir` or `file` object.
+  final Object? entry;
+  final bool removed;
+}
+
+/// Where the service persists the app's private file tree.
+///
+/// The engine answers `FileSystemManager` calls from its session copy and
+/// reports each mutation here, so a reload sees the same files. A host without
+/// a sink keeps the session copy and returns `API_UNSUPPORTED` for persistence,
+/// never a made-up file.
+abstract class MiniAppFileSink {
+  Future<void> apply(List<MiniAppFileOp> ops);
+}
+
 /// The `<page-meta>` values the device chrome outside the WebView can honour.
 ///
 /// The page itself already applied `background-color`, `page-style` and
@@ -340,6 +363,7 @@ class MiniAppHostConfig {
     required this.files,
     this.query = const <String, String>{},
     this.storage = const <String, Object?>{},
+    this.fileSystem = const <String, Object?>{},
     this.systemInfo = const <String, Object?>{},
     this.batteryInfo,
     this.appAuthorizeSetting,
@@ -364,6 +388,10 @@ class MiniAppHostConfig {
 
   final Map<String, String> query;
   final Map<String, Object?> storage;
+
+  /// The persisted private file tree the engine seeds `FileSystemManager` from.
+  final Map<String, Object?> fileSystem;
+
   final Map<String, Object?> systemInfo;
 
   /// Battery level and charging state measured by the platform. Null when the
@@ -393,6 +421,7 @@ class MiniAppHostConfig {
     'files': files,
     'query': query,
     'storage': storage,
+    'fileSystem': fileSystem,
     'systemInfo': systemInfo,
     if (batteryInfo != null) 'batteryInfo': batteryInfo,
     if (appAuthorizeSetting != null) 'appAuthorizeSetting': appAuthorizeSetting,
@@ -407,6 +436,7 @@ class MiniAppServiceHost {
     required String bundle,
     required MiniAppHostConfig config,
     required MiniAppStorageSink storage,
+    MiniAppFileSink? files,
     this.actions,
     this.onLog,
     this.onFailure,
@@ -414,12 +444,14 @@ class MiniAppServiceHost {
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
-       _storage = storage;
+       _storage = storage,
+       _files = files;
 
   final MiniAppJsEngine _engine;
   final String _bundle;
   final MiniAppHostConfig _config;
   final MiniAppStorageSink _storage;
+  final MiniAppFileSink? _files;
 
   /// The device surfaces this session may use; null means none.
   final MiniAppHostActions? actions;
@@ -653,6 +685,14 @@ class MiniAppServiceHost {
         } on Object catch (error) {
           _bridge?.reportError('STORAGE_WRITE_FAILED', '$error');
         }
+      case 'fs.write':
+        final payload = message['payload'];
+        if (payload is! Map<String, Object?>) return;
+        try {
+          await _applyFiles(payload);
+        } on Object catch (error) {
+          _bridge?.reportError('FS_WRITE_FAILED', '$error');
+        }
       case 'host.request':
         final payload = message['payload'];
         if (payload is Map<String, Object?>) await _answerRequest(payload);
@@ -690,6 +730,25 @@ class MiniAppServiceHost {
       case 'clear':
         await _storage.clear();
     }
+  }
+
+  Future<void> _applyFiles(Map<String, Object?> payload) async {
+    final sink = _files;
+    final raw = payload['ops'];
+    if (sink == null || raw is! List) return;
+    final ops = <MiniAppFileOp>[];
+    for (final item in raw) {
+      if (item is! Map<String, Object?>) continue;
+      final path = item['path'];
+      if (path is! String) continue;
+      if (item['op'] == 'remove') {
+        ops.add(MiniAppFileOp.remove(path));
+      } else if (item['op'] == 'set') {
+        ops.add(MiniAppFileOp.set(path, item['entry']));
+      }
+    }
+    if (ops.isEmpty) return;
+    await sink.apply(ops);
   }
 
   /// Answer one `host.request`. Only surfaces the device actually provides are

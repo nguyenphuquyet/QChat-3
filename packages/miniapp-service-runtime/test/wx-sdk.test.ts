@@ -12,6 +12,8 @@ interface Harness {
   messages: SdkMessage[];
   logs: Array<{ level: string; values: unknown[] }>;
   store: Map<string, string>;
+  fileSystem: Record<string, unknown>;
+  fsOps: Array<Record<string, unknown>>;
   host: Record<string, unknown>;
   evaluate(source: string): void;
   read<T>(expression: string): T;
@@ -25,6 +27,8 @@ function createHarness(): Harness {
   });
   const messages: SdkMessage[] = [];
   const store = new Map<string, string>();
+  const fileSystem: Record<string, unknown> = {};
+  const fsOps: Array<Record<string, unknown>> = [];
   const host: Record<string, unknown> = {
     currentRoute: "",
     maxPageStack: 3,
@@ -36,6 +40,25 @@ function createHarness(): Harness {
       const params = JSON.parse(String(paramsJson)) as Record<string, unknown>;
       if (method === "wx.setStorageSync") {
         store.set(String(params.key), JSON.stringify(params.data));
+        return JSON.stringify({ ok: true, result: {} });
+      }
+      if (method === "qchat.fs.load") {
+        return JSON.stringify({ ok: true, result: fileSystem });
+      }
+      if (method === "qchat.fs.save") {
+        const ops = Array.isArray(params.ops) ? params.ops : [];
+        for (const raw of ops as Array<Record<string, unknown>>) {
+          const path = typeof raw.path === "string" ? raw.path : "";
+          if (!path.startsWith("/")) continue;
+          if (raw.op === "remove") {
+            for (const key of Object.keys(fileSystem)) {
+              if (key === path || key.startsWith(`${path}/`)) delete fileSystem[key];
+            }
+          } else if (raw.op === "set" && raw.entry && typeof raw.entry === "object") {
+            fileSystem[path] = raw.entry;
+          }
+          fsOps.push(raw);
+        }
         return JSON.stringify({ ok: true, result: {} });
       }
       if (method === "wx.getStorageSync") {
@@ -113,6 +136,8 @@ function createHarness(): Harness {
     messages,
     logs,
     store,
+    fileSystem,
+    fsOps,
     host,
     evaluate,
     read<T>(expression: string): T {
@@ -546,7 +571,7 @@ test("tab bar APIs reject with API_UNSUPPORTED instead of doing nothing", async 
   assert.ok(!events.includes("resolved"));
 });
 
-test("audio and file manager fail loudly instead of returning a stub", () => {
+test("audio fails loudly while the file manager returns a real sandbox manager", () => {
   const h = createHarness();
   assert.equal(
     h.read<string>(
@@ -554,10 +579,157 @@ test("audio and file manager fail loudly instead of returning a stub", () => {
     ),
     "API_UNSUPPORTED",
   );
-  assert.equal(
-    h.read<string>(`(function () { try { wx.getFileSystemManager(); return "returned"; } catch (error) { return error.code; } })()`),
-    "API_UNSUPPORTED",
-  );
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    globalThis.__fsAgain = wx.getFileSystemManager();
+    globalThis.__surface = [
+      typeof __fs.access, typeof __fs.readFile, typeof __fs.readFileSync,
+      typeof __fs.writeFile, typeof __fs.writeFileSync, typeof __fs.mkdir,
+      typeof __fs.statSync, typeof __fs.rename, typeof __fs.rmdir,
+    ];
+  `);
+  assert.deepEqual(plain(h.read("__surface")), Array(9).fill("function"));
+  assert.equal(h.read("__fs === __fsAgain"), true);
+});
+
+test("FileSystemManager reads, writes, appends and stats inside its sandbox", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    __fs.writeFileSync("/notes.txt", "h\\u00e9llo");
+    globalThis.__text = __fs.readFileSync("/notes.txt", "utf8");
+    __fs.appendFileSync("/notes.txt", "!", "utf8");
+    globalThis.__appended = __fs.readFileSync("/notes.txt", "utf8");
+    globalThis.__size = __fs.statSync("/notes.txt").size;
+    globalThis.__isFile = __fs.statSync("/notes.txt").isFile();
+    __fs.writeFileSync("/bytes.bin", new Uint8Array([1, 2, 3]));
+    globalThis.__bytes = Array.prototype.slice.call(new Uint8Array(__fs.readFileSync("/bytes.bin")));
+    globalThis.__base64 = __fs.readFileSync("/notes.txt", "base64");
+    globalThis.__missing = (function () {
+      try { __fs.accessSync("/missing"); return "returned"; } catch (error) { return error.code; }
+    })();
+    globalThis.__escape = (function () {
+      try { __fs.readFileSync("/../secret", "utf8"); return "returned"; } catch (error) { return error.code; }
+    })();
+  `);
+
+  assert.equal(h.read("__text"), "héllo");
+  assert.equal(h.read("__appended"), "héllo!");
+  assert.equal(h.read("__size"), 7);
+  assert.equal(h.read("__isFile"), true);
+  assert.deepEqual(plain(h.read("__bytes")), [1, 2, 3]);
+  assert.equal(h.read("__base64"), "aMOpbGxvIQ==");
+  assert.equal(h.read("__missing"), "ENOENT");
+  assert.equal(h.read("__escape"), "EINVAL");
+
+  const stored = h.fileSystem["/notes.txt"] as { type: string; data: string; size: number };
+  assert.equal(stored.type, "file");
+  assert.equal(stored.size, 7);
+  assert.equal(Buffer.from(stored.data, "base64").toString("utf8"), "héllo!");
+  assert.ok(h.fsOps.some((op) => op.op === "set" && op.path === "/notes.txt"));
+});
+
+test("FileSystemManager loads a persisted tree handed in by the host", () => {
+  const h = createHarness();
+  h.fileSystem["/"] = { type: "dir", mtime: 1, atime: 1 };
+  h.fileSystem["/seed.txt"] = {
+    type: "file",
+    data: Buffer.from("seed", "utf8").toString("base64"),
+    size: 4,
+    mtime: 11,
+    atime: 12,
+  };
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    globalThis.__seed = __fs.readFileSync("/seed.txt", "utf8");
+    globalThis.__mtime = __fs.statSync("/seed.txt").mtime;
+  `);
+  assert.equal(h.read("__seed"), "seed");
+  assert.equal(h.read("__mtime"), 11);
+});
+
+test("FileSystemManager async calls settle through callbacks and Promises", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    globalThis.__log = [];
+    globalThis.__promise = "pending";
+    __fs.mkdir({
+      dirPath: "/notes",
+      success: function () { __log.push("mkdir"); },
+      fail: function (error) { __log.push("mkdir:" + error.code); },
+    });
+    __fs.writeFile({
+      filePath: "/notes/a.txt",
+      data: "one",
+      success: function () { __log.push("write"); },
+      fail: function (error) { __log.push("write:" + error.code); },
+    });
+    __fs.readFile({ filePath: "/notes/missing.txt", fail: function (error) { __log.push("read:" + error.code); } });
+    __fs.readFile({ filePath: "/notes/missing.txt" }).then(
+      function () { __promise = "resolved"; },
+      function (error) { __promise = error.code; }
+    );
+  `);
+  await settle();
+
+  assert.deepEqual(plain(h.read("__log")), ["mkdir", "write", "read:ENOENT"]);
+  assert.equal(h.read("__promise"), "ENOENT");
+});
+
+test("FileSystemManager copies, renames, truncates and removes trees", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__fs = wx.getFileSystemManager();
+    __fs.mkdirSync("/docs", true);
+    __fs.writeFileSync("/docs/a.txt", "one");
+    __fs.copyFileSync("/docs/a.txt", "/docs/b.txt");
+    __fs.renameSync("/docs/b.txt", "/docs/c.txt");
+    __fs.truncateSync("/docs/c.txt", 2);
+    globalThis.__list = __fs.readdirSync("/docs");
+    globalThis.__truncated = __fs.readFileSync("/docs/c.txt", "utf8");
+    __fs.unlinkSync("/docs/a.txt");
+    globalThis.__empty = (function () {
+      try { __fs.rmdirSync("/docs"); return "returned"; } catch (error) { return error.code; }
+    })();
+    __fs.rmdirSync("/docs", true);
+    globalThis.__gone = (function () {
+      try { __fs.statSync("/docs"); return "returned"; } catch (error) { return error.code; }
+    })();
+  `);
+
+  assert.deepEqual(plain(h.read("__list")), ["a.txt", "c.txt"]);
+  assert.equal(h.read("__truncated"), "on");
+  assert.equal(h.read("__empty"), "ENOTEMPTY");
+  assert.equal(h.read("__gone"), "ENOENT");
+  assert.equal(h.fileSystem["/docs"], undefined);
+  assert.equal(h.fileSystem["/docs/c.txt"], undefined);
+
+  h.evaluate(`
+    __fs.mkdirSync("/deep/a/b", true);
+    __fs.writeFileSync("/deep/a/b/data.txt", "x");
+    globalThis.__walk = __fs.statSync("/deep", true).map(function (stats) { return stats.path; }).sort();
+    globalThis.__dirFlag = __fs.statSync("/deep").isDirectory();
+  `);
+  assert.deepEqual(plain(h.read("__walk")), [
+    "/deep",
+    "/deep/a",
+    "/deep/a/b",
+    "/deep/a/b/data.txt",
+  ]);
+  assert.equal(h.read("__dirFlag"), true);
+  assert.ok(h.fsOps.some((op) => op.op === "remove" && op.path === "/docs"));
+
+  h.evaluate(`
+    __fs.mkdirSync("/top/sub", true);
+    __fs.writeFileSync("/top/sub/f.txt", "x");
+    globalThis.__ancestor = (function () {
+      try { __fs.renameSync("/top/sub", "/top"); return "returned"; } catch (error) { return error.code; }
+    })();
+    globalThis.__still = __fs.readFileSync("/top/sub/f.txt", "utf8");
+  `);
+  assert.equal(h.read("__ancestor"), "EINVAL");
+  assert.equal(h.read("__still"), "x");
 });
 
 test("uploadFile returns a task, carries the taskId and delivers progress", async () => {

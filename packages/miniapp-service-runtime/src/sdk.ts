@@ -148,6 +148,54 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < bytes.length; index += 1) text += String.fromCharCode(bytes[index]);
     return text;
   }
+  // The engine's text codec: the file manager and the string/ArrayBuffer APIs
+  // need UTF-8 without depending on TextEncoder, which QuickJS may not ship.
+  function utf8Encode(input) {
+    var source = String(input);
+    var bytes = [];
+    for (var index = 0; index < source.length; index += 1) {
+      var code = source.charCodeAt(index);
+      if (code >= 55296 && code <= 56319 && index + 1 < source.length) {
+        var next = source.charCodeAt(index + 1);
+        if (next >= 56320 && next <= 57343) {
+          code = 65536 + ((code - 55296) << 10) + (next - 56320);
+          index += 1;
+        }
+      }
+      if (code < 128) bytes.push(code);
+      else if (code < 2048) bytes.push(192 | (code >> 6), 128 | (code & 63));
+      else if (code < 65536) bytes.push(224 | (code >> 12), 128 | ((code >> 6) & 63), 128 | (code & 63));
+      else bytes.push(240 | (code >> 18), 128 | ((code >> 12) & 63), 128 | ((code >> 6) & 63), 128 | (code & 63));
+    }
+    return bytes;
+  }
+  function utf8Decode(bytes) {
+    var text = "";
+    for (var index = 0; index < bytes.length;) {
+      var first = bytes[index];
+      index += 1;
+      var code = 65533;
+      if (first < 128) code = first;
+      else if ((first & 224) === 192 && index < bytes.length) {
+        code = ((first & 31) << 6) | (bytes[index] & 63);
+        index += 1;
+      } else if ((first & 240) === 224 && index + 1 < bytes.length) {
+        code = ((first & 15) << 12) | ((bytes[index] & 63) << 6) | (bytes[index + 1] & 63);
+        index += 2;
+      } else if ((first & 248) === 240 && index + 2 < bytes.length) {
+        code = ((first & 7) << 18) | ((bytes[index] & 63) << 12) |
+          ((bytes[index + 1] & 63) << 6) | (bytes[index + 2] & 63);
+        index += 3;
+      }
+      if (code > 65535) {
+        code -= 65536;
+        text += String.fromCharCode(55296 + (code >> 10), 56320 + (code & 1023));
+      } else {
+        text += String.fromCharCode(code);
+      }
+    }
+    return text;
+  }
   function microtask(callback) {
     if (typeof globalThis.queueMicrotask === "function") globalThis.queueMicrotask(callback);
     else Promise.resolve().then(callback);
@@ -2253,13 +2301,484 @@ export const SDK_SOURCE = String.raw`
   };
 
   // Registered in the API registry so a package can discover them, but the
-  // runtime version has no audio surface and no file manager (ADR 015). They
-  // fail loudly instead of returning a half-working object.
+  // runtime version has no audio surface (ADR 015). It fails loudly instead of
+  // returning a half-working object.
   wx.createInnerAudioContext = function () {
     throw { code: "API_UNSUPPORTED", message: "wx.createInnerAudioContext is not available in this runtime version." };
   };
+
+  // ------------------------------------------------------ file manager ----
+  // WeChat's FileSystemManager. The tree lives inside the engine for the
+  // session and the device host mirrors every mutation to the app's private
+  // file store, so a reload sees the same files. Only paths under the user-data
+  // root are writable; a host without a file store keeps the session copy and
+  // never reports a file it does not have.
+  var fsEntries = null;
+  var fsManager = null;
+
+  function fsUserRoot() {
+    var root = wx.env && wx.env.USER_DATA_PATH;
+    return typeof root === "string" && root.length > 0 ? root : "qchat://usr";
+  }
+  function fsError(path, code, reason) {
+    var text = reason + (path ? ", " + path : "");
+    return { code: code, errMsg: text, message: text };
+  }
+  function fsNormalize(raw) {
+    if (typeof raw !== "string" || raw.length === 0) {
+      throw fsError("", "EINVAL", "path must be a non-empty string");
+    }
+    var text = raw;
+    var roots = [fsUserRoot(), "wxfile://usr", "qchat://usr"];
+    for (var index = 0; index < roots.length; index += 1) {
+      var root = roots[index];
+      if (text === root) { text = "/"; break; }
+      if (text.indexOf(root + "/") === 0) { text = text.slice(root.length); break; }
+    }
+    if (text.charAt(0) !== "/") {
+      throw fsError(raw, "EINVAL", "path must be absolute");
+    }
+    var parts = text.split("/");
+    var out = [];
+    for (var part = 0; part < parts.length; part += 1) {
+      var item = parts[part];
+      if (!item || item === ".") continue;
+      if (item === "..") {
+        if (out.length === 0) throw fsError(raw, "EINVAL", "path escapes the sandbox");
+        out.pop();
+        continue;
+      }
+      out.push(item);
+    }
+    return "/" + out.join("/");
+  }
+  function fsParent(path) {
+    if (path === "/") return "";
+    var cut = path.lastIndexOf("/");
+    return cut <= 0 ? "/" : path.slice(0, cut);
+  }
+  function fsName(path) {
+    if (path === "/") return "/";
+    return path.slice(path.lastIndexOf("/") + 1);
+  }
+  function fsLoad() {
+    if (fsEntries) return fsEntries;
+    var snapshot = {};
+    try {
+      var loaded = syncCall("qchat.fs.load", {});
+      if (loaded && typeof loaded === "object" && !Array.isArray(loaded)) snapshot = loaded;
+    } catch (error) {
+      snapshot = {};
+    }
+    fsEntries = {};
+    for (var key in snapshot) {
+      if (!Object.prototype.hasOwnProperty.call(snapshot, key)) continue;
+      var entry = snapshot[key];
+      if (!entry || typeof entry !== "object") continue;
+      if (entry.type === "dir") {
+        fsEntries[key] = { type: "dir", mtime: Number(entry.mtime) || 0, atime: Number(entry.atime) || 0 };
+      } else if (entry.type === "file" && typeof entry.data === "string") {
+        fsEntries[key] = {
+          type: "file",
+          data: entry.data,
+          size: typeof entry.size === "number" ? entry.size : base64Decode(entry.data).length,
+          mtime: Number(entry.mtime) || 0,
+          atime: Number(entry.atime) || 0
+        };
+      }
+    }
+    if (!fsEntries["/"]) fsEntries["/"] = { type: "dir", mtime: Date.now(), atime: Date.now() };
+    return fsEntries;
+  }
+  function fsCommit(ops) {
+    if (!ops || ops.length === 0) return;
+    try {
+      syncCall("qchat.fs.save", { ops: ops });
+    } catch (error) {
+      // The host has no persistent file store; the session tree still changed.
+    }
+  }
+  function fsEntry(path) {
+    return fsLoad()[path] || null;
+  }
+  function fsRequire(path, op) {
+    var entry = fsEntry(path);
+    if (!entry) throw fsError(path, "ENOENT", op + ":fail no such file or directory");
+    return entry;
+  }
+  function fsIsDescendant(path, parent) {
+    return parent === "/" ? path !== "/" : path.indexOf(parent + "/") === 0;
+  }
+  function fsChildren(path) {
+    var entries = fsLoad();
+    var names = [];
+    for (var key in entries) {
+      if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+      if (key !== "/" && fsParent(key) === path) names.push(fsName(key));
+    }
+    names.sort();
+    return names;
+  }
+  function fsRemoveTree(path) {
+    var entries = fsLoad();
+    for (var key in entries) {
+      if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+      if (key === path || fsIsDescendant(key, path)) delete entries[key];
+    }
+  }
+  function fsEnsureParent(path, op) {
+    var parent = fsParent(path);
+    if (!parent) throw fsError(path, "EINVAL", op + ":fail cannot write the sandbox root");
+    var entry = fsEntry(parent);
+    if (!entry) throw fsError(path, "ENOENT", op + ":fail parent directory does not exist");
+    if (entry.type !== "dir") throw fsError(path, "ENOTDIR", op + ":fail parent is not a directory");
+  }
+  function fsStringBytes(text, encoding) {
+    var name = typeof encoding === "string" && encoding ? encoding.toLowerCase() : "utf8";
+    if (name === "utf8" || name === "utf-8") return utf8Encode(text);
+    if (name === "base64") return base64Decode(text);
+    if (name === "hex") {
+      var hexBytes = [];
+      var clean = String(text).replace(/[^0-9a-fA-F]/g, "");
+      for (var index = 0; index + 1 < clean.length; index += 2) {
+        hexBytes.push(parseInt(clean.slice(index, index + 2), 16));
+      }
+      return hexBytes;
+    }
+    if (name === "ascii" || name === "binary" || name === "latin1") {
+      var out = [];
+      for (var position = 0; position < text.length; position += 1) out.push(text.charCodeAt(position) & 255);
+      return out;
+    }
+    if (name === "ucs2" || name === "ucs-2" || name === "utf16le" || name === "utf-16le") {
+      var wide = [];
+      for (var index2 = 0; index2 < text.length; index2 += 1) {
+        var code = text.charCodeAt(index2);
+        wide.push(code & 255, (code >> 8) & 255);
+      }
+      return wide;
+    }
+    return utf8Encode(text);
+  }
+  function fsBytesOf(data, encoding) {
+    if (typeof data === "string") return fsStringBytes(data, encoding);
+    if (typeof ArrayBuffer !== "undefined" && data instanceof ArrayBuffer) {
+      return Array.prototype.slice.call(new Uint8Array(data));
+    }
+    if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(data)) {
+      return Array.prototype.slice.call(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    }
+    if (data === undefined || data === null) return [];
+    return fsStringBytes(String(data), encoding);
+  }
+  function fsEncodeBytes(bytes, encoding) {
+    var name = typeof encoding === "string" && encoding ? encoding.toLowerCase() : "";
+    if (name === "base64") return base64Encode(bytes);
+    if (name === "hex") {
+      var hex = "";
+      for (var index = 0; index < bytes.length; index += 1) {
+        hex += (bytes[index] < 16 ? "0" : "") + bytes[index].toString(16);
+      }
+      return hex;
+    }
+    if (name === "ascii" || name === "binary" || name === "latin1") return binaryString(bytes);
+    if (name === "ucs2" || name === "ucs-2" || name === "utf16le" || name === "utf-16le") {
+      var text = "";
+      for (var index2 = 0; index2 + 1 < bytes.length; index2 += 2) {
+        text += String.fromCharCode(bytes[index2] | (bytes[index2 + 1] << 8));
+      }
+      return text;
+    }
+    return utf8Decode(bytes);
+  }
+  function fsBuffer(bytes) {
+    var buffer = new ArrayBuffer(bytes.length);
+    var view = new Uint8Array(buffer);
+    for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
+    return buffer;
+  }
+  globalThis.Stats = function Stats(entry, path) {
+    this.path = path;
+    this.size = entry.type === "file" ? (entry.size || 0) : 0;
+    this.mode = entry.type === "dir" ? 16877 : 33206;
+    this.mtime = entry.mtime || 0;
+    this.atime = entry.atime || 0;
+    this.__type = entry.type;
+  };
+  globalThis.Stats.prototype.isFile = function () { return this.__type === "file"; };
+  globalThis.Stats.prototype.isDirectory = function () { return this.__type === "dir"; };
+  function fsStats(path) {
+    return new globalThis.Stats(fsRequire(path, "stat"), path);
+  }
+  function fsAsync(options, run) {
+    var opts = options && typeof options === "object" ? options : {};
+    return observe(new Promise(function (resolve, reject) {
+      microtask(function () {
+        var value;
+        try {
+          value = run(opts);
+        } catch (error) {
+          if (typeof opts.fail === "function") opts.fail(error);
+          if (typeof opts.complete === "function") opts.complete(error);
+          reject(error);
+          return;
+        }
+        if (typeof opts.success === "function") opts.success(value);
+        if (typeof opts.complete === "function") opts.complete(value);
+        resolve(value);
+      });
+    }));
+  }
+  function createFileSystemManager() {
+    if (fsManager) return fsManager;
+
+    function readFile(path, encoding, position, length) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "readFile");
+      if (entry.type !== "file") throw fsError(path, "EISDIR", "readFile:fail is a directory");
+      entry.atime = Date.now();
+      var bytes = base64Decode(entry.data);
+      var start = typeof position === "number" && position > 0 ? Math.floor(position) : 0;
+      var count = typeof length === "number" && length >= 0 ? Math.floor(length) : bytes.length;
+      bytes = bytes.slice(start, start + count);
+      return encoding ? fsEncodeBytes(bytes, encoding) : fsBuffer(bytes);
+    }
+    function writeFile(path, data, encoding) {
+      var normalized = fsNormalize(path);
+      fsEnsureParent(normalized, "writeFile");
+      var existing = fsEntry(normalized);
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "writeFile:fail is a directory");
+      var bytes = fsBytesOf(data, encoding);
+      var entry = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[normalized] = entry;
+      fsCommit([{ op: "set", path: normalized, entry: entry }]);
+    }
+    function appendFile(path, data, encoding) {
+      var normalized = fsNormalize(path);
+      fsEnsureParent(normalized, "appendFile");
+      var existing = fsEntry(normalized);
+      if (existing && existing.type === "dir") throw fsError(path, "EISDIR", "appendFile:fail is a directory");
+      var before = existing ? base64Decode(existing.data) : [];
+      var bytes = before.concat(fsBytesOf(data, encoding));
+      var entry = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[normalized] = entry;
+      fsCommit([{ op: "set", path: normalized, entry: entry }]);
+    }
+    function truncateFile(path, length) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "truncate");
+      if (entry.type !== "file") throw fsError(path, "EISDIR", "truncate:fail is a directory");
+      var bytes = base64Decode(entry.data);
+      var target = typeof length === "number" && length >= 0 ? Math.floor(length) : 0;
+      if (target < bytes.length) bytes = bytes.slice(0, target);
+      else while (bytes.length < target) bytes.push(0);
+      var next = {
+        type: "file",
+        data: base64Encode(bytes),
+        size: bytes.length,
+        mtime: Date.now(),
+        atime: entry.atime
+      };
+      fsLoad()[normalized] = next;
+      fsCommit([{ op: "set", path: normalized, entry: next }]);
+    }
+    function mkdir(path, recursive) {
+      var normalized = fsNormalize(path);
+      if (normalized === "/") {
+        if (recursive) return;
+        throw fsError(path, "EEXIST", "mkdir:fail file already exists");
+      }
+      var existing = fsEntry(normalized);
+      if (existing) {
+        if (existing.type === "dir" && recursive) return;
+        throw fsError(path, "EEXIST", "mkdir:fail file already exists");
+      }
+      if (recursive) {
+        var parts = normalized.split("/");
+        var walk = "";
+        for (var index = 1; index < parts.length; index += 1) {
+          walk += "/" + parts[index];
+          var node = fsEntry(walk);
+          if (!node) {
+            var created = { type: "dir", mtime: Date.now(), atime: Date.now() };
+            fsLoad()[walk] = created;
+            fsCommit([{ op: "set", path: walk, entry: created }]);
+          } else if (node.type !== "dir") {
+            throw fsError(path, "ENOTDIR", "mkdir:fail a parent is not a directory");
+          }
+        }
+        return;
+      }
+      fsEnsureParent(normalized, "mkdir");
+      var dir = { type: "dir", mtime: Date.now(), atime: Date.now() };
+      fsLoad()[normalized] = dir;
+      fsCommit([{ op: "set", path: normalized, entry: dir }]);
+    }
+    function unlink(path) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "unlink");
+      if (entry.type === "dir") throw fsError(path, "EISDIR", "unlink:fail is a directory");
+      delete fsLoad()[normalized];
+      fsCommit([{ op: "remove", path: normalized }]);
+    }
+    function rmdir(path, recursive) {
+      var normalized = fsNormalize(path);
+      if (normalized === "/") throw fsError(path, "EINVAL", "rmdir:fail cannot remove the sandbox root");
+      var entry = fsRequire(normalized, "rmdir");
+      if (entry.type !== "dir") throw fsError(path, "ENOTDIR", "rmdir:fail not a directory");
+      if (!recursive && fsChildren(normalized).length > 0) {
+        throw fsError(path, "ENOTEMPTY", "rmdir:fail directory not empty");
+      }
+      fsRemoveTree(normalized);
+      fsCommit([{ op: "remove", path: normalized }]);
+    }
+    function readdir(path) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "readdir");
+      if (entry.type !== "dir") throw fsError(path, "ENOTDIR", "readdir:fail not a directory");
+      entry.atime = Date.now();
+      return fsChildren(normalized);
+    }
+    function access(path) {
+      fsRequire(fsNormalize(path), "access");
+    }
+    function statFile(path, recursive) {
+      var normalized = fsNormalize(path);
+      var entry = fsRequire(normalized, "stat");
+      if (!recursive || entry.type !== "dir") return fsStats(normalized);
+      var list = [fsStats(normalized)];
+      var entries = fsLoad();
+      for (var key in entries) {
+        if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        if (key !== normalized && fsIsDescendant(key, normalized)) list.push(fsStats(key));
+      }
+      return list;
+    }
+    function copyFile(srcPath, destPath) {
+      var from = fsNormalize(srcPath);
+      var to = fsNormalize(destPath);
+      var entry = fsRequire(from, "copyFile");
+      if (entry.type !== "file") throw fsError(srcPath, "EISDIR", "copyFile:fail is a directory");
+      fsEnsureParent(to, "copyFile");
+      var target = fsEntry(to);
+      if (target && target.type === "dir") throw fsError(destPath, "EISDIR", "copyFile:fail is a directory");
+      var copy = {
+        type: "file",
+        data: entry.data,
+        size: entry.size || 0,
+        mtime: Date.now(),
+        atime: Date.now()
+      };
+      fsLoad()[to] = copy;
+      fsCommit([{ op: "set", path: to, entry: copy }]);
+    }
+    function rename(oldPath, newPath) {
+      var from = fsNormalize(oldPath);
+      var to = fsNormalize(newPath);
+      if (from === "/") throw fsError(oldPath, "EINVAL", "rename:fail cannot move the sandbox root");
+      fsRequire(from, "rename");
+      if (from === to) return;
+      if (fsIsDescendant(to, from)) throw fsError(newPath, "EINVAL", "rename:fail cannot move a directory into itself");
+      if (fsIsDescendant(from, to)) throw fsError(newPath, "EINVAL", "rename:fail cannot replace an ancestor directory");
+      fsEnsureParent(to, "rename");
+      var entries = fsLoad();
+      var replacing = fsEntry(to);
+      if (replacing) fsRemoveTree(to);
+      var moving = [];
+      for (var key in entries) {
+        if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        if (key === from || fsIsDescendant(key, from)) moving.push(key);
+      }
+      var moved = [];
+      for (var index = 0; index < moving.length; index += 1) {
+        moved.push({ to: to + moving[index].slice(from.length), entry: entries[moving[index]] });
+      }
+      for (var index2 = 0; index2 < moving.length; index2 += 1) delete entries[moving[index2]];
+      var ops = [{ op: "remove", path: from }];
+      if (replacing) ops.push({ op: "remove", path: to });
+      for (var index3 = 0; index3 < moved.length; index3 += 1) {
+        entries[moved[index3].to] = moved[index3].entry;
+        ops.push({ op: "set", path: moved[index3].to, entry: moved[index3].entry });
+      }
+      fsCommit(ops);
+    }
+
+    var manager = {};
+    manager.access = function (options) {
+      return fsAsync(options, function (opts) { access(opts.path); });
+    };
+    manager.accessSync = function (path) { access(path); };
+    manager.appendFile = function (options) {
+      return fsAsync(options, function (opts) { appendFile(opts.filePath, opts.data, opts.encoding); });
+    };
+    manager.appendFileSync = function (path, data, encoding) { appendFile(path, data, encoding); };
+    manager.copyFile = function (options) {
+      return fsAsync(options, function (opts) { copyFile(opts.srcPath, opts.destPath); });
+    };
+    manager.copyFileSync = function (srcPath, destPath) { copyFile(srcPath, destPath); };
+    manager.mkdir = function (options) {
+      return fsAsync(options, function (opts) { mkdir(opts.dirPath, opts.recursive === true); });
+    };
+    manager.mkdirSync = function (dirPath, recursive) { mkdir(dirPath, recursive === true); };
+    manager.readdir = function (options) {
+      return fsAsync(options, function (opts) { return readdir(opts.dirPath); });
+    };
+    manager.readdirSync = function (dirPath) { return readdir(dirPath); };
+    manager.readFile = function (options) {
+      return fsAsync(options, function (opts) {
+        return readFile(opts.filePath, opts.encoding, opts.position, opts.length);
+      });
+    };
+    manager.readFileSync = function (filePath, encoding, position, length) {
+      if (typeof encoding === "number") {
+        length = position;
+        position = encoding;
+        encoding = undefined;
+      }
+      return readFile(filePath, encoding, position, length);
+    };
+    manager.rename = function (options) {
+      return fsAsync(options, function (opts) { rename(opts.oldPath, opts.newPath); });
+    };
+    manager.renameSync = function (oldPath, newPath) { rename(oldPath, newPath); };
+    manager.rmdir = function (options) {
+      return fsAsync(options, function (opts) { rmdir(opts.dirPath, opts.recursive === true); });
+    };
+    manager.rmdirSync = function (dirPath, recursive) { rmdir(dirPath, recursive === true); };
+    manager.stat = function (options) {
+      return fsAsync(options, function (opts) { return statFile(opts.path, opts.recursive === true); });
+    };
+    manager.statSync = function (path, recursive) { return statFile(path, recursive === true); };
+    manager.truncate = function (options) {
+      return fsAsync(options, function (opts) { truncateFile(opts.filePath, opts.length); });
+    };
+    manager.truncateSync = function (filePath, length) { truncateFile(filePath, length); };
+    manager.unlink = function (options) {
+      return fsAsync(options, function (opts) { unlink(opts.filePath); });
+    };
+    manager.unlinkSync = function (filePath) { unlink(filePath); };
+    manager.writeFile = function (options) {
+      return fsAsync(options, function (opts) { writeFile(opts.filePath, opts.data, opts.encoding); });
+    };
+    manager.writeFileSync = function (filePath, data, encoding) { writeFile(filePath, data, encoding); };
+
+    fsManager = manager;
+    return manager;
+  }
   wx.getFileSystemManager = function () {
-    throw { code: "API_UNSUPPORTED", message: "wx.getFileSystemManager is not available in this runtime version." };
+    return createFileSystemManager();
   };
 
   wx.getSystemInfoSync = function () {

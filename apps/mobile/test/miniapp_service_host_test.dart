@@ -98,6 +98,24 @@ class _RecordingStorage implements MiniAppStorageSink {
   }
 }
 
+class _RecordingFiles implements MiniAppFileSink {
+  final Map<String, Object?> entries = <String, Object?>{};
+  final List<String> operations = <String>[];
+
+  @override
+  Future<void> apply(List<MiniAppFileOp> ops) async {
+    for (final op in ops) {
+      if (op.removed) {
+        entries.remove(op.path);
+        operations.add('remove:${op.path}');
+      } else {
+        entries[op.path] = op.entry;
+        operations.add('set:${op.path}');
+      }
+    }
+  }
+}
+
 class _Harness {
   _Harness({
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
@@ -112,6 +130,7 @@ class _Harness {
       bundle: '/* fake device host bundle */',
       config: _config,
       storage: storage,
+      files: files,
       actions: actions,
       onPageMeta: onPageMeta,
     );
@@ -131,6 +150,7 @@ class _Harness {
   final MiniAppHostActions? actions;
   final List<String> loading = <String>[];
   final _RecordingStorage storage = _RecordingStorage();
+  final _RecordingFiles files = _RecordingFiles();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
   final List<String> toasts = <String>[];
@@ -376,6 +396,69 @@ void main() {
 
     expect(h.storage.values['k'], 'v');
     expect(h.storage.operations, <String>['set:k']);
+  });
+
+  test('boot carries the persisted file tree to the engine', () async {
+    final h = _Harness(
+      config: const MiniAppHostConfig(
+        appId: 'com.example.hello',
+        appVersion: '1.0.0',
+        runtimeVersion: '1.0.0',
+        baseLibraryVersion: '1.0.0',
+        sessionId: 'session_1',
+        route: 'pages/index/index',
+        pageId: 'p1',
+        theme: 'light',
+        files: <String, String>{'app.json': '{}'},
+        fileSystem: <String, Object?>{
+          '/': <String, Object?>{'type': 'dir', 'mtime': 1, 'atime': 1},
+        },
+      ),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final boot = h.fake.commands.first.payload;
+    expect(boot['fileSystem'], <String, Object?>{
+      '/': <String, Object?>{'type': 'dir', 'mtime': 1, 'atime': 1},
+    });
+  });
+
+  test('answers a file write behind the page', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'fs.write',
+                  'payload': <String, Object?>{
+                    'ops': <Object?>[
+                      <String, Object?>{
+                        'op': 'set',
+                        'path': '/notes.txt',
+                        'entry': <String, Object?>{
+                          'type': 'file',
+                          'data': 'aGk=',
+                          'size': 2,
+                        },
+                      },
+                      <String, Object?>{'op': 'remove', 'path': '/old.txt'},
+                    ],
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(h.files.operations, <String>['set:/notes.txt', 'remove:/old.txt']);
+    expect(h.files.entries['/notes.txt'], <String, Object?>{
+      'type': 'file',
+      'data': 'aGk=',
+      'size': 2,
+    });
   });
 
   test('shows a toast requested by wx.showToast and answers the call', () async {

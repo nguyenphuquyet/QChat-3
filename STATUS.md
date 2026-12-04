@@ -43,8 +43,8 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime coverage (PHASE 0-2):** 928-entry inventory generated from
-  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 145`,
-  `IMPLEMENTED 163`, `PARTIAL 8`, `MISSING 495`, `NOT_APPLICABLE 1`,
+  `wechat_miniprogram_runtime_functions_full.md`: `VERIFIED 171`,
+  `IMPLEMENTED 163`, `PARTIAL 8`, `MISSING 469`, `NOT_APPLICABLE 1`,
   `BLOCKED 45`, `UNSUPPORTED 20`, `DEFERRED 51`. PHASE 1 added route observers, performance/idle/log APIs,
   renderer probes, referrer/preload APIs, crypto manager, the editable modal,
   action sheet, clipboard, haptics, the loading HUD, the native renderer user
@@ -61,8 +61,9 @@
   `Animation.*` step set (3D, skew and matrix included), the legacy
   `CanvasContext` drawing surface, the tagged log managers, the real platform
   privacy state for `wx.getAppAuthorizeSetting`, the real device switches for
-  `wx.getSystemSetting`, the navigation EventChannel and the
-  `IntersectionObserver` margins/reference rect. PHASE 2 starts
+  `wx.getSystemSetting`, the navigation EventChannel, the
+  `IntersectionObserver` margins/reference rect and the sandbox
+  `FileSystemManager` tree persisted to `<app>/files.json`. PHASE 2 starts
   with `wx.exitMiniProgram` and `wx.restartMiniProgram`, which answer the page
   and then close or replace the session. Navigation-bar,
   background and tab-bar

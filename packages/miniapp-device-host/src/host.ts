@@ -95,6 +95,11 @@ export interface DeviceHostConfig {
   batteryInfo?: Record<string, unknown>;
   /** App privacy state measured by the Dart host. */
   appAuthorizeSetting?: Record<string, unknown>;
+  /**
+   * The app's private file tree: normalized path to entry. Files carry base64
+   * `data` and a byte `size`; directories carry only their timestamps.
+   */
+  fileSystem?: Record<string, unknown>;
 }
 
 export interface DeviceRequestMessage {
@@ -109,6 +114,12 @@ export interface DeviceStorageMessage {
   value?: unknown;
 }
 
+export interface DeviceFsMessage {
+  op: "set" | "remove";
+  path: string;
+  entry?: unknown;
+}
+
 export type DeviceMessage =
   | { kind: typeof VIEW_RENDER_EVENT; payload: RenderPayload }
   | { kind: typeof VIEW_THEME_EVENT; payload: { theme: ResolvedTheme } }
@@ -117,6 +128,7 @@ export type DeviceMessage =
   | { kind: "host.request"; payload: DeviceRequestMessage }
   | { kind: "host.pageMeta"; payload: { pageId: string; meta: PageMeta | null } }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
+  | { kind: "fs.write"; payload: { ops: DeviceFsMessage[] } }
   | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
 
 export interface DeviceEnvelope {
@@ -249,6 +261,18 @@ function stringField(value: unknown, what: string, fallback?: string): string {
   throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", `${what} must be a string.`);
 }
 
+/**
+ * Remove a path and every descendant from a flat tree, exactly as
+ * `rmdir({ recursive: true })` removes a directory: a file is deleted when its
+ * own path matches, a directory when its path equals or extends the target.
+ */
+function removeFsTree(tree: Record<string, unknown>, path: string): void {
+  const prefix = path + "/";
+  for (const key of Object.keys(tree)) {
+    if (key === path || key.startsWith(prefix)) delete tree[key];
+  }
+}
+
 function errorOf(cause: unknown): MiniAppError {
   if (cause instanceof DeviceHostError) return miniAppError(cause.code, cause.message);
   if (cause instanceof Error) {
@@ -282,6 +306,9 @@ export function splitUrl(url: string): { route: string; query: Record<string, st
 export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const query = config.query ?? {};
   const storage: Record<string, unknown> = { ...(config.storage ?? {}) };
+  // The file tree is mirrored to the page through qchat.fs.load/save. The host
+  // only validates and persists; the session copy in the SDK is the authority.
+  const fileSystem: Record<string, unknown> = { ...(config.fileSystem ?? {}) };
   const systemInfo = config.systemInfo ?? {};
 
   const pkg: DevicePackage = (() => {
@@ -751,6 +778,30 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
 
   function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
     switch (method) {
+      case "qchat.fs.load":
+        // The engine keeps the tree in memory for the session; the host hands it
+        // the persisted snapshot once and mirrors every later mutation back.
+        return { ok: true, result: fileSystem };
+      case "qchat.fs.save": {
+        const ops = Array.isArray(params.ops) ? params.ops : [];
+        const applied: DeviceFsMessage[] = [];
+        for (const item of ops) {
+          if (!item || typeof item !== "object") continue;
+          const op = item as { op?: unknown; path?: unknown; entry?: unknown };
+          if (typeof op.path !== "string") continue;
+          if (!op.path.startsWith("/") || op.path.length > 1024) continue;
+          if (op.op === "remove") {
+            if (op.path === "/") continue;
+            removeFsTree(fileSystem, op.path);
+            applied.push({ op: "remove", path: op.path });
+          } else if (op.op === "set" && isRecord(op.entry)) {
+            fileSystem[op.path] = op.entry;
+            applied.push({ op: "set", path: op.path, entry: op.entry });
+          }
+        }
+        if (applied.length > 0) push({ kind: "fs.write", payload: { ops: applied } });
+        return { ok: true };
+      }
       case "wx.getStorageSync": {
         const key = String(params.key ?? "");
         return { ok: true, result: Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : "" };

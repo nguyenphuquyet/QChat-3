@@ -133,6 +133,40 @@ function networkFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that loads a seeded file tree and reports its mutations. */
+function filesFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        const fs = wx.getFileSystemManager();
+        const seeded = fs.readFileSync("/seed.txt", "utf8");
+        fs.mkdirSync("/dir", true);
+        fs.writeFileSync("/made.txt", "made");
+        fs.renameSync("/made.txt", "/dir/made.txt");
+        fs.unlinkSync("/dir/made.txt");
+        fs.writeFileSync("/dir/kept.txt", "kept");
+        wx.setStorageSync("files", {
+          seeded,
+          list: fs.readdirSync("/dir"),
+          size: fs.statSync("/seed.txt").size,
+          isFile: fs.statSync("/seed.txt").isFile(),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`files fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 /** A page that exercises the batch storage APIs while it loads. */
 function batchFixture(): Record<string, string> {
   const sources: Record<string, string> = {
@@ -528,6 +562,56 @@ test("storage writes are reported and read back in the same session", () => {
   // A later read returns what the write-behind stored.
   const read = must(device.command("event", tap("onSave")));
   assert.equal(read.messages.some((entry) => entry.kind === "view.render"), false, "no change, no patch");
+});
+
+test("FileSystemManager seeds from the persisted tree and reports mutations", () => {
+  const device = createDeviceHost(
+    config({
+      files: filesFixture(),
+      fileSystem: {
+        "/": { type: "dir", mtime: 1, atime: 1 },
+        "/seed.txt": {
+          type: "file",
+          data: Buffer.from("seed", "utf8").toString("base64"),
+          size: 4,
+          mtime: 5,
+          atime: 6,
+        },
+      },
+    }),
+  );
+  const opened = must(device.command("open", {}));
+
+  const record = opened.messages
+    .filter((entry) => entry.kind === "storage.write")
+    .map((entry) => entry.payload as { op: string; key?: string; value?: unknown })
+    .find((entry) => entry.key === "files");
+  assert.ok(record, "the page should have stored its file results");
+  assert.deepEqual(record.value, {
+    seeded: "seed",
+    list: ["kept.txt"],
+    size: 4,
+    isFile: true,
+  });
+
+  const ops = opened.messages
+    .filter((entry) => entry.kind === "fs.write")
+    .flatMap(
+      (entry) =>
+        (entry.payload as { ops: Array<{ op: string; path: string }> }).ops,
+    );
+  assert.ok(
+    ops.some((op) => op.op === "set" && op.path === "/dir/kept.txt"),
+    "the final file write should be persisted",
+  );
+  assert.ok(
+    ops.some((op) => op.op === "remove" && op.path === "/dir/made.txt"),
+    "unlink should be persisted",
+  );
+  assert.ok(
+    ops.some((op) => op.op === "remove" && op.path === "/made.txt"),
+    "rename should remove the old path",
+  );
 });
 
 test("batch storage reads, writes and the async result stay in the session", async () => {

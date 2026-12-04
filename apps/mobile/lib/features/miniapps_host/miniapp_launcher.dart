@@ -22,6 +22,7 @@ import '../../core/localization/strings.dart';
 import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
 import 'miniapp_crash_reporter.dart';
+import 'miniapp_file_store.dart';
 import 'miniapp_host_screen.dart';
 import 'miniapp_installer.dart';
 import 'miniapp_js_engine.dart';
@@ -263,6 +264,8 @@ Future<void> openInstalledMiniApp(
     crashReporter?.setActive(identity);
     final storage = MiniAppAppStorage(directory: installed.appDirectory);
     final loaded = await storage.load();
+    final fileStore = MiniAppFileStore(directory: installed.appDirectory);
+    final fileTree = await fileStore.load();
     final bundle = await rootBundle.loadString(miniAppDeviceHostAsset);
     if (!context.mounted) return;
     await onOpened?.call();
@@ -284,6 +287,8 @@ Future<void> openInstalledMiniApp(
           files: installed.files,
           storage: storage,
           storedValues: loaded.values,
+          fileStore: fileStore,
+          fileEntries: fileTree.entries,
           bundle: bundle,
           identity: identity,
           telemetry: telemetry,
@@ -392,6 +397,8 @@ class _MiniAppSessionScreen extends StatefulWidget {
     required this.files,
     required this.storage,
     required this.storedValues,
+    required this.fileStore,
+    required this.fileEntries,
     required this.bundle,
     required this.identity,
     this.query = const <String, String>{},
@@ -411,6 +418,8 @@ class _MiniAppSessionScreen extends StatefulWidget {
   final Map<String, String> files;
   final MiniAppAppStorage storage;
   final Map<String, Object?> storedValues;
+  final MiniAppFileStore fileStore;
+  final Map<String, Object?> fileEntries;
   final String bundle;
   final MiniAppPackageIdentity identity;
   final MiniAppTelemetry? telemetry;
@@ -473,12 +482,14 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         theme: _theme ?? 'light',
         files: widget.files,
         storage: widget.storedValues,
+        fileSystem: widget.fileEntries,
         systemInfo: systemInfo,
         batteryInfo: batteryInfo,
         appAuthorizeSetting: appAuthorizeSetting,
         systemSetting: systemSetting,
       ),
       storage: widget.storage,
+      files: widget.fileStore,
       actions: _hostActions(bridge),
       onPageMeta: _onPageMeta,
       onFailure: (code, message) {
@@ -569,6 +580,8 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
               files: widget.files,
               storage: widget.storage,
               storedValues: widget.storedValues,
+              fileStore: widget.fileStore,
+              fileEntries: widget.fileEntries,
               bundle: widget.bundle,
               identity: widget.identity,
               telemetry: widget.telemetry,
