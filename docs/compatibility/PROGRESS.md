@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 0a16bce
+Generated: 2026-12-04 — commit a4c9542
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 263 |
+| VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 535 |
+| MISSING | 534 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -29,7 +29,7 @@ Generated: 2026-12-04 — commit 0a16bce
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| 2. Route | 49 | 10 | 0 | 0 | 17 | 4 | 3 | 15 | 0 | 0 |
+| 2. Route | 49 | 11 | 0 | 0 | 16 | 4 | 3 | 15 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 16 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit 0a16bce
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 70 | 0 | 0 | 33 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 32 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -129,7 +129,7 @@ Generated: 2026-12-04 — commit 0a16bce
 
 </details>
 
-<details><summary>PHASE 3: 33 MISSING</summary>
+<details><summary>PHASE 3: 32 MISSING</summary>
 
 - `wx.restartMiniProgram`
 - `wx.requestAutomaticRepayment`
@@ -137,7 +137,6 @@ Generated: 2026-12-04 — commit 0a16bce
 - `wx.openInquiriesTopic`
 - `wx.onEmbeddedMiniProgramHeightChange`
 - `wx.offEmbeddedMiniProgramHeightChange`
-- `wx.exitMiniProgram`
 - `wx.copyRealname`
 - `wx.updateShareMenu`
 - `wx.showShareMenu`
@@ -638,6 +637,7 @@ Generated: 2026-12-04 — commit 0a16bce
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 12: thoát Mini App - `wx.exitMiniProgram` chỉ nhận trong handler tap (gọi từ `onLoad`/timer trả `API_FAILED`), device host đẩy `host.request` và giữ page call chờ; `MiniAppHostBridge` có `close`/`canClose`, Dart trả success sau khi đóng màn hình Mini App rồi pop một lần dù page gọi lặp, host không có màn hình để đóng trả `API_UNSUPPORTED` | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (683 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 52, harness 63) + `flutter test test/miniapp_service_host_test.dart` (19 pass) | Chưa xác minh trên thiết bị; chỉ đóng màn hình Mini App của QChat, không phải tiến trình WeChat |
 | 2026-12-04 | không rõ | PHASE 3 slice 11: font do WebView nạp - `wx.loadFontFace` kiểm tra `family`/`source`/`desc`/`global`/`scopes` ở host rồi đẩy `view.command` tag `font` (`loadFontFace`) và giữ page call chờ; WebView nạp bằng `FontFace` + `document.fonts.add`, chỉ trả lời khi file đã nạp thật (lỗi thì `API_FAILED`), WebView không có `FontFace` trả `API_UNSUPPORTED`; chỉ nhận `scopes` chứa `webview` (`native` → `API_UNSUPPORTED`), `desc` giới hạn bảy khoá hợp lệ | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (682 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 70, device-host 51, harness 63) | Chưa xác minh trên thiết bị; font chỉ sống trong WebView, `global` là toàn document, nguồn remote phụ thuộc mạng WebView |
 | 2026-12-04 | không rõ | PHASE 3 slice 10: nút home trên nav bar - `view.chrome` mang `home`/`homeRoute`; WebView vẽ nút home bên trái nav bar (cạnh nút back khi có) trên mọi trang không phải trang đầu `app.json`, chạm nút gửi `__qchatNavigator` `reLaunch` tới route đó nên đi qua đúng navigation engine; `wx.hideHomeButton` tắt nút theo trang (cờ xoá khi trang đóng) và đẩy snapshot `view.chrome` mới ngay | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (680 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 50, harness 63) | Chưa xác minh trên thiết bị; nút home nằm bên trái nav bar thay vì capsule bên phải như WeChat; chỉ hiện trên trang không phải trang đầu `app.json` |
 | 2026-12-04 | không rõ | PHASE 3 slice 9: xác nhận trước khi rời trang - `wx.enableAlertBeforeUnload` lưu câu hỏi (1-128 ký tự) theo trang đang mở, `wx.disableAlertBeforeUnload` xoá; mọi lần rời trang bằng back (nút back trên nav bar, cử chỉ back, `wx.navigateBack`, `<navigator open-type="navigateBack">`) đi qua `requestBack`, đẩy `overlay` `showModal` của WebView với đúng câu hỏi và giữ page call/nav-bar ack chờ; huỷ thì fail `API_CANCELLED` và trang ở lại, xác nhận thì back thật chạy, back lần nữa khi dialog đang mở thì `API_FAILED`; điều hướng tiến không hỏi | PHASE 3 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (679 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 49, harness 63) | Chưa xác minh trên thiết bị; chỉ chặn back chứ không chặn điều hướng tiến; dialog là modal WebView nên nhãn nút là `OK`/`Cancel` |

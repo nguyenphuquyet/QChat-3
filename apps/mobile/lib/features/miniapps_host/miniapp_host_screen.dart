@@ -99,6 +99,7 @@ class MiniAppHostScreen extends StatefulWidget {
 class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   final MiniAppWebViewController _controller = MiniAppWebViewController();
   bool _ready = false;
+  bool _closing = false;
   String? _errorCode;
   String? _errorMessage;
 
@@ -145,6 +146,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           send: _controller.send,
           reportError: _showError,
           toast: _showToast,
+          close: _close,
         );
         onReady(bridge).catchError((Object error) {
           _showError('RUNTIME_CRASH', 'The service runtime failed: $error');
@@ -173,8 +175,13 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
   }
 
   void _close() {
+    // `wx.exitMiniProgram` and the capsule close button share this path; a page
+    // that asks twice in one tap must not pop the screen behind the Mini App.
+    if (_closing) return;
     final navigator = Navigator.of(context);
-    if (navigator.canPop()) navigator.pop();
+    if (!navigator.canPop()) return;
+    _closing = true;
+    navigator.pop();
   }
 
   /// The capsule's `···` menu: the app profile and the WeChat close action.

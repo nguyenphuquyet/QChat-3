@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 263,
+    "VERIFIED": 264,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 535,
+    "MISSING": 534,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 70,
+      "VERIFIED": 71,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 33,
+      "MISSING": 32,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -140,10 +140,10 @@
       "NOT_APPLICABLE": 0
     },
     "2. Route": {
-      "VERIFIED": 10,
+      "VERIFIED": 11,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 17,
+      "MISSING": 16,
       "BLOCKED": 4,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -5258,11 +5258,20 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Chỉ nhận khi gọi trong handler tap (bindtap/catchtap) như WeChat; gọi từ onLoad hoặc timer trả API_FAILED; device host đẩy host.request và Dart trả success sau khi đóng màn hình Mini App, host không có màn hình để đóng trả API_UNSUPPORTED; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

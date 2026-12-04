@@ -1929,3 +1929,56 @@ test("wx.loadFontFace waits for the WebView font and only accepts the webview sc
   await settle();
   assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["desc:API_INVALID_ARGUMENT"]);
 });
+
+/** A page that can ask to exit from a tap and from onLoad. */
+function exitFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text><button bindtap="onExit">Exit</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() { this.ask("outside"); },
+      onExit() { this.ask("tap"); },
+      ask(kind) {
+        wx.exitMiniProgram({
+          success: () => this.setData({ note: kind + ":ok" }),
+          fail: (error) => this.setData({ note: kind + ":" + error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`exit fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  delete sources[`${INDEX}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("wx.exitMiniProgram is a host request only from a tap handler", async () => {
+  const device = createDeviceHost(config({ files: exitFixture() }));
+  const opened = must(device.command("open", {}));
+
+  // onLoad is not a click: no request reaches the Dart host.
+  assert.equal(opened.messages.some((entry) => entry.kind === "host.request"), false);
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["outside:API_FAILED"]);
+
+  // A tap handler asks the host to close the screen and keeps the page call open.
+  const asked = must(device.command("event", tap("onExit")));
+  const request = asked.messages.find((entry) => entry.kind === "host.request");
+  assert.ok(request, "expected a host.request for wx.exitMiniProgram");
+  const payload = request.payload as { id: string; method: string; params: Record<string, unknown> };
+  assert.equal(payload.method, "wx.exitMiniProgram");
+  assert.match(payload.id, /^s[0-9]{1,9}$/);
+  assert.deepEqual(payload.params, {});
+  assert.equal(asked.messages.some((entry) => entry.kind === "view.render"), false);
+
+  // The Dart host answers after the screen is gone; the page call settles once.
+  must(device.command("respond", { id: payload.id, response: { ok: true, result: null } }));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["tap:ok"]);
+});

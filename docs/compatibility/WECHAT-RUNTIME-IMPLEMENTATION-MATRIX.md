@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 263 |
+| VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 535 |
+| MISSING | 534 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 70 | 0 | 0 | 33 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 32 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -239,7 +239,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0200 | `wx.offEmbeddedMiniProgramHeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0201 | `wx.navigateToMiniProgram` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0202 | `wx.navigateBackMiniProgram` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
-| MP-0203 | `wx.exitMiniProgram` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0203 | `wx.exitMiniProgram` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart` | `packages/miniapp-device-host/test/host.test.ts`<br>`apps/mobile/test/miniapp_service_host_test.dart` |
 | MP-0204 | `wx.copyRealname` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0205 | `wx.shareVideoToGroup` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0206 | `wx.shareImageToGroup` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |

@@ -379,6 +379,22 @@
       ],
       "limitation": "Font do WebView nạp bằng FontFace và API chỉ trả khi file đã nạp thật; WebView không có FontFace trả API_UNSUPPORTED; chỉ nhận scopes [\"webview\"] (native cần cache font của WeChat nên từ chối); global được nhận nhưng font là toàn document; nguồn remote phụ thuộc mạng của WebView; chưa xác minh trên thiết bị.",
       "names": ["wx.loadFontFace"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_host_screen.dart"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Chỉ nhận khi gọi trong handler tap (bindtap/catchtap) như WeChat; gọi từ onLoad hoặc timer trả API_FAILED; device host đẩy host.request và Dart trả success sau khi đóng màn hình Mini App, host không có màn hình để đóng trả API_UNSUPPORTED; chưa xác minh trên thiết bị.",
+      "names": ["wx.exitMiniProgram"]
     }
   ],
   "statusGroups": [

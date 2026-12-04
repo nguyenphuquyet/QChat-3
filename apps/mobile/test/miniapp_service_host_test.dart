@@ -102,6 +102,7 @@ class _Harness {
   _Harness({
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
     this.onPageMeta,
+    bool canClose = true,
   }) : fake = _FakeHost(responder: responder) {
     host = MiniAppServiceHost(
       engine: fake,
@@ -114,6 +115,7 @@ class _Harness {
       send: (message) async => sent.add(message),
       reportError: (code, message) => errors.add('$code: $message'),
       toast: toasts.add,
+      close: canClose ? () => closes += 1 : null,
     );
   }
 
@@ -123,6 +125,7 @@ class _Harness {
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
   final List<String> toasts = <String>[];
+  int closes = 0;
   late final MiniAppServiceHost host;
   late final MiniAppHostBridge bridge;
 
@@ -564,5 +567,76 @@ void main() {
     expect(metas, hasLength(2));
     expect(metas.first?.backgroundColor, '#101010');
     expect(metas.last, isNull);
+  });
+
+  test('closes the Mini App screen once for wx.exitMiniProgram', () async {
+    final h = _Harness(
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 's3',
+                    'method': 'wx.exitMiniProgram',
+                    'params': <String, Object?>{},
+                  },
+                },
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 's4',
+                    'method': 'wx.exitMiniProgram',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final responses = h.fake.commands
+        .where((command) => command.name == 'respond')
+        .toList();
+    expect(responses, hasLength(2));
+    for (final command in responses) {
+      final response = command.payload['response']! as Map<String, Object?>;
+      expect(response['ok'], isTrue);
+    }
+    // A page that asks twice in one tap must not pop the route behind the app.
+    expect(h.closes, 1);
+  });
+
+  test('refuses wx.exitMiniProgram when the host has no screen to close', () async {
+    final h = _Harness(
+      canClose: false,
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'host.request',
+                  'payload': <String, Object?>{
+                    'id': 's5',
+                    'method': 'wx.exitMiniProgram',
+                    'params': <String, Object?>{},
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    final response = h.fake.commands.last.payload['response']!
+        as Map<String, Object?>;
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_UNSUPPORTED',
+    );
+    expect(h.closes, 0);
   });
 }

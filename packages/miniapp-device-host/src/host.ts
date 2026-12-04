@@ -411,6 +411,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const homeHiddenByPage = new Set<string>();
   /** The confirm command that is still on screen, if any. */
   let pendingUnloadAsk: string | null = null;
+  /**
+   * The DOM event type whose handler is running. WeChat only allows
+   * `wx.exitMiniProgram` from a click, so the host checks this rather than
+   * accepting a close from onLoad or a timer.
+   */
+  let activeEventType: string | null = null;
   let commandSeq = 0;
   /** Metadata the active `<page-meta>` reported, per open page. */
   const pageMetaByPage = new Map<string, PageMeta>();
@@ -1738,6 +1744,25 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   /**
+   * `wx.exitMiniProgram`. Closing the host screen is the Dart host's job, so the
+   * call becomes a `host.request` that only answers after the screen is gone.
+   * WeChat allows it from a click only; a call from onLoad or a timer fails
+   * instead of silently closing the app.
+   */
+  function exitRequest(request: SdkBridgeRequest): boolean {
+    if (request.method !== "wx.exitMiniProgram") return false;
+    if (activeEventType !== "tap") {
+      respond(request.id, {
+        ok: false,
+        error: { code: "API_FAILED", message: "wx.exitMiniProgram must be called from a tap handler." },
+      });
+      return true;
+    }
+    push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
+    return true;
+  }
+
+  /**
    * `wx.loadFontFace`. The font belongs to the WebView, so the host forwards a
    * `font` command and keeps the page call pending until the view reports
    * whether the file actually loaded. Only the `webview` scope exists here;
@@ -1994,6 +2019,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (storageRequest(request)) return;
       if (unloadAlertRequest(request)) return;
       if (homeButtonRequest(request)) return;
+      if (exitRequest(request)) return;
       if (fontRequest(request)) return;
       if (overlayRequest(request)) return;
       if (viewCommandRequest(request)) return;
@@ -2122,19 +2148,24 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     const caught = payload.catch === true;
     const timeStamp = typeof payload.timeStamp === "number" ? payload.timeStamp : Date.now();
     if (currentPageId === null) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "an event arrived before a page opened.");
-    routeEvent({
-      handler,
-      type,
-      detail: detail as Record<string, unknown>,
-      dataset,
-      target,
-      currentTarget,
-      ...(mark ? { mark } : {}),
-      catch: caught,
-      timeStamp,
-      ...(touches ? { touches } : {}),
-      ...(changedTouches ? { changedTouches } : {}),
-    });
+    activeEventType = type;
+    try {
+      routeEvent({
+        handler,
+        type,
+        detail: detail as Record<string, unknown>,
+        dataset,
+        target,
+        currentTarget,
+        ...(mark ? { mark } : {}),
+        catch: caught,
+        timeStamp,
+        ...(touches ? { touches } : {}),
+        ...(changedTouches ? { changedTouches } : {}),
+      });
+    } finally {
+      activeEventType = null;
+    }
     flushPending();
   }
 

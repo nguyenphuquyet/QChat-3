@@ -20,19 +20,22 @@ import 'miniapp_js_engine.dart';
 /// The bundle protocol this Dart host speaks. The JS side reports it on boot.
 const int miniAppServiceHostProtocol = 1;
 
-/// The host's side of the page bridge: send, report a failure, toast.
+/// The host's side of the page bridge: send, report a failure, toast, close.
 class MiniAppHostBridge {
   MiniAppHostBridge({
     required Future<void> Function(String messageJson) send,
     required void Function(String code, String message) reportError,
     required void Function(String message) toast,
+    void Function()? close,
   }) : _send = send,
        _reportError = reportError,
-       _toast = toast;
+       _toast = toast,
+       _close = close;
 
   final Future<void> Function(String messageJson) _send;
   final void Function(String code, String message) _reportError;
   final void Function(String message) _toast;
+  final void Function()? _close;
 
   /// Send one full bridge event to the page.
   Future<void> send(String messageJson) => _send(messageJson);
@@ -42,6 +45,12 @@ class MiniAppHostBridge {
 
   /// Show a short host toast (`wx.showToast`).
   void toast(String message) => _toast(message);
+
+  /// Whether this host can close the Mini App screen (`wx.exitMiniProgram`).
+  bool get canClose => _close != null;
+
+  /// Close the Mini App screen and return to the QChat screen behind it.
+  void close() => _close?.call();
 }
 
 /// Where the service writes the app's key/value storage.
@@ -199,6 +208,7 @@ class MiniAppServiceHost {
   bool _started = false;
   bool _closed = false;
   bool _failed = false;
+  bool _exiting = false;
   String? _failureCode;
 
   bool get started => _started;
@@ -433,15 +443,38 @@ class MiniAppServiceHost {
     }
   }
 
-  /// Answer one `host.request`. The device supports only the surfaces ADR 039
-  /// shipped: `wx.showToast`. Everything else is `API_UNSUPPORTED`, which the
-  /// page's `fail` callback sees, never a made-up success.
+  /// Answer one `host.request`. The device supports the surfaces ADR 039
+  /// shipped: `wx.showToast` and `wx.exitMiniProgram`. Everything else is
+  /// `API_UNSUPPORTED`, which the page's `fail` callback sees, never a made-up
+  /// success.
   Future<void> _answerRequest(Map<String, Object?> request) async {
     final id = request['id'];
     final method = request['method'];
     final params = request['params'];
     if (id is! String || method is! String) return;
     final map = params is Map<String, Object?> ? params : const <String, Object?>{};
+
+    // The device host only emits this from a tap handler, like WeChat. Closing
+    // twice would pop a route behind the Mini App, so the first answer wins and
+    // a repeated request is acknowledged without touching the stack again.
+    if (method == 'wx.exitMiniProgram') {
+      final bridge = _bridge;
+      if (bridge == null || !bridge.canClose) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_UNSUPPORTED',
+            'message': 'This host cannot close the Mini App screen.',
+          },
+        });
+        return;
+      }
+      final alreadyExiting = _exiting;
+      _exiting = true;
+      await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      if (!alreadyExiting) bridge.close();
+      return;
+    }
 
     if (method == 'wx.showToast') {
       final title = map['title'];

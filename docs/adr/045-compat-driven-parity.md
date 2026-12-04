@@ -91,7 +91,9 @@ architecture.
    the calling page. Fonts are the WebView's too: `wx.loadFontFace` forwards a
    `font` command, the WebView loads the file with `FontFace`, adds it to
    `document.fonts` and answers only once it is ready (or says `API_FAILED` /
-   `API_UNSUPPORTED`), and only the `webview` scope is accepted. There is still no
+   `API_UNSUPPORTED`), and only the `webview` scope is accepted. Exiting is the
+   Dart host's close: `wx.exitMiniProgram` is accepted from a tap only and the
+   page call resolves after the Mini App screen is popped. There is still no
    Flutter/Material title, tab bar, background, pull-down, toast, loading, modal,
    action-sheet, back-confirm, home-button or font surface (ADR 041/044 and the
    ADR 044 amendments).

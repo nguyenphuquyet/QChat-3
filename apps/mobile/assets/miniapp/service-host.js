@@ -245,6 +245,19 @@
       milestone: "M4"
     },
     {
+      name: "wx.exitMiniProgram",
+      summary: "Close the Mini App and return to the QChat screen that opened it.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
       name: "wx.enableAlertBeforeUnload",
       summary: "Ask the WebView modal to confirm before the page is left.",
       params: [p("message", "string", true, "Question shown in the dialog, 1-128 characters.")],
@@ -5616,6 +5629,12 @@ true;`;
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // WeChat only allows this from a click handler; the device host enforces the
+  // same rule, so a call from onLoad or a timer fails honestly.
+  wx.exitMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.exitMiniProgram", {}, opts);
+  };
   // The page asks the WebView modal to confirm before it is left. The message
   // belongs to the page that set it: a back from that page asks the user, a
   // forward navigation never does.
@@ -7339,6 +7358,7 @@ true;`;
     const unloadAlertByPage = /* @__PURE__ */ new Map();
     const homeHiddenByPage = /* @__PURE__ */ new Set();
     let pendingUnloadAsk = null;
+    let activeEventType = null;
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
     const navigationByPage = /* @__PURE__ */ new Map();
@@ -8434,6 +8454,18 @@ true;`;
       respond(request.id, { ok: true, result: null });
       return true;
     }
+    function exitRequest(request) {
+      if (request.method !== "wx.exitMiniProgram") return false;
+      if (activeEventType !== "tap") {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_FAILED", message: "wx.exitMiniProgram must be called from a tap handler." }
+        });
+        return true;
+      }
+      push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
+      return true;
+    }
     function fontRequest(request) {
       if (request.method !== "wx.loadFontFace") return false;
       const family = request.params.family;
@@ -8673,6 +8705,7 @@ true;`;
         if (storageRequest(request)) return;
         if (unloadAlertRequest(request)) return;
         if (homeButtonRequest(request)) return;
+        if (exitRequest(request)) return;
         if (fontRequest(request)) return;
         if (overlayRequest(request)) return;
         if (viewCommandRequest(request)) return;
@@ -8786,19 +8819,24 @@ true;`;
       const caught = payload.catch === true;
       const timeStamp = typeof payload.timeStamp === "number" ? payload.timeStamp : Date.now();
       if (currentPageId === null) throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "an event arrived before a page opened.");
-      routeEvent({
-        handler,
-        type,
-        detail,
-        dataset,
-        target,
-        currentTarget,
-        ...mark ? { mark } : {},
-        catch: caught,
-        timeStamp,
-        ...touches ? { touches } : {},
-        ...changedTouches ? { changedTouches } : {}
-      });
+      activeEventType = type;
+      try {
+        routeEvent({
+          handler,
+          type,
+          detail,
+          dataset,
+          target,
+          currentTarget,
+          ...mark ? { mark } : {},
+          catch: caught,
+          timeStamp,
+          ...touches ? { touches } : {},
+          ...changedTouches ? { changedTouches } : {}
+        });
+      } finally {
+        activeEventType = null;
+      }
       flushPending();
     }
     function envelope(ok, error) {

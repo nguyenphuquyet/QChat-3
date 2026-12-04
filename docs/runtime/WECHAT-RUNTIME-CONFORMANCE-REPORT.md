@@ -20,9 +20,13 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-service-runtime` | 155 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 51 | pass |
+| `@qchat/miniapp-device-host` | 52 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **682** | **fail 0** |
+| **Tổng** | **683** | **fail 0** |
+
+File test `apps/mobile/test/miniapp_service_host_test.dart` có 19 test cho
+`MiniAppServiceHost`, gồm hai test mới cho `wx.exitMiniProgram`; chúng chạy bằng
+`flutter test`, không nằm trong tổng trên.
 
 Test hành vi mới trong lượt này:
 
@@ -107,6 +111,10 @@ Test hành vi mới trong lượt này:
   file lỗi trả `API_FAILED`. Host chỉ nhận `scopes` chứa `webview` (`native` cần
   cache font của WeChat nên `API_UNSUPPORTED`), `desc` chỉ nhận các khoá
   `style/weight/stretch/unicodeRange/display/featureSettings/variationSettings`.
+- Exit PHASE 3: `wx.exitMiniProgram` chỉ chạy trong handler tap; device host đẩy
+  `host.request` và giữ page call chờ, Dart trả success sau khi đóng màn hình Mini
+  App rồi mới pop (một lần, dù page gọi lặp), host không có màn hình để đóng trả
+  `API_UNSUPPORTED`; gọi từ `onLoad`/timer trả `API_FAILED`.
 
 ## 2. Tương thích theo section
 
@@ -116,7 +124,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
-| 2. Route | 49 | 10 | 0 | 17 | 4 | 3 | 15 | 0 |
+| 2. Route | 49 | 11 | 0 | 16 | 4 | 3 | 15 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 16 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
@@ -127,7 +135,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **263** | **20** | **535** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **264** | **20** | **534** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -176,8 +184,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Alert-before-unload chỉ chặn back, không chặn điều hướng tiến | `wx.enableAlertBeforeUnload` không hỏi khi `navigateTo`/`redirectTo`/`switchTab`/`reLaunch`; dialog dùng modal của WebView nên câu chữ nút là `OK`/`Cancel`, chưa khớp từng chữ với WeChat | Cố ý (WeChat cũng chỉ chặn rời trang); chưa xác minh trên thiết bị |
 | Nút home nằm ở bên trái nav bar | WeChat vẽ "返回首页" trong capsule bên phải; QChat đặt cạnh nút back để nút back giữ nguyên chỗ, và chỉ hiện trên trang không phải trang đầu `app.json` | Cố ý về chỗ đặt; chưa xác minh trên thiết bị |
 | Font chỉ nạp trong WebView | `wx.loadFontFace` chỉ nhận `scopes: ["webview"]` (native cần cache font của WeChat nên `API_UNSUPPORTED`), `global` được nhận nhưng font là toàn document, và nguồn remote phụ thuộc mạng của WebView | Cố ý cho phạm vi WebView-first; chưa xác minh trên thiết bị |
+| `wx.exitMiniProgram` đóng màn hình Mini App của QChat | Trả về màn hình QChat đã mở app; chỉ nhận khi gọi trong tap handler như WeChat | Đã xong; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
-| Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
+| Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
@@ -191,7 +200,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 263/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (535), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 264/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (534), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

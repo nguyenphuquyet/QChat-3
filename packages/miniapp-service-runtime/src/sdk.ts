@@ -1829,6 +1829,12 @@ export const SDK_SOURCE = String.raw`
     if (opts.delta !== undefined) params.delta = opts.delta;
     return asyncCall("wx.navigateBack", params, opts);
   };
+  // WeChat only allows this from a click handler; the device host enforces the
+  // same rule, so a call from onLoad or a timer fails honestly.
+  wx.exitMiniProgram = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.exitMiniProgram", {}, opts);
+  };
   // The page asks the WebView modal to confirm before it is left. The message
   // belongs to the page that set it: a back from that page asks the user, a
   // forward navigation never does.

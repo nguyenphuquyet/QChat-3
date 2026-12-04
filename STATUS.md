@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 263 |
+| VERIFIED | 264 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 535 |
+| MISSING | 534 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6328,7 +6328,10 @@ page that called it. PHASE 3 also delivered WebView fonts: `wx.loadFontFace`
 validates its arguments in the host, pushes a `font` `view.command`, and the
 WebView loads the file with `FontFace` and answers only when it is ready (or
 `API_FAILED` / `API_UNSUPPORTED` when it is not), with only the `webview` scope
-accepted. PHASE 1
+accepted. PHASE 3 also delivered exit: `wx.exitMiniProgram` works from a tap
+handler only, asks the Dart host to close the Mini App screen, and resolves
+after the screen is gone; a call from `onLoad`/a timer fails `API_FAILED`, and a
+host without a screen answers `API_UNSUPPORTED`. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6341,9 +6344,10 @@ still misses
   adapter does not exist yet.
 - The device host answers `wx.showToast`, `wx.hideToast`, `wx.showLoading` and
   `wx.hideLoading` itself, and the WebView draws them; the Dart host's
-  `wx.showToast` branch remains a fallback. Network, media, location and socket
-  operations on a real device still need adapters. Those APIs stay
-  `MISSING`/runtime-verified only, never device-verified.
+  `wx.showToast` branch remains a fallback and it closes the screen for
+  `wx.exitMiniProgram`. Network, media, location and socket operations on a real
+  device still need adapters. Those APIs stay `MISSING`/runtime-verified only,
+  never device-verified.
 - The navigation bar, the app-level tab bar, the page background, the pull-down
   indicator, the toast/loading overlays, the modal/action-sheet dialogs, the
   confirm-before-leaving dialog, the return-home button and Mini App fonts are
@@ -6360,7 +6364,8 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (682 tests, 0 fail), `pnpm typecheck`, and
-`pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
-and the view-web/device-host bundles. The mobile Material scan is unchanged; no
-Flutter widget was added.
+`pnpm test:miniapp` (683 tests, 0 fail), `flutter test
+test/miniapp_service_host_test.dart` (19 tests), `flutter analyze --no-pub`,
+`pnpm typecheck`, and `pnpm check:miniapp` after rebuilding
+`apps/mobile/assets/miniapp/service-host.js` and the view-web/device-host
+bundles. The mobile Material scan is unchanged; no Flutter widget was added.
