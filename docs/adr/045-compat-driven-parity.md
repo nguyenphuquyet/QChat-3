@@ -85,9 +85,13 @@ architecture.
    chrome with a tracked answer: `wx.enableAlertBeforeUnload` stores the question
    per page, and every back (nav-bar arrow, system gesture, `wx.navigateBack`, the
    `navigateBack` navigator) asks through the WebView modal before the back runs,
-   while forward navigation never asks. There is still no
+   while forward navigation never asks. The return-home affordance lives in the
+   same bar: `view.chrome` carries `home`/`homeRoute`, a tap reLaunches through
+   the navigator channel to the entry route, and `wx.hideHomeButton` hides it for
+   the calling page. There is still no
    Flutter/Material title, tab bar, background, pull-down, toast, loading, modal,
-   action-sheet or back-confirm surface (ADR 041/044 and the ADR 044 amendments).
+   action-sheet, back-confirm or home-button surface (ADR 041/044 and the ADR 044
+   amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

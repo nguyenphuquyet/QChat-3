@@ -1904,6 +1904,12 @@ export const SDK_SOURCE = String.raw`
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.setNavigationBarTitle", { title: requiredString(opts, "title") }, opts);
   };
+  // Hides the WebView-drawn "return home" affordance for the page that calls
+  // it. The host keeps the flag with the page, so leaving the page drops it.
+  wx.hideHomeButton = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideHomeButton", {}, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {

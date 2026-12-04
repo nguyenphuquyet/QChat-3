@@ -407,6 +407,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const pendingViewActions = new Map<string, (reply: ViewCommandReply) => void>();
   /** The confirm-before-leaving message each open page set, keyed by page. */
   const unloadAlertByPage = new Map<string, string>();
+  /** Pages where `wx.hideHomeButton` turned the return-home affordance off. */
+  const homeHiddenByPage = new Set<string>();
   /** The confirm command that is still on screen, if any. */
   let pendingUnloadAsk: string | null = null;
   let commandSeq = 0;
@@ -615,6 +617,10 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     const meta = pageMetaByPage.get(pageId) ?? null;
     const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
     if (style === "custom") return { navigation: null, tabBar, background, pullDown };
+    // WeChat's "return home" affordance belongs to any page that is not the
+    // Mini Program's entry page, until `wx.hideHomeButton` hides it there.
+    const entryRoute = pkg.app.pages[0] ?? "";
+    const home = entryRoute !== "" && record.page.route !== entryRoute && !homeHiddenByPage.has(pageId);
     const state = navigationState(pageId);
     const configTitle =
       typeof page.navigationBarTitleText === "string"
@@ -646,6 +652,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         frontColor,
         loading: state.loading,
         back: pageDepth > 1,
+        home,
+        homeRoute: home ? entryRoute : "",
       },
       tabBar,
       background,
@@ -852,6 +860,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       navigationByPage.delete(pageId);
       backgroundByPage.delete(pageId);
       unloadAlertByPage.delete(pageId);
+      homeHiddenByPage.delete(pageId);
       openPages.delete(pageId);
       if (currentPageId === pageId) {
         currentPageId = null;
@@ -1702,6 +1711,22 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
    * background is part of the WebView chrome, so the state is per page and a
    * `<page-meta>` that re-declares a field becomes the newer writer.
    */
+  /**
+   * `wx.hideHomeButton`. The flag belongs to the page that called it: leaving
+   * the page drops it, exactly like the rest of the page chrome state.
+   */
+  function homeButtonRequest(request: SdkBridgeRequest): boolean {
+    if (request.method !== "wx.hideHomeButton") return false;
+    if (currentPageId === null) {
+      respond(request.id, { ok: false, error: { code: "BRIDGE_PAGE_CLOSED", message: "No page is open." } });
+      return true;
+    }
+    homeHiddenByPage.add(currentPageId);
+    pushChrome();
+    respond(request.id, { ok: true, result: null });
+    return true;
+  }
+
   function backgroundRequest(request: SdkBridgeRequest): boolean {
     if (request.method === "wx.setBackgroundColor") {
       if (currentPageId === null) {
@@ -1897,6 +1922,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (tabBarRequest(request)) return;
       if (storageRequest(request)) return;
       if (unloadAlertRequest(request)) return;
+      if (homeButtonRequest(request)) return;
       if (overlayRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
@@ -2113,6 +2139,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             pendingCommands.clear();
             pendingViewActions.clear();
             pendingUnloadAsk = null;
+            homeHiddenByPage.clear();
             push({ kind: VIEW_DESTROY_EVENT, payload: {} });
             closed = true;
             engine.terminate();

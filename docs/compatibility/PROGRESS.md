@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 430da73
+Generated: 2026-12-04 — commit 310cafa
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 261 |
+| VERIFIED | 262 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 537 |
+| MISSING | 536 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -30,7 +30,7 @@ Generated: 2026-12-04 — commit 430da73
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 10 | 0 | 0 | 17 | 4 | 3 | 15 | 0 | 0 |
-| 3. Giao diện | 98 | 58 | 0 | 0 | 18 | 22 | 0 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 59 | 0 | 0 | 17 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit 430da73
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 39 | 0 | 18 | 56 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 68 | 0 | 0 | 35 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 69 | 0 | 0 | 34 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -129,7 +129,7 @@ Generated: 2026-12-04 — commit 430da73
 
 </details>
 
-<details><summary>PHASE 3: 35 MISSING</summary>
+<details><summary>PHASE 3: 34 MISSING</summary>
 
 - `wx.restartMiniProgram`
 - `wx.requestAutomaticRepayment`
@@ -148,7 +148,6 @@ Generated: 2026-12-04 — commit 430da73
 - `wx.offCopyUrl`
 - `wx.hideShareMenu`
 - `wx.getShareInfo`
-- `wx.hideHomeButton`
 - `wx.loadFontFace`
 - `wx.loadBuiltInFontFace`
 - `wx.setTopBarText`
@@ -640,6 +639,7 @@ Generated: 2026-12-04 — commit 430da73
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 10: nút home trên nav bar - `view.chrome` mang `home`/`homeRoute`; WebView vẽ nút home bên trái nav bar (cạnh nút back khi có) trên mọi trang không phải trang đầu `app.json`, chạm nút gửi `__qchatNavigator` `reLaunch` tới route đó nên đi qua đúng navigation engine; `wx.hideHomeButton` tắt nút theo trang (cờ xoá khi trang đóng) và đẩy snapshot `view.chrome` mới ngay | PHASE 3 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (680 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 50, harness 63) | Chưa xác minh trên thiết bị; nút home nằm bên trái nav bar thay vì capsule bên phải như WeChat; chỉ hiện trên trang không phải trang đầu `app.json` |
 | 2026-12-04 | không rõ | PHASE 3 slice 9: xác nhận trước khi rời trang - `wx.enableAlertBeforeUnload` lưu câu hỏi (1-128 ký tự) theo trang đang mở, `wx.disableAlertBeforeUnload` xoá; mọi lần rời trang bằng back (nút back trên nav bar, cử chỉ back, `wx.navigateBack`, `<navigator open-type="navigateBack">`) đi qua `requestBack`, đẩy `overlay` `showModal` của WebView với đúng câu hỏi và giữ page call/nav-bar ack chờ; huỷ thì fail `API_CANCELLED` và trang ở lại, xác nhận thì back thật chạy, back lần nữa khi dialog đang mở thì `API_FAILED`; điều hướng tiến không hỏi | PHASE 3 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (679 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 49, harness 63) | Chưa xác minh trên thiết bị; chỉ chặn back chứ không chặn điều hướng tiến; dialog là modal WebView nên nhãn nút là `OK`/`Cancel` |
 | 2026-12-04 | không rõ | PHASE 3 slice 8: route event và `wx.rewriteRoute` - bảy cặp `wx.on*Route*`/`wx.off*Route*` (`onBeforeAppRoute`, `onAppRoute`, `onAppRouteDone`, `onBeforePageLoad`, `onAfterPageLoad`, `onBeforePageUnload`, `onAfterPageUnload`) là state của engine; host phát `onBeforeAppRoute` trước khi nạp module và trước khi đổi page stack nên `wx.rewriteRoute` (chỉ trong callback, mỗi event một lần, từ chối `navigateBack`/`switchTab` ngoài tab/route chưa khai báo, `preserveQuery` giữ query gốc) đổi đích thật; engine phát `onAppRoute` ngay sau, `onAppRouteDone` ở timer 0, cặp load/unload bọc `onLoad`/`onUnload`; cả bảy dùng chung `routeEventId` host sinh ra | PHASE 3 | MISSING → VERIFIED 15 | `pnpm test:miniapp` (677 pass: contracts 76, compiler 152, service 155, view-runtime 115, view-web 69, device-host 47, harness 63) | Chưa xác minh trên thiết bị; chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi, điều hướng bị host từ chối (sai URL/tab rule) không phát sự kiện nào |
 | 2026-12-04 | không rõ | PHASE 3 slice 7: modal/action sheet do WebView vẽ - `wx.showModal` (title/content, `showCancel`, `confirmText`/`cancelText`) và `wx.showActionSheet` (1-6 item, `itemColor`, `alertText`, hàng huỷ) đẩy `overlay` `view.command` và giữ page call chờ; `chrome.ts` dựng dialog trên mặt theo theme sáng/tối, chạm nút/mask để đóng; `client.ts` trả lời `__qchatViewCommand`, modal trả `{confirm,cancel}`, sheet trả `tapIndex`, đóng thì `API_CANCELLED`, đổi trang thì `VIEW_COMMAND_FAILED`; device-host đăng ký `pendingCommands` và để `answerViewCommand` trả kết quả SDK | PHASE 3 | Không đổi trạng thái; bổ sung hành vi cho `wx.showModal`/`wx.showActionSheet` | `pnpm --filter @qchat/miniapp-view-web test` (69), `@qchat/miniapp-device-host` (46), `@qchat/miniapp-service-runtime` (146) | Chưa xác minh trên thiết bị; dialog dựng bằng CSS, chưa có ảnh so sánh với WeChat |

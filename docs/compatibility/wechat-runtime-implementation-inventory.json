@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 261,
+    "VERIFIED": 262,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 537,
+    "MISSING": 536,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 68,
+      "VERIFIED": 69,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 35,
+      "MISSING": 34,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -151,10 +151,10 @@
       "NOT_APPLICABLE": 0
     },
     "3. Giao diện": {
-      "VERIFIED": 58,
+      "VERIFIED": 59,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 18,
+      "MISSING": 17,
       "BLOCKED": 22,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -6104,11 +6104,22 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Nút home do WebView vẽ ở bên trái nav bar (WeChat vẽ trong capsule bên phải), chỉ hiện khi trang không phải trang vào app và chưa gọi wx.hideHomeButton; chạm nút đi qua navigator reLaunch tới trang đầu app.json; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

@@ -269,6 +269,8 @@ test("chrome snapshots describe the navigation bar the WebView draws", () => {
     frontColor: "#000000",
     loading: false,
     back: true,
+    home: false,
+    homeRoute: "",
   };
   assert.equal(validateViewChrome({ navigation }), true);
   assert.equal(validateViewChrome({ navigation: null }), true);
@@ -279,6 +281,10 @@ test("chrome snapshots describe the navigation bar the WebView draws", () => {
   assert.equal(validateViewChrome({ navigation: { ...navigation, frontColor: "white" } }), false);
   assert.equal(validateViewChrome({ navigation: { ...navigation, loading: 1 } }), false);
   assert.equal(validateViewChrome({ navigation: { ...navigation, back: "no" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, home: "no" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, home: true, homeRoute: "pages/next/next" } }), true);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, home: true, homeRoute: "/pages/next/next" } }), false);
+  assert.equal(validateViewChrome({ navigation: { ...navigation, homeRoute: "pages/../next" } }), false);
   assert.equal(validateViewChrome({ navigation: { ...navigation, extra: 1 } }), false);
   assert.equal(validateViewChrome({ navigation, extra: 1 }), false);
   assert.equal(validateViewChrome([]), false);
@@ -292,6 +298,8 @@ test("chrome snapshots carry a validated tab bar", () => {
     frontColor: "#000000",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   };
   const item = {
     pagePath: "pages/index/index",
@@ -345,6 +353,8 @@ test("chrome snapshots carry a validated page background", () => {
     frontColor: "#000000",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   };
   const background = { color: "#101010", top: "#202020", bottom: null, textStyle: "light" as const };
   assert.equal(validateViewChrome({ navigation, background }), true);
@@ -363,6 +373,8 @@ test("chrome snapshots carry a validated pull-down configuration", () => {
     frontColor: "#000000",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   };
   const pullDown = { enabled: true, backgroundColor: "#f5f5f5", textStyle: "dark" as const };
   assert.equal(validateViewChrome({ navigation, pullDown }), true);

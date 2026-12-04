@@ -20,9 +20,9 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-service-runtime` | 155 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 69 | pass |
-| `@qchat/miniapp-device-host` | 49 | pass |
+| `@qchat/miniapp-device-host` | 50 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **679** | **fail 0** |
+| **Tổng** | **680** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -96,6 +96,11 @@ Test hành vi mới trong lượt này:
   `API_CANCELLED` và trang ở lại, xác nhận thì back thật chạy; đang mở dialog mà
   back lần nữa thì `API_FAILED`. Điều hướng tiến (`navigateTo`/`redirectTo`/
   `switchTab`/`reLaunch`) không bao giờ hỏi.
+- Home button PHASE 3: `view.chrome` mang thêm `home`/`homeRoute`; WebView vẽ nút
+  home bên trái nav bar (cạnh nút back khi có) trên mọi trang không phải trang
+  đầu `app.json`; chạm nút gửi `__qchatNavigator` `reLaunch` tới route đó nên đi
+  qua đúng navigation engine và phát route event; `wx.hideHomeButton` tắt nút cho
+  trang đã gọi (cờ theo trang, xoá khi trang đóng) và đẩy `view.chrome` mới ngay.
 
 ## 2. Tương thích theo section
 
@@ -104,9 +109,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 41 | 18 | 54 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 39 | 18 | 56 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 10 | 0 | 17 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 56 | 0 | 20 | 22 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 59 | 0 | 17 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -116,7 +121,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **261** | **20** | **537** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **262** | **20** | **536** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -163,6 +168,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
 | Modal/action sheet đã được WebView vẽ | `wx.showModal`/`wx.showActionSheet` chờ câu trả lời qua `__qchatViewCommand`; đóng sheet fail `API_CANCELLED`; page transition fail `VIEW_COMMAND_FAILED` | Đã xong; chưa xác minh trên thiết bị |
 | Alert-before-unload chỉ chặn back, không chặn điều hướng tiến | `wx.enableAlertBeforeUnload` không hỏi khi `navigateTo`/`redirectTo`/`switchTab`/`reLaunch`; dialog dùng modal của WebView nên câu chữ nút là `OK`/`Cancel`, chưa khớp từng chữ với WeChat | Cố ý (WeChat cũng chỉ chặn rời trang); chưa xác minh trên thiết bị |
+| Nút home nằm ở bên trái nav bar | WeChat vẽ "返回首页" trong capsule bên phải; QChat đặt cạnh nút back để nút back giữ nguyên chỗ, và chỉ hiện trên trang không phải trang đầu `app.json` | Cố ý về chỗ đặt; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
@@ -178,7 +184,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 261/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (537), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 262/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (536), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

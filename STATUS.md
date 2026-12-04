@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 261 |
+| VERIFIED | 262 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 537 |
+| MISSING | 536 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6320,7 +6320,11 @@ nav-bar arrow, the system back gesture, `wx.navigateBack` and
 `<navigator open-type="navigateBack">` — uses the WebView modal to ask, cancelling
 with `API_CANCELLED` and keeping the page, confirming to run the real back; a
 second back while the dialog is open fails `API_FAILED`, and forward navigation
-never asks. PHASE 1
+never asks. PHASE 3 also delivered the WebView-drawn home affordance:
+`view.chrome` carries `home`/`homeRoute`, the bar draws a home button on any page
+that is not `app.json`'s first page, and a tap reLaunches through the same
+navigator channel to the entry route; `wx.hideHomeButton` turns it off for the
+page that called it. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6337,8 +6341,8 @@ still misses
   operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
 - The navigation bar, the app-level tab bar, the page background, the pull-down
-  indicator, the toast/loading overlays, the modal/action-sheet dialogs and the
-  confirm-before-leaving dialog are
+  indicator, the toast/loading overlays, the modal/action-sheet dialogs, the
+  confirm-before-leaving dialog and the return-home button are
   drawn by the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
@@ -6352,7 +6356,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (679 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (680 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

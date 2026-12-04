@@ -226,6 +226,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   const chromeController: ViewChromeController = createViewChrome(options.document, options.root, {
     onBack: () =>
       handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" }),
+    onHome: (route) =>
+      handleNavigator({ url: route, openType: "reLaunch", delta: 1, target: "self" }),
     onTabTap: (index) =>
       send(
         envelope(VIEW_INPUT_EVENT, {

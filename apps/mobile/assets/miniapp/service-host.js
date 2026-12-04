@@ -549,6 +549,19 @@
       milestone: "M7"
     },
     {
+      name: "wx.hideHomeButton",
+      summary: "Hide the WebView-drawn return-home affordance on this page.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["BRIDGE_PAGE_CLOSED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.showNavigationBarLoading",
       summary: "Show the navigation bar loading indicator.",
       params: [],
@@ -5659,6 +5672,12 @@ true;`;
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.setNavigationBarTitle", { title: requiredString(opts, "title") }, opts);
   };
+  // Hides the WebView-drawn "return home" affordance for the page that calls
+  // it. The host keeps the flag with the page, so leaving the page drops it.
+  wx.hideHomeButton = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideHomeButton", {}, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
@@ -7286,6 +7305,7 @@ true;`;
     const pendingCommands = /* @__PURE__ */ new Map();
     const pendingViewActions = /* @__PURE__ */ new Map();
     const unloadAlertByPage = /* @__PURE__ */ new Map();
+    const homeHiddenByPage = /* @__PURE__ */ new Set();
     let pendingUnloadAsk = null;
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
@@ -7439,6 +7459,8 @@ true;`;
       const meta = pageMetaByPage.get(pageId) ?? null;
       const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
       if (style === "custom") return { navigation: null, tabBar, background, pullDown };
+      const entryRoute = pkg.app.pages[0] ?? "";
+      const home = entryRoute !== "" && record.page.route !== entryRoute && !homeHiddenByPage.has(pageId);
       const state = navigationState(pageId);
       const configTitle = typeof page.navigationBarTitleText === "string" ? page.navigationBarTitleText : typeof appWindow.navigationBarTitleText === "string" ? appWindow.navigationBarTitleText : "";
       const title = state.title ?? (meta?.navigationBarTitleText !== void 0 ? meta.navigationBarTitleText : configTitle);
@@ -7455,7 +7477,9 @@ true;`;
           backgroundColor: navBackground,
           frontColor,
           loading: state.loading,
-          back: pageDepth > 1
+          back: pageDepth > 1,
+          home,
+          homeRoute: home ? entryRoute : ""
         },
         tabBar,
         background,
@@ -7645,6 +7669,7 @@ true;`;
         navigationByPage.delete(pageId);
         backgroundByPage.delete(pageId);
         unloadAlertByPage.delete(pageId);
+        homeHiddenByPage.delete(pageId);
         openPages.delete(pageId);
         if (currentPageId === pageId) {
           currentPageId = null;
@@ -8357,6 +8382,17 @@ true;`;
       }
       return false;
     }
+    function homeButtonRequest(request) {
+      if (request.method !== "wx.hideHomeButton") return false;
+      if (currentPageId === null) {
+        respond(request.id, { ok: false, error: { code: "BRIDGE_PAGE_CLOSED", message: "No page is open." } });
+        return true;
+      }
+      homeHiddenByPage.add(currentPageId);
+      pushChrome();
+      respond(request.id, { ok: true, result: null });
+      return true;
+    }
     function backgroundRequest(request) {
       if (request.method === "wx.setBackgroundColor") {
         if (currentPageId === null) {
@@ -8541,6 +8577,7 @@ true;`;
         if (tabBarRequest(request)) return;
         if (storageRequest(request)) return;
         if (unloadAlertRequest(request)) return;
+        if (homeButtonRequest(request)) return;
         if (overlayRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
@@ -8739,6 +8776,7 @@ true;`;
               pendingCommands.clear();
               pendingViewActions.clear();
               pendingUnloadAsk = null;
+              homeHiddenByPage.clear();
               push({ kind: VIEW_DESTROY_EVENT, payload: {} });
               closed = true;
               engine.terminate();

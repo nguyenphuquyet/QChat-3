@@ -111,6 +111,8 @@ interface PendingSheet {
 export interface ViewChromeOptions {
   /** The back affordance routes through the real navigation stack. */
   onBack(): unknown;
+  /** The home affordance reLaunches to the Mini Program's entry route. */
+  onHome(route: string): unknown;
   /** A tab tap asks the host to switch tabs through the same navigation engine. */
   onTabTap(index: number): unknown;
 }
@@ -162,6 +164,8 @@ function navigationFor(base: ViewChrome, meta: PageMeta | null): ViewNavigationB
       frontColor: "#000000",
       loading: false,
       back: false,
+      home: false,
+      homeRoute: "",
     };
   }
   if (navigation.visible !== true) return null;
@@ -197,6 +201,7 @@ export function createViewChrome(
   let bar: DomElementLike | null = null;
   let title: DomElementLike | null = null;
   let back: DomElementLike | null = null;
+  let home: DomElementLike | null = null;
   let loading: DomElementLike | null = null;
   let tabBar: DomElementLike | null = null;
   let pullDown: DomElementLike | null = null;
@@ -214,7 +219,9 @@ export function createViewChrome(
   let style: DomElementLike | null = null;
   let styleHost: DomElementLike | null = null;
   let pendingBack = false;
+  let pendingHome = false;
   let pendingTab = false;
+  let homeRoute = "";
   let destroyed = false;
 
   function set(node: DomElementLike, name: string, value: string): void {
@@ -294,6 +301,41 @@ export function createViewChrome(
     });
     element.appendChild(back);
 
+    home = document.createElement("div");
+    home.setAttribute("data-qchat-chrome-action", "home");
+    home.setAttribute("role", "button");
+    home.setAttribute("aria-label", "Home");
+    home.textContent = "\u2302";
+    set(home, "position", "absolute");
+    set(home, "left", "8px");
+    set(home, "bottom", "0");
+    set(home, "width", "40px");
+    set(home, "height", `${CHROME_BAR_HEIGHT}px`);
+    set(home, "display", "none");
+    set(home, "align-items", "center");
+    set(home, "justify-content", "center");
+    set(home, "font-size", "22px");
+    set(home, "line-height", "1");
+    home.addEventListener("click", () => {
+      if (pendingHome || homeRoute === "") return;
+      pendingHome = true;
+      // The home affordance reLaunches through the one navigation engine, so the
+      // host fires the same route events a wx.reLaunch would.
+      let outcome: unknown;
+      try {
+        outcome = options.onHome(homeRoute);
+      } catch {
+        pendingHome = false;
+        return;
+      }
+      Promise.resolve(outcome)
+        .catch(() => undefined)
+        .finally(() => {
+          pendingHome = false;
+        });
+    });
+    element.appendChild(home);
+
     title = document.createElement("div");
     title.setAttribute("data-qchat-chrome-title", "");
     set(title, "max-width", "100%");
@@ -330,16 +372,23 @@ export function createViewChrome(
         bar = null;
         title = null;
         back = null;
+        home = null;
+        homeRoute = "";
         loading = null;
       }
       return;
     }
     if (!bar) build();
-    if (!bar || !title || !back || !loading) return;
+    if (!bar || !title || !back || !home || !loading) return;
     set(bar, "background", navigation.backgroundColor);
     set(bar, "color", navigation.frontColor);
     title.textContent = navigation.title;
     set(back, "display", navigation.back ? "flex" : "none");
+    homeRoute = navigation.homeRoute;
+    set(home, "display", navigation.home ? "flex" : "none");
+    // WeChat shows the home affordance beside the back arrow when the page can
+    // go back; otherwise it takes the left slot on its own.
+    set(home, "left", navigation.back ? "48px" : "8px");
     set(loading, "display", navigation.loading ? "block" : "none");
   }
 

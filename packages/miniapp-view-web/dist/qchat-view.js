@@ -339,7 +339,7 @@ var QChatView = (() => {
   var CHROME_KEYS = ["navigation", "tabBar", "background", "pullDown"];
   var BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"];
   var PULL_DOWN_KEYS = ["enabled", "backgroundColor", "textStyle"];
-  var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"];
+  var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back", "home", "homeRoute"];
   var TAB_BAR_KEYS = [
     "visible",
     "selected",
@@ -430,6 +430,11 @@ var QChatView = (() => {
     if (typeof navigation.frontColor !== "string" || !CHROME_HEX_COLOR.test(navigation.frontColor)) return false;
     if (typeof navigation.loading !== "boolean") return false;
     if (typeof navigation.back !== "boolean") return false;
+    if (typeof navigation.home !== "boolean") return false;
+    if (typeof navigation.homeRoute !== "string" || navigation.homeRoute.length > 256) return false;
+    if (navigation.homeRoute !== "" && (!PAGE_ROUTE.test(navigation.homeRoute) || navigation.homeRoute.includes(".."))) {
+      return false;
+    }
     return true;
   }
   var NAVIGATOR_OPEN_TYPES = ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"];
@@ -1120,7 +1125,9 @@ var QChatView = (() => {
         backgroundColor: "#ffffff",
         frontColor: "#000000",
         loading: false,
-        back: false
+        back: false,
+        home: false,
+        homeRoute: ""
       };
     }
     if (navigation.visible !== true) return null;
@@ -1147,6 +1154,7 @@ var QChatView = (() => {
     let bar = null;
     let title = null;
     let back = null;
+    let home = null;
     let loading = null;
     let tabBar = null;
     let pullDown = null;
@@ -1164,7 +1172,9 @@ var QChatView = (() => {
     let style = null;
     let styleHost = null;
     let pendingBack = false;
+    let pendingHome = false;
     let pendingTab = false;
+    let homeRoute = "";
     let destroyed = false;
     function set(node, name, value) {
       var _a;
@@ -1235,6 +1245,36 @@ var QChatView = (() => {
         });
       });
       element.appendChild(back);
+      home = document.createElement("div");
+      home.setAttribute("data-qchat-chrome-action", "home");
+      home.setAttribute("role", "button");
+      home.setAttribute("aria-label", "Home");
+      home.textContent = "\u2302";
+      set(home, "position", "absolute");
+      set(home, "left", "8px");
+      set(home, "bottom", "0");
+      set(home, "width", "40px");
+      set(home, "height", "".concat(CHROME_BAR_HEIGHT, "px"));
+      set(home, "display", "none");
+      set(home, "align-items", "center");
+      set(home, "justify-content", "center");
+      set(home, "font-size", "22px");
+      set(home, "line-height", "1");
+      home.addEventListener("click", () => {
+        if (pendingHome || homeRoute === "") return;
+        pendingHome = true;
+        let outcome;
+        try {
+          outcome = options.onHome(homeRoute);
+        } catch (e) {
+          pendingHome = false;
+          return;
+        }
+        Promise.resolve(outcome).catch(() => void 0).finally(() => {
+          pendingHome = false;
+        });
+      });
+      element.appendChild(home);
       title = document.createElement("div");
       title.setAttribute("data-qchat-chrome-title", "");
       set(title, "max-width", "100%");
@@ -1268,16 +1308,21 @@ var QChatView = (() => {
           bar = null;
           title = null;
           back = null;
+          home = null;
+          homeRoute = "";
           loading = null;
         }
         return;
       }
       if (!bar) build();
-      if (!bar || !title || !back || !loading) return;
+      if (!bar || !title || !back || !home || !loading) return;
       set(bar, "background", navigation.backgroundColor);
       set(bar, "color", navigation.frontColor);
       title.textContent = navigation.title;
       set(back, "display", navigation.back ? "flex" : "none");
+      homeRoute = navigation.homeRoute;
+      set(home, "display", navigation.home ? "flex" : "none");
+      set(home, "left", navigation.back ? "48px" : "8px");
       set(loading, "display", navigation.loading ? "block" : "none");
     }
     function buildTabItem(item, index, selected, tab) {
@@ -2000,6 +2045,7 @@ var QChatView = (() => {
     const session = createRenderSession(renderer);
     const chromeController = createViewChrome(options.document, options.root, {
       onBack: () => handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" }),
+      onHome: (route) => handleNavigator({ url: route, openType: "reLaunch", delta: 1, target: "self" }),
       onTabTap: (index) => send(
         envelope(VIEW_INPUT_EVENT, {
           handler: TAB_BAR_EVENT_HANDLER,

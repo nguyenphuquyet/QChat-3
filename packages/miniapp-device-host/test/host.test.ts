@@ -1099,7 +1099,7 @@ function chromeFixture(): Record<string, string> {
     }),
     [`${ABOUT}.wxml`]: "<view><text>about</text></view>",
     [`${ABOUT}.wxss`]: "",
-    [`${ABOUT}.js`]: `Page({ back() { wx.navigateBack(); } });`,
+    [`${ABOUT}.js`]: `Page({ back() { wx.navigateBack(); }, hideHome() { wx.hideHomeButton({}); } });`,
     [`${CHROME_TAB}.json`]: JSON.stringify({ navigationStyle: "custom" }),
     [`${CHROME_TAB}.wxml`]: "<view><text>tab</text></view>",
     [`${CHROME_TAB}.wxss`]: "",
@@ -1119,6 +1119,8 @@ interface ChromeNavigation {
   frontColor: string;
   loading: boolean;
   back: boolean;
+  home: boolean;
+  homeRoute: string;
 }
 
 function chromeOf(envelope: DeviceEnvelope): ChromeNavigation | null {
@@ -1141,6 +1143,8 @@ test("the WebView receives the navigation bar from app window and page config", 
     frontColor: "#ffffff",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   });
 
   const moved = must(device.command("event", tap("openAbout")));
@@ -1151,6 +1155,8 @@ test("the WebView receives the navigation bar from app window and page config", 
     frontColor: "#000000",
     loading: false,
     back: true,
+    home: true,
+    homeRoute: INDEX,
   });
 
   const back = must(device.command("event", tap("back")));
@@ -1161,7 +1167,38 @@ test("the WebView receives the navigation bar from app window and page config", 
     frontColor: "#ffffff",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   });
+});
+
+test("wx.hideHomeButton hides the return-home affordance and a home tap reLaunches", () => {
+  const device = chromeDevice();
+  must(device.command("open", {}));
+  const moved = must(device.command("event", tap("openAbout")));
+  assert.equal(chromeOf(moved)?.home, true);
+  assert.equal(chromeOf(moved)?.homeRoute, INDEX);
+
+  // The page hides it for itself; the entry page never offers one.
+  const hidden = must(device.command("event", tap("hideHome")));
+  assert.equal(chromeOf(hidden)?.home, false);
+  assert.equal(chromeOf(hidden)?.homeRoute, "");
+
+  // Leaving the page drops the flag, so the next visit offers home again.
+  must(device.command("event", tap("back")));
+  const again = must(device.command("event", tap("openAbout")));
+  assert.equal(chromeOf(again)?.home, true);
+
+  // The affordance uses the normal navigator channel: a reLaunch to the entry
+  // route lands on the entry page and clears the affordance.
+  const home = must(
+    device.command(
+      "event",
+      navigatorEvent({ requestId: "n2", url: INDEX, openType: "reLaunch", delta: 1, target: "self" }),
+    ),
+  );
+  assert.equal(chromeOf(home)?.title, "App");
+  assert.equal(chromeOf(home)?.home, false);
 });
 
 test("wx.setNavigationBarTitle, loading and colour change the WebView bar", () => {
@@ -1207,6 +1244,8 @@ test("page-meta navigation values override the config and wx calls take them bac
     frontColor: "#000000",
     loading: false,
     back: false,
+    home: false,
+    homeRoute: "",
   });
 
   // wx.setNavigationBarTitle is the newer writer.

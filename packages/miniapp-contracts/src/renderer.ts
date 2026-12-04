@@ -264,6 +264,14 @@ export interface ViewNavigationBarChrome {
   loading: boolean;
   /** True when the navigation stack has a page below this one. */
   back: boolean;
+  /**
+   * True when the page is not the Mini Program's entry page, so the WebView
+   * offers WeChat's "return home" affordance. `wx.hideHomeButton` turns it off
+   * for the page that called it.
+   */
+  home: boolean;
+  /** The entry route the home button reLaunches to; empty when `home` is false. */
+  homeRoute: string;
 }
 
 /**
@@ -332,7 +340,7 @@ export interface ViewChrome {
 const CHROME_KEYS = ["navigation", "tabBar", "background", "pullDown"] as const;
 const BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"] as const;
 const PULL_DOWN_KEYS = ["enabled", "backgroundColor", "textStyle"] as const;
-const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"] as const;
+const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back", "home", "homeRoute"] as const;
 const TAB_BAR_KEYS = [
   "visible",
   "selected",
@@ -436,6 +444,11 @@ export function validateViewChrome(value: unknown): value is ViewChrome {
   if (typeof navigation.frontColor !== "string" || !CHROME_HEX_COLOR.test(navigation.frontColor)) return false;
   if (typeof navigation.loading !== "boolean") return false;
   if (typeof navigation.back !== "boolean") return false;
+  if (typeof navigation.home !== "boolean") return false;
+  if (typeof navigation.homeRoute !== "string" || navigation.homeRoute.length > 256) return false;
+  if (navigation.homeRoute !== "" && (!PAGE_ROUTE.test(navigation.homeRoute) || navigation.homeRoute.includes(".."))) {
+    return false;
+  }
   return true;
 }
 

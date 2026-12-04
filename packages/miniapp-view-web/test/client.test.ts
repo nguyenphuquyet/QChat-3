@@ -875,6 +875,8 @@ function chromeNavigation(
     frontColor: string;
     loading: boolean;
     back: boolean;
+    home: boolean;
+    homeRoute: string;
   }> = {},
 ): {
   navigation: {
@@ -884,6 +886,8 @@ function chromeNavigation(
     frontColor: string;
     loading: boolean;
     back: boolean;
+    home: boolean;
+    homeRoute: string;
   };
 } {
   return {
@@ -894,6 +898,8 @@ function chromeNavigation(
       frontColor: "#ffffff",
       loading: false,
       back: false,
+      home: false,
+      homeRoute: "",
       ...overrides,
     },
   };
@@ -985,6 +991,30 @@ test("view.chrome draws WeChat's navigation bar inside the page document", () =>
     delta: 1,
     target: "self",
   });
+
+  // The home affordance reLaunches to the entry route the host named, sharing
+  // the same navigator channel and request/ack flow.
+  ok(
+    client.receive(
+      event("view.chrome", chromeNavigation({ back: true, home: true, homeRoute: "pages/index/index" })),
+    ),
+  );
+  const home = root.querySelector("[data-qchat-chrome-action='home']") as FakeElement;
+  assert.equal(home.style.properties.get("display"), "flex");
+  assert.equal(home.style.properties.get("left"), "48px");
+  home.dispatchEvent(new FakeEvent("click"));
+  const homeRequest = viewEvents(sent).at(-1);
+  assert.equal(homeRequest?.payload.handler, "__qchatNavigator");
+  assert.deepEqual(homeRequest?.payload.detail, {
+    requestId: (homeRequest?.payload.detail as Record<string, unknown>).requestId,
+    url: "pages/index/index",
+    openType: "reLaunch",
+    delta: 1,
+    target: "self",
+  });
+
+  ok(client.receive(event("view.chrome", chromeNavigation())));
+  assert.equal(home.style.properties.get("display"), "none");
 });
 
 test("page-meta overrides the bar locally and the next host snapshot wins", () => {
