@@ -21,6 +21,7 @@ import {
   MAX_BRIDGE_MESSAGE_BYTES,
   NAVIGATOR_EVENT_HANDLER,
   PAGE_META_EVENT_HANDLER,
+  TAB_BAR_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
   VIEW_CHROME_EVENT,
@@ -223,6 +224,17 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   const chromeController: ViewChromeController = createViewChrome(options.document, options.root, {
     onBack: () =>
       handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" }),
+    onTabTap: (index) =>
+      send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler: TAB_BAR_EVENT_HANDLER,
+          type: "tab",
+          detail: { index },
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now(),
+        }),
+      ),
   });
 
   // Page lifecycles are driven by the scroll owner and the window, not by a

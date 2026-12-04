@@ -818,6 +818,83 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     return answer(id, method, success());
   }
 
+  /**
+   * The tab-bar control APIs. They change the bar the WebView draws, so every
+   * call ends in one `host.tabBar` event; the device host intercepts them
+   * earlier and pushes a chrome snapshot instead.
+   */
+  function tabBarIndex(value: unknown): number | null {
+    return readInteger(value, 0, 15);
+  }
+
+  function tabBarAssetPath(value: unknown): string | null {
+    if (typeof value !== "string" || value.length === 0 || value.length > 512) return null;
+    if (/[\u0000-\u001f\u007f]/.test(value) || value.includes("..")) return null;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value) || value.startsWith("/")) return null;
+    return value;
+  }
+
+  function tabBarSurface(id: string, method: string, payload: Record<string, unknown>): void {
+    if (tabs.size === 0) return answer(id, method, failure("NAVIGATION_NO_TAB_BAR"));
+    const surface = hostSurface();
+    if (surface) return answer(id, method, surface);
+    options.emit?.(HOST_TAB_BAR_EVENT, payload);
+    return answer(id, method, success());
+  }
+
+  function setTabBarVisible(id: string, method: string, params: Record<string, unknown>, visible: boolean): void {
+    tabBarSurface(id, method, { visible, animation: params.animation !== false });
+  }
+
+  function setTabBarItem(id: string, method: string, params: Record<string, unknown>): void {
+    const index = tabBarIndex(params.index);
+    if (index === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "index must be 0-15."));
+    const item: Record<string, unknown> = {};
+    if (params.text !== undefined) {
+      const text = readString(params.text, 128);
+      if (text === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "text must be 1-128 characters."));
+      item.text = text;
+    }
+    for (const name of ["iconPath", "selectedIconPath"] as const) {
+      if (params[name] === undefined) continue;
+      if (params[name] === "") {
+        item[name] = "";
+        continue;
+      }
+      const path = tabBarAssetPath(params[name]);
+      if (path === null) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", `${name} must be a package-relative path.`));
+      }
+      item[name] = path;
+    }
+    if (Object.keys(item).length === 0) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "At least one tab item field is required."));
+    }
+    tabBarSurface(id, method, { index, ...item });
+  }
+
+  function setTabBarBadge(id: string, method: string, params: Record<string, unknown>): void {
+    const index = tabBarIndex(params.index);
+    if (index === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "index must be 0-15."));
+    const text = params.text;
+    if (typeof text !== "string" || text.length === 0 || text.length > 4 || /[\u0000-\u001f\u007f]/.test(text)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "text must be 1-4 characters."));
+    }
+    tabBarSurface(id, method, { index, badge: text });
+  }
+
+  function removeTabBarBadge(id: string, method: string, params: Record<string, unknown>): void {
+    const index = tabBarIndex(params.index);
+    if (index === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "index must be 0-15."));
+    tabBarSurface(id, method, { index, badge: null });
+  }
+
+  function setTabBarRedDot(id: string, method: string, params: Record<string, unknown>, redDot: boolean): void {
+    const index = tabBarIndex(params.index);
+    if (index === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "index must be 0-15."));
+    tabBarSurface(id, method, redDot ? { index, redDot: true, badge: null } : { index, redDot: false });
+  }
+
   function showActionSheet(id: string, method: string, params: Record<string, unknown>): void {
     const items = params.itemList;
     if (!Array.isArray(items) || items.length === 0 || items.length > 6) {
@@ -1409,6 +1486,20 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return setNavigationBarLoading(id, method, false);
         case "wx.setTabBarStyle":
           return setTabBarStyle(id, method, params);
+        case "wx.showTabBar":
+          return setTabBarVisible(id, method, params, true);
+        case "wx.hideTabBar":
+          return setTabBarVisible(id, method, params, false);
+        case "wx.setTabBarItem":
+          return setTabBarItem(id, method, params);
+        case "wx.setTabBarBadge":
+          return setTabBarBadge(id, method, params);
+        case "wx.removeTabBarBadge":
+          return removeTabBarBadge(id, method, params);
+        case "wx.showTabBarRedDot":
+          return setTabBarRedDot(id, method, params, true);
+        case "wx.hideTabBarRedDot":
+          return setTabBarRedDot(id, method, params, false);
         case "wx.showActionSheet":
           return showActionSheet(id, method, params);
         case "wx.setClipboardData":

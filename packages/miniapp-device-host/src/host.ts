@@ -26,6 +26,7 @@ import {
   ERROR_CODES,
   NAVIGATOR_EVENT_HANDLER,
   PAGE_META_EVENT_HANDLER,
+  TAB_BAR_EVENT_HANDLER,
   VIEW_COMMAND_EVENT,
   VIEW_COMMAND_REPLY_HANDLER,
   VIEW_CHROME_EVENT,
@@ -56,6 +57,8 @@ import {
   type ViewCommandReply,
   type ViewEvent,
   type ViewEventTarget,
+  type ViewTabBar,
+  type ViewTabBarItem,
   type ViewTouch,
 } from "@qchat/miniapp-contracts";
 import { formatDiagnostic } from "@qchat/miniapp-compiler/diagnostics";
@@ -172,6 +175,53 @@ interface NavigationState {
   backgroundColor?: string;
   frontColor?: string;
   loading: boolean;
+}
+
+/** One tab item's mutable state, changed by the `wx.*TabBar*` APIs. */
+interface TabBarItemState {
+  text?: string;
+  iconPath?: string;
+  selectedIconPath?: string;
+  badge: string | null;
+  redDot: boolean;
+}
+
+/** App-level tab bar state; unlike navigation it is not per page. */
+interface TabBarState {
+  visible: boolean;
+  color?: string;
+  selectedColor?: string;
+  backgroundColor?: string;
+  borderStyle?: "black" | "white";
+  position?: "bottom" | "top";
+  items: Map<number, TabBarItemState>;
+}
+
+interface TabBarConfigItem {
+  route: string;
+  text: string;
+  iconPath: string;
+  selectedIconPath: string;
+}
+
+interface TabBarConfig {
+  items: TabBarConfigItem[];
+  color: string;
+  selectedColor: string;
+  backgroundColor: string;
+  borderStyle: "black" | "white";
+  position: "bottom" | "top";
+}
+
+const DEFAULT_TAB_COLOR = "#7a7e83";
+const DEFAULT_TAB_SELECTED_COLOR = "#3cc51f";
+const DEFAULT_TAB_BACKGROUND = "#ffffff";
+const TAB_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
+
+function tabAssetPath(value: unknown): string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 512) return "";
+  if (value.includes("..") || /[\u0000-\u001f\u007f]/.test(value)) return "";
+  return TAB_ASSET_PATH.test(value) ? value : "";
 }
 
 interface ComponentInstance {
@@ -337,6 +387,8 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   const pageMetaByPage = new Map<string, PageMeta>();
   /** Navigation-bar values `wx.*` set, per open page; they win over config. */
   const navigationByPage = new Map<string, NavigationState>();
+  /** App-level tab bar state (visibility, style, badges); not per page. */
+  const tabBarState: TabBarState = { visible: true, items: new Map() };
   /** Pages below the current one; a back affordance exists when this is > 1. */
   let pageDepth = 0;
 
@@ -383,19 +435,85 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   /**
+   * The app-level tab bar config. A `custom: true` tab bar is drawn by the app's
+   * own component, so this host draws nothing and the control APIs report that
+   * there is no host tab bar.
+   */
+  function readTabBarConfig(): TabBarConfig | null {
+    const raw = pkg.app.tabBar;
+    if (!isRecord(raw) || raw.custom === true) return null;
+    const list = Array.isArray(raw.list) ? raw.list : [];
+    const items: TabBarConfigItem[] = [];
+    for (const entry of list.slice(0, 16)) {
+      if (!isRecord(entry)) continue;
+      const route = typeof entry.pagePath === "string" ? entry.pagePath.replace(/^\/+/, "") : "";
+      if (!route || route.includes("..") || !pkg.pages.has(route)) continue;
+      items.push({
+        route,
+        text: typeof entry.text === "string" ? entry.text.slice(0, 128) : "",
+        iconPath: tabAssetPath(entry.iconPath),
+        selectedIconPath: tabAssetPath(entry.selectedIconPath),
+      });
+    }
+    if (items.length === 0) return null;
+    return {
+      items,
+      color: readHexColor(raw.color) ?? DEFAULT_TAB_COLOR,
+      selectedColor: readHexColor(raw.selectedColor) ?? DEFAULT_TAB_SELECTED_COLOR,
+      backgroundColor: readHexColor(raw.backgroundColor) ?? DEFAULT_TAB_BACKGROUND,
+      borderStyle: raw.borderStyle === "white" ? "white" : "black",
+      position: raw.position === "top" ? "top" : "bottom",
+    };
+  }
+
+  /** The tab bar for one page, or `null` when the page is not a tab page. */
+  function tabBarFor(pageId: string | null): ViewTabBar | null {
+    if (pageId === null) return null;
+    const record = openPages.get(pageId);
+    if (!record) return null;
+    const config = readTabBarConfig();
+    if (!config) return null;
+    const selected = config.items.findIndex((item) => item.route === record.page.route);
+    if (selected === -1) return null;
+    const items: ViewTabBarItem[] = config.items.map((item, index) => {
+      const override = tabBarState.items.get(index);
+      const redDot = override?.redDot ?? false;
+      return {
+        pagePath: item.route,
+        text: (override?.text ?? item.text).slice(0, 128),
+        iconPath: override?.iconPath ?? item.iconPath,
+        selectedIconPath: override?.selectedIconPath ?? item.selectedIconPath,
+        badge: redDot ? null : (override?.badge ?? null),
+        redDot,
+      };
+    });
+    return {
+      visible: tabBarState.visible,
+      selected,
+      color: tabBarState.color ?? config.color,
+      selectedColor: tabBarState.selectedColor ?? config.selectedColor,
+      backgroundColor: tabBarState.backgroundColor ?? config.backgroundColor,
+      borderStyle: tabBarState.borderStyle ?? config.borderStyle,
+      position: tabBarState.position ?? config.position,
+      items,
+    };
+  }
+
+  /**
    * The chrome the WebView should draw for one page. The app `window` block is
    * the default, the page config overrides it, `<page-meta>` overrides both and
    * `wx.setNavigationBar*` (the last writer) wins on top.
    */
   function chromeFor(pageId: string | null): ViewChrome {
-    if (pageId === null) return { navigation: null };
+    const tabBar = tabBarFor(pageId);
+    if (pageId === null) return { navigation: null, tabBar };
     const record = openPages.get(pageId);
-    if (!record) return { navigation: null };
+    if (!record) return { navigation: null, tabBar };
     const page = record.page.config;
     const appWindow = isRecord(pkg.app.window) ? pkg.app.window : {};
     const meta = pageMetaByPage.get(pageId) ?? null;
     const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-    if (style === "custom") return { navigation: null };
+    if (style === "custom") return { navigation: null, tabBar };
     const state = navigationState(pageId);
     const configTitle =
       typeof page.navigationBarTitleText === "string"
@@ -428,6 +546,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         loading: state.loading,
         back: pageDepth > 1,
       },
+      tabBar,
     };
   }
 
@@ -849,6 +968,35 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     ackNavigator(requestId, navigateToRoute(kind, request.url));
   }
 
+  /**
+   * A tap on the WebView-drawn tab bar. It routes through the one navigation
+   * engine, then fires `onTabItemTap` on the page that owns the tab — including
+   * when the tap re-selects the tab that is already open, as WeChat does.
+   */
+  function applyTabBarEvent(detail: unknown): void {
+    if (!isRecord(detail)) {
+      throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A tab tap needs an index.");
+    }
+    const config = readTabBarConfig();
+    if (!config) throw new DeviceHostError("NAVIGATION_NO_TAB_BAR", "This app has no host tab bar.");
+    const index = detail.index;
+    if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || index >= config.items.length) {
+      throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "The tab index is out of range.");
+    }
+    const item = config.items[index];
+    const current = currentPageId === null ? null : openPages.get(currentPageId)?.page.route ?? null;
+    if (current !== item.route) {
+      const step = navigateToRoute("switchTab", item.route);
+      if (!step.ok) throw new DeviceHostError(step.error.code, step.error.message);
+    }
+    const text = (tabBarState.items.get(index)?.text ?? item.text).slice(0, 128);
+    ensure(
+      sdk.pageLifecycle("onTabItemTap", { index, pagePath: item.route, text }),
+      "onTabItemTap",
+    );
+    flushPending();
+  }
+
   function syncApi(method: string, params: Record<string, unknown>): SyncApiResult {
     switch (method) {
       case "wx.getStorageSync": {
@@ -1180,12 +1328,145 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return false;
   }
 
+  const TAB_BAR_METHODS = new Set([
+    "wx.showTabBar",
+    "wx.hideTabBar",
+    "wx.setTabBarStyle",
+    "wx.setTabBarItem",
+    "wx.setTabBarBadge",
+    "wx.removeTabBarBadge",
+    "wx.showTabBarRedDot",
+    "wx.hideTabBarRedDot",
+  ]);
+
+  function tabBarIndex(params: Record<string, unknown>, count: number): number | null {
+    const index = params.index;
+    if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0) return null;
+    return index < count ? index : null;
+  }
+
+  function tabItemState(index: number): TabBarItemState {
+    let state = tabBarState.items.get(index);
+    if (!state) {
+      state = { badge: null, redDot: false };
+      tabBarState.items.set(index, state);
+    }
+    return state;
+  }
+
+  function failInvalidTab(request: SdkBridgeRequest, message: string): void {
+    respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message } });
+  }
+
+  /**
+   * `wx.show|hideTabBar`, `wx.setTabBarStyle`, `wx.setTabBarItem`, the badge and
+   * red-dot calls. They change the tab bar the WebView draws; no Flutter widget
+   * and no silent success.
+   */
+  function tabBarRequest(request: SdkBridgeRequest): boolean {
+    const method = request.method;
+    if (!TAB_BAR_METHODS.has(method)) return false;
+    const config = readTabBarConfig();
+    if (!config) {
+      respond(request.id, {
+        ok: false,
+        error: { code: "NAVIGATION_NO_TAB_BAR", message: "This app has no host tab bar." },
+      });
+      return true;
+    }
+    const params = request.params;
+    if (method === "wx.showTabBar" || method === "wx.hideTabBar") {
+      tabBarState.visible = method === "wx.showTabBar";
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (method === "wx.setTabBarStyle") {
+      const style: Partial<TabBarState> = {};
+      for (const name of ["color", "selectedColor", "backgroundColor"] as const) {
+        if (params[name] === undefined) continue;
+        const color = readHexColor(params[name]);
+        if (color === null) return failInvalidTab(request, `${name} must be #RRGGBB.`), true;
+        style[name] = color;
+      }
+      if (params.borderStyle !== undefined) {
+        if (params.borderStyle !== "black" && params.borderStyle !== "white") {
+          return failInvalidTab(request, "borderStyle must be black or white."), true;
+        }
+        style.borderStyle = params.borderStyle;
+      }
+      if (Object.keys(style).length === 0) return failInvalidTab(request, "At least one tab bar style field is required."), true;
+      if (style.color !== undefined) tabBarState.color = style.color;
+      if (style.selectedColor !== undefined) tabBarState.selectedColor = style.selectedColor;
+      if (style.backgroundColor !== undefined) tabBarState.backgroundColor = style.backgroundColor;
+      if (style.borderStyle !== undefined) tabBarState.borderStyle = style.borderStyle;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    const index = tabBarIndex(params, config.items.length);
+    if (index === null) return failInvalidTab(request, "index must address a declared tab item."), true;
+    const state = tabItemState(index);
+    if (method === "wx.setTabBarItem") {
+      let changed = false;
+      if (params.text !== undefined) {
+        if (typeof params.text !== "string" || params.text.length === 0 || params.text.length > 128) {
+          return failInvalidTab(request, "text must be a non-empty string of at most 128 characters."), true;
+        }
+        state.text = params.text;
+        changed = true;
+      }
+      for (const name of ["iconPath", "selectedIconPath"] as const) {
+        if (params[name] === undefined) continue;
+        const path = tabAssetPath(params[name]);
+        if (path === "" && params[name] !== "") {
+          return failInvalidTab(request, `${name} must be a package-relative path.`), true;
+        }
+        state[name] = path;
+        changed = true;
+      }
+      if (!changed) return failInvalidTab(request, "At least one tab item field is required."), true;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (method === "wx.setTabBarBadge") {
+      const text = params.text;
+      if (typeof text !== "string" || text.length === 0 || text.length > 4 || /[\u0000-\u001f\u007f]/.test(text)) {
+        return failInvalidTab(request, "text must be 1-4 characters."), true;
+      }
+      state.badge = text;
+      state.redDot = false;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (method === "wx.removeTabBarBadge") {
+      state.badge = null;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    if (method === "wx.showTabBarRedDot") {
+      state.redDot = true;
+      state.badge = null;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
+    state.redDot = false;
+    pushChrome();
+    respond(request.id, { ok: true });
+    return true;
+  }
+
   function onRequest(request: SdkBridgeRequest): void {
     try {
       if (request.method.startsWith("wx.navigate") || request.method === "wx.redirectTo" || request.method === "wx.reLaunch" || request.method === "wx.switchTab") {
         if (navigate(request)) return;
       }
       if (navigationBarRequest(request)) return;
+      if (tabBarRequest(request)) return;
       if (storageRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
@@ -1283,6 +1564,10 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     }
     if (handler === NAVIGATOR_EVENT_HANDLER) {
       applyNavigatorEvent(payload.detail);
+      return;
+    }
+    if (handler === TAB_BAR_EVENT_HANDLER) {
+      applyTabBarEvent(payload.detail);
       return;
     }
     const type = stringField(payload.type, "type");
@@ -1413,9 +1698,11 @@ function readTabPages(pkg: DevicePackage): string[] {
   if (!Array.isArray(list)) return [];
   const routes: string[] = [];
   for (const entry of list) {
-    if (typeof entry === "object" && entry !== null && typeof (entry as Record<string, unknown>).pagePath === "string") {
-      routes.push((entry as Record<string, unknown>).pagePath as string);
-    }
+    if (typeof entry !== "object" || entry === null) continue;
+    const pagePath = (entry as Record<string, unknown>).pagePath;
+    if (typeof pagePath !== "string") continue;
+    const route = pagePath.replace(/^\/+/, "");
+    if (route.length > 0) routes.push(route);
   }
   return routes.slice(0, 16);
 }

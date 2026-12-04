@@ -122,6 +122,8 @@ export const VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand" as const;
  */
 export const PAGE_META_EVENT_HANDLER = "__qchatPageMeta" as const;
 export const NAVIGATOR_EVENT_HANDLER = "__qchatNavigator" as const;
+/** Reserved `view.event` handler the WebView-drawn tab bar uses for a tap. */
+export const TAB_BAR_EVENT_HANDLER = "__qchatTabBar" as const;
 
 /** Components and surfaces a command can address. `query` is the document. */
 export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"] as const;
@@ -268,19 +270,114 @@ export interface ViewNavigationBarChrome {
  * One chrome snapshot. It is idempotent: the view applies the whole object and
  * keeps drawing it until the next snapshot or `view.destroy`.
  */
-export interface ViewChrome {
-  navigation: ViewNavigationBarChrome | null;
+export interface ViewTabBarItem {
+  /** Route declared in `app.json`, without a leading slash. */
+  pagePath: string;
+  text: string;
+  /** Package-relative icon path, or an empty string when the item has none. */
+  iconPath: string;
+  /** Package-relative icon path shown while selected, or an empty string. */
+  selectedIconPath: string;
+  /** `wx.setTabBarBadge` text, at most four characters, or `null`. */
+  badge: string | null;
+  /** `wx.showTabBarRedDot` state. Mutually exclusive with `badge` in the host. */
+  redDot: boolean;
 }
 
-const CHROME_KEYS = ["navigation"] as const;
+/** The app-level tab bar WeChat draws on tab pages. */
+export interface ViewTabBar {
+  /** `wx.hideTabBar` sets this false; the item list stays for the next show. */
+  visible: boolean;
+  /** Index into `items`. */
+  selected: number;
+  color: string;
+  selectedColor: string;
+  backgroundColor: string;
+  borderStyle: "black" | "white";
+  position: "bottom" | "top";
+  items: ViewTabBarItem[];
+}
+
+export interface ViewChrome {
+  navigation: ViewNavigationBarChrome | null;
+  /** Absent on hosts that predate PHASE 3 tab bars, and `null` off tab pages. */
+  tabBar?: ViewTabBar | null;
+}
+
+const CHROME_KEYS = ["navigation", "tabBar"] as const;
 const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"] as const;
+const TAB_BAR_KEYS = [
+  "visible",
+  "selected",
+  "color",
+  "selectedColor",
+  "backgroundColor",
+  "borderStyle",
+  "position",
+  "items",
+] as const;
+const TAB_BAR_ITEM_KEYS = ["pagePath", "text", "iconPath", "selectedIconPath", "badge", "redDot"] as const;
 const CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;
+/** A package-relative path, never a URL, absolute path or parent traversal. */
+const PACKAGE_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
+const PAGE_ROUTE = /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+
+function isPackageAssetPath(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 512) return false;
+  if (/[\u0000-\u001f\u007f]/.test(value)) return false;
+  if (value.includes("..")) return false;
+  return PACKAGE_ASSET_PATH.test(value);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validTabBarItem(value: unknown): value is ViewTabBarItem {
+  if (!isPlainRecord(value)) return false;
+  if (!hasOnlyKeys(value, TAB_BAR_ITEM_KEYS)) return false;
+  if (typeof value.pagePath !== "string" || value.pagePath.length === 0 || value.pagePath.length > 256) return false;
+  if (!PAGE_ROUTE.test(value.pagePath) || value.pagePath.includes("..")) return false;
+  if (typeof value.text !== "string" || value.text.length > 128) return false;
+  if (/[\u0000-\u001f\u007f]/.test(value.text)) return false;
+  if (value.iconPath !== "" && !isPackageAssetPath(value.iconPath)) return false;
+  if (value.selectedIconPath !== "" && !isPackageAssetPath(value.selectedIconPath)) return false;
+  if (value.badge !== null) {
+    if (typeof value.badge !== "string" || value.badge.length === 0 || value.badge.length > 4) return false;
+    if (/[\u0000-\u001f\u007f]/.test(value.badge)) return false;
+  }
+  if (typeof value.redDot !== "boolean") return false;
+  return !(value.badge !== null && value.redDot);
+}
+
+function validTabBar(value: unknown): value is ViewTabBar {
+  if (!isPlainRecord(value)) return false;
+  if (!hasOnlyKeys(value, TAB_BAR_KEYS)) return false;
+  if (typeof value.visible !== "boolean") return false;
+  if (!Array.isArray(value.items) || value.items.length === 0 || value.items.length > 16) return false;
+  if (!value.items.every(validTabBarItem)) return false;
+  if (
+    typeof value.selected !== "number" ||
+    !Number.isSafeInteger(value.selected) ||
+    value.selected < 0 ||
+    value.selected >= value.items.length
+  ) {
+    return false;
+  }
+  for (const name of ["color", "selectedColor", "backgroundColor"] as const) {
+    if (typeof value[name] !== "string" || !CHROME_HEX_COLOR.test(value[name])) return false;
+  }
+  if (value.borderStyle !== "black" && value.borderStyle !== "white") return false;
+  if (value.position !== "bottom" && value.position !== "top") return false;
+  return true;
+}
 
 /** Validate an untrusted chrome snapshot before it reaches the DOM. */
 export function validateViewChrome(value: unknown): value is ViewChrome {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const chrome = value as Record<string, unknown>;
   if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
+  if (chrome.tabBar !== undefined && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
   if (chrome.navigation === null) return true;
   if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
   const navigation = chrome.navigation as Record<string, unknown>;

@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 222 |
+| VERIFIED | 230 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 576 |
+| MISSING | 568 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6273,9 +6273,15 @@ config, `<page-meta>` and `wx.setNavigationBarTitle`/
 `wx.showNavigationBarLoading`/`wx.hideNavigationBarLoading`/
 `wx.setNavigationBarColor`, with the back button following `pageDepth`; the host
 sends one validated `view.chrome` snapshot and the Dart host forwards it to the
-WebView. PHASE 1 still misses `requirePlugin`, `requirePlugin.async`,
-`onTabItemTap`, `onShareAppMessage`, `onSaveExitState`, `moved` and `getTabBar`;
-PHASE 3 still misses the tab bar and its control APIs.
+WebView. PHASE 3 also delivered the app-level tab bar: the WebView draws the
+declared `tabBar.list` items (text, icon, selected icon, colours, border,
+top/bottom position, badge and red dot), taps route through the one navigation
+engine and fire `onTabItemTap` (including a tap on the already-open tab), and
+`wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/
+`removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot` update it through
+validated `host.tabBar` events. PHASE 1 still misses `requirePlugin`,
+`requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`, `moved` and
+`getTabBar`; `getTabBar` needs the custom tab bar component and stays `MISSING`.
 
 ### 23.3 Honest limits
 
@@ -6285,9 +6291,11 @@ PHASE 3 still misses the tab bar and its control APIs.
 - The Dart host currently answers only `wx.showToast`; network, media, location
   and socket operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
-- Navigation bar is now drawn by the WebView itself (not a Flutter/Material
-  bar); the tab bar is still not composed around the page tree by the render
-  session, so tab-bar control APIs stay `MISSING` until the next PHASE 3 slice.
+- The navigation bar and the app-level tab bar are drawn by the WebView itself
+  (not a Flutter/Material surface). `tabBar.custom: true` means the app component
+  owns the bar, so the host draws none and the tab-bar APIs answer
+  `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
+  `MISSING`.
 - Skyline, cross–Mini Program navigation, WeChat account/privacy services and
   real advertisements stay `BLOCKED`/`UNSUPPORTED` with the reasons and unblock
   conditions recorded in PROGRESS part D.
@@ -6296,7 +6304,7 @@ PHASE 3 still misses the tab bar and its control APIs.
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (628 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (643 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

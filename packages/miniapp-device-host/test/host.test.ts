@@ -938,3 +938,217 @@ test("a custom navigation style sends no bar at all", () => {
   const switched = must(device.command("event", tap("toTab")));
   assert.equal(chromeOf(switched), null);
 });
+
+const TAB_ME = "pages/me/me";
+
+/** Two tab pages, one ordinary page, and handlers for every tab-bar API. */
+function tabBarFixture(tabBar: Record<string, unknown> = {}): Record<string, string> {
+  const routes = [INDEX, ABOUT, TAB_ME];
+  const pageScript = `Page({
+    data: { tap: "none" },
+    onTabItemTap(detail) { this.setData({ tap: detail.index + ":" + detail.pagePath + ":" + detail.text }); },
+    hide() { wx.hideTabBar(); },
+    show() { wx.showTabBar(); },
+    paint() { wx.setTabBarStyle({ color: "#111111", selectedColor: "#222222", backgroundColor: "#333333", borderStyle: "white" }); },
+    item() { wx.setTabBarItem({ index: 1, text: "Profile", iconPath: "assets/profile.png" }); },
+    badge() { wx.setTabBarBadge({ index: 1, text: "9" }); },
+    removeBadge() { wx.removeTabBarBadge({ index: 1 }); },
+    redDot() { wx.showTabBarRedDot({ index: 1 }); },
+    hideRedDot() { wx.hideTabBarRedDot({ index: 1 }); },
+    openAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
+  });`;
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({
+      pages: routes,
+      qxColorScheme: "light",
+      tabBar: {
+        color: "#7a7e83",
+        selectedColor: "#3cc51f",
+        backgroundColor: "#ffffff",
+        borderStyle: "black",
+        position: "bottom",
+        list: [
+          { pagePath: INDEX, text: "Home", iconPath: "assets/home.png", selectedIconPath: "assets/home-active.png" },
+          { pagePath: TAB_ME, text: "Me", iconPath: "assets/me.png" },
+        ],
+        ...tabBar,
+      },
+    }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: "<view><text>{{tap}}</text></view>",
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: pageScript,
+    [`${ABOUT}.json`]: "{}",
+    [`${ABOUT}.wxml`]: "<view><text>about</text></view>",
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: "Page({});",
+    [`${TAB_ME}.json`]: "{}",
+    [`${TAB_ME}.wxml`]: "<view><text>{{tap}}</text></view>",
+    [`${TAB_ME}.wxss`]: "",
+    [`${TAB_ME}.js`]: pageScript,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`tab bar fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+interface ChromeTabItem {
+  pagePath: string;
+  text: string;
+  iconPath: string;
+  selectedIconPath: string;
+  badge: string | null;
+  redDot: boolean;
+}
+
+interface ChromeTabBar {
+  visible: boolean;
+  selected: number;
+  color: string;
+  selectedColor: string;
+  backgroundColor: string;
+  borderStyle: "black" | "white";
+  position: "bottom" | "top";
+  items: ChromeTabItem[];
+}
+
+function chromeTabOf(envelope: DeviceEnvelope): ChromeTabBar | null {
+  const message = envelope.messages.filter((entry) => entry.kind === "view.chrome").at(-1);
+  assert.ok(message, `expected a view.chrome message, got ${envelope.messages.map((entry) => entry.kind).join(",")}`);
+  return (message.payload as { tabBar?: ChromeTabBar | null }).tabBar ?? null;
+}
+
+function tabDevice(tabBar: Record<string, unknown> = {}): DeviceHost {
+  return createDeviceHost(config({ files: tabBarFixture(tabBar) }));
+}
+
+function tabEvent(index: number): Record<string, unknown> {
+  return { handler: "__qchatTabBar", type: "tab", detail: { index }, dataset: {}, catch: false };
+}
+
+test("the WebView receives the tab bar only on declared tab pages", () => {
+  const device = tabDevice();
+  const opened = must(device.command("open", {}));
+  const home = chromeTabOf(opened);
+  assert.deepEqual(home, {
+    visible: true,
+    selected: 0,
+    color: "#7a7e83",
+    selectedColor: "#3cc51f",
+    backgroundColor: "#ffffff",
+    borderStyle: "black",
+    position: "bottom",
+    items: [
+      {
+        pagePath: INDEX,
+        text: "Home",
+        iconPath: "assets/home.png",
+        selectedIconPath: "assets/home-active.png",
+        badge: null,
+        redDot: false,
+      },
+      { pagePath: TAB_ME, text: "Me", iconPath: "assets/me.png", selectedIconPath: "", badge: null, redDot: false },
+    ],
+  });
+
+  // An ordinary page has no tab bar, even though the app declares one.
+  const about = must(device.command("event", tap("openAbout")));
+  assert.equal(chromeTabOf(about), null);
+
+  // switchTab back to the other declared tab selects it.
+  const switched = must(device.command("event", tabEvent(1)));
+  assert.equal(chromeTabOf(switched)?.selected, 1);
+  assert.ok(JSON.stringify(switched).includes("1:pages/me/me:Me"));
+});
+
+test("wx.showTabBar, hideTabBar and setTabBarStyle change the WebView tab bar", () => {
+  const device = tabDevice();
+  must(device.command("open", {}));
+
+  const hidden = must(device.command("event", tap("hide")));
+  assert.equal(chromeTabOf(hidden)?.visible, false);
+  const shown = must(device.command("event", tap("show")));
+  assert.equal(chromeTabOf(shown)?.visible, true);
+
+  const painted = must(device.command("event", tap("paint")));
+  const style = chromeTabOf(painted);
+  assert.equal(style?.color, "#111111");
+  assert.equal(style?.selectedColor, "#222222");
+  assert.equal(style?.backgroundColor, "#333333");
+  assert.equal(style?.borderStyle, "white");
+});
+
+test("wx.setTabBarItem, badge and red dot update one tab item", () => {
+  const device = tabDevice();
+  must(device.command("open", {}));
+
+  const renamed = must(device.command("event", tap("item")));
+  assert.equal(chromeTabOf(renamed)?.items[1]?.text, "Profile");
+  assert.equal(chromeTabOf(renamed)?.items[1]?.iconPath, "assets/profile.png");
+
+  const badged = must(device.command("event", tap("badge")));
+  assert.equal(chromeTabOf(badged)?.items[1]?.badge, "9");
+  assert.equal(chromeTabOf(badged)?.items[1]?.redDot, false);
+
+  // The red dot and the badge are mutually exclusive, in both directions.
+  const dotted = must(device.command("event", tap("redDot")));
+  assert.equal(chromeTabOf(dotted)?.items[1]?.badge, null);
+  assert.equal(chromeTabOf(dotted)?.items[1]?.redDot, true);
+
+  const cleared = must(device.command("event", tap("hideRedDot")));
+  assert.equal(chromeTabOf(cleared)?.items[1]?.redDot, false);
+});
+
+test("a tab tap switches through the engine and fires onTabItemTap with the item", () => {
+  const device = tabDevice();
+  must(device.command("open", {}));
+
+  // Tapping the already-open tab does not switch, but still fires the lifecycle.
+  const same = must(device.command("event", tabEvent(0)));
+  assert.equal(same.messages.some((entry) => entry.kind === "view.chrome"), false);
+  assert.ok(JSON.stringify(same).includes("0:pages/index/index:Home"));
+
+  const switched = must(device.command("event", tabEvent(1)));
+  assert.equal(chromeTabOf(switched)?.selected, 1);
+  assert.ok(JSON.stringify(switched).includes("1:pages/me/me:Me"));
+
+  // The tab item's configured text reaches the handler, not the page route.
+  const updated = must(device.command("event", tap("item")));
+  assert.equal(chromeTabOf(updated)?.items[1]?.text, "Profile");
+  const back = must(device.command("event", tabEvent(0)));
+  assert.ok(JSON.stringify(back).includes("0:pages/index/index:Home"));
+  const again = must(device.command("event", tabEvent(1)));
+  assert.ok(JSON.stringify(again).includes("1:pages/me/me:Profile"));
+});
+
+test("an out-of-range tab tap is refused", () => {
+  const device = tabDevice();
+  must(device.command("open", {}));
+  const refused = device.command("event", tabEvent(7));
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
+test("custom: true means the app component owns the tab bar", () => {
+  const device = tabDevice({ custom: true });
+  const opened = must(device.command("open", {}));
+  assert.equal(chromeTabOf(opened), null);
+
+  // There is no host tab bar to control, so the API is refused, not faked.
+  const hidden = device.command("event", tap("hide"));
+  assert.equal(hidden.ok, true, "a refused API is the page's fail callback, not a host crash");
+  assert.equal(hidden.messages.some((entry) => entry.kind === "view.chrome"), false);
+
+  const tapped = device.command("event", tabEvent(0));
+  assert.equal(tapped.ok, false);
+  assert.equal(tapped.error?.code, "NAVIGATION_NO_TAB_BAR");
+});
+
+test("a top tab bar keeps its position in the snapshot", () => {
+  const device = tabDevice({ position: "top" });
+  const opened = must(device.command("open", {}));
+  assert.equal(chromeTabOf(opened)?.position, "top");
+});

@@ -283,6 +283,59 @@ test("chrome snapshots describe the navigation bar the WebView draws", () => {
   assert.equal(validateViewChrome([]), false);
 });
 
+test("chrome snapshots carry a validated tab bar", () => {
+  const navigation = {
+    visible: true,
+    title: "Chat",
+    backgroundColor: "#ffffff",
+    frontColor: "#000000",
+    loading: false,
+    back: false,
+  };
+  const item = {
+    pagePath: "pages/index/index",
+    text: "Home",
+    iconPath: "assets/home.png",
+    selectedIconPath: "assets/home-active.png",
+    badge: null,
+    redDot: false,
+  };
+  const tabBar = {
+    visible: true,
+    selected: 0,
+    color: "#7a7e83",
+    selectedColor: "#3cc51f",
+    backgroundColor: "#ffffff",
+    borderStyle: "black",
+    position: "bottom",
+    items: [item, { ...item, pagePath: "pages/me/me", text: "Me", badge: "2" }],
+  };
+  assert.equal(validateViewChrome({ navigation, tabBar }), true);
+  assert.equal(validateViewChrome({ navigation, tabBar: null }), true);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, selected: 2 } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, selected: -1 } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, items: [] } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, color: "green" } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, borderStyle: "grey" } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, position: "left" } }), false);
+  assert.equal(validateViewChrome({ navigation, tabBar: { ...tabBar, extra: 1 } }), false);
+  const badItem = (patch: Record<string, unknown>) => ({
+    navigation,
+    tabBar: { ...tabBar, items: [{ ...item, ...patch }] },
+  });
+  assert.equal(validateViewChrome(badItem({ pagePath: "/pages/index/index" })), false);
+  assert.equal(validateViewChrome(badItem({ pagePath: "pages/../index/index" })), false);
+  assert.equal(validateViewChrome(badItem({ text: "a\nb" })), false);
+  assert.equal(validateViewChrome(badItem({ iconPath: "https://example.com/icon.png" })), false);
+  assert.equal(validateViewChrome(badItem({ iconPath: "/assets/icon.png" })), false);
+  assert.equal(validateViewChrome(badItem({ iconPath: "assets/../icon.png" })), false);
+  assert.equal(validateViewChrome(badItem({ badge: "12345" })), false);
+  assert.equal(validateViewChrome(badItem({ badge: "" })), false);
+  assert.equal(validateViewChrome(badItem({ badge: "1", redDot: true })), false);
+  assert.equal(validateViewChrome(badItem({ redDot: "yes" })), false);
+  assert.equal(validateViewChrome(badItem({ extra: 1 })), false);
+});
+
 test("navigator requests accept only the documented open types and targets", () => {
   assert.deepEqual([...NAVIGATOR_OPEN_TYPES], ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"]);
   assert.deepEqual([...NAVIGATOR_TARGETS], ["self", "miniProgram"]);

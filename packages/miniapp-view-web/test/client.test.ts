@@ -899,6 +899,48 @@ function chromeNavigation(
   };
 }
 
+function tabBarItem(
+  pagePath: string,
+  text: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    pagePath,
+    text,
+    iconPath: "",
+    selectedIconPath: "",
+    badge: null,
+    redDot: false,
+    ...extra,
+  };
+}
+
+function chromeWithTabBar(
+  tabBar: Record<string, unknown> = {},
+  navigation: Record<string, unknown> | null = null,
+): Record<string, unknown> {
+  return {
+    navigation:
+      navigation === null
+        ? chromeNavigation().navigation
+        : { ...chromeNavigation().navigation, ...navigation },
+    tabBar: {
+      visible: true,
+      selected: 0,
+      color: "#7a7e83",
+      selectedColor: "#3cc51f",
+      backgroundColor: "#ffffff",
+      borderStyle: "black",
+      position: "bottom",
+      items: [
+        tabBarItem("pages/index/index", "Home"),
+        tabBarItem("pages/me/me", "Me"),
+      ],
+      ...tabBar,
+    },
+  };
+}
+
 test("view.chrome draws WeChat's navigation bar inside the page document", () => {
   const { document, root, sent, client } = setup();
   ok(client.receive(event("view.render", tree(1, "home"))));
@@ -1001,5 +1043,104 @@ test("view.destroy removes the bar but a page transition keeps the style", () =>
 
   ok(client.destroy());
   assert.equal(document.head.querySelector("#qchat-chrome-style"), null);
+});
+
+test("view.chrome draws the WeChat tab bar with colours, badge and red dot", () => {
+  const { document, root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(
+    client.receive(
+      event(
+        "view.chrome",
+        chromeWithTabBar({
+          selected: 1,
+          items: [
+            tabBarItem("pages/index/index", "Home", { iconPath: "assets/home.png" }),
+            tabBarItem("pages/me/me", "Me", {
+              iconPath: "assets/me.png",
+              selectedIconPath: "assets/me-active.png",
+              badge: "2",
+            }),
+            tabBarItem("pages/cart/cart", "Cart", { redDot: true }),
+          ],
+        }),
+      ),
+    ),
+  );
+
+  const tabs = root.querySelector("[data-qchat-tabbar]");
+  assert.ok(tabs);
+  assert.equal(tabs.getAttribute("role"), "navigation");
+  assert.equal(tabs.style?.properties.get("background"), "#ffffff");
+  assert.equal(tabs.style?.properties.get("border-top"), "1px solid rgba(0,0,0,.33)");
+  assert.equal(tabs.style?.properties.get("bottom"), "0");
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-bottom"), "50px");
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), BAR_TOP);
+
+  const items = Array.from(tabs.querySelectorAll("[data-qchat-tab-index]")) as FakeElement[];
+  assert.equal(items.length, 3);
+  assert.deepEqual(items.map((item) => item.getAttribute("data-selected")), ["false", "true", "false"]);
+  assert.equal(items[0].style.properties.get("color"), "#7a7e83");
+  assert.equal(items[1].style.properties.get("color"), "#3cc51f");
+  assert.equal(items[1].querySelector("[data-qchat-tab-text]")?.textContent, "Me");
+  // The selected item uses selectedIconPath when it has one.
+  assert.equal(items[1].querySelector("img")?.getAttribute("src"), "assets/me-active.png");
+  assert.equal(items[0].querySelector("img")?.getAttribute("src"), "assets/home.png");
+  assert.equal(items[1].querySelector("[data-qchat-tab-badge]")?.textContent, "2");
+  assert.equal(items[2].querySelector("[data-qchat-tab-badge]")?.getAttribute("data-qchat-tab-badge"), "dot");
+
+  // A tap asks the host; the selected state must come back from the real stack.
+  const cart = items[2];
+  cart.dispatchEvent(new FakeEvent("click"));
+  const tap = viewEvents(sent).at(-1);
+  assert.equal(tap?.payload.handler, "__qchatTabBar");
+  assert.deepEqual(tap?.payload.detail, { index: 2 });
+});
+
+test("a hidden tab bar keeps its items for the next show", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithTabBar())));
+  assert.ok(root.querySelector("[data-qchat-tabbar]"));
+
+  ok(client.receive(event("view.chrome", chromeWithTabBar({ visible: false }))));
+  assert.equal(root.querySelector("[data-qchat-tabbar]"), null);
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-bottom"), "0px");
+
+  ok(client.receive(event("view.chrome", chromeWithTabBar())));
+  assert.ok(root.querySelector("[data-qchat-tabbar]"));
+});
+
+test("a top tab bar sits below the navigation bar and uses the top inset", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithTabBar({ position: "top" }))));
+
+  const tabs = root.querySelector("[data-qchat-tabbar]");
+  assert.equal(tabs?.style?.properties.get("top"), BAR_TOP);
+  assert.equal(tabs?.style?.properties.get("border-bottom"), "1px solid rgba(0,0,0,.33)");
+  assert.equal(
+    document.documentElement.style.properties.get("--qchat-chrome-top"),
+    `calc(${BAR_TOP} + 50px)`,
+  );
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-bottom"), "0px");
+
+  // A custom navigation page keeps the tab bar but no navigation row.
+  ok(client.receive(event("view.chrome", { navigation: null, tabBar: chromeWithTabBar({ position: "top" }).tabBar })));
+  assert.equal(root.querySelector("[data-qchat-chrome]"), null);
+  assert.ok(root.querySelector("[data-qchat-tabbar]"));
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), "calc(0px + 50px)");
+});
+
+test("destroy removes the tab bar and both page insets", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithTabBar())));
+  assert.ok(root.querySelector("[data-qchat-tabbar]"));
+
+  ok(client.receive(event("view.destroy", {})));
+  assert.equal(root.querySelector("[data-qchat-tabbar]"), null);
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-bottom"), "0px");
+  assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), "0px");
 });
 

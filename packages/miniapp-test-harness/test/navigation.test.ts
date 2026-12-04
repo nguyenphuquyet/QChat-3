@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   NAVIGATOR_EVENT_HANDLER,
   PAGE_META_EVENT_HANDLER,
+  TAB_BAR_EVENT_HANDLER,
   type RenderNode,
   type RenderOp,
   type ResolvedTheme,
@@ -214,8 +218,7 @@ test("navigator refuses bad requests without rendering", () => {
   }
 
   assert.equal(host.route(), INDEX);
-  assert.equal(view.renders, before);
-});
+  assert.equal(view.renders, before);});
 
 test("navigator works without a view that can receive a result", () => {
   const silent: HostView = {
@@ -241,4 +244,118 @@ test("a malformed navigator request is ignored, never acknowledged", () => {
   );
   assert.equal(view.notified.length, 0);
   assert.equal(host.route(), INDEX);
+});
+
+const TAB_INDEX = "pages/index/index";
+const TAB_ME = "pages/me/me";
+
+function writeSampleFile(root: string, path: string, text: string): void {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text, "utf8");
+}
+
+/** A minimal two-tab package written to a temp directory. */
+function tabSampleRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), "qchat-tab-"));
+  writeSampleFile(
+    root,
+    "app.json",
+    JSON.stringify({
+      pages: [TAB_INDEX, TAB_ME],
+      qxColorScheme: "light",
+      tabBar: {
+        list: [
+          { pagePath: TAB_INDEX, text: "Home" },
+          { pagePath: TAB_ME, text: "Me" },
+        ],
+      },
+    }),
+  );
+  writeSampleFile(root, "app.js", "App({});");
+  for (const route of [TAB_INDEX, TAB_ME]) {
+    writeSampleFile(root, `${route}.json`, "{}");
+    writeSampleFile(root, `${route}.wxml`, "<view><text>{{tap}}</text><text>{{count}}</text></view>");
+    writeSampleFile(root, `${route}.wxss`, "");
+    writeSampleFile(
+      root,
+      `${route}.js`,
+      `Page({
+        data: { tap: "none", count: 0 },
+        onTabItemTap(detail) {
+          this.setData({ tap: detail.index + ":" + detail.pagePath + ":" + detail.text, count: this.data.count + 1 });
+        },
+      });`,
+    );
+  }
+  return root;
+}
+
+interface TextRecordingView extends HostView {
+  readonly texts: string[];
+}
+
+/** A view that remembers every text node a full render or a setText patch produced. */
+function textRecordingView(): TextRecordingView {
+  const texts: string[] = [];
+  const collect = (node: RenderNode): void => {
+    if (node.type === "text") {
+      texts.push(node.text);
+      return;
+    }
+    for (const child of node.children) collect(child);
+  };
+  return {
+    get texts() {
+      return texts;
+    },
+    render(_pageId: string, _route: string, tree: RenderNode, _theme: ResolvedTheme) {
+      collect(tree);
+    },
+    patch(_pageId: string, _route: string, ops: readonly RenderOp[], _theme: ResolvedTheme) {
+      for (const op of ops) if (op.op === "setText") texts.push(op.text);
+    },
+    setTheme(_theme: ResolvedTheme) {},
+    destroy() {},
+  };
+}
+
+function tabEvent(index: number): Parameters<SampleHost["dispatch"]>[0] {
+  return {
+    handler: TAB_BAR_EVENT_HANDLER,
+    type: "tab",
+    detail: { index },
+    dataset: {},
+    catch: false,
+    timeStamp: 0,
+  };
+}
+
+test("a tab tap switches through the engine and fires onTabItemTap in the harness", (t) => {
+  const root = tabSampleRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const view = textRecordingView();
+  const host = createSampleHost(loadSample(root), { view });
+  host.launch();
+
+  // A tap on the other tab switches and delivers the declared text.
+  host.dispatch(tabEvent(1));
+  assert.deepEqual(host.pageStack(), [TAB_ME]);
+  assert.ok(view.texts.includes("1:pages/me/me:Me"));
+
+  // A tap on the already-open tab does not switch, but still fires the lifecycle.
+  view.texts.length = 0;
+  host.dispatch(tabEvent(1));
+  assert.deepEqual(host.pageStack(), [TAB_ME]);
+  // The counter proves the handler ran even though the tap text did not change.
+  assert.ok(view.texts.includes("2"));
+});
+
+test("a tab tap outside the declared items is refused", (t) => {
+  const root = tabSampleRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const host = createSampleHost(loadSample(root), { view: recordingView() });
+  host.launch();
+  assert.throws(() => host.dispatch(tabEvent(5)), SampleError);
+  assert.deepEqual(host.pageStack(), [TAB_INDEX]);
 });

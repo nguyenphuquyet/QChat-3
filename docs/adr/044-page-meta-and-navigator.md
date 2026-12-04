@@ -104,3 +104,23 @@ drawn inside the WebView, never by Flutter. This supersedes the parts of decisio
 - `navigationStyle: "custom"` sends `navigation: null`; no bar is drawn and the
   page keeps its own header.
 - `page-meta` itself remains a reporter; it does not draw chrome.
+
+## Amendment — PHASE 3 draws the app-level tab bar inside the WebView
+
+Accepted 2026-12-04. The same PHASE 3 requirement covers the tab bar: it is an
+app-level surface, so it is drawn inside the WebView, never by Flutter/Material.
+
+- The chrome controller draws the `tabBar.list` items declared in `app.json`
+  (text, icon, selected icon, colours, border style, top/bottom position, badge
+  and red dot) only on the declared tab pages; ordinary pages send `tabBar: null`.
+- A tab tap sends one reserved `__qchatTabBar` `view.event`; the host runs the tap
+  through the one navigation engine (`switchTab`) and then fires `onTabItemTap`
+  with `{ index, pagePath, text }`, including when the tapped tab is already
+  open. The item text honours a prior `wx.setTabBarItem` override.
+- `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/
+  `removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot` emit one validated
+  `host.tabBar` event. Badge and red dot are mutually exclusive; icon paths must
+  be package-relative.
+- `tabBar.custom: true` means an app component owns the bar: the host draws none
+  and the control APIs answer `NAVIGATION_NO_TAB_BAR`. `getTabBar` (the custom
+  component handle) remains `MISSING`.

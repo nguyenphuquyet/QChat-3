@@ -541,6 +541,51 @@ test("tab bar: a package without a tab bar rejects the style call", async () => 
   assert.equal(!response.ok && response.error.code, "NAVIGATION_NO_TAB_BAR");
 });
 
+test("tab bar: visibility, item, badge and red dot are host events", async () => {
+  const h = createHarness();
+
+  const shown = await h.call("wx.showTabBar", { animation: false });
+  assert.equal(shown.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { visible: true, animation: false } });
+  const hidden = await h.call("wx.hideTabBar");
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { visible: false, animation: true } });
+
+  const item = await h.call("wx.setTabBarItem", { index: 1, text: "Me", iconPath: "assets/me.png" });
+  assert.equal(item.ok, true);
+  assert.deepEqual(h.events.at(-1), {
+    event: HOST_TAB_BAR_EVENT,
+    payload: { index: 1, text: "Me", iconPath: "assets/me.png" },
+  });
+  const emptyItem = await h.call("wx.setTabBarItem", { index: 0 });
+  assert.equal(!emptyItem.ok && emptyItem.error.code, "API_INVALID_ARGUMENT");
+  const scheme = await h.call("wx.setTabBarItem", { index: 0, iconPath: "https://example.com/icon.png" });
+  assert.equal(!scheme.ok && scheme.error.code, "API_INVALID_ARGUMENT");
+  const badIndex = await h.call("wx.setTabBarItem", { index: 99, text: "x" });
+  assert.equal(!badIndex.ok && badIndex.error.code, "API_INVALID_ARGUMENT");
+
+  const badge = await h.call("wx.setTabBarBadge", { index: 2, text: "9" });
+  assert.equal(badge.ok, true);
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { index: 2, badge: "9" } });
+  for (const text of ["", "12345"]) {
+    const bad = await h.call("wx.setTabBarBadge", { index: 0, text });
+    assert.equal(!bad.ok && bad.error.code, "API_INVALID_ARGUMENT", text);
+  }
+  const removed = await h.call("wx.removeTabBarBadge", { index: 2 });
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { index: 2, badge: null } });
+
+  const dot = await h.call("wx.showTabBarRedDot", { index: 0 });
+  assert.deepEqual(h.events.at(-1), {
+    event: HOST_TAB_BAR_EVENT,
+    payload: { index: 0, redDot: true, badge: null },
+  });
+  const noDot = await h.call("wx.hideTabBarRedDot", { index: 0 });
+  assert.deepEqual(h.events.at(-1), { event: HOST_TAB_BAR_EVENT, payload: { index: 0, redDot: false } });
+
+  const noSurface = createHarness({ noEmit: true });
+  const unsupported = await noSurface.call("wx.hideTabBar");
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+});
+
 test("action sheet: an item tap resolves, a dismissal cancels, and close fails it", async () => {
   const h = createHarness();
   const pending = h.call("wx.showActionSheet", { itemList: ["Open", "Share"], alertText: "Choose", itemColor: "#FF0000" });

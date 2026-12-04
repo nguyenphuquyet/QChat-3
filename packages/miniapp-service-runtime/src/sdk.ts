@@ -1448,6 +1448,13 @@ export const SDK_SOURCE = String.raw`
     return options[name];
   }
 
+  function requiredNumber(options, name) {
+    if (!options || typeof options[name] !== "number" || !isFinite(options[name])) {
+      throw { code: "API_INVALID_ARGUMENT", message: name + " must be a number." };
+    }
+    return options[name];
+  }
+
   function storageKey(options) {
     return requiredString(options, "key");
   }
@@ -1601,6 +1608,41 @@ export const SDK_SOURCE = String.raw`
     if (opts.backgroundColor !== undefined) params.backgroundColor = opts.backgroundColor;
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
+  };
+  wx.showTabBar = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.showTabBar", { animation: opts.animation !== false }, opts);
+  };
+  wx.hideTabBar = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideTabBar", { animation: opts.animation !== false }, opts);
+  };
+  wx.setTabBarItem = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { index: requiredNumber(opts, "index") };
+    if (opts.text !== undefined) params.text = opts.text;
+    if (opts.iconPath !== undefined) params.iconPath = opts.iconPath;
+    if (opts.selectedIconPath !== undefined) params.selectedIconPath = opts.selectedIconPath;
+    return asyncCall("wx.setTabBarItem", params, opts);
+  };
+  wx.setTabBarBadge = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setTabBarBadge", {
+      index: requiredNumber(opts, "index"),
+      text: requiredString(opts, "text"),
+    }, opts);
+  };
+  wx.removeTabBarBadge = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.removeTabBarBadge", { index: requiredNumber(opts, "index") }, opts);
+  };
+  wx.showTabBarRedDot = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.showTabBarRedDot", { index: requiredNumber(opts, "index") }, opts);
+  };
+  wx.hideTabBarRedDot = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideTabBarRedDot", { index: requiredNumber(opts, "index") }, opts);
   };
   wx.showNavigationBarLoading = function (options) {
     return asyncCall("wx.showNavigationBarLoading", {}, options);

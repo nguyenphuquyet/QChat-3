@@ -83,7 +83,10 @@ Current distribution:
   `picker-view` (only the indicator height is honoured), `editor` (no image
   toolbar/resize), `rich-text` (whitelist subset), `icon` (nine types redrawn as
   SVG), `open-data` (no WeChat profile, so declared fallbacks), `tab-bar`
-  (drawn by the runtime, `setTabBarStyle` is the API side), `video` (packaged
+  (the app-level bar is drawn by the PHASE 3 chrome controller in the WebView —
+  text, icons, colours, border, top/bottom position, badge and red dot; the
+  `wx.*TabBar*` control APIs are the API side; `getTabBar`/`custom: true` custom
+  component handles are still absent), `video` (packaged
   `src` only, codecs are the WebView's), `canvas` (`type="2d"` only, `hidpi`
   always on), `map` (vector adapter only; no network tiles, controls, traffic or
   satellite), `camera` (`mode="scanCode"` unsupported, `frame-size` reflected),
@@ -266,11 +269,11 @@ anything.
 |---|---|---|
 | `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **113 pass, 0 fail** |
 | `@qchat/miniapp-compiler` | `test/*.test.ts` | **152 pass, 0 fail** |
-| `@qchat/miniapp-contracts` | `test/*.test.ts` | **73 pass, 0 fail** |
-| `@qchat/miniapp-view-web` | `test/*.test.ts` | **53 pass, 0 fail** |
-| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **143 pass, 0 fail** |
-| `@qchat/miniapp-device-host` | `test/host.test.ts` | **33 pass, 0 fail** |
-| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **61 pass, 0 fail** |
+| `@qchat/miniapp-contracts` | `test/*.test.ts` | **74 pass, 0 fail** |
+| `@qchat/miniapp-view-web` | `test/*.test.ts` | **57 pass, 0 fail** |
+| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **144 pass, 0 fail** |
+| `@qchat/miniapp-device-host` | `test/host.test.ts` | **40 pass, 0 fail** |
+| `@qchat/miniapp-test-harness` | `test/*.test.ts` | **63 pass, 0 fail** |
 
 The runtime suite covers, per component: the rendered shadow markup, every
 property that changes the DOM, every event with its `detail` shape, and the
@@ -319,6 +322,15 @@ disconnect path that removes listeners and timers. Specific new coverage:
   an invalid request, `target="miniProgram"`, rapid-tap de-duplication, hover
   class/timings, `hover-stop-propagation`, child WXSS and event propagation, the
   real `success`/`fail`/`complete` result, and a tap with no system-event hook.
+- App-level tab bar: `view.chrome` carries a validated `tabBar` only on declared
+  tab pages; the WebView draws text/icon/selected icon, colours, border,
+  top/bottom position, badge and red dot; a tap sends `__qchatTabBar`, the host
+  runs `switchTab` and fires `onTabItemTap` (also on the already-open tab);
+  `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/
+  `removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot` emit one
+  `host.tabBar` event with index/colour/path validation; badge and red dot are
+  mutually exclusive; `tabBar.custom: true` draws no host bar and the control
+  APIs answer `NAVIGATION_NO_TAB_BAR`.
 - Harness and device host: reserved events never reach a page handler; a page's
   metadata is scoped to that page and cleared on transition; a navigator tap
   changes the real stack and is acknowledged through `view.notify`/`view.command`.

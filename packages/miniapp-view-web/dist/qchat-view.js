@@ -261,6 +261,7 @@ var QChatView = (() => {
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
+  var TAB_BAR_EVENT_HANDLER = "__qchatTabBar";
   var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
@@ -335,13 +336,68 @@ var QChatView = (() => {
     if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
     return true;
   }
-  var CHROME_KEYS = ["navigation"];
+  var CHROME_KEYS = ["navigation", "tabBar"];
   var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"];
+  var TAB_BAR_KEYS = [
+    "visible",
+    "selected",
+    "color",
+    "selectedColor",
+    "backgroundColor",
+    "borderStyle",
+    "position",
+    "items"
+  ];
+  var TAB_BAR_ITEM_KEYS = ["pagePath", "text", "iconPath", "selectedIconPath", "badge", "redDot"];
   var CHROME_HEX_COLOR = /^#(?:[0-9a-fA-F]{6})$/;
+  var PACKAGE_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
+  var PAGE_ROUTE = /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+  function isPackageAssetPath(value) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 512) return false;
+    if (/[\u0000-\u001f\u007f]/.test(value)) return false;
+    if (value.includes("..")) return false;
+    return PACKAGE_ASSET_PATH.test(value);
+  }
+  function isPlainRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  function validTabBarItem(value) {
+    if (!isPlainRecord(value)) return false;
+    if (!hasOnlyKeys(value, TAB_BAR_ITEM_KEYS)) return false;
+    if (typeof value.pagePath !== "string" || value.pagePath.length === 0 || value.pagePath.length > 256) return false;
+    if (!PAGE_ROUTE.test(value.pagePath) || value.pagePath.includes("..")) return false;
+    if (typeof value.text !== "string" || value.text.length > 128) return false;
+    if (/[\u0000-\u001f\u007f]/.test(value.text)) return false;
+    if (value.iconPath !== "" && !isPackageAssetPath(value.iconPath)) return false;
+    if (value.selectedIconPath !== "" && !isPackageAssetPath(value.selectedIconPath)) return false;
+    if (value.badge !== null) {
+      if (typeof value.badge !== "string" || value.badge.length === 0 || value.badge.length > 4) return false;
+      if (/[\u0000-\u001f\u007f]/.test(value.badge)) return false;
+    }
+    if (typeof value.redDot !== "boolean") return false;
+    return !(value.badge !== null && value.redDot);
+  }
+  function validTabBar(value) {
+    if (!isPlainRecord(value)) return false;
+    if (!hasOnlyKeys(value, TAB_BAR_KEYS)) return false;
+    if (typeof value.visible !== "boolean") return false;
+    if (!Array.isArray(value.items) || value.items.length === 0 || value.items.length > 16) return false;
+    if (!value.items.every(validTabBarItem)) return false;
+    if (typeof value.selected !== "number" || !Number.isSafeInteger(value.selected) || value.selected < 0 || value.selected >= value.items.length) {
+      return false;
+    }
+    for (const name of ["color", "selectedColor", "backgroundColor"]) {
+      if (typeof value[name] !== "string" || !CHROME_HEX_COLOR.test(value[name])) return false;
+    }
+    if (value.borderStyle !== "black" && value.borderStyle !== "white") return false;
+    if (value.position !== "bottom" && value.position !== "top") return false;
+    return true;
+  }
   function validateViewChrome(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
     const chrome = value;
     if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
+    if (chrome.tabBar !== void 0 && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
     if (chrome.navigation === null) return true;
     if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
     const navigation = chrome.navigation;
@@ -1024,11 +1080,13 @@ var QChatView = (() => {
 
   // src/chrome.ts
   var CHROME_BAR_HEIGHT = 44;
+  var TAB_BAR_HEIGHT = 50;
   var SAFE_TOP = "env(safe-area-inset-top, 24px)";
   var ROOT_PADDING = "calc(".concat(SAFE_TOP, " + ").concat(CHROME_BAR_HEIGHT, "px)");
   var TOP_VARIABLE = "--qchat-chrome-top";
+  var BOTTOM_VARIABLE = "--qchat-chrome-bottom";
   var STYLE_ID = "qchat-chrome-style";
-  var STYLE_TEXT = "#".concat(VIEW_ROOT_ID, "{padding-top:var(").concat(TOP_VARIABLE, ", 0px);box-sizing:border-box}@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}");
+  var STYLE_TEXT = "#".concat(VIEW_ROOT_ID, "{padding-top:var(").concat(TOP_VARIABLE, ", 0px);") + "padding-bottom:var(".concat(BOTTOM_VARIABLE, ", 0px);box-sizing:border-box}") + "@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
   function navigationFor(base, meta) {
     let navigation = base.navigation;
     if ((meta == null ? void 0 : meta.navigationStyle) === "custom") return null;
@@ -1052,16 +1110,23 @@ var QChatView = (() => {
       ...meta.navigationBarTextStyle !== void 0 ? { frontColor: meta.navigationBarTextStyle === "white" ? "#ffffff" : "#000000" } : {}
     };
   }
+  function visibleTabBar(base) {
+    const tabBar = base.tabBar;
+    if (!tabBar || tabBar.visible !== true || tabBar.items.length === 0) return null;
+    return tabBar;
+  }
   function createViewChrome(document, root, options) {
-    let base = { navigation: null };
+    let base = { navigation: null, tabBar: null };
     let meta = null;
     let bar = null;
     let title = null;
     let back = null;
     let loading = null;
+    let tabBar = null;
     let style = null;
     let styleHost = null;
-    let pending = false;
+    let pendingBack = false;
+    let pendingTab = false;
     let destroyed = false;
     function set(node, name, value) {
       var _a;
@@ -1075,11 +1140,15 @@ var QChatView = (() => {
       styleHost = document.head;
       styleHost.appendChild(style);
     }
-    function setPadding(visible) {
+    function setPageInsets(navigation, tabs) {
       const page = document.documentElement;
       if (!page.style) return;
-      if (visible) page.style.setProperty(TOP_VARIABLE, ROOT_PADDING);
-      else page.style.setProperty(TOP_VARIABLE, "0px");
+      const topTab = (tabs == null ? void 0 : tabs.position) === "top";
+      const bottomTab = (tabs == null ? void 0 : tabs.position) === "bottom";
+      let top = navigation ? ROOT_PADDING : "0px";
+      if (topTab) top = "calc(".concat(top, " + ").concat(TAB_BAR_HEIGHT, "px)");
+      page.style.setProperty(TOP_VARIABLE, top);
+      page.style.setProperty(BOTTOM_VARIABLE, bottomTab ? "".concat(TAB_BAR_HEIGHT, "px") : "0px");
     }
     function build() {
       const element = document.createElement("div");
@@ -1114,17 +1183,17 @@ var QChatView = (() => {
       set(back, "font-size", "24px");
       set(back, "line-height", "1");
       back.addEventListener("click", () => {
-        if (pending) return;
-        pending = true;
+        if (pendingBack) return;
+        pendingBack = true;
         let outcome;
         try {
           outcome = options.onBack();
         } catch (e) {
-          pending = false;
+          pendingBack = false;
           return;
         }
         Promise.resolve(outcome).catch(() => void 0).finally(() => {
-          pending = false;
+          pendingBack = false;
         });
       });
       element.appendChild(back);
@@ -1154,11 +1223,15 @@ var QChatView = (() => {
       bar = element;
       ensureStyle();
     }
-    function render() {
-      if (destroyed) return;
-      const navigation = navigationFor(base, meta);
+    function renderNavigation(navigation) {
       if (navigation === null) {
-        clearBar();
+        if (bar) {
+          root.removeChild(bar);
+          bar = null;
+          title = null;
+          back = null;
+          loading = null;
+        }
         return;
       }
       if (!bar) build();
@@ -1168,17 +1241,141 @@ var QChatView = (() => {
       title.textContent = navigation.title;
       set(back, "display", navigation.back ? "flex" : "none");
       set(loading, "display", navigation.loading ? "block" : "none");
-      setPadding(true);
     }
-    function clearBar() {
-      if (bar) {
-        root.removeChild(bar);
-        bar = null;
-        title = null;
-        back = null;
-        loading = null;
+    function buildTabItem(item, index, selected, tab) {
+      const button = document.createElement("div");
+      button.setAttribute("role", "tab");
+      button.setAttribute("data-qchat-tab-index", String(index));
+      button.setAttribute("data-selected", selected ? "true" : "false");
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+      button.setAttribute("aria-label", item.text);
+      set(button, "position", "relative");
+      set(button, "flex", "1");
+      set(button, "display", "flex");
+      set(button, "flex-direction", "column");
+      set(button, "align-items", "center");
+      set(button, "justify-content", "center");
+      set(button, "gap", "2px");
+      set(button, "min-width", "0");
+      set(button, "cursor", "pointer");
+      set(button, "color", selected ? tab.selectedColor : tab.color);
+      const iconPath = selected && item.selectedIconPath !== "" ? item.selectedIconPath : item.iconPath;
+      if (iconPath !== "") {
+        const image = document.createElement("img");
+        image.setAttribute("src", iconPath);
+        image.setAttribute("alt", "");
+        set(image, "width", "24px");
+        set(image, "height", "24px");
+        set(image, "object-fit", "contain");
+        set(image, "pointer-events", "none");
+        button.appendChild(image);
       }
-      setPadding(false);
+      const label = document.createElement("span");
+      label.setAttribute("data-qchat-tab-text", "");
+      label.textContent = item.text;
+      set(label, "font-size", "10px");
+      set(label, "line-height", "1.2");
+      set(label, "max-width", "100%");
+      set(label, "overflow", "hidden");
+      set(label, "white-space", "nowrap");
+      set(label, "text-overflow", "ellipsis");
+      button.appendChild(label);
+      if (item.redDot || item.badge !== null) {
+        const badge = document.createElement("span");
+        badge.setAttribute("data-qchat-tab-badge", item.badge !== null ? "text" : "dot");
+        if (item.badge !== null) badge.textContent = item.badge;
+        set(badge, "position", "absolute");
+        set(badge, "top", iconPath !== "" ? "1px" : "3px");
+        set(badge, "left", "50%");
+        set(badge, "margin-left", iconPath !== "" ? "8px" : "18px");
+        set(badge, "min-width", item.badge !== null ? "16px" : "8px");
+        set(badge, "height", item.badge !== null ? "16px" : "8px");
+        set(badge, "box-sizing", "border-box");
+        set(badge, "padding", item.badge !== null ? "0 4px" : "0");
+        set(badge, "border-radius", "8px");
+        set(badge, "background", "#fa5151");
+        set(badge, "color", "#ffffff");
+        set(badge, "font-size", "10px");
+        set(badge, "line-height", "16px");
+        set(badge, "text-align", "center");
+        set(badge, "pointer-events", "none");
+        button.appendChild(badge);
+      }
+      button.addEventListener("click", () => {
+        if (pendingTab) return;
+        pendingTab = true;
+        let outcome;
+        try {
+          outcome = options.onTabTap(index);
+        } catch (e) {
+          pendingTab = false;
+          return;
+        }
+        Promise.resolve(outcome).catch(() => void 0).finally(() => {
+          pendingTab = false;
+        });
+      });
+      return button;
+    }
+    function renderTabBar(tab, hasNavigation) {
+      if (tab === null) {
+        if (tabBar) {
+          root.removeChild(tabBar);
+          tabBar = null;
+        }
+        return;
+      }
+      if (!tabBar) {
+        tabBar = document.createElement("div");
+        tabBar.setAttribute("data-qchat-tabbar", "");
+        tabBar.setAttribute("role", "navigation");
+        root.appendChild(tabBar);
+        ensureStyle();
+      }
+      const position = tab.position === "top" ? "top" : "bottom";
+      set(tabBar, "position", "fixed");
+      set(tabBar, "left", "0");
+      set(tabBar, "right", "0");
+      set(tabBar, "height", "".concat(TAB_BAR_HEIGHT, "px"));
+      set(tabBar, "box-sizing", "border-box");
+      set(tabBar, "display", "flex");
+      set(tabBar, "align-items", "stretch");
+      set(tabBar, "background", tab.backgroundColor);
+      set(tabBar, "z-index", "2147483000");
+      if (position === "top") {
+        set(tabBar, "top", hasNavigation ? ROOT_PADDING : "0px");
+        set(tabBar, "bottom", "auto");
+        set(tabBar, "border-bottom", "1px solid ".concat(tab.borderStyle === "white" ? "rgba(255,255,255,.33)" : "rgba(0,0,0,.33)"));
+        set(tabBar, "border-top", "0");
+      } else {
+        set(tabBar, "top", "auto");
+        set(tabBar, "bottom", "0");
+        set(tabBar, "border-top", "1px solid ".concat(tab.borderStyle === "white" ? "rgba(255,255,255,.33)" : "rgba(0,0,0,.33)"));
+        set(tabBar, "border-bottom", "0");
+      }
+      while (tabBar.childNodes.length > 0) {
+        const child = tabBar.childNodes[0];
+        if (!child) break;
+        tabBar.removeChild(child);
+      }
+      for (let index = 0; index < tab.items.length; index += 1) {
+        const item = tab.items[index];
+        if (!item) continue;
+        tabBar.appendChild(buildTabItem(item, index, index === tab.selected, tab));
+      }
+    }
+    function render() {
+      if (destroyed) return;
+      const navigation = navigationFor(base, meta);
+      const tabs = visibleTabBar(base);
+      renderNavigation(navigation);
+      renderTabBar(tabs, navigation !== null);
+      setPageInsets(navigation !== null, tabs);
+    }
+    function clearAll() {
+      renderNavigation(null);
+      renderTabBar(null, false);
+      setPageInsets(false, null);
     }
     return {
       apply(chrome) {
@@ -1196,13 +1393,13 @@ var QChatView = (() => {
         render();
       },
       clear() {
-        base = { navigation: null };
+        base = { navigation: null, tabBar: null };
         meta = null;
-        clearBar();
+        clearAll();
       },
       destroy() {
         destroyed = true;
-        clearBar();
+        clearAll();
         if (style) {
           styleHost == null ? void 0 : styleHost.removeChild(style);
           style = null;
@@ -1287,7 +1484,17 @@ var QChatView = (() => {
     });
     const session = createRenderSession(renderer);
     const chromeController = createViewChrome(options.document, options.root, {
-      onBack: () => handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" })
+      onBack: () => handleNavigator({ url: "", openType: "navigateBack", delta: 1, target: "self" }),
+      onTabTap: (index) => send(
+        envelope(VIEW_INPUT_EVENT, {
+          handler: TAB_BAR_EVENT_HANDLER,
+          type: "tab",
+          detail: { index },
+          dataset: {},
+          catch: false,
+          timeStamp: options.now ? options.now() : Date.now()
+        })
+      )
     });
     let lastPageScrollTop = 0;
     let reachedBottom = false;

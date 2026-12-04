@@ -14,6 +14,7 @@ import {
   PERMISSIONS,
   NAVIGATOR_EVENT_HANDLER,
   PAGE_META_EVENT_HANDLER,
+  TAB_BAR_EVENT_HANDLER,
   bridgeMethodAllowlist,
   diffRenderTree,
   isPageViewLifecycle,
@@ -911,6 +912,39 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     });
   }
 
+  /** The host-drawn tab bar's declared items, or none for a custom tab bar. */
+  function tabBarItems(): { route: string; text: string }[] {
+    const tabBar = sample.app.tabBar;
+    if (typeof tabBar !== "object" || tabBar === null || Array.isArray(tabBar)) return [];
+    const config = tabBar as Record<string, unknown>;
+    if (config.custom === true) return [];
+    const list = Array.isArray(config.list) ? config.list : [];
+    const items: { route: string; text: string }[] = [];
+    for (const entry of list.slice(0, 16)) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const raw = entry as Record<string, unknown>;
+      const route = typeof raw.pagePath === "string" ? raw.pagePath.replace(/^\/+/, "") : "";
+      if (route === "" || route.includes("..")) continue;
+      items.push({ route, text: typeof raw.text === "string" ? raw.text.slice(0, 128) : "" });
+    }
+    return items;
+  }
+
+  /** A tap on the tab bar switches through the one engine, then fires onTabItemTap. */
+  function applyTabBarEvent(detail: Record<string, unknown>): void {
+    const items = tabBarItems();
+    if (items.length === 0) throw new SampleError("this app has no host tab bar");
+    const index = typeof detail.index === "number" ? detail.index : -1;
+    const item = Number.isSafeInteger(index) && index >= 0 ? items[index] : undefined;
+    if (!item) throw new SampleError("the tab index is out of range");
+    const current = currentPageId === null ? null : openPages.get(currentPageId)?.page.route ?? null;
+    if (current !== item.route) {
+      const step = navigation.to("switchTab", item.route, {});
+      if (!step.ok) throw new SampleError(`switchTab ${item.route}: ${step.error?.message ?? "navigation failed"}`);
+    }
+    ensure(sdk.pageLifecycle("onTabItemTap", { index, pagePath: item.route, text: item.text }), "onTabItemTap");
+  }
+
   /**
    * Route one view event. A handler inside a component template is namespaced
    * by the compiler (`component:<page>:<instance>:<method>`); it belongs to the
@@ -925,6 +959,10 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     }
     if (event.handler === NAVIGATOR_EVENT_HANDLER) {
       applyNavigatorEvent(event.detail);
+      return;
+    }
+    if (event.handler === TAB_BAR_EVENT_HANDLER) {
+      applyTabBarEvent(event.detail);
       return;
     }
     if (isPageViewLifecycle(event.handler)) {
@@ -1105,6 +1143,10 @@ function readTabPages(app: SamplePackage["app"]): string[] {
   const list = (tabBar as Record<string, unknown>).list;
   if (!Array.isArray(list)) return [];
   return list
-    .map((entry) => (typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>).pagePath : undefined))
-    .filter((path): path is string => typeof path === "string");
+    .map((entry) => {
+      if (typeof entry !== "object" || entry === null) return undefined;
+      const pagePath = (entry as Record<string, unknown>).pagePath;
+      return typeof pagePath === "string" ? pagePath.replace(/^\/+/, "") : undefined;
+    })
+    .filter((path): path is string => typeof path === "string" && path.length > 0);
 }

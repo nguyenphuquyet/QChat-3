@@ -1,37 +1,52 @@
 /**
  * The chrome the WebView draws around the page tree.
  *
- * PHASE 3 puts WeChat's navigation bar inside the page document, not in QChat's
- * Flutter shell: a Mini App looks the same on every host, and a page that paints
- * its own header can never hide the back affordance. The host sends one
- * `view.chrome` snapshot; this module owns the DOM.
+ * PHASE 3 puts WeChat's navigation bar and tab bar inside the page document,
+ * not in QChat's Flutter shell: a Mini App looks the same on every host, and a
+ * page that paints its own header can never hide the back affordance. The host
+ * sends one `view.chrome` snapshot; this module owns the DOM.
  *
- * The bar is fixed to the top of the view and covers the status-bar inset, so
- * its background reaches the top edge exactly like WeChat's. The page root gets
- * a matching top padding through one CSS variable; the variable is written on
- * `<html>` rather than as an inline `style` on the root, so a `<page-meta>`
- * `page-style` attribute can never wipe it.
+ * The bars are fixed to the view and cover the status-bar inset, so their
+ * backgrounds reach the edge exactly like WeChat's. The page root gets matching
+ * insets through two CSS variables; they are written on `<html>` rather than as
+ * an inline `style` on the root, so a `<page-meta>` `page-style` attribute can
+ * never wipe them.
  *
- * `<page-meta>` overrides the host snapshot locally (title, colours, custom
+ * `<page-meta>` overrides the navigation bar locally (title, colours, custom
  * style) without a roundtrip; the host echoes the same values in the next
  * chrome snapshot, which then becomes authoritative again.
  */
 
-import { validateViewChrome, type PageMeta, type ViewChrome, type ViewNavigationBarChrome } from "@qchat/miniapp-contracts";
+import {
+  validateViewChrome,
+  type PageMeta,
+  type ViewChrome,
+  type ViewNavigationBarChrome,
+  type ViewTabBar,
+  type ViewTabBarItem,
+} from "@qchat/miniapp-contracts";
 import { VIEW_ROOT_ID, type DomDocumentLike, type DomElementLike } from "./dom.js";
 
 /** Height of the title row itself, excluding the status-bar inset. */
 export const CHROME_BAR_HEIGHT = 44;
+/** Height of one tab-bar row. */
+export const TAB_BAR_HEIGHT = 50;
 /** Android WebViews report no safe-area inset; 24px matches a common status bar. */
 const SAFE_TOP = "env(safe-area-inset-top, 24px)";
 const ROOT_PADDING = `calc(${SAFE_TOP} + ${CHROME_BAR_HEIGHT}px)`;
 const TOP_VARIABLE = "--qchat-chrome-top";
+const BOTTOM_VARIABLE = "--qchat-chrome-bottom";
 const STYLE_ID = "qchat-chrome-style";
-const STYLE_TEXT = `#${VIEW_ROOT_ID}{padding-top:var(${TOP_VARIABLE}, 0px);box-sizing:border-box}@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}`;
+const STYLE_TEXT =
+  `#${VIEW_ROOT_ID}{padding-top:var(${TOP_VARIABLE}, 0px);` +
+  `padding-bottom:var(${BOTTOM_VARIABLE}, 0px);box-sizing:border-box}` +
+  "@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
 
 export interface ViewChromeOptions {
   /** The back affordance routes through the real navigation stack. */
   onBack(): unknown;
+  /** A tab tap asks the host to switch tabs through the same navigation engine. */
+  onTabTap(index: number): unknown;
 }
 
 export interface ViewChromeController {
@@ -41,9 +56,9 @@ export interface ViewChromeController {
   applyPageMeta(meta: PageMeta): void;
   /** Drop a page-meta override (a page transition). */
   resetPageMeta(): void;
-  /** Remove the bar (page closed) but keep the controller reusable. */
+  /** Remove the chrome (page closed) but keep the controller reusable. */
   clear(): void;
-  /** Remove the bar and the style element. */
+  /** Remove the chrome and the style element. */
   destroy(): void;
 }
 
@@ -75,20 +90,29 @@ function navigationFor(base: ViewChrome, meta: PageMeta | null): ViewNavigationB
   };
 }
 
+/** Invalid app configs are dropped by validation; the controller stays defensive. */
+function visibleTabBar(base: ViewChrome): ViewTabBar | null {
+  const tabBar = base.tabBar;
+  if (!tabBar || tabBar.visible !== true || tabBar.items.length === 0) return null;
+  return tabBar;
+}
+
 export function createViewChrome(
   document: DomDocumentLike,
   root: DomElementLike,
   options: ViewChromeOptions,
 ): ViewChromeController {
-  let base: ViewChrome = { navigation: null };
+  let base: ViewChrome = { navigation: null, tabBar: null };
   let meta: PageMeta | null = null;
   let bar: DomElementLike | null = null;
   let title: DomElementLike | null = null;
   let back: DomElementLike | null = null;
   let loading: DomElementLike | null = null;
+  let tabBar: DomElementLike | null = null;
   let style: DomElementLike | null = null;
   let styleHost: DomElementLike | null = null;
-  let pending = false;
+  let pendingBack = false;
+  let pendingTab = false;
   let destroyed = false;
 
   function set(node: DomElementLike, name: string, value: string): void {
@@ -104,11 +128,15 @@ export function createViewChrome(
     styleHost.appendChild(style);
   }
 
-  function setPadding(visible: boolean): void {
+  function setPageInsets(navigation: boolean, tabs: ViewTabBar | null): void {
     const page = document.documentElement;
     if (!page.style) return;
-    if (visible) page.style.setProperty(TOP_VARIABLE, ROOT_PADDING);
-    else page.style.setProperty(TOP_VARIABLE, "0px");
+    const topTab = tabs?.position === "top";
+    const bottomTab = tabs?.position === "bottom";
+    let top = navigation ? ROOT_PADDING : "0px";
+    if (topTab) top = `calc(${top} + ${TAB_BAR_HEIGHT}px)`;
+    page.style.setProperty(TOP_VARIABLE, top);
+    page.style.setProperty(BOTTOM_VARIABLE, bottomTab ? `${TAB_BAR_HEIGHT}px` : "0px");
   }
 
   function build(): void {
@@ -145,21 +173,21 @@ export function createViewChrome(
     set(back, "font-size", "24px");
     set(back, "line-height", "1");
     back.addEventListener("click", () => {
-      if (pending) return;
-      pending = true;
+      if (pendingBack) return;
+      pendingBack = true;
       // Send the navigation request in this turn: the WebView owns the tap, and
       // the host resolves it with the real stack result.
       let outcome: unknown;
       try {
         outcome = options.onBack();
       } catch {
-        pending = false;
+        pendingBack = false;
         return;
       }
       Promise.resolve(outcome)
         .catch(() => undefined)
         .finally(() => {
-          pending = false;
+          pendingBack = false;
         });
     });
     element.appendChild(back);
@@ -193,11 +221,15 @@ export function createViewChrome(
     ensureStyle();
   }
 
-  function render(): void {
-    if (destroyed) return;
-    const navigation = navigationFor(base, meta);
+  function renderNavigation(navigation: ViewNavigationBarChrome | null): void {
     if (navigation === null) {
-      clearBar();
+      if (bar) {
+        root.removeChild(bar);
+        bar = null;
+        title = null;
+        back = null;
+        loading = null;
+      }
       return;
     }
     if (!bar) build();
@@ -207,18 +239,156 @@ export function createViewChrome(
     title.textContent = navigation.title;
     set(back, "display", navigation.back ? "flex" : "none");
     set(loading, "display", navigation.loading ? "block" : "none");
-    setPadding(true);
   }
 
-  function clearBar(): void {
-    if (bar) {
-      root.removeChild(bar);
-      bar = null;
-      title = null;
-      back = null;
-      loading = null;
+  function buildTabItem(
+    item: ViewTabBarItem,
+    index: number,
+    selected: boolean,
+    tab: ViewTabBar,
+  ): DomElementLike {
+    const button = document.createElement("div");
+    button.setAttribute("role", "tab");
+    button.setAttribute("data-qchat-tab-index", String(index));
+    button.setAttribute("data-selected", selected ? "true" : "false");
+    button.setAttribute("aria-selected", selected ? "true" : "false");
+    button.setAttribute("aria-label", item.text);
+    set(button, "position", "relative");
+    set(button, "flex", "1");
+    set(button, "display", "flex");
+    set(button, "flex-direction", "column");
+    set(button, "align-items", "center");
+    set(button, "justify-content", "center");
+    set(button, "gap", "2px");
+    set(button, "min-width", "0");
+    set(button, "cursor", "pointer");
+    set(button, "color", selected ? tab.selectedColor : tab.color);
+
+    const iconPath = selected && item.selectedIconPath !== "" ? item.selectedIconPath : item.iconPath;
+    if (iconPath !== "") {
+      const image = document.createElement("img");
+      image.setAttribute("src", iconPath);
+      image.setAttribute("alt", "");
+      set(image, "width", "24px");
+      set(image, "height", "24px");
+      set(image, "object-fit", "contain");
+      set(image, "pointer-events", "none");
+      button.appendChild(image);
     }
-    setPadding(false);
+
+    const label = document.createElement("span");
+    label.setAttribute("data-qchat-tab-text", "");
+    label.textContent = item.text;
+    set(label, "font-size", "10px");
+    set(label, "line-height", "1.2");
+    set(label, "max-width", "100%");
+    set(label, "overflow", "hidden");
+    set(label, "white-space", "nowrap");
+    set(label, "text-overflow", "ellipsis");
+    button.appendChild(label);
+
+    if (item.redDot || item.badge !== null) {
+      const badge = document.createElement("span");
+      badge.setAttribute("data-qchat-tab-badge", item.badge !== null ? "text" : "dot");
+      if (item.badge !== null) badge.textContent = item.badge;
+      set(badge, "position", "absolute");
+      set(badge, "top", iconPath !== "" ? "1px" : "3px");
+      set(badge, "left", "50%");
+      set(badge, "margin-left", iconPath !== "" ? "8px" : "18px");
+      set(badge, "min-width", item.badge !== null ? "16px" : "8px");
+      set(badge, "height", item.badge !== null ? "16px" : "8px");
+      set(badge, "box-sizing", "border-box");
+      set(badge, "padding", item.badge !== null ? "0 4px" : "0");
+      set(badge, "border-radius", "8px");
+      set(badge, "background", "#fa5151");
+      set(badge, "color", "#ffffff");
+      set(badge, "font-size", "10px");
+      set(badge, "line-height", "16px");
+      set(badge, "text-align", "center");
+      set(badge, "pointer-events", "none");
+      button.appendChild(badge);
+    }
+
+    button.addEventListener("click", () => {
+      if (pendingTab) return;
+      pendingTab = true;
+      let outcome: unknown;
+      try {
+        outcome = options.onTabTap(index);
+      } catch {
+        pendingTab = false;
+        return;
+      }
+      Promise.resolve(outcome)
+        .catch(() => undefined)
+        .finally(() => {
+          pendingTab = false;
+        });
+    });
+    return button;
+  }
+
+  function renderTabBar(tab: ViewTabBar | null, hasNavigation: boolean): void {
+    if (tab === null) {
+      if (tabBar) {
+        root.removeChild(tabBar);
+        tabBar = null;
+      }
+      return;
+    }
+    if (!tabBar) {
+      tabBar = document.createElement("div");
+      tabBar.setAttribute("data-qchat-tabbar", "");
+      tabBar.setAttribute("role", "navigation");
+      root.appendChild(tabBar);
+      ensureStyle();
+    }
+    const position = tab.position === "top" ? "top" : "bottom";
+    set(tabBar, "position", "fixed");
+    set(tabBar, "left", "0");
+    set(tabBar, "right", "0");
+    set(tabBar, "height", `${TAB_BAR_HEIGHT}px`);
+    set(tabBar, "box-sizing", "border-box");
+    set(tabBar, "display", "flex");
+    set(tabBar, "align-items", "stretch");
+    set(tabBar, "background", tab.backgroundColor);
+    set(tabBar, "z-index", "2147483000");
+    if (position === "top") {
+      set(tabBar, "top", hasNavigation ? ROOT_PADDING : "0px");
+      set(tabBar, "bottom", "auto");
+      set(tabBar, "border-bottom", `1px solid ${tab.borderStyle === "white" ? "rgba(255,255,255,.33)" : "rgba(0,0,0,.33)"}`);
+      set(tabBar, "border-top", "0");
+    } else {
+      set(tabBar, "top", "auto");
+      set(tabBar, "bottom", "0");
+      set(tabBar, "border-top", `1px solid ${tab.borderStyle === "white" ? "rgba(255,255,255,.33)" : "rgba(0,0,0,.33)"}`);
+      set(tabBar, "border-bottom", "0");
+    }
+    while (tabBar.childNodes.length > 0) {
+      const child = tabBar.childNodes[0];
+      if (!child) break;
+      tabBar.removeChild(child);
+    }
+    for (let index = 0; index < tab.items.length; index += 1) {
+      const item = tab.items[index];
+      if (!item) continue;
+      tabBar.appendChild(buildTabItem(item, index, index === tab.selected, tab));
+    }
+  }
+
+  function render(): void {
+    if (destroyed) return;
+    const navigation = navigationFor(base, meta);
+    const tabs = visibleTabBar(base);
+    renderNavigation(navigation);
+    renderTabBar(tabs, navigation !== null);
+    setPageInsets(navigation !== null, tabs);
+  }
+
+  function clearAll(): void {
+    renderNavigation(null);
+    renderTabBar(null, false);
+    setPageInsets(false, null);
   }
 
   return {
@@ -242,14 +412,14 @@ export function createViewChrome(
     },
 
     clear(): void {
-      base = { navigation: null };
+      base = { navigation: null, tabBar: null };
       meta = null;
-      clearBar();
+      clearAll();
     },
 
     destroy(): void {
       destroyed = true;
-      clearBar();
+      clearAll();
       if (style) {
         styleHost?.removeChild(style);
         style = null;

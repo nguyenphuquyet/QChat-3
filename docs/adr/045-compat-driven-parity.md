@@ -59,8 +59,11 @@ architecture.
    merged once per chain.
 8. A page's `.json` is parsed, carried as `page.config` and its
    `usingComponents` is honoured at build time. Window keys are recorded and,
-   since PHASE 3, drive the WebView-drawn navigation bar; there is still no
-   Flutter/Material title bar (ADR 041/044 and the ADR 044 amendment).
+   since PHASE 3, drive the WebView-drawn navigation bar; the app-level tab bar
+   from `app.json` is likewise drawn inside the WebView by the chrome controller
+   (text/icons/colours/badge/red dot, `onTabItemTap`, and the `wx.*TabBar*`
+   control APIs). There is still no Flutter/Material title or tab bar
+   (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

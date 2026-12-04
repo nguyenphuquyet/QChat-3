@@ -559,6 +559,105 @@
       milestone: "M7"
     },
     {
+      name: "wx.showTabBar",
+      summary: "Show the tab bar the WebView draws.",
+      params: [p("animation", "boolean", false, "Animate the transition; default true.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideTabBar",
+      summary: "Hide the tab bar the WebView draws.",
+      params: [p("animation", "boolean", false, "Animate the transition; default true.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setTabBarItem",
+      summary: "Change one tab item's text or icons.",
+      params: [
+        p("index", "number", true, "Tab index."),
+        p("text", "string", false, "Item label."),
+        p("iconPath", "string", false, "Package-relative icon path."),
+        p("selectedIconPath", "string", false, "Package-relative selected icon path.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setTabBarBadge",
+      summary: "Show a 1-4 character badge on one tab item.",
+      params: [
+        p("index", "number", true, "Tab index."),
+        p("text", "string", true, "Badge text, 1-4 characters.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.removeTabBarBadge",
+      summary: "Remove the badge from one tab item.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.showTabBarRedDot",
+      summary: "Show the red dot on one tab item.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.hideTabBarRedDot",
+      summary: "Hide the red dot on one tab item.",
+      params: [p("index", "number", true, "Tab index.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "NAVIGATION_NO_TAB_BAR", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.showActionSheet",
       summary: "Show a host-drawn action sheet and return the chosen index.",
       params: [
@@ -1518,6 +1617,7 @@
   var VIEW_COMMAND_REPLY_HANDLER = "__qchatViewCommand";
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
+  var TAB_BAR_EVENT_HANDLER = "__qchatTabBar";
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   function jsonBytes(value) {
@@ -5022,6 +5122,13 @@ true;`;
     return options[name];
   }
 
+  function requiredNumber(options, name) {
+    if (!options || typeof options[name] !== "number" || !isFinite(options[name])) {
+      throw { code: "API_INVALID_ARGUMENT", message: name + " must be a number." };
+    }
+    return options[name];
+  }
+
   function storageKey(options) {
     return requiredString(options, "key");
   }
@@ -5175,6 +5282,41 @@ true;`;
     if (opts.backgroundColor !== undefined) params.backgroundColor = opts.backgroundColor;
     if (opts.borderStyle !== undefined) params.borderStyle = opts.borderStyle;
     return asyncCall("wx.setTabBarStyle", params, opts);
+  };
+  wx.showTabBar = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.showTabBar", { animation: opts.animation !== false }, opts);
+  };
+  wx.hideTabBar = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideTabBar", { animation: opts.animation !== false }, opts);
+  };
+  wx.setTabBarItem = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = { index: requiredNumber(opts, "index") };
+    if (opts.text !== undefined) params.text = opts.text;
+    if (opts.iconPath !== undefined) params.iconPath = opts.iconPath;
+    if (opts.selectedIconPath !== undefined) params.selectedIconPath = opts.selectedIconPath;
+    return asyncCall("wx.setTabBarItem", params, opts);
+  };
+  wx.setTabBarBadge = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.setTabBarBadge", {
+      index: requiredNumber(opts, "index"),
+      text: requiredString(opts, "text"),
+    }, opts);
+  };
+  wx.removeTabBarBadge = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.removeTabBarBadge", { index: requiredNumber(opts, "index") }, opts);
+  };
+  wx.showTabBarRedDot = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.showTabBarRedDot", { index: requiredNumber(opts, "index") }, opts);
+  };
+  wx.hideTabBarRedDot = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.hideTabBarRedDot", { index: requiredNumber(opts, "index") }, opts);
   };
   wx.showNavigationBarLoading = function (options) {
     return asyncCall("wx.showNavigationBarLoading", {}, options);
@@ -6556,6 +6698,15 @@ true;`;
   var PAGE_ID2 = /^p[0-9]{1,6}$/;
   var CALL_ID = /^s[0-9]{1,9}$/;
   var MAX_MESSAGES = 256;
+  var DEFAULT_TAB_COLOR = "#7a7e83";
+  var DEFAULT_TAB_SELECTED_COLOR = "#3cc51f";
+  var DEFAULT_TAB_BACKGROUND = "#ffffff";
+  var TAB_ASSET_PATH = /^[A-Za-z0-9_][A-Za-z0-9_./~-]*$/;
+  function tabAssetPath(value) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 512) return "";
+    if (value.includes("..") || /[\u0000-\u001f\u007f]/.test(value)) return "";
+    return TAB_ASSET_PATH.test(value) ? value : "";
+  }
   function ensure(step, what) {
     if (step.ok) return;
     const error = step.error;
@@ -6663,6 +6814,7 @@ true;`;
     let commandSeq = 0;
     const pageMetaByPage = /* @__PURE__ */ new Map();
     const navigationByPage = /* @__PURE__ */ new Map();
+    const tabBarState = { visible: true, items: /* @__PURE__ */ new Map() };
     let pageDepth = 0;
     function push(message) {
       if (outbox.length >= MAX_MESSAGES) return;
@@ -6698,15 +6850,73 @@ true;`;
       }
       return state;
     }
-    function chromeFor(pageId) {
-      if (pageId === null) return { navigation: null };
+    function readTabBarConfig() {
+      const raw = pkg.app.tabBar;
+      if (!isRecord2(raw) || raw.custom === true) return null;
+      const list = Array.isArray(raw.list) ? raw.list : [];
+      const items = [];
+      for (const entry of list.slice(0, 16)) {
+        if (!isRecord2(entry)) continue;
+        const route = typeof entry.pagePath === "string" ? entry.pagePath.replace(/^\/+/, "") : "";
+        if (!route || route.includes("..") || !pkg.pages.has(route)) continue;
+        items.push({
+          route,
+          text: typeof entry.text === "string" ? entry.text.slice(0, 128) : "",
+          iconPath: tabAssetPath(entry.iconPath),
+          selectedIconPath: tabAssetPath(entry.selectedIconPath)
+        });
+      }
+      if (items.length === 0) return null;
+      return {
+        items,
+        color: readHexColor(raw.color) ?? DEFAULT_TAB_COLOR,
+        selectedColor: readHexColor(raw.selectedColor) ?? DEFAULT_TAB_SELECTED_COLOR,
+        backgroundColor: readHexColor(raw.backgroundColor) ?? DEFAULT_TAB_BACKGROUND,
+        borderStyle: raw.borderStyle === "white" ? "white" : "black",
+        position: raw.position === "top" ? "top" : "bottom"
+      };
+    }
+    function tabBarFor(pageId) {
+      if (pageId === null) return null;
       const record = openPages.get(pageId);
-      if (!record) return { navigation: null };
+      if (!record) return null;
+      const config2 = readTabBarConfig();
+      if (!config2) return null;
+      const selected = config2.items.findIndex((item) => item.route === record.page.route);
+      if (selected === -1) return null;
+      const items = config2.items.map((item, index) => {
+        const override = tabBarState.items.get(index);
+        const redDot = override?.redDot ?? false;
+        return {
+          pagePath: item.route,
+          text: (override?.text ?? item.text).slice(0, 128),
+          iconPath: override?.iconPath ?? item.iconPath,
+          selectedIconPath: override?.selectedIconPath ?? item.selectedIconPath,
+          badge: redDot ? null : override?.badge ?? null,
+          redDot
+        };
+      });
+      return {
+        visible: tabBarState.visible,
+        selected,
+        color: tabBarState.color ?? config2.color,
+        selectedColor: tabBarState.selectedColor ?? config2.selectedColor,
+        backgroundColor: tabBarState.backgroundColor ?? config2.backgroundColor,
+        borderStyle: tabBarState.borderStyle ?? config2.borderStyle,
+        position: tabBarState.position ?? config2.position,
+        items
+      };
+    }
+    function chromeFor(pageId) {
+      const tabBar = tabBarFor(pageId);
+      if (pageId === null) return { navigation: null, tabBar };
+      const record = openPages.get(pageId);
+      if (!record) return { navigation: null, tabBar };
       const page = record.page.config;
       const appWindow = isRecord2(pkg.app.window) ? pkg.app.window : {};
       const meta = pageMetaByPage.get(pageId) ?? null;
       const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-      if (style === "custom") return { navigation: null };
+      if (style === "custom") return { navigation: null, tabBar };
       const state = navigationState(pageId);
       const configTitle = typeof page.navigationBarTitleText === "string" ? page.navigationBarTitleText : typeof appWindow.navigationBarTitleText === "string" ? appWindow.navigationBarTitleText : "";
       const title = state.title ?? (meta?.navigationBarTitleText !== void 0 ? meta.navigationBarTitleText : configTitle);
@@ -6724,7 +6934,8 @@ true;`;
           frontColor,
           loading: state.loading,
           back: pageDepth > 1
-        }
+        },
+        tabBar
       };
     }
     function pushChrome() {
@@ -7087,6 +7298,29 @@ true;`;
       const kind = request.openType === "redirect" ? "redirect" : request.openType === "switchTab" ? "switchTab" : request.openType === "reLaunch" ? "reLaunch" : "open";
       ackNavigator(requestId, navigateToRoute(kind, request.url));
     }
+    function applyTabBarEvent(detail) {
+      if (!isRecord2(detail)) {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "A tab tap needs an index.");
+      }
+      const config2 = readTabBarConfig();
+      if (!config2) throw new DeviceHostError("NAVIGATION_NO_TAB_BAR", "This app has no host tab bar.");
+      const index = detail.index;
+      if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || index >= config2.items.length) {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "The tab index is out of range.");
+      }
+      const item = config2.items[index];
+      const current = currentPageId === null ? null : openPages.get(currentPageId)?.page.route ?? null;
+      if (current !== item.route) {
+        const step = navigateToRoute("switchTab", item.route);
+        if (!step.ok) throw new DeviceHostError(step.error.code, step.error.message);
+      }
+      const text = (tabBarState.items.get(index)?.text ?? item.text).slice(0, 128);
+      ensure(
+        sdk.pageLifecycle("onTabItemTap", { index, pagePath: item.route, text }),
+        "onTabItemTap"
+      );
+      flushPending();
+    }
     function syncApi(method, params) {
       switch (method) {
         case "wx.getStorageSync": {
@@ -7382,12 +7616,135 @@ true;`;
       }
       return false;
     }
+    const TAB_BAR_METHODS = /* @__PURE__ */ new Set([
+      "wx.showTabBar",
+      "wx.hideTabBar",
+      "wx.setTabBarStyle",
+      "wx.setTabBarItem",
+      "wx.setTabBarBadge",
+      "wx.removeTabBarBadge",
+      "wx.showTabBarRedDot",
+      "wx.hideTabBarRedDot"
+    ]);
+    function tabBarIndex(params, count) {
+      const index = params.index;
+      if (typeof index !== "number" || !Number.isSafeInteger(index) || index < 0) return null;
+      return index < count ? index : null;
+    }
+    function tabItemState(index) {
+      let state = tabBarState.items.get(index);
+      if (!state) {
+        state = { badge: null, redDot: false };
+        tabBarState.items.set(index, state);
+      }
+      return state;
+    }
+    function failInvalidTab(request, message) {
+      respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message } });
+    }
+    function tabBarRequest(request) {
+      const method = request.method;
+      if (!TAB_BAR_METHODS.has(method)) return false;
+      const config2 = readTabBarConfig();
+      if (!config2) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "NAVIGATION_NO_TAB_BAR", message: "This app has no host tab bar." }
+        });
+        return true;
+      }
+      const params = request.params;
+      if (method === "wx.showTabBar" || method === "wx.hideTabBar") {
+        tabBarState.visible = method === "wx.showTabBar";
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (method === "wx.setTabBarStyle") {
+        const style = {};
+        for (const name of ["color", "selectedColor", "backgroundColor"]) {
+          if (params[name] === void 0) continue;
+          const color = readHexColor(params[name]);
+          if (color === null) return failInvalidTab(request, `${name} must be #RRGGBB.`), true;
+          style[name] = color;
+        }
+        if (params.borderStyle !== void 0) {
+          if (params.borderStyle !== "black" && params.borderStyle !== "white") {
+            return failInvalidTab(request, "borderStyle must be black or white."), true;
+          }
+          style.borderStyle = params.borderStyle;
+        }
+        if (Object.keys(style).length === 0) return failInvalidTab(request, "At least one tab bar style field is required."), true;
+        if (style.color !== void 0) tabBarState.color = style.color;
+        if (style.selectedColor !== void 0) tabBarState.selectedColor = style.selectedColor;
+        if (style.backgroundColor !== void 0) tabBarState.backgroundColor = style.backgroundColor;
+        if (style.borderStyle !== void 0) tabBarState.borderStyle = style.borderStyle;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      const index = tabBarIndex(params, config2.items.length);
+      if (index === null) return failInvalidTab(request, "index must address a declared tab item."), true;
+      const state = tabItemState(index);
+      if (method === "wx.setTabBarItem") {
+        let changed = false;
+        if (params.text !== void 0) {
+          if (typeof params.text !== "string" || params.text.length === 0 || params.text.length > 128) {
+            return failInvalidTab(request, "text must be a non-empty string of at most 128 characters."), true;
+          }
+          state.text = params.text;
+          changed = true;
+        }
+        for (const name of ["iconPath", "selectedIconPath"]) {
+          if (params[name] === void 0) continue;
+          const path = tabAssetPath(params[name]);
+          if (path === "" && params[name] !== "") {
+            return failInvalidTab(request, `${name} must be a package-relative path.`), true;
+          }
+          state[name] = path;
+          changed = true;
+        }
+        if (!changed) return failInvalidTab(request, "At least one tab item field is required."), true;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (method === "wx.setTabBarBadge") {
+        const text = params.text;
+        if (typeof text !== "string" || text.length === 0 || text.length > 4 || /[\u0000-\u001f\u007f]/.test(text)) {
+          return failInvalidTab(request, "text must be 1-4 characters."), true;
+        }
+        state.badge = text;
+        state.redDot = false;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (method === "wx.removeTabBarBadge") {
+        state.badge = null;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      if (method === "wx.showTabBarRedDot") {
+        state.redDot = true;
+        state.badge = null;
+        pushChrome();
+        respond(request.id, { ok: true });
+        return true;
+      }
+      state.redDot = false;
+      pushChrome();
+      respond(request.id, { ok: true });
+      return true;
+    }
     function onRequest(request) {
       try {
         if (request.method.startsWith("wx.navigate") || request.method === "wx.redirectTo" || request.method === "wx.reLaunch" || request.method === "wx.switchTab") {
           if (navigate(request)) return;
         }
         if (navigationBarRequest(request)) return;
+        if (tabBarRequest(request)) return;
         if (storageRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
@@ -7474,6 +7831,10 @@ true;`;
       }
       if (handler === NAVIGATOR_EVENT_HANDLER) {
         applyNavigatorEvent(payload.detail);
+        return;
+      }
+      if (handler === TAB_BAR_EVENT_HANDLER) {
+        applyTabBarEvent(payload.detail);
         return;
       }
       const type = stringField(payload.type, "type");
@@ -7598,9 +7959,11 @@ true;`;
     if (!Array.isArray(list)) return [];
     const routes = [];
     for (const entry of list) {
-      if (typeof entry === "object" && entry !== null && typeof entry.pagePath === "string") {
-        routes.push(entry.pagePath);
-      }
+      if (typeof entry !== "object" || entry === null) continue;
+      const pagePath = entry.pagePath;
+      if (typeof pagePath !== "string") continue;
+      const route = pagePath.replace(/^\/+/, "");
+      if (route.length > 0) routes.push(route);
     }
     return routes.slice(0, 16);
   }

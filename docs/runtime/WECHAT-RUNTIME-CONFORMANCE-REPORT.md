@@ -15,14 +15,14 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 
 | Suite | Số test | Kết quả |
 | --- | --- | --- |
-| `@qchat/miniapp-contracts` | 73 | pass |
+| `@qchat/miniapp-contracts` | 74 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 143 | pass |
+| `@qchat/miniapp-service-runtime` | 144 | pass |
 | `@qchat/miniapp-view-runtime` | 113 | pass |
-| `@qchat/miniapp-view-web` | 53 | pass |
-| `@qchat/miniapp-device-host` | 33 | pass |
-| `@qchat/miniapp-test-harness` | 61 | pass |
-| **Tổng** | **628** | **fail 0** |
+| `@qchat/miniapp-view-web` | 57 | pass |
+| `@qchat/miniapp-device-host` | 40 | pass |
+| `@qchat/miniapp-test-harness` | 63 | pass |
+| **Tổng** | **643** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -44,6 +44,14 @@ Test hành vi mới trong lượt này:
   snapshot mới; `wx.setNavigationBarTitle`, `show|hideNavigationBarLoading` và
   `setNavigationBarColor` là writer mới nhất; `navigationStyle: "custom"` trả
   `navigation: null` và bỏ padding đầu trang.
+- Tab bar PHASE 3: `view.chrome` mang `tabBar` cấp app chỉ trên trang đã khai
+  báo; WebView vẽ text/icon/selectedIcon, màu, viền, vị trí top/bottom, badge và
+  red dot; chạm tab gửi `__qchatTabBar`, host `switchTab` rồi phát
+  `onTabItemTap` (kể cả khi chạm tab đang mở); `wx.showTabBar`/`hideTabBar`/
+  `setTabBarItem`/`setTabBarBadge`/`removeTabBarBadge`/`showTabBarRedDot`/
+  `hideTabBarRedDot` là `host.tabBar` event có kiểm tra index/màu/path; badge và
+  red dot loại trừ nhau; `tabBar.custom: true` không vẽ tab bar host và API trả
+  `NAVIGATION_NO_TAB_BAR`.
 
 ## 2. Tương thích theo section
 
@@ -51,10 +59,10 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0. Hàm toàn cục / framework | 59 | 46 | 1 | 7 | 2 | 0 | 2 | 1 |
+| 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 25 | 18 | 70 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 9 | 0 | 18 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 35 | 0 | 41 | 22 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 42 | 0 | 34 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -64,7 +72,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **222** | **20** | **576** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **230** | **20** | **568** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -82,8 +90,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
   progress; WebSocket lifecycle.
 - **UI**: toast/modal/loading/action sheet/nav bar color/tab bar style là host
-  event có kết quả. Navigation bar được WebView vẽ từ `view.chrome` (title,
-  loading, màu nền/chữ, nút back theo `pageDepth`); QChat không thêm native bar.
+  event có kết quả. Navigation bar và tab bar cấp app được WebView vẽ từ
+  `view.chrome`; QChat không thêm native bar/Material surface. Tab bar vẽ text,
+  icon, badge/red dot, vị trí và chạm tab phát `onTabItemTap`.
 - **System**: system/device/app/window info, setting, authorize setting,
   account info, launch/enter options, `canIUse`, base64.
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
@@ -95,8 +104,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 | Sai lệch | Ảnh hưởng | Trạng thái |
 | --- | --- | --- |
-| Nav bar đã được WebView vẽ, tab bar chưa được compose quanh cây trang | `wx-navigation-bar` dùng `view.chrome`; `wx-tab-bar` có element nhưng render session chưa dùng | Tab bar PHASE 3, `MISSING` cho API điều khiển |
-| `onTabItemTap` chưa được phát | Handler có nhưng view chưa gửi vì tab bar chưa tồn tại | `MISSING` PHASE 1/3 |
+| Nav bar và tab bar cấp app đã được WebView vẽ | `wx-navigation-bar` và `wx-tab-bar` dùng `view.chrome`; tab bar chỉ hiện trên trang khai báo | Đã xong; `getTabBar` (custom tab bar component) còn `MISSING` |
+| `tabBar.custom: true` không vẽ tab bar host | App component phải tự vẽ; API tab bar trả `NAVIGATION_NO_TAB_BAR` | Cố ý, khớp WeChat |
 | `wx.request` trả Promise; `RequestTask` chỉ có một phần | `onHeadersReceived`, `onChunkReceived`, `off*` chưa có | `MISSING` PHASE 4 |
 | Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
@@ -114,7 +123,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 222/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (576), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 230/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (568), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.
