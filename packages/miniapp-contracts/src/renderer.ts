@@ -125,8 +125,8 @@ export const NAVIGATOR_EVENT_HANDLER = "__qchatNavigator" as const;
 /** Reserved `view.event` handler the WebView-drawn tab bar uses for a tap. */
 export const TAB_BAR_EVENT_HANDLER = "__qchatTabBar" as const;
 
-/** Components and surfaces a command can address. `query` is the document. */
-export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"] as const;
+/** Components and surfaces a command can address. `query` is the document, `overlay` is the WebView-drawn toast/loading chrome. */
+export const VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "overlay", "page", "query"] as const;
 export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
 
 /** One host-to-view command. `target` is a `canvas-id`, `id` or selector. */

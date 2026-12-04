@@ -212,6 +212,9 @@ test("wx.showToast and wx.showModal carry their options", () => {
   h.evaluate(`wx.showToast({ title: "Saved", icon: "success" });`);
   assert.deepEqual(h.messages.at(-1)?.payload.params, { title: "Saved", icon: "success" });
 
+  h.evaluate(`wx.hideToast();`);
+  assert.deepEqual(h.messages.at(-1)?.payload.params, {});
+
   h.evaluate(`wx.showModal({ title: "Delete?", content: "Sure?", showCancel: false });`);
   assert.deepEqual(h.messages.at(-1)?.payload.params, { title: "Delete?", content: "Sure?", showCancel: false });
 });

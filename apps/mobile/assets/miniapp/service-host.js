@@ -381,6 +381,19 @@
       milestone: "M4"
     },
     {
+      name: "wx.hideToast",
+      summary: "Hide the toast drawn by wx.showToast.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
       name: "wx.showModal",
       summary: "Show a host-drawn modal with confirm and cancel.",
       params: [p("title", "string", false, "Title."), p("content", "string", false, "Body."), p("showCancel", "boolean", false, "Show cancel; default true.")],
@@ -5282,6 +5295,9 @@ true;`;
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.showToast", { title: requiredString(opts, "title"), icon: opts.icon, duration: opts.duration }, opts);
   };
+  wx.hideToast = function (options) {
+    return asyncCall("wx.hideToast", {}, options);
+  };
   wx.showModal = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {};
@@ -7299,6 +7315,52 @@ true;`;
       }
       return null;
     }
+    const OVERLAY_ICONS = /* @__PURE__ */ new Set(["success", "error", "loading", "none"]);
+    function pushOverlayCommand(command2, params) {
+      commandSeq += 1;
+      push({
+        kind: VIEW_COMMAND_EVENT,
+        payload: { commandId: `c${commandSeq}`, tag: "overlay", target: "", command: command2, params }
+      });
+    }
+    function overlayRequest(request) {
+      const method = request.method;
+      if (method !== "wx.showToast" && method !== "wx.hideToast" && method !== "wx.showLoading" && method !== "wx.hideLoading") {
+        return false;
+      }
+      if (method === "wx.hideToast" || method === "wx.hideLoading") {
+        pushOverlayCommand(method === "wx.hideToast" ? "hideToast" : "hideLoading", {});
+        respond(request.id, { ok: true, result: null });
+        return true;
+      }
+      const title = request.params.title;
+      const maxTitle = method === "wx.showToast" ? 128 : 64;
+      if (typeof title !== "string" || title.length === 0 || title.length > maxTitle) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_INVALID_ARGUMENT", message: "title is required." }
+        });
+        return true;
+      }
+      if (method === "wx.showToast") {
+        const rawIcon = request.params.icon;
+        const icon = typeof rawIcon === "string" && OVERLAY_ICONS.has(rawIcon) ? rawIcon : "success";
+        const rawDuration = request.params.duration;
+        const duration = rawDuration === void 0 ? 1500 : rawDuration;
+        if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 0 || duration > 1e4) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_INVALID_ARGUMENT", message: "duration must be 0-10000 ms." }
+          });
+          return true;
+        }
+        pushOverlayCommand("showToast", { title, icon, duration });
+      } else {
+        pushOverlayCommand("showLoading", { title, mask: request.params.mask === true });
+      }
+      respond(request.id, { ok: true, result: null });
+      return true;
+    }
     function viewCommandRequest(request) {
       const plan = planViewCommand(request.method, request.params);
       if (plan === null) return false;
@@ -7905,6 +7967,7 @@ true;`;
         if (backgroundRequest(request)) return;
         if (tabBarRequest(request)) return;
         if (storageRequest(request)) return;
+        if (overlayRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });
       } catch (cause) {

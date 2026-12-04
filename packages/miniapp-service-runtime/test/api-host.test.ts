@@ -382,6 +382,9 @@ test("UI: toast, loading and modal events", async () => {
   assert.equal(toast.ok, true);
   assert.deepEqual(h.events.at(-1), { event: HOST_TOAST_EVENT, payload: { title: "Saved", icon: "success", duration: 2000 } });
 
+  await h.call("wx.hideToast");
+  assert.deepEqual(h.events.at(-1), { event: HOST_TOAST_EVENT, payload: { visible: false } });
+
   await h.call("wx.showLoading", { title: "Loading", mask: true });
   assert.deepEqual(h.events.at(-1), { event: HOST_LOADING_EVENT, payload: { visible: true, title: "Loading", mask: true } });
   await h.call("wx.hideLoading");

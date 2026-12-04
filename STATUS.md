@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 243 |
+| VERIFIED | 244 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 555 |
+| MISSING | 554 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6291,7 +6291,12 @@ also delivered the page pull-down refresh: the WebView draws the indicator under
 the navigation bar from `enablePullDownRefresh`, follows the touch gesture at
 half speed and fires `onPullDownRefresh` past 50 px, while
 `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` open and close the same
-indicator; `qchat.page` is now routed to the WebView as a `view.command`. PHASE 1
+indicator; `qchat.page` is now routed to the WebView as a `view.command`. PHASE 3
+also delivered the toast and loading overlays: `wx.showToast`, the new
+`wx.hideToast`, `wx.showLoading` and `wx.hideLoading` are answered by the device
+host in the same turn and drawn by the WebView as `overlay` `view.command`s
+(success/error/loading/none icons, duration with `0` meaning "until hidden", and
+`mask` blocking page taps); a page transition clears them. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6302,11 +6307,13 @@ still misses
 - No entry is reported as done without a behavioral test or an implemented host
   operation. `MISSING` is never rewritten as `BLOCKED` just because a host
   adapter does not exist yet.
-- The Dart host currently answers only `wx.showToast`; network, media, location
-  and socket operations on a real device still need adapters. Those APIs stay
+- The device host answers `wx.showToast`, `wx.hideToast`, `wx.showLoading` and
+  `wx.hideLoading` itself, and the WebView draws them; the Dart host's
+  `wx.showToast` branch remains a fallback. Network, media, location and socket
+  operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
-- The navigation bar, the app-level tab bar, the page background and the
-  pull-down indicator are drawn by the WebView itself
+- The navigation bar, the app-level tab bar, the page background, the pull-down
+  indicator and the toast/loading overlays are drawn by the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
@@ -6319,7 +6326,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (658 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (662 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

@@ -262,7 +262,7 @@ var QChatView = (() => {
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
   var TAB_BAR_EVENT_HANDLER = "__qchatTabBar";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "page", "query"];
+  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "overlay", "page", "query"];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -1153,6 +1153,10 @@ var QChatView = (() => {
     let pullSpinner = null;
     let pullDistance = 0;
     let pullRefreshing = false;
+    let toast = null;
+    let toastTimer = null;
+    let loadingOverlay = null;
+    let loadingTitle = null;
     let style = null;
     let styleHost = null;
     let pendingBack = false;
@@ -1451,6 +1455,157 @@ var QChatView = (() => {
       set(pullDown, "color", config.textStyle === "light" ? "#ffffff" : "#000000");
       applyPullDownGeometry();
     }
+    function removeToast() {
+      if (toastTimer !== null) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      if (toast) {
+        root.removeChild(toast);
+        toast = null;
+      }
+    }
+    function showToastOverlay(options2) {
+      if (destroyed) return;
+      removeToast();
+      const element = document.createElement("div");
+      element.setAttribute("data-qchat-toast", options2.icon);
+      element.setAttribute("role", "status");
+      element.setAttribute("aria-live", "polite");
+      set(element, "position", "fixed");
+      set(element, "top", "0");
+      set(element, "left", "0");
+      set(element, "right", "0");
+      set(element, "bottom", "0");
+      set(element, "display", "flex");
+      set(element, "align-items", "center");
+      set(element, "justify-content", "center");
+      set(element, "pointer-events", "none");
+      set(element, "z-index", "2147483002");
+      const box = document.createElement("div");
+      box.setAttribute("data-qchat-toast-box", "");
+      set(box, "background", "rgba(0,0,0,0.7)");
+      set(box, "color", "#ffffff");
+      set(box, "border-radius", "10px");
+      set(box, "padding", "16px 20px");
+      set(box, "min-width", "96px");
+      set(box, "max-width", "70%");
+      set(box, "box-sizing", "border-box");
+      set(box, "display", "flex");
+      set(box, "flex-direction", "column");
+      set(box, "align-items", "center");
+      set(box, "gap", "8px");
+      set(box, "text-align", "center");
+      element.appendChild(box);
+      const icon = document.createElement("div");
+      icon.setAttribute("data-qchat-toast-icon", options2.icon);
+      set(icon, "display", options2.icon === "none" ? "none" : "block");
+      set(icon, "width", "36px");
+      set(icon, "height", "36px");
+      set(icon, "line-height", "36px");
+      set(icon, "font-size", "34px");
+      set(icon, "text-align", "center");
+      if (options2.icon === "loading") {
+        set(icon, "box-sizing", "border-box");
+        set(icon, "width", "28px");
+        set(icon, "height", "28px");
+        set(icon, "border", "2px solid #ffffff");
+        set(icon, "border-top-color", "transparent");
+        set(icon, "border-radius", "50%");
+        set(icon, "animation", "qchat-chrome-spin 0.8s linear infinite");
+      } else if (options2.icon === "success") {
+        icon.textContent = "\u2713";
+      } else if (options2.icon === "error") {
+        icon.textContent = "\u2715";
+      }
+      box.appendChild(icon);
+      const title2 = document.createElement("div");
+      title2.setAttribute("data-qchat-toast-title", "");
+      title2.textContent = options2.title;
+      set(title2, "font-size", "16px");
+      set(title2, "line-height", "1.35");
+      set(title2, "word-break", "break-word");
+      box.appendChild(title2);
+      root.appendChild(element);
+      ensureStyle();
+      toast = element;
+      if (options2.duration > 0) {
+        toastTimer = setTimeout(() => {
+          toastTimer = null;
+          removeToast();
+        }, options2.duration);
+      }
+    }
+    function hideToastOverlay() {
+      removeToast();
+    }
+    function buildLoadingOverlay() {
+      const element = document.createElement("div");
+      element.setAttribute("data-qchat-loading", "");
+      element.setAttribute("role", "status");
+      element.setAttribute("aria-live", "polite");
+      set(element, "position", "fixed");
+      set(element, "top", "0");
+      set(element, "left", "0");
+      set(element, "right", "0");
+      set(element, "bottom", "0");
+      set(element, "display", "flex");
+      set(element, "align-items", "center");
+      set(element, "justify-content", "center");
+      set(element, "z-index", "2147483002");
+      const box = document.createElement("div");
+      box.setAttribute("data-qchat-loading-box", "");
+      set(box, "background", "rgba(0,0,0,0.7)");
+      set(box, "color", "#ffffff");
+      set(box, "border-radius", "10px");
+      set(box, "padding", "16px 20px");
+      set(box, "min-width", "104px");
+      set(box, "max-width", "70%");
+      set(box, "box-sizing", "border-box");
+      set(box, "display", "flex");
+      set(box, "flex-direction", "column");
+      set(box, "align-items", "center");
+      set(box, "gap", "10px");
+      set(box, "text-align", "center");
+      element.appendChild(box);
+      const spinner = document.createElement("div");
+      spinner.setAttribute("data-qchat-loading-spinner", "");
+      set(spinner, "width", "24px");
+      set(spinner, "height", "24px");
+      set(spinner, "box-sizing", "border-box");
+      set(spinner, "border", "2px solid #ffffff");
+      set(spinner, "border-top-color", "transparent");
+      set(spinner, "border-radius", "50%");
+      set(spinner, "animation", "qchat-chrome-spin 0.8s linear infinite");
+      box.appendChild(spinner);
+      const title2 = document.createElement("div");
+      title2.setAttribute("data-qchat-loading-title", "");
+      set(title2, "font-size", "14px");
+      set(title2, "line-height", "1.35");
+      set(title2, "word-break", "break-word");
+      box.appendChild(title2);
+      root.appendChild(element);
+      ensureStyle();
+      loadingOverlay = element;
+      loadingTitle = title2;
+    }
+    function showLoadingOverlay(options2) {
+      if (destroyed) return;
+      if (!loadingOverlay) buildLoadingOverlay();
+      if (!loadingOverlay || !loadingTitle) return;
+      set(loadingOverlay, "display", "flex");
+      set(loadingOverlay, "background", options2.mask ? "rgba(0,0,0,0.15)" : "transparent");
+      set(loadingOverlay, "pointer-events", options2.mask ? "auto" : "none");
+      loadingTitle.textContent = options2.title;
+      set(loadingTitle, "display", options2.title.length > 0 ? "block" : "none");
+    }
+    function hideLoadingOverlay() {
+      if (loadingOverlay) {
+        root.removeChild(loadingOverlay);
+        loadingOverlay = null;
+        loadingTitle = null;
+      }
+    }
     function render() {
       if (destroyed) return;
       const navigation = navigationFor(base, meta);
@@ -1464,6 +1619,8 @@ var QChatView = (() => {
       renderNavigation(null);
       renderTabBar(null, false);
       removePullDown();
+      removeToast();
+      hideLoadingOverlay();
       setPageInsets(false, null);
     }
     return {
@@ -1488,6 +1645,18 @@ var QChatView = (() => {
         pullDistance = Number.isFinite(distance) ? Math.max(0, Math.min(200, Math.round(distance))) : 0;
         pullRefreshing = refreshing;
         applyPullDownGeometry();
+      },
+      showToast(toast2) {
+        showToastOverlay(toast2);
+      },
+      hideToast() {
+        hideToastOverlay();
+      },
+      showLoading(loading2) {
+        showLoadingOverlay(loading2);
+      },
+      hideLoading() {
+        hideLoadingOverlay();
       },
       clear() {
         base = { navigation: null, tabBar: null };
@@ -1724,6 +1893,8 @@ var QChatView = (() => {
         lastPageScrollTop = 0;
         reachedBottom = false;
         resetPullDown();
+        chromeController.hideToast();
+        chromeController.hideLoading();
       }
       let status;
       try {
@@ -1998,6 +2169,41 @@ var QChatView = (() => {
       }
       return { ok: true, result: {} };
     }
+    const OVERLAY_ICONS = /* @__PURE__ */ new Set(["success", "error", "loading", "none"]);
+    function runOverlayCommand(command) {
+      if (command.command === "hideToast") {
+        chromeController.hideToast();
+        return { ok: true, result: {} };
+      }
+      if (command.command === "hideLoading") {
+        chromeController.hideLoading();
+        return { ok: true, result: {} };
+      }
+      if (command.command === "showToast") {
+        const title = command.params.title;
+        if (typeof title !== "string" || title.length === 0 || title.length > 128) {
+          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-128 characters." } };
+        }
+        const rawIcon = command.params.icon;
+        const icon = typeof rawIcon === "string" && OVERLAY_ICONS.has(rawIcon) ? rawIcon : "success";
+        const rawDuration = command.params.duration;
+        const duration = rawDuration === void 0 ? 1500 : typeof rawDuration === "number" && Number.isInteger(rawDuration) && rawDuration >= 0 && rawDuration <= 1e4 ? rawDuration : null;
+        if (duration === null) {
+          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "duration must be 0-10000 ms." } };
+        }
+        chromeController.showToast({ title, icon, duration });
+        return { ok: true, result: {} };
+      }
+      if (command.command === "showLoading") {
+        const title = command.params.title;
+        if (typeof title !== "string" || title.length === 0 || title.length > 64) {
+          return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-64 characters." } };
+        }
+        chromeController.showLoading({ title, mask: command.params.mask === true });
+        return { ok: true, result: {} };
+      }
+      return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "unknown overlay command ".concat(command.command, ".") } };
+    }
     function runCommand(command) {
       try {
         return runCommandUnchecked(command);
@@ -2006,6 +2212,12 @@ var QChatView = (() => {
       }
     }
     function runCommandUnchecked(command) {
+      if (command.tag === "overlay") {
+        const outcome = runOverlayCommand(command);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
       if (command.tag === "page") {
         const outcome = runPageCommand(command);
         return Promise.resolve(

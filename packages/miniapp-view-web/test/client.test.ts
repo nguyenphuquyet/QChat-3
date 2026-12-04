@@ -1095,6 +1095,189 @@ test("view.chrome draws the page pull-down indicator", () => {
   assert.equal(root.querySelector("[data-qchat-pulldown]"), null);
 });
 
+test("view.command overlay draws wx.showToast in the WebView", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "Saved", icon: "success", duration: 0 },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const toast = root.querySelector("[data-qchat-toast]");
+  assert.ok(toast);
+  assert.equal(toast.getAttribute("data-qchat-toast"), "success");
+  assert.equal(toast.getAttribute("role"), "status");
+  assert.equal(toast.querySelector("[data-qchat-toast-box]")?.style?.properties.get("background"), "rgba(0,0,0,0.7)");
+  assert.equal(toast.querySelector("[data-qchat-toast-box]")?.style?.properties.get("color"), "#ffffff");
+  assert.equal(toast.querySelector("[data-qchat-toast-icon]")?.textContent, "\u2713");
+  assert.equal(toast.querySelector("[data-qchat-toast-title]")?.textContent, "Saved");
+  assert.equal(commandReplies(sent).at(-1)?.ok, true);
+
+  // duration 0 is the documented way to keep it open until wx.hideToast.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(root.querySelector("[data-qchat-toast]"));
+
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c2", tag: "overlay", target: "", command: "hideToast", params: {} }),
+    ),
+  );
+  assert.equal(root.querySelector("[data-qchat-toast]"), null);
+
+  // error draws a cross, none draws the text without an icon.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c3",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "Failed", icon: "error", duration: 0 },
+      }),
+    ),
+  );
+  assert.equal(root.querySelector("[data-qchat-toast-icon]")?.textContent, "\u2715");
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c4",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "Plain", icon: "none", duration: 0 },
+      }),
+    ),
+  );
+  assert.equal(root.querySelector("[data-qchat-toast]")?.getAttribute("data-qchat-toast"), "none");
+  assert.equal(root.querySelector("[data-qchat-toast-icon]")?.style?.properties.get("display"), "none");
+  assert.equal(root.querySelector("[data-qchat-toast-title]")?.textContent, "Plain");
+
+  // A non-zero duration hides it without another API call.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c5",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "Short", icon: "none", duration: 5 },
+      }),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(root.querySelector("[data-qchat-toast]"), null);
+});
+
+test("view.command overlay draws wx.showLoading with and without a mask", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showLoading",
+        params: { title: "Loading", mask: true },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const overlay = root.querySelector("[data-qchat-loading]");
+  assert.ok(overlay);
+  assert.equal(overlay.getAttribute("role"), "status");
+  assert.equal(overlay.style?.properties.get("background"), "rgba(0,0,0,0.15)");
+  assert.equal(overlay.style?.properties.get("pointer-events"), "auto");
+  assert.ok(overlay.querySelector("[data-qchat-loading-spinner]"));
+  assert.equal(overlay.querySelector("[data-qchat-loading-title]")?.textContent, "Loading");
+  assert.equal(overlay.querySelector("[data-qchat-loading-box]")?.style?.properties.get("background"), "rgba(0,0,0,0.7)");
+  assert.equal(commandReplies(sent).at(-1)?.ok, true);
+
+  // `mask:false` keeps the spinner but lets taps reach the page.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "overlay",
+        target: "",
+        command: "showLoading",
+        params: { title: "Loading", mask: false },
+      }),
+    ),
+  );
+  assert.equal(root.querySelector("[data-qchat-loading]")?.style?.properties.get("background"), "transparent");
+  assert.equal(root.querySelector("[data-qchat-loading]")?.style?.properties.get("pointer-events"), "none");
+
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c3", tag: "overlay", target: "", command: "hideLoading", params: {} }),
+    ),
+  );
+  assert.equal(root.querySelector("[data-qchat-loading]"), null);
+});
+
+test("overlay commands validate their params and a page transition clears them", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "Saved", icon: "success", duration: 0 },
+      }),
+    ),
+  );
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "overlay",
+        target: "",
+        command: "showLoading",
+        params: { title: "Loading", mask: true },
+      }),
+    ),
+  );
+  assert.ok(root.querySelector("[data-qchat-toast]"));
+  assert.ok(root.querySelector("[data-qchat-loading]"));
+
+  // A new page tree must never inherit the previous page's chrome.
+  ok(client.receive(event("view.render", tree(2, "other", "light", "p2"))));
+  assert.equal(root.querySelector("[data-qchat-toast]"), null);
+  assert.equal(root.querySelector("[data-qchat-loading]"), null);
+
+  // A malformed command answers the host without creating DOM.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c3",
+        tag: "overlay",
+        target: "",
+        command: "showToast",
+        params: { title: "", duration: 200 },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(root.querySelector("[data-qchat-toast]"), null);
+  const reply = commandReplies(sent).at(-1);
+  assert.equal(reply?.ok, false);
+  assert.equal((reply?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+});
+
 test("wx.startPullDownRefresh opens the WebView indicator and stop closes it", async () => {
   const { root, sent, client } = setup();
   ok(client.receive(event("view.render", tree(1, "home"))));

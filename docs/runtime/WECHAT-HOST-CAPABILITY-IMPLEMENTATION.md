@@ -31,7 +31,7 @@ Nguồn số liệu: `docs/compatibility/wechat-runtime-implementation-inventory
 | --- | --- | --- |
 | Storage | File `storage.json` trong thư mục Mini App, ghi tuần tự, quota và lỗi `STORAGE_CORRUPT` | `miniapp_app_storage.dart`, `packages/miniapp-device-host/test` |
 | Timer | Timer của engine, có `clearTimers` khi đóng trang | `packages/miniapp-device-host/src/timers.ts` |
-| UI cơ bản | `wx.showToast` chuyển thành toast của QChat | `miniapp_service_host.dart` (`_answerRequest`) |
+| UI cơ bản | Device host trả lời `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` và WebView vẽ overlay; `miniapp_service_host.dart` chỉ còn là fallback | `packages/miniapp-device-host/src/host.ts` (`overlayRequest`), `packages/miniapp-view-web/src/chrome.ts` |
 | View | Cây WXML render trong WebView thật; `page.setData`, `component.setData`, canvas/map/camera command | `packages/miniapp-view-web`, device host |
 | Navigation | Stack trang, tab rule, URL query, giới hạn stack | `packages/miniapp-device-host/src/host.ts` |
 | Đóng gói | Đọc bundle đã xác minh, chặn path thoát package | `miniapp_package.dart`, `module-loader.ts` |
@@ -45,7 +45,7 @@ Nguồn số liệu: `docs/compatibility/wechat-runtime-implementation-inventory
 
 | Nhóm | Trạng thái thực tế | Việc cần làm |
 | --- | --- | --- |
-| Network | `wx.request` đi hết runtime tới `host.request`; Dart host hiện chỉ trả lời `wx.showToast`, mọi method khác trả `API_UNSUPPORTED` | Viết adapter HTTP ở Dart host: allowlist domain, timeout, giới hạn body, header |
+| Network | `wx.request` đi hết runtime tới `host.request`; Dart host hiện trả `API_UNSUPPORTED`, chỉ `wx.showToast` cũ là nhánh còn lại | Viết adapter HTTP ở Dart host: allowlist domain, timeout, giới hạn body, header |
 | Upload/Download | Task + progress có trong runtime; chưa có operation file ở Dart host | Adapter file + progress event |
 | WebSocket | Lifecycle có trong runtime; chưa có socket thật ở Dart host | Adapter socket, đóng/mở, reconnect policy |
 | Media picker / scan / location | Runtime gọi `wx.chooseImage`/`chooseMedia`/`scanCode`/`getLocation`; chưa có adapter Dart | Adapter permission + plugin hệ điều hành |

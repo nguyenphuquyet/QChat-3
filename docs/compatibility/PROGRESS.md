@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit f4a84f8
+Generated: 2026-12-04 — commit 96d0f1e
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 243 |
+| VERIFIED | 244 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 555 |
+| MISSING | 554 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -30,7 +30,7 @@ Generated: 2026-12-04 — commit f4a84f8
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
-| 3. Giao diện | 98 | 55 | 0 | 0 | 21 | 22 | 0 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 56 | 0 | 0 | 20 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit f4a84f8
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 64 | 0 | 0 | 39 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 65 | 0 | 0 | 38 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -143,7 +143,7 @@ Generated: 2026-12-04 — commit f4a84f8
 
 </details>
 
-<details><summary>PHASE 3: 39 MISSING</summary>
+<details><summary>PHASE 3: 38 MISSING</summary>
 
 - `wx.rewriteRoute`
 - `wx.restartMiniProgram`
@@ -163,7 +163,6 @@ Generated: 2026-12-04 — commit f4a84f8
 - `wx.offCopyUrl`
 - `wx.hideShareMenu`
 - `wx.getShareInfo`
-- `wx.hideToast`
 - `wx.enableAlertBeforeUnload`
 - `wx.disableAlertBeforeUnload`
 - `wx.hideHomeButton`
@@ -658,7 +657,8 @@ Generated: 2026-12-04 — commit f4a84f8
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-04 | không rõ | PHASE 3 slice 5: pull-down refresh do WebView vẽ — `ViewPullDownRefresh` trong `view.chrome` từ `enablePullDownRefresh` của page config (màu nền/text style theo nền trang), `chrome.ts` dựng indicator dưới nav bar, `client.ts` theo dõi gesture chạm và phát `onPullDownRefresh`, `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng indicator, device-host route `qchat.page` thành `view.command` thay vì đẩy sang Dart | PHASE 3 | Không đổi trạng thái (start/stop đã VERIFIED); bổ sung hành vi | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (62), `@qchat/miniapp-device-host` (44), `@qchat/miniapp-test-harness` (63) | Chưa xác minh trên thiết bị; gesture dùng touch event của WebView, chưa có kiểm thử iOS rubber-band |
+| 2026-12-04 | không rõ | PHASE 3 slice 6: toast/loading do WebView vẽ - `wx.showToast` (icon success/error/loading/none, duration, duration 0 giữ nguyên), `wx.hideToast` mới, `wx.showLoading` (mask chặn chạm) và `wx.hideLoading`; tag `view.command` mới `overlay` trong contracts, `chrome.ts` dựng DOM toast/loading trong chrome, `client.ts` áp lệnh overlay và xoá khi đổi trang, device-host trả lời SDK ngay và đẩy lệnh overlay thay vì gọi Dart host | PHASE 3 | MISSING → VERIFIED 1 (`wx.hideToast`); bổ sung hành vi cho `wx.showToast`/`wx.showLoading`/`wx.hideLoading` | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (65), `@qchat/miniapp-device-host` (45) | Chưa xác minh trên thiết bị; DOM toast/loading dựng bằng CSS, chưa có ảnh so sánh với WeChat |
+| 2026-12-04 | không rõ | PHASE 3 slice 5: pull-down refresh do WebView vẽ - `ViewPullDownRefresh` trong `view.chrome` từ `enablePullDownRefresh` của page config (màu nền/text style theo nền trang), `chrome.ts` dựng indicator dưới nav bar, `client.ts` theo dõi gesture chạm và phát `onPullDownRefresh`, `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng indicator, device-host route `qchat.page` thành `view.command` thay vì đẩy sang Dart | PHASE 3 | Không đổi trạng thái (start/stop đã VERIFIED); bổ sung hành vi | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (62), `@qchat/miniapp-device-host` (44), `@qchat/miniapp-test-harness` (63) | Chưa xác minh trên thiết bị; gesture dùng touch event của WebView, chưa có kiểm thử iOS rubber-band |
 | 2026-12-04 | không rõ | PHASE 3 slice 4: nền trang do WebView vẽ — `wx.setBackgroundColor` (kèm `backgroundColorTop`/`backgroundColorBottom`) và `wx.setBackgroundTextStyle`; `ViewBackground` trong `view.chrome`, client áp `background-color`/`data-background-text-style`/biến overscroll, device-host giữ state theo trang và `<page-meta>` là writer mới hơn | PHASE 3 | MISSING → VERIFIED 2 | `pnpm --filter @qchat/miniapp-contracts test` (75), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (58), `@qchat/miniapp-device-host` (42) | Chưa xác minh trên thiết bị; API host chỉ phát `host.background` |
 | 2026-12-04 | không rõ | PHASE 3 slice 3: hoàn thiện `wx.createAnimation` với các method 2D/3D và offset còn thiếu (`translate3d`, `rotate3d`, `scale3d`, `scaleZ`, `skew`, `matrix`, `matrix3d`, `top`, `right`, `bottom`, `left`); View Runtime dựng transform Web Animations + ghi `left/right/top/bottom` khi không có Web Animations | PHASE 3 | MISSING → VERIFIED 11 | `pnpm --filter @qchat/miniapp-service-runtime test` (145 pass), `@qchat/miniapp-view-runtime` (115 pass) | Chưa có xác minh trên thiết bị; `matrix`/`matrix3d` thay thế transform tổng hợp |
 | 2026-12-04 | không rõ | PHASE 3 slice 2: tab bar cấp app do WebView tự vẽ từ `app.json` `tabBar` (text/icon/selectedIcon, màu, viền, vị trí top/bottom, badge/red dot), `onTabItemTap` khi chạm tab (kể cả tab đang mở), `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/`removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot`; `TAB_BAR_EVENT_HANDLER`/`ViewTabBar` trong contracts, `chrome.ts` trong view-web, `TabBarState`/`readTabBarConfig`/`tabBarRequest`/`applyTabBarEvent` trong device-host, event + harness | PHASE 3 | MISSING → VERIFIED 8 | `pnpm test:miniapp` (643 pass: contracts 74, compiler 152, service 144, view-runtime 113, view-web 57, device-host 40, harness 63) | `getTabBar` (custom tab bar component) và xác minh trên thiết bị vẫn còn thiếu; `tabBar.custom` không vẽ tab bar host |

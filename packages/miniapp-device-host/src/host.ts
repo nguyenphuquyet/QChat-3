@@ -922,6 +922,65 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return null;
   }
 
+  const OVERLAY_ICONS = new Set(["success", "error", "loading", "none"]);
+
+  function pushOverlayCommand(command: string, params: Record<string, unknown>): void {
+    commandSeq += 1;
+    push({
+      kind: VIEW_COMMAND_EVENT,
+      payload: { commandId: `c${commandSeq}`, tag: "overlay", target: "", command, params },
+    });
+  }
+
+  /**
+   * `wx.showToast`, `wx.hideToast`, `wx.showLoading` and `wx.hideLoading` are
+   * answered here: the WebView draws them, like WeChat's own chrome, so the
+   * call never waits for the Dart host and cannot hang when it has no UI.
+   */
+  function overlayRequest(request: SdkBridgeRequest): boolean {
+    const method = request.method;
+    if (
+      method !== "wx.showToast" &&
+      method !== "wx.hideToast" &&
+      method !== "wx.showLoading" &&
+      method !== "wx.hideLoading"
+    ) {
+      return false;
+    }
+    if (method === "wx.hideToast" || method === "wx.hideLoading") {
+      pushOverlayCommand(method === "wx.hideToast" ? "hideToast" : "hideLoading", {});
+      respond(request.id, { ok: true, result: null });
+      return true;
+    }
+    const title = request.params.title;
+    const maxTitle = method === "wx.showToast" ? 128 : 64;
+    if (typeof title !== "string" || title.length === 0 || title.length > maxTitle) {
+      respond(request.id, {
+        ok: false,
+        error: { code: "API_INVALID_ARGUMENT", message: "title is required." },
+      });
+      return true;
+    }
+    if (method === "wx.showToast") {
+      const rawIcon = request.params.icon;
+      const icon = typeof rawIcon === "string" && OVERLAY_ICONS.has(rawIcon) ? rawIcon : "success";
+      const rawDuration = request.params.duration;
+      const duration = rawDuration === undefined ? 1500 : rawDuration;
+      if (typeof duration !== "number" || !Number.isInteger(duration) || duration < 0 || duration > 10_000) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_INVALID_ARGUMENT", message: "duration must be 0-10000 ms." },
+        });
+        return true;
+      }
+      pushOverlayCommand("showToast", { title, icon, duration });
+    } else {
+      pushOverlayCommand("showLoading", { title, mask: request.params.mask === true });
+    }
+    respond(request.id, { ok: true, result: null });
+    return true;
+  }
+
   function viewCommandRequest(request: SdkBridgeRequest): boolean {
     const plan = planViewCommand(request.method, request.params);
     if (plan === null) return false;
@@ -1612,6 +1671,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (backgroundRequest(request)) return;
       if (tabBarRequest(request)) return;
       if (storageRequest(request)) return;
+      if (overlayRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.
       push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });

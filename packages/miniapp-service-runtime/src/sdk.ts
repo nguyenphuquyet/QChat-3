@@ -1572,6 +1572,9 @@ export const SDK_SOURCE = String.raw`
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.showToast", { title: requiredString(opts, "title"), icon: opts.icon, duration: opts.duration }, opts);
   };
+  wx.hideToast = function (options) {
+    return asyncCall("wx.hideToast", {}, options);
+  };
   wx.showModal = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {};

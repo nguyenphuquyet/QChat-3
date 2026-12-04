@@ -63,7 +63,7 @@ import {
   type DomElementLike,
   type DomEventLike,
 } from "./dom.js";
-import { PULL_DOWN_THRESHOLD, createViewChrome, type ViewChromeController } from "./chrome.js";
+import { PULL_DOWN_THRESHOLD, createViewChrome, type ViewChromeController, type ViewToastIcon } from "./chrome.js";
 
 export type ViewClientStatus =
   | "ready"
@@ -401,6 +401,10 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       lastPageScrollTop = 0;
       reachedBottom = false;
       resetPullDown();
+      // Toasts and loaders belong to the page that showed them; a page
+      // transition always starts with a whole tree.
+      chromeController.hideToast();
+      chromeController.hideLoading();
     }
     let status: ViewClientStatus;
     try {
@@ -703,6 +707,58 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return { ok: true, result: {} };
   }
 
+  const OVERLAY_ICONS = new Set<ViewToastIcon>(["success", "error", "loading", "none"]);
+
+  interface OverlayOutcome {
+    ok: boolean;
+    result?: Record<string, unknown>;
+    error?: { code: string; message: string };
+  }
+
+  /** `wx.showToast`/`wx.showLoading` draw in the chrome, not in the page tree. */
+  function runOverlayCommand(command: ViewCommand): OverlayOutcome {
+    if (command.command === "hideToast") {
+      chromeController.hideToast();
+      return { ok: true, result: {} };
+    }
+    if (command.command === "hideLoading") {
+      chromeController.hideLoading();
+      return { ok: true, result: {} };
+    }
+    if (command.command === "showToast") {
+      const title = command.params.title;
+      if (typeof title !== "string" || title.length === 0 || title.length > 128) {
+        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-128 characters." } };
+      }
+      const rawIcon = command.params.icon;
+      const icon: ViewToastIcon =
+        typeof rawIcon === "string" && OVERLAY_ICONS.has(rawIcon as ViewToastIcon)
+          ? (rawIcon as ViewToastIcon)
+          : "success";
+      const rawDuration = command.params.duration;
+      const duration =
+        rawDuration === undefined
+          ? 1500
+          : typeof rawDuration === "number" && Number.isInteger(rawDuration) && rawDuration >= 0 && rawDuration <= 10_000
+            ? rawDuration
+            : null;
+      if (duration === null) {
+        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "duration must be 0-10000 ms." } };
+      }
+      chromeController.showToast({ title, icon, duration });
+      return { ok: true, result: {} };
+    }
+    if (command.command === "showLoading") {
+      const title = command.params.title;
+      if (typeof title !== "string" || title.length === 0 || title.length > 64) {
+        return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: "title must be 1-64 characters." } };
+      }
+      chromeController.showLoading({ title, mask: command.params.mask === true });
+      return { ok: true, result: {} };
+    }
+    return { ok: false, error: { code: "VIEW_COMMAND_FAILED", message: `unknown overlay command ${command.command}.` } };
+  }
+
   /**
    * Runs one host command and always resolves to a reply.
    *
@@ -719,6 +775,14 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
+    if (command.tag === "overlay") {
+      const outcome = runOverlayCommand(command);
+      return Promise.resolve(
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
     if (command.tag === "page") {
       const outcome = runPageCommand(command);
       return Promise.resolve(

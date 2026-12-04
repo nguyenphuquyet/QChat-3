@@ -37,22 +37,45 @@ function fixture(): Record<string, string> {
     [`${INDEX}.wxml`]: `<view class="page">
   <text class="count">Count: {{count}}</text>
   <text class="life">{{scroll}}|{{width}}|{{bottom}}</text>
+  <text class="toast-result">{{toastResult}}</text>
   <button class="inc" bindtap="onIncrement">+</button>
   <button class="about" bindtap="onAbout">About</button>
   <button class="toast" bindtap="onToast">Toast</button>
+  <button class="host" bindtap="onHost">Host</button>
   <button class="save" bindtap="onSave">Save</button>
   <text wx:if="{{saved}}" class="saved">Saved: {{saved}}</text>
 </view>`,
     [`${INDEX}.wxss`]: ".page{padding:8px}",
     [`${INDEX}.js`]: `Page({
-      data: { count: 0, saved: "", scroll: 0, width: 0, bottom: 0 },
+      data: { count: 0, saved: "", scroll: 0, width: 0, bottom: 0, toastResult: "" },
       onLoad() {
         const saved = wx.getStorageSync("count");
         if (typeof saved === "number" && saved > 0) this.setData({ saved: String(saved) });
       },
       onIncrement() { this.setData({ count: this.data.count + 1 }); },
       onAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
-      onToast() { wx.showToast({ title: "Saved", icon: "success" }); },
+      onToast() {
+        wx.showToast({
+          title: "Saved",
+          icon: "success",
+          success: () => this.setData({ toastResult: "toast:ok" }),
+          fail: () => this.setData({ toastResult: "toast:fail" }),
+        });
+      },
+      onStopToast() {
+        wx.hideToast({ success: () => this.setData({ toastResult: "hide:ok" }) });
+      },
+      onLoading() {
+        wx.showLoading({
+          title: "Loading",
+          mask: true,
+          success: () => this.setData({ toastResult: "loading:ok" }),
+        });
+      },
+      onStopLoading() {
+        wx.hideLoading({ success: () => this.setData({ toastResult: "loading:off" }) });
+      },
+      onHost() { wx.setClipboardData({ data: "copied" }); },
       onSave() { wx.setStorageSync("count", this.data.count); this.setData({ saved: String(this.data.count) }); },
       onPageScroll(res) { this.setData({ scroll: res.scrollTop }); },
       onResize(res) { this.setData({ width: res.size.windowWidth }); },
@@ -157,6 +180,23 @@ function tap(handler: string): Record<string, unknown> {
   return { handler, type: "tap", detail: {}, dataset: {}, catch: false };
 }
 
+interface OverlayCommand {
+  commandId: string;
+  tag: string;
+  target: string;
+  command: string;
+  params: Record<string, unknown>;
+}
+
+/** The single `overlay` view.command in an envelope. */
+function overlayOf(envelope: DeviceEnvelope): OverlayCommand {
+  const message = envelope.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "overlay",
+  );
+  assert.ok(message, "expected an overlay view.command");
+  return message.payload as OverlayCommand;
+}
+
 test("boot and open render the first page", () => {
   const device = host();
   must(device.command("boot"));
@@ -208,21 +248,52 @@ test("view-driven page lifecycles run with plain arguments", () => {
   assert.deepEqual(patchedText(bottom), ["24|390|1"]);
 });
 
-test("an unsupported API becomes a host request the Dart side answers", () => {
+test("an unhandled API becomes a host request the Dart side answers", () => {
   const device = host();
   must(device.command("open", {}));
 
-  const envelope = must(device.command("event", tap("onToast")));
+  const envelope = must(device.command("event", tap("onHost")));
   const request = envelope.messages.find((entry) => entry.kind === "host.request");
-  assert.ok(request, "wx.showToast should need the host");
+  assert.ok(request, "wx.setClipboardData should need the host");
   const payload = request.payload as { id: string; method: string };
   assert.match(payload.id, /^s[0-9]+$/);
-  assert.equal(payload.method, "wx.showToast");
+  assert.equal(payload.method, "wx.setClipboardData");
 
   const answered = must(
     device.command("respond", { id: payload.id, response: { ok: true, result: null } }),
   );
   assert.equal(answered.ok, true);
+});
+
+test("wx.showToast, wx.hideToast and wx.showLoading draw in the WebView", async () => {
+  const device = host();
+  must(device.command("open", {}));
+
+  const toast = must(device.command("event", tap("onToast")));
+  assert.equal(toast.messages.some((entry) => entry.kind === "host.request"), false);
+  const show = overlayOf(toast);
+  assert.match(show.commandId, /^c[0-9]+$/);
+  assert.equal(show.tag, "overlay");
+  assert.equal(show.target, "");
+  assert.equal(show.command, "showToast");
+  assert.deepEqual(show.params, { title: "Saved", icon: "success", duration: 1500 });
+
+  // The SDK resolved immediately; the success callback patches the page
+  // without a host.request round trip.
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["toast:ok"]);
+
+  const stop = overlayOf(must(device.command("event", tap("onStopToast"))));
+  assert.equal(stop.command, "hideToast");
+  assert.deepEqual(stop.params, {});
+
+  const loading = overlayOf(must(device.command("event", tap("onLoading"))));
+  assert.equal(loading.command, "showLoading");
+  assert.deepEqual(loading.params, { title: "Loading", mask: true });
+
+  const stopLoading = overlayOf(must(device.command("event", tap("onStopLoading"))));
+  assert.equal(stopLoading.command, "hideLoading");
+  assert.deepEqual(stopLoading.params, {});
 });
 
 test("a canvas draw becomes a view.command and its reply answers the page", async () => {

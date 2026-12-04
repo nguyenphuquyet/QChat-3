@@ -66,9 +66,13 @@ architecture.
    and text style, `wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) is part
    of the same WebView-drawn chrome, together with the pull-down refresh
    indicator (`enablePullDownRefresh`, the touch gesture and
-   `wx.startPullDownRefresh`/`wx.stopPullDownRefresh`). There is still no
-   Flutter/Material title, tab bar, background or pull-down surface
-   (ADR 041/044 and the ADR 044 amendments).
+   `wx.startPullDownRefresh`/`wx.stopPullDownRefresh`). The toast and loading
+   overlays (`wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading`)
+   are the same kind of chrome: the device host answers the API in the same turn
+   and pushes an `overlay` `view.command`, the WebView draws it above the page
+   tree, and a page transition clears it. There is still no
+   Flutter/Material title, tab bar, background, pull-down, toast or loading
+   surface (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

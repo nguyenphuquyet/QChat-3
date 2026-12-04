@@ -19,10 +19,10 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | `@qchat/miniapp-compiler` | 152 | pass |
 | `@qchat/miniapp-service-runtime` | 146 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
-| `@qchat/miniapp-view-web` | 62 | pass |
-| `@qchat/miniapp-device-host` | 44 | pass |
+| `@qchat/miniapp-view-web` | 65 | pass |
+| `@qchat/miniapp-device-host` | 45 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **658** | **fail 0** |
+| **Tổng** | **662** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -79,7 +79,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 25 | 18 | 70 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 9 | 0 | 18 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 55 | 0 | 21 | 22 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 56 | 0 | 20 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -89,7 +89,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **243** | **20** | **555** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **244** | **20** | **554** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -106,10 +106,12 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 - **Storage**: sync + async, remove, clear, info, quota, lỗi corrupt.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
   progress; WebSocket lifecycle.
-- **UI**: toast/modal/loading/action sheet/nav bar color/tab bar style là host
-  event có kết quả. Navigation bar và tab bar cấp app được WebView vẽ từ
-  `view.chrome`; QChat không thêm native bar/Material surface. Tab bar vẽ text,
-  icon, badge/red dot, vị trí và chạm tab phát `onTabItemTap`. Nền trang
+- **UI**: toast/hideToast/loading/hideLoading được device host trả lời ngay và
+  WebView vẽ trong chrome qua `view.command` tag `overlay`; modal/action sheet/nav
+  bar color/tab bar style là host event có kết quả. Navigation bar và tab bar cấp
+  app được WebView vẽ từ `view.chrome`; QChat không thêm native bar/Material
+  surface. Tab bar vẽ text, icon, badge/red dot, vị trí và chạm tab phát
+  `onTabItemTap`. Nền trang
   (`wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) cũng do WebView vẽ;
   pull-down refresh (indicator và gesture) cũng nằm trong WebView.
 - **System**: system/device/app/window info, setting, authorize setting,
@@ -128,7 +130,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `wx.request` trả Promise; `RequestTask` chỉ có một phần | `onHeadersReceived`, `onChunkReceived`, `off*` chưa có | `MISSING` PHASE 4 |
 | Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
-| Dart host chỉ trả lời `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
+| Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
+| Dart host chỉ còn là fallback cho `wx.showToast` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
@@ -142,7 +145,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 243/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (555), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 244/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (554), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

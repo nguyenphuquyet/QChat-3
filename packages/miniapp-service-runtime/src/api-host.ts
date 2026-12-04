@@ -1494,6 +1494,9 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           options.emit?.(HOST_TOAST_EVENT, { title, icon, duration });
           return answer(id, method, success());
         }
+        case "wx.hideToast":
+          options.emit?.(HOST_TOAST_EVENT, { visible: false });
+          return answer(id, method, success());
         case "wx.showModal":
           return showModal(id, method, params);
         case "wx.showLoading": {

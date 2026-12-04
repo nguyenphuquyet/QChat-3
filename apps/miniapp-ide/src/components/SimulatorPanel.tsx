@@ -413,6 +413,12 @@ export function SimulatorPanel({ onClose }: { onClose: () => void }) {
           const event = textOf(parsed.event);
           const payload = isRecord(parsed.payload) ? parsed.payload : {};
           if (event === "host.toast") {
+            if (payload.visible === false) {
+              if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+              toastTimerRef.current = undefined;
+              setToast(null);
+              return;
+            }
             const title = textOf(payload.title);
             if (title) {
               const duration = typeof payload.duration === "number" ? payload.duration : DEFAULT_TOAST_MS;

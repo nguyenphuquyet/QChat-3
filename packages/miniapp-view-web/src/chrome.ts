@@ -46,6 +46,22 @@ const STYLE_TEXT =
   "html{overscroll-behavior-y:contain}" +
   "@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
 
+/** Icons `wx.showToast` accepts. WeChat's `none` draws text only. */
+export type ViewToastIcon = "success" | "error" | "loading" | "none";
+
+export interface ViewToast {
+  title: string;
+  icon: ViewToastIcon;
+  /** Milliseconds; `0` keeps the toast until `hideToast`. */
+  duration: number;
+}
+
+export interface ViewLoading {
+  title: string;
+  /** A mask blocks page taps while the overlay is open. */
+  mask: boolean;
+}
+
 export interface ViewChromeOptions {
   /** The back affordance routes through the real navigation stack. */
   onBack(): unknown;
@@ -66,6 +82,14 @@ export interface ViewChromeController {
    * `enablePullDownRefresh` ignores the call.
    */
   setPullDown(distance: number, refreshing: boolean): void;
+  /** Draw `wx.showToast` in the WebView. Replaces an open toast. */
+  showToast(toast: ViewToast): void;
+  /** Remove the toast (a timer, `wx.hideToast` or a page transition). */
+  hideToast(): void;
+  /** Draw `wx.showLoading` in the WebView. Replaces an open loading overlay. */
+  showLoading(loading: ViewLoading): void;
+  /** Remove the loading overlay (`wx.hideLoading` or a page transition). */
+  hideLoading(): void;
   /** Remove the chrome (page closed) but keep the controller reusable. */
   clear(): void;
   /** Remove the chrome and the style element. */
@@ -127,6 +151,10 @@ export function createViewChrome(
   let pullSpinner: DomElementLike | null = null;
   let pullDistance = 0;
   let pullRefreshing = false;
+  let toast: DomElementLike | null = null;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let loadingOverlay: DomElementLike | null = null;
+  let loadingTitle: DomElementLike | null = null;
   let style: DomElementLike | null = null;
   let styleHost: DomElementLike | null = null;
   let pendingBack = false;
@@ -459,6 +487,177 @@ export function createViewChrome(
     applyPullDownGeometry();
   }
 
+  /**
+   * `wx.showToast` and `wx.showLoading` are part of WeChat's chrome, not the
+   * page tree: the WebView draws them, so they sit above the rendered page and
+   * survive a `setData` patch. Both are removed by a page transition because a
+   * stale toast must never follow a new page.
+   */
+  function removeToast(): void {
+    if (toastTimer !== null) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (toast) {
+      root.removeChild(toast);
+      toast = null;
+    }
+  }
+
+  function showToastOverlay(options: ViewToast): void {
+    if (destroyed) return;
+    removeToast();
+    const element = document.createElement("div");
+    element.setAttribute("data-qchat-toast", options.icon);
+    element.setAttribute("role", "status");
+    element.setAttribute("aria-live", "polite");
+    set(element, "position", "fixed");
+    set(element, "top", "0");
+    set(element, "left", "0");
+    set(element, "right", "0");
+    set(element, "bottom", "0");
+    set(element, "display", "flex");
+    set(element, "align-items", "center");
+    set(element, "justify-content", "center");
+    set(element, "pointer-events", "none");
+    set(element, "z-index", "2147483002");
+
+    const box = document.createElement("div");
+    box.setAttribute("data-qchat-toast-box", "");
+    set(box, "background", "rgba(0,0,0,0.7)");
+    set(box, "color", "#ffffff");
+    set(box, "border-radius", "10px");
+    set(box, "padding", "16px 20px");
+    set(box, "min-width", "96px");
+    set(box, "max-width", "70%");
+    set(box, "box-sizing", "border-box");
+    set(box, "display", "flex");
+    set(box, "flex-direction", "column");
+    set(box, "align-items", "center");
+    set(box, "gap", "8px");
+    set(box, "text-align", "center");
+    element.appendChild(box);
+
+    const icon = document.createElement("div");
+    icon.setAttribute("data-qchat-toast-icon", options.icon);
+    set(icon, "display", options.icon === "none" ? "none" : "block");
+    set(icon, "width", "36px");
+    set(icon, "height", "36px");
+    set(icon, "line-height", "36px");
+    set(icon, "font-size", "34px");
+    set(icon, "text-align", "center");
+    if (options.icon === "loading") {
+      set(icon, "box-sizing", "border-box");
+      set(icon, "width", "28px");
+      set(icon, "height", "28px");
+      set(icon, "border", "2px solid #ffffff");
+      set(icon, "border-top-color", "transparent");
+      set(icon, "border-radius", "50%");
+      set(icon, "animation", "qchat-chrome-spin 0.8s linear infinite");
+    } else if (options.icon === "success") {
+      icon.textContent = "\u2713";
+    } else if (options.icon === "error") {
+      icon.textContent = "\u2715";
+    }
+    box.appendChild(icon);
+
+    const title = document.createElement("div");
+    title.setAttribute("data-qchat-toast-title", "");
+    title.textContent = options.title;
+    set(title, "font-size", "16px");
+    set(title, "line-height", "1.35");
+    set(title, "word-break", "break-word");
+    box.appendChild(title);
+
+    root.appendChild(element);
+    ensureStyle();
+    toast = element;
+    if (options.duration > 0) {
+      toastTimer = setTimeout(() => {
+        toastTimer = null;
+        removeToast();
+      }, options.duration);
+    }
+  }
+
+  function hideToastOverlay(): void {
+    removeToast();
+  }
+
+  function buildLoadingOverlay(): void {
+    const element = document.createElement("div");
+    element.setAttribute("data-qchat-loading", "");
+    element.setAttribute("role", "status");
+    element.setAttribute("aria-live", "polite");
+    set(element, "position", "fixed");
+    set(element, "top", "0");
+    set(element, "left", "0");
+    set(element, "right", "0");
+    set(element, "bottom", "0");
+    set(element, "display", "flex");
+    set(element, "align-items", "center");
+    set(element, "justify-content", "center");
+    set(element, "z-index", "2147483002");
+
+    const box = document.createElement("div");
+    box.setAttribute("data-qchat-loading-box", "");
+    set(box, "background", "rgba(0,0,0,0.7)");
+    set(box, "color", "#ffffff");
+    set(box, "border-radius", "10px");
+    set(box, "padding", "16px 20px");
+    set(box, "min-width", "104px");
+    set(box, "max-width", "70%");
+    set(box, "box-sizing", "border-box");
+    set(box, "display", "flex");
+    set(box, "flex-direction", "column");
+    set(box, "align-items", "center");
+    set(box, "gap", "10px");
+    set(box, "text-align", "center");
+    element.appendChild(box);
+
+    const spinner = document.createElement("div");
+    spinner.setAttribute("data-qchat-loading-spinner", "");
+    set(spinner, "width", "24px");
+    set(spinner, "height", "24px");
+    set(spinner, "box-sizing", "border-box");
+    set(spinner, "border", "2px solid #ffffff");
+    set(spinner, "border-top-color", "transparent");
+    set(spinner, "border-radius", "50%");
+    set(spinner, "animation", "qchat-chrome-spin 0.8s linear infinite");
+    box.appendChild(spinner);
+
+    const title = document.createElement("div");
+    title.setAttribute("data-qchat-loading-title", "");
+    set(title, "font-size", "14px");
+    set(title, "line-height", "1.35");
+    set(title, "word-break", "break-word");
+    box.appendChild(title);
+
+    root.appendChild(element);
+    ensureStyle();
+    loadingOverlay = element;
+    loadingTitle = title;
+  }
+
+  function showLoadingOverlay(options: ViewLoading): void {
+    if (destroyed) return;
+    if (!loadingOverlay) buildLoadingOverlay();
+    if (!loadingOverlay || !loadingTitle) return;
+    set(loadingOverlay, "display", "flex");
+    set(loadingOverlay, "background", options.mask ? "rgba(0,0,0,0.15)" : "transparent");
+    set(loadingOverlay, "pointer-events", options.mask ? "auto" : "none");
+    loadingTitle.textContent = options.title;
+    set(loadingTitle, "display", options.title.length > 0 ? "block" : "none");
+  }
+
+  function hideLoadingOverlay(): void {
+    if (loadingOverlay) {
+      root.removeChild(loadingOverlay);
+      loadingOverlay = null;
+      loadingTitle = null;
+    }
+  }
+
   function render(): void {
     if (destroyed) return;
     const navigation = navigationFor(base, meta);
@@ -473,6 +672,8 @@ export function createViewChrome(
     renderNavigation(null);
     renderTabBar(null, false);
     removePullDown();
+    removeToast();
+    hideLoadingOverlay();
     setPageInsets(false, null);
   }
 
@@ -502,6 +703,22 @@ export function createViewChrome(
       pullDistance = Number.isFinite(distance) ? Math.max(0, Math.min(200, Math.round(distance))) : 0;
       pullRefreshing = refreshing;
       applyPullDownGeometry();
+    },
+
+    showToast(toast: ViewToast): void {
+      showToastOverlay(toast);
+    },
+
+    hideToast(): void {
+      hideToastOverlay();
+    },
+
+    showLoading(loading: ViewLoading): void {
+      showLoadingOverlay(loading);
+    },
+
+    hideLoading(): void {
+      hideLoadingOverlay();
     },
 
     clear(): void {

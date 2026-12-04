@@ -143,6 +143,7 @@ test("the bridge allowlist is derived from the registry", () => {
     assert.ok(allowlist.includes(method), method);
   }
   assert.equal(apiByName("wx.showToast")?.milestone, "M4");
+  assert.equal(apiByName("wx.hideToast")?.milestone, "M4");
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
   // QChat-namespaced entries are the runtime theme switch, the internal task
   // driver behind uploadFile/downloadFile/connectSocket, and the view command
@@ -203,7 +204,7 @@ test("view commands validate their target, verb and payload size", () => {
   assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
   assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
   assert.equal(validateViewCommand({ ...command, params: [] }), false);
-  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "navigator", "page", "query"]);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "map", "navigator", "overlay", "page", "query"]);
   assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
   assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
   const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };

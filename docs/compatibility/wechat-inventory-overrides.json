@@ -159,6 +159,27 @@
     {
       "status": "VERIFIED",
       "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-view-web/src/chrome.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-device-host/src/host.ts"
+      ],
+      "tests": [
+        "packages/miniapp-contracts/test/contracts.test.ts",
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
+      "names": ["wx.showToast", "wx.hideToast", "wx.showLoading", "wx.hideLoading"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-view-web/src/chrome.ts",
@@ -189,8 +210,7 @@
         "DownloadTask.abort", "DownloadTask.onProgressUpdate",
         "SocketTask.close", "SocketTask.onClose", "SocketTask.onError",
         "SocketTask.onMessage", "SocketTask.onOpen", "SocketTask.send",
-        "wx.showToast", "wx.showModal", "wx.showLoading", "wx.hideLoading",
-        "wx.showActionSheet", "wx.setNavigationBarColor", "wx.setTabBarStyle",
+        "wx.showModal", "wx.showActionSheet", "wx.setNavigationBarColor", "wx.setTabBarStyle",
         "wx.setClipboardData", "wx.getClipboardData", "wx.chooseImage", "wx.chooseMedia",
         "wx.scanCode", "wx.getLocation", "wx.pageScrollTo",
         "wx.startPullDownRefresh", "wx.stopPullDownRefresh",
