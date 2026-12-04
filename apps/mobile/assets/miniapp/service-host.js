@@ -6044,6 +6044,7 @@ true;`;
   function canvasBridge(target) {
     var queue = [];
     var gradientSeq = 0;
+    var patternSeq = 0;
     var fontSize = 10;
     var scheduled = false;
     function push(action) { queue.push(action); }
@@ -6063,6 +6064,8 @@ true;`;
     function set(key, value) {
       if (value && typeof value === "object" && value.__qchatGradient) {
         push({ op: "setGradient", key: key, id: value.__qchatGradient });
+      } else if (value && typeof value === "object" && value.__qchatPattern) {
+        push({ op: "setPattern", key: key, id: value.__qchatPattern });
       } else {
         if (key === "font") fontSize = parseFontSize(value);
         push({ op: "set", key: key, value: value });
@@ -6094,6 +6097,13 @@ true;`;
         }
       };
     }
+    function pattern(image, repetition) {
+      patternSeq += 1;
+      var id = "p" + patternSeq;
+      push({ op: "pattern", id: id, image: image, repetition: repetition });
+      schedule();
+      return { __qchatPattern: id };
+    }
     return {
       push: push,
       schedule: schedule,
@@ -6101,6 +6111,7 @@ true;`;
       set: set,
       call: call,
       gradient: gradient,
+      pattern: pattern,
       fontSize: function () { return fontSize; },
       drain: function (clearFirst) {
         var actions = queue.splice(0, queue.length);
@@ -6314,9 +6325,9 @@ true;`;
       return context;
     };
     var methods = ["save", "restore", "beginPath", "closePath", "moveTo", "lineTo",
-      "bezierCurveTo", "quadraticCurveTo", "arc", "rect", "fill", "stroke", "clip",
+      "bezierCurveTo", "quadraticCurveTo", "arc", "arcTo", "rect", "fill", "stroke", "clip",
       "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "translate",
-      "rotate", "scale", "drawImage"];
+      "rotate", "scale", "transform", "setTransform", "drawImage"];
     for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
       (function (name) {
         context[name] = function () {
@@ -6330,6 +6341,9 @@ true;`;
     };
     context.createCircularGradient = function () {
       return bridge.gradient("radial", Array.prototype.slice.call(arguments));
+    };
+    context.createPattern = function (image, repetition) {
+      return bridge.pattern(image, repetition);
     };
     context.measureText = function (text) {
       return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };

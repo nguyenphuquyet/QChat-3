@@ -127,6 +127,10 @@ export class ShimCanvasContext {
     this.record("createRadialGradient", args);
     return { addColorStop: (offset, color) => { stops.push([offset, color]); } };
   }
+  createPattern(image: unknown, repetition: string): { image: unknown; repetition: string } {
+    this.record("createPattern", [image, repetition]);
+    return { image, repetition };
+  }
 }
 
 /** A stand-in `Image` for `ctx.drawImage(path, ...)`: it loads immediately. */
@@ -681,6 +685,7 @@ export function createDomShim(): DomShim {
     customElements,
     matchMedia,
     devicePixelRatio: 1,
+    Image: ShimImage,
     ResizeObserver: class {
       private readonly callback: () => void;
       constructor(callback: () => void) {

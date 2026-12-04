@@ -142,6 +142,12 @@ function commandFixture(): Record<string, string> {
       onDraw() {
         const ctx = wx.createCanvasContext("cv");
         ctx.setFillStyle("#f00");
+        ctx.beginPath();
+        ctx.arcTo(10, 5, 20, 15, 4);
+        ctx.transform(2, 0, 0, 2, 1, 1);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const pattern = ctx.createPattern("./assets/tex.png", "repeat-x");
+        ctx.setFillStyle(pattern);
         ctx.fillRect(0, 0, 10, 10);
         ctx.draw(false, (result) => {
           this.setData({ note: result && result.code ? result.code : "drawn" });
@@ -405,10 +411,27 @@ test("a canvas draw becomes a view.command and its reply answers the page", asyn
 
   const command = envelope.messages.find((entry) => entry.kind === "view.command");
   assert.ok(command, "expected a view.command message");
-  const payload = command.payload as { commandId: string; tag: string; target: string; command: string };
+  const payload = command.payload as {
+    commandId: string;
+    tag: string;
+    target: string;
+    command: string;
+    params: { actions: Array<Record<string, unknown>> };
+  };
   assert.equal(payload.tag, "canvas");
   assert.equal(payload.target, "cv");
+  assert.equal(payload.command, "draw");
   assert.match(payload.commandId, /^c[0-9]+$/);
+  const actions = payload.params.actions;
+  assert.deepEqual(actions[0], { op: "clear" });
+  assert.deepEqual(actions[2], { op: "call", method: "beginPath", args: [] });
+  assert.deepEqual(actions[3], { op: "call", method: "arcTo", args: [10, 5, 20, 15, 4] });
+  assert.deepEqual(actions[4], { op: "call", method: "transform", args: [2, 0, 0, 2, 1, 1] });
+  assert.deepEqual(actions[5], { op: "call", method: "setTransform", args: [1, 0, 0, 1, 0, 0] });
+  assert.deepEqual(actions[6], {
+    op: "pattern", id: "p1", image: "./assets/tex.png", repetition: "repeat-x",
+  });
+  assert.deepEqual(actions[7], { op: "setPattern", key: "fillStyle", id: "p1" });
 
   // The WebView answers; the page's draw callback then runs setData.
   must(

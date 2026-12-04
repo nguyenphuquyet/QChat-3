@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 300,
+    "VERIFIED": 304,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 474,
+    "MISSING": 470,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 58,
+      "VERIFIED": 62,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 28,
+      "MISSING": 24,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -195,10 +195,10 @@
       "NOT_APPLICABLE": 0
     },
     "7. Canvas": {
-      "VERIFIED": 43,
+      "VERIFIED": 47,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 24,
+      "MISSING": 20,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11533,10 +11533,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11554,11 +11557,18 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11577,10 +11587,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11601,10 +11614,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11625,10 +11641,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11649,10 +11668,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11673,10 +11695,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11697,10 +11722,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11721,10 +11749,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11742,11 +11773,18 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11765,10 +11803,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11789,10 +11830,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11813,10 +11857,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11837,10 +11884,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11861,10 +11911,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11885,10 +11938,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11909,10 +11965,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11933,10 +11992,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11957,10 +12019,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -11981,10 +12046,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12005,10 +12073,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12029,10 +12100,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12053,10 +12127,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12077,10 +12154,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12101,10 +12181,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12125,10 +12208,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12149,10 +12235,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12173,10 +12262,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12197,10 +12289,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12221,10 +12316,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12245,10 +12343,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12269,10 +12370,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12293,10 +12397,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12317,10 +12424,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12341,10 +12451,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12365,10 +12478,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12386,11 +12502,18 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12409,10 +12532,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12433,10 +12559,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12457,10 +12586,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,
@@ -12478,11 +12610,18 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12501,10 +12640,13 @@
       "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
       "blockerReason": null,

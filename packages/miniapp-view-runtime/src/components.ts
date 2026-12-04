@@ -3019,18 +3019,24 @@ export const COMPONENTS_SOURCE = String.raw`
     return { width: width, height: height };
   }
   function canvasPreload(actions) {
+    // The wx-image component shadows the DOM Image constructor in this
+    // scope, so the loader must go through the window global.
+    var Loader = typeof window !== "undefined" ? window.Image : null;
     var sources = {};
     var pending = [];
     for (var index = 0; index < actions.length; index += 1) {
       var action = actions[index];
-      if (!action || action.op !== "call" || action.method !== "drawImage") continue;
-      var source = action.args && action.args[0];
+      if (!action) continue;
+      var source;
+      if (action.op === "pattern") source = action.image;
+      else if (action.op === "call" && action.method === "drawImage") source = action.args && action.args[0];
+      else continue;
       if (typeof source !== "string" || sources[source]) continue;
       sources[source] = null;
-      if (typeof Image !== "function") continue;
+      if (typeof Loader !== "function") continue;
       (function (path) {
         pending.push(new Promise(function (resolve) {
-          var image = new Image();
+          var image = new Loader();
           image.onload = function () { sources[path] = image; resolve(); };
           image.onerror = function () { resolve(); };
           image.src = path;
@@ -3067,6 +3073,18 @@ export const COMPONENTS_SOURCE = String.raw`
       } else if (action.op === "setGradient") {
         var gradients = element.__qchatGradients || {};
         if (gradients[action.id]) ctx[action.key] = gradients[action.id];
+      } else if (action.op === "pattern") {
+        if (typeof ctx.createPattern !== "function") {
+          throw { code: "CANVAS_UNSUPPORTED_METHOD", message: "createPattern is not a 2D context method." };
+        }
+        var source = images[action.image];
+        if (!source) continue;
+        var pattern = ctx.createPattern(source, String(action.repetition || "repeat"));
+        element.__qchatPatterns = element.__qchatPatterns || {};
+        element.__qchatPatterns[action.id] = pattern;
+      } else if (action.op === "setPattern") {
+        var patterns = element.__qchatPatterns || {};
+        if (patterns[action.id]) ctx[action.key] = patterns[action.id];
       } else if (action.op === "call") {
         var method = ctx[action.method];
         if (typeof method !== "function") {

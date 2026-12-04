@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 300 |
+| VERIFIED | 304 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 474 |
+| MISSING | 470 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6374,7 +6374,14 @@ are omitted because QChat page ids are strings. `PerformanceObserver` delivers
 one asynchronous batch per timer tick, supports `type` or `entryTypes` (never
 both), reports `supportedEntryTypes`, and stops on `disconnect`; the default
 buffer is 30 entries and `setBufferSize` trims the oldest. `wx.reportPerformance`
-stays `MISSING` because it needs the WeChat analytics backend. PHASE 1
+stays `MISSING` because it needs the WeChat analytics backend. PHASE 5 gained the
+rest of the legacy canvas path API: `CanvasContext.arcTo`, `transform`,
+`setTransform` and `createPattern` travel as `qchat.canvas` actions, a pattern
+returns a `__qchatPattern` handle that `setFillStyle`/`setStrokeStyle` turn into a
+`setPattern` action, and the View Runtime loads the pattern image through
+`window.Image` and assigns the real `ctx.createPattern` result; the same change
+fixes `canvasPreload`, which had been constructing a wx-image instead of the DOM
+image and left `drawImage` (and any image-backed action) pending forever. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6429,6 +6436,11 @@ still misses
   `PerformanceObserver` fires on a timer tick, not in the same turn as the
   entry; `wx.reportPerformance` still needs WeChat's analytics backend. No
   device check yet.
+- The legacy canvas pattern support accepts only a string image source (a
+  package path loaded by the WebView); a canvas or `ImageData` source and tiled
+  repeats are limited by the browser's `createPattern`, and a WebView without
+  `createPattern` fails the action with `CANVAS_UNSUPPORTED_METHOD`. No device
+  check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6436,7 +6448,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (691 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (700 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

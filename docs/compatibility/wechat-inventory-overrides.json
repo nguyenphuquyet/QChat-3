@@ -250,13 +250,21 @@
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
       "limitation": null,
       "names": [
-        "CanvasContext.arc", "CanvasContext.beginPath", "CanvasContext.bezierCurveTo",
+        "CanvasContext.arc", "CanvasContext.arcTo", "CanvasContext.beginPath", "CanvasContext.bezierCurveTo",
         "CanvasContext.clearRect", "CanvasContext.clip", "CanvasContext.closePath",
         "CanvasContext.createCircularGradient", "CanvasContext.createLinearGradient",
+        "CanvasContext.createPattern",
         "CanvasContext.draw", "CanvasContext.drawImage", "CanvasContext.fill",
         "CanvasContext.fillRect", "CanvasContext.fillText", "CanvasContext.lineTo",
         "CanvasContext.measureText", "CanvasContext.moveTo", "CanvasContext.quadraticCurveTo",
@@ -267,8 +275,9 @@
         "CanvasContext.setLineJoin", "CanvasContext.setLineWidth",
         "CanvasContext.setMiterLimit", "CanvasContext.setShadow",
         "CanvasContext.setStrokeStyle", "CanvasContext.setTextAlign",
-        "CanvasContext.setTextBaseline", "CanvasContext.stroke",
-        "CanvasContext.strokeRect", "CanvasContext.strokeText", "CanvasContext.translate"
+        "CanvasContext.setTextBaseline", "CanvasContext.setTransform", "CanvasContext.stroke",
+        "CanvasContext.strokeRect", "CanvasContext.strokeText", "CanvasContext.transform",
+        "CanvasContext.translate"
       ]
     },
     {

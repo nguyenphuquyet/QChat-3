@@ -1197,3 +1197,43 @@ test("PerformanceObserver delivers one async batch per type and disconnects", as
     "API_INVALID_ARGUMENT",
   ]);
 });
+test("the legacy canvas context carries the added path, matrix and pattern actions", async () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    const ctx = wx.createCanvasContext("cvlegacy");
+    ctx.beginPath();
+    ctx.arcTo(10, 5, 20, 15, 4);
+    ctx.transform(2, 0, 0, 2, 1, 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const pattern = ctx.createPattern("./assets/tex.png", "repeat-x");
+    ctx.setFillStyle(pattern);
+    ctx.fillRect(0, 0, 8, 8);
+    ctx.draw();
+  `);
+
+  const request = h.messages.at(-1);
+  assert.equal(request?.kind, "bridge.request");
+  assert.equal(request?.payload.method, "qchat.canvas");
+  const params = plain(request?.payload.params) as {
+    target: string;
+    actions: Array<Record<string, unknown>>;
+  };
+  assert.equal(params.target, "cvlegacy");
+  // draw() defaults to reserve=false, which prepends a clear action.
+  assert.deepEqual(params.actions[0], { op: "clear" });
+  assert.deepEqual(params.actions.slice(1, 5), [
+    { op: "call", method: "beginPath", args: [] },
+    { op: "call", method: "arcTo", args: [10, 5, 20, 15, 4] },
+    { op: "call", method: "transform", args: [2, 0, 0, 2, 1, 1] },
+    { op: "call", method: "setTransform", args: [1, 0, 0, 1, 0, 0] },
+  ]);
+  assert.deepEqual(params.actions[5], {
+    op: "pattern", id: "p1", image: "./assets/tex.png", repetition: "repeat-x",
+  });
+  assert.deepEqual(params.actions[6], { op: "setPattern", key: "fillStyle", id: "p1" });
+  assert.deepEqual(params.actions[7], { op: "call", method: "fillRect", args: [0, 0, 8, 8] });
+
+  h.respond(String(request?.payload.id), { ok: true, result: { applied: 7 } });
+  await settle();
+});

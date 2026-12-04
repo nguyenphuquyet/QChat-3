@@ -576,6 +576,50 @@ test("canvas draws actions and exports a data URL", async () => {
   assert.match(String(exported.dataUrl), /^data:image\/jpeg;base64,/);
 });
 
+test("canvas maps arcTo, transform, setTransform and a pattern fill", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cvlegacy" });
+  const result = await element.__qchatCommand("draw", {
+    actions: [
+      { op: "call", method: "beginPath", args: [] },
+      { op: "call", method: "arcTo", args: [10, 5, 20, 15, 4] },
+      { op: "call", method: "transform", args: [2, 0, 0, 2, 1, 1] },
+      { op: "call", method: "setTransform", args: [1, 0, 0, 1, 0, 0] },
+      { op: "pattern", id: "p1", image: "./assets/tex.png", repetition: "repeat-x" },
+      { op: "setPattern", key: "fillStyle", id: "p1" },
+      { op: "call", method: "fillRect", args: [0, 0, 8, 8] },
+    ],
+  });
+  assert.equal(result.applied, 7);
+  const context = element.__qchatCanvas.getContext("2d");
+  const names = context.operations.map((entry: any) => entry.name);
+  assert.deepEqual(names, ["beginPath", "arcTo", "transform", "setTransform", "createPattern", "fillRect"]);
+  const arcTo = context.operations.find((entry: any) => entry.name === "arcTo");
+  assert.deepEqual(arcTo.args, [10, 5, 20, 15, 4]);
+  const transform = context.operations.find((entry: any) => entry.name === "transform");
+  assert.deepEqual(transform.args, [2, 0, 0, 2, 1, 1]);
+  const setTransform = context.operations.find((entry: any) => entry.name === "setTransform");
+  assert.deepEqual(setTransform.args, [1, 0, 0, 1, 0, 0]);
+  const pattern = context.operations.find((entry: any) => entry.name === "createPattern");
+  assert.equal(pattern.args[1], "repeat-x");
+  assert.equal(pattern.args[0].src, "./assets/tex.png");
+  // setPattern stores the pattern object itself as the fill style.
+  assert.equal(context.fillStyle, element.__qchatPatterns.p1);
+});
+
+test("canvas draws an image from a package path after the loader fix", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", {});
+  const result = await element.__qchatCommand("draw", {
+    actions: [{ op: "call", method: "drawImage", args: ["./assets/tex.png", 0, 0, 10, 10] }],
+  });
+  assert.equal(result.applied, 1);
+  const context = element.__qchatCanvas.getContext("2d");
+  const draw = context.operations.find((entry: any) => entry.name === "drawImage");
+  assert.equal(draw.args[0].src, "./assets/tex.png");
+  assert.deepEqual(draw.args.slice(1), [0, 0, 10, 10]);
+});
+
 test("canvas rejects an unknown action and an unsupported type", async () => {
   const { make } = setup();
   const element = make("wx-canvas", { type: "webgl" });

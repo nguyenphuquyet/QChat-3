@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -72,8 +72,9 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `supportedEntryTypes` và `disconnect`; buffer mặc định 30 entry.
   `wx.reportPerformance` vẫn `MISSING` vì cần backend phân tích của WeChat.
 - **WXML/Canvas**: `createSelectorQuery` + `NodesRef` + `SelectorQuery`,
-  `createIntersectionObserver`, canvas context legacy, canvas node `getContext`
-  và `toDataURL`, map/camera command qua view bridge.
+  `createIntersectionObserver`, canvas context legacy (gồm `arcTo`, `transform`,
+  `setTransform`, `createPattern`), canvas node `getContext` và `toDataURL`,
+  map/camera command qua view bridge.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
 - **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi

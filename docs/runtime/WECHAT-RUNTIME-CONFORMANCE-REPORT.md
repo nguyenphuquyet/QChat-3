@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 162 | pass |
-| `@qchat/miniapp-view-runtime` | 115 | pass |
+| `@qchat/miniapp-service-runtime` | 163 | pass |
+| `@qchat/miniapp-view-runtime` | 117 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
 | `@qchat/miniapp-device-host` | 59 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **697** | **fail 0** |
+| **Tổng** | **700** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -162,13 +162,13 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
-| 7. Canvas | 67 | 43 | 0 | 24 | 0 | 0 | 0 | 0 |
+| 7. Canvas | 67 | 47 | 0 | 20 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 125 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **300** | **13** | **474** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **304** | **13** | **470** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -206,7 +206,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   `getCurrentState`, gắn route qua `in`, nhận filter và `tag`; mỗi dòng đi tới
   device host thành message `realtimeLog` (không có backend WeChat).
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
-  `toDataURL`, map/camera command.
+  `toDataURL`, map/camera command; legacy `CanvasContext` có `arcTo`, `transform`,
+  `setTransform` và `createPattern` (pattern đi qua handle `__qchatPattern`).
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
   adapter (thiết bị thật vẫn chưa xác minh).
 
@@ -232,6 +233,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
+| Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
