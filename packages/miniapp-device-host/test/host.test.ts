@@ -1820,3 +1820,112 @@ test("the nav-bar back asks the same question and acknowledges the real result",
   assert.deepEqual((ack.payload as NavigatorAck).params, { ok: true });
   assert.ok(lastTreeTexts(answered).includes("Start"));
 });
+
+/** A page that loads a font through the WebView and records the real result. */
+function fontFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text><button bindtap="onLoad">Load</button><button bindtap="onBadScope">Scope</button><button bindtap="onBadDesc">Desc</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onLoad() {
+        wx.loadFontFace({
+          family: "MyFont",
+          source: "url(https://example.test/my.woff2)",
+          desc: { style: "normal", weight: "700" },
+          global: false,
+          scopes: ["webview"],
+          success: () => this.setData({ note: "font:ok" }),
+          fail: (error) => this.setData({ note: "font:" + error.code }),
+        });
+      },
+      onBadScope() {
+        wx.loadFontFace({
+          family: "MyFont",
+          source: "url(https://example.test/my.woff2)",
+          scopes: ["native"],
+          fail: (error) => this.setData({ note: "scope:" + error.code }),
+        });
+      },
+      onBadDesc() {
+        wx.loadFontFace({
+          family: "MyFont",
+          source: "url(https://example.test/my.woff2)",
+          desc: { style: 5 },
+          fail: (error) => this.setData({ note: "desc:" + error.code }),
+        });
+      },
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`font fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  delete sources[`${INDEX}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("wx.loadFontFace waits for the WebView font and only accepts the webview scope", async () => {
+  const device = createDeviceHost(config({ files: fontFixture() }));
+  must(device.command("open", {}));
+
+  // The page call stays pending while the WebView loads the file.
+  const loading = must(device.command("event", tap("onLoad")));
+  const command = loading.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "font",
+  );
+  assert.ok(command, "expected a font view.command");
+  const payload = command.payload as OverlayCommand;
+  assert.equal(payload.target, "");
+  assert.equal(payload.command, "loadFontFace");
+  assert.deepEqual(payload.params, {
+    family: "MyFont",
+    source: "url(https://example.test/my.woff2)",
+    desc: { style: "normal", weight: "700" },
+  });
+  assert.equal(loading.messages.some((entry) => entry.kind === "view.render"), false);
+
+  // The WebView answers after the file loaded; the same page call settles.
+  must(device.command("event", commandReply(payload.commandId, { ok: true, result: {} })));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["font:ok"]);
+
+  // A font the WebView cannot load fails the page call honestly.
+  const second = must(device.command("event", tap("onLoad")));
+  const secondCommand = second.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "font",
+  );
+  assert.ok(secondCommand);
+  must(
+    device.command(
+      "event",
+      commandReply((secondCommand.payload as OverlayCommand).commandId, {
+        ok: false,
+        error: { code: "API_FAILED", message: "The font failed to load." },
+      }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["font:API_FAILED"]);
+
+  // Only the webview scope exists here; native would need WeChat's font cache.
+  const badScope = must(device.command("event", tap("onBadScope")));
+  assert.equal(
+    badScope.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "font"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["scope:API_UNSUPPORTED"]);
+
+  // A non-string descriptor is refused before it reaches the WebView.
+  const badDesc = must(device.command("event", tap("onBadDesc")));
+  assert.equal(
+    badDesc.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "font"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["desc:API_INVALID_ARGUMENT"]);
+});

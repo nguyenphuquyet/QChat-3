@@ -966,6 +966,16 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   const OVERLAY_ICONS = new Set(["success", "error", "loading", "none"]);
+  /** The FontFace descriptors a Mini App may forward to the WebView. */
+  const FONT_DESC_KEYS = [
+    "style",
+    "weight",
+    "stretch",
+    "unicodeRange",
+    "display",
+    "featureSettings",
+    "variationSettings",
+  ] as const;
 
   /**
    * Push one `overlay` command. `track` registers the command so its reply
@@ -1727,6 +1737,67 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     return true;
   }
 
+  /**
+   * `wx.loadFontFace`. The font belongs to the WebView, so the host forwards a
+   * `font` command and keeps the page call pending until the view reports
+   * whether the file actually loaded. Only the `webview` scope exists here;
+   * `native` would need WeChat's own font cache.
+   */
+  function fontRequest(request: SdkBridgeRequest): boolean {
+    if (request.method !== "wx.loadFontFace") return false;
+    const family = request.params.family;
+    const source = request.params.source;
+    if (typeof family !== "string" || family.length === 0 || family.length > 128) {
+      respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "family must be 1-128 characters." } });
+      return true;
+    }
+    if (typeof source !== "string" || source.length === 0 || source.length > 1_048_576) {
+      respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "source must be a non-empty string." } });
+      return true;
+    }
+    let desc: Record<string, string> | null = null;
+    if (request.params.desc !== undefined) {
+      if (!isRecord(request.params.desc)) {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "desc must be an object." } });
+        return true;
+      }
+      desc = {};
+      for (const key of FONT_DESC_KEYS) {
+        const value = request.params.desc[key];
+        if (value === undefined) continue;
+        if (typeof value !== "string") {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: `desc.${key} must be a string.` } });
+          return true;
+        }
+        desc[key] = value;
+      }
+    }
+    if (request.params.global !== undefined && typeof request.params.global !== "boolean") {
+      respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "global must be a boolean." } });
+      return true;
+    }
+    if (request.params.scopes !== undefined) {
+      const scopes = request.params.scopes;
+      if (!Array.isArray(scopes) || scopes.some((scope) => scope !== "webview")) {
+        respond(request.id, {
+          ok: false,
+          error: { code: "API_UNSUPPORTED", message: 'Only the "webview" font scope is available.' },
+        });
+        return true;
+      }
+    }
+    commandSeq += 1;
+    const commandId = `c${commandSeq}`;
+    pendingCommands.set(commandId, { requestId: request.id, method: request.method });
+    const params: Record<string, unknown> = { family, source };
+    if (desc !== null) params.desc = desc;
+    push({
+      kind: VIEW_COMMAND_EVENT,
+      payload: { commandId, tag: "font", target: "", command: "loadFontFace", params },
+    });
+    return true;
+  }
+
   function backgroundRequest(request: SdkBridgeRequest): boolean {
     if (request.method === "wx.setBackgroundColor") {
       if (currentPageId === null) {
@@ -1923,6 +1994,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (storageRequest(request)) return;
       if (unloadAlertRequest(request)) return;
       if (homeButtonRequest(request)) return;
+      if (fontRequest(request)) return;
       if (overlayRequest(request)) return;
       if (viewCommandRequest(request)) return;
       // Everything else needs the Dart host: UI, network, device APIs.

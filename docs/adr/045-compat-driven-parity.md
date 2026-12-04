@@ -88,10 +88,13 @@ architecture.
    while forward navigation never asks. The return-home affordance lives in the
    same bar: `view.chrome` carries `home`/`homeRoute`, a tap reLaunches through
    the navigator channel to the entry route, and `wx.hideHomeButton` hides it for
-   the calling page. There is still no
+   the calling page. Fonts are the WebView's too: `wx.loadFontFace` forwards a
+   `font` command, the WebView loads the file with `FontFace`, adds it to
+   `document.fonts` and answers only once it is ready (or says `API_FAILED` /
+   `API_UNSUPPORTED`), and only the `webview` scope is accepted. There is still no
    Flutter/Material title, tab bar, background, pull-down, toast, loading, modal,
-   action-sheet, back-confirm or home-button surface (ADR 041/044 and the ADR 044
-   amendments).
+   action-sheet, back-confirm, home-button or font surface (ADR 041/044 and the
+   ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account
    info, storage info, battery/network/settings, `canIUse`, `nextTick`,

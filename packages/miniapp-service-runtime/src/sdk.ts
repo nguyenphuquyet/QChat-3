@@ -1910,6 +1910,19 @@ export const SDK_SOURCE = String.raw`
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.hideHomeButton", {}, opts);
   };
+  // The WebView loads the font with FontFace and answers when the file is
+  // ready, so the page call settles on the real result, not on the request.
+  wx.loadFontFace = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {
+      family: requiredString(opts, "family"),
+      source: requiredString(opts, "source")
+    };
+    if (opts.desc !== undefined) params.desc = opts.desc;
+    if (opts.global !== undefined) params.global = opts.global;
+    if (opts.scopes !== undefined) params.scopes = opts.scopes;
+    return asyncCall("wx.loadFontFace", params, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {

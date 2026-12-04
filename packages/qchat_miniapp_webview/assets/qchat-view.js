@@ -262,7 +262,16 @@ var QChatView = (() => {
   var PAGE_META_EVENT_HANDLER = "__qchatPageMeta";
   var NAVIGATOR_EVENT_HANDLER = "__qchatNavigator";
   var TAB_BAR_EVENT_HANDLER = "__qchatTabBar";
-  var VIEW_COMMAND_TAGS = ["canvas", "camera", "map", "navigator", "overlay", "page", "query"];
+  var VIEW_COMMAND_TAGS = [
+    "canvas",
+    "camera",
+    "font",
+    "map",
+    "navigator",
+    "overlay",
+    "page",
+    "query"
+  ];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
   var COMMAND_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/;
@@ -2552,6 +2561,42 @@ var QChatView = (() => {
     function errorMessageOf(cause, fallback) {
       return isRecord(cause) && typeof cause.message === "string" ? cause.message : fallback;
     }
+    async function runFontCommand(command) {
+      if (command.command !== "loadFontFace") {
+        return overlayFailure("unknown font command ".concat(command.command, "."));
+      }
+      const family = command.params.family;
+      if (typeof family !== "string" || family.length === 0 || family.length > 128) {
+        return overlayFailure("family must be 1-128 characters.");
+      }
+      const source = command.params.source;
+      if (typeof source !== "string" || source.length === 0 || source.length > 1048576) {
+        return overlayFailure("source must be a non-empty string.");
+      }
+      let desc;
+      if (command.params.desc !== void 0) {
+        if (!isRecord(command.params.desc)) return overlayFailure("desc must be an object.");
+        desc = {};
+        for (const [key, value] of Object.entries(command.params.desc)) {
+          if (typeof value !== "string") return overlayFailure("desc.".concat(key, " must be a string."));
+          desc[key] = value;
+        }
+      }
+      const fontFace = globalThis.FontFace;
+      const fonts = options.document.fonts;
+      if (typeof fontFace !== "function" || !fonts || typeof fonts.add !== "function") {
+        return { ok: false, error: { code: "API_UNSUPPORTED", message: "This WebView cannot load fonts." } };
+      }
+      try {
+        const Ctor = fontFace;
+        const face = new Ctor(family, source, desc);
+        await face.load();
+        fonts.add(face);
+        return { ok: true, result: {} };
+      } catch (cause) {
+        return { ok: false, error: { code: "API_FAILED", message: errorMessageOf(cause, "The font failed to load.") } };
+      }
+    }
     function runCommand(command) {
       try {
         return runCommandUnchecked(command);
@@ -2562,6 +2607,11 @@ var QChatView = (() => {
     function runCommandUnchecked(command) {
       if (command.tag === "overlay") {
         return runOverlayCommand(command).then(
+          (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
+      if (command.tag === "font") {
+        return runFontCommand(command).then(
           (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
         );
       }

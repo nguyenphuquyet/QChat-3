@@ -11,6 +11,7 @@ import {
   createViewClient,
   FakeElement,
   FakeEvent,
+  FakeFontSet,
   VIEW_STYLE_ID,
   type ViewClient,
   type ViewClientResult,
@@ -1738,3 +1739,106 @@ test("destroy removes the tab bar and both page insets", () => {
   assert.equal(document.documentElement.style.properties.get("--qchat-chrome-top"), "0px");
 });
 
+
+test("view.command font loads a FontFace and reports the real load result", async () => {
+  const { document, sent, client } = setup();
+  const fonts = document.fonts as FakeFontSet;
+  const globals = globalThis as { FontFace?: unknown };
+  const savedFontFace = globals.FontFace;
+  const created: Array<{ family: string; source: string; descriptors?: Record<string, string> }> = [];
+  let outcome: "load" | "fail" = "load";
+  class StubFontFace {
+    constructor(family: string, source: string, descriptors?: Record<string, string>) {
+      created.push({ family, source, ...(descriptors ? { descriptors } : {}) });
+    }
+    load(): Promise<unknown> {
+      return outcome === "load" ? Promise.resolve(this) : Promise.reject({ message: "bad font" });
+    }
+  }
+  globals.FontFace = StubFontFace;
+  try {
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c1",
+          tag: "font",
+          target: "",
+          command: "loadFontFace",
+          params: {
+            family: "MyFont",
+            source: "url(https://example.test/my.woff2)",
+            desc: { weight: "700", style: "normal" },
+          },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    assert.deepEqual(created, [
+      {
+        family: "MyFont",
+        source: "url(https://example.test/my.woff2)",
+        descriptors: { weight: "700", style: "normal" },
+      },
+    ]);
+    // Only a face the WebView actually loaded reaches the document font set.
+    assert.equal(fonts.faces.length, 1);
+    assert.deepEqual(commandReplies(sent).at(-1), { commandId: "c1", ok: true, result: {} });
+
+    // A font file the WebView refuses fails the page call, not a fake success.
+    outcome = "fail";
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c2",
+          tag: "font",
+          target: "",
+          command: "loadFontFace",
+          params: { family: "MyFont", source: "url(https://example.test/missing.woff2)" },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    assert.equal(fonts.faces.length, 1);
+    const failed = commandReplies(sent).at(-1);
+    assert.equal(failed?.ok, false);
+    assert.deepEqual(failed?.error, { code: "API_FAILED", message: "bad font" });
+
+    // A WebView without FontFace says so instead of pretending to load.
+    delete globals.FontFace;
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c3",
+          tag: "font",
+          target: "",
+          command: "loadFontFace",
+          params: { family: "MyFont", source: "url(https://example.test/my.woff2)" },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const unsupported = commandReplies(sent).at(-1);
+    assert.equal(unsupported?.ok, false);
+    assert.equal((unsupported?.error as Record<string, unknown>).code, "API_UNSUPPORTED");
+
+    // Malformed params never reach the font set.
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c4",
+          tag: "font",
+          target: "",
+          command: "loadFontFace",
+          params: { family: "", source: "url(https://example.test/my.woff2)" },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const malformed = commandReplies(sent).at(-1);
+    assert.equal(malformed?.ok, false);
+    assert.equal((malformed?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+  } finally {
+    if (savedFontFace === undefined) delete globals.FontFace;
+    else globals.FontFace = savedFontFace;
+  }
+});

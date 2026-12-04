@@ -549,6 +549,25 @@
       milestone: "M7"
     },
     {
+      name: "wx.loadFontFace",
+      summary: "Load a font into the WebView for the Mini App's pages.",
+      params: [
+        p("family", "string", true, "CSS font-family name, 1-128 characters."),
+        p("source", "string", true, "url(...) or data: source the WebView loads."),
+        p("desc", "object", false, "FontFace descriptors passed to the WebView."),
+        p("global", "boolean", false, "Accepted; the WebView font is document-wide."),
+        p("scopes", "array", false, 'Only ["webview"] is supported.')
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.hideHomeButton",
       summary: "Hide the WebView-drawn return-home affordance on this page.",
       params: [],
@@ -5678,6 +5697,19 @@ true;`;
     var opts = options && typeof options === "object" ? options : {};
     return asyncCall("wx.hideHomeButton", {}, opts);
   };
+  // The WebView loads the font with FontFace and answers when the file is
+  // ready, so the page call settles on the real result, not on the request.
+  wx.loadFontFace = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {
+      family: requiredString(opts, "family"),
+      source: requiredString(opts, "source")
+    };
+    if (opts.desc !== undefined) params.desc = opts.desc;
+    if (opts.global !== undefined) params.global = opts.global;
+    if (opts.scopes !== undefined) params.scopes = opts.scopes;
+    return asyncCall("wx.loadFontFace", params, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
@@ -7758,6 +7790,15 @@ true;`;
       return null;
     }
     const OVERLAY_ICONS = /* @__PURE__ */ new Set(["success", "error", "loading", "none"]);
+    const FONT_DESC_KEYS = [
+      "style",
+      "weight",
+      "stretch",
+      "unicodeRange",
+      "display",
+      "featureSettings",
+      "variationSettings"
+    ];
     function pushOverlayCommand(command2, params, track) {
       commandSeq += 1;
       const commandId = `c${commandSeq}`;
@@ -8393,6 +8434,60 @@ true;`;
       respond(request.id, { ok: true, result: null });
       return true;
     }
+    function fontRequest(request) {
+      if (request.method !== "wx.loadFontFace") return false;
+      const family = request.params.family;
+      const source = request.params.source;
+      if (typeof family !== "string" || family.length === 0 || family.length > 128) {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "family must be 1-128 characters." } });
+        return true;
+      }
+      if (typeof source !== "string" || source.length === 0 || source.length > 1048576) {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "source must be a non-empty string." } });
+        return true;
+      }
+      let desc = null;
+      if (request.params.desc !== void 0) {
+        if (!isRecord2(request.params.desc)) {
+          respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "desc must be an object." } });
+          return true;
+        }
+        desc = {};
+        for (const key of FONT_DESC_KEYS) {
+          const value = request.params.desc[key];
+          if (value === void 0) continue;
+          if (typeof value !== "string") {
+            respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: `desc.${key} must be a string.` } });
+            return true;
+          }
+          desc[key] = value;
+        }
+      }
+      if (request.params.global !== void 0 && typeof request.params.global !== "boolean") {
+        respond(request.id, { ok: false, error: { code: "API_INVALID_ARGUMENT", message: "global must be a boolean." } });
+        return true;
+      }
+      if (request.params.scopes !== void 0) {
+        const scopes = request.params.scopes;
+        if (!Array.isArray(scopes) || scopes.some((scope2) => scope2 !== "webview")) {
+          respond(request.id, {
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: 'Only the "webview" font scope is available.' }
+          });
+          return true;
+        }
+      }
+      commandSeq += 1;
+      const commandId = `c${commandSeq}`;
+      pendingCommands.set(commandId, { requestId: request.id, method: request.method });
+      const params = { family, source };
+      if (desc !== null) params.desc = desc;
+      push({
+        kind: VIEW_COMMAND_EVENT,
+        payload: { commandId, tag: "font", target: "", command: "loadFontFace", params }
+      });
+      return true;
+    }
     function backgroundRequest(request) {
       if (request.method === "wx.setBackgroundColor") {
         if (currentPageId === null) {
@@ -8578,6 +8673,7 @@ true;`;
         if (storageRequest(request)) return;
         if (unloadAlertRequest(request)) return;
         if (homeButtonRequest(request)) return;
+        if (fontRequest(request)) return;
         if (overlayRequest(request)) return;
         if (viewCommandRequest(request)) return;
         push({ kind: "host.request", payload: { id: request.id, method: request.method, params: request.params } });

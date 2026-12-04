@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 262 |
+| VERIFIED | 263 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 536 |
+| MISSING | 535 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6324,7 +6324,11 @@ never asks. PHASE 3 also delivered the WebView-drawn home affordance:
 `view.chrome` carries `home`/`homeRoute`, the bar draws a home button on any page
 that is not `app.json`'s first page, and a tap reLaunches through the same
 navigator channel to the entry route; `wx.hideHomeButton` turns it off for the
-page that called it. PHASE 1
+page that called it. PHASE 3 also delivered WebView fonts: `wx.loadFontFace`
+validates its arguments in the host, pushes a `font` `view.command`, and the
+WebView loads the file with `FontFace` and answers only when it is ready (or
+`API_FAILED` / `API_UNSUPPORTED` when it is not), with only the `webview` scope
+accepted. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6342,8 +6346,8 @@ still misses
   `MISSING`/runtime-verified only, never device-verified.
 - The navigation bar, the app-level tab bar, the page background, the pull-down
   indicator, the toast/loading overlays, the modal/action-sheet dialogs, the
-  confirm-before-leaving dialog and the return-home button are
-  drawn by the WebView itself
+  confirm-before-leaving dialog, the return-home button and Mini App fonts are
+  drawn or loaded by the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
@@ -6356,7 +6360,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (680 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (682 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

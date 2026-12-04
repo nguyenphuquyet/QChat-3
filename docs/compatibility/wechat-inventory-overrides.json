@@ -363,6 +363,22 @@
       ],
       "limitation": "Nút home do WebView vẽ ở bên trái nav bar (WeChat vẽ trong capsule bên phải), chỉ hiện khi trang không phải trang vào app và chưa gọi wx.hideHomeButton; chạm nút đi qua navigator reLaunch tới trang đầu app.json; chưa xác minh trên thiết bị.",
       "names": ["wx.hideHomeButton"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Font do WebView nạp bằng FontFace và API chỉ trả khi file đã nạp thật; WebView không có FontFace trả API_UNSUPPORTED; chỉ nhận scopes [\"webview\"] (native cần cache font của WeChat nên từ chối); global được nhận nhưng font là toàn document; nguồn remote phụ thuộc mạng của WebView; chưa xác minh trên thiết bị.",
+      "names": ["wx.loadFontFace"]
     }
   ],
   "statusGroups": [

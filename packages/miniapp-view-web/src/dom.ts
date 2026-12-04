@@ -105,6 +105,8 @@ export interface DomDocumentLike {
   readonly documentElement: DomElementLike;
   /** The browser exposes `<head>`; the fake document may omit it. */
   readonly head?: DomElementLike;
+  /** The browser font set `wx.loadFontFace` adds a loaded face to. */
+  readonly fonts?: unknown;
   getElementById(id: string): DomElementLike | null;
 }
 

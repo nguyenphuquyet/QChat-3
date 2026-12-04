@@ -271,9 +271,19 @@ export class FakeElement implements DomElementLike {
   }
 }
 
+/** The document font set `wx.loadFontFace` registers a loaded face with. */
+export class FakeFontSet {
+  readonly faces: unknown[] = [];
+
+  add(face: unknown): void {
+    this.faces.push(face);
+  }
+}
+
 export class FakeDocument implements DomDocumentLike {
   readonly documentElement = new FakeElement("html");
   readonly head = new FakeElement("head");
+  readonly fonts = new FakeFontSet();
   private readonly byId = new Map<string, FakeElement>();
 
   constructor() {

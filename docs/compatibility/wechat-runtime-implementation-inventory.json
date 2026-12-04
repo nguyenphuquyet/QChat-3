@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 262,
+    "VERIFIED": 263,
     "IMPLEMENTED": 0,
     "PARTIAL": 20,
-    "MISSING": 536,
+    "MISSING": 535,
     "BLOCKED": 31,
     "UNSUPPORTED": 25,
     "DEFERRED": 51,
@@ -39,10 +39,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 3": {
-      "VERIFIED": 69,
+      "VERIFIED": 70,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 34,
+      "MISSING": 33,
       "BLOCKED": 26,
       "UNSUPPORTED": 3,
       "DEFERRED": 15,
@@ -151,10 +151,10 @@
       "NOT_APPLICABLE": 0
     },
     "3. Giao diện": {
-      "VERIFIED": 59,
+      "VERIFIED": 60,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 17,
+      "MISSING": 16,
       "BLOCKED": 22,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -6482,11 +6482,20 @@
       "entryType": "method",
       "planPhase": "PHASE 3",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Font do WebView nạp bằng FontFace và API chỉ trả khi file đã nạp thật; WebView không có FontFace trả API_UNSUPPORTED; chỉ nhận scopes [\"webview\"] (native cần cache font của WeChat nên từ chối); global được nhận nhưng font là toàn document; nguồn remote phụ thuộc mạng của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

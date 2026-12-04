@@ -825,6 +825,54 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   /**
+   * `wx.loadFontFace`: the WebView owns the font, so this loads it with
+   * FontFace and answers only once the file is ready. A WebView without
+   * FontFace answers `API_UNSUPPORTED` instead of pretending the font loaded.
+   */
+  async function runFontCommand(command: ViewCommand): Promise<OverlayOutcome> {
+    if (command.command !== "loadFontFace") {
+      return overlayFailure(`unknown font command ${command.command}.`);
+    }
+    const family = command.params.family;
+    if (typeof family !== "string" || family.length === 0 || family.length > 128) {
+      return overlayFailure("family must be 1-128 characters.");
+    }
+    const source = command.params.source;
+    if (typeof source !== "string" || source.length === 0 || source.length > 1_048_576) {
+      return overlayFailure("source must be a non-empty string.");
+    }
+    let desc: Record<string, string> | undefined;
+    if (command.params.desc !== undefined) {
+      if (!isRecord(command.params.desc)) return overlayFailure("desc must be an object.");
+      desc = {};
+      for (const [key, value] of Object.entries(command.params.desc)) {
+        if (typeof value !== "string") return overlayFailure(`desc.${key} must be a string.`);
+        desc[key] = value;
+      }
+    }
+    const fontFace = (globalThis as { FontFace?: unknown }).FontFace;
+    // The DOM lib omits FontFaceSet.add, but every WebView that supports
+    // FontFace has it; the runtime check is what matters here.
+    const fonts = options.document.fonts as { add?: (face: unknown) => void } | undefined;
+    if (typeof fontFace !== "function" || !fonts || typeof fonts.add !== "function") {
+      return { ok: false, error: { code: "API_UNSUPPORTED", message: "This WebView cannot load fonts." } };
+    }
+    try {
+      const Ctor = fontFace as new (
+        family: string,
+        source: string,
+        descriptors?: Record<string, string>,
+      ) => { load(): Promise<unknown> };
+      const face = new Ctor(family, source, desc);
+      await face.load();
+      fonts.add(face);
+      return { ok: true, result: {} };
+    } catch (cause) {
+      return { ok: false, error: { code: "API_FAILED", message: errorMessageOf(cause, "The font failed to load.") } };
+    }
+  }
+
+  /**
    * Runs one host command and always resolves to a reply.
    *
    * `runQuery`/`describeNode`/`runPageCommand` read the DOM directly, so a
@@ -842,6 +890,13 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
     if (command.tag === "overlay") {
       return runOverlayCommand(command).then((outcome) =>
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
+    if (command.tag === "font") {
+      return runFontCommand(command).then((outcome) =>
         outcome.ok
           ? { commandId: command.commandId, ok: true, result: outcome.result }
           : { commandId: command.commandId, ok: false, error: outcome.error },
