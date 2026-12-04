@@ -2213,3 +2213,41 @@ test("wx.requestIdleCallback runs the kept callback and cancelIdleCallback drops
     "ran:idle:deadline",
   ]);
 });
+
+/** A page that lists its performance buffer when tapped. */
+function performanceFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="perf">{{perf}}</text><button class="read" bindtap="onRead">Read</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { perf: "" },
+      onRead() {
+        var entries = wx.getPerformance().getEntries();
+        var labels = [];
+        for (var index = 0; index < entries.length; index += 1) {
+          labels.push(entries[index].entryType + ":" + entries[index].name);
+        }
+        this.setData({ perf: labels.join(",") });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(`performance fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  delete sources[`${INDEX}.wsx`];
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("wx.getPerformance keeps the real script, launch and render entries", async () => {
+  const device = createDeviceHost(config({ files: performanceFixture() }));
+  must(device.command("open", {}));
+  await settle();
+  must(device.command("timers", { now: Date.now() }));
+
+  const read = must(device.command("event", tap("onRead")));
+  assert.deepEqual(patchedText(read), [
+    "script:evaluateScript,script:evaluateScript,navigation:appLaunch,render:firstRender",
+  ]);
+});

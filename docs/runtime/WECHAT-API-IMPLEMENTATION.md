@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 62 | 0 | 12 | 39 | 3 | 0 | 1 | 0 |
+| PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 |
@@ -63,6 +63,14 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   message `realtimeLog` (level, tag, route trang, filter) tới device host rồi
   Dart `onLog`; `RealtimeTagLogManager` nối cặp `key=value`. Không có backend
   realtime của WeChat.
+- **Performance**: `wx.getPerformance` trả một object có `now`, `timeOrigin`,
+  `getEntries`, `getEntriesByName`, `getEntriesByType`, `setBufferSize` và
+  `createObserver`; chỉ ghi entry QChat đo thật — `appLaunch`/`route`/`firstRender`
+  trong SDK và `evaluateScript` từ thời gian module loader chạy app/page; không
+  bịa entry paint/package/resource; `PerformanceObserver` giao một batch bất đồng
+  bộ mỗi timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có
+  `supportedEntryTypes` và `disconnect`; buffer mặc định 30 entry.
+  `wx.reportPerformance` vẫn `MISSING` vì cần backend phân tích của WeChat.
 - **WXML/Canvas**: `createSelectorQuery` + `NodesRef` + `SelectorQuery`,
   `createIntersectionObserver`, canvas context legacy, canvas node `getContext`
   và `toDataURL`, map/camera command qua view bridge.
@@ -76,8 +84,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 
 ## Những gì chưa đi hết chuỗi
 
-- `getUpdateManager`/`applyUpdate`, `getPerformance`, log managers: có bề mặt
-  nhưng thiếu luồng thật, nên `PARTIAL`.
+- `getUpdateManager`/`applyUpdate`, log managers: có bề mặt nhưng thiếu luồng
+  thật, nên `PARTIAL`.
 - `createInnerAudioContext`, `getFileSystemManager`: hiện ném
   `API_UNSUPPORTED`; theo quy tắc khoảng trống host phải được viết, nên là
   `MISSING` (không phải `BLOCKED`).

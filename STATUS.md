@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 288 |
+| VERIFIED | 300 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 14 |
-| MISSING | 485 |
+| PARTIAL | 13 |
+| MISSING | 474 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6364,7 +6364,17 @@ the page route, filters travel as metadata, and `tag` joins `key=value` pairs
 (a non-string key fails `API_INVALID_ARGUMENT`); each line becomes a
 `realtimeLog` message carrying level, tag, page and filters, and Dart prints it
 through `onLog` with a `[tag]` prefix because QChat has no WeChat realtime-log
-backend. PHASE 1
+backend. PHASE 2 also delivered the performance buffer: `wx.getPerformance`
+returns one object (`now`, `timeOrigin`, `getEntries`, `getEntriesByName`,
+`getEntriesByType`, `setBufferSize`, `createObserver`) and records only entries
+QChat actually measures — `appLaunch`, `route` and `firstRender` in the SDK, and
+`evaluateScript` from the module loader's real evaluation time; paint, package
+download and resource entries are not invented, and `pageId`/`referrerPageId`
+are omitted because QChat page ids are strings. `PerformanceObserver` delivers
+one asynchronous batch per timer tick, supports `type` or `entryTypes` (never
+both), reports `supportedEntryTypes`, and stops on `disconnect`; the default
+buffer is 30 entries and `setBufferSize` trims the oldest. `wx.reportPerformance`
+stays `MISSING` because it needs the WeChat analytics backend. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6412,6 +6422,13 @@ still misses
   and then to Dart's `onLog`, filters are only metadata (nothing filters on a
   server), and the 5 KiB/200-line cache is a local copy of WeChat's per-page
   limit that silently drops the rest. No device check yet.
+- Performance entries cover only what the runtime measures: `appLaunch`, `route`
+  and `firstRender` are timestamped in the service engine, `evaluateScript` uses
+  the module loader's evaluation time. There is no paint timing, no package
+  download and no resource timing because the WebView does not report them;
+  `PerformanceObserver` fires on a timer tick, not in the same turn as the
+  entry; `wx.reportPerformance` still needs WeChat's analytics backend. No
+  device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.

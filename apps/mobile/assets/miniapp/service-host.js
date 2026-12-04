@@ -5054,6 +5054,7 @@ true;`;
   }
 
   function openPage(route, query, pageId, hidePrevious, config) {
+    var openedAt = performanceNow();
     var options = pageDefs[route];
     if (!options) return { ok: false, code: "NAVIGATION_INVALID_ROUTE" };
     if (stack.length >= MAX_STACK) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
@@ -5118,6 +5119,9 @@ true;`;
       if (!opened.has(pageId)) return;
       page.__qchatReady = true;
       if (typeof options.onReady === "function") options.onReady.call(page);
+      recordPerformance("firstRender", "render", openedAt, Math.max(0, performanceNow() - openedAt), {
+        path: "/" + normalizeRoute(route)
+      });
       notifyPageLifetimes(pageId, "show");
     }, 0);
     return { ok: true, pageId: pageId, data: clone(page.data) };
@@ -5148,11 +5152,33 @@ true;`;
     return routeEventContext(path, values, kind, typeof raw.routeEventId === "string" ? raw.routeEventId : "");
   }
 
+  // One navigation entry per route change, measured from the host call to the
+  // end of the stack change. pageId/referrerPageId are omitted because QChat
+  // page ids are strings while WeChat reports numbers.
+  function recordRoutePerformance(started, referrer, route, navigationType) {
+    recordPerformance("route", "navigation", started, Math.max(0, performanceNow() - started), {
+      path: "/" + normalizeRoute(route),
+      referrerPath: referrer ? "/" + normalizeRoute(referrer.route) : undefined,
+      navigationStart: started,
+      navigationType: navigationType
+    });
+  }
+
   globalThis.__qchatOpenPage = function (route, query, pageId, config, routeContext) {
     var event = routeFromHost(routeContext, route, query, "appLaunch");
     return withRouteEvent(event, function () {
       var result = openPage(route, query, pageId, undefined, config);
-      if (result.ok) completeRouteEvent(event);
+      if (result.ok) {
+        completeRouteEvent(event);
+        if (!appLaunchRecorded) {
+          appLaunchRecorded = true;
+          recordPerformance("appLaunch", "navigation", 0, launchCompletedAt, {
+            path: "/" + normalizeRoute(route),
+            navigationStart: 0,
+            navigationType: "appLaunch"
+          });
+        }
+      }
       return result;
     });
   };
@@ -5201,9 +5227,15 @@ true;`;
       : kind === "redirect" ? "redirectTo"
         : kind === "reLaunch" ? "reLaunch" : "switchTab";
     var event = routeFromHost(routeContext, route, query, openType);
+    var started = performanceNow();
+    var referrer = stack.length > 0 ? { route: stack[stack.length - 1].route } : null;
     return withRouteEvent(event, function () {
       var result = navigateInternal(kind, route, query, pageId, config);
-      if (result.ok) completeRouteEvent(event);
+      if (result.ok) {
+        completeRouteEvent(event);
+        var top = stack[stack.length - 1];
+        if (top) recordRoutePerformance(started, referrer, top.route, openType);
+      }
       return result;
     });
   };
@@ -5211,6 +5243,8 @@ true;`;
   globalThis.__qchatBack = function (delta, routeEventId) {
     var count = Math.max(1, Number(delta) || 1);
     if (stack.length <= 1) return { ok: false, code: "NAVIGATION_STACK_LIMIT" };
+    var started = performanceNow();
+    var referrer = stack.length > 0 ? { route: stack[stack.length - 1].route } : null;
     var depth = Math.min(count, stack.length - 1);
     var target = stack[stack.length - 1 - depth];
     var event = routeFromHost(
@@ -5239,6 +5273,7 @@ true;`;
       event.path = "/" + normalizeRoute(top.route);
       event.query = clone(top.options || {});
       completeRouteEvent(event);
+      recordRoutePerformance(started, referrer, top.route, "navigateBack");
       return { ok: true, pageId: top.pageId };
     });
   };
@@ -5296,6 +5331,7 @@ true;`;
     if (app && typeof app.onLaunch === "function") app.onLaunch.call(app, value);
     if (app && typeof app.onShow === "function") app.onShow.call(app, value);
     callAppListeners("show", [value]);
+    launchCompletedAt = performanceNow();
     return { ok: true };
   };
   // WeChat calls onSaveExitState right before the Mini Program may be
@@ -6533,13 +6569,176 @@ true;`;
     };
     return manager;
   };
-  wx.getPerformance = function () {
-    var origin = Date.now();
-    return {
-      now: function () { return Date.now() - origin; },
-      timeOrigin: origin,
-      memory: undefined
+  // ------------------------------------------------------ performance ----
+  // Real entries only: appLaunch/route/firstRender and evaluateScript for the
+  // modules the host evaluates. Paint and package-download entries need data
+  // the WebView does not report yet, so they are never invented.
+  var performanceOrigin = Date.now();
+  var performanceEntries = [];
+  var performanceBufferSize = 30;
+  var performanceWatchers = [];
+  var PERFORMANCE_SUPPORTED = ["navigation", "render", "script"];
+  var appLaunchRecorded = false;
+  var launchCompletedAt = 0;
+  function performanceNow() { return Date.now() - performanceOrigin; }
+  function performanceEntry(name, entryType, startTime, duration, extra) {
+    var entry = {
+      name: name,
+      entryType: entryType,
+      startTime: startTime,
+      duration: duration
     };
+    if (extra && typeof extra === "object") {
+      for (var key in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, key) && extra[key] !== undefined) {
+          entry[key] = extra[key];
+        }
+      }
+    }
+    return entry;
+  }
+  function performanceFilter(entries, name, entryType) {
+    var result = [];
+    for (var index = 0; index < entries.length; index += 1) {
+      var entry = entries[index];
+      if (name !== null && name !== undefined && entry.name !== name) continue;
+      if (entryType !== undefined && entry.entryType !== entryType) continue;
+      result.push(entry);
+    }
+    return result;
+  }
+  function performanceList(entries) {
+    return {
+      getEntries: function () { return entries.slice(); },
+      getEntriesByName: function (name, entryType) {
+        return performanceFilter(entries, name, entryType);
+      },
+      getEntriesByType: function (entryType) {
+        return performanceFilter(entries, null, entryType);
+      }
+    };
+  }
+  function trimPerformanceEntries() {
+    while (performanceEntries.length > performanceBufferSize) performanceEntries.shift();
+  }
+  function notifyPerformanceWatchers(entry) {
+    for (var index = 0; index < performanceWatchers.length; index += 1) {
+      var watcher = performanceWatchers[index];
+      if (watcher.types.indexOf(entry.entryType) === -1) continue;
+      watcher.queue.push(entry);
+      if (watcher.scheduled) continue;
+      watcher.scheduled = true;
+      (function (current) {
+        nativeSetTimeout(function () {
+          current.scheduled = false;
+          var batch = current.queue.splice(0, current.queue.length);
+          if (batch.length === 0) return;
+          try { current.callback.call(null, performanceList(batch)); } catch (error) { /* observer */ }
+        }, 0);
+      })(watcher);
+    }
+  }
+  function recordPerformance(name, entryType, startTime, duration, extra) {
+    var entry = performanceEntry(name, entryType, startTime, duration, extra);
+    performanceEntries.push(entry);
+    trimPerformanceEntries();
+    notifyPerformanceWatchers(entry);
+    return entry;
+  }
+  globalThis.__qchatRecordScript = function (json) {
+    var raw = null;
+    try { raw = JSON.parse(String(json)); } catch (error) { raw = null; }
+    if (!raw || typeof raw !== "object") return { ok: false, code: "API_INVALID_ARGUMENT" };
+    var duration = typeof raw.duration === "number" && isFinite(raw.duration) && raw.duration >= 0
+      ? raw.duration : 0;
+    var fileList = [];
+    if (Array.isArray(raw.fileList)) {
+      for (var index = 0; index < raw.fileList.length; index += 1) {
+        if (typeof raw.fileList[index] === "string") fileList.push(raw.fileList[index]);
+      }
+    }
+    recordPerformance(
+      "evaluateScript",
+      "script",
+      Math.max(0, performanceNow() - duration),
+      duration,
+      {
+        moduleName: typeof raw.moduleName === "string" ? raw.moduleName : "APP",
+        fileList: fileList
+      }
+    );
+    return { ok: true };
+  };
+  function performanceManager() {
+    var performance = {};
+    performance.now = function () { return performanceNow(); };
+    performance.timeOrigin = performanceOrigin;
+    performance.memory = undefined;
+    performance.getEntries = function () { return performanceEntries.slice(); };
+    performance.getEntriesByName = function (name, entryType) {
+      return performanceFilter(performanceEntries, name, entryType);
+    };
+    performance.getEntriesByType = function (entryType) {
+      return performanceFilter(performanceEntries, null, entryType);
+    };
+    performance.setBufferSize = function (size) {
+      if (typeof size !== "number" || !isFinite(size) || size < 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "setBufferSize needs a non-negative number." };
+      }
+      performanceBufferSize = Math.floor(size);
+      trimPerformanceEntries();
+    };
+    performance.createObserver = function (callback) {
+      if (typeof callback !== "function") {
+        throw { code: "API_INVALID_ARGUMENT", message: "createObserver needs a callback." };
+      }
+      var watcher = {
+        callback: callback,
+        types: [],
+        queue: [],
+        scheduled: false,
+        observed: false
+      };
+      var observer = {
+        supportedEntryTypes: PERFORMANCE_SUPPORTED.slice(),
+        observe: function (options) {
+          if (!options || typeof options !== "object") {
+            throw { code: "API_INVALID_ARGUMENT", message: "observe needs options." };
+          }
+          var types;
+          if (options.type !== undefined && options.entryTypes !== undefined) {
+            throw { code: "API_INVALID_ARGUMENT", message: "observe takes either type or entryTypes." };
+          }
+          if (typeof options.type === "string") types = [options.type];
+          else if (Array.isArray(options.entryTypes)) types = options.entryTypes.slice();
+          else throw { code: "API_INVALID_ARGUMENT", message: "observe needs type or entryTypes." };
+          for (var index = 0; index < types.length; index += 1) {
+            if (typeof types[index] !== "string" || PERFORMANCE_SUPPORTED.indexOf(types[index]) === -1) {
+              throw { code: "API_INVALID_ARGUMENT", message: "unknown performance entry type." };
+            }
+          }
+          watcher.types = types;
+          if (!watcher.observed) {
+            watcher.observed = true;
+            performanceWatchers.push(watcher);
+          }
+        },
+        disconnect: function () {
+          var at = performanceWatchers.indexOf(watcher);
+          if (at !== -1) performanceWatchers.splice(at, 1);
+          watcher.observed = false;
+          watcher.types = [];
+          watcher.queue.length = 0;
+        }
+      };
+      return observer;
+    };
+    return performance;
+  }
+  var performanceObject = null;
+  wx.getPerformance = function () {
+    if (performanceObject === null) performanceObject = performanceManager();
+    return performanceObject;
   };
   function logManager() {
     function log(level) {
@@ -6906,16 +7105,31 @@ true;`;
       if (setup && !setup.ok) return setup;
       return call();
     }
+    function recordScriptEvaluation(file, evaluation) {
+      if (!evaluation.ok) return;
+      engine.call("__qchatRecordScript", [
+        JSON.stringify({ moduleName: "APP", fileList: [file], duration: evaluation.durationMs })
+      ]);
+    }
     return {
       loader,
       install() {
         return ensureInstalled() ?? { ok: true, durationMs: 0 };
       },
       loadApp(entry = "app.js") {
-        return after(() => loader.load(entry));
+        return after(() => {
+          const result = loader.load(entry);
+          recordScriptEvaluation(entry, result);
+          return result;
+        });
       },
       loadPage(route) {
-        return after(() => loader.load(route.endsWith(".js") ? route : `${route}.js`));
+        return after(() => {
+          const file = route.endsWith(".js") ? route : `${route}.js`;
+          const result = loader.load(file);
+          recordScriptEvaluation(file, result);
+          return result;
+        });
       },
       appLaunch(input) {
         const launch = { path: input.path, query: input.query ?? {} };

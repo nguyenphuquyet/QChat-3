@@ -969,3 +969,231 @@ test("the realtime log manager drops lines past its caps and rejects bad tags", 
   assert.equal(h.read<{ code: string }>("__tagError").code, "API_INVALID_ARGUMENT");
   assert.equal(h.read<{ code: string }>("__keyError").code, "API_INVALID_ARGUMENT");
 });
+
+test("getPerformance is one object with a stable origin and a copy-returning buffer", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__perf = wx.getPerformance();
+    globalThis.__perfSame = __perf === wx.getPerformance();
+    globalThis.__origin = __perf.timeOrigin;
+    globalThis.__firstNow = __perf.now();
+    globalThis.__secondNow = __perf.now();
+    globalThis.__empty = __perf.getEntries();
+    __empty.push({ name: "fake" });
+    globalThis.__afterPush = __perf.getEntries().length;
+  `);
+
+  assert.equal(h.read("__perfSame"), true, "getPerformance keeps one instance");
+  assert.ok(Math.abs(Date.now() - h.read<number>("__origin")) < 60000);
+  assert.ok(h.read<number>("__firstNow") >= 0);
+  assert.ok(h.read<number>("__secondNow") >= h.read<number>("__firstNow"));
+  assert.deepEqual(plain(h.read<unknown[]>("__empty")), [{ name: "fake" }]);
+  assert.equal(h.read("__afterPush"), 0, "getEntries returns a copy");
+});
+
+test("appLaunch, route and firstRender entries carry real navigation timings", async () => {
+  const h = createHarness();
+  h.evaluate(`globalThis.__log = [];`);
+  definePage(h, "pages/a/a", `{ onReady: function () { __log.push("ready"); } }`);
+  definePage(h, "pages/b/b", `{}`);
+
+  assert.equal(h.engine.call("__qchatAppLaunch", [{ path: "pages/a/a", query: {}, scene: 1001 }]).ok, true);
+  assert.equal(h.engine.call("__qchatOpenPage", ["pages/a/a", {}, "p1"]).ok, true);
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read<string[]>("__log")), ["ready"]);
+
+  assert.equal(h.engine.call("__qchatNavigate", ["open", "pages/b/b", {}, "p2"]).ok, true);
+  assert.equal(h.engine.call("__qchatBack", [1]).ok, true);
+
+  const entries = plain(h.read<Array<Record<string, unknown>>>("wx.getPerformance().getEntries()"));
+  assert.deepEqual(
+    entries.map((entry) => `${String(entry.entryType)}:${String(entry.name)}`),
+    ["navigation:appLaunch", "render:firstRender", "navigation:route", "navigation:route"],
+  );
+
+  const launch = entries[0] ?? {};
+  assert.equal(launch.path, "/pages/a/a");
+  assert.equal(launch.navigationType, "appLaunch");
+  assert.equal(launch.navigationStart, 0);
+  assert.equal(launch.startTime, 0);
+  assert.ok((launch.duration as number) >= 0);
+
+  const render = entries[1] ?? {};
+  assert.equal(render.path, "/pages/a/a");
+  assert.ok((render.startTime as number) >= 0);
+  assert.ok((render.duration as number) >= 0);
+
+  const opened = entries[2] ?? {};
+  assert.equal(opened.path, "/pages/b/b");
+  assert.equal(opened.referrerPath, "/pages/a/a");
+  assert.equal(opened.navigationType, "navigateTo");
+  assert.equal(typeof opened.navigationStart, "number");
+
+  const back = entries[3] ?? {};
+  assert.equal(back.path, "/pages/a/a");
+  assert.equal(back.referrerPath, "/pages/b/b");
+  assert.equal(back.navigationType, "navigateBack");
+
+  assert.deepEqual(
+    plain(h.read<Array<Record<string, unknown>>>(
+      `wx.getPerformance().getEntriesByType("navigation").map(function (entry) { return entry.name; })`,
+    )),
+    ["appLaunch", "route", "route"],
+  );
+  assert.equal(h.read<number>(`wx.getPerformance().getEntriesByName("route").length`), 2);
+  assert.equal(h.read<number>(`wx.getPerformance().getEntriesByName("route", "render").length`), 0);
+  assert.equal(h.read<number>(`wx.getPerformance().getEntriesByType("render").length`), 1);
+  assert.equal(h.read<number>(`wx.getPerformance().getEntriesByType("script").length`), 0);
+});
+
+test("evaluateScript entries keep the module and file list the host reports", () => {
+  const h = createHarness();
+
+  assert.equal(
+    h.engine.call("__qchatRecordScript", [
+      JSON.stringify({ moduleName: "APP", fileList: ["app.js"], duration: 4 }),
+    ]).ok,
+    true,
+  );
+  assert.equal(
+    h.engine.call("__qchatRecordScript", [
+      JSON.stringify({ moduleName: "PAGE", fileList: ["pages/a/a.js"], duration: 2 }),
+    ]).ok,
+    true,
+  );
+  const invalid = h.engine.call("__qchatRecordScript", ["not-json"]);
+  assert.equal((invalid.value as { code?: string }).code, "API_INVALID_ARGUMENT");
+
+  const entries = plain(h.read<Array<Record<string, unknown>>>(
+    `wx.getPerformance().getEntriesByName("evaluateScript", "script")`,
+  ));
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0]?.name, "evaluateScript");
+  assert.equal(entries[0]?.entryType, "script");
+  assert.equal(entries[0]?.moduleName, "APP");
+  assert.deepEqual(entries[0]?.fileList, ["app.js"]);
+  assert.equal(entries[0]?.duration, 4);
+  assert.equal(typeof entries[0]?.startTime, "number");
+  assert.equal(entries[1]?.moduleName, "PAGE");
+  assert.deepEqual(entries[1]?.fileList, ["pages/a/a.js"]);
+  assert.equal(entries[1]?.duration, 2);
+
+  assert.equal(
+    h.read<number>(`wx.getPerformance().getEntriesByName("evaluateScript", "render").length`),
+    0,
+    "an invalid script record adds nothing",
+  );
+  assert.equal(h.read<number>(`wx.getPerformance().getEntriesByName("missing").length`), 0);
+});
+
+test("setBufferSize keeps the newest entries and rejects bad sizes", () => {
+  const h = createHarness();
+  h.evaluate(`globalThis.__perf = wx.getPerformance();`);
+  for (let index = 0; index < 35; index += 1) {
+    h.engine.call("__qchatRecordScript", [
+      JSON.stringify({ moduleName: "APP", fileList: [], duration: index }),
+    ]);
+  }
+
+  const durations = (): number[] => plain(
+    h.read<number[]>(`__perf.getEntries().map(function (entry) { return entry.duration; })`),
+  );
+
+  assert.deepEqual(durations(), Array.from({ length: 30 }, (_, index) => index + 5));
+  h.evaluate(`__perf.setBufferSize(2);`);
+  assert.deepEqual(durations(), [33, 34]);
+
+  h.evaluate(`__perf.setBufferSize(0);`);
+  assert.deepEqual(durations(), []);
+  h.evaluate(`__perf.setBufferSize(1);`);
+  h.engine.call("__qchatRecordScript", [
+    JSON.stringify({ moduleName: "APP", fileList: [], duration: 99 }),
+  ]);
+  assert.deepEqual(durations(), [99]);
+
+  h.evaluate(`
+    globalThis.__sizeErrors = [];
+    [-1, "3", NaN].forEach(function (value) {
+      try { __perf.setBufferSize(value); __sizeErrors.push(null); }
+      catch (error) { __sizeErrors.push(error.code); }
+    });
+  `);
+  assert.deepEqual(plain(h.read<Array<string | null>>("__sizeErrors")), [
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+});
+
+test("PerformanceObserver delivers one async batch per type and disconnects", async () => {
+  const h = createHarness();
+  definePage(h, "pages/a/a", `{}`);
+  h.evaluate(`
+    globalThis.__batches = [];
+    globalThis.__observer = wx.getPerformance().createObserver(function (list) {
+      __batches.push({
+        entries: list.getEntries().map(function (entry) { return entry.entryType + ":" + entry.name; }),
+        byType: list.getEntriesByType("script").length,
+        byName: list.getEntriesByName("evaluateScript").length
+      });
+    });
+    globalThis.__supported = __observer.supportedEntryTypes;
+    __observer.observe({ type: "script" });
+    globalThis.__perf = wx.getPerformance();
+  `);
+
+  h.engine.call("__qchatRecordScript", [
+    JSON.stringify({ moduleName: "APP", fileList: ["app.js"], duration: 1 }),
+  ]);
+  h.engine.call("__qchatRecordScript", [
+    JSON.stringify({ moduleName: "PAGE", fileList: ["pages/a/a.js"], duration: 1 }),
+  ]);
+  await settle();
+  await settle();
+
+  const batches = plain(h.read<Array<{ entries: string[]; byType: number; byName: number }>>("__batches"));
+  assert.equal(batches.length, 1, "two records before the timer are one batch");
+  assert.deepEqual(batches[0]?.entries, ["script:evaluateScript", "script:evaluateScript"]);
+  assert.equal(batches[0]?.byType, 2);
+  assert.equal(batches[0]?.byName, 2);
+
+  h.evaluate(`__observer.observe({ entryTypes: ["navigation", "render"] });`);
+  assert.equal(h.engine.call("__qchatOpenPage", ["pages/a/a", {}, "p1"]).ok, true);
+  await settle();
+  await settle();
+  const second = plain(h.read<Array<{ entries: string[] }>>("__batches"))[1];
+  assert.deepEqual(second?.entries, ["navigation:appLaunch", "render:firstRender"]);
+
+  h.evaluate(`__observer.disconnect();`);
+  h.engine.call("__qchatRecordScript", [
+    JSON.stringify({ moduleName: "APP", fileList: ["app.js"], duration: 1 }),
+  ]);
+  await settle();
+  await settle();
+  assert.equal(h.read<number>("__batches.length"), 2, "disconnect stops delivery");
+
+  assert.deepEqual(
+    plain(h.read<string[]>("__supported")).sort(),
+    ["navigation", "render", "script"],
+  );
+
+  h.evaluate(`
+    globalThis.__observeErrors = [];
+    function capture(fn) {
+      try { fn(); __observeErrors.push(null); } catch (error) { __observeErrors.push(error.code); }
+    }
+    capture(function () { __observer.observe({ type: "script", entryTypes: ["script"] }); });
+    capture(function () { __observer.observe({ type: "paint" }); });
+    capture(function () { __observer.observe({}); });
+    capture(function () { __observer.observe(); });
+    capture(function () { __perf.createObserver(); });
+  `);
+  assert.deepEqual(plain(h.read<Array<string | null>>("__observeErrors")), [
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+});

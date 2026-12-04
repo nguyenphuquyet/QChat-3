@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 288,
+    "VERIFIED": 300,
     "IMPLEMENTED": 0,
-    "PARTIAL": 14,
-    "MISSING": 485,
+    "PARTIAL": 13,
+    "MISSING": 474,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 62,
+      "VERIFIED": 74,
       "IMPLEMENTED": 0,
-      "PARTIAL": 12,
-      "MISSING": 39,
+      "PARTIAL": 11,
+      "MISSING": 28,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 62,
+      "VERIFIED": 74,
       "IMPLEMENTED": 0,
-      "PARTIAL": 12,
-      "MISSING": 39,
+      "PARTIAL": 11,
+      "MISSING": 28,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -4405,15 +4405,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ có now/timeOrigin; chưa có PerformanceEntry, observer hay buffer size.",
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4453,11 +4455,17 @@
       "entryType": "class",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4473,11 +4481,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4493,11 +4507,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4513,11 +4533,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4533,11 +4559,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4553,11 +4585,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4573,11 +4611,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4593,11 +4637,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4613,11 +4663,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4633,11 +4689,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4653,11 +4715,17 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

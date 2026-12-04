@@ -243,6 +243,14 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
     return call();
   }
 
+  /** Report a real module evaluation to the SDK performance buffer. */
+  function recordScriptEvaluation(file: string, evaluation: EngineEvaluation): void {
+    if (!evaluation.ok) return;
+    engine.call("__qchatRecordScript", [
+      JSON.stringify({ moduleName: "APP", fileList: [file], duration: evaluation.durationMs }),
+    ]);
+  }
+
   return {
     loader,
 
@@ -251,11 +259,20 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
     },
 
     loadApp(entry = "app.js") {
-      return after(() => loader.load(entry));
+      return after(() => {
+        const result = loader.load(entry);
+        recordScriptEvaluation(entry, result);
+        return result;
+      });
     },
 
     loadPage(route) {
-      return after(() => loader.load(route.endsWith(".js") ? route : `${route}.js`));
+      return after(() => {
+        const file = route.endsWith(".js") ? route : `${route}.js`;
+        const result = loader.load(file);
+        recordScriptEvaluation(file, result);
+        return result;
+      });
     },
 
     appLaunch(input) {

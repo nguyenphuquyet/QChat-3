@@ -283,11 +283,23 @@
       ]
     },
     {
-      "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
-      "limitation": "Chỉ có now/timeOrigin; chưa có PerformanceEntry, observer hay buffer size.",
-      "names": ["wx.getPerformance"]
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
+      "names": [
+        "wx.getPerformance", "PerformanceEntry",
+        "EntryList.getEntries", "EntryList.getEntriesByName", "EntryList.getEntriesByType",
+        "Performance.createObserver", "Performance.getEntries", "Performance.getEntriesByName",
+        "Performance.getEntriesByType", "Performance.setBufferSize",
+        "PerformanceObserver.disconnect", "PerformanceObserver.observe"
+      ]
     },
     {
       "status": "PARTIAL",

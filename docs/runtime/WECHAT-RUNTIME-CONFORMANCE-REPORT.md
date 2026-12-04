@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 157 | pass |
+| `@qchat/miniapp-service-runtime` | 162 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 58 | pass |
+| `@qchat/miniapp-device-host` | 59 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **691** | **fail 0** |
+| **Tổng** | **697** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -140,6 +140,14 @@ Test hành vi mới trong lượt này:
   message `realtimeLog` với level, message, tag, route trang và filter, Dart in
   lại qua `onLog` với tiền tố `[tag]`; `RealtimeTagLogManager` nối cặp
   `key=value` và trả `API_INVALID_ARGUMENT` khi key không phải chuỗi.
+- Performance PHASE 2: `wx.getPerformance` trả một object dùng chung với `now`,
+  `timeOrigin`, `getEntries`/`getEntriesByName`/`getEntriesByType`,
+  `setBufferSize` và `createObserver`; entry thật chỉ gồm `appLaunch`, `route`,
+  `firstRender` (SDK đo) và `evaluateScript` (module loader đo), không có entry
+  paint/package/resource; `PerformanceObserver` giao một batch bất đồng bộ mỗi
+  timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có
+  `supportedEntryTypes` và `disconnect`; buffer mặc định 30 entry, giảm thì bỏ
+  entry cũ nhất; `wx.reportPerformance` vẫn `MISSING` (cần backend WeChat).
 
 ## 2. Tương thích theo section
 
@@ -148,7 +156,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 62 | 12 | 39 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 74 | 11 | 28 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -160,7 +168,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **288** | **14** | **485** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **300** | **13** | **474** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 

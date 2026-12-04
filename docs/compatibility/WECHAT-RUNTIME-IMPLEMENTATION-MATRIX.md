@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 288 |
+| VERIFIED | 300 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 14 |
-| MISSING | 485 |
+| PARTIAL | 13 |
+| MISSING | 474 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 62 | 0 | 12 | 39 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
@@ -195,19 +195,19 @@ Base library: 3.18.1 — total entries: 928
 | MP-0156 | `wx.preloadWebview` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0157 | `wx.preloadSkylineView` | PHASE 2 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0158 | `wx.preloadAssets` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0159 | `wx.getPerformance` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| MP-0159 | `wx.getPerformance` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0160 | `wx.cancelIdleCallback` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
-| MP-0161 | `PerformanceEntry` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0162 | `EntryList.getEntries` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0163 | `EntryList.getEntriesByName` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0164 | `EntryList.getEntriesByType` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0165 | `Performance.createObserver` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0166 | `Performance.getEntries` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0167 | `Performance.getEntriesByName` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0168 | `Performance.getEntriesByType` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0169 | `Performance.setBufferSize` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0170 | `PerformanceObserver.disconnect` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0171 | `PerformanceObserver.observe` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0161 | `PerformanceEntry` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0162 | `EntryList.getEntries` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0163 | `EntryList.getEntriesByName` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0164 | `EntryList.getEntriesByType` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0165 | `Performance.createObserver` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0166 | `Performance.getEntries` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0167 | `Performance.getEntriesByName` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0168 | `Performance.getEntriesByType` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0169 | `Performance.setBufferSize` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0170 | `PerformanceObserver.disconnect` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0171 | `PerformanceObserver.observe` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0172 | `wx.preDownloadSubpackage` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0173 | `PreDownloadSubpackageTask.onProgressUpdate` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0174 | `wx.getUserCryptoManager` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
