@@ -470,6 +470,18 @@ class MiniAppServiceHost {
             text is String ? text : '',
           );
         }
+      case 'realtimeLog':
+        final payload = message['payload'];
+        if (payload is Map<String, Object?>) {
+          final level = payload['level'];
+          final text = payload['message'];
+          final tag = payload['tag'];
+          final line = text is String ? text : '';
+          onLog?.call(
+            level is String ? level : 'info',
+            tag is String && tag.isNotEmpty ? '[$tag] $line' : line,
+          );
+        }
     }
   }
 

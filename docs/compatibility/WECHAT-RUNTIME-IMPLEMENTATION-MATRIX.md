@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 274 |
+| VERIFIED | 288 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 20 |
-| MISSING | 493 |
+| PARTIAL | 14 |
+| MISSING | 485 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 48 | 0 | 18 | 47 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 62 | 0 | 12 | 39 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
@@ -164,7 +164,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0125 | `wx.offAfterPageUnload` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0126 | `wx.offAfterPageLoad` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0127 | `wx.setEnableDebug` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0128 | `wx.getRealtimeLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| MP-0128 | `wx.getRealtimeLogManager` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0129 | `wx.getLogManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0130 | `console.debug` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0131 | `console.error` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-device-host/src/engine.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-device-host/test/host.test.ts` |
@@ -177,19 +177,19 @@ Base library: 3.18.1 — total entries: 928
 | MP-0138 | `LogManager.info` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0139 | `LogManager.log` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0140 | `LogManager.warn` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0141 | `RealtimeLogManager.addFilterMsg` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0142 | `RealtimeLogManager.error` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0143 | `RealtimeLogManager.getCurrentState` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0144 | `RealtimeLogManager.in` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0145 | `RealtimeLogManager.info` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0146 | `RealtimeLogManager.setFilterMsg` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0147 | `RealtimeLogManager.tag` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0148 | `RealtimeLogManager.warn` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0149 | `RealtimeTagLogManager.addFilterMsg` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0150 | `RealtimeTagLogManager.error` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0151 | `RealtimeTagLogManager.info` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0152 | `RealtimeTagLogManager.setFilterMsg` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0153 | `RealtimeTagLogManager.warn` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0141 | `RealtimeLogManager.addFilterMsg` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0142 | `RealtimeLogManager.error` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0143 | `RealtimeLogManager.getCurrentState` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0144 | `RealtimeLogManager.in` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0145 | `RealtimeLogManager.info` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0146 | `RealtimeLogManager.setFilterMsg` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0147 | `RealtimeLogManager.tag` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0148 | `RealtimeLogManager.warn` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0149 | `RealtimeTagLogManager.addFilterMsg` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0150 | `RealtimeTagLogManager.error` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0151 | `RealtimeTagLogManager.info` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0152 | `RealtimeTagLogManager.setFilterMsg` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0153 | `RealtimeTagLogManager.warn` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0154 | `wx.requestIdleCallback` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0155 | `wx.reportPerformance` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0156 | `wx.preloadWebview` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |

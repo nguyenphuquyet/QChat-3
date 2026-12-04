@@ -117,6 +117,7 @@ class _Harness {
     Map<String, Object?> Function(String, Map<String, Object?>)? responder,
     this.onPageMeta,
     this.onExitState,
+    this.onLog,
     bool canClose = true,
     Map<String, Object?>? exitState,
   }) : fake = _FakeHost(responder: responder) {
@@ -140,6 +141,7 @@ class _Harness {
       storage: storage,
       onPageMeta: onPageMeta,
       onExitState: onExitState,
+      onLog: onLog,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -152,6 +154,7 @@ class _Harness {
   final _FakeHost fake;
   final void Function(MiniAppPageMeta? meta)? onPageMeta;
   final Future<void> Function(MiniAppExitState? state)? onExitState;
+  final void Function(String level, String message)? onLog;
   final _RecordingStorage storage = _RecordingStorage();
   final List<String> sent = <String>[];
   final List<String> errors = <String>[];
@@ -758,5 +761,42 @@ void main() {
     ]);
     expect(h.fake.closed, isTrue);
     expect(h.errors, isEmpty);
+  });
+
+  test('forwards realtime log lines with the tag prefix', () async {
+    final logs = <String>[];
+    final h = _Harness(
+      onLog: (level, message) => logs.add('$level:$message'),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                <String, Object?>{
+                  'kind': 'realtimeLog',
+                  'payload': <String, Object?>{
+                    'level': 'warn',
+                    'message': 'status=500',
+                    'tag': 'net',
+                    'page': 'pages/index/index',
+                    'filterMsg': <Object?>['boot'],
+                  },
+                },
+                <String, Object?>{
+                  'kind': 'realtimeLog',
+                  'payload': <String, Object?>{
+                    'level': 'info',
+                    'message': 'plain',
+                    'tag': null,
+                    'page': '',
+                    'filterMsg': <Object?>[],
+                  },
+                },
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+
+    expect(logs, <String>['warn:[net] status=500', 'info:plain']);
   });
 }

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 274,
+    "VERIFIED": 288,
     "IMPLEMENTED": 0,
-    "PARTIAL": 20,
-    "MISSING": 493,
+    "PARTIAL": 14,
+    "MISSING": 485,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 48,
+      "VERIFIED": 62,
       "IMPLEMENTED": 0,
-      "PARTIAL": 18,
-      "MISSING": 47,
+      "PARTIAL": 12,
+      "MISSING": 39,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 48,
+      "VERIFIED": 62,
       "IMPLEMENTED": 0,
-      "PARTIAL": 18,
-      "MISSING": 47,
+      "PARTIAL": 12,
+      "MISSING": 39,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -3614,15 +3614,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3646,7 +3650,7 @@
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3845,7 +3849,7 @@
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3869,7 +3873,7 @@
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3893,7 +3897,7 @@
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3917,7 +3921,7 @@
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3933,15 +3937,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3957,15 +3965,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3981,11 +3993,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4001,11 +4021,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4021,15 +4049,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4045,15 +4077,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4069,11 +4105,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4089,15 +4133,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "occurrence": 1,
       "implementationFiles": [
-        "packages/miniapp-service-runtime/src/sdk.ts"
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
       ],
       "tests": [
-        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
       ],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4113,11 +4161,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4133,11 +4189,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4153,11 +4217,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4173,11 +4245,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4193,11 +4273,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

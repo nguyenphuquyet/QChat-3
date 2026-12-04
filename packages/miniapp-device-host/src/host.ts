@@ -143,7 +143,17 @@ export type DeviceMessage =
   | { kind: "host.pageMeta"; payload: { pageId: string; meta: PageMeta | null } }
   | { kind: "host.exitState"; payload: DeviceExitStateMessage }
   | { kind: "storage.write"; payload: DeviceStorageMessage }
-  | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } };
+  | { kind: "console"; payload: { level: "log" | "warn" | "error"; message: string } }
+  | {
+      kind: "realtimeLog";
+      payload: {
+        level: "info" | "warn" | "error";
+        message: string;
+        tag: string | null;
+        page: string | null;
+        filterMsg: string[];
+      };
+    };
 
 export interface DeviceEnvelope {
   ok: boolean;
@@ -903,6 +913,33 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       };
       if (rendering) pendingComponentEvents.push(entry);
       else deliverComponentEvent(entry);
+    } else if (message.kind === "realtimeLog") {
+      const level = message.payload.level;
+      if (level !== "info" && level !== "warn" && level !== "error") {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "realtimeLog has an unknown level.");
+      }
+      const text = message.payload.message;
+      if (typeof text !== "string") {
+        throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "realtimeLog without a message.");
+      }
+      const filterMsg: string[] = [];
+      if (Array.isArray(message.payload.filterMsg)) {
+        // One primary filter plus 32 extras on the manager and 32 more on a
+        // tag, plus the tag's own filter: the SDK cannot send more than this.
+        for (const filter of message.payload.filterMsg) {
+          if (typeof filter === "string" && filterMsg.length < 66) filterMsg.push(filter);
+        }
+      }
+      push({
+        kind: "realtimeLog",
+        payload: {
+          level,
+          message: text,
+          tag: typeof message.payload.tag === "string" ? message.payload.tag : null,
+          page: typeof message.payload.page === "string" ? message.payload.page : null,
+          filterMsg,
+        },
+      });
     }
   }
 

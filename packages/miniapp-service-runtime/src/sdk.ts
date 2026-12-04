@@ -2757,8 +2757,132 @@ export const SDK_SOURCE = String.raw`
       addFilterMsg: function () { return undefined; }
     };
   }
+  function logValue(value) {
+    if (typeof value === "string") return value;
+    try {
+      var json = JSON.stringify(value);
+      if (typeof json === "string") return json;
+    } catch (error) { /* circular values fall back to String */ }
+    try { return String(value); } catch (error) { return "[unprintable]"; }
+  }
+  function logText(values) {
+    var parts = [];
+    for (var index = 0; index < values.length; index += 1) parts.push(logValue(values[index]));
+    return parts.join(" ");
+  }
+  function utf8Size(text) {
+    var bytes = 0;
+    for (var index = 0; index < text.length; index += 1) {
+      var code = text.charCodeAt(index);
+      if (code < 0x80) bytes += 1;
+      else if (code < 0x800) bytes += 2;
+      else if (code >= 0xd800 && code <= 0xdbff) { bytes += 4; index += 1; }
+      else bytes += 3;
+    }
+    return bytes;
+  }
+  // WeChat reports one realtime log per page as at most 5 KB and 200 calls.
+  // QChat keeps the same bounded cache and forwards each line to the host as a
+  // realtimeLog message; it has no WeChat realtime-log backend.
+  var REALTIME_MAX_BYTES = 5 * 1024;
+  var REALTIME_MAX_LOGS = 200;
+  var realtimeLog = null;
+  function realtimeLogManager() {
+    var size = 0;
+    var count = 0;
+    var page = "";
+    var primaryFilter = "";
+    var extraFilters = [];
+    function filterList() {
+      var filters = [];
+      if (primaryFilter) filters.push(primaryFilter);
+      for (var index = 0; index < extraFilters.length; index += 1) filters.push(extraFilters[index]);
+      return filters;
+    }
+    function emit(level, values, tagName, tagFilters) {
+      var text = logText(values);
+      var bytes = utf8Size(text);
+      if (count >= REALTIME_MAX_LOGS || size + bytes > REALTIME_MAX_BYTES) return;
+      size += bytes;
+      count += 1;
+      var filters = filterList();
+      if (Array.isArray(tagFilters)) {
+        for (var index = 0; index < tagFilters.length; index += 1) filters.push(tagFilters[index]);
+      }
+      post("realtimeLog", {
+        level: level,
+        message: text,
+        tag: tagName,
+        page: page,
+        filterMsg: filters
+      });
+    }
+    var manager = {};
+    manager.info = function () { emit("info", arguments, null, null); };
+    manager.warn = function () { emit("warn", arguments, null, null); };
+    manager.error = function () { emit("error", arguments, null, null); };
+    manager.setFilterMsg = function (msg) {
+      if (typeof msg === "string") primaryFilter = msg.slice(0, 1024);
+    };
+    manager.addFilterMsg = function (msg) {
+      if (typeof msg === "string" && extraFilters.length < 32) extraFilters.push(msg.slice(0, 1024));
+    };
+    manager.in = function (pageInstance) {
+      page = pageInstance && typeof pageInstance.route === "string" ? pageInstance.route : "";
+    };
+    manager.getCurrentState = function () {
+      return {
+        size: size,
+        maxSize: REALTIME_MAX_BYTES,
+        logCount: count,
+        maxLogCount: REALTIME_MAX_LOGS
+      };
+    };
+    manager.tag = function (tagName) {
+      if (typeof tagName !== "string" || tagName.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "tag needs a non-empty string." };
+      }
+      var tagFilter = "";
+      var tagAdditions = [];
+      function tagFilters() {
+        var filters = [];
+        if (tagFilter) filters.push(tagFilter);
+        for (var index = 0; index < tagAdditions.length; index += 1) filters.push(tagAdditions[index]);
+        return filters;
+      }
+      function tagLog(level, values) {
+        if (values.length === 0 || typeof values[0] !== "string") {
+          throw { code: "API_INVALID_ARGUMENT", message: "A tag log needs a string key." };
+        }
+        var parts = [];
+        for (var index = 0; index + 1 < values.length; index += 2) {
+          if (typeof values[index] !== "string") {
+            throw { code: "API_INVALID_ARGUMENT", message: "A tag log key must be a string." };
+          }
+          parts.push(values[index] + "=" + logValue(values[index + 1]));
+        }
+        if (values.length % 2 === 1) parts.push(logValue(values[values.length - 1]));
+        emit(level, parts, tagName, tagFilters());
+      }
+      var tagged = {};
+      tagged.info = function () { tagLog("info", arguments); };
+      tagged.warn = function () { tagLog("warn", arguments); };
+      tagged.error = function () { tagLog("error", arguments); };
+      tagged.setFilterMsg = function (msg) {
+        tagFilter = typeof msg === "string" ? msg.slice(0, 1024) : "";
+      };
+      tagged.addFilterMsg = function (msg) {
+        if (typeof msg === "string" && tagAdditions.length < 32) tagAdditions.push(msg.slice(0, 1024));
+      };
+      return tagged;
+    };
+    return manager;
+  }
   wx.getLogManager = function () { return logManager(); };
-  wx.getRealtimeLogManager = function () { return logManager(); };
+  wx.getRealtimeLogManager = function () {
+    if (realtimeLog === null) realtimeLog = realtimeLogManager();
+    return realtimeLog;
+  };
   wx.setEnableDebug = function () { return undefined; };
 
   // ------------------------------------------------------ observers ----

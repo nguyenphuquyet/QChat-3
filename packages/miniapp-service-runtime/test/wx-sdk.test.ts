@@ -892,3 +892,80 @@ test("device and account sync APIs return the host values", () => {
   assert.deepEqual(plain(h.read("wx.getSystemSetting()")), { wifiEnabled: true });
   assert.deepEqual(plain(h.read("wx.getBatteryInfoSync()")), { level: 55, isCharging: true });
 });
+
+test("the realtime log manager posts tagged lines with page and filter metadata", () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__rt = wx.getRealtimeLogManager();
+    globalThis.__rtSame = __rt === wx.getRealtimeLogManager();
+    __rt.info("hello", { n: 1 });
+    __rt.warn("w");
+    __rt.error("e");
+    __rt.in({ route: "pages/home/index" });
+    __rt.setFilterMsg("page-home");
+    __rt.addFilterMsg("extra");
+    __rt.info("with page");
+    globalThis.__tag = __rt.tag("order");
+    __tag.setFilterMsg("tag-filter");
+    __tag.info("id", 7, "state", "paid");
+    __tag.error("id", 8);
+  `);
+
+  assert.equal(h.read("__rtSame"), true);
+  const lines = h.messages.filter((message) => message.kind === "realtimeLog");
+  assert.equal(lines.length, 6);
+  assert.deepEqual(plain(lines[0]?.payload), {
+    level: "info",
+    message: 'hello {"n":1}',
+    tag: null,
+    page: "",
+    filterMsg: [],
+  });
+  assert.equal(lines[1]?.payload.level, "warn");
+  assert.equal(lines[2]?.payload.level, "error");
+  assert.deepEqual(plain(lines[3]?.payload), {
+    level: "info",
+    message: "with page",
+    tag: null,
+    page: "pages/home/index",
+    filterMsg: ["page-home", "extra"],
+  });
+  assert.deepEqual(plain(lines[4]?.payload), {
+    level: "info",
+    message: "id=7 state=paid",
+    tag: "order",
+    page: "pages/home/index",
+    filterMsg: ["page-home", "extra", "tag-filter"],
+  });
+  assert.equal(lines[5]?.payload.message, "id=8");
+
+  assert.deepEqual(plain(h.read("__rt.getCurrentState()")), {
+    size: 43,
+    maxSize: 5120,
+    logCount: 6,
+    maxLogCount: 200,
+  });
+});
+
+test("the realtime log manager drops lines past its caps and rejects bad tags", () => {
+  const h = createHarness();
+
+  h.evaluate(`
+    globalThis.__rt = wx.getRealtimeLogManager();
+    __rt.info(new Array(6001).join("x"));
+    globalThis.__afterBig = __rt.getCurrentState();
+    for (var index = 0; index < 300; index += 1) __rt.info("line " + index);
+    globalThis.__afterMany = __rt.getCurrentState();
+    globalThis.__tagError = null;
+    try { __rt.tag(""); } catch (error) { globalThis.__tagError = error; }
+    globalThis.__keyError = null;
+    try { __rt.tag("ok").info(1, 2); } catch (error) { globalThis.__keyError = error; }
+  `);
+
+  assert.equal(plain(h.read<{ logCount: number }>("__afterBig")).logCount, 0);
+  assert.equal(plain(h.read<{ logCount: number }>("__afterMany")).logCount, 200);
+  assert.equal(h.messages.filter((message) => message.kind === "realtimeLog").length, 200);
+  assert.equal(h.read<{ code: string }>("__tagError").code, "API_INVALID_ARGUMENT");
+  assert.equal(h.read<{ code: string }>("__keyError").code, "API_INVALID_ARGUMENT");
+});

@@ -19,7 +19,8 @@ export type SdkMessageKind =
   | "page.show"
   | "bridge.request"
   | "component.setData"
-  | "component.event";
+  | "component.event"
+  | "realtimeLog";
 
 export interface SdkMessage {
   kind: SdkMessageKind;
@@ -145,6 +146,7 @@ const MESSAGE_KINDS: readonly SdkMessageKind[] = [
   "bridge.request",
   "component.setData",
   "component.event",
+  "realtimeLog",
 ];
 
 const COMPONENT_KEY = /^[A-Za-z0-9_.:#[\]-]{1,200}$/;

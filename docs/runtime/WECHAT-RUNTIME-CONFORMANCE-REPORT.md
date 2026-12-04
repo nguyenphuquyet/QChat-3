@@ -17,17 +17,18 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 155 | pass |
+| `@qchat/miniapp-service-runtime` | 157 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 57 | pass |
+| `@qchat/miniapp-device-host` | 58 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **688** | **fail 0** |
+| **Tổng** | **691** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
-`apps/mobile/test/miniapp_service_host_test.dart` (23 test cho
-`MiniAppServiceHost`, gồm bốn test mới cho `onSaveExitState`) và
-`apps/mobile/test/miniapp_exit_state_test.dart` (5 test cho store).
+`apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
+`MiniAppServiceHost`, gồm bốn test cho `onSaveExitState` và một test cho
+`realtimeLog`) và `apps/mobile/test/miniapp_exit_state_test.dart` (5 test cho
+store).
 
 Test hành vi mới trong lượt này:
 
@@ -132,6 +133,13 @@ Test hành vi mới trong lượt này:
   có theo dõi và trả `deadline` với ngân sách 50 ms; `options.timeout` đã qua
   thì `didTimeout` đúng và `timeRemaining()` bằng 0; `wx.cancelIdleCallback` huỷ
   callback còn chờ, id lạ bị bỏ qua.
+- Realtime log PHASE 2: `wx.getRealtimeLogManager` trả một singleton có
+  `info`/`warn`/`error`, `setFilterMsg`/`addFilterMsg`, `in`, `getCurrentState`
+  và `tag`; mỗi manager giữ bộ đệm 5 KiB/200 dòng, dòng vượt hạn mức bị bỏ;
+  `getCurrentState` trả `{size,maxSize,logCount,maxLogCount}`; mỗi dòng thành
+  message `realtimeLog` với level, message, tag, route trang và filter, Dart in
+  lại qua `onLog` với tiền tố `[tag]`; `RealtimeTagLogManager` nối cặp
+  `key=value` và trả `API_INVALID_ARGUMENT` khi key không phải chuỗi.
 
 ## 2. Tương thích theo section
 
@@ -140,7 +148,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 48 | 18 | 47 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 62 | 12 | 39 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -152,7 +160,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **274** | **20** | **493** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **288** | **14** | **485** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -186,6 +194,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   engine cài, mỗi dòng đi tới host thành message `console` có level.
 - **Idle**: `wx.requestIdleCallback`/`wx.cancelIdleCallback` chạy trên timer có
   theo dõi, trả deadline 50 ms và tôn trọng `options.timeout`.
+- **Realtime log**: `wx.getRealtimeLogManager` giữ bộ đệm 5 KiB/200 dòng, trả
+  `getCurrentState`, gắn route qua `in`, nhận filter và `tag`; mỗi dòng đi tới
+  device host thành message `realtimeLog` (không có backend WeChat).
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
   `toDataURL`, map/camera command.
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
@@ -209,6 +220,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `onSaveExitState` chỉ khôi phục khi route trùng | `restartStrategy` (`homePageAndLatestPage`) chưa hỗ trợ nên QChat luôn mở trang entry; state lưu trong `exit-state.json` riêng nên `wx.clearStorage` không xoá, và chỉ giữ kết quả mới nhất | Cố ý cho phạm vi hiện tại; chưa xác minh trên thiết bị |
 | `console` là console của engine, không phải devtools | Mỗi dòng cắt 500 ký tự/8 tham số, object in `[object Object]`, `group` chỉ thụt lề chứ không gấp lại được | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | `wx.requestIdleCallback` không phải idle thật | Service Runtime là script context nên callback chạy trên timer 1 ms với ngân sách cố định 50 ms; `timeRemaining()` là ước lượng, không phải đồng hồ rảnh của trình duyệt | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
+| Realtime log không có backend WeChat | Mỗi dòng tới device host rồi Dart `onLog`; filter là metadata gửi kèm chứ không lọc phía server; bộ đệm 5 KiB/200 dòng là bản sao giới hạn của WeChat, dòng vượt bị bỏ | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |

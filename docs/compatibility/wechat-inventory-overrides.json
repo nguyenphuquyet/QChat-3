@@ -293,12 +293,32 @@
       "status": "PARTIAL",
       "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
-      "limitation": "Chỉ ghi ra console; không có bộ đệm log hay transport realtime. setFilterMsg/addFilterMsg là no-op.",
+      "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "names": [
         "wx.getLogManager", "LogManager.debug", "LogManager.info", "LogManager.log",
-        "LogManager.warn", "wx.getRealtimeLogManager", "RealtimeLogManager.error",
-        "RealtimeLogManager.info", "RealtimeLogManager.warn",
-        "RealtimeLogManager.setFilterMsg", "RealtimeLogManager.addFilterMsg"
+        "LogManager.warn"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
+      "names": [
+        "wx.getRealtimeLogManager",
+        "RealtimeLogManager.info", "RealtimeLogManager.warn", "RealtimeLogManager.error",
+        "RealtimeLogManager.setFilterMsg", "RealtimeLogManager.addFilterMsg",
+        "RealtimeLogManager.getCurrentState", "RealtimeLogManager.in", "RealtimeLogManager.tag",
+        "RealtimeTagLogManager.info", "RealtimeTagLogManager.warn", "RealtimeTagLogManager.error",
+        "RealtimeTagLogManager.setFilterMsg", "RealtimeTagLogManager.addFilterMsg"
       ]
     },
     {

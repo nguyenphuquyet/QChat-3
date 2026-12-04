@@ -2129,6 +2129,49 @@ test("console.* reports each line to the host and indents groups", () => {
   );
 });
 
+test("wx.getRealtimeLogManager forwards tagged lines with page and filters", () => {
+  const files = {
+    ...fixture(),
+    "app.js": `App({
+      onLaunch() {
+        var manager = wx.getRealtimeLogManager();
+        manager.info("start", { step: 1 });
+        manager.in({ route: "pages/index/index" });
+        manager.setFilterMsg("boot");
+        manager.addFilterMsg("auth");
+        manager.tag("net").warn("status", 500);
+      }
+    });`,
+  };
+  const opened = must(createDeviceHost(config({ files })).command("open", {}));
+  const lines = opened.messages
+    .filter((entry) => entry.kind === "realtimeLog")
+    .map((entry) => entry.payload as {
+      level: string;
+      message: string;
+      tag: string | null;
+      page: string | null;
+      filterMsg: string[];
+    });
+
+  assert.deepEqual(lines, [
+    {
+      level: "info",
+      message: 'start {"step":1}',
+      tag: null,
+      page: "",
+      filterMsg: [],
+    },
+    {
+      level: "warn",
+      message: "status=500",
+      tag: "net",
+      page: "pages/index/index",
+      filterMsg: ["boot", "auth"],
+    },
+  ]);
+});
+
 /** A page that keeps one idle callback and cancels a second one. */
 function idleFixture(): Record<string, string> {
   const sources: Record<string, string> = {

@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 274 |
+| VERIFIED | 288 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 20 |
-| MISSING | 493 |
+| PARTIAL | 14 |
+| MISSING | 485 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6355,7 +6355,16 @@ and JavaScriptCore have no console of their own. PHASE 2 also delivered
 context, not a page, so a callback runs on a tracked 1 ms timer with a 50 ms
 deadline budget, an elapsed `options.timeout` sets `didTimeout` and
 `timeRemaining()` never goes below zero, and cancelling drops only a waiting
-callback. PHASE 1
+callback. PHASE 2 also delivered the Mini Program realtime log:
+`wx.getRealtimeLogManager` returns one manager with
+`info`/`warn`/`error`, `setFilterMsg`/`addFilterMsg`, `in`, `getCurrentState` and
+`tag`; every manager keeps a 5 KiB/200-line cache and drops lines past either
+cap, `getCurrentState` reports `{size,maxSize,logCount,maxLogCount}`, `in` pins
+the page route, filters travel as metadata, and `tag` joins `key=value` pairs
+(a non-string key fails `API_INVALID_ARGUMENT`); each line becomes a
+`realtimeLog` message carrying level, tag, page and filters, and Dart prints it
+through `onLog` with a `[tag]` prefix because QChat has no WeChat realtime-log
+backend. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6399,6 +6408,10 @@ still misses
 - `wx.requestIdleCallback` cannot observe a real idle period: it is a tracked
   1 ms timer with a fixed 50 ms budget, so `timeRemaining()` is an estimate and
   not the browser's idle clock. No device check yet.
+- The realtime log has no WeChat backend: every line goes to the device host
+  and then to Dart's `onLog`, filters are only metadata (nothing filters on a
+  server), and the 5 KiB/200-line cache is a local copy of WeChat's per-page
+  limit that silently drops the rest. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6406,8 +6419,8 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (688 tests, 0 fail), `flutter test
-test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (23 + 5
+`pnpm test:miniapp` (691 tests, 0 fail), `flutter test
+test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding
 `apps/mobile/assets/miniapp/service-host.js` and the view-web/device-host
