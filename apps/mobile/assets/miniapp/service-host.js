@@ -5409,6 +5409,7 @@ true;`;
     }
     function measure() {
       scheduled = false;
+      if (targets.length === 0) return;
       var win = windowSize();
       var viewport = {
         left: 0,
@@ -5420,7 +5421,7 @@ true;`;
         ? queryRect(relative.selector)
         : Promise.resolve(null);
       relativeQuery.then(function (relativeRect) {
-        var frame = relative.kind === "selector" && relativeRect
+        var base = relative.kind === "selector" && relativeRect
           ? {
             left: relativeRect.left,
             top: relativeRect.top,
@@ -5428,6 +5429,15 @@ true;`;
             bottom: relativeRect.bottom
           }
           : viewport;
+        // WeChat's margins expand the reference area: negative space outside the
+        // viewport or the relative node still counts as visible.
+        var margins = relative.margins || {};
+        var frame = {
+          left: Number(base.left) - (Number(margins.left) || 0),
+          top: Number(base.top) - (Number(margins.top) || 0),
+          right: Number(base.right) + (Number(margins.right) || 0),
+          bottom: Number(base.bottom) + (Number(margins.bottom) || 0)
+        };
         for (var index = 0; index < targets.length; index += 1) {
           (function (target) {
             queryRect(target.selector).then(function (rect) {

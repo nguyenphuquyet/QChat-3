@@ -75,6 +75,9 @@ function createHarness(): Harness {
       if (method === "wx.getBatteryInfoSync") {
         return JSON.stringify({ ok: true, result: { level: 55, isCharging: true } });
       }
+      if (method === "wx.getWindowInfo") {
+        return JSON.stringify({ ok: true, result: { windowWidth: 200, windowHeight: 200 } });
+      }
       if (method === "wx.getAccountInfoSync") {
         return JSON.stringify({ ok: true, result: { miniProgram: { appId: "qchat.test" } } });
       }
@@ -914,6 +917,85 @@ test("boundingClientRect and selectViewport chain into exec", async () => {
 
   assert.deepEqual(plain(h.read("__rect")), [{ left: 0, top: 0, width: 10, height: 20 }]);
   assert.deepEqual(plain(h.read("__viewport")), [{ scrollLeft: 0, scrollTop: 24 }]);
+});
+
+test("createIntersectionObserver measures against the expanded viewport", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__detail = null;
+    wx.createIntersectionObserver(null, {})
+      .relativeToViewport({ bottom: 100 })
+      .observe("#target", function (detail) { globalThis.__detail = detail; });
+  `);
+  await settle();
+
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.query");
+  assert.equal((request?.payload.params as Record<string, unknown>).selector, "#target");
+  h.respond(String(request?.payload.id), {
+    ok: true,
+    result: { items: [{ left: 0, top: 190, right: 100, bottom: 290, width: 100, height: 100 }] },
+  });
+  await settle();
+
+  const detail = plain(h.read<Record<string, unknown>>("globalThis.__detail"));
+  assert.ok(detail, "observe should have reported a measurement");
+  // The harness reports a 200x200 window; the bottom margin extends it to 300,
+  // so a node from 190 to 290 is fully visible instead of only 10px tall.
+  assert.deepEqual(detail.relativeRect, { left: 0, top: 0, right: 200, bottom: 300 });
+  assert.deepEqual(detail.intersectionRect, {
+    left: 0,
+    top: 190,
+    right: 100,
+    bottom: 290,
+    width: 100,
+    height: 100,
+  });
+  assert.equal(detail.intersectionRatio, 1);
+});
+
+test("createIntersectionObserver relativeTo uses the node rect and disconnect stops callbacks", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__detail = null;
+    globalThis.__observer = wx.createIntersectionObserver(null, {})
+      .relativeTo("#box", {})
+      .observe("#target", function (detail) { globalThis.__detail = detail; });
+  `);
+  await settle();
+
+  const relative = h.messages.at(-1);
+  assert.equal(relative?.payload.method, "qchat.query");
+  assert.equal((relative?.payload.params as Record<string, unknown>).selector, "#box");
+  h.respond(String(relative?.payload.id), {
+    ok: true,
+    result: { items: [{ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 }] },
+  });
+  await settle();
+
+  const target = h.messages.at(-1);
+  assert.equal(target?.payload.method, "qchat.query");
+  assert.equal((target?.payload.params as Record<string, unknown>).selector, "#target");
+  h.respond(String(target?.payload.id), {
+    ok: true,
+    result: { items: [{ left: 0, top: 50, right: 100, bottom: 150, width: 100, height: 100 }] },
+  });
+  await settle();
+
+  const detail = plain(h.read<Record<string, unknown>>("globalThis.__detail"));
+  assert.ok(detail, "observe should have reported a measurement");
+  assert.deepEqual(detail.relativeRect, { left: 0, top: 0, right: 200, bottom: 100 });
+  assert.equal(detail.intersectionRatio, 0.5);
+
+  const before = h.messages.length;
+  h.evaluate(`
+    globalThis.__observer.disconnect();
+    globalThis.__observer.observe("#again", function () { globalThis.__again = true; });
+    globalThis.__observer.disconnect();
+  `);
+  await settle();
+  assert.equal(h.messages.length, before, "disconnect cancels the pending measurement");
+  assert.equal(h.read("globalThis.__again"), undefined);
 });
 
 test("getSystemInfo and storage info resolve from the synchronous twin", async () => {

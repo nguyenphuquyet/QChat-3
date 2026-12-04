@@ -8,9 +8,9 @@ Pinned base library: **v3.18.1** (ADR 005).
 | Status | Entries |
 | --- | ---: |
 | VERIFIED | 145 |
-| IMPLEMENTED | 159 |
+| IMPLEMENTED | 163 |
 | PARTIAL | 8 |
-| MISSING | 499 |
+| MISSING | 495 |
 | BLOCKED | 45 |
 | UNSUPPORTED | 20 |
 | VERSION_DEPENDENT | 0 |
@@ -139,7 +139,7 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | WXAPI-0063 | `wx.arrayBufferToBase64` | Cơ bản | UNVERIFIED | VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0064 | `wx.openSystemBluetoothSetting` | Hệ thống | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0065 | `wx.openAppAuthorizeSetting` | Hệ thống | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `apps/mobile/test/miniapp_service_host_test.dart`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| WXAPI-0066 | `wx.getWindowInfo` | Hệ thống | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts` |
+| WXAPI-0066 | `wx.getWindowInfo` | Hệ thống | UNVERIFIED | VERIFIED | `packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | WXAPI-0067 | `wx.getSystemSetting` | Hệ thống | UNVERIFIED | IMPLEMENTED | `apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart`<br>`apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/qchat_miniapp_webview/lib/src/miniapp_webview_controller.dart`<br>`packages/qchat_miniapp_webview/android/src/main/kotlin/com/qchat/miniapp/webview/MiniAppWebViewHost.kt`<br>`packages/qchat_miniapp_webview/ios/qchat_miniapp_webview/Sources/qchat_miniapp_webview/MiniAppWebView.swift` | `packages/miniapp-device-host/test/host.test.ts`<br>`apps/mobile/test/miniapp_service_host_test.dart` |
 | WXAPI-0068 | `wx.getSystemInfoSync` | Hệ thống | UNVERIFIED | VERIFIED | `apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart`<br>`packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-examples-v2/qchat-demo/pages/about/about.js`<br>`packages/miniapp-examples-v2/qchat-demo/pages/detail/detail.js`<br>`packages/miniapp-examples-v2/qchat-demo/pages/home/home.js`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-test-harness/test/fixtures/m4-api/pages/index/index.js`<br>`packages/miniapp-contracts/src/apis.ts` | `packages/miniapp-contracts/test/contracts.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-test-harness/test/fixtures/m4-api/pages/index/index.js` |
 | WXAPI-0069 | `wx.getSystemInfoAsync` | Hệ thống | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-contracts/src/apis.ts` | — |
@@ -980,10 +980,10 @@ was exercised. `BLOCKED` marks an environmental dependency; `DEFERRED` is policy
 | RUNTIME-0908 | `SelectorQuery.selectAll` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0909 | `SelectorQuery.selectViewport` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | — |
 | RUNTIME-0910 | `SelectorQuery.selectNode` | WXML | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0911 | `IntersectionObserver.disconnect` | WXML | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0912 | `IntersectionObserver.observe` | WXML | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0913 | `IntersectionObserver.relativeTo` | WXML | UNVERIFIED | MISSING | — | — |
-| RUNTIME-0914 | `IntersectionObserver.relativeToViewport` | WXML | UNVERIFIED | MISSING | — | — |
+| RUNTIME-0911 | `IntersectionObserver.disconnect` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0912 | `IntersectionObserver.observe` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0913 | `IntersectionObserver.relativeTo` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| RUNTIME-0914 | `IntersectionObserver.relativeToViewport` | WXML | UNVERIFIED | IMPLEMENTED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | RUNTIME-0915 | `TextNode.getBoxesForRange` | WXML | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0919 | `Worker.postMessage` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |
 | RUNTIME-0920 | `Worker.onMessage` | Worker / Ads / Khác (bổ sung) | UNVERIFIED | MISSING | — | — |

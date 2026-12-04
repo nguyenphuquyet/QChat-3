@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-04T06:18:06.090Z",
+  "generatedAt": "2026-12-04T06:22:33.545Z",
   "source": {
     "file": "wechat_miniprogram_runtime_functions_full.md",
     "url": "https://developers.weixin.qq.com/miniprogram/dev/api/",
@@ -25,9 +25,9 @@
   "counts": {
     "VERIFIED": 145,
     "BLOCKED": 45,
-    "IMPLEMENTED": 159,
+    "IMPLEMENTED": 163,
     "DEFERRED": 51,
-    "MISSING": 499,
+    "MISSING": 495,
     "NOT_APPLICABLE": 1,
     "UNSUPPORTED": 20,
     "PARTIAL": 8
@@ -3736,11 +3736,13 @@
         "packages/miniapp-service-runtime/src/api-host.ts",
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
       "testFiles": [
         "packages/miniapp-device-host/test/host.test.ts",
-        "packages/miniapp-service-runtime/test/api-host.test.ts"
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
       "limitations": "",
       "blocker": ""
@@ -17256,11 +17258,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0912",
@@ -17271,11 +17277,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0913",
@@ -17286,11 +17296,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0914",
@@ -17301,11 +17315,15 @@
       "version": null,
       "entryType": "class-method",
       "sourceClassification": "UNVERIFIED",
-      "status": "MISSING",
-      "implementationFiles": [],
-      "testFiles": [],
-      "limitations": "",
-      "blocker": "No implementation found in the audited JS, Dart, Kotlin or Swift sources."
+      "status": "IMPLEMENTED",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "testFiles": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+      "blocker": ""
     },
     {
       "id": "RUNTIME-0915",

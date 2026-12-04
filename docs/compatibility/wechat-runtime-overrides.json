@@ -792,6 +792,50 @@
     "implementationFiles": [],
     "testFiles": []
   },
+  "IntersectionObserver.disconnect": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.observe": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.relativeTo": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
+  "IntersectionObserver.relativeToViewport": {
+    "status": "IMPLEMENTED",
+    "blocker": "",
+    "limitations": "The observer measures once per observe()/relativeTo()/relativeToViewport() call through qchat.query and wx.getWindowInfo; margins expand the reference rect. It does not run a live scroll loop, and the options.initialRatio/thresholds fields are accepted but not applied, so a page that needs per-frame intersection updates should re-observe.",
+    "implementationFiles": [
+      "packages/miniapp-service-runtime/src/sdk.ts"
+    ],
+    "testFiles": [
+      "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+    ]
+  },
   "LogManager.debug": {
     "status": "IMPLEMENTED",
     "blocker": "",
