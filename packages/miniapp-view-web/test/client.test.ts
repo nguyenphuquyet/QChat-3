@@ -1058,6 +1058,139 @@ test("view.chrome draws the page background and text style", () => {
   if (!invalid.ok) assert.equal(invalid.error.code, "BRIDGE_INVALID_MESSAGE");
 });
 
+function chromeWithPullDown(
+  overrides: Record<string, unknown> = {},
+  navigation: Record<string, unknown> | null = chromeNavigation().navigation,
+): Record<string, unknown> {
+  return {
+    navigation,
+    pullDown: { enabled: true, backgroundColor: "#f5f5f5", textStyle: "dark", ...overrides },
+  };
+}
+
+test("view.chrome draws the page pull-down indicator", () => {
+  const { document, root, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithPullDown())));
+
+  const pull = root.querySelector("[data-qchat-pulldown]");
+  assert.ok(pull);
+  assert.equal(pull.getAttribute("role"), "progressbar");
+  assert.equal(pull.getAttribute("data-qchat-pulldown-state"), "idle");
+  assert.equal(pull.style?.properties.get("top"), BAR_TOP);
+  assert.equal(pull.style?.properties.get("background"), "#f5f5f5");
+  assert.equal(pull.style?.properties.get("color"), "#000000");
+  assert.equal(pull.style?.properties.get("height"), "0px");
+  assert.ok(pull.querySelector("[data-qchat-pulldown-spinner]"));
+  assert.ok(document.head.querySelector("#qchat-chrome-style")?.textContent.includes("overscroll-behavior-y"));
+
+  // A custom navigation style still gets the indicator, right under the status bar.
+  ok(client.receive(event("view.chrome", { navigation: null, pullDown: { enabled: true, backgroundColor: "#101010", textStyle: "light" } })));
+  const custom = root.querySelector("[data-qchat-pulldown]");
+  assert.equal(custom?.style?.properties.get("top"), "env(safe-area-inset-top, 24px)");
+  assert.equal(custom?.style?.properties.get("color"), "#ffffff");
+
+  // A snapshot without pull-down removes the indicator entirely.
+  ok(client.receive(event("view.chrome", { navigation: null })));
+  assert.equal(root.querySelector("[data-qchat-pulldown]"), null);
+});
+
+test("wx.startPullDownRefresh opens the WebView indicator and stop closes it", async () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithPullDown())));
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "page",
+        target: "",
+        command: "startPullDownRefresh",
+        params: {},
+      }),
+    ),
+  );
+  const pull = root.querySelector("[data-qchat-pulldown]");
+  assert.equal(pull?.style?.properties.get("height"), "50px");
+  assert.equal(pull?.getAttribute("data-qchat-pulldown-state"), "refreshing");
+
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "page",
+        target: "",
+        command: "stopPullDownRefresh",
+        params: {},
+      }),
+    ),
+  );
+  assert.equal(pull?.style?.properties.get("height"), "0px");
+  assert.equal(pull?.getAttribute("data-qchat-pulldown-state"), "idle");
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.deepEqual(
+    commandReplies(sent).map((reply) => [reply.commandId, reply.ok]),
+    [
+      ["c1", true],
+      ["c2", true],
+    ],
+  );
+});
+
+test("a page pull-down gesture shows the indicator and fires onPullDownRefresh", () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithPullDown())));
+
+  root.dispatchEvent(new FakeEvent("touchstart", { clientY: 10 }));
+  root.dispatchEvent(new FakeEvent("touchmove", { clientY: 110 }));
+  const pull = root.querySelector("[data-qchat-pulldown]");
+  // 100px of finger travel is damped to 50px, exactly the refresh threshold.
+  assert.equal(pull?.style?.properties.get("height"), "50px");
+  assert.equal(pull?.getAttribute("data-qchat-pulldown-state"), "pulling");
+
+  root.dispatchEvent(new FakeEvent("touchend", { clientY: 110 }));
+  assert.equal(pull?.getAttribute("data-qchat-pulldown-state"), "refreshing");
+  const fired = viewEvents(sent).at(-1);
+  assert.equal((fired?.payload as { handler?: string }).handler, "onPullDownRefresh");
+  assert.equal((fired?.payload as { type?: string }).type, "pulldownrefresh");
+
+  // The page closes the spinner with wx.stopPullDownRefresh; a short pull then
+  // springs back and fires nothing.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "page",
+        target: "",
+        command: "stopPullDownRefresh",
+        params: {},
+      }),
+    ),
+  );
+  root.dispatchEvent(new FakeEvent("touchstart", { clientY: 10 }));
+  root.dispatchEvent(new FakeEvent("touchmove", { clientY: 30 }));
+  root.dispatchEvent(new FakeEvent("touchend", { clientY: 30 }));
+  assert.equal(pull?.style?.properties.get("height"), "0px");
+  assert.equal(
+    viewEvents(sent).filter((entry) => (entry.payload as { handler?: string }).handler === "onPullDownRefresh").length,
+    1,
+  );
+});
+
+test("a page without enablePullDownRefresh ignores the gesture", () => {
+  const { root, sent, client } = setup();
+  ok(client.receive(event("view.render", tree(1, "home"))));
+  ok(client.receive(event("view.chrome", chromeWithPullDown({ enabled: false }))));
+
+  root.dispatchEvent(new FakeEvent("touchstart", { clientY: 0 }));
+  root.dispatchEvent(new FakeEvent("touchmove", { clientY: 200 }));
+  root.dispatchEvent(new FakeEvent("touchend", { clientY: 200 }));
+  assert.equal(viewEvents(sent).filter((entry) => (entry.payload as { handler?: string }).handler === "onPullDownRefresh").length, 0);
+  assert.equal(root.querySelector("[data-qchat-pulldown]")?.style?.properties.get("height"), "0px");
+});
+
 test("a custom navigation style hides the bar and removes the page padding", () => {
   const { document, root, client } = setup();
   ok(client.receive(event("view.render", tree(1, "home"))));

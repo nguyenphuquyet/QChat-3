@@ -75,10 +75,13 @@ const SOURCES: Record<string, string> = {
   `,
   "pages/scroll/scroll.js": `
     Page({
-      data: { tops: [], bottom: 0, size: null },
+      data: { tops: [], bottom: 0, size: null, pulls: 0, pullArgs: -1 },
       onPageScroll: function (res) { this.setData({ tops: this.data.tops.concat([res.scrollTop]) }); },
       onReachBottom: function () { this.setData({ bottom: this.data.bottom + 1 }); },
-      onResize: function (res) { this.setData({ size: res.size }); }
+      onResize: function (res) { this.setData({ size: res.size }); },
+      onPullDownRefresh: function () {
+        this.setData({ pulls: this.data.pulls + 1, pullArgs: arguments.length });
+      }
     });
   `,
   "pages/evil/evil.js": `
@@ -246,6 +249,7 @@ test("view-driven page lifecycles receive their plain argument", () => {
   assert.equal(runtime.pageLifecycle("onResize", { size: { windowWidth: 390, windowHeight: 600 } }).ok, true);
   assert.equal(runtime.pageLifecycle("onReachBottom", {}).ok, true);
   assert.equal(runtime.pageLifecycle("onPageScroll", { scrollTop: 30 }).ok, true);
+  assert.equal(runtime.pageLifecycle("onPullDownRefresh", {}).ok, true);
 
   const page = engine.evaluate("getCurrentPages()[0].data", "check.js");
   assert.equal(page.ok, true);
@@ -253,9 +257,12 @@ test("view-driven page lifecycles receive their plain argument", () => {
     tops: [24, 30],
     bottom: 1,
     size: { windowWidth: 390, windowHeight: 600 },
+    pulls: 1,
+    // WeChat calls onPullDownRefresh with no argument.
+    pullArgs: 0,
   });
 
-  // A page only accepts the four view lifecycles, even if it has onLoad.
+  // A page only accepts the five view lifecycles, even if it has onLoad.
   const refused = runtime.pageLifecycle("onLoad" as never, {});
   assert.equal(refused.ok, true);
   assert.equal((refused.value as { ok: boolean }).ok, false);

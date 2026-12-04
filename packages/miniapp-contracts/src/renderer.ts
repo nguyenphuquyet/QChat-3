@@ -309,16 +309,29 @@ export interface ViewBackground {
   textStyle: "dark" | "light";
 }
 
+/** The page's pull-down refresh gesture and the indicator it draws. */
+export interface ViewPullDownRefresh {
+  /** `enablePullDownRefresh` from the page config. A disabled page never pulls. */
+  enabled: boolean;
+  /** Background behind the indicator, `#RRGGBB`. */
+  backgroundColor: string;
+  /** Indicator colour: `dark` on light backgrounds, `light` on dark ones. */
+  textStyle: "dark" | "light";
+}
+
 export interface ViewChrome {
   navigation: ViewNavigationBarChrome | null;
   /** Absent on hosts that predate PHASE 3 tab bars, and `null` off tab pages. */
   tabBar?: ViewTabBar | null;
   /** Absent on hosts that predate PHASE 3 page background control. */
   background?: ViewBackground | null;
+  /** Absent on hosts that predate the PHASE 3 pull-down indicator. */
+  pullDown?: ViewPullDownRefresh | null;
 }
 
-const CHROME_KEYS = ["navigation", "tabBar", "background"] as const;
+const CHROME_KEYS = ["navigation", "tabBar", "background", "pullDown"] as const;
 const BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"] as const;
+const PULL_DOWN_KEYS = ["enabled", "backgroundColor", "textStyle"] as const;
 const NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"] as const;
 const TAB_BAR_KEYS = [
   "visible",
@@ -396,6 +409,14 @@ function validBackground(value: unknown): value is ViewBackground {
   return true;
 }
 
+function validPullDown(value: unknown): value is ViewPullDownRefresh {
+  if (!isPlainRecord(value)) return false;
+  if (!hasOnlyKeys(value, PULL_DOWN_KEYS)) return false;
+  if (typeof value.enabled !== "boolean") return false;
+  if (typeof value.backgroundColor !== "string" || !CHROME_HEX_COLOR.test(value.backgroundColor)) return false;
+  return value.textStyle === "dark" || value.textStyle === "light";
+}
+
 /** Validate an untrusted chrome snapshot before it reaches the DOM. */
 export function validateViewChrome(value: unknown): value is ViewChrome {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -403,6 +424,7 @@ export function validateViewChrome(value: unknown): value is ViewChrome {
   if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
   if (chrome.tabBar !== undefined && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
   if (chrome.background !== undefined && chrome.background !== null && !validBackground(chrome.background)) return false;
+  if (chrome.pullDown !== undefined && chrome.pullDown !== null && !validPullDown(chrome.pullDown)) return false;
   if (chrome.navigation === null) return true;
   if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
   const navigation = chrome.navigation as Record<string, unknown>;

@@ -64,8 +64,10 @@ architecture.
    (text/icons/colours/badge/red dot, `onTabItemTap`, and the `wx.*TabBar*`
    control APIs). The page background (`window`/page colours, overscroll colours
    and text style, `wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) is part
-   of the same WebView-drawn chrome. There is still no Flutter/Material title,
-   tab bar or background surface
+   of the same WebView-drawn chrome, together with the pull-down refresh
+   indicator (`enablePullDownRefresh`, the touch gesture and
+   `wx.startPullDownRefresh`/`wx.stopPullDownRefresh`). There is still no
+   Flutter/Material title, tab bar, background or pull-down surface
    (ADR 041/044 and the ADR 044 amendments).
 9. The system/runtime surface is implemented against host-measured values:
    `getSystemInfo(Async)`, `getDeviceInfo`, `getAppBaseInfo`, launch/enter/account

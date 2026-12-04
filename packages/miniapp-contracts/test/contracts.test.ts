@@ -354,6 +354,25 @@ test("chrome snapshots carry a validated page background", () => {
   assert.equal(validateViewChrome({ navigation, background: { ...background, extra: 1 } }), false);
 });
 
+test("chrome snapshots carry a validated pull-down configuration", () => {
+  const navigation = {
+    visible: true,
+    title: "Chat",
+    backgroundColor: "#ffffff",
+    frontColor: "#000000",
+    loading: false,
+    back: false,
+  };
+  const pullDown = { enabled: true, backgroundColor: "#f5f5f5", textStyle: "dark" as const };
+  assert.equal(validateViewChrome({ navigation, pullDown }), true);
+  assert.equal(validateViewChrome({ navigation, pullDown: null }), true);
+  assert.equal(validateViewChrome({ navigation, pullDown: { ...pullDown, enabled: false } }), true);
+  assert.equal(validateViewChrome({ navigation, pullDown: { ...pullDown, enabled: "yes" } }), false);
+  assert.equal(validateViewChrome({ navigation, pullDown: { ...pullDown, backgroundColor: "grey" } }), false);
+  assert.equal(validateViewChrome({ navigation, pullDown: { ...pullDown, textStyle: "auto" } }), false);
+  assert.equal(validateViewChrome({ navigation, pullDown: { ...pullDown, extra: 1 } }), false);
+});
+
 test("navigator requests accept only the documented open types and targets", () => {
   assert.deepEqual([...NAVIGATOR_OPEN_TYPES], ["navigate", "redirect", "switchTab", "reLaunch", "navigateBack"]);
   assert.deepEqual([...NAVIGATOR_TARGETS], ["self", "miniProgram"]);

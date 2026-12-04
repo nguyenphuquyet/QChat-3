@@ -34,7 +34,13 @@ export type PageLifecycle = (typeof PAGE_LIFECYCLE)[number];
  * navigation stack. WeChat calls these with the plain argument object, never
  * with a DOM event envelope, so the host must not wrap them.
  */
-export const PAGE_VIEW_LIFECYCLE = ["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"] as const;
+export const PAGE_VIEW_LIFECYCLE = [
+  "onPageScroll",
+  "onReachBottom",
+  "onResize",
+  "onTabItemTap",
+  "onPullDownRefresh",
+] as const;
 export type PageViewLifecycle = (typeof PAGE_VIEW_LIFECYCLE)[number];
 
 export function isPageViewLifecycle(name: string): name is PageViewLifecycle {

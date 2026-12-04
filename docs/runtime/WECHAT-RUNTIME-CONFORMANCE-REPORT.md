@@ -15,14 +15,14 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 
 | Suite | Số test | Kết quả |
 | --- | --- | --- |
-| `@qchat/miniapp-contracts` | 75 | pass |
+| `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
 | `@qchat/miniapp-service-runtime` | 146 | pass |
 | `@qchat/miniapp-view-runtime` | 115 | pass |
-| `@qchat/miniapp-view-web` | 58 | pass |
-| `@qchat/miniapp-device-host` | 42 | pass |
+| `@qchat/miniapp-view-web` | 62 | pass |
+| `@qchat/miniapp-device-host` | 44 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **651** | **fail 0** |
+| **Tổng** | **658** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -63,6 +63,12 @@ Test hành vi mới trong lượt này:
   `window`; WebView ghi `background-color`, biến overscroll và
   `data-background-text-style` lên `<html>`; `<page-meta>` khai báo lại nền là
   writer mới hơn state `wx`.
+- Pull-down refresh PHASE 3: `view.chrome` mang `pullDown` từ
+  `enablePullDownRefresh` (nền và text style lấy từ nền trang); WebView dựng
+  indicator dưới nav bar, kéo theo gesture (giảm tốc 0.5, ngưỡng 50 px) và phát
+  `onPullDownRefresh`; `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng
+  indicator; device-host route `qchat.page` thành `view.command` thay vì đẩy
+  sang Dart.
 
 ## 2. Tương thích theo section
 
@@ -104,7 +110,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   event có kết quả. Navigation bar và tab bar cấp app được WebView vẽ từ
   `view.chrome`; QChat không thêm native bar/Material surface. Tab bar vẽ text,
   icon, badge/red dot, vị trí và chạm tab phát `onTabItemTap`. Nền trang
-  (`wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) cũng do WebView vẽ.
+  (`wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) cũng do WebView vẽ;
+  pull-down refresh (indicator và gesture) cũng nằm trong WebView.
 - **System**: system/device/app/window info, setting, authorize setting,
   account info, launch/enter options, `canIUse`, base64.
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,

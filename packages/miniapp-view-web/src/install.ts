@@ -16,7 +16,7 @@
 
 import { miniAppError, type BridgeBinding } from "@qchat/miniapp-contracts";
 import { createViewClient, isViewBinding, type ViewClient, type ViewClientResult } from "./client.js";
-import { VIEW_ROOT_ID, type DomDocumentLike } from "./dom.js";
+import { VIEW_ROOT_ID, type DomDocumentLike, type DomEventLike } from "./dom.js";
 
 /** Name of the object `addWebMessageListener` injects into the page. */
 export const VIEW_BRIDGE_OBJECT = "qchatViewBridge";
@@ -32,8 +32,8 @@ export interface BrowserWindowLike {
   readonly scrollX?: number;
   readonly scrollY?: number;
   readonly pageYOffset?: number;
-  addEventListener?(type: string, listener: () => void): void;
-  removeEventListener?(type: string, listener: () => void): void;
+  addEventListener?(type: string, listener: (event: DomEventLike) => void): void;
+  removeEventListener?(type: string, listener: (event: DomEventLike) => void): void;
   qchatViewBridge?: ViewBridgeChannel;
   __qchatView?: BrowserViewHandle;
   /**

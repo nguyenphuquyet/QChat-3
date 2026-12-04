@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit e3e3c50
+Generated: 2026-12-04 — commit f4a84f8
 
 ### Theo trạng thái
 
@@ -658,6 +658,7 @@ Generated: 2026-12-04 — commit e3e3c50
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 5: pull-down refresh do WebView vẽ — `ViewPullDownRefresh` trong `view.chrome` từ `enablePullDownRefresh` của page config (màu nền/text style theo nền trang), `chrome.ts` dựng indicator dưới nav bar, `client.ts` theo dõi gesture chạm và phát `onPullDownRefresh`, `wx.startPullDownRefresh`/`wx.stopPullDownRefresh` mở/đóng indicator, device-host route `qchat.page` thành `view.command` thay vì đẩy sang Dart | PHASE 3 | Không đổi trạng thái (start/stop đã VERIFIED); bổ sung hành vi | `pnpm --filter @qchat/miniapp-contracts test` (76), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (62), `@qchat/miniapp-device-host` (44), `@qchat/miniapp-test-harness` (63) | Chưa xác minh trên thiết bị; gesture dùng touch event của WebView, chưa có kiểm thử iOS rubber-band |
 | 2026-12-04 | không rõ | PHASE 3 slice 4: nền trang do WebView vẽ — `wx.setBackgroundColor` (kèm `backgroundColorTop`/`backgroundColorBottom`) và `wx.setBackgroundTextStyle`; `ViewBackground` trong `view.chrome`, client áp `background-color`/`data-background-text-style`/biến overscroll, device-host giữ state theo trang và `<page-meta>` là writer mới hơn | PHASE 3 | MISSING → VERIFIED 2 | `pnpm --filter @qchat/miniapp-contracts test` (75), `@qchat/miniapp-service-runtime` (146), `@qchat/miniapp-view-web` (58), `@qchat/miniapp-device-host` (42) | Chưa xác minh trên thiết bị; API host chỉ phát `host.background` |
 | 2026-12-04 | không rõ | PHASE 3 slice 3: hoàn thiện `wx.createAnimation` với các method 2D/3D và offset còn thiếu (`translate3d`, `rotate3d`, `scale3d`, `scaleZ`, `skew`, `matrix`, `matrix3d`, `top`, `right`, `bottom`, `left`); View Runtime dựng transform Web Animations + ghi `left/right/top/bottom` khi không có Web Animations | PHASE 3 | MISSING → VERIFIED 11 | `pnpm --filter @qchat/miniapp-service-runtime test` (145 pass), `@qchat/miniapp-view-runtime` (115 pass) | Chưa có xác minh trên thiết bị; `matrix`/`matrix3d` thay thế transform tổng hợp |
 | 2026-12-04 | không rõ | PHASE 3 slice 2: tab bar cấp app do WebView tự vẽ từ `app.json` `tabBar` (text/icon/selectedIcon, màu, viền, vị trí top/bottom, badge/red dot), `onTabItemTap` khi chạm tab (kể cả tab đang mở), `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/`removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot`; `TAB_BAR_EVENT_HANDLER`/`ViewTabBar` trong contracts, `chrome.ts` trong view-web, `TabBarState`/`readTabBarConfig`/`tabBarRequest`/`applyTabBarEvent` trong device-host, event + harness | PHASE 3 | MISSING → VERIFIED 8 | `pnpm test:miniapp` (643 pass: contracts 74, compiler 152, service 144, view-runtime 113, view-web 57, device-host 40, harness 63) | `getTabBar` (custom tab bar component) và xác minh trên thiết bị vẫn còn thiếu; `tabBar.custom` không vẽ tab bar host |

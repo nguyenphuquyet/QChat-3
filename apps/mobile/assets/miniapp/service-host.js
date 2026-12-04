@@ -122,7 +122,13 @@
   }
 
   // packages/miniapp-contracts/src/lifecycle.ts
-  var PAGE_VIEW_LIFECYCLE = ["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"];
+  var PAGE_VIEW_LIFECYCLE = [
+    "onPageScroll",
+    "onReachBottom",
+    "onResize",
+    "onTabItemTap",
+    "onPullDownRefresh"
+  ];
   function isPageViewLifecycle(name) {
     return PAGE_VIEW_LIFECYCLE.includes(name);
   }
@@ -4971,14 +4977,17 @@ true;`;
   // not the DOM event wrapper that tap handlers receive. Keeping this separate
   // from __qchatDeliver means a tap and onPageScroll can never share a shape.
   globalThis.__qchatPageLifecycle = function (handler, arg) {
-    if (["onPageScroll", "onReachBottom", "onResize", "onTabItemTap"].indexOf(handler) === -1) {
+    if (["onPageScroll", "onReachBottom", "onResize", "onTabItemTap", "onPullDownRefresh"].indexOf(handler) === -1) {
       return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
     }
     var page = stack[stack.length - 1];
     if (!page) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
     var callback = pageOptions(page)[handler];
     if (typeof callback !== "function") return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
-    callback.call(page, clone(arg === undefined || arg === null ? {} : arg));
+    // WeChat calls onPullDownRefresh with no argument; the other view
+    // lifecycles receive the argument object itself.
+    if (handler === "onPullDownRefresh") callback.call(page);
+    else callback.call(page, clone(arg === undefined || arg === null ? {} : arg));
     return { ok: true };
   };
 
@@ -6919,6 +6928,16 @@ true;`;
         textStyle
       };
     }
+    function pullDownFor(pageId) {
+      const record = pageId === null ? void 0 : openPages.get(pageId);
+      if (!record) return null;
+      const background = backgroundFor(pageId);
+      return {
+        enabled: record.page.config.enablePullDownRefresh === true,
+        backgroundColor: background?.color ?? DEFAULT_BACKGROUND,
+        textStyle: background?.textStyle ?? "dark"
+      };
+    }
     function readTabBarConfig() {
       const raw = pkg.app.tabBar;
       if (!isRecord2(raw) || raw.custom === true) return null;
@@ -6979,14 +6998,15 @@ true;`;
     function chromeFor(pageId) {
       const tabBar = tabBarFor(pageId);
       const background = backgroundFor(pageId);
-      if (pageId === null) return { navigation: null, tabBar, background };
+      const pullDown = pullDownFor(pageId);
+      if (pageId === null) return { navigation: null, tabBar, background, pullDown };
       const record = openPages.get(pageId);
-      if (!record) return { navigation: null, tabBar, background };
+      if (!record) return { navigation: null, tabBar, background, pullDown };
       const page = record.page.config;
       const appWindow = isRecord2(pkg.app.window) ? pkg.app.window : {};
       const meta = pageMetaByPage.get(pageId) ?? null;
       const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-      if (style === "custom") return { navigation: null, tabBar, background };
+      if (style === "custom") return { navigation: null, tabBar, background, pullDown };
       const state = navigationState(pageId);
       const configTitle = typeof page.navigationBarTitleText === "string" ? page.navigationBarTitleText : typeof appWindow.navigationBarTitleText === "string" ? appWindow.navigationBarTitleText : "";
       const title = state.title ?? (meta?.navigationBarTitleText !== void 0 ? meta.navigationBarTitleText : configTitle);
@@ -7006,7 +7026,8 @@ true;`;
           back: pageDepth > 1
         },
         tabBar,
-        background
+        background,
+        pullDown
       };
     }
     function pushChrome() {
@@ -7224,6 +7245,14 @@ true;`;
     }
     function planViewCommand(method, params) {
       const commandId = `c${commandSeq + 1}`;
+      if (method === "qchat.page") {
+        const command2 = params.command;
+        if (typeof command2 !== "string" || command2.length === 0 || command2.length > 32) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "command must be a non-empty string." } };
+        }
+        const args = isRecord2(params.params) ? params.params : {};
+        return { command: { commandId, tag: "page", target: "", command: command2, params: args } };
+      }
       if (method === "qchat.query") {
         const selector = params.selector;
         if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {

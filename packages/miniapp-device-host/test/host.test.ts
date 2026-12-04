@@ -1217,3 +1217,92 @@ test("a page-meta that re-declares the background becomes the newer writer", () 
   const painted = must(device.command("event", tap("background")));
   assert.equal(chromeBackgroundOf(painted)?.color, "#101010");
 });
+
+interface ChromePullDown {
+  enabled: boolean;
+  backgroundColor: string;
+  textStyle: "dark" | "light";
+}
+
+function chromePullDownOf(envelope: DeviceEnvelope): ChromePullDown {
+  const message = envelope.messages.filter((entry) => entry.kind === "view.chrome").at(-1);
+  assert.ok(message, `expected a view.chrome message, got ${envelope.messages.map((entry) => entry.kind).join(",")}`);
+  const pullDown = (message.payload as { pullDown?: ChromePullDown | null }).pullDown;
+  assert.ok(pullDown, "expected a pull-down configuration");
+  return pullDown;
+}
+
+/** One page that enables pull-down refresh and one that does not. */
+function pullDownFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX, ABOUT], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: JSON.stringify({
+      enablePullDownRefresh: true,
+      backgroundColor: "#eeeeee",
+      backgroundTextStyle: "dark",
+    }),
+    [`${INDEX}.wxml`]: '<view><text class="pulls">{{pulls}}</text></view>',
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { pulls: 0 },
+      onPullDownRefresh() { this.setData({ pulls: this.data.pulls + 1 }); },
+      background() { wx.setBackgroundColor({ backgroundColor: "#101010" }); },
+      backgroundStyle() { wx.setBackgroundTextStyle({ textStyle: "light" }); },
+      start() { wx.startPullDownRefresh(); },
+      openAbout() { wx.navigateTo({ url: "/${ABOUT}" }); },
+    });`,
+    [`${ABOUT}.json`]: "{}",
+    [`${ABOUT}.wxml`]: "<view><text>about</text></view>",
+    [`${ABOUT}.wxss`]: "",
+    [`${ABOUT}.js`]: "Page({});",
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`pull-down fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("only a page with enablePullDownRefresh offers the pull-down gesture", () => {
+  const device = createDeviceHost(config({ files: pullDownFixture() }));
+  const opened = must(device.command("open", {}));
+  assert.deepEqual(chromePullDownOf(opened), {
+    enabled: true,
+    backgroundColor: "#eeeeee",
+    textStyle: "dark",
+  });
+
+  // The page background is the indicator background, so wx.setBackground* moves both.
+  const painted = must(device.command("event", tap("background")));
+  assert.deepEqual(chromePullDownOf(painted), {
+    enabled: true,
+    backgroundColor: "#101010",
+    textStyle: "dark",
+  });
+  const styled = must(device.command("event", tap("backgroundStyle")));
+  assert.equal(chromePullDownOf(styled).textStyle, "light");
+
+  // A page without the switch still gets a snapshot, but the gesture is off.
+  const about = must(device.command("event", tap("openAbout")));
+  assert.deepEqual(chromePullDownOf(about), {
+    enabled: false,
+    backgroundColor: "#ffffff",
+    textStyle: "dark",
+  });
+});
+
+test("wx.startPullDownRefresh reaches the page handler and the WebView", () => {
+  const device = createDeviceHost(config({ files: pullDownFixture() }));
+  must(device.command("open", {}));
+
+  const started = must(device.command("event", tap("start")));
+  assert.ok(
+    started.messages.some(
+      (entry) =>
+        entry.kind === "view.command" &&
+        (entry.payload as { command?: string }).command === "startPullDownRefresh",
+    ),
+  );
+});
+

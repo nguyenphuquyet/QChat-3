@@ -485,6 +485,22 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   }
 
   /**
+   * The pull-down gesture state for one page. `enablePullDownRefresh` is the
+   * page config switch; the indicator sits on the page background, so it
+   * inherits that background's colour and text style.
+   */
+  function pullDownFor(pageId: string | null): ViewChrome["pullDown"] {
+    const record = pageId === null ? undefined : openPages.get(pageId);
+    if (!record) return null;
+    const background = backgroundFor(pageId);
+    return {
+      enabled: record.page.config.enablePullDownRefresh === true,
+      backgroundColor: background?.color ?? DEFAULT_BACKGROUND,
+      textStyle: background?.textStyle ?? "dark",
+    };
+  }
+
+  /**
    * The app-level tab bar config. A `custom: true` tab bar is drawn by the app's
    * own component, so this host draws nothing and the control APIs report that
    * there is no host tab bar.
@@ -557,14 +573,15 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
   function chromeFor(pageId: string | null): ViewChrome {
     const tabBar = tabBarFor(pageId);
     const background = backgroundFor(pageId);
-    if (pageId === null) return { navigation: null, tabBar, background };
+    const pullDown = pullDownFor(pageId);
+    if (pageId === null) return { navigation: null, tabBar, background, pullDown };
     const record = openPages.get(pageId);
-    if (!record) return { navigation: null, tabBar, background };
+    if (!record) return { navigation: null, tabBar, background, pullDown };
     const page = record.page.config;
     const appWindow = isRecord(pkg.app.window) ? pkg.app.window : {};
     const meta = pageMetaByPage.get(pageId) ?? null;
     const style = meta?.navigationStyle ?? page.navigationStyle ?? appWindow.navigationStyle;
-    if (style === "custom") return { navigation: null, tabBar, background };
+    if (style === "custom") return { navigation: null, tabBar, background, pullDown };
     const state = navigationState(pageId);
     const configTitle =
       typeof page.navigationBarTitleText === "string"
@@ -599,6 +616,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       },
       tabBar,
       background,
+      pullDown,
     };
   }
 
@@ -844,6 +862,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     params: Record<string, unknown>,
   ): { command: ViewCommand } | { error: { code: ErrorCode; message: string } } | null {
     const commandId = `c${commandSeq + 1}`;
+    if (method === "qchat.page") {
+      const command = params.command;
+      if (typeof command !== "string" || command.length === 0 || command.length > 32) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "command must be a non-empty string." } };
+      }
+      const args = isRecord(params.params) ? params.params : {};
+      return { command: { commandId, tag: "page", target: "", command, params: args } };
+    }
     if (method === "qchat.query") {
       const selector = params.selector;
       if (typeof selector !== "string" || selector.length === 0 || selector.length > 512) {

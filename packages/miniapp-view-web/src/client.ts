@@ -61,8 +61,9 @@ import {
   type BrowserDomAdapter,
   type DomDocumentLike,
   type DomElementLike,
+  type DomEventLike,
 } from "./dom.js";
-import { createViewChrome, type ViewChromeController } from "./chrome.js";
+import { PULL_DOWN_THRESHOLD, createViewChrome, type ViewChromeController } from "./chrome.js";
 
 export type ViewClientStatus =
   | "ready"
@@ -94,9 +95,9 @@ export interface ViewClientOptions {
     pageYOffset?: number;
     innerWidth?: number;
     innerHeight?: number;
-    /** The browser window emits `scroll` and `resize`; a test fake may omit it. */
-    addEventListener?: (type: string, listener: () => void) => void;
-    removeEventListener?: (type: string, listener: () => void) => void;
+    /** The browser window emits `scroll`, `resize` and touch gestures; a test fake may omit it. */
+    addEventListener?: (type: string, listener: (event: DomEventLike) => void) => void;
+    removeEventListener?: (type: string, listener: (event: DomEventLike) => void) => void;
   };
   now?: () => number;
   maxNodes?: number;
@@ -243,6 +244,15 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   // page callback with the plain argument (no DOM event wrapper).
   let lastPageScrollTop = 0;
   let reachedBottom = false;
+  // Page pull-down. The gesture belongs to the WebView: it draws the indicator
+  // and tells the host to call onPullDownRefresh; `wx.stopPullDownRefresh` is the
+  // page closing it again.
+  const PULL_DOWN_DAMPING = 0.5;
+  const PULL_DOWN_MAX = 120;
+  let pullDownEnabled = false;
+  let pullStartY: number | null = null;
+  let pullDistance = 0;
+  let pullRefreshing = false;
   const scrollTargetIsWindow =
     options.window !== undefined && typeof options.window.addEventListener === "function";
   const scrollTarget = scrollTargetIsWindow && options.window ? options.window : options.root;
@@ -263,14 +273,21 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   function sendPageLifecycle(
-    handler: "onPageScroll" | "onReachBottom" | "onResize",
+    handler: "onPageScroll" | "onReachBottom" | "onResize" | "onPullDownRefresh",
     arg: Record<string, unknown>,
   ): void {
     if (destroyed || transportLost || session.pageId() === null) return;
     send(
       envelope(VIEW_INPUT_EVENT, {
         handler,
-        type: handler === "onReachBottom" ? "reachbottom" : handler === "onResize" ? "resize" : "scroll",
+        type:
+          handler === "onReachBottom"
+            ? "reachbottom"
+            : handler === "onResize"
+              ? "resize"
+              : handler === "onPullDownRefresh"
+                ? "pulldownrefresh"
+                : "scroll",
         detail: arg,
         dataset: {},
         catch: false,
@@ -304,7 +321,65 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     });
   }
 
+  function pointY(event: DomEventLike): number | null {
+    const touch = event.touches?.[0] ?? event.changedTouches?.[0];
+    if (touch && typeof touch.clientY === "number") return touch.clientY;
+    return typeof event.clientY === "number" ? event.clientY : null;
+  }
+
+  function setPullDown(distance: number, refreshing: boolean): void {
+    pullDistance = distance;
+    pullRefreshing = refreshing;
+    chromeController.setPullDown(distance, refreshing);
+  }
+
+  function resetPullDown(): void {
+    pullStartY = null;
+    setPullDown(0, false);
+  }
+
+  function handlePullStart(event: DomEventLike): void {
+    if (!pullDownEnabled || pullRefreshing) return;
+    const y = pointY(event);
+    if (y === null || pageScrollTop() > 0) return;
+    pullStartY = y;
+  }
+
+  function handlePullMove(event: DomEventLike): void {
+    if (!pullDownEnabled || pullRefreshing || pullStartY === null) return;
+    if (pageScrollTop() > 0) {
+      pullStartY = null;
+      setPullDown(0, false);
+      return;
+    }
+    const y = pointY(event);
+    if (y === null) return;
+    const delta = y - pullStartY;
+    if (delta <= 0) {
+      setPullDown(0, false);
+      return;
+    }
+    // The indicator follows the finger at half speed, like WeChat's rubber band.
+    setPullDown(Math.min(PULL_DOWN_MAX, Math.round(delta * PULL_DOWN_DAMPING)), false);
+    event.preventDefault?.();
+  }
+
+  function handlePullEnd(): void {
+    if (!pullDownEnabled || pullStartY === null) return;
+    pullStartY = null;
+    if (pullDistance < PULL_DOWN_THRESHOLD) {
+      setPullDown(0, false);
+      return;
+    }
+    setPullDown(PULL_DOWN_THRESHOLD, true);
+    sendPageLifecycle("onPullDownRefresh", {});
+  }
+
   scrollTarget.addEventListener?.("scroll", handlePageScroll);
+  scrollTarget.addEventListener?.("touchstart", handlePullStart);
+  scrollTarget.addEventListener?.("touchmove", handlePullMove);
+  scrollTarget.addEventListener?.("touchend", handlePullEnd);
+  scrollTarget.addEventListener?.("touchcancel", handlePullEnd);
   if (scrollTargetIsWindow) options.window?.addEventListener?.("resize", handlePageResize);
 
   function applyRender(payload: Record<string, unknown>): ViewClientResult {
@@ -325,6 +400,7 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (payload.update.kind === "tree") {
       lastPageScrollTop = 0;
       reachedBottom = false;
+      resetPullDown();
     }
     let status: ViewClientStatus;
     try {
@@ -587,8 +663,15 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function runPageCommand(command: ViewCommand):
     | { ok: true; result: Record<string, unknown> }
     | { ok: false; error: { code: string; message: string } } {
-    if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
-      // The pull-down gesture is the page's; the SDK calls onPullDownRefresh.
+    if (command.command === "startPullDownRefresh") {
+      // `wx.startPullDownRefresh` shows the same indicator as the gesture and
+      // the SDK already invoked onPullDownRefresh; the page closes it with
+      // `wx.stopPullDownRefresh`.
+      setPullDown(PULL_DOWN_THRESHOLD, true);
+      return { ok: true, result: {} };
+    }
+    if (command.command === "stopPullDownRefresh") {
+      resetPullDown();
       return { ok: true, result: {} };
     }
     if (command.command !== "scrollTo") {
@@ -734,6 +817,11 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
       return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
     }
     chromeController.apply(payload);
+    pullDownEnabled = payload.pullDown?.enabled === true;
+    if (!pullDownEnabled) {
+      pullStartY = null;
+      setPullDown(0, false);
+    }
     applyBackground(payload.background ?? null);
     return { ok: true, status: "chrome" };
   }
@@ -762,6 +850,10 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     if (destroyed) return { ok: true, status: "destroyed" };
     destroyed = true;
     scrollTarget.removeEventListener?.("scroll", handlePageScroll);
+    scrollTarget.removeEventListener?.("touchstart", handlePullStart);
+    scrollTarget.removeEventListener?.("touchmove", handlePullMove);
+    scrollTarget.removeEventListener?.("touchend", handlePullEnd);
+    scrollTarget.removeEventListener?.("touchcancel", handlePullEnd);
     if (scrollTargetIsWindow) options.window?.removeEventListener?.("resize", handlePageResize);
     failPendingNavigations("The page is closed.");
     resetPageMeta(false);
@@ -778,6 +870,8 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   function clearPage(): ViewClientResult {
     failPendingNavigations("The page was closed.");
     resetPageMeta(false);
+    resetPullDown();
+    pullDownEnabled = false;
     chromeController.clear();
     session.clear();
     return { ok: true, status: "destroyed" };

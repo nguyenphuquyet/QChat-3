@@ -6286,7 +6286,12 @@ into Web Animations frames by the View Runtime. PHASE 3 also delivered the page
 background: the WebView paints `window`/page background plus `backgroundColorTop`/
 `backgroundColorBottom` from the same `view.chrome` snapshot, and
 `wx.setBackgroundColor`/`wx.setBackgroundTextStyle` update it per page, with a
-new `<page-meta>` background declaration treated as the newer writer. PHASE 1
+new `<page-meta>` background declaration treated as the newer writer. PHASE 3
+also delivered the page pull-down refresh: the WebView draws the indicator under
+the navigation bar from `enablePullDownRefresh`, follows the touch gesture at
+half speed and fires `onPullDownRefresh` past 50 px, while
+`wx.startPullDownRefresh`/`wx.stopPullDownRefresh` open and close the same
+indicator; `qchat.page` is now routed to the WebView as a `view.command`. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6300,8 +6305,8 @@ still misses
 - The Dart host currently answers only `wx.showToast`; network, media, location
   and socket operations on a real device still need adapters. Those APIs stay
   `MISSING`/runtime-verified only, never device-verified.
-- The navigation bar, the app-level tab bar and the page background are drawn by
-  the WebView itself
+- The navigation bar, the app-level tab bar, the page background and the
+  pull-down indicator are drawn by the WebView itself
   (not a Flutter/Material surface). `tabBar.custom: true` means the app component
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
@@ -6314,7 +6319,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (651 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (658 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

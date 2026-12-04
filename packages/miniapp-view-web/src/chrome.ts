@@ -22,6 +22,7 @@ import {
   type PageMeta,
   type ViewChrome,
   type ViewNavigationBarChrome,
+  type ViewPullDownRefresh,
   type ViewTabBar,
   type ViewTabBarItem,
 } from "@qchat/miniapp-contracts";
@@ -31,6 +32,8 @@ import { VIEW_ROOT_ID, type DomDocumentLike, type DomElementLike } from "./dom.j
 export const CHROME_BAR_HEIGHT = 44;
 /** Height of one tab-bar row. */
 export const TAB_BAR_HEIGHT = 50;
+/** How far the page must be pulled before releasing starts a refresh. */
+export const PULL_DOWN_THRESHOLD = 50;
 /** Android WebViews report no safe-area inset; 24px matches a common status bar. */
 const SAFE_TOP = "env(safe-area-inset-top, 24px)";
 const ROOT_PADDING = `calc(${SAFE_TOP} + ${CHROME_BAR_HEIGHT}px)`;
@@ -40,6 +43,7 @@ const STYLE_ID = "qchat-chrome-style";
 const STYLE_TEXT =
   `#${VIEW_ROOT_ID}{padding-top:var(${TOP_VARIABLE}, 0px);` +
   `padding-bottom:var(${BOTTOM_VARIABLE}, 0px);box-sizing:border-box}` +
+  "html{overscroll-behavior-y:contain}" +
   "@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
 
 export interface ViewChromeOptions {
@@ -56,6 +60,12 @@ export interface ViewChromeController {
   applyPageMeta(meta: PageMeta): void;
   /** Drop a page-meta override (a page transition). */
   resetPageMeta(): void;
+  /**
+   * Move the page pull-down indicator. `distance` is the dragged height in
+   * pixels; `refreshing` pins it open at the refresh threshold. A page without
+   * `enablePullDownRefresh` ignores the call.
+   */
+  setPullDown(distance: number, refreshing: boolean): void;
   /** Remove the chrome (page closed) but keep the controller reusable. */
   clear(): void;
   /** Remove the chrome and the style element. */
@@ -97,6 +107,10 @@ function visibleTabBar(base: ViewChrome): ViewTabBar | null {
   return tabBar;
 }
 
+function visiblePullDown(base: ViewChrome): ViewPullDownRefresh | null {
+  return base.pullDown ?? null;
+}
+
 export function createViewChrome(
   document: DomDocumentLike,
   root: DomElementLike,
@@ -109,6 +123,10 @@ export function createViewChrome(
   let back: DomElementLike | null = null;
   let loading: DomElementLike | null = null;
   let tabBar: DomElementLike | null = null;
+  let pullDown: DomElementLike | null = null;
+  let pullSpinner: DomElementLike | null = null;
+  let pullDistance = 0;
+  let pullRefreshing = false;
   let style: DomElementLike | null = null;
   let styleHost: DomElementLike | null = null;
   let pendingBack = false;
@@ -376,18 +394,85 @@ export function createViewChrome(
     }
   }
 
+  function applyPullDownGeometry(): void {
+    if (!pullDown) return;
+    const height = pullRefreshing ? Math.max(pullDistance, PULL_DOWN_THRESHOLD) : pullDistance;
+    set(pullDown, "height", `${height}px`);
+    pullDown.setAttribute(
+      "data-qchat-pulldown-state",
+      pullRefreshing ? "refreshing" : height > 0 ? "pulling" : "idle",
+    );
+  }
+
+  function removePullDown(): void {
+    if (pullDown) {
+      root.removeChild(pullDown);
+      pullDown = null;
+    }
+    pullDistance = 0;
+    pullRefreshing = false;
+  }
+
+  /**
+   * The page pull-down indicator sits under the navigation bar, on the page
+   * background, and grows with the finger. It is part of the chrome so a page
+   * transition cannot leave a stale spinner behind.
+   */
+  function renderPullDown(config: ViewPullDownRefresh | null, hasNavigation: boolean): void {
+    if (config === null) {
+      removePullDown();
+      return;
+    }
+    if (!pullDown) {
+      const element = document.createElement("div");
+      element.setAttribute("data-qchat-pulldown", "");
+      element.setAttribute("role", "progressbar");
+      element.setAttribute("aria-label", "Refreshing");
+      element.setAttribute("data-qchat-pulldown-state", "idle");
+      set(element, "position", "fixed");
+      set(element, "left", "0");
+      set(element, "right", "0");
+      set(element, "box-sizing", "border-box");
+      set(element, "display", "flex");
+      set(element, "align-items", "center");
+      set(element, "justify-content", "center");
+      set(element, "overflow", "hidden");
+      set(element, "height", "0px");
+      set(element, "z-index", "2147482999");
+      const spinner = document.createElement("div");
+      spinner.setAttribute("data-qchat-pulldown-spinner", "");
+      set(spinner, "width", "20px");
+      set(spinner, "height", "20px");
+      set(spinner, "box-sizing", "border-box");
+      set(spinner, "border", "2px solid currentColor");
+      set(spinner, "border-top-color", "transparent");
+      set(spinner, "border-radius", "50%");
+      set(spinner, "animation", "qchat-chrome-spin 0.8s linear infinite");
+      element.appendChild(spinner);
+      root.appendChild(element);
+      pullDown = element;
+      ensureStyle();
+    }
+    set(pullDown, "top", hasNavigation ? ROOT_PADDING : SAFE_TOP);
+    set(pullDown, "background", config.backgroundColor);
+    set(pullDown, "color", config.textStyle === "light" ? "#ffffff" : "#000000");
+    applyPullDownGeometry();
+  }
+
   function render(): void {
     if (destroyed) return;
     const navigation = navigationFor(base, meta);
     const tabs = visibleTabBar(base);
     renderNavigation(navigation);
     renderTabBar(tabs, navigation !== null);
+    renderPullDown(visiblePullDown(base), navigation !== null);
     setPageInsets(navigation !== null, tabs);
   }
 
   function clearAll(): void {
     renderNavigation(null);
     renderTabBar(null, false);
+    removePullDown();
     setPageInsets(false, null);
   }
 
@@ -409,6 +494,14 @@ export function createViewChrome(
     resetPageMeta(): void {
       meta = null;
       render();
+    },
+
+    setPullDown(distance: number, refreshing: boolean): void {
+      if (destroyed) return;
+      if ((base.pullDown ?? null) === null) return;
+      pullDistance = Number.isFinite(distance) ? Math.max(0, Math.min(200, Math.round(distance))) : 0;
+      pullRefreshing = refreshing;
+      applyPullDownGeometry();
     },
 
     clear(): void {

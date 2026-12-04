@@ -336,8 +336,9 @@ var QChatView = (() => {
     if (meta.rootFontSize !== void 0 && (typeof meta.rootFontSize !== "string" || !ROOT_FONT_SIZE.test(meta.rootFontSize))) return false;
     return true;
   }
-  var CHROME_KEYS = ["navigation", "tabBar", "background"];
+  var CHROME_KEYS = ["navigation", "tabBar", "background", "pullDown"];
   var BACKGROUND_KEYS = ["color", "top", "bottom", "textStyle"];
+  var PULL_DOWN_KEYS = ["enabled", "backgroundColor", "textStyle"];
   var NAVIGATION_KEYS = ["visible", "title", "backgroundColor", "frontColor", "loading", "back"];
   var TAB_BAR_KEYS = [
     "visible",
@@ -404,12 +405,20 @@ var QChatView = (() => {
     if (value.textStyle !== "dark" && value.textStyle !== "light") return false;
     return true;
   }
+  function validPullDown(value) {
+    if (!isPlainRecord(value)) return false;
+    if (!hasOnlyKeys(value, PULL_DOWN_KEYS)) return false;
+    if (typeof value.enabled !== "boolean") return false;
+    if (typeof value.backgroundColor !== "string" || !CHROME_HEX_COLOR.test(value.backgroundColor)) return false;
+    return value.textStyle === "dark" || value.textStyle === "light";
+  }
   function validateViewChrome(value) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
     const chrome = value;
     if (!hasOnlyKeys(chrome, CHROME_KEYS)) return false;
     if (chrome.tabBar !== void 0 && chrome.tabBar !== null && !validTabBar(chrome.tabBar)) return false;
     if (chrome.background !== void 0 && chrome.background !== null && !validBackground(chrome.background)) return false;
+    if (chrome.pullDown !== void 0 && chrome.pullDown !== null && !validPullDown(chrome.pullDown)) return false;
     if (chrome.navigation === null) return true;
     if (typeof chrome.navigation !== "object" || Array.isArray(chrome.navigation)) return false;
     const navigation = chrome.navigation;
@@ -1093,12 +1102,13 @@ var QChatView = (() => {
   // src/chrome.ts
   var CHROME_BAR_HEIGHT = 44;
   var TAB_BAR_HEIGHT = 50;
+  var PULL_DOWN_THRESHOLD = 50;
   var SAFE_TOP = "env(safe-area-inset-top, 24px)";
   var ROOT_PADDING = "calc(".concat(SAFE_TOP, " + ").concat(CHROME_BAR_HEIGHT, "px)");
   var TOP_VARIABLE = "--qchat-chrome-top";
   var BOTTOM_VARIABLE = "--qchat-chrome-bottom";
   var STYLE_ID = "qchat-chrome-style";
-  var STYLE_TEXT = "#".concat(VIEW_ROOT_ID, "{padding-top:var(").concat(TOP_VARIABLE, ", 0px);") + "padding-bottom:var(".concat(BOTTOM_VARIABLE, ", 0px);box-sizing:border-box}") + "@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
+  var STYLE_TEXT = "#".concat(VIEW_ROOT_ID, "{padding-top:var(").concat(TOP_VARIABLE, ", 0px);") + "padding-bottom:var(".concat(BOTTOM_VARIABLE, ", 0px);box-sizing:border-box}") + "html{overscroll-behavior-y:contain}@keyframes qchat-chrome-spin{to{transform:rotate(360deg)}}";
   function navigationFor(base, meta) {
     let navigation = base.navigation;
     if ((meta == null ? void 0 : meta.navigationStyle) === "custom") return null;
@@ -1127,6 +1137,10 @@ var QChatView = (() => {
     if (!tabBar || tabBar.visible !== true || tabBar.items.length === 0) return null;
     return tabBar;
   }
+  function visiblePullDown(base) {
+    var _a;
+    return (_a = base.pullDown) != null ? _a : null;
+  }
   function createViewChrome(document, root, options) {
     let base = { navigation: null, tabBar: null };
     let meta = null;
@@ -1135,6 +1149,10 @@ var QChatView = (() => {
     let back = null;
     let loading = null;
     let tabBar = null;
+    let pullDown = null;
+    let pullSpinner = null;
+    let pullDistance = 0;
+    let pullRefreshing = false;
     let style = null;
     let styleHost = null;
     let pendingBack = false;
@@ -1376,17 +1394,76 @@ var QChatView = (() => {
         tabBar.appendChild(buildTabItem(item, index, index === tab.selected, tab));
       }
     }
+    function applyPullDownGeometry() {
+      if (!pullDown) return;
+      const height = pullRefreshing ? Math.max(pullDistance, PULL_DOWN_THRESHOLD) : pullDistance;
+      set(pullDown, "height", "".concat(height, "px"));
+      pullDown.setAttribute(
+        "data-qchat-pulldown-state",
+        pullRefreshing ? "refreshing" : height > 0 ? "pulling" : "idle"
+      );
+    }
+    function removePullDown() {
+      if (pullDown) {
+        root.removeChild(pullDown);
+        pullDown = null;
+      }
+      pullDistance = 0;
+      pullRefreshing = false;
+    }
+    function renderPullDown(config, hasNavigation) {
+      if (config === null) {
+        removePullDown();
+        return;
+      }
+      if (!pullDown) {
+        const element = document.createElement("div");
+        element.setAttribute("data-qchat-pulldown", "");
+        element.setAttribute("role", "progressbar");
+        element.setAttribute("aria-label", "Refreshing");
+        element.setAttribute("data-qchat-pulldown-state", "idle");
+        set(element, "position", "fixed");
+        set(element, "left", "0");
+        set(element, "right", "0");
+        set(element, "box-sizing", "border-box");
+        set(element, "display", "flex");
+        set(element, "align-items", "center");
+        set(element, "justify-content", "center");
+        set(element, "overflow", "hidden");
+        set(element, "height", "0px");
+        set(element, "z-index", "2147482999");
+        const spinner = document.createElement("div");
+        spinner.setAttribute("data-qchat-pulldown-spinner", "");
+        set(spinner, "width", "20px");
+        set(spinner, "height", "20px");
+        set(spinner, "box-sizing", "border-box");
+        set(spinner, "border", "2px solid currentColor");
+        set(spinner, "border-top-color", "transparent");
+        set(spinner, "border-radius", "50%");
+        set(spinner, "animation", "qchat-chrome-spin 0.8s linear infinite");
+        element.appendChild(spinner);
+        root.appendChild(element);
+        pullDown = element;
+        ensureStyle();
+      }
+      set(pullDown, "top", hasNavigation ? ROOT_PADDING : SAFE_TOP);
+      set(pullDown, "background", config.backgroundColor);
+      set(pullDown, "color", config.textStyle === "light" ? "#ffffff" : "#000000");
+      applyPullDownGeometry();
+    }
     function render() {
       if (destroyed) return;
       const navigation = navigationFor(base, meta);
       const tabs = visibleTabBar(base);
       renderNavigation(navigation);
       renderTabBar(tabs, navigation !== null);
+      renderPullDown(visiblePullDown(base), navigation !== null);
       setPageInsets(navigation !== null, tabs);
     }
     function clearAll() {
       renderNavigation(null);
       renderTabBar(null, false);
+      removePullDown();
       setPageInsets(false, null);
     }
     return {
@@ -1403,6 +1480,14 @@ var QChatView = (() => {
       resetPageMeta() {
         meta = null;
         render();
+      },
+      setPullDown(distance, refreshing) {
+        var _a;
+        if (destroyed) return;
+        if (((_a = base.pullDown) != null ? _a : null) === null) return;
+        pullDistance = Number.isFinite(distance) ? Math.max(0, Math.min(200, Math.round(distance))) : 0;
+        pullRefreshing = refreshing;
+        applyPullDownGeometry();
       },
       clear() {
         base = { navigation: null, tabBar: null };
@@ -1430,7 +1515,7 @@ var QChatView = (() => {
     return isNonEmptyString(value.appId, 128) && isNonEmptyString(value.sessionId, 128) && isNonEmptyString(value.pageId, 128) && PAGE_ID.test(value.pageId);
   }
   function createViewClient(options) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f, _g;
     if (!isViewBinding(options.binding)) throw new Error("invalid view binding");
     const binding = {
       appId: options.binding.appId,
@@ -1510,13 +1595,19 @@ var QChatView = (() => {
     });
     let lastPageScrollTop = 0;
     let reachedBottom = false;
+    const PULL_DOWN_DAMPING = 0.5;
+    const PULL_DOWN_MAX = 120;
+    let pullDownEnabled = false;
+    let pullStartY = null;
+    let pullDistance = 0;
+    let pullRefreshing = false;
     const scrollTargetIsWindow = options.window !== void 0 && typeof options.window.addEventListener === "function";
     const scrollTarget = scrollTargetIsWindow && options.window ? options.window : options.root;
     function pageScrollTop() {
-      var _a2, _b2, _c2, _d, _e;
+      var _a2, _b2, _c2, _d2, _e2;
       return Math.max(
         0,
-        Math.round((_e = (_d = (_c2 = (_a2 = options.window) == null ? void 0 : _a2.scrollY) != null ? _c2 : (_b2 = options.window) == null ? void 0 : _b2.pageYOffset) != null ? _d : options.root.scrollTop) != null ? _e : 0)
+        Math.round((_e2 = (_d2 = (_c2 = (_a2 = options.window) == null ? void 0 : _a2.scrollY) != null ? _c2 : (_b2 = options.window) == null ? void 0 : _b2.pageYOffset) != null ? _d2 : options.root.scrollTop) != null ? _e2 : 0)
       );
     }
     function pageViewportHeight() {
@@ -1532,7 +1623,7 @@ var QChatView = (() => {
       send(
         envelope(VIEW_INPUT_EVENT, {
           handler,
-          type: handler === "onReachBottom" ? "reachbottom" : handler === "onResize" ? "resize" : "scroll",
+          type: handler === "onReachBottom" ? "reachbottom" : handler === "onResize" ? "resize" : handler === "onPullDownRefresh" ? "pulldownrefresh" : "scroll",
           detail: arg,
           dataset: {},
           catch: false,
@@ -1556,16 +1647,69 @@ var QChatView = (() => {
       }
     }
     function handlePageResize() {
-      var _a2, _b2, _c2, _d, _e, _f;
+      var _a2, _b2, _c2, _d2, _e2, _f2;
       sendPageLifecycle("onResize", {
         size: {
           windowWidth: (_c2 = (_b2 = (_a2 = options.window) == null ? void 0 : _a2.innerWidth) != null ? _b2 : options.root.clientWidth) != null ? _c2 : 0,
-          windowHeight: (_f = (_e = (_d = options.window) == null ? void 0 : _d.innerHeight) != null ? _e : options.root.clientHeight) != null ? _f : 0
+          windowHeight: (_f2 = (_e2 = (_d2 = options.window) == null ? void 0 : _d2.innerHeight) != null ? _e2 : options.root.clientHeight) != null ? _f2 : 0
         }
       });
     }
+    function pointY(event) {
+      var _a2, _b2, _c2;
+      const touch = (_c2 = (_a2 = event.touches) == null ? void 0 : _a2[0]) != null ? _c2 : (_b2 = event.changedTouches) == null ? void 0 : _b2[0];
+      if (touch && typeof touch.clientY === "number") return touch.clientY;
+      return typeof event.clientY === "number" ? event.clientY : null;
+    }
+    function setPullDown(distance, refreshing) {
+      pullDistance = distance;
+      pullRefreshing = refreshing;
+      chromeController.setPullDown(distance, refreshing);
+    }
+    function resetPullDown() {
+      pullStartY = null;
+      setPullDown(0, false);
+    }
+    function handlePullStart(event) {
+      if (!pullDownEnabled || pullRefreshing) return;
+      const y = pointY(event);
+      if (y === null || pageScrollTop() > 0) return;
+      pullStartY = y;
+    }
+    function handlePullMove(event) {
+      var _a2;
+      if (!pullDownEnabled || pullRefreshing || pullStartY === null) return;
+      if (pageScrollTop() > 0) {
+        pullStartY = null;
+        setPullDown(0, false);
+        return;
+      }
+      const y = pointY(event);
+      if (y === null) return;
+      const delta = y - pullStartY;
+      if (delta <= 0) {
+        setPullDown(0, false);
+        return;
+      }
+      setPullDown(Math.min(PULL_DOWN_MAX, Math.round(delta * PULL_DOWN_DAMPING)), false);
+      (_a2 = event.preventDefault) == null ? void 0 : _a2.call(event);
+    }
+    function handlePullEnd() {
+      if (!pullDownEnabled || pullStartY === null) return;
+      pullStartY = null;
+      if (pullDistance < PULL_DOWN_THRESHOLD) {
+        setPullDown(0, false);
+        return;
+      }
+      setPullDown(PULL_DOWN_THRESHOLD, true);
+      sendPageLifecycle("onPullDownRefresh", {});
+    }
     (_a = scrollTarget.addEventListener) == null ? void 0 : _a.call(scrollTarget, "scroll", handlePageScroll);
-    if (scrollTargetIsWindow) (_c = (_b = options.window) == null ? void 0 : _b.addEventListener) == null ? void 0 : _c.call(_b, "resize", handlePageResize);
+    (_b = scrollTarget.addEventListener) == null ? void 0 : _b.call(scrollTarget, "touchstart", handlePullStart);
+    (_c = scrollTarget.addEventListener) == null ? void 0 : _c.call(scrollTarget, "touchmove", handlePullMove);
+    (_d = scrollTarget.addEventListener) == null ? void 0 : _d.call(scrollTarget, "touchend", handlePullEnd);
+    (_e = scrollTarget.addEventListener) == null ? void 0 : _e.call(scrollTarget, "touchcancel", handlePullEnd);
+    if (scrollTargetIsWindow) (_g = (_f = options.window) == null ? void 0 : _f.addEventListener) == null ? void 0 : _g.call(_f, "resize", handlePageResize);
     function applyRender(payload) {
       var _a2;
       if (!validateRenderPayload(payload)) {
@@ -1579,6 +1723,7 @@ var QChatView = (() => {
       if (payload.update.kind === "tree") {
         lastPageScrollTop = 0;
         reachedBottom = false;
+        resetPullDown();
       }
       let status;
       try {
@@ -1617,12 +1762,12 @@ var QChatView = (() => {
       if (notifyHost) sendPageMeta(null);
     }
     function applyPageMeta(meta) {
-      var _a2, _b2, _c2, _d;
+      var _a2, _b2, _c2, _d2;
       const page = options.document.documentElement;
       if (meta.backgroundColor !== void 0) (_a2 = page.style) == null ? void 0 : _a2.setProperty("background-color", meta.backgroundColor);
       else (_b2 = page.style) == null ? void 0 : _b2.setProperty("background-color", "");
       if (meta.rootFontSize !== void 0) (_c2 = page.style) == null ? void 0 : _c2.setProperty("font-size", meta.rootFontSize);
-      else (_d = page.style) == null ? void 0 : _d.setProperty("font-size", "");
+      else (_d2 = page.style) == null ? void 0 : _d2.setProperty("font-size", "");
       if (meta.backgroundTextStyle !== void 0) page.setAttribute("data-background-text-style", meta.backgroundTextStyle);
       else page.removeAttribute("data-background-text-style");
       if (meta.navigationStyle !== void 0) page.setAttribute("data-navigation-style", meta.navigationStyle);
@@ -1721,7 +1866,7 @@ var QChatView = (() => {
     }
     const TARGET = /^[A-Za-z0-9_.:-]{1,128}$/;
     function findTarget(target) {
-      var _a2, _b2, _c2, _d, _e, _f;
+      var _a2, _b2, _c2, _d2, _e2, _f2;
       const pageRoot = options.root;
       if (target.length === 0) {
         return (_b2 = (_a2 = pageRoot.querySelector) == null ? void 0 : _a2.call(pageRoot, "wx-camera")) != null ? _b2 : null;
@@ -1729,16 +1874,16 @@ var QChatView = (() => {
       if (!TARGET.test(target)) return null;
       const byId = options.document.getElementById(target);
       if (byId !== null) return byId;
-      return (_f = (_e = (_c2 = pageRoot.querySelector) == null ? void 0 : _c2.call(pageRoot, "#".concat(target))) != null ? _e : (_d = pageRoot.querySelector) == null ? void 0 : _d.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f : null;
+      return (_f2 = (_e2 = (_c2 = pageRoot.querySelector) == null ? void 0 : _c2.call(pageRoot, "#".concat(target))) != null ? _e2 : (_d2 = pageRoot.querySelector) == null ? void 0 : _d2.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f2 : null;
     }
     function describeNode(node, fields) {
-      var _a2, _b2, _c2, _d, _e, _f, _g;
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g2;
       const result = {};
       const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
       const width = rect ? rect.width : (_a2 = node.clientWidth) != null ? _a2 : 0;
       const height = rect ? rect.height : (_b2 = node.clientHeight) != null ? _b2 : 0;
-      if (fields.id === true) result.id = (_d = (_c2 = node.getAttribute) == null ? void 0 : _c2.call(node, "id")) != null ? _d : "";
-      if (fields.dataset === true) result.dataset = (_e = node.dataset) != null ? _e : {};
+      if (fields.id === true) result.id = (_d2 = (_c2 = node.getAttribute) == null ? void 0 : _c2.call(node, "id")) != null ? _d2 : "";
+      if (fields.dataset === true) result.dataset = (_e2 = node.dataset) != null ? _e2 : {};
       if (fields.rect === true || fields.size === true) {
         result.left = rect ? rect.left : 0;
         result.top = rect ? rect.top : 0;
@@ -1752,8 +1897,8 @@ var QChatView = (() => {
         result.scrollTop = 0;
       }
       if (fields.node === true) {
-        result.tag = ((_f = node.tagName) != null ? _f : "").toLowerCase();
-        const canvasId = (_g = node.getAttribute) == null ? void 0 : _g.call(node, "canvas-id");
+        result.tag = ((_f2 = node.tagName) != null ? _f2 : "").toLowerCase();
+        const canvasId = (_g2 = node.getAttribute) == null ? void 0 : _g2.call(node, "canvas-id");
         if (typeof canvasId === "string" && canvasId.length > 0) result.canvasId = canvasId;
         const describe = node.__qchatDescribe;
         if (typeof describe === "function") {
@@ -1765,11 +1910,11 @@ var QChatView = (() => {
       return result;
     }
     function describeViewport(fields) {
-      var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h, _i, _j, _k, _l, _m, _n;
       const root = options.root;
       const width = (_c2 = (_b2 = (_a2 = options.window) == null ? void 0 : _a2.innerWidth) != null ? _b2 : root.clientWidth) != null ? _c2 : 0;
-      const height = (_f = (_e = (_d = options.window) == null ? void 0 : _d.innerHeight) != null ? _e : root.clientHeight) != null ? _f : 0;
-      const scrollLeft = (_i = (_h = (_g = options.window) == null ? void 0 : _g.scrollX) != null ? _h : root.scrollLeft) != null ? _i : 0;
+      const height = (_f2 = (_e2 = (_d2 = options.window) == null ? void 0 : _d2.innerHeight) != null ? _e2 : root.clientHeight) != null ? _f2 : 0;
+      const scrollLeft = (_i = (_h = (_g2 = options.window) == null ? void 0 : _g2.scrollX) != null ? _h : root.scrollLeft) != null ? _i : 0;
       const scrollTop = (_n = (_m = (_l = (_j = options.window) == null ? void 0 : _j.scrollY) != null ? _l : (_k = options.window) == null ? void 0 : _k.pageYOffset) != null ? _m : root.scrollTop) != null ? _n : 0;
       const result = {};
       if (fields.rect === true || fields.size === true) {
@@ -1816,8 +1961,13 @@ var QChatView = (() => {
       return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
     }
     function runPageCommand(command) {
-      var _a2, _b2, _c2, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
-      if (command.command === "startPullDownRefresh" || command.command === "stopPullDownRefresh") {
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h, _i, _j, _k, _l, _m, _n;
+      if (command.command === "startPullDownRefresh") {
+        setPullDown(PULL_DOWN_THRESHOLD, true);
+        return { ok: true, result: {} };
+      }
+      if (command.command === "stopPullDownRefresh") {
+        resetPullDown();
         return { ok: true, result: {} };
       }
       if (command.command !== "scrollTo") {
@@ -1831,8 +1981,8 @@ var QChatView = (() => {
         if (node === null) {
           return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No element matches ".concat(params.selector, ".") } };
         }
-        const rect = (_d = node.getBoundingClientRect) == null ? void 0 : _d.call(node);
-        const current = (_i = (_h = (_g = (_e = options.window) == null ? void 0 : _e.scrollY) != null ? _g : (_f = options.window) == null ? void 0 : _f.pageYOffset) != null ? _h : options.root.scrollTop) != null ? _i : 0;
+        const rect = (_d2 = node.getBoundingClientRect) == null ? void 0 : _d2.call(node);
+        const current = (_i = (_h = (_g2 = (_e2 = options.window) == null ? void 0 : _e2.scrollY) != null ? _g2 : (_f2 = options.window) == null ? void 0 : _f2.pageYOffset) != null ? _h : options.root.scrollTop) != null ? _i : 0;
         y = ((_j = rect == null ? void 0 : rect.top) != null ? _j : 0) + current;
         x = ((_k = rect == null ? void 0 : rect.left) != null ? _k : 0) + ((_m = (_l = options.window) == null ? void 0 : _l.scrollX) != null ? _m : 0);
       }
@@ -1938,16 +2088,21 @@ var QChatView = (() => {
       return { ok: true, status: "theme" };
     }
     function applyChrome(payload) {
-      var _a2;
+      var _a2, _b2;
       if (!validateViewChrome(payload)) {
         return reject(miniAppError("BRIDGE_INVALID_MESSAGE", "The chrome snapshot is invalid."));
       }
       chromeController.apply(payload);
-      applyBackground((_a2 = payload.background) != null ? _a2 : null);
+      pullDownEnabled = ((_a2 = payload.pullDown) == null ? void 0 : _a2.enabled) === true;
+      if (!pullDownEnabled) {
+        pullStartY = null;
+        setPullDown(0, false);
+      }
+      applyBackground((_b2 = payload.background) != null ? _b2 : null);
       return { ok: true, status: "chrome" };
     }
     function applyBackground(background) {
-      var _a2, _b2, _c2, _d, _e, _f, _g, _h;
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h;
       const page = options.document.documentElement;
       if (!background) {
         (_a2 = page.style) == null ? void 0 : _a2.setProperty("background-color", "");
@@ -1956,17 +2111,21 @@ var QChatView = (() => {
         page.removeAttribute("data-background-text-style");
         return;
       }
-      (_d = page.style) == null ? void 0 : _d.setProperty("background-color", background.color);
-      (_f = page.style) == null ? void 0 : _f.setProperty("--qchat-background-top", (_e = background.top) != null ? _e : "");
-      (_h = page.style) == null ? void 0 : _h.setProperty("--qchat-background-bottom", (_g = background.bottom) != null ? _g : "");
+      (_d2 = page.style) == null ? void 0 : _d2.setProperty("background-color", background.color);
+      (_f2 = page.style) == null ? void 0 : _f2.setProperty("--qchat-background-top", (_e2 = background.top) != null ? _e2 : "");
+      (_h = page.style) == null ? void 0 : _h.setProperty("--qchat-background-bottom", (_g2 = background.bottom) != null ? _g2 : "");
       page.setAttribute("data-background-text-style", background.textStyle);
     }
     function destroy() {
-      var _a2, _b2, _c2;
+      var _a2, _b2, _c2, _d2, _e2, _f2, _g2;
       if (destroyed) return { ok: true, status: "destroyed" };
       destroyed = true;
       (_a2 = scrollTarget.removeEventListener) == null ? void 0 : _a2.call(scrollTarget, "scroll", handlePageScroll);
-      if (scrollTargetIsWindow) (_c2 = (_b2 = options.window) == null ? void 0 : _b2.removeEventListener) == null ? void 0 : _c2.call(_b2, "resize", handlePageResize);
+      (_b2 = scrollTarget.removeEventListener) == null ? void 0 : _b2.call(scrollTarget, "touchstart", handlePullStart);
+      (_c2 = scrollTarget.removeEventListener) == null ? void 0 : _c2.call(scrollTarget, "touchmove", handlePullMove);
+      (_d2 = scrollTarget.removeEventListener) == null ? void 0 : _d2.call(scrollTarget, "touchend", handlePullEnd);
+      (_e2 = scrollTarget.removeEventListener) == null ? void 0 : _e2.call(scrollTarget, "touchcancel", handlePullEnd);
+      if (scrollTargetIsWindow) (_g2 = (_f2 = options.window) == null ? void 0 : _f2.removeEventListener) == null ? void 0 : _g2.call(_f2, "resize", handlePageResize);
       failPendingNavigations("The page is closed.");
       resetPageMeta(false);
       chromeController.destroy();
@@ -1977,6 +2136,8 @@ var QChatView = (() => {
     function clearPage() {
       failPendingNavigations("The page was closed.");
       resetPageMeta(false);
+      resetPullDown();
+      pullDownEnabled = false;
       chromeController.clear();
       session.clear();
       return { ok: true, status: "destroyed" };
