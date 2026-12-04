@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 230 |
+| VERIFIED | 241 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 568 |
+| MISSING | 557 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 51 | 0 | 0 | 52 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 62 | 0 | 0 | 41 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -97,9 +97,9 @@ Base library: 3.18.1 — total entries: 928
 | MP-0058 | `getPageId` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0059 | `getOpenerEventChannel` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0060 | `wx.env` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0061 | `wx.canIUse` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0062 | `wx.base64ToArrayBuffer` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0063 | `wx.arrayBufferToBase64` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| MP-0061 | `wx.canIUse` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0062 | `wx.base64ToArrayBuffer` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0063 | `wx.arrayBufferToBase64` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0064 | `wx.openSystemBluetoothSetting` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0065 | `wx.openAppAuthorizeSetting` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0066 | `wx.getWindowInfo` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
@@ -296,39 +296,39 @@ Base library: 3.18.1 — total entries: 928
 | MP-0257 | `ScrollViewContext.scrollTo` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0258 | `ScrollViewContext.triggerRefresh` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0259 | `ScrollViewContext.triggerTwoLevel` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
-| MP-0260 | `wx.createAnimation` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0261 | `Animation.backgroundColor` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0262 | `Animation.bottom` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0263 | `Animation.export` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0264 | `Animation.height` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0265 | `Animation.left` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0266 | `Animation.matrix` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0267 | `Animation.matrix3d` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0268 | `Animation.opacity` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0269 | `Animation.right` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0270 | `Animation.rotate` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0271 | `Animation.rotate3d` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0272 | `Animation.rotateX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0273 | `Animation.rotateY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0274 | `Animation.rotateZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0275 | `Animation.scale` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0276 | `Animation.scale3d` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0277 | `Animation.scaleX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0278 | `Animation.scaleY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0279 | `Animation.scaleZ` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0280 | `Animation.skew` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0281 | `Animation.skewX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0282 | `Animation.skewY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0283 | `Animation.step` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0284 | `Animation.top` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0285 | `Animation.translate` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0286 | `Animation.translate3d` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0287 | `Animation.translateX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0288 | `Animation.translateY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0289 | `Animation.translateZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0290 | `Animation.width` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| MP-0260 | `wx.createAnimation` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0261 | `Animation.backgroundColor` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0262 | `Animation.bottom` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0263 | `Animation.export` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0264 | `Animation.height` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0265 | `Animation.left` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0266 | `Animation.matrix` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0267 | `Animation.matrix3d` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0268 | `Animation.opacity` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0269 | `Animation.right` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0270 | `Animation.rotate` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0271 | `Animation.rotate3d` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0272 | `Animation.rotateX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0273 | `Animation.rotateY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0274 | `Animation.rotateZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0275 | `Animation.scale` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0276 | `Animation.scale3d` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0277 | `Animation.scaleX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0278 | `Animation.scaleY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0279 | `Animation.scaleZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0280 | `Animation.skew` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0281 | `Animation.skewX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0282 | `Animation.skewY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0283 | `Animation.step` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0284 | `Animation.top` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0285 | `Animation.translate` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0286 | `Animation.translate3d` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0287 | `Animation.translateX` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0288 | `Animation.translateY` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0289 | `Animation.translateZ` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0290 | `Animation.width` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0291 | `wx.setTopBarText` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0292 | `wx.nextTick` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
+| MP-0292 | `wx.nextTick` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0293 | `wx.onUserTriggerTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0294 | `wx.onUserOffTranslation` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0295 | `wx.onMenuButtonBoundingClientRectWeightChange` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |

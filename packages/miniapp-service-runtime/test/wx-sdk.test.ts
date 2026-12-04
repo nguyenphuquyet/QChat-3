@@ -509,6 +509,32 @@ test("wx.nextTick runs after the current turn and createAnimation exports steps"
   });
 });
 
+test("createAnimation records the 2D/3D transform and offset methods", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__anim = wx.createAnimation()
+      .translate3d(1, 2, 3)
+      .rotate3d(1, 0, 0, 45)
+      .scale3d(2, 2, 2)
+      .scaleZ(3)
+      .skew(10, 20)
+      .matrix(1, 0, 0, 1, 5, 6)
+      .matrix3d(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1)
+      .left(4).right(5).top(6).bottom(7)
+      .step()
+      .export();
+  `);
+  await settle();
+  const anim = h.read<{ actions: Array<{ animates: Array<{ type: string; args: number[] }> }> }>("__anim");
+  const types = plain(anim.actions[0].animates.map((entry) => entry.type));
+  assert.deepEqual(types, [
+    "translate3d", "rotate3d", "scale3d", "scaleZ", "skew",
+    "matrix", "matrix3d", "left", "right", "top", "bottom",
+  ]);
+  assert.deepEqual(plain(anim.actions[0].animates[1].args), [1, 0, 0, 45]);
+  assert.deepEqual(plain(anim.actions[0].animates[5].args), [1, 0, 0, 1, 5, 6]);
+});
+
 test("managers, observers and page scroll expose the documented surface", async () => {
   const h = createHarness();
   h.evaluate(`

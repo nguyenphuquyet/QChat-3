@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 74 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 144 | pass |
-| `@qchat/miniapp-view-runtime` | 113 | pass |
+| `@qchat/miniapp-service-runtime` | 145 | pass |
+| `@qchat/miniapp-view-runtime` | 115 | pass |
 | `@qchat/miniapp-view-web` | 57 | pass |
 | `@qchat/miniapp-device-host` | 40 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **643** | **fail 0** |
+| **Tổng** | **646** | **fail 0** |
 
 Test hành vi mới trong lượt này:
 
@@ -52,6 +52,11 @@ Test hành vi mới trong lượt này:
   `hideTabBarRedDot` là `host.tabBar` event có kiểm tra index/màu/path; badge và
   red dot loại trừ nhau; `tabBar.custom: true` không vẽ tab bar host và API trả
   `NAVIGATION_NO_TAB_BAR`.
+- `wx.createAnimation` 2D/3D: `translate3d`, `rotate3d`, `scale3d`, `scaleZ`,
+  `skew`, `matrix`, `matrix3d` và offset `top`/`right`/`bottom`/`left` được SDK
+  ghi lại và View Runtime dựng thành keyframe Web Animations; `matrix`/`matrix3d`
+  thay thế transform tổng hợp; khi không có Web Animations, frame cuối được ghi
+  thẳng vào `transform`/`opacity`/`left`/`right`/`top`/`bottom`.
 
 ## 2. Tương thích theo section
 
@@ -62,7 +67,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 0. Hàm toàn cục / framework | 59 | 47 | 1 | 6 | 2 | 0 | 2 | 1 |
 | 1. Cơ bản | 117 | 25 | 18 | 70 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 9 | 0 | 18 | 4 | 3 | 15 | 0 |
-| 3. Giao diện | 98 | 42 | 0 | 34 | 22 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 53 | 0 | 23 | 22 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 29 | 0 | 0 | 0 | 0 |
@@ -72,7 +77,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **230** | **20** | **568** | **31** | **25** | **51** | **3** |
+| **Tổng** | **928** | **241** | **20** | **557** | **31** | **25** | **51** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -123,7 +128,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 230/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (568), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+Runtime đã chứng minh 241/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (557), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật. Báo cáo này không tuyên bố hoàn thành Phase 1–9;
 các phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

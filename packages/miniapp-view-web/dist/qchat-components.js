@@ -243,6 +243,9 @@
    * bindanimationstart / bindanimationend / bindanimationiteration work.
    */
   function animationTransform(state) {
+    // matrix/matrix3d are absolute: they replace the composed transform.
+    if (state.matrix !== null) return "matrix(" + state.matrix.join(",") + ")";
+    if (state.matrix3d !== null) return "matrix3d(" + state.matrix3d.join(",") + ")";
     var parts = [];
     if (state.translateX !== 0 || state.translateY !== 0 || state.translateZ !== 0) {
       parts.push("translate3d(" + state.translateX + "px," + state.translateY + "px," +
@@ -252,12 +255,39 @@
     if (state.rotateX !== 0) parts.push("rotateX(" + state.rotateX + "deg)");
     if (state.rotateY !== 0) parts.push("rotateY(" + state.rotateY + "deg)");
     if (state.rotateZ !== 0) parts.push("rotateZ(" + state.rotateZ + "deg)");
+    if (state.rotate3d !== null) {
+      parts.push("rotate3d(" + state.rotate3d[0] + "," + state.rotate3d[1] + "," +
+        state.rotate3d[2] + "," + state.rotate3d[3] + "deg)");
+    }
     if (state.scale !== 1) parts.push("scale(" + state.scale + ")");
     if (state.scaleX !== 1) parts.push("scaleX(" + state.scaleX + ")");
     if (state.scaleY !== 1) parts.push("scaleY(" + state.scaleY + ")");
+    if (state.scaleZ !== 1) parts.push("scaleZ(" + state.scaleZ + ")");
+    if (state.scale3d !== null) {
+      parts.push("scale3d(" + state.scale3d[0] + "," + state.scale3d[1] + "," +
+        state.scale3d[2] + ")");
+    }
+    if (state.skew !== null) parts.push("skew(" + state.skew[0] + "deg," + state.skew[1] + "deg)");
     if (state.skewX !== 0) parts.push("skewX(" + state.skewX + "deg)");
     if (state.skewY !== 0) parts.push("skewY(" + state.skewY + "deg)");
     return parts.length === 0 ? "none" : parts.join(" ");
+  }
+
+  function animationLength(value) {
+    if (typeof value === "string") return value;
+    var number = Number(value);
+    return isFinite(number) ? number + "px" : null;
+  }
+
+  function animationNumbers(args, count) {
+    if (args.length < count) return null;
+    var values = [];
+    for (var index = 0; index < count; index += 1) {
+      var value = Number(args[index]);
+      if (!isFinite(value)) return null;
+      values.push(value);
+    }
+    return values;
   }
 
   function animationStep(state, animate) {
@@ -272,15 +302,54 @@
         state.translateX += isFinite(first) ? first : 0;
         state.translateY += isFinite(second) ? second : 0;
         break;
+      case "translate3d": {
+        var move = animationNumbers(args, 3);
+        if (move !== null) {
+          state.translateX += move[0];
+          state.translateY += move[1];
+          state.translateZ += move[2];
+        }
+        break;
+      }
       case "rotate": state.rotate += isFinite(first) ? first : 0; break;
       case "rotateX": state.rotateX += isFinite(first) ? first : 0; break;
       case "rotateY": state.rotateY += isFinite(first) ? first : 0; break;
       case "rotateZ": state.rotateZ += isFinite(first) ? first : 0; break;
+      case "rotate3d": {
+        var spin = animationNumbers(args, 4);
+        if (spin !== null) state.rotate3d = spin;
+        break;
+      }
       case "scale": state.scale = isFinite(first) ? first : state.scale; break;
       case "scaleX": state.scaleX = isFinite(first) ? first : state.scaleX; break;
       case "scaleY": state.scaleY = isFinite(first) ? first : state.scaleY; break;
+      case "scaleZ": state.scaleZ = isFinite(first) ? first : state.scaleZ; break;
+      case "scale3d": {
+        var size = animationNumbers(args, 3);
+        if (size !== null) state.scale3d = size;
+        break;
+      }
+      case "skew": {
+        var slant = animationNumbers(args, 2);
+        if (slant !== null) state.skew = slant;
+        break;
+      }
       case "skewX": state.skewX += isFinite(first) ? first : 0; break;
       case "skewY": state.skewY += isFinite(first) ? first : 0; break;
+      case "matrix": {
+        var matrix = animationNumbers(args, 6);
+        if (matrix !== null) state.matrix = matrix;
+        break;
+      }
+      case "matrix3d": {
+        var matrix3d = animationNumbers(args, 16);
+        if (matrix3d !== null) state.matrix3d = matrix3d;
+        break;
+      }
+      case "top": state.top = animationLength(args[0]); break;
+      case "right": state.right = animationLength(args[0]); break;
+      case "bottom": state.bottom = animationLength(args[0]); break;
+      case "left": state.left = animationLength(args[0]); break;
       case "opacity": state.opacity = isFinite(first) ? first : state.opacity; break;
       case "backgroundColor":
         state.backgroundColor = typeof args[0] === "string" ? args[0] : state.backgroundColor;
@@ -310,8 +379,10 @@
 
     var state = {
       translateX: 0, translateY: 0, translateZ: 0,
-      rotate: 0, rotateX: 0, rotateY: 0, rotateZ: 0,
-      scale: 1, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0,
+      rotate: 0, rotateX: 0, rotateY: 0, rotateZ: 0, rotate3d: null,
+      scale: 1, scaleX: 1, scaleY: 1, scaleZ: 1, scale3d: null,
+      skew: null, skewX: 0, skewY: 0, matrix: null, matrix3d: null,
+      top: null, right: null, bottom: null, left: null,
       opacity: 1, backgroundColor: null, width: null, height: null
     };
     var frames = [{ offset: 0, transform: animationTransform(state), opacity: state.opacity }];
@@ -333,6 +404,10 @@
       if (state.backgroundColor !== null) frame.backgroundColor = state.backgroundColor;
       if (state.width !== null) frame.width = state.width;
       if (state.height !== null) frame.height = state.height;
+      if (state.top !== null) frame.top = state.top;
+      if (state.right !== null) frame.right = state.right;
+      if (state.bottom !== null) frame.bottom = state.bottom;
+      if (state.left !== null) frame.left = state.left;
       frames.push(frame);
     }
     if (frames.length === 1) frames.push(frames[0]);
@@ -389,6 +464,10 @@
       element.style.transform = last.transform;
       element.style.opacity = String(last.opacity);
       if (last.backgroundColor) element.style.backgroundColor = last.backgroundColor;
+      if (last.top) element.style.top = last.top;
+      if (last.right) element.style.right = last.right;
+      if (last.bottom) element.style.bottom = last.bottom;
+      if (last.left) element.style.left = last.left;
       dispatchAnimationEvent(element, "animationstart");
       setTimeout(function () { dispatchAnimationEvent(element, "animationend"); }, plan.total);
     }

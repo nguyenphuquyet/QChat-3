@@ -5889,9 +5889,10 @@ true;`;
   };
 
   // --------------------------------------------------------- animation ----
-  var ANIMATION_METHODS = ["translateX", "translateY", "translateZ", "translate",
-    "rotate", "rotateX", "rotateY", "rotateZ", "scale", "scaleX", "scaleY",
-    "skewX", "skewY", "opacity", "backgroundColor", "width", "height"];
+  var ANIMATION_METHODS = ["translateX", "translateY", "translateZ", "translate", "translate3d",
+    "rotate", "rotateX", "rotateY", "rotateZ", "rotate3d", "scale", "scaleX", "scaleY",
+    "scaleZ", "scale3d", "skew", "skewX", "skewY", "matrix", "matrix3d",
+    "top", "right", "bottom", "left", "opacity", "backgroundColor", "width", "height"];
   wx.createAnimation = function (options) {
     var defaults = options && typeof options === "object" ? options : {};
     var steps = [];

@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 230 |
+| VERIFIED | 241 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 568 |
+| MISSING | 557 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -6279,9 +6279,13 @@ top/bottom position, badge and red dot), taps route through the one navigation
 engine and fire `onTabItemTap` (including a tap on the already-open tab), and
 `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/
 `removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot` update it through
-validated `host.tabBar` events. PHASE 1 still misses `requirePlugin`,
-`requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`, `moved` and
-`getTabBar`; `getTabBar` needs the custom tab bar component and stays `MISSING`.
+validated `host.tabBar` events. PHASE 3 also completed `wx.createAnimation`'s
+transform surface: `translate3d`, `rotate3d`, `scale3d`, `scaleZ`, `skew`,
+`matrix`, `matrix3d` and the `top`/`right`/`bottom`/`left` offsets, all composed
+into Web Animations frames by the View Runtime. PHASE 1 still misses
+`requirePlugin`, `requirePlugin.async`, `onShareAppMessage`, `onSaveExitState`,
+`moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
+`MISSING`.
 
 ### 23.3 Honest limits
 
@@ -6304,7 +6308,7 @@ validated `host.tabBar` events. PHASE 1 still misses `requirePlugin`,
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (643 tests, 0 fail), `pnpm typecheck`, and
+`pnpm test:miniapp` (646 tests, 0 fail), `pnpm typecheck`, and
 `pnpm check:miniapp` after rebuilding `apps/mobile/assets/miniapp/service-host.js`
 and the view-web/device-host bundles. The mobile Material scan is unchanged; no
 Flutter widget was added.

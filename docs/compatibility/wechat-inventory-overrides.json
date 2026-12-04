@@ -112,18 +112,27 @@
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
       "limitation": null,
       "names": [
         "wx.canIUse", "wx.base64ToArrayBuffer", "wx.arrayBufferToBase64",
         "wx.nextTick", "wx.createAnimation",
-        "Animation.backgroundColor", "Animation.height", "Animation.opacity",
-        "Animation.rotate", "Animation.rotateX", "Animation.rotateY", "Animation.rotateZ",
-        "Animation.scale", "Animation.scaleX", "Animation.scaleY",
-        "Animation.skewX", "Animation.skewY", "Animation.step", "Animation.export",
-        "Animation.translate", "Animation.translateX", "Animation.translateY",
-        "Animation.translateZ", "Animation.width"
+        "Animation.backgroundColor", "Animation.bottom", "Animation.height",
+        "Animation.left", "Animation.matrix", "Animation.matrix3d", "Animation.opacity",
+        "Animation.right", "Animation.rotate", "Animation.rotate3d", "Animation.rotateX",
+        "Animation.rotateY", "Animation.rotateZ", "Animation.scale", "Animation.scale3d",
+        "Animation.scaleX", "Animation.scaleY", "Animation.scaleZ",
+        "Animation.skew", "Animation.skewX", "Animation.skewY", "Animation.step",
+        "Animation.export", "Animation.top", "Animation.translate", "Animation.translate3d",
+        "Animation.translateX", "Animation.translateY", "Animation.translateZ",
+        "Animation.width"
       ]
     },
     {

@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit 4993be5
+Generated: 2026-12-04 — commit 165f5e9
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 230 |
+| VERIFIED | 241 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 568 |
+| MISSING | 557 |
 | BLOCKED | 31 |
 | UNSUPPORTED | 25 |
 | DEFERRED | 51 |
@@ -30,7 +30,7 @@ Generated: 2026-12-04 — commit 4993be5
 | 0. Hàm toàn cục / framework | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 9 | 0 | 0 | 18 | 4 | 3 | 15 | 0 | 0 |
-| 3. Giao diện | 98 | 42 | 0 | 0 | 34 | 22 | 0 | 0 | 0 | 0 |
+| 3. Giao diện | 98 | 53 | 0 | 0 | 23 | 22 | 0 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 10 | 0 | 0 | 29 | 0 | 0 | 0 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-04 — commit 4993be5
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 47 | 0 | 1 | 6 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 25 | 0 | 18 | 70 | 3 | 0 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 51 | 0 | 0 | 52 | 26 | 3 | 15 | 0 | 0 |
+| PHASE 3 | 147 | 62 | 0 | 0 | 41 | 26 | 3 | 15 | 0 | 0 |
 | PHASE 4 | 165 | 24 | 0 | 0 | 141 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 58 | 0 | 1 | 28 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -143,7 +143,7 @@ Generated: 2026-12-04 — commit 4993be5
 
 </details>
 
-<details><summary>PHASE 3: 52 MISSING</summary>
+<details><summary>PHASE 3: 41 MISSING</summary>
 
 - `wx.rewriteRoute`
 - `wx.restartMiniProgram`
@@ -171,17 +171,6 @@ Generated: 2026-12-04 — commit 4993be5
 - `wx.setBackgroundColor`
 - `wx.loadFontFace`
 - `wx.loadBuiltInFontFace`
-- `Animation.bottom`
-- `Animation.left`
-- `Animation.matrix`
-- `Animation.matrix3d`
-- `Animation.right`
-- `Animation.rotate3d`
-- `Animation.scale3d`
-- `Animation.scaleZ`
-- `Animation.skew`
-- `Animation.top`
-- `Animation.translate3d`
 - `wx.setTopBarText`
 - `wx.onUserTriggerTranslation`
 - `wx.onUserOffTranslation`
@@ -671,6 +660,7 @@ Generated: 2026-12-04 — commit 4993be5
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 3 slice 3: hoàn thiện `wx.createAnimation` với các method 2D/3D và offset còn thiếu (`translate3d`, `rotate3d`, `scale3d`, `scaleZ`, `skew`, `matrix`, `matrix3d`, `top`, `right`, `bottom`, `left`); View Runtime dựng transform Web Animations + ghi `left/right/top/bottom` khi không có Web Animations | PHASE 3 | MISSING → VERIFIED 11 | `pnpm --filter @qchat/miniapp-service-runtime test` (145 pass), `@qchat/miniapp-view-runtime` (115 pass) | Chưa có xác minh trên thiết bị; `matrix`/`matrix3d` thay thế transform tổng hợp |
 | 2026-12-04 | không rõ | PHASE 3 slice 2: tab bar cấp app do WebView tự vẽ từ `app.json` `tabBar` (text/icon/selectedIcon, màu, viền, vị trí top/bottom, badge/red dot), `onTabItemTap` khi chạm tab (kể cả tab đang mở), `wx.showTabBar`/`hideTabBar`/`setTabBarItem`/`setTabBarBadge`/`removeTabBarBadge`/`showTabBarRedDot`/`hideTabBarRedDot`; `TAB_BAR_EVENT_HANDLER`/`ViewTabBar` trong contracts, `chrome.ts` trong view-web, `TabBarState`/`readTabBarConfig`/`tabBarRequest`/`applyTabBarEvent` trong device-host, event + harness | PHASE 3 | MISSING → VERIFIED 8 | `pnpm test:miniapp` (643 pass: contracts 74, compiler 152, service 144, view-runtime 113, view-web 57, device-host 40, harness 63) | `getTabBar` (custom tab bar component) và xác minh trên thiết bị vẫn còn thiếu; `tabBar.custom` không vẽ tab bar host |
 | 2026-12-04 | không rõ | PHASE 3 slice 1: navigation bar do WebView tự vẽ từ app `window` + page config, `<page-meta>` và `wx.setNavigationBarTitle`/`show\|hideNavigationBarLoading`/`setNavigationBarColor`; `view.chrome` trong contracts, `chrome.ts` trong view-web, device-host tính snapshot + `pageDepth` cho nút back, Dart forward sang WebView | PHASE 3 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (628 pass: contracts 73, service 143, view-web 53, device-host 33) | Tab bar, `onTabItemTap`, `getTabBar` vẫn MISSING; chưa có xác minh trên thiết bị |
 | 2026-12-04 | không rõ | PHASE 1 slice 3: page view lifecycles `onPageScroll`, `onReachBottom`, `onResize` — `PAGE_VIEW_LIFECYCLE`/`isPageViewLifecycle`, `__qchatPageLifecycle`, `sdk.pageLifecycle`, view-web scroll/resize listeners, device-host và harness routing; argument phẳng, dedupe offset, ngưỡng đáy 50 px, gỡ listener khi destroy | PHASE 1 | MISSING → VERIFIED 3 | `pnpm --filter @qchat/miniapp-service-runtime test` (143 pass), `@qchat/miniapp-view-web` (49), `@qchat/miniapp-device-host` (29) | `onTabItemTap` vẫn MISSING vì tab bar chưa được compose |

@@ -1386,6 +1386,75 @@ test("view applies an animation object and reports its lifecycle", () => {
   assert.ok(view.dispatched.some((entry: ShimEvent) => entry.type === "animationend"));
 });
 
+test("view composes the 3D transform and offset animation methods", () => {
+  const { make } = setup();
+  const view = make("wx-view", {
+    animation: JSON.stringify({
+      actions: [
+        {
+          animates: [
+            { type: "translate3d", args: [1, 2, 3] },
+            { type: "rotate3d", args: [1, 0, 0, 45] },
+            { type: "scale3d", args: [2, 2, 2] },
+            { type: "scaleZ", args: [3] },
+            { type: "skew", args: [10, 20] },
+            { type: "left", args: [4] },
+            { type: "right", args: ["5%"] },
+            { type: "top", args: [6] },
+            { type: "bottom", args: [7] },
+          ],
+          option: { transition: { duration: 400 } },
+        },
+      ],
+    }),
+  });
+  const transform = String(view.style.transform);
+  assert.match(transform, /translate3d\(1px,2px,3px\)/);
+  assert.match(transform, /rotate3d\(1,0,0,45deg\)/);
+  assert.match(transform, /scale3d\(2,2,2\)/);
+  assert.match(transform, /scaleZ\(3\)/);
+  assert.match(transform, /skew\(10deg,20deg\)/);
+  assert.equal(view.style.left, "4px");
+  assert.equal(view.style.right, "5%");
+  assert.equal(view.style.top, "6px");
+  assert.equal(view.style.bottom, "7px");
+});
+
+test("view lets matrix and matrix3d replace the composed transform", () => {
+  const { make } = setup();
+  const matrix = make("wx-view", {
+    animation: JSON.stringify({
+      actions: [
+        {
+          animates: [
+            { type: "translateX", args: [9] },
+            { type: "matrix", args: [1, 0, 0, 1, 5, 6] },
+          ],
+          option: { transition: { duration: 400 } },
+        },
+      ],
+    }),
+  });
+  assert.equal(String(matrix.style.transform), "matrix(1,0,0,1,5,6)");
+
+  const matrix3d = make("wx-view", {
+    animation: JSON.stringify({
+      actions: [
+        {
+          animates: [
+            { type: "matrix3d", args: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+          ],
+          option: { transition: { duration: 400 } },
+        },
+      ],
+    }),
+  });
+  assert.equal(
+    String(matrix3d.style.transform),
+    "matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
+  );
+});
+
 test("navigator routes a tap through the host and emits the real result", async () => {
   const { shim, make } = setup();
   const calls: Array<{ name: string; payload: any }> = [];

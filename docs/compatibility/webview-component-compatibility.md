@@ -267,11 +267,11 @@ anything.
 
 | Package | File | Result |
 |---|---|---|
-| `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **113 pass, 0 fail** |
+| `@qchat/miniapp-view-runtime` | `test/*.test.ts` | **115 pass, 0 fail** |
 | `@qchat/miniapp-compiler` | `test/*.test.ts` | **152 pass, 0 fail** |
 | `@qchat/miniapp-contracts` | `test/*.test.ts` | **74 pass, 0 fail** |
 | `@qchat/miniapp-view-web` | `test/*.test.ts` | **57 pass, 0 fail** |
-| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **144 pass, 0 fail** |
+| `@qchat/miniapp-service-runtime` | `test/*.test.ts` | **145 pass, 0 fail** |
 | `@qchat/miniapp-device-host` | `test/host.test.ts` | **40 pass, 0 fail** |
 | `@qchat/miniapp-test-harness` | `test/*.test.ts` | **63 pass, 0 fail** |
 
@@ -331,6 +331,11 @@ disconnect path that removes listeners and timers. Specific new coverage:
   `host.tabBar` event with index/colour/path validation; badge and red dot are
   mutually exclusive; `tabBar.custom: true` draws no host bar and the control
   APIs answer `NAVIGATION_NO_TAB_BAR`.
+- `wx.createAnimation`: the SDK records `translate3d`, `rotate3d`, `scale3d`,
+  `scaleZ`, `skew`, `matrix`, `matrix3d` and the `top`/`right`/`bottom`/`left`
+  offsets, and the View Runtime composes them into Web Animations keyframes;
+  `matrix`/`matrix3d` replace the composed transform and the fallback path writes
+  the final frame straight to the element's style.
 - Harness and device host: reserved events never reach a page handler; a page's
   metadata is scoped to that page and cleared on transition; a navigator tap
   changes the real stack and is acknowledged through `view.notify`/`view.command`.
