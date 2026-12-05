@@ -31,6 +31,12 @@ import type { LocationAdapter, ScannerAdapter } from "./device.js";
 import type { LoginAdapter } from "./login.js";
 import type { MediaAdapter, MediaKind, MediaSize, MediaSource } from "./media.js";
 import type { NavigationController } from "./navigation.js";
+import type {
+  TcpAdapter,
+  TcpConnection,
+  UdpAdapter,
+  UdpSocket,
+} from "./net.js";
 import { NetworkAdapterError, type NetworkAdapter } from "./network.js";
 import type { SdkBridgeRequest, SyncApiResult } from "./sdk-runtime.js";
 import type { SocketAdapter, SocketConnection } from "./socket.js";
@@ -121,6 +127,10 @@ export interface ApiHostOptions {
   transfer?: TransferAdapter;
   /** WebSocket transport; absent means `wx.connectSocket` is unsupported. */
   sockets?: SocketAdapter;
+  /** Raw TCP transport; absent means `wx.createTCPSocket` is unsupported. */
+  tcp?: TcpAdapter;
+  /** UDP transport; absent means `wx.createUDPSocket` is unsupported. */
+  udp?: UdpAdapter;
   /** QChat login code provider; absent means `wx.login` is unsupported. */
   login?: LoginAdapter;
   /** Platform settings screens; absent means both settings APIs are unsupported. */
@@ -193,6 +203,33 @@ function base64Encode(bytes: Uint8Array): string {
     out += index + 2 < bytes.length ? BASE64_ALPHABET[third & 0x3f] : "=";
   }
   return out;
+}
+
+/** The page sends a binary TCP/UDP payload as base64, like a chunk. */
+function base64Decode(text: string): Uint8Array | null {
+  if (text.length === 0 || text.length % 4 !== 0) return null;
+  const bytes: number[] = [];
+  for (let index = 0; index < text.length; index += 4) {
+    let bits = 0;
+    let padding = 0;
+    for (let offset = 0; offset < 4; offset += 1) {
+      const char = text[index + offset]!;
+      if (char === "=") {
+        if (offset < 2 || index + offset < text.length - 2) return null;
+        padding += 1;
+        bits <<= 6;
+        continue;
+      }
+      if (padding > 0) return null;
+      const value = BASE64_ALPHABET.indexOf(char);
+      if (value === -1) return null;
+      bits = (bits << 6) | value;
+    }
+    bytes.push((bits >> 16) & 0xff);
+    if (padding < 2) bytes.push((bits >> 8) & 0xff);
+    if (padding < 1) bytes.push(bits & 0xff);
+  }
+  return Uint8Array.from(bytes);
 }
 
 /** `key` rules shared by every storage API. */
@@ -275,6 +312,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   let modalSeq = 0;
   const sheets = new Map<string, string>();
   let sheetSeq = 0;
+  const tcpConnections = new Map<string, TcpConnection | null>();
+  const udpSockets = new Map<string, UdpSocket | null>();
   interface TaskEntry {
     kind: "request" | "upload" | "download" | "socket";
     controller: AbortController;
@@ -1336,6 +1375,217 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     return answer(id, method, success());
   }
 
+  function createTCPSocket(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.tcp) return answer(id, method, failure("API_UNSUPPORTED", "The host has no TCP transport."));
+    const socketId = typeof params.socketId === "string" && /^t[0-9]{1,6}$/.test(params.socketId) ? params.socketId : null;
+    if (socketId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "socketId is invalid."));
+    if (tcpConnections.has(socketId)) return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket already exists."));
+    tcpConnections.set(socketId, null);
+    return answer(id, method, success());
+  }
+
+  function tcpOperation(id: string, method: string, params: Record<string, unknown>): void {
+    const socketId = typeof params.socketId === "string" && /^t[0-9]{1,6}$/.test(params.socketId) ? params.socketId : null;
+    if (socketId === null || !tcpConnections.has(socketId)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket does not exist."));
+    }
+    const op = params.op;
+    if (op === "connect") {
+      if (!options.tcp) return answer(id, method, failure("API_UNSUPPORTED", "The host has no TCP transport."));
+      const address = readString(params.address, 255);
+      if (address === null || /\s/.test(address) || address.includes("://")) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "address must be a host name or address."));
+      }
+      const port = readInteger(params.port, 1, 65_535);
+      if (port === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "port must be 1-65535."));
+      const timeoutMs = params.timeout === undefined ? requestTimeout : readInteger(params.timeout, 1, 60_000);
+      if (timeoutMs === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
+      if (tcpConnections.get(socketId)) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket is already connected."));
+      }
+      options.tcp
+        .connect({ address, port, timeoutMs }, (event) => {
+          if (!tcpConnections.has(socketId)) return;
+          if (event.type === "message") {
+            notifyTask(socketId, "message", { message: base64Encode(event.message) });
+            return;
+          }
+          if (event.type === "close") {
+            tcpConnections.delete(socketId);
+            notifyTask(socketId, "close", {});
+            return;
+          }
+          if (event.type === "error") {
+            notifyTask(socketId, "error", { message: event.message });
+            return;
+          }
+          notifyTask(socketId, "connect", {});
+        })
+        .then(
+          (connection) => {
+            if (!tcpConnections.has(socketId)) {
+              void connection.close();
+              return;
+            }
+            tcpConnections.set(socketId, connection);
+            answer(id, method, success());
+          },
+          (cause) => {
+            tcpConnections.delete(socketId);
+            answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+          },
+        );
+      return;
+    }
+    if (op === "write") {
+      const connection = tcpConnections.get(socketId);
+      if (!connection) return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket is not connected."));
+      const bytes = typeof params.data === "string" ? base64Decode(params.data) : null;
+      if (bytes === null || bytes.length === 0 || bytes.length > 1024 * 1024) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "data must be base64 bytes of 1 byte to 1 MB."));
+      }
+      Promise.resolve(connection.write(bytes)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (op === "close") {
+      const connection = tcpConnections.get(socketId) ?? null;
+      tcpConnections.delete(socketId);
+      if (!connection) return answer(id, method, success());
+      Promise.resolve(connection.close()).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be connect, write or close."));
+  }
+
+  function createUDPSocket(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.udp) return answer(id, method, failure("API_UNSUPPORTED", "The host has no UDP transport."));
+    const socketId = typeof params.socketId === "string" && /^p[0-9]{1,6}$/.test(params.socketId) ? params.socketId : null;
+    if (socketId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "socketId is invalid."));
+    if (udpSockets.has(socketId)) return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket already exists."));
+    udpSockets.set(socketId, null);
+    return answer(id, method, success());
+  }
+
+  function udpOperation(id: string, method: string, params: Record<string, unknown>): void {
+    const socketId = typeof params.socketId === "string" && /^p[0-9]{1,6}$/.test(params.socketId) ? params.socketId : null;
+    if (socketId === null || !udpSockets.has(socketId)) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket does not exist."));
+    }
+    const op = params.op;
+    if (op === "bind") {
+      if (!options.udp) return answer(id, method, failure("API_UNSUPPORTED", "The host has no UDP transport."));
+      if (udpSockets.get(socketId)) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket is already bound."));
+      }
+      const address = params.address === undefined ? "0.0.0.0" : readString(params.address, 255);
+      if (address === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "address must be a string."));
+      const port = params.port === undefined ? 0 : readInteger(params.port, 0, 65_535);
+      if (port === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "port must be 0-65535."));
+      const family = params.family === undefined ? undefined : params.family;
+      if (family !== undefined && family !== "IPv4" && family !== "IPv6") {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "family must be IPv4 or IPv6."));
+      }
+      options.udp
+        .bind({ address, port, family }, (event) => {
+          if (!udpSockets.has(socketId)) return;
+          if (event.type === "listening") {
+            notifyTask(socketId, "listening", {
+              address: event.local.address,
+              port: event.local.port,
+              family: event.local.family,
+            });
+            return;
+          }
+          if (event.type === "message") {
+            notifyTask(socketId, "message", {
+              message: base64Encode(event.message),
+              remoteInfo: event.remote,
+              localInfo: event.local,
+            });
+            return;
+          }
+          if (event.type === "close") {
+            udpSockets.delete(socketId);
+            notifyTask(socketId, "close", {});
+            return;
+          }
+          notifyTask(socketId, "error", { message: event.message });
+        })
+        .then(
+          (socket) => {
+            if (!udpSockets.has(socketId)) {
+              void socket.close();
+              return;
+            }
+            udpSockets.set(socketId, socket);
+            answer(id, method, success({ address, port, family: family ?? "IPv4" }));
+          },
+          (cause) => {
+            udpSockets.delete(socketId);
+            answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+          },
+        );
+      return;
+    }
+    const socket = udpSockets.get(socketId);
+    if (!socket) return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket is not bound."));
+    if (op === "connect") {
+      const address = readString(params.address, 255);
+      if (address === null || /\s/.test(address) || address.includes("://")) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "address must be a host name or address."));
+      }
+      const port = readInteger(params.port, 1, 65_535);
+      if (port === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "port must be 1-65535."));
+      Promise.resolve(socket.connect(address, port)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (op === "send") {
+      const address = params.address === undefined ? "" : readString(params.address, 255);
+      if (address === null || (address.length > 0 && (/\s/.test(address) || address.includes("://")))) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "address must be a host name or address."));
+      }
+      const port = params.port === undefined ? 0 : readInteger(params.port, 0, 65_535);
+      if (port === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "port must be 0-65535."));
+      const bytes = typeof params.message === "string" ? base64Decode(params.message) : null;
+      if (bytes === null || bytes.length === 0 || bytes.length > 65_507) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "message must be base64 bytes of 1 byte to 65507 bytes."));
+      }
+      const setBroadcast = params.setBroadcast === true;
+      Promise.resolve(socket.send(bytes, address, port, setBroadcast)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (op === "setTTL") {
+      const ttl = readInteger(params.ttl, 1, 255);
+      if (ttl === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "ttl must be 1-255."));
+      Promise.resolve(socket.setTTL(ttl)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (op === "close") {
+      udpSockets.delete(socketId);
+      Promise.resolve(socket.close()).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be bind, connect, send, setTTL or close."));
+  }
+
   function loginApi(id: string, method: string, params: Record<string, unknown>): void {
     if (!options.login) {
       return answer(id, method, failure("API_UNSUPPORTED", "This host has no QChat login exchange."));
@@ -1627,6 +1877,14 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return downloadFile(id, method, params);
         case "wx.connectSocket":
           return connectSocket(id, method, params);
+        case "wx.createTCPSocket":
+          return createTCPSocket(id, method, params);
+        case "wx.createUDPSocket":
+          return createUDPSocket(id, method, params);
+        case "qchat.tcp":
+          return tcpOperation(id, method, params);
+        case "qchat.udp":
+          return udpOperation(id, method, params);
         case "qchat.task":
           return taskOperation(id, method, params);
         case "wx.login":

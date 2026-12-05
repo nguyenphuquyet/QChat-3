@@ -53,6 +53,7 @@ export * from "./sdk.js";
 export * from "./sdk-runtime.js";
 export * from "./storage.js";
 export * from "./network.js";
+export * from "./net.js";
 export * from "./navigation.js";
 export * from "./adapter-error.js";
 export * from "./clipboard.js";

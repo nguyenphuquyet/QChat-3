@@ -820,6 +820,68 @@
       ],
       "limitation": "Cả phiên chạy trên một WebView đã tải trước khi code trang chạy, nên lời gọi xác nhận trạng thái thật chứ không tạo thêm WebView; chưa xác minh trên thiết bị.",
       "names": ["wx.preloadWebview"]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
+      "names": [
+        "wx.createTCPSocket",
+        "TCPSocket.connect",
+        "TCPSocket.write",
+        "TCPSocket.close",
+        "TCPSocket.onConnect",
+        "TCPSocket.offConnect",
+        "TCPSocket.onMessage",
+        "TCPSocket.offMessage",
+        "TCPSocket.onError",
+        "TCPSocket.offError",
+        "TCPSocket.onClose",
+        "TCPSocket.offClose",
+        "wx.createUDPSocket",
+        "UDPSocket.connect",
+        "UDPSocket.send",
+        "UDPSocket.write",
+        "UDPSocket.setTTL",
+        "UDPSocket.close",
+        "UDPSocket.onListening",
+        "UDPSocket.offListening",
+        "UDPSocket.onMessage",
+        "UDPSocket.offMessage",
+        "UDPSocket.onError",
+        "UDPSocket.offError",
+        "UDPSocket.onClose",
+        "UDPSocket.offClose"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "WeChat trả cổng đã bind ngay từ UDPSocket.bind; bridge bất đồng bộ nên khi xin cổng 0 (cổng tạm) giá trị trả về là 0 còn cổng thật đến sau qua onListening. Bind một cổng cụ thể vẫn trả đúng cổng đó. Chưa xác minh trên máy thật.",
+      "names": ["UDPSocket.bind"]
     }
   ],
   "statusGroups": [

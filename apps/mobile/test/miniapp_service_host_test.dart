@@ -7,6 +7,8 @@ import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
 import 'package:qchat/features/miniapps_host/miniapp_network.dart';
 import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
 import 'package:qchat/features/miniapps_host/miniapp_socket.dart';
+import 'package:qchat/features/miniapps_host/miniapp_tcp.dart';
+import 'package:qchat/features/miniapps_host/miniapp_udp.dart';
 
 /// One command the Dart host sent to the fake bundle.
 class _Command {
@@ -125,6 +127,8 @@ class _Harness {
     Map<String, Object?>? exitState,
     MiniAppNetworkClient? network,
     MiniAppSocketClient? socket,
+    MiniAppTcpClient? tcp,
+    MiniAppUdpClient? udp,
   }) : fake = _FakeHost(responder: responder) {
     config = MiniAppHostConfig(
       appId: 'com.example.hello',
@@ -149,6 +153,8 @@ class _Harness {
       onLog: onLog,
       network: network,
       socket: socket,
+      tcp: tcp,
+      udp: udp,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -251,6 +257,19 @@ Future<HttpServer> _serveLoopback(
 /// Wait for queued socket events to reach the fake engine.
 Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 50));
+
+/// Wait until the host answered [id], or fail after a bounded number of ticks.
+Future<Map<String, Object?>> _waitForResponse(_Harness h, String id) async {
+  for (var attempt = 0; attempt < 60; attempt += 1) {
+    await _settle();
+    if (h.fake.commands.any(
+      (command) => command.name == 'respond' && command.payload['id'] == id,
+    )) {
+      return _responseFor(h, id);
+    }
+  }
+  throw StateError('no respond recorded for $id');
+}
 
 void main() {
   test('boots with the config and opens the entry page once', () async {
@@ -901,7 +920,7 @@ void main() {
     addTearDown(h.dispose);
     await _settle();
 
-    final response = _responseFor(h, 's10');
+    final response = await _waitForResponse(h, 's10');
     expect(response['ok'], isTrue);
     final result = response['result']! as Map<String, Object?>;
     expect(result['statusCode'], 201);
@@ -1223,7 +1242,7 @@ void main() {
     addTearDown(h.dispose);
     await _settle();
 
-    final response = _responseFor(h, 'r1');
+    final response = await _waitForResponse(h, 'r1');
     expect(response['ok'], isTrue);
     expect((response['result']! as Map<String, Object?>)['data'], 'hello');
 
@@ -1294,5 +1313,275 @@ void main() {
       (cancelled['error']! as Map<String, Object?>)['code'],
       'API_CANCELLED',
     );
+  });
+
+  test('qchat.tcp connects, receives, writes and closes through task events',
+      () async {
+    final received = <List<int>>[];
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((client) {
+      client.listen((data) {
+        received.add(data);
+        client.add(<int>[121, 111]);
+      });
+    });
+
+    final h = _Harness(
+      tcp: MiniAppTcpClient(),
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('t1', 'qchat.tcp', <String, Object?>{
+                'socketId': 't1',
+                'op': 'connect',
+                'address': '127.0.0.1',
+                'port': server.port,
+                'timeout': 2000,
+              }),
+            ],
+          );
+        }
+        if (name == 'event') {
+          if (payload['handler'] == 'write') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('t2', 'qchat.tcp', <String, Object?>{
+                  'socketId': 't1',
+                  'op': 'write',
+                  'data': base64Encode(utf8.encode('ping')),
+                }),
+              ],
+            );
+          }
+          if (payload['handler'] == 'close') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('t3', 'qchat.tcp', <String, Object?>{
+                  'socketId': 't1',
+                  'op': 'close',
+                }),
+              ],
+            );
+          }
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    expect(_responseFor(h, 't1')['ok'], isTrue);
+    final connect = _taskEvent(h, 'connect');
+    expect(connect, isNotNull);
+    expect(connect!['taskId'], 't1');
+
+    await h.host.event(<String, Object?>{'handler': 'write', 'type': 'tap'});
+    await _settle();
+    expect(received, <List<int>>[utf8.encode('ping')]);
+    expect(_responseFor(h, 't2')['ok'], isTrue);
+    final message = _taskEvent(h, 'message');
+    expect(message, isNotNull);
+    final messageData = message!['data']! as Map<String, Object?>;
+    expect(base64Decode(messageData['message']! as String), utf8.encode('yo'));
+
+    await h.host.event(<String, Object?>{'handler': 'close', 'type': 'tap'});
+    await _settle();
+    expect(_responseFor(h, 't3')['ok'], isTrue);
+  });
+
+  test('qchat.tcp reports a refused connection instead of a fake connect',
+      () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = server.port;
+    await server.close();
+
+    final h = _Harness(
+      tcp: MiniAppTcpClient(),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('t10', 'qchat.tcp', <String, Object?>{
+                  'socketId': 't9',
+                  'op': 'connect',
+                  'address': '127.0.0.1',
+                  'port': port,
+                  'timeout': 2000,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = await _waitForResponse(h, 't10');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_FAILED',
+    );
+    expect(_taskEvent(h, 'connect'), isNull);
+  });
+
+  test('qchat.tcp rejects an invalid port and address', () async {
+    final h = _Harness(
+      tcp: MiniAppTcpClient(),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('t11', 'qchat.tcp', <String, Object?>{
+                  'socketId': 't8',
+                  'op': 'connect',
+                  'address': '127.0.0.1',
+                  'port': 70000,
+                }),
+                _hostRequest('t12', 'qchat.tcp', <String, Object?>{
+                  'socketId': 't8',
+                  'op': 'connect',
+                  'address': 'http://example.test',
+                  'port': 80,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    for (final id in <String>['t11', 't12']) {
+      final response = _responseFor(h, id);
+      expect(response['ok'], isFalse);
+      expect(
+        (response['error']! as Map<String, Object?>)['code'],
+        'API_INVALID_ARGUMENT',
+      );
+    }
+  });
+
+  test('qchat.udp binds, sends and receives datagrams on loopback', () async {
+    final peer = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(peer.close);
+    final peerDatagrams = <String>[];
+    peer.listen((event) {
+      if (event != RawSocketEvent.read) return;
+      Datagram? datagram;
+      while ((datagram = peer.receive()) != null) {
+        peerDatagrams.add(utf8.decode(datagram!.data));
+        peer.send(utf8.encode('yo'), datagram.address, datagram.port);
+      }
+    });
+
+    Map<String, Object?>? boundPort;
+    final h = _Harness(
+      udp: MiniAppUdpClient(),
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('u1', 'qchat.udp', <String, Object?>{
+                'socketId': 'p1',
+                'op': 'bind',
+                'address': '127.0.0.1',
+                'port': 0,
+              }),
+            ],
+          );
+        }
+        if (name == 'event') {
+          if (payload['handler'] == 'send') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('u2', 'qchat.udp', <String, Object?>{
+                  'socketId': 'p1',
+                  'op': 'send',
+                  'message': base64Encode(utf8.encode('hi')),
+                  'address': '127.0.0.1',
+                  'port': peer.port,
+                }),
+              ],
+            );
+          }
+          if (payload['handler'] == 'close') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('u3', 'qchat.udp', <String, Object?>{
+                  'socketId': 'p1',
+                  'op': 'close',
+                }),
+              ],
+            );
+          }
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final bind = _responseFor(h, 'u1');
+    expect(bind['ok'], isTrue);
+    boundPort = bind['result']! as Map<String, Object?>;
+    final localPort = boundPort['port']! as int;
+    expect(localPort, greaterThan(0));
+
+    final listening = _taskEvent(h, 'listening');
+    expect(listening, isNotNull);
+    final listeningData = listening!['data']! as Map<String, Object?>;
+    expect(listeningData['port'], localPort);
+
+    await h.host.event(<String, Object?>{'handler': 'send', 'type': 'tap'});
+    await _settle();
+    expect(peerDatagrams, <String>['hi']);
+    expect(_responseFor(h, 'u2')['ok'], isTrue);
+    final message = _taskEvent(h, 'message');
+    expect(message, isNotNull);
+    final messageData = message!['data']! as Map<String, Object?>;
+    expect(base64Decode(messageData['message']! as String), utf8.encode('yo'));
+    final remote = messageData['remoteInfo']! as Map<String, Object?>;
+    expect(remote['port'], peer.port);
+
+    await h.host.event(<String, Object?>{'handler': 'close', 'type': 'tap'});
+    await _settle();
+    expect(_responseFor(h, 'u3')['ok'], isTrue);
+  });
+
+  test('qchat.udp rejects an invalid family and TTL', () async {
+    final h = _Harness(
+      udp: MiniAppUdpClient(),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('u10', 'qchat.udp', <String, Object?>{
+                  'socketId': 'p9',
+                  'op': 'bind',
+                  'family': 'IPv5',
+                }),
+                _hostRequest('u11', 'qchat.udp', <String, Object?>{
+                  'socketId': 'p9',
+                  'op': 'setTTL',
+                  'ttl': 0,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    for (final id in <String>['u10', 'u11']) {
+      final response = _responseFor(h, id);
+      expect(response['ok'], isFalse);
+      expect(
+        (response['error']! as Map<String, Object?>)['code'],
+        'API_INVALID_ARGUMENT',
+      );
+    }
   });
 }

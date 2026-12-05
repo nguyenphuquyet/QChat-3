@@ -76,6 +76,8 @@ export type TaskEventName =
   | "chunkReceived"
   | "open"
   | "message"
+  | "connect"
+  | "listening"
   | "close"
   | "error";
 

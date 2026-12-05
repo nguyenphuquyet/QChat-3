@@ -44,7 +44,7 @@
   `BLOCKED`
 - **WeChat runtime compatibility plan:** `IN PROGRESS` — see section 23 and
   `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 337 `VERIFIED`,
-  17 `IMPLEMENTED`, 21 `PARTIAL`, 400 `MISSING`, 46 `BLOCKED`, 41 `UNSUPPORTED`,
+  43 `IMPLEMENTED`, 22 `PARTIAL`, 364 `MISSING`, 55 `BLOCKED`, 41 `UNSUPPORTED`,
   63 `DEFERRED`, 3 `NOT_APPLICABLE`; PHASE 5, PHASE 3 and PHASE 2 are closed,
   and PHASE 4 is in progress (network/storage/file).
 - **Last updated:** 2026-12-05

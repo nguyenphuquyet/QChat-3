@@ -6,9 +6,9 @@
   "total": 928,
   "counts": {
     "VERIFIED": 337,
-    "IMPLEMENTED": 17,
-    "PARTIAL": 21,
-    "MISSING": 391,
+    "IMPLEMENTED": 43,
+    "PARTIAL": 22,
+    "MISSING": 364,
     "BLOCKED": 55,
     "UNSUPPORTED": 41,
     "DEFERRED": 63,
@@ -51,9 +51,9 @@
     },
     "PHASE 4": {
       "VERIFIED": 30,
-      "IMPLEMENTED": 11,
-      "PARTIAL": 0,
-      "MISSING": 115,
+      "IMPLEMENTED": 37,
+      "PARTIAL": 1,
+      "MISSING": 88,
       "BLOCKED": 9,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -163,9 +163,9 @@
     },
     "4. Mạng": {
       "VERIFIED": 14,
-      "IMPLEMENTED": 11,
-      "PARTIAL": 0,
-      "MISSING": 46,
+      "IMPLEMENTED": 37,
+      "PARTIAL": 1,
+      "MISSING": 19,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -9652,11 +9652,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9692,11 +9704,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9712,11 +9736,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9752,11 +9788,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9772,11 +9820,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9792,11 +9852,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9812,11 +9884,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9852,11 +9936,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9872,11 +9968,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9892,11 +10000,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9912,11 +10032,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9932,11 +10064,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9952,11 +10096,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9972,11 +10128,20 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "WeChat trả cổng đã bind ngay từ UDPSocket.bind; bridge bất đồng bộ nên khi xin cổng 0 (cổng tạm) giá trị trả về là 0 còn cổng thật đến sau qua onListening. Bind một cổng cụ thể vẫn trả đúng cổng đó. Chưa xác minh trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9992,11 +10157,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10012,11 +10189,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10032,11 +10221,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10052,11 +10253,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10072,11 +10285,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10092,11 +10317,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10112,11 +10349,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10132,11 +10381,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10152,11 +10413,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10172,11 +10445,23 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10192,11 +10477,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10212,11 +10509,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10232,11 +10541,23 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_udp.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCP/UDP chạy thật: SDK giữ đối tượng task và listener, host mở Socket/RawDatagramSocket thật, dữ liệu nhị phân qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart chỉ mới chạy bằng loopback test, chưa chạy trên máy thật nên để IMPLEMENTED. TCP bindWifi/onBindWifi/offBindWifi (Android) chưa làm, vẫn MISSING.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

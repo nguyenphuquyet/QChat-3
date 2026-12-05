@@ -330,18 +330,19 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 337/928 entry ở mức hành vi, 17 entry khác đã đi hết chuỗi
-nhưng chờ xác minh thiết bị (`IMPLEMENTED`). Phần lớn còn lại là
-`MISSING` (391), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật; 55 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
-font dựng sẵn, restart phiên, backend hiệu năng, analytics/common config,
+Runtime đã chứng minh 337/928 entry ở mức hành vi, 43 entry khác đã đi hết chuỗi
+nhưng chờ xác minh thiết bị (`IMPLEMENTED`) và 22 entry `PARTIAL`. Phần lớn còn
+lại là `MISSING` (364), tập trung ở Media, Thiết bị, Vị trí & File và Mạng —
+những nhóm cần adapter host thật; 55 entry `BLOCKED` (Skyline, cửa sổ/PiP PC,
+capsule, font dựng sẵn, restart phiên, backend hiệu năng, analytics/common config,
 background fetch và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
 `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật client, plugin
 marketplace và referrer page) và 63 `DEFERRED` (thanh toán, share/chat WeChat,
 preDownloadSubpackage, nhóm phase sau). PHASE 2, PHASE 3 và PHASE 5 đã đóng;
-PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ và
-`createBufferURL`/`revokeBufferURL` đã xong, còn mDNS/TCP/UDP, background fetch,
-CacheManager, Analytics và file system. `wx.reportPerformance` là `BLOCKED`
+PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ,
+`createBufferURL`/`revokeBufferURL` và TCP/UDP đã xong, còn mDNS, CacheManager
+và file system (background fetch và Analytics đã phân loại `BLOCKED` vì thiếu
+dịch vụ nền tảng của QChat). `wx.reportPerformance` là `BLOCKED`
 `EXTERNAL_SERVICE_REQUIRED` và `wx.restartMiniProgram` là `BLOCKED`
 `PLATFORM_LIMITATION` vì host chưa có đường dispose rồi dựng lại cả service engine
 và WebView. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng

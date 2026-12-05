@@ -38,8 +38,11 @@ import {
   type SocketAdapter,
   type SocketEvent,
   type SyncApiResult,
+  type TcpAdapter,
+  type TcpEvent,
   type ThemeControl,
   type TransferAdapter,
+  type UdpAdapter,
 } from "../src/index.js";
 
 const identity: RuntimeIdentity = {
@@ -92,6 +95,8 @@ function createHarness(options: {
   location?: LocationAdapter;
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
+  tcp?: TcpAdapter;
+  udp?: UdpAdapter;
   login?: LoginAdapter;
   settings?: SettingsAdapter;
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
@@ -170,6 +175,8 @@ function createHarness(options: {
     location: options.location,
     transfer: options.transfer,
     sockets: options.sockets,
+    tcp: options.tcp,
+    udp: options.udp,
     login: options.login,
     settings: options.settings,
     onViewCommand: options.onViewCommand,
@@ -1363,4 +1370,121 @@ test("qchat.page sends scroll and pull-down commands through the view channel", 
 
   const invalid = await h.call("qchat.page", { command: "" });
   assert.equal(!invalid.ok && invalid.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("raw TCP create, connect, write, message and close", async () => {
+  let notify: ((event: TcpEvent) => void) | null = null;
+  const writes: number[][] = [];
+  let closed = false;
+  const tcp: TcpAdapter = {
+    async connect(request, onEvent) {
+      assert.equal(request.address, "example.com");
+      assert.equal(request.port, 9000);
+      assert.equal(request.timeoutMs, 1000);
+      notify = onEvent;
+      onEvent({ type: "connect" });
+      return {
+        write(data) {
+          writes.push(Array.from(data));
+        },
+        close() {
+          closed = true;
+          onEvent({ type: "close" });
+        },
+      };
+    },
+  };
+  const h = createHarness({ tcp });
+
+  const unsupported = await createHarness().call("wx.createTCPSocket", { socketId: "t1" });
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+
+  const created = await h.call("wx.createTCPSocket", { socketId: "t1" });
+  assert.equal(created.ok, true);
+  const connected = await h.call("qchat.tcp", {
+    socketId: "t1",
+    op: "connect",
+    address: "example.com",
+    port: 9000,
+  });
+  assert.equal(connected.ok, true);
+  const connectEvent = h.taskEvents[h.taskEvents.length - 1];
+  assert.deepEqual(connectEvent, { taskId: "t1", event: "connect", data: {} });
+
+  notify!({ type: "message", message: new Uint8Array([104, 105]) });
+  const messageEvent = h.taskEvents[h.taskEvents.length - 1];
+  assert.deepEqual(messageEvent, { taskId: "t1", event: "message", data: { message: "aGk=" } });
+
+  const written = await h.call("qchat.tcp", { socketId: "t1", op: "write", data: "cGluZw==" });
+  assert.equal(written.ok, true);
+  assert.deepEqual(writes, [[112, 105, 110, 103]]);
+
+  const badWrite = await h.call("qchat.tcp", { socketId: "t1", op: "write", data: "" });
+  assert.equal(!badWrite.ok && badWrite.error.code, "API_INVALID_ARGUMENT");
+
+  const closedCall = await h.call("qchat.tcp", { socketId: "t1", op: "close" });
+  assert.equal(closedCall.ok, true);
+  assert.equal(closed, true);
+  const afterClose = await h.call("qchat.tcp", { socketId: "t1", op: "write", data: "eA==" });
+  assert.equal(!afterClose.ok && afterClose.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("raw UDP bind, listening, send, TTL and close", async () => {
+  const sent: Array<{ bytes: number[]; address: string; port: number; broadcast: boolean }> = [];
+  const ttls: number[] = [];
+  let closed = false;
+  const udp: UdpAdapter = {
+    async bind(request, onEvent) {
+      assert.equal(request.port, 0);
+      onEvent({
+        type: "listening",
+        local: { address: "0.0.0.0", port: 40_404, family: "IPv4" },
+      });
+      return {
+        send(message, address, port, setBroadcast) {
+          sent.push({ bytes: Array.from(message), address, port, broadcast: setBroadcast });
+        },
+        connect() {},
+        setTTL(ttl) {
+          ttls.push(ttl);
+        },
+        close() {
+          closed = true;
+          onEvent({ type: "close" });
+        },
+      };
+    },
+  };
+  const h = createHarness({ udp });
+
+  const created = await h.call("wx.createUDPSocket", { socketId: "p1" });
+  assert.equal(created.ok, true);
+  const bound = await h.call("qchat.udp", { socketId: "p1", op: "bind", port: 0 });
+  assert.equal(bound.ok, true);
+  const listening = h.taskEvents.find((entry) => entry.event === "listening");
+  assert.deepEqual(listening?.data, { address: "0.0.0.0", port: 40_404, family: "IPv4" });
+
+  const invalidPort = await h.call("qchat.udp", { socketId: "p1", op: "send", message: "aGk=", port: 70_000 });
+  assert.equal(!invalidPort.ok && invalidPort.error.code, "API_INVALID_ARGUMENT");
+
+  const sentCall = await h.call("qchat.udp", {
+    socketId: "p1",
+    op: "send",
+    message: "aGk=",
+    address: "239.255.255.250",
+    port: 1900,
+    setBroadcast: true,
+  });
+  assert.equal(sentCall.ok, true);
+  assert.deepEqual(sent, [
+    { bytes: [104, 105], address: "239.255.255.250", port: 1900, broadcast: true },
+  ]);
+
+  const ttlCall = await h.call("qchat.udp", { socketId: "p1", op: "setTTL", ttl: 32 });
+  assert.equal(ttlCall.ok, true);
+  assert.deepEqual(ttls, [32]);
+
+  const closedCall = await h.call("qchat.udp", { socketId: "p1", op: "close" });
+  assert.equal(closedCall.ok, true);
+  assert.equal(closed, true);
 });

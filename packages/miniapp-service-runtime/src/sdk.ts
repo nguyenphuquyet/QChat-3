@@ -57,7 +57,7 @@ export const SDK_SOURCE = String.raw`
   // Task objects (upload/download/socket) live here; the host addresses them by
   // the id the SDK generated, never by a host handle (ADR 015).
   var tasks = Object.create(null);
-  var taskSeq = { u: 0, d: 0, w: 0, r: 0 };
+  var taskSeq = { u: 0, d: 0, w: 0, r: 0, t: 0, p: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -265,6 +265,13 @@ export const SDK_SOURCE = String.raw`
       if (fourth >= 0) bytes.push(((third << 6) | fourth) & 255);
     }
     return bytes;
+  }
+  function bufferFromBase64(text) {
+    var bytes = base64Decode(text);
+    var buffer = new ArrayBuffer(bytes.length);
+    var view = new Uint8Array(buffer);
+    for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
+    return buffer;
   }
   function binaryString(bytes) {
     var text = "";
@@ -1080,6 +1087,55 @@ export const SDK_SOURCE = String.raw`
     return task;
   }
 
+  // ------------------------------------------------------- raw sockets ----
+  function installListeners(task, handlers, names) {
+    function install(name) {
+      var suffix = name.charAt(0).toUpperCase() + name.slice(1);
+      task["on" + suffix] = function (callback) {
+        if (typeof callback !== "function") return;
+        if (!handlers[name]) handlers[name] = [];
+        if (handlers[name].indexOf(callback) === -1) handlers[name].push(callback);
+      };
+      task["off" + suffix] = function (callback) {
+        var list = handlers[name];
+        if (!list) return;
+        if (callback === undefined) {
+          delete handlers[name];
+          return;
+        }
+        var index = list.indexOf(callback);
+        if (index !== -1) list.splice(index, 1);
+      };
+    }
+    for (var index = 0; index < names.length; index += 1) install(names[index]);
+  }
+
+  function rawSocketCall(socket, method, op, params, options) {
+    var payload = { socketId: socket.taskId, op: op };
+    if (params) {
+      for (var key in params) {
+        if (params[key] !== undefined) payload[key] = params[key];
+      }
+    }
+    var opts = options && typeof options === "object" ? options : {};
+    return Promise.resolve(socket.__ready).then(function () {
+      return asyncCall(method, payload, opts);
+    });
+  }
+
+  function udpSend(task, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var bytes = bytesOf(opts.message);
+    if (bytes.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "message must be a non-empty ArrayBuffer." };
+    }
+    var params = { message: base64Encode(bytes) };
+    if (opts.address !== undefined) params.address = opts.address;
+    if (opts.port !== undefined) params.port = opts.port;
+    if (opts.setBroadcast !== undefined) params.setBroadcast = opts.setBroadcast;
+    return rawSocketCall(task, "qchat.udp", "send", params, opts);
+  }
+
   globalThis.__qchatTaskEvent = function (taskId, event, json) {
     var entry = tasks[String(taskId)];
     if (!entry) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
@@ -1093,9 +1149,17 @@ export const SDK_SOURCE = String.raw`
       for (var offset = 0; offset < bytes.length; offset += 1) view[offset] = bytes[offset];
       data = { data: buffer };
     }
+    // TCP and UDP messages always arrive as bytes; the bridge carries them as
+    // base64, and the page receives the ArrayBuffer WeChat documents.
+    if ((entry.kind === "t" || entry.kind === "p") && data && typeof data.message === "string") {
+      data.message = bufferFromBase64(data.message);
+    }
     var handler = entry.handlers[String(event)];
-    // close and error end the task; a later event is ignored.
-    if (event === "close" || event === "error") delete tasks[String(taskId)];
+    // close ends a task; a TCP or UDP error is reported without ending the
+    // socket, matching the task surface where onError is informational.
+    if (event === "close" || (event === "error" && entry.kind !== "t" && entry.kind !== "p")) {
+      delete tasks[String(taskId)];
+    }
     if (typeof handler === "function") {
       try {
         handler.call(entry.task, data);
@@ -2469,6 +2533,80 @@ export const SDK_SOURCE = String.raw`
   };
   wx.onSocketClose = function (callback) {
     if (lastSocketTask) lastSocketTask.onClose(callback);
+  };
+
+  // ------------------------------------------------------- raw sockets ----
+  wx.createTCPSocket = function () {
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask("t", task, handlers);
+    task.taskId = taskId;
+    installListeners(task, handlers, ["connect", "message", "error", "close"]);
+    task.connect = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var params = { address: requiredString(opts, "address") };
+      if (opts.port !== undefined) params.port = opts.port;
+      if (opts.timeout !== undefined) params.timeout = opts.timeout;
+      return rawSocketCall(task, "qchat.tcp", "connect", params, opts);
+    };
+    task.write = function (data, options) {
+      var bytes = bytesOf(data);
+      if (bytes.length === 0) {
+        throw { code: "API_INVALID_ARGUMENT", message: "write needs a non-empty ArrayBuffer." };
+      }
+      return rawSocketCall(task, "qchat.tcp", "write", { data: base64Encode(bytes) }, options);
+    };
+    task.close = function (options) {
+      delete tasks[taskId];
+      return rawSocketCall(task, "qchat.tcp", "close", {}, options);
+    };
+    task.__ready = asyncCall("wx.createTCPSocket", { socketId: taskId });
+    task.__ready.then(null, function () { delete tasks[taskId]; });
+    return task;
+  };
+
+  wx.createUDPSocket = function () {
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask("p", task, handlers);
+    task.taskId = taskId;
+    installListeners(task, handlers, ["listening", "message", "error", "close"]);
+    // WeChat returns the bound port synchronously. The bridge is asynchronous,
+    // so an explicit port is echoed back and an ephemeral bind reports the real
+    // port through onListening instead of inventing one.
+    task.bind = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var params = {};
+      if (opts.address !== undefined) params.address = opts.address;
+      if (opts.port !== undefined) params.port = opts.port;
+      if (opts.family !== undefined) params.family = opts.family;
+      var port = typeof opts.port === "number" ? opts.port : 0;
+      rawSocketCall(task, "qchat.udp", "bind", params).then(null, function () {
+        if (typeof opts.fail === "function") opts.fail({ code: "API_FAILED", message: "The UDP socket could not bind." });
+      });
+      return port;
+    };
+    task.connect = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var params = { address: requiredString(opts, "address") };
+      if (opts.port !== undefined) params.port = opts.port;
+      return rawSocketCall(task, "qchat.udp", "connect", params, opts);
+    };
+    task.write = function (options) { return udpSend(task, options); };
+    task.send = function (options) { return udpSend(task, options); };
+    task.setTTL = function (ttl) {
+      if (typeof ttl !== "number" || ttl < 1 || ttl > 255) {
+        throw { code: "API_INVALID_ARGUMENT", message: "ttl must be 1-255." };
+      }
+      rawSocketCall(task, "qchat.udp", "setTTL", { ttl: ttl }).then(null, function () {});
+    };
+    task.close = function (options) {
+      delete tasks[taskId];
+      return rawSocketCall(task, "qchat.udp", "close", {}, options);
+    };
+    task.__ready = asyncCall("wx.createUDPSocket", { socketId: taskId });
+    task.__ready.then(null, function () { delete tasks[taskId]; });
+    return task;
   };
   wx.login = function (options) {
     var opts = options && typeof options === "object" ? options : {};

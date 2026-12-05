@@ -2498,3 +2498,69 @@ test("audio interruption listeners receive begin and end and can be removed", ()
   `);
   assert.deepEqual(plain(h.read("__audio")), ["begin", "end"]);
 });
+test("raw TCP and UDP sockets post bridge calls and decode binary messages", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__net = { tcp: wx.createTCPSocket(), udp: wx.createUDPSocket(), messages: [] };
+    __net.tcp.onMessage(function (res) { __net.messages.push(Array.from(new Uint8Array(res.message))); });
+    __net.tcp.offMessage();
+    __net.tcp.onMessage(function (res) { __net.messages.push(Array.from(new Uint8Array(res.message))); });
+  `);
+
+  const createTcp = h.messages[h.messages.length - 2]!;
+  const createUdp = h.messages[h.messages.length - 1]!;
+  assert.equal(createTcp.payload.method, "wx.createTCPSocket");
+  assert.deepEqual(createTcp.payload.params, { socketId: "t1" });
+  assert.equal(createUdp.payload.method, "wx.createUDPSocket");
+  assert.deepEqual(createUdp.payload.params, { socketId: "p1" });
+  h.respond(String(createTcp.payload.id), { ok: true, result: null });
+  h.respond(String(createUdp.payload.id), { ok: true, result: null });
+  await settle();
+
+  h.evaluate(`__net.connect = __net.tcp.connect({ address: "example.com", port: 9000 });`);
+  await settle();
+  const connect = h.messages[h.messages.length - 1]!;
+  assert.equal(connect.payload.method, "qchat.tcp");
+  assert.deepEqual(connect.payload.params, {
+    socketId: "t1",
+    op: "connect",
+    address: "example.com",
+    port: 9000,
+  });
+  h.respond(String(connect.payload.id), { ok: true, result: null });
+  await settle();
+
+  h.engine.evaluate(
+    `__qchatTaskEvent("t1", "message", ${JSON.stringify(JSON.stringify({ message: "aGk=" }))})`,
+    "task.js",
+  );
+  assert.deepEqual(plain(h.read("__net.messages[0]")), [104, 105]);
+
+  h.evaluate(`__net.tcp.write(new Uint8Array([112, 105, 110, 103]).buffer);`);
+  await settle();
+  const write = h.messages[h.messages.length - 1]!;
+  assert.deepEqual(write.payload.params, { socketId: "t1", op: "write", data: "cGluZw==" });
+
+  h.evaluate(`__net.bindPort = __net.udp.bind({ port: 0 });`);
+  await settle();
+  const bind = h.messages[h.messages.length - 1]!;
+  assert.equal(bind.payload.method, "qchat.udp");
+  assert.deepEqual(bind.payload.params, { socketId: "p1", op: "bind", port: 0 });
+  assert.equal(h.read("__net.bindPort"), 0);
+
+  h.evaluate(`__net.udp.write({ message: new Uint8Array([104, 105]).buffer, address: "239.255.255.250", port: 1900 });`);
+  await settle();
+  const send = h.messages[h.messages.length - 1]!;
+  assert.deepEqual(send.payload.params, {
+    socketId: "p1",
+    op: "send",
+    message: "aGk=",
+    address: "239.255.255.250",
+    port: 1900,
+  });
+
+  h.evaluate(`__net.tcp.close();`);
+  await settle();
+  const close = h.messages[h.messages.length - 1]!;
+  assert.deepEqual(close.payload.params, { socketId: "t1", op: "close" });
+});

@@ -20,6 +20,8 @@ import 'miniapp_js_engine.dart';
 import 'miniapp_network.dart';
 import 'miniapp_socket.dart';
 import 'miniapp_system_settings.dart';
+import 'miniapp_tcp.dart';
+import 'miniapp_udp.dart';
 
 /// The bundle protocol this Dart host speaks. The JS side reports it on boot.
 const int miniAppServiceHostProtocol = 1;
@@ -190,12 +192,16 @@ class MiniAppServiceHost {
     this.systemSettings = const MiniAppSystemSettings(),
     MiniAppNetworkClient? network,
     MiniAppSocketClient? socket,
+    MiniAppTcpClient? tcp,
+    MiniAppUdpClient? udp,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
        _storage = storage,
        network = network ?? MiniAppNetworkClient(),
-       socket = socket ?? MiniAppSocketClient();
+       socket = socket ?? MiniAppSocketClient(),
+       tcp = tcp ?? MiniAppTcpClient(),
+       udp = udp ?? MiniAppUdpClient();
 
   final MiniAppJsEngine _engine;
   final String _bundle;
@@ -212,6 +218,14 @@ class MiniAppServiceHost {
   /// The device WebSocket bridge behind `wx.connectSocket`; tests replace it
   /// with a loopback-only client.
   final MiniAppSocketClient socket;
+
+  /// The device raw TCP bridge behind `wx.createTCPSocket`; tests replace it
+  /// with a loopback-only client.
+  final MiniAppTcpClient tcp;
+
+  /// The device UDP bridge behind `wx.createUDPSocket`; tests replace it with a
+  /// loopback client.
+  final MiniAppUdpClient udp;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -342,6 +356,8 @@ class MiniAppServiceHost {
     if (_closed) return;
     _closed = true;
     socket.closeAll();
+    tcp.closeAll();
+    udp.closeAll();
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -618,6 +634,73 @@ class MiniAppServiceHost {
         await socket.connect(map, _pumpTaskEvent);
         await _respond(id, <String, Object?>{'ok': true, 'result': null});
       } on MiniAppSocketFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'wx.createTCPSocket' || method == 'wx.createUDPSocket') {
+      // The socket object lives in the SDK; the device only allocates the real
+      // socket on connect/bind, so creating one has no host work to do.
+      await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      return;
+    }
+
+    if (method == 'qchat.tcp') {
+      final op = map['op'];
+      try {
+        switch (op) {
+          case 'connect':
+            await tcp.connect(map, _pumpTaskEvent);
+          case 'write':
+            await tcp.write(map);
+          case 'close':
+            await tcp.close(map);
+          default:
+            throw const MiniAppTcpFailure(
+              'API_INVALID_ARGUMENT',
+              'op must be connect, write or close.',
+            );
+        }
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppTcpFailure catch (error) {
+        // A connect failure means the socket never existed; the page still has
+        // its task object and may retry, so nothing else is answered here.
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'qchat.udp') {
+      final op = map['op'];
+      try {
+        switch (op) {
+          case 'bind':
+            final local = await udp.bind(map, _pumpTaskEvent);
+            await _respond(id, <String, Object?>{'ok': true, 'result': local});
+            return;
+          case 'connect':
+            await udp.connect(map);
+          case 'send':
+            await udp.send(map);
+          case 'setTTL':
+            await udp.setTTL(map);
+          case 'close':
+            await udp.close(map);
+          default:
+            throw const MiniAppUdpFailure(
+              'API_INVALID_ARGUMENT',
+              'op must be bind, connect, send, setTTL or close.',
+            );
+        }
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppUdpFailure catch (error) {
         await _respond(id, <String, Object?>{
           'ok': false,
           'error': <String, Object?>{'code': error.code, 'message': error.message},
