@@ -2721,6 +2721,83 @@ var QChatView = (() => {
         return { ok: false, error: { code: "API_FAILED", message: errorMessageOf(cause, "The font failed to load.") } };
       }
     }
+    async function runPreloadAssetsCommand(command) {
+      if (command.command !== "preloadAssets") {
+        return overlayFailure("unknown system command ".concat(command.command, "."));
+      }
+      const raw = command.params.data;
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > 50) {
+        return overlayFailure("data must contain 1-50 assets.");
+      }
+      const assets = [];
+      for (const item of raw) {
+        if (!isRecord(item)) return overlayFailure("each asset must be an object.");
+        const type = item.type;
+        const src = item.src;
+        if (type !== "font" && type !== "image") {
+          return overlayFailure('asset type must be "font" or "image".');
+        }
+        if (typeof src !== "string" || src.length === 0 || src.length > 65536) {
+          return overlayFailure("asset src must be a non-empty string.");
+        }
+        assets.push({ type, src });
+      }
+      for (const asset of assets) {
+        const outcome = asset.type === "image" ? await preloadImage(asset.src) : await preloadFont(asset.src);
+        if (!outcome.ok) return outcome;
+      }
+      return { ok: true, result: {} };
+    }
+    let preloadFontSeq = 0;
+    function preloadImage(src) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const element = options.document.createElement("img");
+        const finish = (outcome) => {
+          if (settled) return;
+          settled = true;
+          element.removeEventListener("load", onLoad);
+          element.removeEventListener("error", onError);
+          resolve(outcome);
+        };
+        const onLoad = () => finish({ ok: true, result: {} });
+        const onError = () => finish({ ok: false, error: { code: "API_FAILED", message: "The image ".concat(src, " failed to preload.") } });
+        element.addEventListener("load", onLoad);
+        element.addEventListener("error", onError);
+        try {
+          element.setAttribute("src", packageUrl("src", src));
+        } catch (cause) {
+          finish({ ok: false, error: { code: "API_FAILED", message: errorMessageOf(cause, "The image failed to preload.") } });
+        }
+      });
+    }
+    function preloadFont(src) {
+      const fontFace = globalThis.FontFace;
+      if (typeof fontFace !== "function") {
+        return Promise.resolve({
+          ok: false,
+          error: { code: "API_UNSUPPORTED", message: "This WebView cannot preload fonts." }
+        });
+      }
+      const source = /^(url|local)\(/i.test(src) || /^data:/i.test(src) ? src : 'url("'.concat(packageUrl("src", src).replace(/\\/g, "\\\\").replace(/"/g, '\\"'), '")');
+      try {
+        const Ctor = fontFace;
+        preloadFontSeq += 1;
+        const face = new Ctor("qchat-preload-".concat(preloadFontSeq), source);
+        return face.load().then(
+          () => ({ ok: true, result: {} }),
+          (cause) => ({
+            ok: false,
+            error: { code: "API_FAILED", message: errorMessageOf(cause, "The font ".concat(src, " failed to preload.")) }
+          })
+        );
+      } catch (cause) {
+        return Promise.resolve({
+          ok: false,
+          error: { code: "API_FAILED", message: errorMessageOf(cause, "The font failed to preload.") }
+        });
+      }
+    }
     function runCommand(command) {
       try {
         return runCommandUnchecked(command);
@@ -2730,6 +2807,11 @@ var QChatView = (() => {
     }
     function runCommandUnchecked(command) {
       if (command.tag === "system") {
+        if (command.command === "preloadAssets") {
+          return runPreloadAssetsCommand(command).then(
+            (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+          );
+        }
         if (command.command !== "userAgent") {
           return Promise.resolve({
             commandId: command.commandId,

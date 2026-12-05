@@ -2034,3 +2034,148 @@ test("view.command system reports the WebView UserAgent or fails honestly", asyn
   assert.equal(unknown?.ok, false);
   assert.equal((unknown?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
 });
+
+test("view.command system preloads images and fonts inside the WebView", async () => {
+  const { document, sent, client } = setup();
+  const created: FakeElement[] = [];
+  const originalCreate = document.createElement.bind(document);
+  document.createElement = (tag: string): FakeElement => {
+    const element = originalCreate(tag);
+    if (tag === "img") created.push(element);
+    return element;
+  };
+  const globals = globalThis as { FontFace?: unknown };
+  const savedFontFace = globals.FontFace;
+  const faces: Array<{ family: string; source: string }> = [];
+  let fontOutcome: "load" | "fail" = "load";
+  class StubFontFace {
+    constructor(family: string, source: string) {
+      faces.push({ family, source });
+    }
+    load(): Promise<unknown> {
+      return fontOutcome === "load" ? Promise.resolve(this) : Promise.reject({ message: "bad font" });
+    }
+  }
+  globals.FontFace = StubFontFace;
+  try {
+    // A package path is fetched inside the installed version directory.
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c1",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: { data: [{ type: "image", src: "/assets/logo.png" }] },
+        }),
+      ),
+    );
+    assert.equal(created.length, 1);
+    assert.equal(created[0].getAttribute("src"), "./assets/logo.png");
+    created[0].dispatchEvent(new FakeEvent("load"));
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    assert.deepEqual(commandReplies(sent).at(-1), { commandId: "c1", ok: true, result: {} });
+
+    // An image that fails to load fails the page call.
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c2",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: { data: [{ type: "image", src: "/assets/missing.png" }] },
+        }),
+      ),
+    );
+    created[1].dispatchEvent(new FakeEvent("error"));
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const imageFailure = commandReplies(sent).at(-1);
+    assert.equal(imageFailure?.ok, false);
+    assert.equal((imageFailure?.error as Record<string, unknown>).code, "API_FAILED");
+
+    // Fonts load through FontFace but are not registered with the document:
+    // preloading must not silently define a family the page never asked for.
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c3",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: {
+            data: [
+              { type: "image", src: "https://example.test/a.png" },
+              { type: "font", src: "/assets/my.woff2" },
+            ],
+          },
+        }),
+      ),
+    );
+    assert.equal(created[2].getAttribute("src"), "https://example.test/a.png");
+    created[2].dispatchEvent(new FakeEvent("load"));
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    assert.deepEqual(faces, [{ family: "qchat-preload-1", source: 'url("./assets/my.woff2")' }]);
+    assert.equal((document.fonts as FakeFontSet).faces.length, 0);
+    assert.deepEqual(commandReplies(sent).at(-1), { commandId: "c3", ok: true, result: {} });
+
+    // A font file the WebView refuses fails the page call.
+    fontOutcome = "fail";
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c4",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: { data: [{ type: "font", src: "/assets/broken.woff2" }] },
+        }),
+      ),
+    );
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    const fontFailure = commandReplies(sent).at(-1);
+    assert.equal(fontFailure?.ok, false);
+    assert.equal((fontFailure?.error as Record<string, unknown>).code, "API_FAILED");
+
+    // A WebView without FontFace says so instead of pretending to preload.
+    delete globals.FontFace;
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c5",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: { data: [{ type: "font", src: "/assets/my.woff2" }] },
+        }),
+      ),
+    );
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    const unsupported = commandReplies(sent).at(-1);
+    assert.equal(unsupported?.ok, false);
+    assert.equal((unsupported?.error as Record<string, unknown>).code, "API_UNSUPPORTED");
+
+    // Malformed entries never touch the DOM.
+    const before = created.length;
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c6",
+          tag: "system",
+          target: "",
+          command: "preloadAssets",
+          params: { data: [{ type: "video", src: "/assets/clip.mp4" }] },
+        }),
+      ),
+    );
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    const malformed = commandReplies(sent).at(-1);
+    assert.equal(malformed?.ok, false);
+    assert.equal((malformed?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+    assert.equal(created.length, before);
+  } finally {
+    document.createElement = originalCreate;
+    if (savedFontFace === undefined) delete globals.FontFace;
+    else globals.FontFace = savedFontFace;
+  }
+});

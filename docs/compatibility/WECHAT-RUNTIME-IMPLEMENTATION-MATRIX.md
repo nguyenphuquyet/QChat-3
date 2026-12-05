@@ -11,8 +11,8 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 14 |
-| MISSING | 440 |
+| PARTIAL | 15 |
+| MISSING | 439 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 75 | 0 | 12 | 26 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 13 | 25 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -194,7 +194,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0155 | `wx.reportPerformance` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0156 | `wx.preloadWebview` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0157 | `wx.preloadSkylineView` | PHASE 2 | BLOCKED | OFFICIAL_VERIFIED | — | — |
-| MP-0158 | `wx.preloadAssets` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0158 | `wx.preloadAssets` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-view-web/src/dom.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | MP-0159 | `wx.getPerformance` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0160 | `wx.cancelIdleCallback` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-device-host/test/host.test.ts` |
 | MP-0161 | `PerformanceEntry` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |

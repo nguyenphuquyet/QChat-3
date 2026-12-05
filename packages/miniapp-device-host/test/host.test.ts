@@ -2494,6 +2494,113 @@ test("wx.loadFontFace waits for the WebView font and only accepts the webview sc
   assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["desc:API_INVALID_ARGUMENT"]);
 });
 
+/** A page that preloads assets through the WebView and records the real result. */
+function preloadAssetsFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text><button bindtap="onPreload">Preload</button><button bindtap="onBadType">Bad</button><button bindtap="onMissingData">Missing</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onPreload() {
+        wx.preloadAssets({
+          data: [
+            { type: "image", src: "/assets/logo.png" },
+            { type: "font", src: "/assets/my.woff2" },
+          ],
+          success: () => this.setData({ note: "preload:ok" }),
+          fail: (error) => this.setData({ note: "preload:" + error.code }),
+        });
+      },
+      onBadType() {
+        wx.preloadAssets({
+          data: [{ type: "video", src: "/assets/clip.mp4" }],
+          fail: (error) => this.setData({ note: "bad:" + error.code }),
+        });
+      },
+      onMissingData() {
+        try {
+          wx.preloadAssets({});
+        } catch (error) {
+          this.setData({ note: "missing:" + error.code });
+        }
+      },
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`preload assets fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("wx.preloadAssets asks the WebView to fetch each asset and reports the real result", async () => {
+  const device = createDeviceHost(config({ files: preloadAssetsFixture() }));
+  must(device.command("open", {}));
+
+  // The page call stays pending while the WebView preloads the files.
+  const loading = must(device.command("event", tap("onPreload")));
+  const command = loading.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system",
+  );
+  assert.ok(command, "expected a system view.command");
+  const payload = command.payload as OverlayCommand;
+  assert.equal(payload.target, "");
+  assert.equal(payload.command, "preloadAssets");
+  assert.deepEqual(payload.params, {
+    data: [
+      { type: "image", src: "/assets/logo.png" },
+      { type: "font", src: "/assets/my.woff2" },
+    ],
+  });
+  assert.equal(loading.messages.some((entry) => entry.kind === "view.render"), false);
+
+  must(device.command("event", commandReply(payload.commandId, { ok: true, result: {} })));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["preload:ok"]);
+
+  // An asset the WebView cannot fetch fails the page call honestly.
+  const second = must(device.command("event", tap("onPreload")));
+  const secondCommand = second.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system",
+  );
+  assert.ok(secondCommand);
+  must(
+    device.command(
+      "event",
+      commandReply((secondCommand.payload as OverlayCommand).commandId, {
+        ok: false,
+        error: { code: "API_FAILED", message: "The image /assets/logo.png failed to preload." },
+      }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["preload:API_FAILED"]);
+
+  // An unknown asset type is refused before it reaches the WebView.
+  const bad = must(device.command("event", tap("onBadType")));
+  assert.equal(
+    bad.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["bad:API_INVALID_ARGUMENT"]);
+
+  // A missing list is refused by the SDK itself; no request leaves the page.
+  const missing = must(device.command("event", tap("onMissingData")));
+  assert.equal(
+    missing.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(
+    [...patchedText(missing), ...patchedText(must(device.command("timers", { now: Date.now() })))],
+    ["missing:API_INVALID_ARGUMENT"],
+  );
+});
+
 /** A page that can ask to exit from a tap and from onLoad. */
 function exitFixture(): Record<string, string> {
   const sources: Record<string, string> = {

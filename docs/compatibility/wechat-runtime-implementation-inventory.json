@@ -7,8 +7,8 @@
   "counts": {
     "VERIFIED": 332,
     "IMPLEMENTED": 0,
-    "PARTIAL": 14,
-    "MISSING": 440,
+    "PARTIAL": 15,
+    "MISSING": 439,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -30,8 +30,8 @@
     "PHASE 2": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 12,
-      "MISSING": 26,
+      "PARTIAL": 13,
+      "MISSING": 25,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -131,8 +131,8 @@
     "1. Cơ bản": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 12,
-      "MISSING": 26,
+      "PARTIAL": 13,
+      "MISSING": 25,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -4402,11 +4402,21 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-view-web/src/dom.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "WebView thật sự tải từng tài nguyên: ảnh qua thẻ img không gắn vào cây trang, font qua FontFace.load() với family nội bộ và cố ý không thêm vào document.fonts; dừng ở tài nguyên lỗi đầu tiên và trả API_FAILED, WebView thiếu FontFace trả API_UNSUPPORTED. Giới hạn cầu nối của QChat là 1-50 mục, mỗi src tối đa 65536 ký tự và tổng dữ liệu 400 KiB; không đo được việc WebView có dùng lại cache hay không; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

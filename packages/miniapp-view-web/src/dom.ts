@@ -144,7 +144,7 @@ const URL_ATTRIBUTES = new Set(["src", "poster"]);
  * the resource inside the versioned directory. Protocol-relative `//host` stays
  * untouched: it is a remote URL and the CSP refuses it.
  */
-function packageUrl(name: string, value: string): string {
+export function packageUrl(name: string, value: string): string {
   if (URL_ATTRIBUTES.has(name) && value.startsWith("/") && !value.startsWith("//")) {
     return `.${value}`;
   }

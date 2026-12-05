@@ -931,6 +931,79 @@ test("wx.getDeviceBenchmarkInfo answers with the host level and reports a failed
   assert.deepEqual(plain(h.read("__benchError.complete")), { code: "API_FAILED", message: "no benchmark" });
 });
 
+test("wx.preloadAssets forwards the asset list and settles on the WebView result", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__preload = { phase: "sync" };
+    wx.preloadAssets({
+      data: [
+        { type: "image", src: "/assets/logo.png" },
+        { type: "font", src: "https://example.test/my.woff2" },
+      ],
+      success: function (res) { __preload.success = res; __preload.phase = "success"; },
+      fail: function (error) { __preload.fail = error; },
+      complete: function (res) { __preload.complete = res; },
+    });
+  `);
+  // Like WeChat, the callback form is asynchronous.
+  assert.equal(h.read("__preload.phase"), "sync");
+  await settle();
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.preloadAssets");
+  assert.deepEqual(plain(request?.payload.params), {
+    data: [
+      { type: "image", src: "/assets/logo.png" },
+      { type: "font", src: "https://example.test/my.woff2" },
+    ],
+  });
+  h.respond(String(request?.payload.id), { ok: true, result: {} });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__preload.success")), {});
+  assert.deepEqual(plain(h.read("__preload.complete")), {});
+  assert.equal(h.read("__preload.phase"), "success");
+
+  // The first asset the WebView cannot load reaches `fail`, not a fake success.
+  h.evaluate(`
+    globalThis.__preloadError = {};
+    wx.preloadAssets({
+      data: [{ type: "image", src: "/assets/missing.png" }],
+      success: function (res) { __preloadError.success = res; },
+      fail: function (error) { __preloadError.fail = error; },
+      complete: function (res) { __preloadError.complete = res; },
+    });
+  `);
+  await settle();
+  const failed = h.messages.at(-1);
+  h.respond(String(failed?.payload.id), {
+    ok: false,
+    error: { code: "API_FAILED", message: "The image failed to preload." },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__preloadError.success"), undefined);
+  assert.deepEqual(plain(h.read("__preloadError.fail")), {
+    code: "API_FAILED",
+    message: "The image failed to preload.",
+  });
+  assert.deepEqual(plain(h.read("__preloadError.complete")), {
+    code: "API_FAILED",
+    message: "The image failed to preload.",
+  });
+
+  // A missing or empty list is refused before a bridge request is sent.
+  h.evaluate(`
+    globalThis.__preloadInvalid = "pending";
+    try {
+      wx.preloadAssets({});
+    } catch (error) {
+      __preloadInvalid = error.code;
+    }
+  `);
+  assert.equal(h.read("__preloadInvalid"), "API_INVALID_ARGUMENT");
+  assert.equal(h.messages.filter((message) => message.payload.method === "wx.preloadAssets").length, 2);
+});
+
 test("the realtime log manager posts tagged lines with page and filter metadata", () => {
   const h = createHarness();
 

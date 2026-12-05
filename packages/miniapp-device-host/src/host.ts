@@ -1083,6 +1083,33 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     if (method === "wx.getRendererUserAgent") {
       return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
     }
+    if (method === "wx.preloadAssets") {
+      const data = params.data;
+      if (!Array.isArray(data) || data.length === 0 || data.length > 50) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "data must contain 1-50 assets." } };
+      }
+      const assets: Array<{ type: "font" | "image"; src: string }> = [];
+      for (const item of data) {
+        if (!isRecord(item)) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "each asset must be an object." } };
+        }
+        const type = item.type;
+        const src = item.src;
+        if (type !== "font" && type !== "image") {
+          return { error: { code: "API_INVALID_ARGUMENT", message: 'asset type must be "font" or "image".' } };
+        }
+        if (typeof src !== "string" || src.length === 0 || src.length > 65_536) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "asset src must be a non-empty string of at most 65536 characters." } };
+        }
+        assets.push({ type, src });
+      }
+      if (utf8Length(JSON.stringify(assets)) > 400 * 1024) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "preloadAssets data is larger than 400 KiB." } };
+      }
+      return {
+        command: { commandId, tag: "system", target: "", command: "preloadAssets", params: { data: assets } },
+      };
+    }
     return null;
   }
 

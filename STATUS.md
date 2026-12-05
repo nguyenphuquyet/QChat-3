@@ -6255,8 +6255,8 @@ status page is `docs/compatibility/PROGRESS.md`.
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 14 |
-| MISSING | 440 |
+| PARTIAL | 15 |
+| MISSING | 439 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6426,6 +6426,10 @@ and a range outside the text fails instead of returning invented geometry.
 `wx.getDeviceBenchmarkInfo` answers the callback form with the level and model
 tier the host measured; when QChat has no benchmark for the device it returns
 WeChat's documented unknown sentinels (`-1` and `0`) instead of inventing a score.
+`wx.preloadAssets` hands each image and font to the WebView: images load through
+an unattached `<img>`, fonts through `FontFace.load()` with an internal family
+that is never added to `document.fonts`, and the first failed asset fails the
+page call.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6545,6 +6549,11 @@ still misses
   WeChat device benchmark database: it returns only values the host measured
   (`benchmarkLevel` 1-50, `modelLevel` 1/2/3) and otherwise the documented
   unknown sentinels `-1`/`0`; it never invents a score. No device check yet.
+- `wx.preloadAssets` asks the WebView to fetch the resources, but QChat cannot
+  prove the browser keeps them cached. The bridge accepts 1-50 entries, each
+  `src` up to 65536 characters and the serialized list up to 400 KiB; a WebView
+  without `FontFace` fails a font preload with `API_UNSUPPORTED`. No device check
+  yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6552,7 +6561,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (730 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (733 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

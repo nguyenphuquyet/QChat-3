@@ -57,6 +57,7 @@ import {
 import { createRenderSession, createViewRenderer, type RenderSession } from "@qchat/miniapp-view-runtime";
 import {
   createBrowserDomAdapter,
+  packageUrl,
   VIEW_STYLE_ID,
   type BrowserDomAdapter,
   type DomDocumentLike,
@@ -1033,6 +1034,102 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   /**
+   * `wx.preloadAssets`: the WebView is the only cache owner, so each entry is
+   * fetched there. Images load through an unattached `<img>`, fonts through
+   * `FontFace.load()` without registering a family: the file is fetched and
+   * decoded, and the page decides later whether to use it.
+   */
+  async function runPreloadAssetsCommand(command: ViewCommand): Promise<OverlayOutcome> {
+    if (command.command !== "preloadAssets") {
+      return overlayFailure(`unknown system command ${command.command}.`);
+    }
+    const raw = command.params.data;
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 50) {
+      return overlayFailure("data must contain 1-50 assets.");
+    }
+    const assets: Array<{ type: "font" | "image"; src: string }> = [];
+    for (const item of raw) {
+      if (!isRecord(item)) return overlayFailure("each asset must be an object.");
+      const type = item.type;
+      const src = item.src;
+      if (type !== "font" && type !== "image") {
+        return overlayFailure('asset type must be "font" or "image".');
+      }
+      if (typeof src !== "string" || src.length === 0 || src.length > 65_536) {
+        return overlayFailure("asset src must be a non-empty string.");
+      }
+      assets.push({ type, src });
+    }
+    for (const asset of assets) {
+      const outcome = asset.type === "image" ? await preloadImage(asset.src) : await preloadFont(asset.src);
+      if (!outcome.ok) return outcome;
+    }
+    return { ok: true, result: {} };
+  }
+
+  let preloadFontSeq = 0;
+
+  function preloadImage(src: string): Promise<OverlayOutcome> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const element = options.document.createElement("img");
+      const finish = (outcome: OverlayOutcome): void => {
+        if (settled) return;
+        settled = true;
+        element.removeEventListener("load", onLoad);
+        element.removeEventListener("error", onError);
+        resolve(outcome);
+      };
+      const onLoad = (): void => finish({ ok: true, result: {} });
+      const onError = (): void =>
+        finish({ ok: false, error: { code: "API_FAILED", message: `The image ${src} failed to preload.` } });
+      element.addEventListener("load", onLoad);
+      element.addEventListener("error", onError);
+      try {
+        element.setAttribute("src", packageUrl("src", src));
+      } catch (cause) {
+        finish({ ok: false, error: { code: "API_FAILED", message: errorMessageOf(cause, "The image failed to preload.") } });
+      }
+    });
+  }
+
+  function preloadFont(src: string): Promise<OverlayOutcome> {
+    const fontFace = (globalThis as { FontFace?: unknown }).FontFace;
+    if (typeof fontFace !== "function") {
+      return Promise.resolve({
+        ok: false,
+        error: { code: "API_UNSUPPORTED", message: "This WebView cannot preload fonts." },
+      });
+    }
+    // WeChat's preload source is a plain path, while FontFace wants a CSS
+    // source. A package path becomes a version-relative URL first.
+    const source =
+      /^(url|local)\(/i.test(src) || /^data:/i.test(src)
+        ? src
+        : `url("${packageUrl("src", src).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}")`;
+    try {
+      const Ctor = fontFace as new (
+        family: string,
+        source: string,
+      ) => { load(): Promise<unknown> };
+      preloadFontSeq += 1;
+      const face = new Ctor(`qchat-preload-${preloadFontSeq}`, source);
+      return face.load().then(
+        (): OverlayOutcome => ({ ok: true, result: {} }),
+        (cause): OverlayOutcome => ({
+          ok: false,
+          error: { code: "API_FAILED", message: errorMessageOf(cause, `The font ${src} failed to preload.`) },
+        }),
+      );
+    } catch (cause) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: "API_FAILED", message: errorMessageOf(cause, "The font failed to preload.") },
+      });
+    }
+  }
+
+  /**
    * Runs one host command and always resolves to a reply.
    *
    * `runQuery`/`describeNode`/`runPageCommand` read the DOM directly, so a
@@ -1049,6 +1146,13 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
 
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
     if (command.tag === "system") {
+      if (command.command === "preloadAssets") {
+        return runPreloadAssetsCommand(command).then((outcome) =>
+          outcome.ok
+            ? { commandId: command.commandId, ok: true, result: outcome.result }
+            : { commandId: command.commandId, ok: false, error: outcome.error },
+        );
+      }
       // `wx.getRendererUserAgent`. The WebView is the only owner of the real
       // UserAgent, so this answers with it or fails; it never invents one.
       if (command.command !== "userAgent") {

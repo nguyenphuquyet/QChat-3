@@ -581,6 +581,24 @@
       milestone: "M7"
     },
     {
+      name: "wx.preloadAssets",
+      summary: "Preload font and image resources into the WebView cache.",
+      params: [
+        p("data", "array", true, 'Assets to preload: 1-50 entries of { type: "font" | "image", src }.'),
+        p("success", "function", false, "Called after every asset preloaded."),
+        p("fail", "function", false, "Called with the first asset that failed."),
+        p("complete", "function", false, "Called on success and failure.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.hideHomeButton",
       summary: "Hide the WebView-drawn return-home affordance on this page.",
       params: [],
@@ -6038,6 +6056,17 @@ true;`;
     if (opts.scopes !== undefined) params.scopes = opts.scopes;
     return asyncCall("wx.loadFontFace", params, opts);
   };
+  // The WebView is what actually fetches and decodes the resources, so this
+  // forwards the list and settles when every entry preloaded (or the first one
+  // failed). The host validates each entry before it reaches the WebView.
+  wx.preloadAssets = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var data = opts.data;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be a non-empty array." };
+    }
+    return asyncCall("wx.preloadAssets", { data: data }, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {
@@ -8966,6 +8995,33 @@ true;`;
       }
       if (method === "wx.getRendererUserAgent") {
         return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
+      }
+      if (method === "wx.preloadAssets") {
+        const data = params.data;
+        if (!Array.isArray(data) || data.length === 0 || data.length > 50) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "data must contain 1-50 assets." } };
+        }
+        const assets = [];
+        for (const item of data) {
+          if (!isRecord2(item)) {
+            return { error: { code: "API_INVALID_ARGUMENT", message: "each asset must be an object." } };
+          }
+          const type = item.type;
+          const src = item.src;
+          if (type !== "font" && type !== "image") {
+            return { error: { code: "API_INVALID_ARGUMENT", message: 'asset type must be "font" or "image".' } };
+          }
+          if (typeof src !== "string" || src.length === 0 || src.length > 65536) {
+            return { error: { code: "API_INVALID_ARGUMENT", message: "asset src must be a non-empty string of at most 65536 characters." } };
+          }
+          assets.push({ type, src });
+        }
+        if (utf8Length(JSON.stringify(assets)) > 400 * 1024) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "preloadAssets data is larger than 400 KiB." } };
+        }
+        return {
+          command: { commandId, tag: "system", target: "", command: "preloadAssets", params: { data: assets } }
+        };
       }
       return null;
     }

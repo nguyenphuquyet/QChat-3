@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit ebd706b
+Generated: 2026-12-05 — commit 77a24b8
 
 ### Theo trạng thái
 
@@ -14,8 +14,8 @@ Generated: 2026-12-05 — commit ebd706b
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 14 |
-| MISSING | 440 |
+| PARTIAL | 15 |
+| MISSING | 439 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Generated: 2026-12-05 — commit ebd706b
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 75 | 0 | 12 | 26 | 3 | 0 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 75 | 0 | 13 | 25 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-05 — commit ebd706b
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 75 | 0 | 12 | 26 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 13 | 25 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -67,7 +67,7 @@ Generated: 2026-12-05 — commit ebd706b
 
 </details>
 
-<details><summary>PHASE 2: 26 MISSING</summary>
+<details><summary>PHASE 2: 25 MISSING</summary>
 
 - `wx.env`
 - `wx.openSystemBluetoothSetting`
@@ -89,7 +89,6 @@ Generated: 2026-12-05 — commit ebd706b
 - `wx.offAudioInterruptionBegin`
 - `wx.reportPerformance`
 - `wx.preloadWebview`
-- `wx.preloadAssets`
 - `wx.preDownloadSubpackage`
 - `PreDownloadSubpackageTask.onProgressUpdate`
 - `wx.getUserCryptoManager`
@@ -538,6 +537,7 @@ Generated: 2026-12-05 — commit ebd706b
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 2 slice: `wx.preloadAssets` - service kiểm tra `data` là mảng không rỗng rồi gửi `{ data }`; device host kiểm tra từng mục (`type` font/image, `src` 1-65536 ký tự, 1-50 mục, tổng 400 KiB) và phát `view.command` tag `system` command `preloadAssets`; view-web nạp ảnh bằng thẻ `<img>` không gắn cây trang (đường dẫn `/x` thành `./x`), nạp font bằng `FontFace.load()` với family nội bộ và cố ý không thêm vào `document.fonts`, dừng ở tài nguyên lỗi đầu tiên; WebView thiếu `FontFace` trả `API_UNSUPPORTED` | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (733 pass: contracts 76, compiler 152, service 177, view-runtime 123, view-web 74, device-host 68, harness 63) | QChat không chứng minh được WebView giữ cache; cầu nối giới hạn 1-50 mục, mỗi `src` tối đa 65536 ký tự và tổng 400 KiB; font preload không đăng ký family; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.getDeviceBenchmarkInfo` - thêm lời gọi callback/Promise ở service, host đọc `systemInfo.benchmarkLevel` (kẹp 1-50) và `systemInfo.modelLevel` (1/2/3), trả đúng giá trị "không rõ" -1/0 khi host không có dữ liệu; không bịa điểm benchmark | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (730 pass: contracts 76, compiler 152, service 176, view-runtime 123, view-web 73, device-host 67, harness 63) | QChat không có cơ sở dữ liệu benchmark của WeChat nên chỉ trả số host đo; `systemInfo` của app mobile hiện chưa có hai trường này nên mặc định là -1/0; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 5 slice: `TextNode.getBoxesForRange` - node text lấy từ `SelectorQuery.select(...).node()` (query thêm `id`), `getBoxesForRange(start, end, cb)` gửi `qchat.text` tới view; view-web đo bằng DOM `Range` thật, gộp các rect cùng dòng thành một hộp mỗi dòng, trả toạ độ viewport; offset sai hoặc ngoài văn bản trả `VIEW_TEXT_RANGE_INVALID`, WebView thiếu `Range` trả `VIEW_TARGET_UNSUPPORTED`; API Skyline-only nhưng QChat đo layout WebView thật thay vì bịa hình học | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (728 pass: contracts 76, compiler 152, service 175, view-runtime 123, view-web 73, device-host 66, harness 63) | Chưa xác minh trên thiết bị; node phải là `<text>` có id, offset UTF-16 trên các text node con theo thứ tự tài liệu, hộp theo toạ độ viewport; `getBoxesForRange` trả thêm Promise (QChat thêm) để lỗi bridge không bị báo thành mảng rỗng |
 | 2026-12-05 | không rõ | PHASE 5 slice: offscreen canvas - `wx.createOffscreenCanvas({ type: "2d", width, height })` giữ handle service, mọi message `qchat.canvas` mang thêm `offscreen` + kích thước; view-web giữ canvas tách rời theo target, view-runtime `window.__qchatOffscreenCanvas` dựng canvas và chạy cùng command draw/export/read/write/image/resize; `OffscreenCanvas.getContext("2d")` trả context thật, `createImage` dùng chung đường ảnh; `webgl` và kích thước sai bị từ chối | PHASE 5 | MISSING → VERIFIED 3 | `pnpm test:miniapp` (725 pass: contracts 76, compiler 152, service 174, view-runtime 123, view-web 72, device-host 65, harness 63) | Chưa xác minh trên thiết bị; chỉ type 2d, canvas tách rời sống trong bộ nhớ view client của phiên trang chứ không phải canvas off-main-thread native, kích thước tối đa 16384 |

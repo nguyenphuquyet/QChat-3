@@ -2191,6 +2191,17 @@ export const SDK_SOURCE = String.raw`
     if (opts.scopes !== undefined) params.scopes = opts.scopes;
     return asyncCall("wx.loadFontFace", params, opts);
   };
+  // The WebView is what actually fetches and decodes the resources, so this
+  // forwards the list and settles when every entry preloaded (or the first one
+  // failed). The host validates each entry before it reaches the WebView.
+  wx.preloadAssets = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var data = opts.data;
+    if (!Array.isArray(data) || data.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must be a non-empty array." };
+    }
+    return asyncCall("wx.preloadAssets", { data: data }, opts);
+  };
   wx.setNavigationBarColor = function (options) {
     var opts = options && typeof options === "object" ? options : {};
     var params = {

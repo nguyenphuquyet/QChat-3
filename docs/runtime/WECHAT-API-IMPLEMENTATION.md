@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 75 | 0 | 12 | 26 | 3 | 0 | 1 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 13 | 25 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
@@ -57,7 +57,9 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `canIUse`, base64 helpers; `getRendererUserAgent` trả UserAgent do WebView báo
   qua `system` view command (promise trả chuỗi, invoke trả `{ userAgent }`);
   `getDeviceBenchmarkInfo` trả mức benchmark/hạng máy host đo hoặc giá trị
-  "không rõ" -1/0 khi QChat không có dữ liệu.
+  "không rõ" -1/0 khi QChat không có dữ liệu; `preloadAssets` nạp ảnh/font trong
+  WebView qua `system` view command, dừng ở tài nguyên lỗi đầu tiên (cầu nối
+  giới hạn 1-50 mục, mỗi `src` tối đa 65536 ký tự, tổng 400 KiB).
 - **Console**: `console.log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd` do
   engine device host cài; mỗi dòng thành message `console` đến host, có giới hạn
   kích thước và level.
