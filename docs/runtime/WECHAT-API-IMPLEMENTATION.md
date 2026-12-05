@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 |
+| PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
@@ -126,6 +126,17 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 - `getTabBar` (custom tab bar component) còn `MISSING`; các surface PHASE 3 khác
   (nav bar, tab bar cấp app, nền trang, pull-down, toast/loading, modal/action
   sheet, hộp thoại xác nhận rời trang, nút home, font) đã do WebView vẽ hoặc nạp.
+- PHASE 2 đã đóng: `wx.openAppAuthorizeSetting`/`wx.openSystemBluetoothSetting`
+  mở màn hình settings thật qua `MethodChannel('qchat/miniapp/system')` (Android
+  mở app details và Bluetooth settings; iOS mở `openSettingsURLString` và trả
+  `API_UNSUPPORTED` cho Bluetooth), còn `wx.onAudioInterruptionBegin`/`End` nhận
+  luồng `audio_session` từ host qua lệnh `audioInterruption`. Cả hai là
+  `IMPLEMENTED` vì code Kotlin/Swift/Dart chưa chạy trên máy thật.
+  `wx.onLazyLoadError`/`offLazyLoadError` và `wx.preloadWebview` là `PARTIAL`;
+  `wx.reportPerformance` là `BLOCKED` `EXTERNAL_SERVICE_REQUIRED` vì cần backend
+  giám sát hiệu năng của QChat; `wx.preDownloadSubpackage`/
+  `PreDownloadSubpackageTask.onProgressUpdate` là `DEFERRED` cho tới khi có
+  pipeline tách gói.
 - PHASE 3 đã đóng: cửa sổ/PiP PC, sự kiện capsule đổi vị trí,
   `wx.loadBuiltInFontFace` và `wx.restartMiniProgram` là `BLOCKED`
   `PLATFORM_LIMITATION` (restart cần host dispose rồi dựng lại cả service engine

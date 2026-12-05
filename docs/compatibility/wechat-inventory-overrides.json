@@ -700,6 +700,71 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "wx.env.USER_DATA_PATH trả đúng hằng số wxfile://usr mà WeChat dùng, nhưng wx.getFileSystemManager chưa hỗ trợ nên chưa đọc/ghi được đường dẫn này; chưa xác minh trên thiết bị.",
       "names": ["wx.env"]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_system_settings.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/android/app/src/main/kotlin/com/nguyenphuquyet/chat/MainActivity.kt",
+        "apps/mobile/ios/Runner/AppDelegate.swift"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "openAppAuthorizeSetting mở trang quyền của app; openSystemBluetoothSetting mở Settings.ACTION_BLUETOOTH_SETTINGS trên Android. iOS mở UIApplication.openSettingsURLString cho quyền app và trả API_UNSUPPORTED cho Bluetooth vì iOS không có URL công khai. Cầu nối Kotlin/Swift đã viết nhưng chưa chạy trên máy thật; thiếu cầu nối trả API_UNSUPPORTED, lỗi hệ thống trả API_FAILED, không fake success.",
+      "names": ["wx.openAppAuthorizeSetting", "wx.openSystemBluetoothSetting"]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Host theo dõi audio_session interruptionEventStream, chuyển begin/end vào engine qua lệnh audioInterruption; listener lưu và gỡ thật (bỏ trùng, off() xoá hết). Chưa chạy trên máy thật nên chưa xác nhận Android/iOS phát ngắt âm thanh trong mọi tình huống.",
+      "names": [
+        "wx.onAudioInterruptionBegin",
+        "wx.offAudioInterruptionBegin",
+        "wx.onAudioInterruptionEnd",
+        "wx.offAudioInterruptionEnd"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "onLazyLoadError/offLazyLoadError lưu và gỡ listener thật, __qchatLazyLoadError phát đúng payload, nhưng QChat cài toàn bộ subpackage trong một bundle nên không có lazy loader nào phát lỗi; sự kiện chỉ đến khi một loader tương lai gọi hook.",
+      "names": ["wx.onLazyLoadError", "wx.offLazyLoadError"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "Cả phiên chạy trên một WebView đã tải trước khi code trang chạy, nên lời gọi xác nhận trạng thái thật chứ không tạo thêm WebView; chưa xác minh trên thiết bị.",
+      "names": ["wx.preloadWebview"]
     }
   ],
   "statusGroups": [
@@ -881,6 +946,23 @@
       "note": "wx.restartMiniProgram phải khởi động lại cả service context và WebView, không phải reLaunch; host hiện chỉ chạy một phiên và đóng engine khi dispose.",
       "names": [
         "wx.restartMiniProgram"
+      ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần một dịch vụ giám sát hiệu năng phía QChat (endpoint nhận số liệu reportPerformance) trước khi API có thể gửi dữ liệu thật.",
+      "note": "WeChat gửi số liệu hiệu năng tùy chỉnh tới backend giám sát của WeChat; QChat không có dịch vụ tương đương nên API không được triển khai và không trả success giả.",
+      "names": [
+        "wx.reportPerformance"
+      ]
+    },
+    {
+      "status": "DEFERRED",
+      "note": "QChat cài sẵn cả gói (main + subpackage) trước khi chạy nên không có gì để tải trước và không thể báo tiến trình thật; giữ contract cho tới khi có pipeline tách gói/tải subpackage (PHASE 8 worker runtime).",
+      "names": [
+        "wx.preDownloadSubpackage",
+        "PreDownloadSubpackageTask.onProgressUpdate"
       ]
     }
   ]

@@ -302,6 +302,12 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `wx.getUserCryptoManager().getRandomValues` chỉ nhận 262144 byte | WeChat cho tới 1048576 byte, nhưng reply view command giới hạn 512 KiB và base64 làm phình dữ liệu; QChat từ chối yêu cầu lớn hơn thay vì chia nhỏ hay trả thiếu byte. `getLatestUserKey` fail `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat | Cố ý; ghi trong PROGRESS B |
 | `wx.getApiCategory` luôn trả `"default"` | QChat chỉ có một context standalone; on/off change lưu listener nhưng không có browse-only/embedded/native-functionalized/chat-tool để chuyển sang, nên sự kiện không phát | Cố ý; ghi trong PROGRESS B |
 | `wx.env.USER_DATA_PATH` là `wxfile://usr` nhưng chưa dùng được | Đường dẫn đúng hằng số WeChat, nhưng `wx.getFileSystemManager` chưa hỗ trợ nên chưa đọc/ghi được | Cố ý; ghi trong PROGRESS B |
+| `wx.openAppAuthorizeSetting`/`wx.openSystemBluetoothSetting` | Cầu nối `MethodChannel('qchat/miniapp/system')` mở app details và Bluetooth settings trên Android; iOS mở `openSettingsURLString` và trả `API_UNSUPPORTED` cho Bluetooth vì iOS không có URL công khai. Kotlin/Swift/Dart đã viết nhưng chưa chạy trên máy thật | `IMPLEMENTED` (chờ thiết bị) |
+| Ngắt âm thanh do host báo | Bốn listener `wx.on/offAudioInterruptionBegin/End` nhận luồng `audio_session` qua lệnh `audioInterruption`; chưa xác nhận trên Android/iOS thật | `IMPLEMENTED` (chờ thiết bị) |
+| `wx.onLazyLoadError`/`offLazyLoadError` | Listener và hook `__qchatLazyLoadError` thật, nhưng QChat cài toàn bộ subpackage trong một bundle nên chưa có lazy loader phát sự kiện | `PARTIAL` |
+| `wx.preloadWebview` | Phiên chỉ có một WebView đã tải trước, nên lời gọi xác nhận trạng thái thật thay vì tạo WebView thứ hai | `PARTIAL` |
+| `wx.reportPerformance` cần backend giám sát | WeChat gửi số liệu hiệu năng tùy chỉnh tới backend của WeChat; QChat chưa có dịch vụ tương đương nên không triển khai và không trả success giả | `BLOCKED` `EXTERNAL_SERVICE_REQUIRED` |
+| `wx.preDownloadSubpackage`/`onProgressUpdate` | Cả gói đã cài sẵn nên không có gì để tải trước và không thể báo tiến trình thật | `DEFERRED` (chờ pipeline tách gói) |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
@@ -320,13 +326,16 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 335/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (425), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật; 45 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
-font dựng sẵn, restart phiên và dịch vụ user encryptkey của WeChat), 41
-`UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật
-client, plugin marketplace và referrer page) và 61 `DEFERRED` (thanh toán,
-share/chat WeChat, nhóm phase sau). PHASE 3 đã đóng: `wx.restartMiniProgram` là
-`BLOCKED` `PLATFORM_LIMITATION` vì host chưa có đường dispose rồi dựng lại cả
-service engine và WebView. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các
-phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.
+Runtime đã chứng minh 335/928 entry ở mức hành vi, 6 entry khác đã đi hết chuỗi
+nhưng chờ xác minh thiết bị (`IMPLEMENTED`). Phần lớn còn lại là
+`MISSING` (413), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+nhóm cần adapter host thật; 46 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
+font dựng sẵn, restart phiên, backend hiệu năng và dịch vụ user encryptkey của
+WeChat), 41 `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat,
+cập nhật client, plugin marketplace và referrer page) và 63 `DEFERRED` (thanh
+toán, share/chat WeChat, preDownloadSubpackage, nhóm phase sau). PHASE 2 và
+PHASE 3 đã đóng: `wx.reportPerformance` là `BLOCKED` `EXTERNAL_SERVICE_REQUIRED`
+và `wx.restartMiniProgram` là `BLOCKED` `PLATFORM_LIMITATION` vì host chưa có
+đường dispose rồi dựng lại cả service engine và WebView. Báo cáo này không
+tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng khi không còn `MISSING` trong
+phạm vi của chúng.

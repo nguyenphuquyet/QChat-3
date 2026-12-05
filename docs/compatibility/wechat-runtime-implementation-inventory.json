@@ -6,12 +6,12 @@
   "total": 928,
   "counts": {
     "VERIFIED": 335,
-    "IMPLEMENTED": 0,
-    "PARTIAL": 18,
-    "MISSING": 425,
-    "BLOCKED": 45,
+    "IMPLEMENTED": 6,
+    "PARTIAL": 21,
+    "MISSING": 413,
+    "BLOCKED": 46,
     "UNSUPPORTED": 41,
-    "DEFERRED": 61,
+    "DEFERRED": 63,
     "VERSION_DEPENDENT": 0,
     "NOT_APPLICABLE": 3
   },
@@ -29,12 +29,12 @@
     },
     "PHASE 2": {
       "VERIFIED": 76,
-      "IMPLEMENTED": 0,
-      "PARTIAL": 18,
-      "MISSING": 12,
-      "BLOCKED": 4,
+      "IMPLEMENTED": 6,
+      "PARTIAL": 21,
+      "MISSING": 0,
+      "BLOCKED": 5,
       "UNSUPPORTED": 6,
-      "DEFERRED": 1,
+      "DEFERRED": 3,
       "VERSION_DEPENDENT": 0,
       "NOT_APPLICABLE": 0
     },
@@ -130,12 +130,12 @@
     },
     "1. Cơ bản": {
       "VERIFIED": 76,
-      "IMPLEMENTED": 0,
-      "PARTIAL": 18,
-      "MISSING": 12,
-      "BLOCKED": 4,
+      "IMPLEMENTED": 6,
+      "PARTIAL": 21,
+      "MISSING": 0,
+      "BLOCKED": 5,
       "UNSUPPORTED": 6,
-      "DEFERRED": 1,
+      "DEFERRED": 3,
       "VERSION_DEPENDENT": 0,
       "NOT_APPLICABLE": 0
     },
@@ -1960,11 +1960,22 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_system_settings.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/android/app/src/main/kotlin/com/nguyenphuquyet/chat/MainActivity.kt",
+        "apps/mobile/ios/Runner/AppDelegate.swift"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "openAppAuthorizeSetting mở trang quyền của app; openSystemBluetoothSetting mở Settings.ACTION_BLUETOOTH_SETTINGS trên Android. iOS mở UIApplication.openSettingsURLString cho quyền app và trả API_UNSUPPORTED cho Bluetooth vì iOS không có URL công khai. Cầu nối Kotlin/Swift đã viết nhưng chưa chạy trên máy thật; thiếu cầu nối trả API_UNSUPPORTED, lỗi hệ thống trả API_FAILED, không fake success.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -1980,11 +1991,22 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_system_settings.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/android/app/src/main/kotlin/com/nguyenphuquyet/chat/MainActivity.kt",
+        "apps/mobile/ios/Runner/AppDelegate.swift"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "openAppAuthorizeSetting mở trang quyền của app; openSystemBluetoothSetting mở Settings.ACTION_BLUETOOTH_SETTINGS trên Android. iOS mở UIApplication.openSettingsURLString cho quyền app và trả API_UNSUPPORTED cho Bluetooth vì iOS không có URL công khai. Cầu nối Kotlin/Swift đã viết nhưng chưa chạy trên máy thật; thiếu cầu nối trả API_UNSUPPORTED, lỗi hệ thống trả API_FAILED, không fake success.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -2832,11 +2854,16 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "onLazyLoadError/offLazyLoadError lưu và gỡ listener thật, __qchatLazyLoadError phát đúng payload, nhưng QChat cài toàn bộ subpackage trong một bundle nên không có lazy loader nào phát lỗi; sự kiện chỉ đến khi một loader tương lai gọi hook.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -2883,11 +2910,21 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Host theo dõi audio_session interruptionEventStream, chuyển begin/end vào engine qua lệnh audioInterruption; listener lưu và gỡ thật (bỏ trùng, off() xoá hết). Chưa chạy trên máy thật nên chưa xác nhận Android/iOS phát ngắt âm thanh trong mọi tình huống.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -2903,11 +2940,21 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Host theo dõi audio_session interruptionEventStream, chuyển begin/end vào engine qua lệnh audioInterruption; listener lưu và gỡ thật (bỏ trùng, off() xoá hết). Chưa chạy trên máy thật nên chưa xác nhận Android/iOS phát ngắt âm thanh trong mọi tình huống.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3078,11 +3125,16 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "onLazyLoadError/offLazyLoadError lưu và gỡ listener thật, __qchatLazyLoadError phát đúng payload, nhưng QChat cài toàn bộ subpackage trong một bundle nên không có lazy loader nào phát lỗi; sự kiện chỉ đến khi một loader tương lai gọi hook.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3129,11 +3181,21 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Host theo dõi audio_session interruptionEventStream, chuyển begin/end vào engine qua lệnh audioInterruption; listener lưu và gỡ thật (bỏ trùng, off() xoá hết). Chưa chạy trên máy thật nên chưa xác nhận Android/iOS phát ngắt âm thanh trong mọi tình huống.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -3149,11 +3211,21 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Host theo dõi audio_session interruptionEventStream, chuyển begin/end vào engine qua lệnh audioInterruption; listener lưu và gỡ thật (bỏ trùng, off() xoá hết). Chưa chạy trên máy thật nên chưa xác nhận Android/iOS phát ngắt âm thanh trong mọi tình huống.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4358,13 +4430,13 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
-      "blockerReason": null,
-      "unblockCondition": null,
+      "limitation": "WeChat gửi số liệu hiệu năng tùy chỉnh tới backend giám sát của WeChat; QChat không có dịch vụ tương đương nên API không được triển khai và không trả success giả.",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần một dịch vụ giám sát hiệu năng phía QChat (endpoint nhận số liệu reportPerformance) trước khi API có thể gửi dữ liệu thật.",
       "note": null
     },
     {
@@ -4378,11 +4450,19 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "Cả phiên chạy trên một WebView đã tải trước khi code trang chạy, nên lời gọi xác nhận trạng thái thật chứ không tạo thêm WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4784,11 +4864,11 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "limitation": "QChat cài sẵn cả gói (main + subpackage) trước khi chạy nên không có gì để tải trước và không thể báo tiến trình thật; giữ contract cho tới khi có pipeline tách gói/tải subpackage (PHASE 8 worker runtime).",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4804,11 +4884,11 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "DEFERRED",
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "limitation": "QChat cài sẵn cả gói (main + subpackage) trước khi chạy nên không có gì để tải trước và không thể báo tiến trình thật; giữ contract cho tới khi có pipeline tách gói/tải subpackage (PHASE 8 worker runtime).",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

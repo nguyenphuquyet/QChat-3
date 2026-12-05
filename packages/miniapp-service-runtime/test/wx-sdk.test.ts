@@ -2240,3 +2240,99 @@ test("wx.createOffscreenCanvas draws through a detached canvas target", async ()
   await settle();
   assert.deepEqual(plain(h.read("__offscreenErrors")), ["API_UNSUPPORTED", "API_INVALID_ARGUMENT"]);
 });
+
+test("settings APIs post a bridge request and honour success, fail and complete", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__settings = [];
+    wx.openAppAuthorizeSetting({
+      success: function () { __settings.push("app:success"); },
+      complete: function () { __settings.push("app:complete"); }
+    });
+  `);
+  await settle();
+  const app = h.messages.at(-1);
+  assert.equal(app?.kind, "bridge.request");
+  assert.equal(app?.payload.method, "wx.openAppAuthorizeSetting");
+  h.respond(String(app?.payload.id), { ok: true, result: null });
+  await settle();
+  assert.deepEqual(plain(h.read("__settings")), ["app:success", "app:complete"]);
+
+  h.evaluate(`
+    globalThis.__bluetooth = [];
+    wx.openSystemBluetoothSetting({
+      fail: function (error) { __bluetooth.push(error.code); },
+      complete: function () { __bluetooth.push("complete"); }
+    }).catch(function (error) { __bluetooth.push("promise:" + error.code); });
+  `);
+  await settle();
+  const bluetooth = h.messages.at(-1);
+  assert.equal(bluetooth?.kind, "bridge.request");
+  assert.equal(bluetooth?.payload.method, "wx.openSystemBluetoothSetting");
+  h.respond(String(bluetooth?.payload.id), {
+    ok: false,
+    error: { code: "API_UNSUPPORTED", message: "no Bluetooth screen" },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__bluetooth")), [
+    "API_UNSUPPORTED",
+    "complete",
+    "promise:API_UNSUPPORTED",
+  ]);
+});
+
+test("preloadWebview resolves through the host and its success callback", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__preloaded = [];
+    wx.preloadWebview({
+      success: function () { __preloaded.push("success"); },
+      complete: function () { __preloaded.push("complete"); }
+    });
+  `);
+  await settle();
+  const request = h.messages.at(-1);
+  assert.equal(request?.kind, "bridge.request");
+  assert.equal(request?.payload.method, "wx.preloadWebview");
+  h.respond(String(request?.payload.id), { ok: true, result: null });
+  await settle();
+  assert.deepEqual(plain(h.read("__preloaded")), ["success", "complete"]);
+});
+
+test("lazy-load-error listeners deliver and can be removed", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__lazy = [];
+    function first(error) { __lazy.push("first:" + error.subpackage); }
+    function second(error) { __lazy.push("second:" + error.errMsg); }
+    wx.onLazyLoadError(first);
+    wx.onLazyLoadError(first);
+    wx.onLazyLoadError(second);
+    __qchatLazyLoadError(JSON.stringify({ subpackage: "packageA", errMsg: "boom" }));
+    wx.offLazyLoadError(first);
+    __qchatLazyLoadError(JSON.stringify({ subpackage: "packageB", errMsg: "again" }));
+    wx.offLazyLoadError();
+    __qchatLazyLoadError(JSON.stringify({ subpackage: "packageC", errMsg: "gone" }));
+  `);
+  assert.deepEqual(plain(h.read("__lazy")), ["first:packageA", "second:boom", "second:again"]);
+});
+
+test("audio interruption listeners receive begin and end and can be removed", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__audio = [];
+    function begin() { __audio.push("begin"); }
+    function end() { __audio.push("end"); }
+    wx.onAudioInterruptionBegin(begin);
+    wx.onAudioInterruptionBegin(begin);
+    wx.onAudioInterruptionEnd(end);
+    __qchatAudioInterruption(true);
+    __qchatAudioInterruption(false);
+    wx.offAudioInterruptionBegin(begin);
+    __qchatAudioInterruption(true);
+    wx.offAudioInterruptionEnd();
+    __qchatAudioInterruption(false);
+  `);
+  assert.deepEqual(plain(h.read("__audio")), ["begin", "end"]);
+});

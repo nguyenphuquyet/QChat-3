@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -441,6 +442,29 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
   bool _launched = false;
   String? _theme;
   MiniAppPageMeta? _pageMeta;
+  StreamSubscription<AudioInterruptionEvent>? _interruptions;
+
+  @override
+  void initState() {
+    super.initState();
+    _listenForAudioInterruptions();
+  }
+
+  /// The host's audio session reports interruptions; the Mini App only sees
+  /// the two WeChat events and never the platform objects behind them.
+  Future<void> _listenForAudioInterruptions() async {
+    try {
+      final session = await AudioSession.instance;
+      if (_disposed) return;
+      _interruptions = session.interruptionEventStream.listen((event) {
+        final host = _host;
+        if (host == null) return;
+        unawaited(host.audioInterruption(begin: event.begin));
+      });
+    } on Object {
+      // A platform without an audio session never reports interruptions.
+    }
+  }
 
   /// The active page's `<page-meta>`, forwarded from the device host.
   void _onPageMeta(MiniAppPageMeta? meta) {
@@ -532,6 +556,8 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
   @override
   void dispose() {
     _disposed = true;
+    _interruptions?.cancel();
+    _interruptions = null;
     final host = _host;
     _host = null;
     widget.crashReporter?.setActive(null);

@@ -6254,16 +6254,16 @@ status page is `docs/compatibility/PROGRESS.md`.
 | Status | Count |
 | --- | --- |
 | VERIFIED | 335 |
-| IMPLEMENTED | 0 |
-| PARTIAL | 18 |
-| MISSING | 425 |
-| BLOCKED | 45 |
+| IMPLEMENTED | 6 |
+| PARTIAL | 21 |
+| MISSING | 413 |
+| BLOCKED | 46 |
 | UNSUPPORTED | 41 |
-| DEFERRED | 61 |
+| DEFERRED | 63 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
-PHASE 0, PHASE 3 and PHASE 5 are closed. PHASE 1 and PHASE 2 are in progress. PHASE 1 delivered the
+PHASE 0, PHASE 2, PHASE 3 and PHASE 5 are closed. PHASE 1 is in progress. PHASE 1 delivered the
 page view lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end
 (WebView scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`,
 plain arguments, dedupe and 50 px bottom threshold), on top of `require.async`,
@@ -6450,6 +6450,25 @@ The WeChat-client-only surfaces fail loudly instead of pretending:
 client), `wx.getPluginUpdateManager` throws because QChat has no plugin
 marketplace, and `wx.postMessageToReferrerPage` throws because QChat has no
 Mini Program referrer page.
+PHASE 2 is now closed with no `MISSING` entry left. `wx.openAppAuthorizeSetting`
+and `wx.openSystemBluetoothSetting` cross a new `qchat/miniapp/system`
+`MethodChannel`: Android opens the app-details page and
+`Settings.ACTION_BLUETOOTH_SETTINGS`, iOS opens
+`UIApplication.openSettingsURLString` and answers `API_UNSUPPORTED` for Bluetooth
+because iOS has no public URL; a missing bridge is `API_UNSUPPORTED` and a
+platform refusal is `API_FAILED`. `wx.onAudioInterruptionBegin`/`End` and their
+`off` pairs receive the host's `audio_session` interruption stream through a new
+`audioInterruption` device-host command, so the two WeChat events fire on the real
+platform signal instead of a timer. `wx.onLazyLoadError`/`offLazyLoadError` keep
+real listeners and a `__qchatLazyLoadError` hook, but QChat installs every
+subpackage in one bundle so no lazy loader emits the event yet.
+`wx.preloadWebview` acknowledges the real single-WebView session state instead of
+creating a second view. `wx.reportPerformance` is `BLOCKED`
+`EXTERNAL_SERVICE_REQUIRED` because it needs a QChat performance-monitoring
+backend, and `wx.preDownloadSubpackage`/`PreDownloadSubpackageTask.onProgressUpdate`
+are `DEFERRED` until a bundle-splitting download pipeline exists. The settings and
+audio host bridges are written in Kotlin/Swift/Dart but have not run on a device,
+so that host side is `IMPLEMENTED`, not `VERIFIED`.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6466,7 +6485,11 @@ still misses
   `wx.showToast` branch remains a fallback and it closes the screen for
   `wx.exitMiniProgram`. Network, media, location and socket operations on a real
   device still need adapters. Those APIs stay `MISSING`/runtime-verified only,
-  never device-verified.
+  never device-verified. The app-authorization and Bluetooth settings screens
+  and the audio-interruption stream have Kotlin/Swift/Dart host code but no device
+  run yet, so those entries are `IMPLEMENTED`; iOS answers
+  `wx.openSystemBluetoothSetting` with `API_UNSUPPORTED` because iOS exposes no
+  public Bluetooth settings URL.
 - The navigation bar, the app-level tab bar, the page background, the pull-down
   indicator, the toast/loading overlays, the modal/action-sheet dialogs, the
   confirm-before-leaving dialog, the return-home button and Mini App fonts are

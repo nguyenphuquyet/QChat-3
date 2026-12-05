@@ -1254,6 +1254,34 @@ test("theme changes reach the page only when it follows the host", () => {
   assert.deepEqual(theme.payload, { theme: "light" });
 });
 
+test("audio interruptions reach the page listeners and reject a bad payload", () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="audio">{{audio}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { audio: "none" },
+      onLoad() {
+        wx.onAudioInterruptionBegin(() => this.setData({ audio: "begin" }));
+        wx.onAudioInterruptionEnd(() => this.setData({ audio: "end" }));
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(JSON.stringify(built.diagnostics));
+  const device = host({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } });
+  must(device.command("open", {}));
+
+  assert.deepEqual(patchedText(must(device.command("audioInterruption", { begin: true }))), ["begin"]);
+  assert.deepEqual(patchedText(must(device.command("audioInterruption", { begin: false }))), ["end"]);
+
+  const bad = device.command("audioInterruption", { begin: "yes" });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
 test("an auto app follows the host theme", () => {
   const files = fixture();
   const app = JSON.parse(files["app.json"] as string) as Record<string, unknown>;

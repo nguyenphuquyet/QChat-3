@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import 'miniapp_exit_state.dart';
 import 'miniapp_js_engine.dart';
+import 'miniapp_system_settings.dart';
 
 /// The bundle protocol this Dart host speaks. The JS side reports it on boot.
 const int miniAppServiceHostProtocol = 1;
@@ -184,6 +185,7 @@ class MiniAppServiceHost {
     this.onFailure,
     this.onPageMeta,
     this.onExitState,
+    this.systemSettings = const MiniAppSystemSettings(),
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -193,6 +195,9 @@ class MiniAppServiceHost {
   final String _bundle;
   final MiniAppHostConfig _config;
   final MiniAppStorageSink _storage;
+
+  /// The platform settings screens; tests replace it with a fake.
+  final MiniAppSystemSettings systemSettings;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -305,6 +310,13 @@ class MiniAppServiceHost {
   Future<void> setTheme(String theme) {
     if (theme != 'light' && theme != 'dark') return Future<void>.value();
     return _enqueue(() => _run('theme', <String, Object?>{'theme': theme}));
+  }
+
+  /// Deliver one host audio interruption to `wx.onAudioInterruption*`.
+  Future<void> audioInterruption({required bool begin}) {
+    return _enqueue(
+      () => _run('audioInterruption', <String, Object?>{'begin': begin}),
+    );
   }
 
   /// Tear the session down. Never throws: the screen may already be gone.
@@ -537,6 +549,31 @@ class MiniAppServiceHost {
         _bridge?.toast(title.trim());
       }
       await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      return;
+    }
+
+    if (method == 'wx.preloadWebview') {
+      // One WebView serves the whole session, and it is already loaded before
+      // page code runs; there is no per-page WebView to create ahead of time.
+      await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      return;
+    }
+
+    if (method == 'wx.openAppAuthorizeSetting' ||
+        method == 'wx.openSystemBluetoothSetting') {
+      try {
+        if (method == 'wx.openAppAuthorizeSetting') {
+          await systemSettings.openAppAuthorizeSetting();
+        } else {
+          await systemSettings.openSystemBluetoothSetting();
+        }
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppSystemSettingsFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
       return;
     }
 

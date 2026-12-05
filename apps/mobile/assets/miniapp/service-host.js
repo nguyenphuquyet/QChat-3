@@ -1371,6 +1371,32 @@
       milestone: "M7"
     },
     {
+      name: "wx.openAppAuthorizeSetting",
+      summary: "Open the platform settings screen where the app's permissions are listed.",
+      params: [p("success", "function", false, "Called after the settings screen opened."), p("fail", "function", false, "Called when no settings screen could be opened."), p("complete", "function", false, "Called after success or fail.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "API_FAILED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.openSystemBluetoothSetting",
+      summary: "Open the system Bluetooth settings screen (Android; iOS has no public URL).",
+      params: [p("success", "function", false, "Called after the settings screen opened."), p("fail", "function", false, "Called when no Bluetooth settings screen could be opened."), p("complete", "function", false, "Called after success or fail.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "API_FAILED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "wx.getStorageInfo",
       summary: "Return the keys, current size and limit of the host storage.",
       params: [p("success", "function", false, "Receives the storage summary.")],
@@ -1665,6 +1691,19 @@
       milestone: "M7"
     },
     {
+      name: "wx.preloadWebview",
+      summary: "Warm the next page's WebView; QChat reuses one session WebView.",
+      params: [p("success", "function", false, "Called when the WebView is ready."), p("fail", "function", false, "Called when no WebView is available."), p("complete", "function", false, "Called after success or fail.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
       name: "wx.getLogManager",
       summary: "Return a log manager that forwards to the runtime console.",
       params: [],
@@ -1823,6 +1862,84 @@
     {
       name: "wx.offAppHide",
       summary: "Remove an app-hide listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onLazyLoadError",
+      summary: "Register a listener for a failed subpackage lazy load.",
+      params: [p("callback", "function", true, "Receives `{errMsg, subpackage}`.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offLazyLoadError",
+      summary: "Remove a lazy-load-error listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Partial",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onAudioInterruptionBegin",
+      summary: "Register a listener for the start of a host audio interruption.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offAudioInterruptionBegin",
+      summary: "Remove an audio-interruption-begin listener.",
+      params: [p("callback", "function", false, "The listener; absent removes all.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onAudioInterruptionEnd",
+      summary: "Register a listener for the end of a host audio interruption.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offAudioInterruptionEnd",
+      summary: "Remove an audio-interruption-end listener.",
       params: [p("callback", "function", false, "The listener; absent removes all.")],
       result: "void",
       calling: "sync",
@@ -3968,7 +4085,10 @@ true;`;
   // The last onSaveExitState value, waiting for the first page of the next
   // launch. It is not part of wx.getLaunchOptionsSync, which never carries it.
   var launchExitState = null;
-  var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
+  var appListeners = {
+    error: [], unhandled: [], notFound: [], show: [], hide: [],
+    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: []
+  };
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
@@ -5563,6 +5683,27 @@ true;`;
     return { ok: true };
   };
 
+  // The host reports a failed lazy load of a subpackage. QChat installs every
+  // subpackage in the same bundle, so the hook is the delivery point a future
+  // lazy loader can call; it never invents an event on its own.
+  globalThis.__qchatLazyLoadError = function (json) {
+    var detail = {};
+    try { detail = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { detail = {}; }
+    if (!detail || typeof detail !== "object") detail = {};
+    var current = appListeners.lazyLoadError.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try { current[index](detail); } catch (error) { /* a listener cannot stop the rest */ }
+    }
+    return { ok: true };
+  };
+
+  // The host owns the audio focus observation (Android/iOS) and reports the two
+  // WeChat interruption events without arguments.
+  globalThis.__qchatAudioInterruption = function (begin) {
+    callAppListeners(begin === true ? "audioInterruptionBegin" : "audioInterruptionEnd", []);
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -5748,6 +5889,12 @@ true;`;
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+  wx.onLazyLoadError = appListener("lazyLoadError");
+  wx.offLazyLoadError = removeAppListener("lazyLoadError");
+  wx.onAudioInterruptionBegin = appListener("audioInterruptionBegin");
+  wx.offAudioInterruptionBegin = removeAppListener("audioInterruptionBegin");
+  wx.onAudioInterruptionEnd = appListener("audioInterruptionEnd");
+  wx.offAudioInterruptionEnd = removeAppListener("audioInterruptionEnd");
 
   function routeListener(name) {
     return function (callback) {
@@ -7206,6 +7353,14 @@ true;`;
   wx.getSystemSetting = function () {
     return syncCall("wx.getSystemSetting", {});
   };
+  // The host opens the platform settings screens; QChat must never report
+  // success for a screen it did not open, so the Dart bridge answers the call.
+  wx.openAppAuthorizeSetting = function (options) {
+    return asyncCall("wx.openAppAuthorizeSetting", {}, options);
+  };
+  wx.openSystemBluetoothSetting = function (options) {
+    return asyncCall("wx.openSystemBluetoothSetting", {}, options);
+  };
 
   wx.getStorageInfoSync = function () {
     return syncCall("wx.getStorageInfoSync", {});
@@ -7506,6 +7661,12 @@ true;`;
   wx.getPerformance = function () {
     if (performanceObject === null) performanceObject = performanceManager();
     return performanceObject;
+  };
+  // QChat keeps one WebView loaded for the whole session (ADR 011/018), so the
+  // next page reuses a warm WebView instead of creating a second one. The host
+  // acknowledges that state; it does not claim to have preloaded a new view.
+  wx.preloadWebview = function (options) {
+    return asyncCall("wx.preloadWebview", {}, options);
   };
   function logManager() {
     function log(level) {
@@ -8087,6 +8248,12 @@ true;`;
           return { ok: false, error: miniAppError("THEME_INVALID_VALUE"), durationMs: 0 };
         }
         return after(() => engine.call("__qchatTheme", [theme]));
+      },
+      audioInterruption(begin) {
+        if (typeof begin !== "boolean") {
+          return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean."), durationMs: 0 };
+        }
+        return after(() => engine.call("__qchatAudioInterruption", [begin]));
       },
       taskEvent(taskId, event, data) {
         if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
@@ -10383,6 +10550,14 @@ true;`;
               const resolved = currentTheme();
               push({ kind: VIEW_THEME_EVENT, payload: { theme: resolved } });
               ensure(sdk.setTheme(resolved), "set the engine theme");
+              break;
+            }
+            case "audioInterruption": {
+              if (typeof payload.begin !== "boolean") {
+                throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean.");
+              }
+              ensure(sdk.audioInterruption(payload.begin), "audio interruption");
+              flushPending();
               break;
             }
             case "timers": {

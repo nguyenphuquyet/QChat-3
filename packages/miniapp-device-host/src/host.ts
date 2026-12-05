@@ -2448,6 +2448,14 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             ensure(sdk.setTheme(resolved), "set the engine theme");
             break;
           }
+          case "audioInterruption": {
+            if (typeof payload.begin !== "boolean") {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean.");
+            }
+            ensure(sdk.audioInterruption(payload.begin), "audio interruption");
+            flushPending();
+            break;
+          }
           case "timers": {
             const now = typeof payload.now === "number" ? payload.now : Date.now();
             runDueTimers(now);

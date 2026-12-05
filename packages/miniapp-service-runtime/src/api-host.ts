@@ -38,6 +38,14 @@ import { utf8Bytes, type StorageAdapter } from "./storage.js";
 import type { ThemeControl } from "./theme-control.js";
 import type { TransferAdapter } from "./transfer.js";
 
+/** The two platform settings screens the basic APIs can open. */
+export type SettingsTarget = "appAuthorize" | "systemBluetooth";
+
+/** Host settings-screen bridge; absent means both settings APIs are unsupported. */
+export interface SettingsAdapter {
+  open(target: SettingsTarget): Promise<void> | void;
+}
+
 export const DEFAULT_STORAGE_QUOTA_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_MAX_VALUE_BYTES = 1024 * 1024;
 export const DEFAULT_MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -115,6 +123,8 @@ export interface ApiHostOptions {
   sockets?: SocketAdapter;
   /** QChat login code provider; absent means `wx.login` is unsupported. */
   login?: LoginAdapter;
+  /** Platform settings screens; absent means both settings APIs are unsupported. */
+  settings?: SettingsAdapter;
   /** Sends one command into the WebView; absent means canvas/camera/map are unsupported. */
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
   /** Delivers a task event (progress, socket event) into the engine. */
@@ -1404,6 +1414,19 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     answerCommand(id, method, viewCommand("map", target, command, args));
   }
 
+  function openSettings(id: string, method: string, target: SettingsTarget): void {
+    if (!options.settings) {
+      answer(id, method, failure("API_UNSUPPORTED", "The host has no settings-screen bridge."));
+      return;
+    }
+    Promise.resolve()
+      .then(() => options.settings!.open(target))
+      .then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+  }
+
   return {
     handle(request) {
       const { id, method, params } = request;
@@ -1476,6 +1499,14 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         case "wx.getSetting":
           return answer(id, method, success(settingInformation()));
         case "wx.checkSession":
+          return answer(id, method, success());
+        case "wx.openAppAuthorizeSetting":
+          return openSettings(id, method, "appAuthorize");
+        case "wx.openSystemBluetoothSetting":
+          return openSettings(id, method, "systemBluetooth");
+        case "wx.preloadWebview":
+          // The session WebView is created before page code runs, so there is
+          // no second WebView to create; the call reports the real state.
           return answer(id, method, success());
         case "qchat.page": {
           const command = readString(params.command, 32);

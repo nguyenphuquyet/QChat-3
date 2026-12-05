@@ -47,7 +47,10 @@ export const SDK_SOURCE = String.raw`
   // The last onSaveExitState value, waiting for the first page of the next
   // launch. It is not part of wx.getLaunchOptionsSync, which never carries it.
   var launchExitState = null;
-  var appListeners = { error: [], unhandled: [], notFound: [], show: [], hide: [] };
+  var appListeners = {
+    error: [], unhandled: [], notFound: [], show: [], hide: [],
+    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: []
+  };
   var timers = new Set();
   var calls = Object.create(null);
   var callSeq = 0;
@@ -1642,6 +1645,27 @@ export const SDK_SOURCE = String.raw`
     return { ok: true };
   };
 
+  // The host reports a failed lazy load of a subpackage. QChat installs every
+  // subpackage in the same bundle, so the hook is the delivery point a future
+  // lazy loader can call; it never invents an event on its own.
+  globalThis.__qchatLazyLoadError = function (json) {
+    var detail = {};
+    try { detail = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { detail = {}; }
+    if (!detail || typeof detail !== "object") detail = {};
+    var current = appListeners.lazyLoadError.slice();
+    for (var index = 0; index < current.length; index += 1) {
+      try { current[index](detail); } catch (error) { /* a listener cannot stop the rest */ }
+    }
+    return { ok: true };
+  };
+
+  // The host owns the audio focus observation (Android/iOS) and reports the two
+  // WeChat interruption events without arguments.
+  globalThis.__qchatAudioInterruption = function (begin) {
+    callAppListeners(begin === true ? "audioInterruptionBegin" : "audioInterruptionEnd", []);
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -1827,6 +1851,12 @@ export const SDK_SOURCE = String.raw`
   wx.offAppShow = removeAppListener("show");
   wx.onAppHide = appListener("hide");
   wx.offAppHide = removeAppListener("hide");
+  wx.onLazyLoadError = appListener("lazyLoadError");
+  wx.offLazyLoadError = removeAppListener("lazyLoadError");
+  wx.onAudioInterruptionBegin = appListener("audioInterruptionBegin");
+  wx.offAudioInterruptionBegin = removeAppListener("audioInterruptionBegin");
+  wx.onAudioInterruptionEnd = appListener("audioInterruptionEnd");
+  wx.offAudioInterruptionEnd = removeAppListener("audioInterruptionEnd");
 
   function routeListener(name) {
     return function (callback) {
@@ -3285,6 +3315,14 @@ export const SDK_SOURCE = String.raw`
   wx.getSystemSetting = function () {
     return syncCall("wx.getSystemSetting", {});
   };
+  // The host opens the platform settings screens; QChat must never report
+  // success for a screen it did not open, so the Dart bridge answers the call.
+  wx.openAppAuthorizeSetting = function (options) {
+    return asyncCall("wx.openAppAuthorizeSetting", {}, options);
+  };
+  wx.openSystemBluetoothSetting = function (options) {
+    return asyncCall("wx.openSystemBluetoothSetting", {}, options);
+  };
 
   wx.getStorageInfoSync = function () {
     return syncCall("wx.getStorageInfoSync", {});
@@ -3585,6 +3623,12 @@ export const SDK_SOURCE = String.raw`
   wx.getPerformance = function () {
     if (performanceObject === null) performanceObject = performanceManager();
     return performanceObject;
+  };
+  // QChat keeps one WebView loaded for the whole session (ADR 011/018), so the
+  // next page reuses a warm WebView instead of creating a second one. The host
+  // acknowledges that state; it does not claim to have preloaded a new view.
+  wx.preloadWebview = function (options) {
+    return asyncCall("wx.preloadWebview", {}, options);
   };
   function logManager() {
     function log(level) {

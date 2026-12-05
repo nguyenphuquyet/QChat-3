@@ -34,6 +34,7 @@ import {
   type NavigationController,
   type NavigationResult,
   type ScannerAdapter,
+  type SettingsAdapter,
   type SocketAdapter,
   type SocketEvent,
   type SyncApiResult,
@@ -92,6 +93,7 @@ function createHarness(options: {
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
   login?: LoginAdapter;
+  settings?: SettingsAdapter;
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
   noEmit?: boolean;
 } = {}): Harness {
@@ -163,6 +165,7 @@ function createHarness(options: {
     transfer: options.transfer,
     sockets: options.sockets,
     login: options.login,
+    settings: options.settings,
     onViewCommand: options.onViewCommand,
     notifyTask(taskId, event, data) {
       taskEvents.push({ taskId, event, data });
@@ -1208,6 +1211,42 @@ test("system APIs: device, app, account and authorization read real host data", 
     bluetoothEnabled: false,
     deviceOrientation: "portrait",
   });
+});
+
+test("settings screens open only when the host has a bridge", async () => {
+  const opened: string[] = [];
+  const h = createHarness({
+    settings: {
+      open(target) {
+        opened.push(target);
+      },
+    },
+  });
+
+  const app = await h.call("wx.openAppAuthorizeSetting");
+  assert.equal(app.ok, true);
+  const bluetooth = await h.call("wx.openSystemBluetoothSetting");
+  assert.equal(bluetooth.ok, true);
+  assert.deepEqual(opened, ["appAuthorize", "systemBluetooth"]);
+
+  const failing = createHarness({
+    settings: {
+      open() {
+        throw new ApiAdapterError("API_FAILED", "no settings screen");
+      },
+    },
+  });
+  const failed = await failing.call("wx.openAppAuthorizeSetting");
+  assert.equal(!failed.ok && failed.error.code, "API_FAILED");
+
+  const missing = await createHarness().call("wx.openSystemBluetoothSetting");
+  assert.equal(!missing.ok && missing.error.code, "API_UNSUPPORTED");
+});
+
+test("preloadWebview answers with the real single-WebView state", async () => {
+  const h = createHarness();
+  const result = await h.call("wx.preloadWebview");
+  assert.equal(result.ok, true);
 });
 
 test("storage info, battery, network and settings report what the host measured", async () => {

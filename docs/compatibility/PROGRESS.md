@@ -6,19 +6,19 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit cef48e5
+Generated: 2026-12-05 — commit fb802e6
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
 | VERIFIED | 335 |
-| IMPLEMENTED | 0 |
-| PARTIAL | 18 |
-| MISSING | 425 |
-| BLOCKED | 45 |
+| IMPLEMENTED | 6 |
+| PARTIAL | 21 |
+| MISSING | 413 |
+| BLOCKED | 46 |
 | UNSUPPORTED | 41 |
-| DEFERRED | 61 |
+| DEFERRED | 63 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 3 |
 | **Tổng** | **928** |
@@ -28,7 +28,7 @@ Generated: 2026-12-05 — commit cef48e5
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-05 — commit cef48e5
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -64,23 +64,6 @@ Generated: 2026-12-05 — commit cef48e5
 - `onShareAppMessage`
 - `moved`
 - `getTabBar`
-
-</details>
-
-<details><summary>PHASE 2: 12 MISSING</summary>
-
-- `wx.openSystemBluetoothSetting`
-- `wx.openAppAuthorizeSetting`
-- `wx.onLazyLoadError`
-- `wx.onAudioInterruptionEnd`
-- `wx.onAudioInterruptionBegin`
-- `wx.offLazyLoadError`
-- `wx.offAudioInterruptionEnd`
-- `wx.offAudioInterruptionBegin`
-- `wx.reportPerformance`
-- `wx.preloadWebview`
-- `wx.preDownloadSubpackage`
-- `PreDownloadSubpackageTask.onProgressUpdate`
 
 </details>
 
@@ -518,6 +501,8 @@ Generated: 2026-12-05 — commit cef48e5
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 2 slice: cầu nối host cho settings và audio interruption - `wx.openAppAuthorizeSetting`/`wx.openSystemBluetoothSetting` đi qua `MethodChannel('qchat/miniapp/system')`; Android mở trang quyền app và `Settings.ACTION_BLUETOOTH_SETTINGS`, iOS mở `UIApplication.openSettingsURLString` và trả `API_UNSUPPORTED` cho Bluetooth vì iOS không có URL công khai; thiếu cầu nối trả `API_UNSUPPORTED`, hệ thống từ chối trả `API_FAILED`; `wx.onAudioInterruptionBegin`/`End` + `off` nhận luồng `interruptionEventStream` của `audio_session` qua lệnh `audioInterruption` ở device host | PHASE 2 | MISSING → IMPLEMENTED 6 | `pnpm test:miniapp` (747 pass: contracts 76, compiler 152, service 188, view-runtime 123, view-web 75, device-host 70, harness 63); `pnpm typecheck`; `flutter analyze --no-pub` | Kotlin/Swift/Dart đã viết nhưng chưa chạy trên máy thật nên để `IMPLEMENTED`, chưa `VERIFIED`; iOS không có màn hình Bluetooth công khai |
+| 2026-12-05 | không rõ | PHASE 2 slice + đóng phase: `wx.onLazyLoadError`/`offLazyLoadError` giữ listener và hook `__qchatLazyLoadError` thật nhưng cả gói được cài sẵn nên không có lazy loader phát sự kiện (`PARTIAL`); `wx.preloadWebview` xác nhận trạng thái một WebView dùng chung (`PARTIAL`); `wx.reportPerformance` chuyển `BLOCKED` `EXTERNAL_SERVICE_REQUIRED`; `wx.preDownloadSubpackage`/`PreDownloadSubpackageTask.onProgressUpdate` chuyển `DEFERRED`; viết `PHASE-2-REPORT.md` và đánh dấu **PHASE 2 = CLOSED** | PHASE 2 | MISSING → PARTIAL 3, BLOCKED 1, DEFERRED 2 | `pnpm docs:compat`; `pnpm test:miniapp`; `pnpm check:miniapp` | PHASE 2 còn 5 BLOCKED (2 Skyline info, preloadSkylineView, reportPerformance, getLatestUserKey), 6 UNSUPPORTED và 3 DEFERRED; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 3 slice + đóng phase: phân loại `wx.restartMiniProgram` là `BLOCKED` `PLATFORM_LIMITATION` vì restart phải dispose rồi dựng lại cả service engine và WebView, trong khi host chỉ chạy một phiên và đóng engine khi dispose; không thêm handler giả hay dùng `reLaunch` thay thế; viết `PHASE-3-REPORT.md` và đánh dấu **PHASE 3 = CLOSED** | PHASE 3 | MISSING → BLOCKED 1 | `pnpm docs:compat`; `pnpm check:miniapp` | PHASE 3 còn 38 BLOCKED `PLATFORM_LIMITATION` (26 Skyline/worklet/custom route, 10 cửa sổ/PiP/capsule, 1 font dựng sẵn, 1 restart), 13 UNSUPPORTED và 25 DEFERRED; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 5 slice + đóng phase: `wx.createMediaQueryObserver` và instance `createMediaQueryObserver` đọc kích thước thật từ `wx.getWindowInfo` (fallback `wx.getSystemInfoSync`), hỗ trợ `minWidth`/`maxWidth`/`minHeight`/`maxHeight`/`width`/`height`/`orientation`, nhận `onResize` từ View Runtime và chỉ phát callback khi `matches` đổi, `disconnect()` gỡ observer đúng cách; viết `PHASE-5-REPORT.md` và đánh dấu **PHASE 5 = CLOSED** | PHASE 5 | PARTIAL → VERIFIED 2 | `pnpm test:miniapp` (740 pass: contracts 76, compiler 152, service 182, view-runtime 123, view-web 75, device-host 69, harness 63); `pnpm typecheck`; `pnpm check:miniapp` | PHASE 5 còn 1 BLOCKED: `NodesRef.ref` `PLATFORM_LIMITATION` (chỉ có nghĩa trong worklet Skyline); bằng chứng pixel/GPU trên máy thật vẫn `HARDWARE_REQUIRED`; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 triage: API chỉ thuộc client WeChat - `wx.updateWeChatApp` trả Promise bị reject và gọi `fail`/`complete` với `API_UNSUPPORTED` (QChat không phải client WeChat); `wx.getPluginUpdateManager` ném `API_UNSUPPORTED` vì QChat không có plugin marketplace nên ba sự kiện `PluginUpdateManager.*` không có nguồn; `wx.postMessageToReferrerPage` ném `API_UNSUPPORTED` vì QChat không có referrer page (không hỗ trợ `wx.navigateToMiniProgram`); thêm registry entry Unsupported, không thêm handler giả hay success rỗng | PHASE 2 | MISSING → UNSUPPORTED 6 | `pnpm test:miniapp` (739 pass: contracts 76, compiler 152, service 181, view-runtime 123, view-web 75, device-host 69, harness 63) | Cần client WeChat, plugin marketplace của WeChat và một Mini Program khác mở QChat để có referrer page; chưa xác minh trên thiết bị |
@@ -579,6 +564,7 @@ Generated: 2026-12-05 — commit cef48e5
 | `PluginUpdateManager.onUpdateFailed` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
 | `PluginUpdateManager.onUpdateReady` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
 | `wx.postMessageToReferrerPage` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `wx.reportPerformance` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần một dịch vụ giám sát hiệu năng phía QChat (endpoint nhận số liệu reportPerformance) trước khi API có thể gửi dữ liệu thật. |
 | `wx.preloadSkylineView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `UserCryptoManager.getLatestUserKey` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ khóa mã hóa người dùng của WeChat (user encryptkey) cấp encryptKey, iv, version và expireTime; QChat không có dịch vụ tương đương. |
 | `wx.router` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |

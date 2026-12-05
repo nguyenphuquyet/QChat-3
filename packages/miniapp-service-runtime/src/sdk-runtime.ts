@@ -132,6 +132,8 @@ export interface SdkRuntime {
   respond(id: string, response: { ok: true; result?: unknown } | { ok: false; error: { code: string; message: string } }): EngineEvaluation;
   /** Push the resolved theme to `wx.onThemeChange` listeners inside the engine. */
   setTheme(theme: ResolvedTheme): EngineEvaluation;
+  /** Push one host audio interruption to the `wx.onAudioInterruption*` listeners. */
+  audioInterruption(begin: boolean): EngineEvaluation;
   /** Deliver one task event (progress, socket open/message/close/error) to the engine. */
   taskEvent(taskId: string, event: TaskEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Reject every pending call, used on page/app close. */
@@ -414,6 +416,13 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
         return { ok: false, error: miniAppError("THEME_INVALID_VALUE"), durationMs: 0 };
       }
       return after(() => engine.call("__qchatTheme", [theme]));
+    },
+
+    audioInterruption(begin) {
+      if (typeof begin !== "boolean") {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean."), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatAudioInterruption", [begin]));
     },
 
     taskEvent(taskId, event, data) {
