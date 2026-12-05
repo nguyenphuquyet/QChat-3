@@ -143,8 +143,12 @@ export class ShimCanvasContext {
     for (let index = 0; index < data.length; index += 1) data[index] = (index * 7) & 255;
     return new ShimImageData(data, width, height);
   }
-  putImageData(image: ShimImageData, x: number, y: number): void {
-    this.record("putImageData", [image, x, y]);
+  createImageData(width: number, height: number): ShimImageData {
+    this.record("createImageData", [width, height]);
+    return new ShimImageData(width, height);
+  }
+  putImageData(image: ShimImageData, x: number, y: number, ...rest: number[]): void {
+    this.record("putImageData", [image, x, y, ...rest]);
   }
 }
 

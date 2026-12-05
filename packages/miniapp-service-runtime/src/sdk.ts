@@ -2529,8 +2529,33 @@ export const SDK_SOURCE = String.raw`
     context.getImageData = function () {
       throw { code: "API_UNSUPPORTED", message: "getImageData is not available across the view bridge." };
     };
-    context.putImageData = function () {
-      throw { code: "API_UNSUPPORTED", message: "putImageData is not available across the view bridge." };
+    // putImageData sends a Canvas.createImageData buffer to the WebView as
+    // base64 inside the same action queue, so it keeps its place between the
+    // other draw calls. getImageData stays unsupported: it is synchronous and
+    // the bitmap only exists in the WebView.
+    context.putImageData = function (image, dx, dy) {
+      if (!image || image.__qchatImageData !== true) {
+        throw { code: "API_INVALID_ARGUMENT", message: "putImageData needs an ImageData created by this runtime." };
+      }
+      var px = Number(dx);
+      var py = Number(dy);
+      if (!isFinite(px) || !isFinite(py)) {
+        throw { code: "API_INVALID_ARGUMENT", message: "putImageData needs finite dx and dy." };
+      }
+      if (!image.data || image.data.length !== image.width * image.height * 4) {
+        throw { code: "API_INVALID_ARGUMENT", message: "ImageData bytes must be width * height * 4." };
+      }
+      var dirty = Array.prototype.slice.call(arguments, 3);
+      for (var dirtyIndex = 0; dirtyIndex < dirty.length; dirtyIndex += 1) {
+        dirty[dirtyIndex] = Number(dirty[dirtyIndex]);
+      }
+      bridge.push({
+        op: "putImageData",
+        image: { width: image.width, height: image.height, data: base64Encode(image.data) },
+        args: [px, py].concat(dirty)
+      });
+      bridge.schedule();
+      return undefined;
     };
     return context;
   }
@@ -2577,6 +2602,40 @@ export const SDK_SOURCE = String.raw`
           }
         });
         return image;
+      },
+      // Canvas.createImageData builds the pixel buffer in the service; the
+      // WebView receives it only when putImageData draws it. Both the
+      // (width, height) and (data, width, height) call shapes are accepted.
+      createImageData: function () {
+        var shape = Array.prototype.slice.call(arguments);
+        var origin = null;
+        var width;
+        var height;
+        if (typeof shape[0] === "number") {
+          width = shape[0];
+          height = shape[1];
+          if (shape[2] !== undefined) origin = shape[2];
+        } else {
+          if (shape[0] !== undefined) origin = shape[0];
+          width = shape[1];
+          height = shape[2];
+        }
+        width = Number(width);
+        height = Number(height);
+        if (!isFinite(width) || !isFinite(height) || width <= 0 || height <= 0 ||
+            Math.floor(width) !== width || Math.floor(height) !== height) {
+          throw { code: "API_INVALID_ARGUMENT", message: "createImageData needs positive integer width and height." };
+        }
+        var byteLength = width * height * 4;
+        var pixels = new Uint8ClampedArray(byteLength);
+        if (origin !== null) {
+          var source = bytesOf(origin);
+          if (source.length !== byteLength) {
+            throw { code: "API_INVALID_ARGUMENT", message: "ImageData bytes must be width * height * 4." };
+          }
+          for (var pixelIndex = 0; pixelIndex < byteLength; pixelIndex += 1) pixels[pixelIndex] = source[pixelIndex];
+        }
+        return { __qchatImageData: true, width: width, height: height, data: pixels };
       },
       // Canvas.createPath2D optionally clones an existing path, matching the
       // documented signature; a path from another runtime is rejected.

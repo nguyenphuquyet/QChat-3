@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 80 | 0 | 1 | 5 | 1 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 81 | 0 | 1 | 4 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -86,7 +86,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `select`; `wx.canvasGetImageData`/`wx.canvasPutImageData` truyền pixel base64
   qua view command `read`/`write` và trả `Uint8ClampedArray`; `Canvas.createImage`
   giữ handle ở service còn WebView nạp ảnh thật và trả kích thước, `drawImage`
-  nhận handle.
+  nhận handle; `Canvas.createImageData` dựng buffer ở service và `putImageData`
+  gửi buffer base64 để WebView dựng lại `ImageData`.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
 - **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi

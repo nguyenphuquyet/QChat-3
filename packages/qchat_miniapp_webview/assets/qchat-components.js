@@ -2980,6 +2980,24 @@
           throw { code: "CANVAS_UNSUPPORTED_METHOD", message: String(pathVerb) + " is not a 2D context method." };
         }
         pathDraw.apply(ctx, [path].concat(Array.isArray(action.args) ? action.args : []));
+      } else if (action.op === "putImageData") {
+        // Canvas.createImageData built the buffer in the service; rebuild a
+        // real ImageData here and keep the dirty-rectangle arguments intact.
+        var imageInfo = action.image || {};
+        var imageWidth = Number(imageInfo.width);
+        var imageHeight = Number(imageInfo.height);
+        var pixelBytes = canvasBase64ToBytes(typeof imageInfo.data === "string" ? imageInfo.data : "");
+        if (!isFinite(imageWidth) || !isFinite(imageHeight) || imageWidth <= 0 || imageHeight <= 0 ||
+            Math.floor(imageWidth) !== imageWidth || Math.floor(imageHeight) !== imageHeight ||
+            pixelBytes.length !== imageWidth * imageHeight * 4) {
+          throw { code: "CANVAS_INVALID_DATA", message: "putImageData bytes must be width * height * 4." };
+        }
+        if (typeof ctx.createImageData !== "function" || typeof ctx.putImageData !== "function") {
+          throw { code: "CANVAS_UNSUPPORTED_METHOD", message: "This WebView cannot write image data." };
+        }
+        var pixelImage = ctx.createImageData(imageWidth, imageHeight);
+        pixelImage.data.set(pixelBytes);
+        ctx.putImageData.apply(ctx, [pixelImage].concat(Array.isArray(action.args) ? action.args : []));
       } else if (action.op === "call") {
         var method = ctx[action.method];
         if (typeof method !== "function") {

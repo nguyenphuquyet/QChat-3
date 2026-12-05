@@ -693,6 +693,36 @@ test("canvas loads an image source for Canvas.createImage", async () => {
   );
 });
 
+test("canvas applies putImageData from Canvas.createImageData", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cvput" });
+  const written = Buffer.from([9, 8, 7, 6, 5, 4, 3, 2]);
+  const result = await element.__qchatCommand("draw", {
+    actions: [{
+      op: "putImageData",
+      image: { width: 2, height: 1, data: written.toString("base64") },
+      args: [3, 4, 0, 0, 2, 1],
+    }],
+  });
+  assert.equal(result.applied, 1);
+  const context = element.__qchatCanvas.getContext("2d");
+  const put = context.operations.find((entry: any) => entry.name === "putImageData");
+  assert.equal(put.args[1], 3);
+  assert.equal(put.args[2], 4);
+  assert.deepEqual(Array.from(put.args[0].data), [9, 8, 7, 6, 5, 4, 3, 2]);
+  assert.equal(put.args[0].width, 2);
+  assert.equal(put.args[0].height, 1);
+  // The dirty rectangle stays after dx and dy.
+  assert.deepEqual(put.args.slice(3), [0, 0, 2, 1]);
+
+  await assert.rejects(
+    element.__qchatCommand("draw", {
+      actions: [{ op: "putImageData", image: { width: 2, height: 1, data: "AAAA" }, args: [0, 0] }],
+    }),
+    (error: any) => error.code === "CANVAS_INVALID_DATA",
+  );
+});
+
 test("canvas draws an image from a package path after the loader fix", async () => {
   const { make } = setup();
   const element = make("wx-canvas", {});

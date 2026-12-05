@@ -1689,3 +1689,80 @@ test("Canvas.createImage loads through the view and drawImage sends its src", as
   await settle();
   assert.equal(h.read("__imageError"), "CANVAS_IMAGE_LOAD_FAILED");
 });
+
+test("Canvas.createImageData builds a real buffer that putImageData sends to the view", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    wx.createSelectorQuery().select("#cv").node(function (res) {
+      globalThis.__dataNode = res.node;
+    }).exec();
+  `);
+  await settle();
+  const query = h.messages.at(-1);
+  h.respond(String(query?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+  });
+  await settle();
+  await settle();
+
+  h.evaluate(`
+    globalThis.__imageData = __dataNode.createImageData(2, 1);
+    __imageData.data[0] = 9;
+    __imageData.data[3] = 255;
+    globalThis.__dataInfo = {
+      width: __imageData.width,
+      height: __imageData.height,
+      length: __imageData.data.length,
+    };
+    __dataNode.getContext("2d").putImageData(__imageData, 3, 4);
+    __dataNode.__qchatFlush();
+  `);
+  const draw = h.messages.at(-1);
+  assert.equal(draw?.payload.method, "qchat.canvas");
+  const drawParams = plain(draw?.payload.params) as {
+    target: string;
+    actions: Array<Record<string, unknown>>;
+  };
+  assert.equal(drawParams.target, "cv");
+  assert.deepEqual(plain(h.read("__dataInfo")), { width: 2, height: 1, length: 8 });
+  const action = drawParams.actions[0];
+  assert.equal(action.op, "putImageData");
+  assert.deepEqual(action.args, [3, 4]);
+  const image = action.image as { width: number; height: number; data: string };
+  assert.equal(image.width, 2);
+  assert.equal(image.height, 1);
+  assert.equal(Buffer.from(image.data, "base64").toString("hex"), "090000ff00000000");
+
+  // The (data, width, height) shape copies the source bytes.
+  h.evaluate(`
+    var source = new Uint8ClampedArray([1, 2, 3, 4, 5, 6, 7, 8]);
+    var copied = __dataNode.createImageData(source, 1, 2);
+    source[0] = 99;
+    globalThis.__copy = {
+      width: copied.width,
+      height: copied.height,
+      bytes: Array.prototype.slice.call(copied.data),
+    };
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__copy")), {
+    width: 1,
+    height: 2,
+    bytes: [1, 2, 3, 4, 5, 6, 7, 8],
+  });
+
+  // Bad sizes and foreign buffers fail instead of fabricating pixels.
+  h.evaluate(`
+    globalThis.__dataErrors = [];
+    try { __dataNode.createImageData(0, 1); } catch (error) { __dataErrors.push(error.code); }
+    try { __dataNode.createImageData(new Uint8ClampedArray(3), 1, 1); } catch (error) { __dataErrors.push(error.code); }
+    try { __dataNode.getContext("2d").putImageData({ width: 1, height: 1, data: new Uint8ClampedArray(4) }, 0, 0); } catch (error) { __dataErrors.push(error.code); }
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__dataErrors")), [
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+});

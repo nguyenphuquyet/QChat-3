@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 590daad
+Generated: 2026-12-05 — commit 0e8a259
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 327 |
+| VERIFIED | 328 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 446 |
+| MISSING | 445 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -34,7 +34,7 @@ Generated: 2026-12-05 — commit 590daad
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 14 | 0 | 0 | 25 | 0 | 0 | 0 | 0 | 0 |
-| 7. Canvas | 67 | 63 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 |
+| 7. Canvas | 67 | 64 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
@@ -49,7 +49,7 @@ Generated: 2026-12-05 — commit 590daad
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 80 | 0 | 1 | 5 | 1 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 81 | 0 | 1 | 4 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -247,10 +247,9 @@ Generated: 2026-12-05 — commit 590daad
 
 </details>
 
-<details><summary>PHASE 5: 5 MISSING</summary>
+<details><summary>PHASE 5: 4 MISSING</summary>
 
 - `wx.createOffscreenCanvas`
-- `Canvas.createImageData`
 - `OffscreenCanvas.createImage`
 - `OffscreenCanvas.getContext`
 - `TextNode.getBoxesForRange`
@@ -549,6 +548,7 @@ Generated: 2026-12-05 — commit 590daad
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 5 slice: `Canvas.createImageData` - dựng `ImageData` thật ở service (nhận `(width, height)` và `(data, width, height)`, data phải đúng `width*height*4` byte); `ctx.putImageData` đẩy buffer base64 vào action queue để view dựng lại `ImageData` và vẽ, giữ nguyên dirty rectangle; `getImageData` vẫn không hỗ trợ | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (721 pass: contracts 76, compiler 152, service 173, view-runtime 122, view-web 71, device-host 64, harness 63) | Chưa xác minh trên thiết bị; buffer base64 nên ảnh lớn hơn giới hạn message không gửi một lần được, `getImageData` là API đồng bộ chỉ WebView giữ bitmap |
 | 2026-12-05 | không rõ | PHASE 5 slice: `Canvas.createImage` - trả handle ảnh ở service; gán `src` gửi `qchat.canvas` command `image` để WebView nạp ảnh thật rồi trả `{ width, height, src }`; `onload` chạy bất đồng bộ với kích thước thật, `onerror` nhận mã lỗi host, `drawImage(handle, ...)` gửi chuỗi `src`; WebView thiếu `Image` trả `CANVAS_UNSUPPORTED_METHOD` | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (718 pass: contracts 76, compiler 152, service 172, view-runtime 121, view-web 71, device-host 63, harness 63) | Chưa xác minh trên thiết bị; service không giải mã ảnh, chỉ biết width/height do WebView báo, `onload` bất đồng bộ, `drawImage` dùng `src` chứ không có pixel |
 | 2026-12-04 | không rõ | PHASE 5 slice: legacy canvas image data - `wx.canvasGetImageData`/`wx.canvasPutImageData` đi qua bridge tới view (command `read`/`write`), pixel mã hoá base64, service trả `Uint8ClampedArray` và kiểm tra đúng `width*height*4` byte; view dùng `getImageData`/`putImageData` thật hoặc trả `CANVAS_UNSUPPORTED_METHOD` | PHASE 5 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (715 pass: contracts 76, compiler 152, service 171, view-runtime 120, view-web 71, device-host 62, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas legacy, buffer phải khớp kích thước, pixel đi base64 qua bridge |\n| 2026-12-04 | không rõ | PHASE 5 slice: `SelectorQuery.selectNode` - giữ làm bí danh cũ của `SelectorQuery.select` (tên trước base library 1.4), dựng cùng `NodesRef` và gửi cùng message `qchat.query`; không thêm đường query thứ hai | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (712 pass: contracts 76, compiler 152, service 170, view-runtime 119, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; tài liệu WeChat hiện tại chỉ còn `select` nên chỉ giữ để trang cũ chạy đúng |\n| 2026-12-04 | không rõ | PHASE 5 slice: Path2D - `Path2D` và `Canvas.createPath2D` ghi lệnh path ở service (`moveTo`, `lineTo`, `arc`, `arcTo`, `rect`, `ellipse`, `bezierCurveTo`, `quadraticCurveTo`, `closePath`, `addPath`); `fill`/`stroke`/`clip` nhận Path2D và gửi action `fillPath`/`strokePath`/`clipPath` kèm ops, view-runtime phát lại bằng `Path2D` thật của WebView; SVG path data và path lạ bị từ chối | PHASE 5 | MISSING → VERIFIED 11 | `pnpm test:miniapp` (711 pass: contracts 76, compiler 152, service 169, view-runtime 119, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas 2d, không nhận SVG path string, addPath không có tham số transform, WebView thiếu Path2D trả `CANVAS_UNSUPPORTED_METHOD` |\n| 2026-12-04 | không rõ | PHASE 5 slice: canvas animation frames - `Canvas.requestAnimationFrame` đặt callback lên timer 16 ms chung của SDK và trả id, callback nhận timestamp; `Canvas.cancelAnimationFrame` chỉ huỷ id do chính node đó đặt; callback không phải function trả `API_INVALID_ARGUMENT` | PHASE 5 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (708 pass: contracts 76, compiler 152, service 168, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; không đồng bộ vsync/repaint thật, timestamp là `Date.now()` lúc timer chạy |
 | 2026-12-04 | không rõ | PHASE 5 triage: `NodesRef.ref` - tài liệu WeChat nói Ref chỉ dùng trong worklet Skyline và node phải không phải virtual; WebView-first không có Skyline renderer/worklet nên chuyển MISSING → BLOCKED `PLATFORM_LIMITATION`, không thêm handler giả | PHASE 5 | MISSING → BLOCKED 1 | `pnpm check:miniapp` (inventory khớp) | Chưa xác minh trên thiết bị; mở lại chỉ khi QChat có Skyline renderer |
