@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 180 | pass |
+| `@qchat/miniapp-service-runtime` | 181 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
 | `@qchat/miniapp-view-web` | 75 | pass |
 | `@qchat/miniapp-device-host` | 69 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **738** | **fail 0** |
+| **Tổng** | **739** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -163,6 +163,12 @@ Test hành vi mới trong lượt này:
 - Environment PHASE 2: `wx.env.USER_DATA_PATH` trả đúng `wxfile://usr`; đường
   dẫn dùng được để ghép chuỗi, nhưng `wx.getFileSystemManager` vẫn
   `API_UNSUPPORTED` nên chưa đọc/ghi được thư mục.
+- WeChat-client boundaries PHASE 2: `wx.updateWeChatApp` reject
+  `API_UNSUPPORTED` và gọi `fail`/`complete` thật; `wx.getPluginUpdateManager`
+  ném `API_UNSUPPORTED` vì QChat không có plugin marketplace nên ba sự kiện
+  `PluginUpdateManager.*` không có nguồn; `wx.postMessageToReferrerPage` ném
+  `API_UNSUPPORTED` vì QChat không có referrer page. Không có success giả và
+  không có bridge call nào được tạo.
 - Preload assets PHASE 2: `wx.preloadAssets` gửi danh sách `{ type, src }` qua
   device host; host từ chối mục sai kiểu, danh sách rỗng/quá 50 mục hoặc dữ
   liệu quá 400 KiB trước khi tới WebView; view-web nạp ảnh bằng `<img>` không
@@ -177,7 +183,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 76 | 18 | 18 | 4 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 76 | 18 | 12 | 4 | 6 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -189,7 +195,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 18 | 1 | 8 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **333** | **20** | **432** | **44** | **35** | **61** | **3** |
+| **Tổng** | **928** | **333** | **20** | **426** | **44** | **41** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -302,6 +308,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Sự kiện capsule và font dựng sẵn của WeChat | Capsule đổi vị trí (Windows/HarmonyOS) và `loadBuiltInFontFace` cần tài nguyên do client WeChat cấp | `BLOCKED` `PLATFORM_LIMITATION` |
 | Menu chia sẻ và chat WeChat | `showShareMenu`/`hideShareMenu`/`updateShareMenu`/`share*Message`/`onCopyUrl`/`getShareInfo` gắn với capsule, chat và share ticket của WeChat; QChat chưa có share sheet của hệ điều hành | `DEFERRED` (MASTER-PLAN 9.3/9.5) |
 | Tính năng client WeChat không có dịch vụ tương đương | Chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat | `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` |
+| Cập nhật client, plugin marketplace và referrer page | `wx.updateWeChatApp` cần client WeChat, `wx.getPluginUpdateManager` cần plugin marketplace của WeChat, `wx.postMessageToReferrerPage` cần một Mini Program khác mở QChat; cả ba fail `API_UNSUPPORTED` | `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` |
 
 ## 5. Regression
 
@@ -313,10 +320,11 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 ## 6. Kết luận
 
 Runtime đã chứng minh 333/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (432), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+`MISSING` (426), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật; 44 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
-font dựng sẵn và dịch vụ user encryptkey của WeChat), 35 `UNSUPPORTED`
-`EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat) và 61 `DEFERRED` (thanh
-toán, share/chat WeChat, nhóm phase sau). PHASE 3 chỉ còn `wx.restartMiniProgram`
-là `MISSING`. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các phase chỉ
-đóng khi không còn `MISSING` trong phạm vi của chúng.
+font dựng sẵn và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
+`EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật client, plugin
+marketplace và referrer page) và 61 `DEFERRED` (thanh toán, share/chat WeChat,
+nhóm phase sau). PHASE 3 chỉ còn `wx.restartMiniProgram` là `MISSING`. Báo cáo
+này không tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng khi không còn
+`MISSING` trong phạm vi của chúng.

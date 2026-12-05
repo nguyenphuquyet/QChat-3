@@ -6256,9 +6256,9 @@ status page is `docs/compatibility/PROGRESS.md`.
 | VERIFIED | 333 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 432 |
+| MISSING | 426 |
 | BLOCKED | 44 |
-| UNSUPPORTED | 35 |
+| UNSUPPORTED | 41 |
 | DEFERRED | 61 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
@@ -6439,6 +6439,11 @@ because QChat has no WeChat user-encryption key service.
 without duplicates, but no category change is ever delivered.
 `wx.env.USER_DATA_PATH` returns WeChat's documented `wxfile://usr` path; the file
 system manager is still unsupported, so the path cannot be read or written yet.
+The WeChat-client-only surfaces fail loudly instead of pretending:
+`wx.updateWeChatApp` rejects with `API_UNSUPPORTED` (QChat is not the WeChat
+client), `wx.getPluginUpdateManager` throws because QChat has no plugin
+marketplace, and `wx.postMessageToReferrerPage` throws because QChat has no
+Mini Program referrer page.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6575,6 +6580,11 @@ still misses
 - `wx.env.USER_DATA_PATH` is the documented `wxfile://usr` string, but
   `wx.getFileSystemManager` still throws `API_UNSUPPORTED`, so nothing can read
   or write that directory yet.
+- `wx.updateWeChatApp`, `wx.getPluginUpdateManager`, the three
+  `PluginUpdateManager` events and `wx.postMessageToReferrerPage` are
+  `UNSUPPORTED`: QChat is not the WeChat client, has no plugin marketplace and
+  has no Mini Program referrer page. They fail with `API_UNSUPPORTED` instead of
+  emitting a false success.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6582,7 +6592,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (738 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (739 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

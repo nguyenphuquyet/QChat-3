@@ -623,6 +623,35 @@ test("managers, observers and page scroll expose the documented surface", async 
   );
 });
 
+test("WeChat client, plugin and referrer APIs refuse instead of faking", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__wechatOnly = {};
+    try { wx.getPluginUpdateManager({ pluginId: "wx123" }); } catch (error) { __wechatOnly.plugin = error.code; }
+    try { wx.postMessageToReferrerPage({ extraData: { ok: 1 } }); } catch (error) { __wechatOnly.referrer = error.code; }
+    globalThis.__updateWeChatApp = { phase: "pending" };
+    wx.updateWeChatApp({
+      success: function () { __updateWeChatApp.phase = "success"; },
+      fail: function (error) { __updateWeChatApp.phase = "fail"; __updateWeChatApp.code = error.code; },
+      complete: function (error) { __updateWeChatApp.complete = error && error.code; }
+    });
+    globalThis.__updatePromise = "pending";
+    wx.updateWeChatApp().then(
+      function () { __updatePromise = "resolved"; },
+      function (error) { __updatePromise = error.code; }
+    );
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__wechatOnly")), { plugin: "API_UNSUPPORTED", referrer: "API_UNSUPPORTED" });
+  assert.deepEqual(plain(h.read("__updateWeChatApp")), {
+    phase: "fail",
+    code: "API_UNSUPPORTED",
+    complete: "API_UNSUPPORTED",
+  });
+  assert.equal(h.read("__updatePromise"), "API_UNSUPPORTED");
+  assert.equal(h.messages.length, 0, "an unsupported API must not invent a bridge call");
+});
+
 test("requestAnimationFrame runs once and cancelAnimationFrame stops the frame", async () => {
   const h = createHarness();
   h.evaluate(`

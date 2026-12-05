@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 |
+| PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
@@ -66,7 +66,10 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat;
   `getApiCategory` trả `"default"` và on/off change lưu listener thật nhưng
   QChat không có context khác để đổi category; `wx.env.USER_DATA_PATH` trả
-  `wxfile://usr` (file system manager vẫn chưa hỗ trợ).
+  `wxfile://usr` (file system manager vẫn chưa hỗ trợ);
+  `wx.updateWeChatApp`/`wx.getPluginUpdateManager`/`wx.postMessageToReferrerPage`
+  fail `API_UNSUPPORTED` vì QChat không phải client WeChat và không có plugin
+  marketplace hay referrer page.
 - **Console**: `console.log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd` do
   engine device host cài; mỗi dòng thành message `console` đến host, có giới hạn
   kích thước và level.

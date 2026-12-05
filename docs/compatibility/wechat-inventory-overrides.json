@@ -859,6 +859,20 @@
       "unblockCondition": "Cần dịch vụ khóa mã hóa người dùng của WeChat (user encryptkey) cấp encryptKey, iv, version và expireTime; QChat không có dịch vụ tương đương.",
       "note": "getLatestUserKey gọi fail với API_UNSUPPORTED, không trả khóa giả.",
       "names": ["UserCryptoManager.getLatestUserKey"]
+    },
+    {
+      "status": "UNSUPPORTED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page.",
+      "note": "QChat không phải client WeChat: wx.updateWeChatApp fail API_UNSUPPORTED, wx.getPluginUpdateManager ném API_UNSUPPORTED vì không có plugin marketplace, wx.postMessageToReferrerPage ném API_UNSUPPORTED vì không có referrer page; không fake success.",
+      "names": [
+        "wx.updateWeChatApp",
+        "wx.getPluginUpdateManager",
+        "PluginUpdateManager.onCheckForUpdate",
+        "PluginUpdateManager.onUpdateFailed",
+        "PluginUpdateManager.onUpdateReady",
+        "wx.postMessageToReferrerPage"
+      ]
     }
   ]
 }

@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 0161668
+Generated: 2026-12-05 — commit 12463bd
 
 ### Theo trạng thái
 
@@ -15,9 +15,9 @@ Generated: 2026-12-05 — commit 0161668
 | VERIFIED | 333 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 20 |
-| MISSING | 432 |
+| MISSING | 426 |
 | BLOCKED | 44 |
-| UNSUPPORTED | 35 |
+| UNSUPPORTED | 41 |
 | DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
 | NOT_APPLICABLE | 3 |
@@ -28,7 +28,7 @@ Generated: 2026-12-05 — commit 0161668
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-05 — commit 0161668
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -67,16 +67,10 @@ Generated: 2026-12-05 — commit 0161668
 
 </details>
 
-<details><summary>PHASE 2: 18 MISSING</summary>
+<details><summary>PHASE 2: 12 MISSING</summary>
 
 - `wx.openSystemBluetoothSetting`
 - `wx.openAppAuthorizeSetting`
-- `wx.updateWeChatApp`
-- `wx.getPluginUpdateManager`
-- `PluginUpdateManager.onCheckForUpdate`
-- `PluginUpdateManager.onUpdateFailed`
-- `PluginUpdateManager.onUpdateReady`
-- `wx.postMessageToReferrerPage`
 - `wx.onLazyLoadError`
 - `wx.onAudioInterruptionEnd`
 - `wx.onAudioInterruptionBegin`
@@ -530,6 +524,7 @@ Generated: 2026-12-05 — commit 0161668
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 2 triage: API chỉ thuộc client WeChat - `wx.updateWeChatApp` trả Promise bị reject và gọi `fail`/`complete` với `API_UNSUPPORTED` (QChat không phải client WeChat); `wx.getPluginUpdateManager` ném `API_UNSUPPORTED` vì QChat không có plugin marketplace nên ba sự kiện `PluginUpdateManager.*` không có nguồn; `wx.postMessageToReferrerPage` ném `API_UNSUPPORTED` vì QChat không có referrer page (không hỗ trợ `wx.navigateToMiniProgram`); thêm registry entry Unsupported, không thêm handler giả hay success rỗng | PHASE 2 | MISSING → UNSUPPORTED 6 | `pnpm test:miniapp` (739 pass: contracts 76, compiler 152, service 181, view-runtime 123, view-web 75, device-host 69, harness 63) | Cần client WeChat, plugin marketplace của WeChat và một Mini Program khác mở QChat để có referrer page; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.env` - thêm `wx.env.USER_DATA_PATH` trả đúng hằng số `wxfile://usr` mà WeChat dùng, để code ghép đường dẫn chạy đúng; `wx.getFileSystemManager` vẫn `API_UNSUPPORTED` nên chưa đọc/ghi được thư mục này | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (738 pass: contracts 76, compiler 152, service 180, view-runtime 123, view-web 75, device-host 69, harness 63) | Đường dẫn đúng nhưng chưa có file system bridge; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.getApiCategory` / `wx.onApiCategoryChange` / `wx.offApiCategoryChange` - QChat chỉ có một context standalone nên `getApiCategory` trả `"default"`; on/off lưu và gỡ listener thật (bỏ trùng, `off()` xoá hết), nhưng không có context browse-only/embedded/native-functionalized/chat-tool để đổi category nên sự kiện không phát; không thêm bridge hay handler giả | PHASE 2 | MISSING → VERIFIED 1, MISSING → PARTIAL 2 | `pnpm test:miniapp` (737 pass: contracts 76, compiler 152, service 179, view-runtime 123, view-web 75, device-host 69, harness 63) | QChat chỉ có category `default`; listener đổi category không bao giờ chạy; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.getUserCryptoManager` - service trả một singleton; `getRandomValues` kiểm tra `length` 1-262144 rồi gửi `qchat.cryptoRandom`; device host phát `view.command` tag `system` command `randomValues`; view-web lấy byte từ `crypto.getRandomValues`, mã hoá base64 trả về, service giải mã thành `ArrayBuffer` đúng độ dài; WebView thiếu `crypto` trả `API_UNSUPPORTED`; `getLatestUserKey` gọi fail `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat | PHASE 2 | MISSING → PARTIAL 2, MISSING → BLOCKED 1 | `pnpm test:miniapp` (736 pass: contracts 76, compiler 152, service 178, view-runtime 123, view-web 75, device-host 69, harness 63) | WeChat cho tối đa 1048576 byte nhưng reply view command giới hạn 512 KiB và base64 làm phình dữ liệu nên QChat chỉ nhận 1-262144 byte; `getLatestUserKey` BLOCKED `EXTERNAL_SERVICE_REQUIRED`; chưa xác minh trên thiết bị |
@@ -582,6 +577,12 @@ Generated: 2026-12-05 — commit 0161668
 | `clearAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.getSkylineInfoSync` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.getSkylineInfo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.updateWeChatApp` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `wx.getPluginUpdateManager` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `PluginUpdateManager.onCheckForUpdate` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `PluginUpdateManager.onUpdateFailed` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `PluginUpdateManager.onUpdateReady` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
+| `wx.postMessageToReferrerPage` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần client WeChat để cập nhật phiên bản WeChat, plugin marketplace của WeChat để quản lý plugin, và một Mini Program khác mở QChat bằng wx.navigateToMiniProgram để có referrer page. |
 | `wx.preloadSkylineView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `UserCryptoManager.getLatestUserKey` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ khóa mã hóa người dùng của WeChat (user encryptkey) cấp encryptKey, iv, version và expireTime; QChat không có dịch vụ tương đương. |
 | `wx.router` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |

@@ -3376,6 +3376,28 @@ export const SDK_SOURCE = String.raw`
   };
 
   // ------------------------------------------------------ managers ----
+  // WeChat's client updater, plugin marketplace and cross-Mini-Program referrer
+  // page have no QChat equivalent: there is no WeChat client to update, no
+  // plugin package to manage and no Mini Program jump that could name a
+  // referrer page. They fail loudly instead of returning a manager that can
+  // never deliver an event or pretending the message was sent.
+  wx.updateWeChatApp = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return observe(new Promise(function (resolve, reject) {
+      microtask(function () {
+        var error = { code: "API_UNSUPPORTED", message: "wx.updateWeChatApp is not available because QChat is not the WeChat client." };
+        if (typeof opts.fail === "function") opts.fail(error);
+        if (typeof opts.complete === "function") opts.complete(error);
+        reject(error);
+      });
+    }));
+  };
+  wx.getPluginUpdateManager = function () {
+    throw { code: "API_UNSUPPORTED", message: "wx.getPluginUpdateManager is not available because QChat has no plugin marketplace." };
+  };
+  wx.postMessageToReferrerPage = function () {
+    throw { code: "API_UNSUPPORTED", message: "wx.postMessageToReferrerPage is not available because QChat has no referrer page." };
+  };
   wx.getUpdateManager = function () {
     var listeners = { check: [], ready: [], failed: [] };
     function add(name, callback) {
