@@ -1080,6 +1080,19 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
     milestone: "M7",
   },
   {
+    name: "qchat.cryptoRandom",
+    summary: "Internal driver: fill a byte buffer from the WebView's cryptographic random source.",
+    params: [p("length", "number", true, "Number of random bytes, 1-262144.")],
+    result: "object",
+    calling: "callback",
+    promise: true,
+    permission: null,
+    platforms: ["android", "ios"],
+    errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+    status: "Supported",
+    milestone: "M7",
+  },
+  {
     name: "qchat.page",
     summary: "Internal driver: scroll the page or drive its pull-down refresher.",
     params: [

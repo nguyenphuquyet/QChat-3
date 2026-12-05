@@ -152,7 +152,7 @@ test("the bridge allowlist is derived from the registry", () => {
   // pretend to be `wx.*`.
   assert.deepEqual(
     API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
-    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.text", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.page"],
+    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.text", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.cryptoRandom", "qchat.page"],
   );
 });
 

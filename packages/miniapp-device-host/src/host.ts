@@ -1083,6 +1083,18 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
     if (method === "wx.getRendererUserAgent") {
       return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
     }
+    // The WebView is the only cryptographic random source. The reply carries
+    // base64, so the request is capped to keep the encoded reply under the
+    // 512 KiB view command limit.
+    if (method === "qchat.cryptoRandom") {
+      const length = params.length;
+      if (!Number.isInteger(length) || (length as number) < 1 || (length as number) > 262_144) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "length must be an integer between 1 and 262144." } };
+      }
+      return {
+        command: { commandId, tag: "system", target: "", command: "randomValues", params: { length } },
+      };
+    }
     if (method === "wx.preloadAssets") {
       const data = params.data;
       if (!Array.isArray(data) || data.length === 0 || data.length > 50) {

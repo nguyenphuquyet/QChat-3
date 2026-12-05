@@ -2179,3 +2179,76 @@ test("view.command system preloads images and fonts inside the WebView", async (
     else globals.FontFace = savedFontFace;
   }
 });
+
+test("view.command system fills random values from the WebView crypto source", async () => {
+  const { sent, client } = setup();
+  const globals = globalThis as { crypto?: unknown };
+  const savedCrypto = globals.crypto;
+  try {
+    // A deterministic source makes the encoded reply checkable.
+    Object.defineProperty(globalThis, "crypto", {
+      configurable: true,
+      writable: true,
+      value: {
+        getRandomValues(array: Uint8Array): Uint8Array {
+          for (let index = 0; index < array.length; index += 1) array[index] = index + 1;
+          return array;
+        },
+      },
+    });
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c1",
+          tag: "system",
+          target: "",
+          command: "randomValues",
+          params: { length: 6 },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    assert.deepEqual(commandReplies(sent).at(-1), {
+      commandId: "c1",
+      ok: true,
+      result: { randomValues: "AQIDBAUG" },
+    });
+
+    // A length the bridge cannot encode is refused inside the WebView too.
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c2",
+          tag: "system",
+          target: "",
+          command: "randomValues",
+          params: { length: 0 },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const invalid = commandReplies(sent).at(-1);
+    assert.equal(invalid?.ok, false);
+    assert.equal((invalid?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
+
+    // A WebView without `crypto` fails instead of returning weak bytes.
+    Object.defineProperty(globalThis, "crypto", { configurable: true, writable: true, value: undefined });
+    ok(
+      client.receive(
+        event("view.command", {
+          commandId: "c3",
+          tag: "system",
+          target: "",
+          command: "randomValues",
+          params: { length: 4 },
+        }),
+      ),
+    );
+    for (let index = 0; index < 3; index += 1) await Promise.resolve();
+    const unsupported = commandReplies(sent).at(-1);
+    assert.equal(unsupported?.ok, false);
+    assert.equal((unsupported?.error as Record<string, unknown>).code, "API_UNSUPPORTED");
+  } finally {
+    Object.defineProperty(globalThis, "crypto", { configurable: true, writable: true, value: savedCrypto });
+  }
+});

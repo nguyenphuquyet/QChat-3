@@ -2685,6 +2685,44 @@ var QChatView = (() => {
       const nav = globalThis.navigator;
       return nav && typeof nav.userAgent === "string" ? nav.userAgent : "";
     }
+    function base64OfBytes(bytes) {
+      const table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      let output = "";
+      for (let index = 0; index < bytes.length; index += 3) {
+        const first = bytes[index];
+        const second = index + 1 < bytes.length ? bytes[index + 1] : 0;
+        const third = index + 2 < bytes.length ? bytes[index + 2] : 0;
+        const chunk = first << 16 | second << 8 | third;
+        output += table[chunk >> 18 & 63] + table[chunk >> 12 & 63] + (index + 1 < bytes.length ? table[chunk >> 6 & 63] : "=") + (index + 2 < bytes.length ? table[chunk & 63] : "=");
+      }
+      return output;
+    }
+    async function runRandomValuesCommand(command) {
+      if (command.command !== "randomValues") {
+        return overlayFailure("unknown system command ".concat(command.command, "."));
+      }
+      const length = command.params.length;
+      if (typeof length !== "number" || !Number.isInteger(length) || length < 1 || length > 262144) {
+        return overlayFailure("length must be an integer between 1 and 262144.");
+      }
+      const crypto = globalThis.crypto;
+      if (!crypto || typeof crypto.getRandomValues !== "function") {
+        return {
+          ok: false,
+          error: { code: "API_UNSUPPORTED", message: "This WebView has no cryptographic random source." }
+        };
+      }
+      try {
+        const bytes = new Uint8Array(length);
+        crypto.getRandomValues.call(crypto, bytes);
+        return { ok: true, result: { randomValues: base64OfBytes(bytes) } };
+      } catch (cause) {
+        return {
+          ok: false,
+          error: { code: "API_FAILED", message: errorMessageOf(cause, "The WebView could not generate random values.") }
+        };
+      }
+    }
     async function runFontCommand(command) {
       if (command.command !== "loadFontFace") {
         return overlayFailure("unknown font command ".concat(command.command, "."));
@@ -2807,6 +2845,11 @@ var QChatView = (() => {
     }
     function runCommandUnchecked(command) {
       if (command.tag === "system") {
+        if (command.command === "randomValues") {
+          return runRandomValuesCommand(command).then(
+            (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+          );
+        }
         if (command.command === "preloadAssets") {
           return runPreloadAssetsCommand(command).then(
             (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }

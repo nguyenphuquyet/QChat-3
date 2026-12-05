@@ -11,9 +11,9 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 15 |
-| MISSING | 439 |
-| BLOCKED | 43 |
+| PARTIAL | 17 |
+| MISSING | 436 |
+| BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 75 | 0 | 13 | 25 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 15 | 22 | 4 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -210,9 +210,9 @@ Base library: 3.18.1 — total entries: 928
 | MP-0171 | `PerformanceObserver.observe` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0172 | `wx.preDownloadSubpackage` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0173 | `PreDownloadSubpackageTask.onProgressUpdate` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0174 | `wx.getUserCryptoManager` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0175 | `UserCryptoManager.getLatestUserKey` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0176 | `UserCryptoManager.getRandomValues` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0174 | `wx.getUserCryptoManager` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
+| MP-0175 | `UserCryptoManager.getLatestUserKey` | PHASE 2 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0176 | `UserCryptoManager.getRandomValues` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | MP-0177 | `wx.switchTab` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0178 | `wx.rewriteRoute` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/navigation.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/route-events.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0179 | `wx.reLaunch` | PHASE 3 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-web/src/chrome.ts`<br>`packages/miniapp-view-web/src/client.ts`<br>`packages/miniapp-device-host/src/host.ts` | `packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |

@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 177 | pass |
+| `@qchat/miniapp-service-runtime` | 178 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
-| `@qchat/miniapp-view-web` | 74 | pass |
-| `@qchat/miniapp-device-host` | 68 | pass |
+| `@qchat/miniapp-view-web` | 75 | pass |
+| `@qchat/miniapp-device-host` | 69 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **733** | **fail 0** |
+| **Tổng** | **736** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -148,6 +148,13 @@ Test hành vi mới trong lượt này:
   timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có
   `supportedEntryTypes` và `disconnect`; buffer mặc định 30 entry, giảm thì bỏ
   entry cũ nhất; `wx.reportPerformance` vẫn `MISSING` (cần backend WeChat).
+- Crypto PHASE 2: `wx.getUserCryptoManager` trả một singleton; `getRandomValues`
+  kiểm tra `length` 1-262144, gửi `qchat.cryptoRandom` tới device host, host phát
+  `system` view command `randomValues`, view-web điền byte bằng
+  `crypto.getRandomValues` thật và trả base64, service giải mã thành `ArrayBuffer`
+  đúng số byte. WebView thiếu `crypto` trả `API_UNSUPPORTED`; `getLatestUserKey`
+  fail `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat (BLOCKED
+  `EXTERNAL_SERVICE_REQUIRED`).
 - Preload assets PHASE 2: `wx.preloadAssets` gửi danh sách `{ type, src }` qua
   device host; host từ chối mục sai kiểu, danh sách rỗng/quá 50 mục hoặc dữ
   liệu quá 400 KiB trước khi tới WebView; view-web nạp ảnh bằng `<img>` không
@@ -162,7 +169,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 75 | 13 | 25 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 75 | 15 | 22 | 4 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -174,7 +181,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 18 | 1 | 8 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **332** | **15** | **439** | **43** | **35** | **61** | **3** |
+| **Tổng** | **928** | **332** | **17** | **436** | **44** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -211,7 +218,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   `wx.getDeviceBenchmarkInfo` trả mức benchmark và hạng máy do host đo, hoặc
   đúng giá trị "không rõ" (`-1`/`0`) khi QChat không có dữ liệu;
   `wx.preloadAssets` nạp ảnh/font thật trong WebView qua `system` view command
-  và trả lỗi thật khi tài nguyên không tải được.
+  và trả lỗi thật khi tài nguyên không tải được;
+  `getUserCryptoManager().getRandomValues` lấy byte thật từ WebView và
+  `getLatestUserKey` fail `API_UNSUPPORTED` thay vì trả khóa giả.
 - **Console**: `log`/`info`/`debug`/`warn`/`error` và `group`/`groupEnd` do
   engine cài, mỗi dòng đi tới host thành message `console` có level.
 - **Idle**: `wx.requestIdleCallback`/`wx.cancelIdleCallback` chạy trên timer có
@@ -276,6 +285,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `TextNode.getBoxesForRange` đo bằng WebView | API Skyline-only nhưng QChat đo layout thật của WebView; node phải là `<text>` có id, offset tính theo UTF-16 trên các text node con, hộp theo toạ độ viewport; WebView thiếu `Range` trả `VIEW_TARGET_UNSUPPORTED` | Cố ý; ghi trong PROGRESS B |
 | `wx.getDeviceBenchmarkInfo` không có cơ sở dữ liệu benchmark của WeChat | Chỉ trả số host đo trong `systemInfo` (`benchmarkLevel` 1-50, `modelLevel` 1/2/3); host không biết thì trả đúng giá trị "không rõ" -1/0, không bịa điểm | Cố ý; ghi trong PROGRESS B |
 | `wx.preloadAssets` nạp tài nguyên ở WebView | Ảnh qua `<img>` không gắn cây trang, font qua `FontFace.load()` với family nội bộ và không thêm vào `document.fonts`; cầu nối giới hạn 1-50 mục, mỗi `src` tối đa 65536 ký tự, tổng 400 KiB; không chứng minh được cache được dùng lại; WebView thiếu `FontFace` trả `API_UNSUPPORTED` | Cố ý; ghi trong PROGRESS B |
+| `wx.getUserCryptoManager().getRandomValues` chỉ nhận 262144 byte | WeChat cho tới 1048576 byte, nhưng reply view command giới hạn 512 KiB và base64 làm phình dữ liệu; QChat từ chối yêu cầu lớn hơn thay vì chia nhỏ hay trả thiếu byte. `getLatestUserKey` fail `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
@@ -292,10 +302,10 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 264/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (503), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật; 42 entry `BLOCKED` `PLATFORM_LIMITATION` (Skyline,
-cửa sổ/PiP PC, capsule và font dựng sẵn của WeChat), 35 `UNSUPPORTED`
+Runtime đã chứng minh 332/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (436), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+nhóm cần adapter host thật; 44 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
+font dựng sẵn và dịch vụ user encryptkey của WeChat), 35 `UNSUPPORTED`
 `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat) và 61 `DEFERRED` (thanh
 toán, share/chat WeChat, nhóm phase sau). PHASE 3 chỉ còn `wx.restartMiniProgram`
 là `MISSING`. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các phase chỉ

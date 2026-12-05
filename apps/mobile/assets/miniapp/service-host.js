@@ -1208,6 +1208,19 @@
       milestone: "M7"
     },
     {
+      name: "qchat.cryptoRandom",
+      summary: "Internal driver: fill a byte buffer from the WebView's cryptographic random source.",
+      params: [p("length", "number", true, "Number of random bytes, 1-262144.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "qchat.page",
       summary: "Internal driver: scroll the page or drive its pull-down refresher.",
       params: [
@@ -6687,6 +6700,66 @@ true;`;
     });
     return promise;
   };
+  // wx.getUserCryptoManager is the factory for random values and the user
+  // encryption key. QChat owns no entropy source in the service engine, so the
+  // bytes come from the WebView's crypto.getRandomValues through a system
+  // view command. WeChat allows up to 1 MiB, but a view command reply is capped
+  // at 512 KiB and base64 expands the buffer, so QChat accepts at most 262144
+  // bytes and refuses more instead of splitting the reply. getLatestUserKey
+  // needs WeChat's user-encryption key service, which QChat does not have.
+  var userCryptoManager = null;
+  wx.getUserCryptoManager = function () {
+    if (userCryptoManager !== null) return userCryptoManager;
+    userCryptoManager = {
+      getRandomValues: function (options) {
+        var opts = options && typeof options === "object" ? options : {};
+        var length = opts.length;
+        if (
+          typeof length !== "number" || !isFinite(length) || Math.floor(length) !== length ||
+          length < 1 || length > 262144
+        ) {
+          throw { code: "API_INVALID_ARGUMENT", message: "length must be an integer between 1 and 262144." };
+        }
+        var promise = observe(asyncCall("qchat.cryptoRandom", { length: length }).then(function (result) {
+          var text = result && result.randomValues;
+          if (typeof text !== "string" || text.length === 0) {
+            throw { code: "API_FAILED", message: "The WebView did not return random values." };
+          }
+          var bytes = base64Decode(text);
+          if (bytes.length !== length) {
+            throw { code: "API_FAILED", message: "The WebView returned the wrong number of random bytes." };
+          }
+          var buffer = new ArrayBuffer(length);
+          var view = new Uint8Array(buffer);
+          for (var index = 0; index < length; index += 1) view[index] = bytes[index];
+          return { randomValues: buffer };
+        }));
+        promise.then(function (value) {
+          if (typeof opts.success === "function") opts.success(value);
+          if (typeof opts.complete === "function") opts.complete(value);
+        }, function (error) {
+          if (typeof opts.fail === "function") opts.fail(error);
+          if (typeof opts.complete === "function") opts.complete(error);
+        });
+        return promise;
+      },
+      getLatestUserKey: function (options) {
+        var opts = options && typeof options === "object" ? options : {};
+        var error = {
+          code: "API_UNSUPPORTED",
+          message: "getLatestUserKey needs WeChat's user encryption key service, which QChat does not have."
+        };
+        return observe(new Promise(function (resolve, reject) {
+          microtask(function () {
+            if (typeof opts.fail === "function") opts.fail(error);
+            if (typeof opts.complete === "function") opts.complete(error);
+            reject(error);
+          });
+        }));
+      }
+    };
+    return userCryptoManager;
+  };
   wx.createSelectorQuery = function () {
     var queries = [];
     var query = {};
@@ -8995,6 +9068,15 @@ true;`;
       }
       if (method === "wx.getRendererUserAgent") {
         return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
+      }
+      if (method === "qchat.cryptoRandom") {
+        const length = params.length;
+        if (!Number.isInteger(length) || length < 1 || length > 262144) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "length must be an integer between 1 and 262144." } };
+        }
+        return {
+          command: { commandId, tag: "system", target: "", command: "randomValues", params: { length } }
+        };
       }
       if (method === "wx.preloadAssets") {
         const data = params.data;

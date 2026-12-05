@@ -7,9 +7,9 @@
   "counts": {
     "VERIFIED": 332,
     "IMPLEMENTED": 0,
-    "PARTIAL": 15,
-    "MISSING": 439,
-    "BLOCKED": 43,
+    "PARTIAL": 17,
+    "MISSING": 436,
+    "BLOCKED": 44,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
     "VERSION_DEPENDENT": 0,
@@ -30,9 +30,9 @@
     "PHASE 2": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 13,
-      "MISSING": 25,
-      "BLOCKED": 3,
+      "PARTIAL": 15,
+      "MISSING": 22,
+      "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
       "VERSION_DEPENDENT": 0,
@@ -131,9 +131,9 @@
     "1. Cơ bản": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 13,
-      "MISSING": 25,
-      "BLOCKED": 3,
+      "PARTIAL": 15,
+      "MISSING": 22,
+      "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
       "VERSION_DEPENDENT": 0,
@@ -4808,11 +4808,20 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "getUserCryptoManager trả một singleton thật; getRandomValues lấy byte từ crypto.getRandomValues của WebView qua lệnh system randomValues và trả ArrayBuffer đúng độ dài yêu cầu. WeChat cho tối đa 1048576 byte nhưng reply của view command bị giới hạn 512 KiB và base64 làm phình dữ liệu, nên QChat chỉ nhận 1-262144 byte và từ chối phần còn lại; getLatestUserKey cần dịch vụ khóa mã hóa người dùng của WeChat nên BLOCKED; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -4828,13 +4837,13 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
-      "blockerReason": null,
-      "unblockCondition": null,
+      "limitation": "getLatestUserKey gọi fail với API_UNSUPPORTED, không trả khóa giả.",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần dịch vụ khóa mã hóa người dùng của WeChat (user encryptkey) cấp encryptKey, iv, version và expireTime; QChat không có dịch vụ tương đương.",
       "note": null
     },
     {
@@ -4848,11 +4857,20 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "getUserCryptoManager trả một singleton thật; getRandomValues lấy byte từ crypto.getRandomValues của WebView qua lệnh system randomValues và trả ArrayBuffer đúng độ dài yêu cầu. WeChat cho tối đa 1048576 byte nhưng reply của view command bị giới hạn 512 KiB và base64 làm phình dữ liệu, nên QChat chỉ nhận 1-262144 byte và từ chối phần còn lại; getLatestUserKey cần dịch vụ khóa mã hóa người dùng của WeChat nên BLOCKED; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

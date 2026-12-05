@@ -6255,9 +6255,9 @@ status page is `docs/compatibility/PROGRESS.md`.
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 15 |
-| MISSING | 439 |
-| BLOCKED | 43 |
+| PARTIAL | 17 |
+| MISSING | 436 |
+| BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
 | NOT_APPLICABLE | 3 |
@@ -6430,6 +6430,10 @@ WeChat's documented unknown sentinels (`-1` and `0`) instead of inventing a scor
 an unattached `<img>`, fonts through `FontFace.load()` with an internal family
 that is never added to `document.fonts`, and the first failed asset fails the
 page call.
+`wx.getUserCryptoManager` returns one stable manager: `getRandomValues` asks the
+WebView's `crypto.getRandomValues` through a `system` view command and returns
+the real `ArrayBuffer`, while `getLatestUserKey` fails with `API_UNSUPPORTED`
+because QChat has no WeChat user-encryption key service.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6554,6 +6558,12 @@ still misses
   `src` up to 65536 characters and the serialized list up to 400 KiB; a WebView
   without `FontFace` fails a font preload with `API_UNSUPPORTED`. No device check
   yet.
+- `wx.getUserCryptoManager().getRandomValues` uses the WebView's
+  `crypto.getRandomValues`; WeChat accepts up to 1 MiB but a view command reply
+  is capped at 512 KiB and base64 expands the bytes, so QChat accepts 1-262144
+  bytes and refuses a larger request. `getLatestUserKey` is `BLOCKED` on WeChat's
+  user-encryption key service and fails with `API_UNSUPPORTED`; no device check
+  yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6561,7 +6571,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (733 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (736 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

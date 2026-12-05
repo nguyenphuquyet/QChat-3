@@ -985,6 +985,56 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return nav && typeof nav.userAgent === "string" ? nav.userAgent : "";
   }
 
+  /** Base64 for a byte buffer; the bridge reply is JSON. */
+  function base64OfBytes(bytes: Uint8Array): string {
+    const table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let output = "";
+    for (let index = 0; index < bytes.length; index += 3) {
+      const first = bytes[index];
+      const second = index + 1 < bytes.length ? bytes[index + 1] : 0;
+      const third = index + 2 < bytes.length ? bytes[index + 2] : 0;
+      const chunk = (first << 16) | (second << 8) | third;
+      output +=
+        table[(chunk >> 18) & 63] +
+        table[(chunk >> 12) & 63] +
+        (index + 1 < bytes.length ? table[(chunk >> 6) & 63] : "=") +
+        (index + 2 < bytes.length ? table[chunk & 63] : "=");
+    }
+    return output;
+  }
+
+  /**
+   * `UserCryptoManager.getRandomValues`: the WebView's `crypto` is the only
+   * cryptographic source QChat has. Without it the call fails instead of
+   * returning weak bytes.
+   */
+  async function runRandomValuesCommand(command: ViewCommand): Promise<OverlayOutcome> {
+    if (command.command !== "randomValues") {
+      return overlayFailure(`unknown system command ${command.command}.`);
+    }
+    const length = command.params.length;
+    if (typeof length !== "number" || !Number.isInteger(length) || length < 1 || length > 262_144) {
+      return overlayFailure("length must be an integer between 1 and 262144.");
+    }
+    const crypto = (globalThis as { crypto?: { getRandomValues?: unknown } }).crypto;
+    if (!crypto || typeof crypto.getRandomValues !== "function") {
+      return {
+        ok: false,
+        error: { code: "API_UNSUPPORTED", message: "This WebView has no cryptographic random source." },
+      };
+    }
+    try {
+      const bytes = new Uint8Array(length);
+      (crypto.getRandomValues as (array: Uint8Array) => Uint8Array).call(crypto, bytes);
+      return { ok: true, result: { randomValues: base64OfBytes(bytes) } };
+    } catch (cause) {
+      return {
+        ok: false,
+        error: { code: "API_FAILED", message: errorMessageOf(cause, "The WebView could not generate random values.") },
+      };
+    }
+  }
+
   /**
    * `wx.loadFontFace`: the WebView owns the font, so this loads it with
    * FontFace and answers only once the file is ready. A WebView without
@@ -1146,6 +1196,13 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
 
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
     if (command.tag === "system") {
+      if (command.command === "randomValues") {
+        return runRandomValuesCommand(command).then((outcome) =>
+          outcome.ok
+            ? { commandId: command.commandId, ok: true, result: outcome.result }
+            : { commandId: command.commandId, ok: false, error: outcome.error },
+        );
+      }
       if (command.command === "preloadAssets") {
         return runPreloadAssetsCommand(command).then((outcome) =>
           outcome.ok

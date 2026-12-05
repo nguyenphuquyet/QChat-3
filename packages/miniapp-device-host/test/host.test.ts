@@ -2601,6 +2601,90 @@ test("wx.preloadAssets asks the WebView to fetch each asset and reports the real
   );
 });
 
+/** A page that asks the WebView for random bytes and the missing key service. */
+function cryptoFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text>{{note}}</text><button bindtap="onRandom">Random</button><button bindtap="onBadLength">Bad</button><button bindtap="onKey">Key</button></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onRandom() {
+        wx.getUserCryptoManager().getRandomValues({
+          length: 6,
+          success: (res) => this.setData({ note: "random:" + wx.arrayBufferToBase64(res.randomValues) }),
+          fail: (error) => this.setData({ note: "random:" + error.code }),
+        });
+      },
+      onBadLength() {
+        try {
+          wx.getUserCryptoManager().getRandomValues({ length: 0 });
+        } catch (error) {
+          this.setData({ note: "bad:" + error.code });
+        }
+      },
+      onKey() {
+        wx.getUserCryptoManager().getLatestUserKey({
+          success: () => this.setData({ note: "key:ok" }),
+          fail: (error) => this.setData({ note: "key:" + error.code }),
+        });
+      },
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`crypto fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
+test("UserCryptoManager.getRandomValues asks the WebView and getLatestUserKey fails honestly", async () => {
+  const device = createDeviceHost(config({ files: cryptoFixture() }));
+  must(device.command("open", {}));
+
+  // The page call stays pending while the WebView generates the bytes.
+  const loading = must(device.command("event", tap("onRandom")));
+  const command = loading.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system",
+  );
+  assert.ok(command, "expected a system view.command");
+  const payload = command.payload as OverlayCommand;
+  assert.equal(payload.target, "");
+  assert.equal(payload.command, "randomValues");
+  assert.deepEqual(payload.params, { length: 6 });
+  assert.equal(loading.messages.some((entry) => entry.kind === "view.render"), false);
+
+  must(device.command("event", commandReply(payload.commandId, { ok: true, result: { randomValues: "AQIDBAUG" } })));
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["random:AQIDBAUG"]);
+
+  // A length the bridge cannot encode is refused before the WebView sees it.
+  const bad = must(device.command("event", tap("onBadLength")));
+  assert.equal(
+    bad.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(
+    [...patchedText(bad), ...patchedText(must(device.command("timers", { now: Date.now() })))],
+    ["bad:API_INVALID_ARGUMENT"],
+  );
+
+  // The user encryption key is WeChat's service, not a fake host value.
+  const key = must(device.command("event", tap("onKey")));
+  assert.equal(
+    key.messages.some((entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system"),
+    false,
+  );
+  await settle();
+  assert.deepEqual(
+    [...patchedText(key), ...patchedText(must(device.command("timers", { now: Date.now() })))],
+    ["key:API_UNSUPPORTED"],
+  );
+});
+
 /** A page that can ask to exit from a tap and from onLoad. */
 function exitFixture(): Record<string, string> {
   const sources: Record<string, string> = {

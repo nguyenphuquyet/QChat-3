@@ -1004,6 +1004,92 @@ test("wx.preloadAssets forwards the asset list and settles on the WebView result
   assert.equal(h.messages.filter((message) => message.payload.method === "wx.preloadAssets").length, 2);
 });
 
+test("wx.getUserCryptoManager fills random bytes from the WebView and refuses the missing key service", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cryptoSame = wx.getUserCryptoManager() === wx.getUserCryptoManager();
+    globalThis.__crypto = { phase: "sync" };
+    wx.getUserCryptoManager().getRandomValues({
+      length: 6,
+      success: function (res) { __crypto.success = wx.arrayBufferToBase64(res.randomValues); __crypto.phase = "success"; },
+      fail: function (error) { __crypto.fail = error; },
+      complete: function (res) { __crypto.complete = typeof res.randomValues === "object"; },
+    });
+  `);
+  assert.equal(h.read("__cryptoSame"), true);
+  // Like WeChat, the callback form is asynchronous.
+  assert.equal(h.read("__crypto.phase"), "sync");
+  await settle();
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.cryptoRandom");
+  assert.deepEqual(plain(request?.payload.params), { length: 6 });
+  h.respond(String(request?.payload.id), { ok: true, result: { randomValues: "AQIDBAUG" } });
+  await settle();
+  await settle();
+  assert.equal(h.read("__crypto.success"), "AQIDBAUG");
+  assert.equal(h.read("__crypto.phase"), "success");
+  assert.equal(h.read("__crypto.complete"), true);
+
+  // A WebView reply with the wrong byte count fails instead of returning it.
+  h.evaluate(`
+    globalThis.__cryptoShort = {};
+    wx.getUserCryptoManager().getRandomValues({
+      length: 6,
+      success: function (res) { __cryptoShort.success = wx.arrayBufferToBase64(res.randomValues); },
+      fail: function (error) { __cryptoShort.fail = error; },
+      complete: function (error) { __cryptoShort.complete = error; },
+    });
+  `);
+  await settle();
+  const short = h.messages.at(-1);
+  h.respond(String(short?.payload.id), { ok: true, result: { randomValues: "AQID" } });
+  await settle();
+  await settle();
+  assert.equal(h.read("__cryptoShort.success"), undefined);
+  assert.deepEqual(plain(h.read("__cryptoShort.fail")), {
+    code: "API_FAILED",
+    message: "The WebView returned the wrong number of random bytes.",
+  });
+  assert.deepEqual(plain(h.read("__cryptoShort.complete")), {
+    code: "API_FAILED",
+    message: "The WebView returned the wrong number of random bytes.",
+  });
+
+  // A length outside 1-262144 is refused before the bridge is asked.
+  h.evaluate(`
+    globalThis.__cryptoInvalid = "pending";
+    try {
+      wx.getUserCryptoManager().getRandomValues({ length: 0 });
+    } catch (error) {
+      __cryptoInvalid = error.code;
+    }
+  `);
+  assert.equal(h.read("__cryptoInvalid"), "API_INVALID_ARGUMENT");
+  assert.equal(h.messages.filter((message) => message.payload.method === "qchat.cryptoRandom").length, 2);
+
+  // The user encryption key needs WeChat's service, so it fails honestly.
+  h.evaluate(`
+    globalThis.__cryptoKey = { phase: "sync" };
+    wx.getUserCryptoManager().getLatestUserKey({
+      success: function () { __cryptoKey.success = true; },
+      fail: function (error) { __cryptoKey.fail = error; __cryptoKey.phase = "fail"; },
+      complete: function (error) { __cryptoKey.complete = error; },
+    });
+  `);
+  assert.equal(h.read("__cryptoKey.phase"), "sync");
+  await settle();
+  assert.equal(h.read("__cryptoKey.success"), undefined);
+  assert.deepEqual(plain(h.read("__cryptoKey.fail")), {
+    code: "API_UNSUPPORTED",
+    message: "getLatestUserKey needs WeChat's user encryption key service, which QChat does not have.",
+  });
+  assert.deepEqual(plain(h.read("__cryptoKey.complete")), {
+    code: "API_UNSUPPORTED",
+    message: "getLatestUserKey needs WeChat's user encryption key service, which QChat does not have.",
+  });
+  assert.equal(h.messages.filter((message) => message.payload.method === "qchat.cryptoRandom").length, 2);
+});
+
 test("the realtime log manager posts tagged lines with page and filter metadata", () => {
   const h = createHarness();
 
