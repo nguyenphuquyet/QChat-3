@@ -3953,6 +3953,40 @@
     }
   );
 
+  // Offscreen canvases live outside the page tree; the view client asks for one
+  // by target key and drives it with the same canvas commands a wx-canvas uses.
+  window.__qchatOffscreenCanvas = function (key, width, height) {
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(Number(width) || 1));
+    canvas.height = Math.max(1, Math.round(Number(height) || 1));
+    var element = {
+      __qchatCanvas: canvas,
+      __qchatFont: "10px sans-serif",
+      __qchatExplicit: true,
+      __qchatKey: key
+    };
+    element.__qchatCommand = function (command, params) {
+      var data = params || {};
+      if (command === "draw") return canvasDraw(element, canvas, data.actions);
+      if (command === "export") return canvasExport(canvas, data);
+      if (command === "read") return canvasRead(canvas, data);
+      if (command === "write") return canvasWrite(canvas, data);
+      if (command === "image") return canvasLoadImage(data);
+      if (command === "resize") {
+        var nextWidth = Number(data.width);
+        var nextHeight = Number(data.height);
+        if (!isFinite(nextWidth) || !isFinite(nextHeight) || nextWidth <= 0 || nextHeight <= 0) {
+          return Promise.reject({ code: "CANVAS_INVALID_SIZE", message: "width and height must be positive." });
+        }
+        canvas.width = Math.max(1, Math.round(nextWidth));
+        canvas.height = Math.max(1, Math.round(nextHeight));
+        return Promise.resolve({ width: canvas.width, height: canvas.height });
+      }
+      return Promise.reject({ code: "CANVAS_UNKNOWN_COMMAND", message: "Unknown offscreen canvas command " + command });
+    };
+    return element;
+  };
+
   define("wx-view", View);
   define("wx-text", Text);
   define("wx-image", Image);

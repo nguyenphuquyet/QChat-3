@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 328,
+    "VERIFIED": 331,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 445,
+    "MISSING": 442,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 81,
+      "VERIFIED": 84,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 4,
+      "MISSING": 1,
       "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -195,10 +195,10 @@
       "NOT_APPLICABLE": 0
     },
     "7. Canvas": {
-      "VERIFIED": 64,
+      "VERIFIED": 67,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 3,
+      "MISSING": 0,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11220,11 +11220,21 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11538,11 +11548,21 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11558,11 +11578,21 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

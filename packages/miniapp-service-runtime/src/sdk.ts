@@ -2351,17 +2351,33 @@ export const SDK_SOURCE = String.raw`
     var match = /([0-9]+(?:\.[0-9]+)?)px/.exec(String(font || ""));
     return match ? Number(match[1]) : 10;
   }
-  function canvasBridge(target) {
+  // Canvas messages carry the target and, for an offscreen canvas, the pixel
+  // size the view needs to create and keep that detached canvas.
+  function canvasTargetParams(target, meta, extra) {
+    var params = { target: target };
+    if (meta) {
+      params.offscreen = true;
+      params.width = meta.width;
+      params.height = meta.height;
+    }
+    for (var key in extra) {
+      if (Object.prototype.hasOwnProperty.call(extra, key)) params[key] = extra[key];
+    }
+    return params;
+  }
+  function canvasBridge(target, info) {
+    var meta = info && typeof info === "object" ? info : null;
     var queue = [];
     var gradientSeq = 0;
     var patternSeq = 0;
     var fontSize = 10;
     var scheduled = false;
     function push(action) { queue.push(action); }
+    function payload(extra) { return canvasTargetParams(target, meta, extra); }
     function flush() {
       var actions = queue.splice(0, queue.length);
       if (actions.length === 0) return Promise.resolve({});
-      return asyncCall("qchat.canvas", { target: target, actions: actions });
+      return asyncCall("qchat.canvas", payload({ actions: actions }));
     }
     function schedule() {
       if (scheduled) return;
@@ -2423,6 +2439,11 @@ export const SDK_SOURCE = String.raw`
       gradient: gradient,
       pattern: pattern,
       fontSize: function () { return fontSize; },
+      size: function (width, height) {
+        if (!meta) return;
+        meta.width = width;
+        meta.height = height;
+      },
       drain: function (clearFirst) {
         var actions = queue.splice(0, queue.length);
         if (clearFirst) actions.unshift({ op: "clear" });
@@ -2559,6 +2580,38 @@ export const SDK_SOURCE = String.raw`
     };
     return context;
   }
+  // The service cannot decode an image, so the WebView loads it and the
+  // service keeps the handle. onload/onerror fire with the real size or the
+  // load error; drawImage sends the src string the view can load.
+  function createImageHandle(target, meta) {
+    var image = { __qchatImage: true, width: 0, height: 0, onload: null, onerror: null };
+    var source = "";
+    var token = 0;
+    Object.defineProperty(image, "src", {
+      enumerable: true,
+      get: function () { return source; },
+      set: function (value) {
+        source = value === undefined || value === null ? "" : String(value);
+        token += 1;
+        var current = token;
+        image.width = 0;
+        image.height = 0;
+        if (source.length === 0) return;
+        asyncCall("qchat.canvas", canvasTargetParams(target, meta, { image: { src: source } })).then(function (reply) {
+          if (current !== token) return;
+          image.width = Number(reply && reply.width) || 0;
+          image.height = Number(reply && reply.height) || 0;
+          if (typeof image.onload === "function") {
+            image.onload({ width: image.width, height: image.height, src: source });
+          }
+        }, function (error) {
+          if (current !== token) return;
+          if (typeof image.onerror === "function") image.onerror(error);
+        });
+      }
+    });
+    return image;
+  }
   function canvasNode(target, result) {
     var bridge = canvasBridge(target);
     var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
@@ -2572,36 +2625,7 @@ export const SDK_SOURCE = String.raw`
         return canvasContext2d(bridge);
       },
       createImage: function () {
-        // The service cannot decode an image, so the WebView loads it and the
-        // service keeps the handle. onload/onerror fire with the real size or
-        // the load error; drawImage sends the src string the view can load.
-        var image = { __qchatImage: true, width: 0, height: 0, onload: null, onerror: null };
-        var source = "";
-        var token = 0;
-        Object.defineProperty(image, "src", {
-          enumerable: true,
-          get: function () { return source; },
-          set: function (value) {
-            source = value === undefined || value === null ? "" : String(value);
-            token += 1;
-            var current = token;
-            image.width = 0;
-            image.height = 0;
-            if (source.length === 0) return;
-            asyncCall("qchat.canvas", { target: target, image: { src: source } }).then(function (reply) {
-              if (current !== token) return;
-              image.width = Number(reply && reply.width) || 0;
-              image.height = Number(reply && reply.height) || 0;
-              if (typeof image.onload === "function") {
-                image.onload({ width: image.width, height: image.height, src: source });
-              }
-            }, function (error) {
-              if (current !== token) return;
-              if (typeof image.onerror === "function") image.onerror(error);
-            });
-          }
-        });
-        return image;
+        return createImageHandle(target, null);
       },
       // Canvas.createImageData builds the pixel buffer in the service; the
       // WebView receives it only when putImageData draws it. Both the
@@ -2828,6 +2852,64 @@ export const SDK_SOURCE = String.raw`
     };
     return query;
   };
+  var offscreenCanvasSeq = 0;
+  // wx.createOffscreenCanvas creates a canvas that has no page node. The
+  // service records its draws like any canvas; the view keeps a detached
+  // canvas at the requested pixel size. Only the 2d type is available.
+  wx.createOffscreenCanvas = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var type = opts.type === undefined ? "2d" : String(opts.type);
+    if (type !== "2d") {
+      throw { code: "API_UNSUPPORTED", message: "Only the 2d offscreen canvas is supported." };
+    }
+    function sizeOf(value, name) {
+      var size = Number(value);
+      if (!isFinite(size) || size <= 0 || Math.floor(size) !== size || size > 16384) {
+        throw { code: "API_INVALID_ARGUMENT", message: name + " must be a positive integer up to 16384." };
+      }
+      return size;
+    }
+    offscreenCanvasSeq += 1;
+    var target = "__qchatOffscreen" + offscreenCanvasSeq;
+    var meta = { width: sizeOf(opts.width, "width"), height: sizeOf(opts.height, "height") };
+    var bridge = canvasBridge(target, meta);
+    var context = null;
+    var handle = {
+      __qchatTarget: target,
+      __qchatOffscreen: true,
+      __qchatMeta: function () { return { width: meta.width, height: meta.height }; },
+      __qchatFlush: function () { return bridge.flush(); },
+      getContext: function (kind) {
+        if (kind !== "2d") {
+          throw { code: "API_UNSUPPORTED", message: "Only the 2d offscreen canvas context is supported." };
+        }
+        if (!context) context = canvasContext2d(bridge);
+        return context;
+      },
+      createImage: function () {
+        return createImageHandle(target, meta);
+      }
+    };
+    Object.defineProperty(handle, "width", {
+      enumerable: true,
+      get: function () { return meta.width; },
+      set: function (value) {
+        meta.width = sizeOf(value, "width");
+        bridge.push({ op: "resize", width: meta.width, height: meta.height });
+        bridge.schedule();
+      }
+    });
+    Object.defineProperty(handle, "height", {
+      enumerable: true,
+      get: function () { return meta.height; },
+      set: function (value) {
+        meta.height = sizeOf(value, "height");
+        bridge.push({ op: "resize", width: meta.width, height: meta.height });
+        bridge.schedule();
+      }
+    });
+    return handle;
+  };
   wx.createCanvasContext = function (canvasId, component) {
     if (typeof canvasId !== "string" || canvasId.length === 0) {
       throw { code: "API_INVALID_ARGUMENT", message: "canvasId must be a non-empty string." };
@@ -2910,8 +2992,9 @@ export const SDK_SOURCE = String.raw`
     if (opts.destHeight !== undefined) params.destHeight = opts.destHeight;
     if (opts.fileType !== undefined) params.fileType = opts.fileType;
     if (opts.quality !== undefined) params.quality = opts.quality;
+    var meta = opts.canvas && typeof opts.canvas.__qchatMeta === "function" ? opts.canvas.__qchatMeta() : null;
     var promise = flush.then(function () {
-      return asyncCall("qchat.canvas", { target: target, export: params });
+      return asyncCall("qchat.canvas", canvasTargetParams(target, meta, { export: params }));
     }).then(function (reply) {
       return { tempFilePath: reply && reply.dataUrl ? reply.dataUrl : "" };
     });
@@ -2946,11 +3029,12 @@ export const SDK_SOURCE = String.raw`
       throw { code: "API_INVALID_ARGUMENT", message: "canvasId or canvas is required." };
     }
     var box = canvasPixelBox(opts);
+    var meta = opts.canvas && typeof opts.canvas.__qchatMeta === "function" ? opts.canvas.__qchatMeta() : null;
     var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
       ? opts.canvas.__qchatFlush()
       : Promise.resolve();
     var promise = flush.then(function () {
-      return asyncCall("qchat.canvas", { target: target, read: box });
+      return asyncCall("qchat.canvas", canvasTargetParams(target, meta, { read: box }));
     }).then(function (reply) {
       var bytes = reply && typeof reply.data === "string" ? base64Decode(reply.data) : [];
       if (bytes.length !== box.width * box.height * 4) {
@@ -2973,14 +3057,14 @@ export const SDK_SOURCE = String.raw`
     if (bytes.length !== box.width * box.height * 4) {
       throw { code: "API_INVALID_ARGUMENT", message: "data must hold width * height * 4 bytes." };
     }
+    var meta = opts.canvas && typeof opts.canvas.__qchatMeta === "function" ? opts.canvas.__qchatMeta() : null;
     var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
       ? opts.canvas.__qchatFlush()
       : Promise.resolve();
     var promise = flush.then(function () {
-      return asyncCall("qchat.canvas", {
-        target: target,
+      return asyncCall("qchat.canvas", canvasTargetParams(target, meta, {
         write: { x: box.x, y: box.y, width: box.width, height: box.height, data: base64Encode(bytes) }
-      });
+      }));
     }).then(function () { return undefined; });
     if (typeof opts.success === "function") promise.then(opts.success, opts.fail);
     if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);

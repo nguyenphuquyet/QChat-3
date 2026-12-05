@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 328 |
+| VERIFIED | 331 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 445 |
+| MISSING | 442 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6416,6 +6416,9 @@ handle by sending its `src`.
 `Canvas.createImageData` builds a real `Uint8ClampedArray` in the service, and
 `putImageData` sends that buffer through the action queue as base64 so the
 WebView can rebuild a real `ImageData` before drawing it.
+`wx.createOffscreenCanvas` creates a real detached canvas in the WebView at the
+requested pixel size, and `OffscreenCanvas.getContext`/`createImage` drive it
+with the same canvas bridge and image loading as a page canvas.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6522,6 +6525,10 @@ still misses
   cannot be sent in one action batch, and `getImageData` stays unsupported
   because it is synchronous and the bitmap lives in the WebView. No device
   check yet.
+- `wx.createOffscreenCanvas` only supports `type: "2d"` (WebGL is refused with
+  `API_UNSUPPORTED`), sizes are bounded at 16384, and the detached canvas lives
+  in the view client's memory for the page session; it is not a native
+  off-main-thread canvas. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6529,7 +6536,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (721 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (725 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

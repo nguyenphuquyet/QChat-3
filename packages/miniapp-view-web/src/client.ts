@@ -98,6 +98,8 @@ export interface ViewClientOptions {
     /** The browser window emits `scroll`, `resize` and touch gestures; a test fake may omit it. */
     addEventListener?: (type: string, listener: (event: DomEventLike) => void) => void;
     removeEventListener?: (type: string, listener: (event: DomEventLike) => void) => void;
+    /** Defined by the components bundle; it builds a detached offscreen canvas. */
+    __qchatOffscreenCanvas?: (key: string, width: number, height: number) => unknown;
   };
   now?: () => number;
   maxNodes?: number;
@@ -587,6 +589,28 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return pageRoot.querySelector?.(`#${target}`) ?? pageRoot.querySelector?.(`[canvas-id="${target}"]`) ?? null;
   }
 
+  /**
+   * An offscreen canvas has no page node: the components bundle builds a
+   * detached canvas the first time its target is addressed, and later commands
+   * reuse it.
+   */
+  const offscreenCanvases = new Map<string, DomElementLike>();
+
+  function findOffscreenTarget(command: ViewCommand): DomElementLike | null {
+    const existing = offscreenCanvases.get(command.target);
+    if (existing !== undefined) return existing;
+    const factory = options.window?.__qchatOffscreenCanvas;
+    if (typeof factory !== "function") return null;
+    const width = command.width;
+    const height = command.height;
+    if (typeof width !== "number" || typeof height !== "number") return null;
+    const created = factory(command.target, width, height);
+    if (typeof created !== "object" || created === null) return null;
+    const element = created as DomElementLike;
+    offscreenCanvases.set(command.target, element);
+    return element;
+  }
+
   function describeNode(node: DomElementLike, fields: Record<string, unknown>): Record<string, unknown> {
     const result: Record<string, unknown> = {};
     const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : null;
@@ -950,7 +974,9 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
           : { commandId: command.commandId, ok: false, error: outcome.error },
       );
     }
-    const element = findTarget(command.target);
+    const element = command.offscreen === true
+      ? findOffscreenTarget(command)
+      : findTarget(command.target);
     if (element === null) {
       return Promise.resolve({
         commandId: command.commandId,

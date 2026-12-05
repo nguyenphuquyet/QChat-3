@@ -987,29 +987,47 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (target.length === 0) {
         return { error: { code: "API_INVALID_ARGUMENT", message: "target or canvasId is required." } };
       }
+      let frame: { offscreen?: boolean; width?: number; height?: number } = {};
+      if (params.offscreen === true) {
+        const width = params.width;
+        const height = params.height;
+        if (typeof width !== "number" || typeof height !== "number" ||
+            !Number.isInteger(width) || !Number.isInteger(height) ||
+            width <= 0 || height <= 0 || width > 16384 || height > 16384) {
+          return {
+            error: {
+              code: "API_INVALID_ARGUMENT",
+              message: "An offscreen canvas needs positive integer width and height.",
+            },
+          };
+        }
+        frame = { offscreen: true, width, height };
+      } else if (params.offscreen !== undefined && params.offscreen !== false) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "offscreen must be a boolean." } };
+      }
       if (params.export !== undefined) {
         if (!isRecord(params.export)) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "export must be an object." } };
         }
-        return { command: { commandId, tag: "canvas", target, command: "export", params: params.export } };
+        return { command: { commandId, tag: "canvas", target, command: "export", params: params.export, ...frame } };
       }
       if (params.read !== undefined) {
         if (!isRecord(params.read)) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "read must be an object." } };
         }
-        return { command: { commandId, tag: "canvas", target, command: "read", params: params.read } };
+        return { command: { commandId, tag: "canvas", target, command: "read", params: params.read, ...frame } };
       }
       if (params.image !== undefined) {
         if (!isRecord(params.image) || typeof params.image.src !== "string" || params.image.src.length === 0) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "image.src must be a non-empty string." } };
         }
-        return { command: { commandId, tag: "canvas", target, command: "image", params: { src: params.image.src } } };
+        return { command: { commandId, tag: "canvas", target, command: "image", params: { src: params.image.src }, ...frame } };
       }
       if (params.write !== undefined) {
         if (!isRecord(params.write)) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "write must be an object." } };
         }
-        return { command: { commandId, tag: "canvas", target, command: "write", params: params.write } };
+        return { command: { commandId, tag: "canvas", target, command: "write", params: params.write, ...frame } };
       }
       if (!Array.isArray(params.actions)) {
         return { error: { code: "API_INVALID_ARGUMENT", message: "actions must be an array." } };
@@ -1017,7 +1035,7 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       if (params.actions.length > 4096) {
         return { error: { code: "API_INVALID_ARGUMENT", message: "too many canvas actions." } };
       }
-      return { command: { commandId, tag: "canvas", target, command: "draw", params: { actions: params.actions } } };
+      return { command: { commandId, tag: "canvas", target, command: "draw", params: { actions: params.actions }, ...frame } };
     }
     if (method === "qchat.camera") {
       const target = typeof params.cameraId === "string" ? params.cameraId : "";

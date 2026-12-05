@@ -723,6 +723,40 @@ test("canvas applies putImageData from Canvas.createImageData", async () => {
   );
 });
 
+test("offscreen canvas draws outside the page tree", async () => {
+  const { shim } = setup();
+  const factory = (shim.window as any).__qchatOffscreenCanvas;
+  assert.equal(typeof factory, "function");
+  const element = factory("__qchatOffscreen1", 2, 1);
+  assert.equal(element.__qchatCanvas.width, 2);
+  assert.equal(element.__qchatCanvas.height, 1);
+
+  const result = await element.__qchatCommand("draw", {
+    actions: [
+      { op: "set", key: "fillStyle", value: "#123456" },
+      { op: "call", method: "fillRect", args: [0, 0, 2, 1] },
+    ],
+  });
+  assert.equal(result.applied, 2);
+  const context = element.__qchatCanvas.getContext("2d");
+  const fill = context.operations.find((entry: any) => entry.name === "fillRect");
+  assert.deepEqual(fill.args, [0, 0, 2, 1]);
+
+  const resized = await element.__qchatCommand("resize", { width: 4, height: 3 });
+  assert.deepEqual(plain(resized), { width: 4, height: 3 });
+  assert.equal(element.__qchatCanvas.width, 4);
+  assert.equal(element.__qchatCanvas.height, 3);
+
+  await assert.rejects(
+    element.__qchatCommand("resize", { width: -1, height: 1 }),
+    (error: any) => error.code === "CANVAS_INVALID_SIZE",
+  );
+  await assert.rejects(
+    element.__qchatCommand("bogus", {}),
+    (error: any) => error.code === "CANVAS_UNKNOWN_COMMAND",
+  );
+});
+
 test("canvas draws an image from a package path after the loader fix", async () => {
   const { make } = setup();
   const element = make("wx-canvas", {});

@@ -1766,3 +1766,94 @@ test("Canvas.createImageData builds a real buffer that putImageData sends to the
     "API_INVALID_ARGUMENT",
   ]);
 });
+
+test("wx.createOffscreenCanvas draws through a detached canvas target", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__offscreenErrors = [];
+    globalThis.__offscreenCanvas = wx.createOffscreenCanvas({ type: "2d", width: 2, height: 1 });
+    globalThis.__offscreen = {
+      width: __offscreenCanvas.width,
+      height: __offscreenCanvas.height,
+      target: __offscreenCanvas.__qchatTarget,
+    };
+    var ctx = __offscreenCanvas.getContext("2d");
+    ctx.fillStyle = "#123456";
+    ctx.fillRect(0, 0, 2, 1);
+  `);
+  await settle();
+  const draw = h.messages.at(-1);
+  assert.equal(draw?.payload.method, "qchat.canvas");
+  const params = plain(draw?.payload.params) as Record<string, unknown>;
+  assert.equal(params.target, "__qchatOffscreen1");
+  assert.equal(params.offscreen, true);
+  assert.equal(params.width, 2);
+  assert.equal(params.height, 1);
+  const actions = params.actions as Array<Record<string, unknown>>;
+  assert.deepEqual(actions[0], { op: "set", key: "fillStyle", value: "#123456" });
+  assert.deepEqual(actions[1], { op: "call", method: "fillRect", args: [0, 0, 2, 1] });
+  assert.deepEqual(plain(h.read("__offscreen")), {
+    width: 2,
+    height: 1,
+    target: "__qchatOffscreen1",
+  });
+
+  // canvasToTempFilePath carries the offscreen size too.
+  h.respond(String(draw?.payload.id), { ok: true, result: { applied: 2 } });
+  await settle();
+  h.evaluate(`
+    globalThis.__exportResult = "pending";
+    wx.canvasToTempFilePath({ canvas: __offscreenCanvas }).then(function (result) {
+      globalThis.__exportResult = result.tempFilePath;
+    }, function (error) {
+      globalThis.__exportResult = error.code;
+    });
+  `);
+  await settle();
+  const exported = h.messages.at(-1);
+  const exportParams = plain(exported?.payload.params) as Record<string, unknown>;
+  assert.equal(exported?.payload.method, "qchat.canvas");
+  assert.equal(exportParams.target, "__qchatOffscreen1");
+  assert.equal(exportParams.offscreen, true);
+  assert.equal(exportParams.width, 2);
+  assert.equal(exportParams.height, 1);
+  assert.deepEqual(exportParams.export, {});
+  h.respond(String(exported?.payload.id), {
+    ok: true,
+    result: { dataUrl: "data:image/png;base64,AA==" },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__exportResult"), "data:image/png;base64,AA==");
+
+  // OffscreenCanvas.createImage loads through the same image command.
+  h.evaluate(`
+    globalThis.__offImage = "pending";
+    var off = wx.createOffscreenCanvas({ width: 4, height: 4 });
+    var image = off.createImage();
+    image.onload = function (res) { globalThis.__offImage = res.width + "x" + res.height; };
+    image.src = "./assets/tile.png";
+  `);
+  await settle();
+  const image = h.messages.at(-1);
+  const imageParams = plain(image?.payload.params) as Record<string, unknown>;
+  assert.equal(image?.payload.method, "qchat.canvas");
+  assert.equal(imageParams.target, "__qchatOffscreen2");
+  assert.equal(imageParams.offscreen, true);
+  assert.deepEqual(imageParams.image, { src: "./assets/tile.png" });
+  h.respond(String(image?.payload.id), {
+    ok: true,
+    result: { width: 5, height: 6, src: "./assets/tile.png" },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__offImage"), "5x6");
+
+  // WebGL and bad sizes are refused instead of creating a fake canvas.
+  h.evaluate(`
+    try { wx.createOffscreenCanvas({ type: "webgl", width: 1, height: 1 }); } catch (error) { __offscreenErrors.push(error.code); }
+    try { wx.createOffscreenCanvas({ width: 0, height: 1 }); } catch (error) { __offscreenErrors.push(error.code); }
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__offscreenErrors")), ["API_UNSUPPORTED", "API_INVALID_ARGUMENT"]);
+});

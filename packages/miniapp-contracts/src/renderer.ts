@@ -153,6 +153,13 @@ export interface ViewCommand {
   /** Component-defined verb, e.g. `draw`, `takePhoto`, `getCenterLocation`. */
   command: string;
   params: Record<string, unknown>;
+  /**
+   * An offscreen canvas target created by `wx.createOffscreenCanvas`. The view
+   * keeps it outside the page tree at the given pixel size.
+   */
+  offscreen?: boolean;
+  width?: number;
+  height?: number;
 }
 
 /** The view's answer to a [ViewCommand], sent as a `view.event`. */

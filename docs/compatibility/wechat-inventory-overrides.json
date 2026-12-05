@@ -598,6 +598,23 @@
       ],
       "limitation": "Buffer pixel do service tạo thật; nhận cả (width, height) và (data, width, height), data phải đúng width*height*4 byte; putImageData đi qua action queue dưới dạng base64 và view dựng ImageData thật; getImageData vẫn không hỗ trợ vì là API đồng bộ chỉ WebView giữ bitmap; chưa xác minh trên thiết bị.",
       "names": ["Canvas.createImageData"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
+      "names": ["wx.createOffscreenCanvas", "OffscreenCanvas.getContext", "OffscreenCanvas.createImage"]
     }
   ],
   "statusGroups": [

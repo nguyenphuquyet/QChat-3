@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 328 |
+| VERIFIED | 331 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 445 |
+| MISSING | 442 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 81 | 0 | 1 | 4 | 1 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 84 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -484,7 +484,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0445 | `wx.reportAnalytics` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0446 | `wx.getExptInfoSync` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0447 | `wx.getCommonConfig` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0448 | `wx.createOffscreenCanvas` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0448 | `wx.createOffscreenCanvas` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-runtime/src/components.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | MP-0449 | `wx.createCanvasContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0450 | `wx.canvasToTempFilePath` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0451 | `wx.canvasPutImageData` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
@@ -496,8 +496,8 @@ Base library: 3.18.1 — total entries: 928
 | MP-0457 | `Canvas.getContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0458 | `Canvas.requestAnimationFrame` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0459 | `Canvas.toDataURL` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
-| MP-0460 | `OffscreenCanvas.createImage` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0461 | `OffscreenCanvas.getContext` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0460 | `OffscreenCanvas.createImage` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-runtime/src/components.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
+| MP-0461 | `OffscreenCanvas.getContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-runtime/src/components.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | MP-0462 | `CanvasGradient.addColorStop` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0463 | `CanvasContext.arc` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0464 | `CanvasContext.arcTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |

@@ -2353,6 +2353,22 @@ var QChatView = (() => {
       if (byId !== null) return byId;
       return (_f2 = (_e2 = (_c2 = pageRoot.querySelector) == null ? void 0 : _c2.call(pageRoot, "#".concat(target))) != null ? _e2 : (_d2 = pageRoot.querySelector) == null ? void 0 : _d2.call(pageRoot, '[canvas-id="'.concat(target, '"]'))) != null ? _f2 : null;
     }
+    const offscreenCanvases = /* @__PURE__ */ new Map();
+    function findOffscreenTarget(command) {
+      var _a2;
+      const existing = offscreenCanvases.get(command.target);
+      if (existing !== void 0) return existing;
+      const factory = (_a2 = options.window) == null ? void 0 : _a2.__qchatOffscreenCanvas;
+      if (typeof factory !== "function") return null;
+      const width = command.width;
+      const height = command.height;
+      if (typeof width !== "number" || typeof height !== "number") return null;
+      const created = factory(command.target, width, height);
+      if (typeof created !== "object" || created === null) return null;
+      const element = created;
+      offscreenCanvases.set(command.target, element);
+      return element;
+    }
     function describeNode(node, fields) {
       var _a2, _b2, _c2, _d2, _e2, _f2, _g2;
       const result = {};
@@ -2651,7 +2667,7 @@ var QChatView = (() => {
           outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
         );
       }
-      const element = findTarget(command.target);
+      const element = command.offscreen === true ? findOffscreenTarget(command) : findTarget(command.target);
       if (element === null) {
         return Promise.resolve({
           commandId: command.commandId,

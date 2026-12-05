@@ -302,6 +302,23 @@ function imageDataFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that draws on an offscreen canvas created at runtime. */
+function offscreenFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onDraw">Draw</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({\n      data: { note: "" },\n      onDraw() {\n        const canvas = wx.createOffscreenCanvas({ type: "2d", width: 2, height: 1 });\n        const ctx = canvas.getContext("2d");\n        ctx.fillRect(0, 0, 2, 1);\n        this.setData({ note: "offscreen" });\n      }\n    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`offscreen fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -364,6 +381,9 @@ interface OverlayCommand {
   target: string;
   command: string;
   params: Record<string, unknown>;
+  offscreen?: boolean;
+  width?: number;
+  height?: number;
 }
 
 /** The single `overlay` view.command in an envelope. */
@@ -824,6 +844,35 @@ test("Canvas.createImageData draws through a putImageData action", async () => {
   await settle();
   const text = [...patchedText(second), ...patchedText(must(device.command("timers", { now: Date.now() })))];
   assert.deepEqual(text, ["put"]);
+});
+
+test("wx.createOffscreenCanvas draws on a target outside the page tree", async () => {
+  const device = createDeviceHost(config({ files: offscreenFixture() }));
+  must(device.command("open", {}));
+  const envelope = must(device.command("event", tap("onDraw")));
+  await settle();
+  const first = must(device.command("timers", { now: Date.now() }));
+  const drawCommand = [...envelope.messages, ...first.messages].find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).tag === "canvas",
+  );
+  assert.ok(drawCommand, "expected an offscreen canvas draw command");
+  const payload = drawCommand.payload as OverlayCommand;
+  assert.equal(payload.command, "draw");
+  assert.equal(payload.target, "__qchatOffscreen1");
+  assert.equal(payload.offscreen, true);
+  assert.equal(payload.width, 2);
+  assert.equal(payload.height, 1);
+  const actions = (payload.params as { actions: Array<Record<string, unknown>> }).actions;
+  assert.deepEqual(actions[0], { op: "call", method: "fillRect", args: [0, 0, 2, 1] });
+  must(
+    device.command(
+      "event",
+      commandReply(payload.commandId, { ok: true, result: { applied: 1, width: 2, height: 1 } }),
+    ),
+  );
+  await settle();
+  const text = [...patchedText(envelope), ...patchedText(first), ...patchedText(must(device.command("timers", { now: Date.now() })))];
+  assert.deepEqual(text, ["offscreen"]);
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

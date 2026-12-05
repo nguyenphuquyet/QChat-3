@@ -86,6 +86,7 @@ function setup(
     pageYOffset?: number;
     innerWidth?: number;
     innerHeight?: number;
+    __qchatOffscreenCanvas?: (key: string, width: number, height: number) => unknown;
   },
   userAgent?: string,
 ): Setup {
@@ -574,6 +575,55 @@ test("view.command answers a missing target with an error reply", async () => {
   assert.equal(replies.length, 1);
   assert.equal(replies[0].ok, false);
   assert.equal((replies[0].error as Record<string, unknown>).code, "VIEW_TARGET_MISSING");
+});
+
+test("view.command routes an offscreen canvas to the components factory", async () => {
+  const calls: Array<[string, number, number]> = [];
+  const window = {
+    __qchatOffscreenCanvas(key: string, width: number, height: number) {
+      calls.push([key, width, height]);
+      return { __qchatCommand: () => Promise.resolve({ applied: 1, width, height }) };
+    },
+  };
+  const { sent, client } = setup(undefined, window);
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c20",
+        tag: "canvas",
+        target: "__qchatOffscreen1",
+        command: "draw",
+        params: { actions: [] },
+        offscreen: true,
+        width: 2,
+        height: 1,
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, true);
+  assert.deepEqual(replies[0].result, { applied: 1, width: 2, height: 1 });
+  assert.deepEqual(calls, [["__qchatOffscreen1", 2, 1]]);
+
+  // The second command reuses the detached canvas instead of making another.
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c21",
+        tag: "canvas",
+        target: "__qchatOffscreen1",
+        command: "resize",
+        params: { width: 4, height: 3 },
+        offscreen: true,
+        width: 2,
+        height: 1,
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.equal(calls.length, 1);
 });
 
 test("view.command query returns the selected nodes", async () => {
