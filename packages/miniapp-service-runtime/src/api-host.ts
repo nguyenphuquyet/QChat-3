@@ -38,6 +38,7 @@ import type {
   UdpSocket,
 } from "./net.js";
 import { NetworkAdapterError, type NetworkAdapter } from "./network.js";
+import type { MdnsAdapter, LocalServiceEvent } from "./mdns.js";
 import type { SdkBridgeRequest, SyncApiResult } from "./sdk-runtime.js";
 import type { SocketAdapter, SocketConnection } from "./socket.js";
 import { utf8Bytes, type StorageAdapter } from "./storage.js";
@@ -131,6 +132,8 @@ export interface ApiHostOptions {
   tcp?: TcpAdapter;
   /** UDP transport; absent means `wx.createUDPSocket` is unsupported. */
   udp?: UdpAdapter;
+  /** mDNS resolver; absent means both local service discovery APIs are unsupported. */
+  mdns?: MdnsAdapter;
   /** QChat login code provider; absent means `wx.login` is unsupported. */
   login?: LoginAdapter;
   /** Platform settings screens; absent means both settings APIs are unsupported. */
@@ -139,6 +142,8 @@ export interface ApiHostOptions {
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
   /** Delivers a task event (progress, socket event) into the engine. */
   notifyTask?: (taskId: string, event: string, data: Record<string, unknown>) => void;
+  /** Delivers one mDNS discovery event into the engine. */
+  notifyLocalService?: (event: string, data: Record<string, unknown>) => void;
   /** Typed host events (toast, loading, modal, bars, action sheet). */
   emit?: (event: string, payload: Record<string, unknown>) => void;
   now?: () => number;
@@ -314,6 +319,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   let sheetSeq = 0;
   const tcpConnections = new Map<string, TcpConnection | null>();
   const udpSockets = new Map<string, UdpSocket | null>();
+  let localServiceDiscovery: { serviceType: string } | null = null;
   interface TaskEntry {
     kind: "request" | "upload" | "download" | "socket";
     controller: AbortController;
@@ -1588,6 +1594,68 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be bind, connect, send, setTTL or close."));
   }
 
+  function localServiceEvent(event: LocalServiceEvent): void {
+    if (event.type === "stop") {
+      if (localServiceDiscovery === null) return;
+      localServiceDiscovery = null;
+      options.notifyLocalService?.("stop", {});
+      return;
+    }
+    if (event.type === "found") {
+      options.notifyLocalService?.("found", {
+        serviceType: event.serviceType,
+        serviceName: event.serviceName,
+        ip: event.ip,
+        port: event.port,
+      });
+      return;
+    }
+    options.notifyLocalService?.(event.type, {
+      serviceType: event.serviceType,
+      serviceName: event.serviceName,
+    });
+  }
+
+  function startLocalServiceDiscovery(id: string, method: string, params: Record<string, unknown>): void {
+    if (!options.mdns) {
+      return answer(id, method, failure("API_UNSUPPORTED", "The host has no mDNS resolver."));
+    }
+    if (localServiceDiscovery !== null) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "scan task already exist."));
+    }
+    const serviceType = readString(params.serviceType, 255);
+    if (serviceType === null) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "serviceType is empty."));
+    }
+    localServiceDiscovery = { serviceType };
+    options.mdns.start(serviceType, localServiceEvent).then(
+      () => answer(id, method, success()),
+      (cause) => {
+        if (localServiceDiscovery?.serviceType === serviceType) localServiceDiscovery = null;
+        answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") });
+      },
+    );
+  }
+
+  function stopLocalServiceDiscovery(id: string, method: string): void {
+    if (!options.mdns) {
+      return answer(id, method, failure("API_UNSUPPORTED", "The host has no mDNS resolver."));
+    }
+    if (localServiceDiscovery === null) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "task not found."));
+    }
+    localServiceDiscovery = null;
+    Promise.resolve(options.mdns.stop()).then(
+      () => {
+        // The adapter normally reports stop through its event sink; a plain
+        // adapter that only resolves still has to deliver the documented event.
+        options.notifyLocalService?.("stop", {});
+        answer(id, method, success());
+      },
+      (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+    );
+  }
+
   function loginApi(id: string, method: string, params: Record<string, unknown>): void {
     if (!options.login) {
       return answer(id, method, failure("API_UNSUPPORTED", "This host has no QChat login exchange."));
@@ -1889,6 +1957,10 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return udpOperation(id, method, params);
         case "qchat.task":
           return taskOperation(id, method, params);
+        case "wx.startLocalServiceDiscovery":
+          return startLocalServiceDiscovery(id, method, params);
+        case "wx.stopLocalServiceDiscovery":
+          return stopLocalServiceDiscovery(id, method);
         case "wx.login":
           return loginApi(id, method, params);
         case "qchat.setColorScheme":

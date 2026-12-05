@@ -81,6 +81,9 @@ export type TaskEventName =
   | "close"
   | "error";
 
+/** mDNS events the host may push into the engine's local-service listeners. */
+export type LocalServiceEventName = "found" | "lost" | "resolveFail" | "stop";
+
 export interface SdkRuntimeOptions {
   engine: ServiceEngine;
   source: ModuleSource;
@@ -143,6 +146,8 @@ export interface SdkRuntime {
   setTheme(theme: ResolvedTheme): EngineEvaluation;
   /** Push one host audio interruption to the `wx.onAudioInterruption*` listeners. */
   audioInterruption(begin: boolean): EngineEvaluation;
+  /** Push one mDNS discovery event to the `wx.onLocalService*` listeners. */
+  localServiceEvent(event: LocalServiceEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Deliver one task event (progress, socket open/message/close/error) to the engine. */
   taskEvent(taskId: string, event: TaskEventName, data: Record<string, unknown>): EngineEvaluation;
   /** Reject every pending call, used on page/app close. */
@@ -434,11 +439,28 @@ export function createSdkRuntime(options: SdkRuntimeOptions): SdkRuntime {
       return after(() => engine.call("__qchatAudioInterruption", [begin]));
     },
 
+    localServiceEvent(event, data) {
+      if (event !== "found" && event !== "lost" && event !== "resolveFail" && event !== "stop") {
+        return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid local service event."), durationMs: 0 };
+      }
+      return after(() => engine.call("__qchatLocalService", [event, JSON.stringify(data ?? {})]));
+    },
+
     taskEvent(taskId, event, data) {
-      if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
+      if (typeof taskId !== "string" || !/^[udwtp][0-9]{1,6}$/.test(taskId)) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task id."), durationMs: 0 };
       }
-      if (event !== "progress" && event !== "open" && event !== "message" && event !== "close" && event !== "error") {
+      if (
+        event !== "progress" &&
+        event !== "headersReceived" &&
+        event !== "chunkReceived" &&
+        event !== "open" &&
+        event !== "message" &&
+        event !== "connect" &&
+        event !== "listening" &&
+        event !== "close" &&
+        event !== "error"
+      ) {
         return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task event."), durationMs: 0 };
       }
       return after(() => engine.call("__qchatTaskEvent", [taskId, event, JSON.stringify(data ?? {})]));

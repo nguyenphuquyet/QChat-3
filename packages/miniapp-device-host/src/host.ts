@@ -2457,6 +2457,16 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
             flushPending();
             break;
           }
+          case "localServiceEvent": {
+            const event = payload.event;
+            if (event !== "found" && event !== "lost" && event !== "resolveFail" && event !== "stop") {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid local service event.");
+            }
+            const data = isRecord(payload.data) ? payload.data : {};
+            ensure(sdk.localServiceEvent(event, data), "local service event");
+            flushPending();
+            break;
+          }
           case "taskEvent": {
             const taskId = payload.taskId;
             const event = payload.event;

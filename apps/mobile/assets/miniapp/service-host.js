@@ -1077,6 +1077,136 @@
       milestone: "M7"
     },
     {
+      name: "wx.startLocalServiceDiscovery",
+      summary: "Start searching the local network for mDNS services of one type.",
+      params: [p("serviceType", "string", true, "Service type such as _http._tcp.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.stopLocalServiceDiscovery",
+      summary: "Stop the running mDNS service search.",
+      params: [],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onLocalServiceFound",
+      summary: "Listen for an mDNS service appearing on the local network.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offLocalServiceFound",
+      summary: "Remove an mDNS service-found listener.",
+      params: [p("callback", "function", false, "The listener to remove; all when omitted.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onLocalServiceLost",
+      summary: "Listen for an mDNS service leaving the local network.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offLocalServiceLost",
+      summary: "Remove an mDNS service-lost listener.",
+      params: [p("callback", "function", false, "The listener to remove; all when omitted.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onLocalServiceResolveFail",
+      summary: "Listen for an mDNS service that could not be resolved.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offLocalServiceResolveFail",
+      summary: "Remove an mDNS resolve-failure listener.",
+      params: [p("callback", "function", false, "The listener to remove; all when omitted.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onLocalServiceDiscoveryStop",
+      summary: "Listen for the mDNS search stopping, including the automatic stop.",
+      params: [p("callback", "function", true, "The listener.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.offLocalServiceDiscoveryStop",
+      summary: "Remove an mDNS discovery-stop listener.",
+      params: [p("callback", "function", false, "The listener to remove; all when omitted.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.onSocketOpen",
       summary: "Listen for the current socket opening.",
       params: [p("callback", "function", true, "Open handler.")],
@@ -4261,7 +4391,9 @@ true;`;
   var launchExitState = null;
   var appListeners = {
     error: [], unhandled: [], notFound: [], show: [], hide: [],
-    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: []
+    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: [],
+    localServiceFound: [], localServiceLost: [], localServiceResolveFail: [],
+    localServiceDiscoveryStop: []
   };
   var timers = new Set();
   var calls = Object.create(null);
@@ -6003,6 +6135,39 @@ true;`;
     return { ok: true };
   };
 
+  // The host owns the multicast socket and the DNS-SD resolver. It reports every
+  // found, lost, resolve-failure and stop event here; the page listeners see the
+  // documented payloads, never a synthesized address.
+  globalThis.__qchatLocalService = function (event, json) {
+    var detail = {};
+    try { detail = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { detail = {}; }
+    if (!detail || typeof detail !== "object") detail = {};
+    var name;
+    var payload;
+    if (event === "found") {
+      name = "localServiceFound";
+      payload = {
+        serviceType: String(detail.serviceType || ""),
+        serviceName: String(detail.serviceName || ""),
+        ip: String(detail.ip || ""),
+        port: Number(detail.port) || 0
+      };
+    } else if (event === "lost" || event === "resolveFail") {
+      name = event === "lost" ? "localServiceLost" : "localServiceResolveFail";
+      payload = {
+        serviceType: String(detail.serviceType || ""),
+        serviceName: String(detail.serviceName || "")
+      };
+    } else if (event === "stop") {
+      name = "localServiceDiscoveryStop";
+      payload = {};
+    } else {
+      return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    }
+    callAppListeners(name, [payload]);
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -6211,6 +6376,14 @@ true;`;
   wx.offAudioInterruptionBegin = removeAppListener("audioInterruptionBegin");
   wx.onAudioInterruptionEnd = appListener("audioInterruptionEnd");
   wx.offAudioInterruptionEnd = removeAppListener("audioInterruptionEnd");
+  wx.onLocalServiceFound = appListener("localServiceFound");
+  wx.offLocalServiceFound = removeAppListener("localServiceFound");
+  wx.onLocalServiceLost = appListener("localServiceLost");
+  wx.offLocalServiceLost = removeAppListener("localServiceLost");
+  wx.onLocalServiceResolveFail = appListener("localServiceResolveFail");
+  wx.offLocalServiceResolveFail = removeAppListener("localServiceResolveFail");
+  wx.onLocalServiceDiscoveryStop = appListener("localServiceDiscoveryStop");
+  wx.offLocalServiceDiscoveryStop = removeAppListener("localServiceDiscoveryStop");
 
   function routeListener(name) {
     return function (callback) {
@@ -6837,6 +7010,14 @@ true;`;
     task.__ready = asyncCall("wx.createUDPSocket", { socketId: taskId });
     task.__ready.then(null, function () { delete tasks[taskId]; });
     return task;
+  };
+  wx.startLocalServiceDiscovery = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.startLocalServiceDiscovery", { serviceType: requiredString(opts, "serviceType") }, opts);
+  };
+  wx.stopLocalServiceDiscovery = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.stopLocalServiceDiscovery", {}, opts);
   };
   wx.login = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -8699,11 +8880,17 @@ true;`;
         }
         return after(() => engine.call("__qchatAudioInterruption", [begin]));
       },
+      localServiceEvent(event, data) {
+        if (event !== "found" && event !== "lost" && event !== "resolveFail" && event !== "stop") {
+          return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid local service event."), durationMs: 0 };
+        }
+        return after(() => engine.call("__qchatLocalService", [event, JSON.stringify(data ?? {})]));
+      },
       taskEvent(taskId, event, data) {
-        if (typeof taskId !== "string" || !/^[udw][0-9]{1,6}$/.test(taskId)) {
+        if (typeof taskId !== "string" || !/^[udwtp][0-9]{1,6}$/.test(taskId)) {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task id."), durationMs: 0 };
         }
-        if (event !== "progress" && event !== "open" && event !== "message" && event !== "close" && event !== "error") {
+        if (event !== "progress" && event !== "headersReceived" && event !== "chunkReceived" && event !== "open" && event !== "message" && event !== "connect" && event !== "listening" && event !== "close" && event !== "error") {
           return { ok: false, error: miniAppError("BRIDGE_INVALID_MESSAGE", "Invalid task event."), durationMs: 0 };
         }
         return after(() => engine.call("__qchatTaskEvent", [taskId, event, JSON.stringify(data ?? {})]));
@@ -11001,6 +11188,16 @@ true;`;
                 throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean.");
               }
               ensure(sdk.audioInterruption(payload.begin), "audio interruption");
+              flushPending();
+              break;
+            }
+            case "localServiceEvent": {
+              const event2 = payload.event;
+              if (event2 !== "found" && event2 !== "lost" && event2 !== "resolveFail" && event2 !== "stop") {
+                throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "Invalid local service event.");
+              }
+              const data = isRecord2(payload.data) ? payload.data : {};
+              ensure(sdk.localServiceEvent(event2, data), "local service event");
               flushPending();
               break;
             }

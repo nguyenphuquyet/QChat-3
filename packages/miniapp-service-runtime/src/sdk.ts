@@ -49,7 +49,9 @@ export const SDK_SOURCE = String.raw`
   var launchExitState = null;
   var appListeners = {
     error: [], unhandled: [], notFound: [], show: [], hide: [],
-    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: []
+    lazyLoadError: [], audioInterruptionBegin: [], audioInterruptionEnd: [],
+    localServiceFound: [], localServiceLost: [], localServiceResolveFail: [],
+    localServiceDiscoveryStop: []
   };
   var timers = new Set();
   var calls = Object.create(null);
@@ -1791,6 +1793,39 @@ export const SDK_SOURCE = String.raw`
     return { ok: true };
   };
 
+  // The host owns the multicast socket and the DNS-SD resolver. It reports every
+  // found, lost, resolve-failure and stop event here; the page listeners see the
+  // documented payloads, never a synthesized address.
+  globalThis.__qchatLocalService = function (event, json) {
+    var detail = {};
+    try { detail = JSON.parse(String(json === undefined ? "{}" : json)); } catch (error) { detail = {}; }
+    if (!detail || typeof detail !== "object") detail = {};
+    var name;
+    var payload;
+    if (event === "found") {
+      name = "localServiceFound";
+      payload = {
+        serviceType: String(detail.serviceType || ""),
+        serviceName: String(detail.serviceName || ""),
+        ip: String(detail.ip || ""),
+        port: Number(detail.port) || 0
+      };
+    } else if (event === "lost" || event === "resolveFail") {
+      name = event === "lost" ? "localServiceLost" : "localServiceResolveFail";
+      payload = {
+        serviceType: String(detail.serviceType || ""),
+        serviceName: String(detail.serviceName || "")
+      };
+    } else if (event === "stop") {
+      name = "localServiceDiscoveryStop";
+      payload = {};
+    } else {
+      return { ok: false, code: "BRIDGE_INVALID_MESSAGE" };
+    }
+    callAppListeners(name, [payload]);
+    return { ok: true };
+  };
+
   globalThis.setTimeout = function (handler, ms) {
     var id = nativeSetTimeout(handler, Math.min(Number(ms) || 0, 60000));
     timers.add(id);
@@ -1999,6 +2034,14 @@ export const SDK_SOURCE = String.raw`
   wx.offAudioInterruptionBegin = removeAppListener("audioInterruptionBegin");
   wx.onAudioInterruptionEnd = appListener("audioInterruptionEnd");
   wx.offAudioInterruptionEnd = removeAppListener("audioInterruptionEnd");
+  wx.onLocalServiceFound = appListener("localServiceFound");
+  wx.offLocalServiceFound = removeAppListener("localServiceFound");
+  wx.onLocalServiceLost = appListener("localServiceLost");
+  wx.offLocalServiceLost = removeAppListener("localServiceLost");
+  wx.onLocalServiceResolveFail = appListener("localServiceResolveFail");
+  wx.offLocalServiceResolveFail = removeAppListener("localServiceResolveFail");
+  wx.onLocalServiceDiscoveryStop = appListener("localServiceDiscoveryStop");
+  wx.offLocalServiceDiscoveryStop = removeAppListener("localServiceDiscoveryStop");
 
   function routeListener(name) {
     return function (callback) {
@@ -2625,6 +2668,14 @@ export const SDK_SOURCE = String.raw`
     task.__ready = asyncCall("wx.createUDPSocket", { socketId: taskId });
     task.__ready.then(null, function () { delete tasks[taskId]; });
     return task;
+  };
+  wx.startLocalServiceDiscovery = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.startLocalServiceDiscovery", { serviceType: requiredString(opts, "serviceType") }, opts);
+  };
+  wx.stopLocalServiceDiscovery = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return asyncCall("wx.stopLocalServiceDiscovery", {}, opts);
   };
   wx.login = function (options) {
     var opts = options && typeof options === "object" ? options : {};

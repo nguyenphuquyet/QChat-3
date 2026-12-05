@@ -28,6 +28,8 @@ import {
   type LocationAdapter,
   type LoginAdapter,
   type MediaAdapter,
+  type MdnsAdapter,
+  type LocalServiceEvent,
   type NetworkAdapter,
   type NetworkRequest,
   type NetworkResponse,
@@ -70,6 +72,7 @@ interface Harness {
   requests: NetworkRequest[];
   storage: MemoryStorageAdapter;
   taskEvents: Array<{ taskId: string; event: string; data: Record<string, unknown> }>;
+  localServiceEvents: Array<{ event: string; data: Record<string, unknown> }>;
   call(method: string, params?: Record<string, unknown>): Promise<SyncApiResult>;
   sync(method: string, params?: Record<string, unknown>): SyncApiResult;
 }
@@ -97,6 +100,7 @@ function createHarness(options: {
   sockets?: SocketAdapter;
   tcp?: TcpAdapter;
   udp?: UdpAdapter;
+  mdns?: MdnsAdapter;
   login?: LoginAdapter;
   settings?: SettingsAdapter;
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
@@ -144,6 +148,7 @@ function createHarness(options: {
   };
 
   const taskEvents: Array<{ taskId: string; event: string; data: Record<string, unknown> }> = [];
+  const localServiceEvents: Array<{ event: string; data: Record<string, unknown> }> = [];
 
   const host = createApiHost({
     identity,
@@ -177,11 +182,15 @@ function createHarness(options: {
     sockets: options.sockets,
     tcp: options.tcp,
     udp: options.udp,
+    mdns: options.mdns,
     login: options.login,
     settings: options.settings,
     onViewCommand: options.onViewCommand,
     notifyTask(taskId, event, data) {
       taskEvents.push({ taskId, event, data });
+    },
+    notifyLocalService(event, data) {
+      localServiceEvents.push({ event, data });
     },
     theme: () => "light",
     emit: options.noEmit
@@ -207,6 +216,7 @@ function createHarness(options: {
     requests,
     storage: storage as MemoryStorageAdapter,
     taskEvents,
+    localServiceEvents,
     call,
     sync(method, params = {}) {
       return host.handleSync(method, params);
@@ -1495,4 +1505,64 @@ test("raw UDP bind, listening, send, TTL and close", async () => {
   const closedCall = await h.call("qchat.udp", { socketId: "p1", op: "close" });
   assert.equal(closedCall.ok, true);
   assert.equal(closed, true);
+});
+
+test("mDNS discovery starts one search, forwards events and stops", async () => {
+  const started: string[] = [];
+  const discovery: { sink: ((event: LocalServiceEvent) => void) | null } = { sink: null };
+  let stops = 0;
+  const mdns: MdnsAdapter = {
+    async start(serviceType, onEvent) {
+      started.push(serviceType);
+      discovery.sink = onEvent;
+    },
+    async stop() {
+      stops += 1;
+    },
+  };
+  const h = createHarness({ mdns });
+
+  const first = await h.call("wx.startLocalServiceDiscovery", { serviceType: "_http._tcp" });
+  assert.equal(first.ok, true);
+  assert.deepEqual(started, ["_http._tcp"]);
+
+  const duplicate = await h.call("wx.startLocalServiceDiscovery", { serviceType: "_http._tcp" });
+  assert.equal(!duplicate.ok && duplicate.error.code, "API_INVALID_ARGUMENT");
+  assert.equal(!duplicate.ok && duplicate.error.message, "scan task already exist.");
+
+  assert.ok(discovery.sink);
+  discovery.sink!({ type: "found", serviceType: "_http._tcp", serviceName: "Desk Printer", ip: "192.168.1.8", port: 631 });
+  discovery.sink!({ type: "resolveFail", serviceType: "_http._tcp", serviceName: "Broken" });
+  discovery.sink!({ type: "lost", serviceType: "_http._tcp", serviceName: "Gone" });
+  assert.deepEqual(h.localServiceEvents, [
+    {
+      event: "found",
+      data: { serviceType: "_http._tcp", serviceName: "Desk Printer", ip: "192.168.1.8", port: 631 },
+    },
+    { event: "resolveFail", data: { serviceType: "_http._tcp", serviceName: "Broken" } },
+    { event: "lost", data: { serviceType: "_http._tcp", serviceName: "Gone" } },
+  ]);
+
+  const stopped = await h.call("wx.stopLocalServiceDiscovery", {});
+  assert.equal(stopped.ok, true);
+  assert.equal(stops, 1);
+  assert.deepEqual(h.localServiceEvents.at(-1), { event: "stop", data: {} });
+
+  const secondStop = await h.call("wx.stopLocalServiceDiscovery", {});
+  assert.equal(!secondStop.ok && secondStop.error.message, "task not found.");
+
+  const restarted = await h.call("wx.startLocalServiceDiscovery", { serviceType: "_ipp._tcp" });
+  assert.equal(restarted.ok, true);
+  discovery.sink!({ type: "stop" });
+  assert.deepEqual(h.localServiceEvents.at(-1), { event: "stop", data: {} });
+  const afterAutoStop = await h.call("wx.stopLocalServiceDiscovery", {});
+  assert.equal(!afterAutoStop.ok && afterAutoStop.error.message, "task not found.");
+});
+
+test("mDNS discovery is unsupported without an adapter", async () => {
+  const h = createHarness();
+  const start = await h.call("wx.startLocalServiceDiscovery", { serviceType: "_http._tcp" });
+  assert.equal(!start.ok && start.error.code, "API_UNSUPPORTED");
+  const stop = await h.call("wx.stopLocalServiceDiscovery", {});
+  assert.equal(!stop.ok && stop.error.code, "API_UNSUPPORTED");
 });

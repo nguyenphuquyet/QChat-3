@@ -884,6 +884,38 @@
       ],
       "limitation": "WeChat trả cổng đã bind ngay từ UDPSocket.bind; bridge bất đồng bộ nên khi xin cổng 0 (cổng tạm) giá trị trả về là 0 còn cổng thật đến sau qua onListening. Bind một cổng cụ thể vẫn trả đúng cổng đó. Chưa xác minh trên máy thật.",
       "names": ["UDPSocket.bind"]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/mdns.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_mdns.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "mDNS/DNS-SD chạy thật: SDK giữ listener, host Node và Dart cùng phân giải PTR/SRV/A qua multicast_dns rồi đẩy found/lost/resolveFail/stop. Một phiên tìm kiếm duy nhất, tự dừng sau 30 giây, trùng start trả 'scan task already exist.' và stop khi rảnh trả 'task not found.' như WeChat. Service biến mất được phát hiện sau hai vòng quét liên tiếp không thấy trả lời nên lost có thể trễ vài giây. Chưa xác minh trên máy thật: iOS cần quyền Local Network, Android cần multicast lock do hệ điều hành/plugin cấp.",
+      "names": [
+        "wx.startLocalServiceDiscovery",
+        "wx.stopLocalServiceDiscovery",
+        "wx.onLocalServiceFound",
+        "wx.offLocalServiceFound",
+        "wx.onLocalServiceLost",
+        "wx.offLocalServiceLost",
+        "wx.onLocalServiceResolveFail",
+        "wx.offLocalServiceResolveFail",
+        "wx.onLocalServiceDiscoveryStop",
+        "wx.offLocalServiceDiscoveryStop"
+      ]
     }
   ],
   "statusGroups": [

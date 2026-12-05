@@ -53,6 +53,7 @@ import {
   type EngineEvaluation,
   type LocationAdapter,
   type LoginAdapter,
+  type MdnsAdapter,
   type MediaAdapter,
   type NetworkAdapter,
   type ScannerAdapter,
@@ -143,6 +144,7 @@ export interface SampleHostOptions {
   location?: LocationAdapter;
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
+  mdns?: MdnsAdapter;
   login?: LoginAdapter;
   /** Console sink for the package's `console.*`; the simulator shows it. */
   onConsole?: (level: "log" | "warn" | "error", args: unknown[]) => void;
@@ -828,10 +830,14 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     location: options.location,
     transfer: options.transfer,
     sockets: options.sockets,
+    mdns: options.mdns,
     login: options.login,
     onViewCommand: view.command ? (command) => view.command!(command) : undefined,
     notifyTask(taskId, event, data) {
       ensure(sdk.taskEvent(taskId, event as TaskEventName, data), `task ${event}`);
+    },
+    notifyLocalService(event, data) {
+      ensure(sdk.localServiceEvent(event as "found" | "lost" | "resolveFail" | "stop", data), `local service ${event}`);
     },
     emit(event, payload) {
       const entry: HostEvent = { event, payload: structuredClone(payload) };

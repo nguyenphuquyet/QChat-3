@@ -220,6 +220,11 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   progress; WebSocket lifecycle; `RequestTask` có abort/header/chunk; trên thiết
   bị Dart sở hữu HTTP/WebSocket qua `dart:io` với chính sách riêng, không dùng
   `fetch()` của WebView; sáu API socket toàn cục cũ dùng `SocketTask` gần nhất.
+  TCP/UDP và mDNS chạy thật: `wx.createTCPSocket`/`wx.createUDPSocket` mở
+  `Socket`/`RawDatagramSocket` của Dart, còn `wx.startLocalServiceDiscovery` cùng
+  bốn cặp `on`/`offLocalService*` phân giải PTR/SRV/A qua `multicast_dns`, chỉ
+  một phiên tìm kiếm và tự dừng sau 30 giây; mọi sự kiện đi qua `taskEvent` hoặc
+  `localServiceEvent`, không qua WebView.
 - **UI**: toast/hideToast/loading/hideLoading được device host trả lời ngay và
   WebView vẽ trong chrome qua `view.command` tag `overlay`; modal/action sheet
   cũng do WebView vẽ và page call chờ câu trả lời của người dùng; nav bar color
@@ -275,7 +280,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `tabBar.custom: true` không vẽ tab bar host | App component phải tự vẽ; API tab bar trả `NAVIGATION_NO_TAB_BAR` | Cố ý, khớp WeChat |
 | `wx.request` trả `RequestTask` thật | `abort`, `onHeadersReceived`/`offHeadersReceived`, `onChunkReceived`/`offChunkReceived` chạy ở Service Runtime và đi qua cầu nối HTTP của thiết bị (không `fetch()` của WebView); chunk chỉ khi `enableChunked` | `IMPLEMENTED`; cầu nối mới chạy loopback test, chưa chạy trên máy thật |
 | Sáu API socket toàn cục cũ dùng `SocketTask` gần nhất | `wx.sendSocketMessage`, `wx.onSocketOpen`/`onSocketMessage`/`onSocketError`/`onSocketClose`, `wx.closeSocket`; gọi khi chưa có socket bị reject `API_INVALID_ARGUMENT` | `IMPLEMENTED`; chưa chạy trên máy thật |
-| Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
+| Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | Đã xong ở tầng runtime (header trước khi đọc body, `offProgressUpdate` gỡ listener); mới chạy loopback test |
+| mDNS chỉ chạy trong mạng LAN thật | `lost` được suy ra sau hai vòng quét không thấy trả lời nên trễ vài giây; iOS cần quyền Local Network, Android cần multicast lock do hệ điều hành/plugin cấp | `IMPLEMENTED`; chưa chạy trên máy thật |
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
 | Modal/action sheet đã được WebView vẽ | `wx.showModal`/`wx.showActionSheet` chờ câu trả lời qua `__qchatViewCommand`; đóng sheet fail `API_CANCELLED`; page transition fail `VIEW_COMMAND_FAILED` | Đã xong; chưa xác minh trên thiết bị |
@@ -330,9 +336,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 343/928 entry ở mức hành vi, 43 entry khác đã đi hết chuỗi
+Runtime đã chứng minh 343/928 entry ở mức hành vi, 53 entry khác đã đi hết chuỗi
 nhưng chờ xác minh thiết bị (`IMPLEMENTED`) và 22 entry `PARTIAL`. Phần lớn còn
-lại là `MISSING` (358), tập trung ở Media, Thiết bị, Vị trí & File và Mạng —
+lại là `MISSING` (348), tập trung ở Media, Thiết bị, Vị trí & File và Mạng —
 những nhóm cần adapter host thật; 55 entry `BLOCKED` (Skyline, cửa sổ/PiP PC,
 capsule, font dựng sẵn, restart phiên, backend hiệu năng, analytics/common config,
 background fetch và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
@@ -340,8 +346,8 @@ background fetch và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
 marketplace và referrer page) và 63 `DEFERRED` (thanh toán, share/chat WeChat,
 preDownloadSubpackage, nhóm phase sau). PHASE 2, PHASE 3 và PHASE 5 đã đóng;
 PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ,
-`createBufferURL`/`revokeBufferURL`, TCP/UDP và `on/offHeadersReceived` +
-`offProgressUpdate` của Upload/DownloadTask đã xong, còn mDNS, CacheManager
+`createBufferURL`/`revokeBufferURL`, TCP/UDP, mDNS và `on/offHeadersReceived` +
+`offProgressUpdate` của Upload/DownloadTask đã xong, còn CacheManager
 và file system (background fetch và Analytics đã phân loại `BLOCKED` vì thiếu
 dịch vụ nền tảng của QChat). `wx.reportPerformance` là `BLOCKED`
 `EXTERNAL_SERVICE_REQUIRED` và `wx.restartMiniProgram` là `BLOCKED`

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/features/miniapps_host/miniapp_exit_state.dart';
 import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
+import 'package:qchat/features/miniapps_host/miniapp_mdns.dart';
 import 'package:qchat/features/miniapps_host/miniapp_network.dart';
 import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
 import 'package:qchat/features/miniapps_host/miniapp_socket.dart';
@@ -81,8 +82,29 @@ class _FakeHost implements MiniAppJsEngine {
   List<String> get names => commands.map((command) => command.name).toList();
 }
 
-class _RecordingStorage implements MiniAppStorageSink {
-  final Map<String, Object?> values = <String, Object?>{};
+/// A fake mDNS resolver: records start/stop and lets a test emit events.
+class _FakeMdns implements MiniAppMdns {
+  final List<String> starts = <String>[];
+  int stops = 0;
+  MiniAppMdnsSink? sink;
+  MiniAppMdnsFailure? startFailure;
+
+  @override
+  Future<void> start(String serviceType, MiniAppMdnsSink sink) async {
+    final failure = startFailure;
+    if (failure != null) throw failure;
+    starts.add(serviceType);
+    this.sink = sink;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops += 1;
+    sink = null;
+  }
+}
+
+class _RecordingStorage implements MiniAppStorageSink {  final Map<String, Object?> values = <String, Object?>{};
   final List<String> operations = <String>[];
 
   @override
@@ -129,6 +151,7 @@ class _Harness {
     MiniAppSocketClient? socket,
     MiniAppTcpClient? tcp,
     MiniAppUdpClient? udp,
+    MiniAppMdns? mdns,
   }) : fake = _FakeHost(responder: responder) {
     config = MiniAppHostConfig(
       appId: 'com.example.hello',
@@ -155,6 +178,7 @@ class _Harness {
       socket: socket,
       tcp: tcp,
       udp: udp,
+      mdns: mdns,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -238,6 +262,17 @@ Map<String, Object?>? _taskEvent(_Harness h, String event) {
   for (final command in h.fake.commands.reversed) {
     if (command.name == 'taskEvent' && command.payload['event'] == event) {
       return command.payload;
+    }
+  }
+  return null;
+}
+
+/// The last `localServiceEvent` command for [event], or null.
+Map<String, Object?>? _localServiceEvent(_Harness h, String event) {
+  for (final command in h.fake.commands.reversed) {
+    if (command.name == 'localServiceEvent' &&
+        command.payload['event'] == event) {
+      return command.payload['data'] as Map<String, Object?>?;
     }
   }
   return null;
@@ -1583,5 +1618,162 @@ void main() {
         'API_INVALID_ARGUMENT',
       );
     }
+  });
+
+  test('local service discovery starts once, forwards events and stops',
+      () async {
+    final mdns = _FakeMdns();
+    final h = _Harness(
+      mdns: mdns,
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest(
+                'm1',
+                'wx.startLocalServiceDiscovery',
+                <String, Object?>{'serviceType': '_http._tcp'},
+              ),
+              _hostRequest(
+                'm2',
+                'wx.startLocalServiceDiscovery',
+                <String, Object?>{'serviceType': '_ipp._tcp'},
+              ),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'stop') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest(
+                'm3',
+                'wx.stopLocalServiceDiscovery',
+                const <String, Object?>{},
+              ),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    expect(_responseFor(h, 'm1')['ok'], isTrue);
+    expect(mdns.starts, <String>['_http._tcp']);
+
+    // The second start is refused while the first search runs; the documented
+    // message is the page's `fail` reason.
+    final duplicate = _responseFor(h, 'm2');
+    expect(duplicate['ok'], isFalse);
+    final duplicateError = duplicate['error']! as Map<String, Object?>;
+    expect(duplicateError['code'], 'API_INVALID_ARGUMENT');
+    expect(duplicateError['message'], 'scan task already exist.');
+
+    final sink = mdns.sink!;
+    sink('found', <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Printer',
+      'ip': '192.168.1.8',
+      'port': 631,
+    });
+    sink('lost', <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Printer',
+    });
+    sink('resolveFail', <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Broken',
+    });
+    await _settle();
+
+    expect(_localServiceEvent(h, 'found'), <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Printer',
+      'ip': '192.168.1.8',
+      'port': 631,
+    });
+    expect(_localServiceEvent(h, 'lost'), <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Printer',
+    });
+    expect(_localServiceEvent(h, 'resolveFail'), <String, Object?>{
+      'serviceType': '_http._tcp',
+      'serviceName': 'Broken',
+    });
+
+    // WeChat stops a search after 30 seconds; the stop event ends it here.
+    sink('stop', const <String, Object?>{});
+    await _settle();
+    expect(_localServiceEvent(h, 'stop'), isEmpty);
+
+    await h.host.event(<String, Object?>{'handler': 'stop', 'type': 'tap'});
+    await _settle();
+    final afterStop = _responseFor(h, 'm3');
+    expect(afterStop['ok'], isFalse);
+    expect(
+      (afterStop['error']! as Map<String, Object?>)['message'],
+      'task not found.',
+    );
+    expect(mdns.stops, 0);
+  });
+
+  test('local service discovery reports a refused adapter and invalid type',
+      () async {
+    final mdns = _FakeMdns()
+      ..startFailure = const MiniAppMdnsFailure(
+        'API_FAILED',
+        'mDNS could not start: no multicast.',
+      );
+    final h = _Harness(
+      mdns: mdns,
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest(
+                'm10',
+                'wx.startLocalServiceDiscovery',
+                <String, Object?>{'serviceType': '_http._tcp'},
+              ),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'invalid') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest(
+                'm11',
+                'wx.startLocalServiceDiscovery',
+                const <String, Object?>{},
+              ),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final refused = _responseFor(h, 'm10');
+    expect(refused['ok'], isFalse);
+    expect(
+      (refused['error']! as Map<String, Object?>)['code'],
+      'API_FAILED',
+    );
+
+    // The failed start released the slot, so the invalid type is judged by the
+    // host next, never by a stuck search.
+    await h.host.event(<String, Object?>{'handler': 'invalid', 'type': 'tap'});
+    await _settle();
+    final invalid = _responseFor(h, 'm11');
+    expect(invalid['ok'], isFalse);
+    final invalidError = invalid['error']! as Map<String, Object?>;
+    expect(invalidError['code'], 'API_INVALID_ARGUMENT');
+    expect(invalidError['message'], 'serviceType is invalid.');
+    expect(mdns.starts, isEmpty);
   });
 }

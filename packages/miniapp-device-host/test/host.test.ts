@@ -1282,6 +1282,86 @@ test("audio interruptions reach the page listeners and reject a bad payload", ()
   assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
 });
 
+test("local service events reach the page listeners and reject a bad payload", () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="status">{{status}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { status: "none" },
+      onLoad() {
+        wx.onLocalServiceFound((res) => this.setData({ status: "found:" + res.serviceName + ":" + res.ip + ":" + res.port }));
+        wx.onLocalServiceLost((res) => this.setData({ status: "lost:" + res.serviceName }));
+        wx.onLocalServiceResolveFail((res) => this.setData({ status: "fail:" + res.serviceName }));
+        wx.onLocalServiceDiscoveryStop(() => this.setData({ status: "stop" }));
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(JSON.stringify(built.diagnostics));
+  const device = host({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } });
+  must(device.command("open", {}));
+
+  assert.deepEqual(
+    patchedText(must(device.command("localServiceEvent", {
+      event: "found",
+      data: { serviceType: "_http._tcp", serviceName: "Printer", ip: "192.168.1.8", port: 631 },
+    }))),
+    ["found:Printer:192.168.1.8:631"],
+  );
+  assert.deepEqual(
+    patchedText(must(device.command("localServiceEvent", {
+      event: "lost",
+      data: { serviceType: "_http._tcp", serviceName: "Printer" },
+    }))),
+    ["lost:Printer"],
+  );
+  assert.deepEqual(
+    patchedText(must(device.command("localServiceEvent", {
+      event: "resolveFail",
+      data: { serviceType: "_http._tcp", serviceName: "Broken" },
+    }))),
+    ["fail:Broken"],
+  );
+  assert.deepEqual(
+    patchedText(must(device.command("localServiceEvent", { event: "stop", data: {} }))),
+    ["stop"],
+  );
+
+  const bad = device.command("localServiceEvent", { event: "bogus", data: {} });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
+test("TCP task events accept a raw socket id and connect event", () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="status">{{status}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { status: "none" },
+      onLoad() {
+        var task = wx.createTCPSocket();
+        task.onConnect(() => this.setData({ status: "connect" }));
+        task.connect({ address: "127.0.0.1", port: 7 });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(JSON.stringify(built.diagnostics));
+  const device = host({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } });
+  must(device.command("open", {}));
+
+  assert.deepEqual(
+    patchedText(must(device.command("taskEvent", { taskId: "t1", event: "connect", data: {} }))),
+    ["connect"],
+  );
+});
+
 test("socket task events reach the page listeners inside the engine", () => {
   const sources: Record<string, string> = {
     "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),

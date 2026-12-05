@@ -20,6 +20,7 @@ import 'miniapp_js_engine.dart';
 import 'miniapp_network.dart';
 import 'miniapp_socket.dart';
 import 'miniapp_system_settings.dart';
+import 'miniapp_mdns.dart';
 import 'miniapp_tcp.dart';
 import 'miniapp_udp.dart';
 
@@ -194,6 +195,7 @@ class MiniAppServiceHost {
     MiniAppSocketClient? socket,
     MiniAppTcpClient? tcp,
     MiniAppUdpClient? udp,
+    MiniAppMdns? mdns,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -201,7 +203,8 @@ class MiniAppServiceHost {
        network = network ?? MiniAppNetworkClient(),
        socket = socket ?? MiniAppSocketClient(),
        tcp = tcp ?? MiniAppTcpClient(),
-       udp = udp ?? MiniAppUdpClient();
+       udp = udp ?? MiniAppUdpClient(),
+       mdns = mdns ?? MiniAppMdnsClient();
 
   final MiniAppJsEngine _engine;
   final String _bundle;
@@ -226,6 +229,10 @@ class MiniAppServiceHost {
   /// The device UDP bridge behind `wx.createUDPSocket`; tests replace it with a
   /// loopback client.
   final MiniAppUdpClient udp;
+
+  /// The device mDNS resolver behind `wx.startLocalServiceDiscovery`; tests
+  /// replace it with a fake that emits known events.
+  final MiniAppMdns mdns;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -263,6 +270,9 @@ class MiniAppServiceHost {
   /// The page call waiting on each in-flight request task, so an abort can
   /// answer the original `wx.request` with `API_CANCELLED`.
   final Map<String, String> _requestIds = <String, String>{};
+
+  /// True while `wx.startLocalServiceDiscovery` runs; WeChat allows one search.
+  bool _mdnsActive = false;
 
   bool get started => _started;
 
@@ -358,6 +368,8 @@ class MiniAppServiceHost {
     socket.closeAll();
     tcp.closeAll();
     udp.closeAll();
+    // The search holds a multicast socket; release it before the engine goes.
+    unawaited(mdns.stop());
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -649,6 +661,71 @@ class MiniAppServiceHost {
       return;
     }
 
+    if (method == 'wx.startLocalServiceDiscovery') {
+      // One search at a time, exactly like WeChat's `scan task already exist`.
+      if (_mdnsActive) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_INVALID_ARGUMENT',
+            'message': 'scan task already exist.',
+          },
+        });
+        return;
+      }
+      final serviceType = map['serviceType'];
+      if (serviceType is! String || serviceType.trim().isEmpty) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_INVALID_ARGUMENT',
+            'message': 'serviceType is invalid.',
+          },
+        });
+        return;
+      }
+      _mdnsActive = true;
+      try {
+        await mdns.start(serviceType.trim(), _pumpLocalService);
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppMdnsFailure catch (error) {
+        _mdnsActive = false;
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'wx.stopLocalServiceDiscovery') {
+      // WeChat reports `task not found` when no search is running.
+      if (!_mdnsActive) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_INVALID_ARGUMENT',
+            'message': 'task not found.',
+          },
+        });
+        return;
+      }
+      _mdnsActive = false;
+      try {
+        await mdns.stop();
+        // The adapter stops silently; the host pushes the documented stop event
+        // once, after the search is really gone.
+        _pumpLocalService('stop', const <String, Object?>{});
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppMdnsFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
     if (method == 'qchat.tcp') {
       final op = map['op'];
       try {
@@ -810,6 +887,18 @@ class MiniAppServiceHost {
   ) {
     unawaited(_enqueue(() => _run('taskEvent', <String, Object?>{
       'taskId': taskId,
+      'event': event,
+      'data': data,
+    })));
+  }
+
+  /// Push one mDNS event into the engine as a `localServiceEvent` command.
+  ///
+  /// Discovery events arrive on the resolver's own timeline, so they are queued
+  /// like socket events instead of re-entering QuickJS from inside a lookup.
+  void _pumpLocalService(String event, Map<String, Object?> data) {
+    if (event == 'stop') _mdnsActive = false;
+    unawaited(_enqueue(() => _run('localServiceEvent', <String, Object?>{
       'event': event,
       'data': data,
     })));

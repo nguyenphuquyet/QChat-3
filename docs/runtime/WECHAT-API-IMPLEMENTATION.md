@@ -12,7 +12,8 @@ Mỗi API phải đi hết chuỗi:
 - **Dispatcher**: `packages/miniapp-service-runtime/src/api-host.ts` và
   `packages/miniapp-service-runtime/src/sdk-runtime.ts`.
 - **Adapter/Bridge**: `network.ts`, `storage.ts`, `transfer.ts`, `socket.ts`,
-  `media.ts`, `device.ts`, `clipboard.ts`, `login.ts`, `bridge-client.ts`.
+  `net.ts`, `mdns.ts`, `media.ts`, `device.ts`, `clipboard.ts`, `login.ts`,
+  `bridge-client.ts`.
 - **View**: `packages/miniapp-view-runtime` và `packages/miniapp-view-web`
   (DOM thật trong WebView).
 - **Host**: `apps/mobile` (Flutter/Android) và `packages/miniapp-device-host`.
@@ -27,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
-| PHASE 4 | 165 | 36 | 37 | 1 | 82 | 9 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 47 | 1 | 72 | 9 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
@@ -58,8 +59,13 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `wx.createTCPSocket`/`wx.createUDPSocket` trả task, `Socket`/`RawDatagramSocket`
   của Dart sở hữu kết nối, message nhị phân qua bridge là base64 rồi đổi thành
   `ArrayBuffer`; `UDPSocket.bind` xin cổng 0 trả 0 và cổng thật đến qua
-  `onListening` nên là `PARTIAL`, `bindWifi` (Android) vẫn thiếu. Các đường này là
-  `IMPLEMENTED` vì mới chạy bằng loopback test, chưa chạy trên máy thật.
+  `onListening` nên là `PARTIAL`, `bindWifi` (Android) vẫn thiếu. mDNS chạy thật:
+  `wx.startLocalServiceDiscovery`/`wx.stopLocalServiceDiscovery` và bốn cặp
+  `on`/`offLocalService*` dùng `MdnsAdapter`; host Node và Dart cùng phân giải
+  PTR/SRV/A qua multicast, trả `found`/`lost`/`resolveFail`/`stop`, chỉ một phiên
+  tìm kiếm, tự dừng sau 30 giây, trùng start trả `scan task already exist.` và
+  stop khi rảnh trả `task not found.`. Các đường này là `IMPLEMENTED` vì mới chạy
+  bằng loopback/fake test, chưa chạy trên máy thật.
 - **UI**: toast/modal/loading/action sheet là host event có kết quả; navigation bar
   color và tab bar style là host event.
 - **System/Basic**: `getSystemInfo(Sync/Async)`, `getDeviceInfo`,

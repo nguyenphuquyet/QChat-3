@@ -2498,6 +2498,57 @@ test("audio interruption listeners receive begin and end and can be removed", ()
   `);
   assert.deepEqual(plain(h.read("__audio")), ["begin", "end"]);
 });
+
+test("local service listeners receive found, lost, resolveFail and stop", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__mdns = [];
+    function found(res) { __mdns.push(["found", res.serviceType, res.serviceName, res.ip, res.port]); }
+    function lost(res) { __mdns.push(["lost", res.serviceType, res.serviceName]); }
+    function fail(res) { __mdns.push(["fail", res.serviceType, res.serviceName]); }
+    function stop() { __mdns.push(["stop"]); }
+    wx.onLocalServiceFound(found);
+    wx.onLocalServiceFound(found);
+    wx.onLocalServiceLost(lost);
+    wx.onLocalServiceResolveFail(fail);
+    wx.onLocalServiceDiscoveryStop(stop);
+    __qchatLocalService("found", JSON.stringify({ serviceType: "_http._tcp", serviceName: "Printer", ip: "192.168.1.8", port: 631 }));
+    __qchatLocalService("lost", JSON.stringify({ serviceType: "_http._tcp", serviceName: "Printer" }));
+    __qchatLocalService("resolveFail", JSON.stringify({ serviceType: "_http._tcp", serviceName: "Broken" }));
+    __qchatLocalService("stop", "{}");
+    wx.offLocalServiceFound(found);
+    __qchatLocalService("found", JSON.stringify({ serviceType: "_http._tcp", serviceName: "Late", ip: "192.168.1.9", port: 80 }));
+    wx.offLocalServiceLost();
+    wx.offLocalServiceResolveFail();
+    wx.offLocalServiceDiscoveryStop();
+    __qchatLocalService("lost", JSON.stringify({ serviceType: "_http._tcp", serviceName: "Printer" }));
+  `);
+  assert.deepEqual(plain<unknown[]>(h.read("__mdns")), [
+    ["found", "_http._tcp", "Printer", "192.168.1.8", 631],
+    ["lost", "_http._tcp", "Printer"],
+    ["fail", "_http._tcp", "Broken"],
+    ["stop"],
+  ]);
+});
+
+test("local service discovery posts one bridge call per start and stop", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__mdnsStart = wx.startLocalServiceDiscovery({ serviceType: "_http._tcp" });
+  `);
+  await settle();
+  const start = h.messages.at(-1)!;
+  assert.equal(start.payload.method, "wx.startLocalServiceDiscovery");
+  assert.deepEqual(start.payload.params, { serviceType: "_http._tcp" });
+  h.respond(String(start.payload.id), { ok: true, result: null });
+  await settle();
+
+  h.evaluate(`globalThis.__mdnsStop = wx.stopLocalServiceDiscovery();`);
+  await settle();
+  const stop = h.messages.at(-1)!;
+  assert.equal(stop.payload.method, "wx.stopLocalServiceDiscovery");
+  assert.deepEqual(stop.payload.params, {});
+});
 test("raw TCP and UDP sockets post bridge calls and decode binary messages", async () => {
   const h = createHarness();
   h.evaluate(`

@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit e61ea19
+Generated: 2026-12-05 — commit 5359ecb
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
 | VERIFIED | 343 |
-| IMPLEMENTED | 43 |
+| IMPLEMENTED | 53 |
 | PARTIAL | 22 |
-| MISSING | 358 |
+| MISSING | 348 |
 | BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -31,7 +31,7 @@ Generated: 2026-12-05 — commit e61ea19
 | 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
-| 4. Mạng | 71 | 20 | 37 | 1 | 13 | 0 | 0 | 0 | 0 | 0 |
+| 4. Mạng | 71 | 20 | 47 | 1 | 3 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 16 | 0 | 0 | 14 | 9 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Generated: 2026-12-05 — commit e61ea19
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 36 | 37 | 1 | 82 | 9 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 47 | 1 | 72 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -67,18 +67,8 @@ Generated: 2026-12-05 — commit e61ea19
 
 </details>
 
-<details><summary>PHASE 4: 82 MISSING</summary>
+<details><summary>PHASE 4: 72 MISSING</summary>
 
-- `wx.stopLocalServiceDiscovery`
-- `wx.startLocalServiceDiscovery`
-- `wx.onLocalServiceResolveFail`
-- `wx.onLocalServiceLost`
-- `wx.onLocalServiceFound`
-- `wx.onLocalServiceDiscoveryStop`
-- `wx.offLocalServiceResolveFail`
-- `wx.offLocalServiceLost`
-- `wx.offLocalServiceFound`
-- `wx.offLocalServiceDiscoveryStop`
 - `TCPSocket.bindWifi`
 - `TCPSocket.offBindWifi`
 - `TCPSocket.onBindWifi`
