@@ -6253,9 +6253,9 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 333 |
+| VERIFIED | 335 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 20 |
+| PARTIAL | 18 |
 | MISSING | 426 |
 | BLOCKED | 44 |
 | UNSUPPORTED | 41 |
@@ -6263,7 +6263,7 @@ status page is `docs/compatibility/PROGRESS.md`.
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
-PHASE 0 is closed. PHASE 1 and PHASE 3 are in progress. PHASE 1 delivered the
+PHASE 0 and PHASE 5 are closed. PHASE 1 and PHASE 3 are in progress. PHASE 1 delivered the
 page view lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end
 (WebView scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`,
 plain arguments, dedupe and 50 px bottom threshold), on top of `require.async`,
@@ -6398,7 +6398,13 @@ answers `context: null` for a node type QChat does not render (video,
 live-player, editor, selection) or a canvas with no id. PHASE 5 also classified
 `NodesRef.ref` as `BLOCKED` `PLATFORM_LIMITATION`: WeChat defines it only for the
 Skyline renderer and worklet, and the WebView renderer has neither, so no
-handler was added. `Canvas.requestAnimationFrame`/`cancelAnimationFrame` now
+handler was added. PHASE 5 is now closed: `wx.createMediaQueryObserver` (and the
+page/component instance method) reads the real window from `wx.getWindowInfo`
+with a `wx.getSystemInfoSync` fallback, evaluates `minWidth`, `maxWidth`,
+`minHeight`, `maxHeight`, `width`, `height` and `orientation`, re-evaluates on
+the View Runtime's `onResize`, publishes only when `matches` changes, and
+`disconnect` removes the observer; the old `window.matchMedia` branch never ran
+in the service engine and always reported `false`. `Canvas.requestAnimationFrame`/`cancelAnimationFrame` now
 run on the runtime's 16 ms animation timer with per-node ids, the callback
 receives a timestamp, and cancelling only drops an id that node scheduled.
 `Canvas.createPath2D` and the `Path2D` path methods are now available too: the
@@ -6592,7 +6598,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (739 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (740 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

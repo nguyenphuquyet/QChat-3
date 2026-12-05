@@ -1500,6 +1500,9 @@ export const SDK_SOURCE = String.raw`
   // not the DOM event wrapper that tap handlers receive. Keeping this separate
   // from __qchatDeliver means a tap and onPageScroll can never share a shape.
   globalThis.__qchatPageLifecycle = function (handler, arg) {
+    if (handler === "onResize" && arg && arg.size) {
+      refreshMediaQueries(arg.size.windowWidth, arg.size.windowHeight);
+    }
     if (["onPageScroll", "onReachBottom", "onResize", "onTabItemTap", "onPullDownRefresh"].indexOf(handler) === -1) {
       return { ok: false, code: "BRIDGE_UNKNOWN_METHOD" };
     }
@@ -3731,20 +3734,67 @@ export const SDK_SOURCE = String.raw`
   wx.createIntersectionObserver = function (_component, options) {
     return pageIntersectionObserver(options);
   };
+  // Media query observers are evaluated against the window the host actually
+  // measured. The view reports a resize with the new size, which refreshes
+  // every live observer. The service never calls window.matchMedia, because
+  // the service engine has no DOM window.
+  var mediaQueryObservers = [];
+  function windowMetrics() {
+    var info = null;
+    try { info = syncCall("wx.getWindowInfo", {}); } catch (error) { info = null; }
+    var width = Number(info && info.windowWidth);
+    var height = Number(info && info.windowHeight);
+    if (!(width > 0 && height > 0)) {
+      var legacy = null;
+      try { legacy = syncCall("wx.getSystemInfoSync", {}); } catch (error) { legacy = null; }
+      if (!(width > 0)) width = Number(legacy && legacy.windowWidth);
+      if (!(height > 0)) height = Number(legacy && legacy.windowHeight);
+    }
+    return { width: width > 0 ? width : 0, height: height > 0 ? height : 0 };
+  }
+  function mediaQueryMatches(descriptor, size) {
+    var d = descriptor && typeof descriptor === "object" ? descriptor : {};
+    if (typeof d.minWidth === "number" && size.width < d.minWidth) return false;
+    if (typeof d.maxWidth === "number" && size.width > d.maxWidth) return false;
+    if (typeof d.minHeight === "number" && size.height < d.minHeight) return false;
+    if (typeof d.maxHeight === "number" && size.height > d.maxHeight) return false;
+    if (typeof d.width === "number" && size.width !== d.width) return false;
+    if (typeof d.height === "number" && size.height !== d.height) return false;
+    if (typeof d.orientation === "string") {
+      if (!(size.width > 0 && size.height > 0)) return false;
+      if (d.orientation !== (size.width > size.height ? "landscape" : "portrait")) return false;
+    }
+    return true;
+  }
+  function publishMediaQuery(entry, size) {
+    var matches = mediaQueryMatches(entry.descriptor, size);
+    if (entry.matches === matches) return;
+    entry.matches = matches;
+    try { entry.callback({ matches: matches }); } catch (error) { /* observed callback */ }
+  }
+  function refreshMediaQueries(width, height) {
+    var size = {
+      width: Number(width) > 0 ? Number(width) : 0,
+      height: Number(height) > 0 ? Number(height) : 0
+    };
+    for (var index = 0; index < mediaQueryObservers.length; index += 1) {
+      publishMediaQuery(mediaQueryObservers[index], size);
+    }
+  }
   wx.createMediaQueryObserver = function (_component) {
     var observer = {};
-    var media = null;
     observer.observe = function (descriptor, callback) {
-      var query = "(min-width: " + (descriptor && descriptor.minWidth !== undefined ? descriptor.minWidth : 0) + "px)";
-      if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
-        media = window.matchMedia(query);
-        if (typeof callback === "function") callback({ matches: media.matches });
-      } else if (typeof callback === "function") {
-        callback({ matches: false });
-      }
+      if (!descriptor || typeof descriptor !== "object" || typeof callback !== "function") return observer;
+      var entry = { descriptor: clone(descriptor), callback: callback, matches: undefined, owner: observer };
+      mediaQueryObservers.push(entry);
+      publishMediaQuery(entry, windowMetrics());
       return observer;
     };
-    observer.disconnect = function () { media = null; };
+    observer.disconnect = function () {
+      for (var index = mediaQueryObservers.length - 1; index >= 0; index -= 1) {
+        if (mediaQueryObservers[index].owner === observer) mediaQueryObservers.splice(index, 1);
+      }
+    };
     return observer;
   };
 

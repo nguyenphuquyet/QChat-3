@@ -350,10 +350,10 @@
       "names": ["wx.setEnableDebug"]
     },
     {
-      "status": "PARTIAL",
+      "status": "VERIFIED",
       "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
-      "limitation": "Engine không có window/matchMedia nên observer luôn trả matches=false; chưa nối phép đo từ View Runtime.",
+      "limitation": null,
       "names": ["wx.createMediaQueryObserver", "createMediaQueryObserver"]
     },
     {

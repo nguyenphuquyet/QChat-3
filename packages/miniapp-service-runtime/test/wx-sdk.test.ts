@@ -39,7 +39,10 @@ function createHarness(): Harness {
         return JSON.stringify({ ok: true, result: raw === undefined ? "" : (JSON.parse(raw) as unknown) });
       }
       if (method === "wx.getSystemInfoSync") {
-        return JSON.stringify({ ok: true, result: { theme: "dark", SDKVersion: "3.18.1", windowWidth: 390 } });
+        return JSON.stringify({ ok: true, result: { theme: "dark", SDKVersion: "3.18.1", windowWidth: 390, windowHeight: 844 } });
+      }
+      if (method === "wx.getWindowInfo") {
+        return JSON.stringify({ ok: true, result: { windowWidth: 390, windowHeight: 844 } });
       }
       if (method === "wx.getDeviceInfo") {
         return JSON.stringify({ ok: true, result: { platform: "android", model: "Phone" } });
@@ -605,8 +608,8 @@ test("managers, observers and page scroll expose the documented surface", async 
   assert.equal(h.read("__manager"), "function|function|function");
   assert.equal(h.read("__performance"), "number");
   assert.equal(h.read("__log"), "function|function|function");
-  // The Node engine has no window, so the media query reports no match.
-  assert.equal(h.read("__media"), false);
+  // The observer reads the host window (390x844), not the DOM.
+  assert.equal(h.read("__media"), true);
   assert.equal(h.read("__intersection"), "function");
 
   const pageMessages = h.messages.filter(
@@ -621,6 +624,54 @@ test("managers, observers and page scroll expose the documented surface", async 
     plain((scroll?.payload.params as Record<string, unknown>).params),
     { scrollTop: 12, duration: 0, selector: "#top" },
   );
+});
+
+test("createMediaQueryObserver evaluates descriptors and follows view resizes", async () => {
+  const h = createHarness();
+  definePage(
+    h,
+    "pages/media/media",
+    `{
+      onLoad: function () {
+        globalThis.__mediaEvents = [];
+        var events = globalThis.__mediaEvents;
+        function listener(name) {
+          return function (result) { events.push(name + ":" + result.matches); };
+        }
+        var observer = this.createMediaQueryObserver();
+        globalThis.__mediaObserver = observer;
+        observer.observe(
+          { minWidth: 380, maxWidth: 400, minHeight: 800, maxHeight: 900, orientation: "portrait" },
+          listener("box")
+        );
+        observer.observe({ orientation: "landscape" }, listener("landscape"));
+        observer.observe({ width: 390, height: 844 }, listener("exact"));
+      },
+      onResize: function () {}
+    }`,
+  );
+  assert.equal(h.engine.call("__qchatOpenPage", ["pages/media/media", {}, "p1", {}]).ok, true);
+  // The window starts at 390x844 as measured by the host.
+  assert.deepEqual(plain(h.read("__mediaEvents")), ["box:true", "landscape:false", "exact:true"]);
+
+  // The view reports the rotated size; every live observer re-evaluates.
+  assert.equal(
+    h.engine.call("__qchatPageLifecycle", ["onResize", { size: { windowWidth: 900, windowHeight: 400 } }]).ok,
+    true,
+  );
+  assert.deepEqual(plain(h.read("__mediaEvents")), [
+    "box:true", "landscape:false", "exact:true",
+    "box:false", "landscape:true", "exact:false",
+  ]);
+
+  // A size that produces the same matches does not repeat the callback.
+  h.engine.call("__qchatPageLifecycle", ["onResize", { size: { windowWidth: 900, windowHeight: 400 } }]);
+  assert.equal(plain(h.read<string[]>("__mediaEvents")).length, 6);
+
+  // disconnect removes the observer from resize handling.
+  h.evaluate("__mediaObserver.disconnect();");
+  h.engine.call("__qchatPageLifecycle", ["onResize", { size: { windowWidth: 390, windowHeight: 844 } }]);
+  assert.equal(plain(h.read<string[]>("__mediaEvents")).length, 6);
 });
 
 test("WeChat client, plugin and referrer APIs refuse instead of faking", async () => {

@@ -24,11 +24,11 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
+| PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -104,7 +104,10 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   gửi buffer base64 để WebView dựng lại `ImageData`; `wx.createOffscreenCanvas`
   tạo canvas tách rời trong WebView và `OffscreenCanvas.getContext`/`createImage`
   dùng chung bridge canvas; `TextNode.getBoxesForRange` đo layout thật của
-  WebView bằng DOM `Range` và trả hộp theo dòng.
+  WebView bằng DOM `Range` và trả hộp theo dòng; `createMediaQueryObserver` đọc
+  cửa sổ thật từ `wx.getWindowInfo` (fallback `wx.getSystemInfoSync`), so khớp
+  `min/maxWidth`, `min/maxHeight`, `width`, `height`, `orientation`, và đánh giá
+  lại khi View Runtime báo `onResize`, chỉ phát callback khi `matches` đổi.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
 - **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi

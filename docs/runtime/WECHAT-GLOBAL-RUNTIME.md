@@ -32,8 +32,10 @@ và gắn `require` vào module đã định nghĩa callback (ADR 045).
   `selectAllComponents`, `getRelationNodes`, `triggerEvent`,
   `createSelectorQuery`, `createIntersectionObserver`, `getOpenerEventChannel`,
   `getPageId`, `hasBehavior`, `selectOwnerComponent`.
-- `createMediaQueryObserver` trên instance: có mặt nhưng `PARTIAL`, vì observer
-  ở engine không có `window.matchMedia` và luôn trả `matches: false`.
+- `createMediaQueryObserver` trên instance: `VERIFIED`; observer đọc
+  `wx.getWindowInfo` (fallback `wx.getSystemInfoSync`), so khớp
+  `min/maxWidth`, `min/maxHeight`, `width`, `height`, `orientation`, và View
+  Runtime báo `onResize` thì đánh giá lại, chỉ phát khi `matches` đổi.
 - Page view lifecycles `onPageScroll`, `onReachBottom`, `onResize`: View Web theo
   dõi scroll/resize, gửi `view.event`, device host/harness route qua
   `isPageViewLifecycle` tới `sdk.pageLifecycle`, và handler nhận đúng argument

@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 181 | pass |
+| `@qchat/miniapp-service-runtime` | 182 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
 | `@qchat/miniapp-view-web` | 75 | pass |
 | `@qchat/miniapp-device-host` | 69 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **739** | **fail 0** |
+| **Tổng** | **740** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -285,7 +285,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Realtime log không có backend WeChat | Mỗi dòng tới device host rồi Dart `onLog`; filter là metadata gửi kèm chứ không lọc phía server; bộ đệm 5 KiB/200 dòng là bản sao giới hạn của WeChat, dòng vượt bị bỏ | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
 | Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
-| `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
+| `createMediaQueryObserver` đọc cửa sổ thật của host | So khớp `min/maxWidth`, `min/maxHeight`, `width`, `height`, `orientation`; View Runtime báo `onResize` thì observer đánh giá lại và chỉ phát khi `matches` đổi | `VERIFIED`; chưa xác minh trên thiết bị |
 | Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
 | Batch storage chỉ atomic theo từng key | Lô lỗi giữa đường để lại các key đã ghi trước đó; async `wx.batchGetStorage` trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload, `dataList` theo thứ tự `keyList` và rỗng cho key thiếu | Cố ý; ghi trong PROGRESS B |
 | `wx.getRendererUserAgent` trả nguyên văn UA của WebView | Không chuẩn hoá/không ghép thêm; WebView không có UserAgent thì `API_UNSUPPORTED`, reply thiếu chuỗi thì `API_FAILED`; promise trả chuỗi, invoke trả `{ userAgent }` | Đã ghi trong PROGRESS B |
