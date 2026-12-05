@@ -137,6 +137,37 @@ export class ShimCanvasContext {
     this.record("createPattern", [image, repetition]);
     return { image, repetition };
   }
+  getImageData(x: number, y: number, width: number, height: number): ShimImageData {
+    this.record("getImageData", [x, y, width, height]);
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let index = 0; index < data.length; index += 1) data[index] = (index * 7) & 255;
+    return new ShimImageData(data, width, height);
+  }
+  putImageData(image: ShimImageData, x: number, y: number): void {
+    this.record("putImageData", [image, x, y]);
+  }
+}
+
+/**
+ * A stand-in `ImageData` for `putImageData`; the component constructs one from
+ * decoded bytes before writing it to the context.
+ */
+export class ShimImageData {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray;
+
+  constructor(dataOrWidth: Uint8ClampedArray | number, widthOrHeight: number, height?: number) {
+    if (typeof dataOrWidth === "number") {
+      this.width = dataOrWidth;
+      this.height = widthOrHeight;
+      this.data = new Uint8ClampedArray(this.width * this.height * 4);
+    } else {
+      this.data = dataOrWidth;
+      this.width = widthOrHeight;
+      this.height = height ?? Math.floor(dataOrWidth.length / 4 / widthOrHeight);
+    }
+  }
 }
 
 /**
@@ -728,6 +759,7 @@ export function createDomShim(): DomShim {
     matchMedia,
     devicePixelRatio: 1,
     Image: ShimImage,
+    ImageData: ShimImageData,
     Path2D: ShimPath2D,
     ResizeObserver: class {
       private readonly callback: () => void;
@@ -777,6 +809,7 @@ export function createDomShim(): DomShim {
     HTMLElement: ShimElement,
     CustomEvent: ShimEvent,
     Image: ShimImage,
+    ImageData: ShimImageData,
     Path2D: ShimPath2D,
     ResizeObserver: window.ResizeObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 },

@@ -553,6 +553,21 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "Bí danh cũ (trước base library 1.4) của SelectorQuery.select; tài liệu WeChat hiện tại chỉ còn select, QChat giữ selectNode để trang cũ chạy đúng hành vi select; chưa xác minh trên thiết bị.",
       "names": ["SelectorQuery.selectNode"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Chỉ canvas legacy (canvasId/canvas handle), pixel đi qua bridge dưới dạng base64 và phải đúng width*height*4 byte; WebView thiếu getImageData/putImageData trả CANVAS_UNSUPPORTED_METHOD; chưa xác minh trên thiết bị.",
+      "names": ["wx.canvasGetImageData", "wx.canvasPutImageData"]
     }
   ],
   "statusGroups": [

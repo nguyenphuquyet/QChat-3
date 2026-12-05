@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 324 |
+| VERIFIED | 326 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 449 |
+| MISSING | 447 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6406,6 +6406,9 @@ path records its commands on the service, `fill`/`stroke`/`clip` send those
 commands with the action, and the WebView replays them into a real `Path2D`.
 `SelectorQuery.selectNode` is kept as the legacy alias of `select` so pages
 written against the old name still reach the same `NodesRef`.
+`wx.canvasGetImageData`/`wx.canvasPutImageData` move pixels as base64 through
+the view bridge, decode into a real `Uint8ClampedArray`, and validate the
+`width * height * 4` byte count on both sides.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6497,6 +6500,11 @@ still misses
 - `SelectorQuery.selectNode` is the pre-1.4 name for `select`, not a second
   query path: it builds the same `NodesRef` and the same `qchat.query` message.
   Current WeChat docs only list `select`.
+- The legacy pixel APIs (`wx.canvasGetImageData`/`wx.canvasPutImageData`) only
+  work on a canvas the host can address by `canvasId` (or a canvas node) and
+  require an exact `width * height * 4` buffer; pixels cross the bridge as
+  base64, and a WebView without `getImageData`/`putImageData` fails with
+  `CANVAS_UNSUPPORTED_METHOD`. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6504,7 +6512,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (712 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (715 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

@@ -3038,6 +3038,111 @@
       return Promise.reject({ code: "CANVAS_EXPORT", message: String(error && error.message || error) });
     }
   }
+  var CANVAS_BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function canvasBytesToBase64(bytes) {
+    var output = "";
+    for (var index = 0; index < bytes.length; index += 3) {
+      var first = bytes[index];
+      var second = index + 1 < bytes.length ? bytes[index + 1] : 0;
+      var third = index + 2 < bytes.length ? bytes[index + 2] : 0;
+      var chunk = (first << 16) | (second << 8) | third;
+      output += CANVAS_BASE64[(chunk >> 18) & 63] + CANVAS_BASE64[(chunk >> 12) & 63] +
+        (index + 1 < bytes.length ? CANVAS_BASE64[(chunk >> 6) & 63] : "=") +
+        (index + 2 < bytes.length ? CANVAS_BASE64[chunk & 63] : "=");
+    }
+    return output;
+  }
+  function canvasBase64ToBytes(text) {
+    var clean = String(text).replace(/[^A-Za-z0-9+/=]/g, "");
+    var bytes = [];
+    for (var index = 0; index < clean.length; index += 4) {
+      var first = CANVAS_BASE64.indexOf(clean.charAt(index));
+      var second = CANVAS_BASE64.indexOf(clean.charAt(index + 1));
+      var third = clean.charAt(index + 2) === "=" ? -1 : CANVAS_BASE64.indexOf(clean.charAt(index + 2));
+      var fourth = clean.charAt(index + 3) === "=" ? -1 : CANVAS_BASE64.indexOf(clean.charAt(index + 3));
+      if (first < 0 || second < 0) break;
+      bytes.push(((first << 2) | (second >> 4)) & 255);
+      if (third >= 0) bytes.push(((second << 4) | (third >> 2)) & 255);
+      if (fourth >= 0) bytes.push(((third << 6) | fourth) & 255);
+    }
+    return bytes;
+  }
+  function canvasPixelBox(data) {
+    var x = Number(data.x);
+    var y = Number(data.y);
+    var width = Number(data.width);
+    var height = Number(data.height);
+    if (!isFinite(x) || !isFinite(y) || !isFinite(width) || !isFinite(height) ||
+        width <= 0 || height <= 0 || Math.floor(width) !== width || Math.floor(height) !== height) {
+      return null;
+    }
+    return { x: x, y: y, width: width, height: height };
+  }
+  function canvasRead(canvas, data) {
+    var box = canvasPixelBox(data || {});
+    if (!box) return Promise.reject({ code: "CANVAS_INVALID_SIZE", message: "Pixel coordinates are invalid." });
+    var ctx;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_CONTEXT", message: String(error && error.message || error) });
+    }
+    if (!ctx || typeof ctx.getImageData !== "function") {
+      return Promise.reject({ code: "CANVAS_UNSUPPORTED_METHOD", message: "getImageData is not a 2D context method." });
+    }
+    try {
+      var image = ctx.getImageData(box.x, box.y, box.width, box.height);
+      return Promise.resolve({
+        width: image.width,
+        height: image.height,
+        data: canvasBytesToBase64(image.data),
+      });
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_READ_FAILED", message: String(error && error.message || error) });
+    }
+  }
+  function canvasWrite(canvas, data) {
+    var source = data || {};
+    var box = canvasPixelBox(source);
+    if (!box) return Promise.reject({ code: "CANVAS_INVALID_SIZE", message: "Pixel coordinates are invalid." });
+    var bytes = canvasBase64ToBytes(typeof source.data === "string" ? source.data : "");
+    if (bytes.length !== box.width * box.height * 4) {
+      return Promise.reject({ code: "CANVAS_INVALID_DATA", message: "data must hold width * height * 4 bytes." });
+    }
+    var ctx;
+    try {
+      ctx = canvas.getContext("2d");
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_CONTEXT", message: String(error && error.message || error) });
+    }
+    if (!ctx || typeof ctx.putImageData !== "function") {
+      return Promise.reject({ code: "CANVAS_UNSUPPORTED_METHOD", message: "putImageData is not a 2D context method." });
+    }
+    var image = null;
+    var ImageCtor = typeof ImageData === "function"
+      ? ImageData
+      : typeof window !== "undefined" && typeof window.ImageData === "function" ? window.ImageData : null;
+    if (ImageCtor) {
+      try {
+        image = new ImageCtor(new Uint8ClampedArray(bytes), box.width, box.height);
+      } catch (error) {
+        image = null;
+      }
+    }
+    if (!image && typeof ctx.createImageData === "function") {
+      image = ctx.createImageData(box.width, box.height);
+      for (var index = 0; index < bytes.length; index += 1) image.data[index] = bytes[index];
+    }
+    if (!image) {
+      return Promise.reject({ code: "CANVAS_UNSUPPORTED_METHOD", message: "This WebView cannot create ImageData." });
+    }
+    try {
+      ctx.putImageData(image, box.x, box.y);
+      return Promise.resolve({ width: box.width, height: box.height });
+    } catch (error) {
+      return Promise.reject({ code: "CANVAS_WRITE_FAILED", message: String(error && error.message || error) });
+    }
+  }
   var Canvas = base(
     ["type", "canvas-id", "disable-scroll", "hidpi"],
     CANVAS_CSS,
@@ -3087,6 +3192,8 @@
         }
         if (command === "draw") return canvasDraw(self, canvas, data.actions);
         if (command === "export") return canvasExport(canvas, data);
+        if (command === "read") return canvasRead(canvas, data);
+        if (command === "write") return canvasWrite(canvas, data);
         return Promise.reject({ code: "CANVAS_UNKNOWN_COMMAND", message: "Unknown canvas command " + command });
       };
     },

@@ -223,6 +223,40 @@ function userAgentFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that reads and writes canvas pixels through the legacy pixel API. */
+function pixelFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><canvas canvas-id="cv" id="cv"></canvas><button bindtap="onRead">Read</button><button bindtap="onWrite">Write</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onRead() {
+        wx.canvasGetImageData({
+          canvasId: "cv", x: 0, y: 0, width: 2, height: 1,
+          success: (res) => this.setData({ note: "read:" + Array.prototype.slice.call(res.data).join(",") }),
+          fail: (error) => this.setData({ note: "fail:" + error.code }),
+        });
+      },
+      onWrite() {
+        wx.canvasPutImageData({
+          canvasId: "cv", x: 0, y: 0, width: 2, height: 1,
+          data: new Uint8ClampedArray([1, 2, 3, 4, 5, 6, 7, 8]),
+          success: () => this.setData({ note: "written" }),
+          fail: (error) => this.setData({ note: "fail:" + error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`pixel fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -582,6 +616,70 @@ test("wx.getRendererUserAgent waits for the WebView UserAgent", async () => {
     patchedText(must(device.command("timers", { now: Date.now() }))),
     ["fail:API_UNSUPPORTED"],
   );
+});
+
+test("canvas image data reads and writes through the view bridge", async () => {
+  const device = createDeviceHost(config({ files: pixelFixture() }));
+  must(device.command("open", {}));
+
+  must(device.command("event", tap("onRead")));
+  await settle();
+  const readEnvelope = must(device.command("timers", { now: Date.now() }));
+  const readCommand = readEnvelope.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).command === "read",
+  );
+  assert.ok(readCommand, "expected a canvas read command");
+  const readPayload = readCommand.payload as OverlayCommand;
+  assert.equal(readPayload.tag, "canvas");
+  assert.equal(readPayload.target, "cv");
+  assert.deepEqual(readPayload.params, { x: 0, y: 0, width: 2, height: 1 });
+
+  const pixels = Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]);
+  must(
+    device.command(
+      "event",
+      commandReply(readPayload.commandId, {
+        ok: true,
+        result: { width: 2, height: 1, data: pixels.toString("base64") },
+      }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(
+    patchedText(must(device.command("timers", { now: Date.now() }))),
+    ["read:1,2,3,4,5,6,7,8"],
+  );
+
+  must(device.command("event", tap("onWrite")));
+  await settle();
+  const writeEnvelope = must(device.command("timers", { now: Date.now() }));
+  const writeCommand = writeEnvelope.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).command === "write",
+  );
+  assert.ok(writeCommand, "expected a canvas write command");
+  const writePayload = writeCommand.payload as OverlayCommand;
+  assert.equal(writePayload.tag, "canvas");
+  assert.equal(writePayload.target, "cv");
+  const written = writePayload.params as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    data: string;
+  };
+  assert.deepEqual(
+    { x: written.x, y: written.y, width: written.width, height: written.height },
+    { x: 0, y: 0, width: 2, height: 1 },
+  );
+  assert.equal(Buffer.from(written.data, "base64").toString("hex"), "0102030405060708");
+  must(
+    device.command(
+      "event",
+      commandReply(writePayload.commandId, { ok: true, result: { width: 2, height: 1 } }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["written"]);
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

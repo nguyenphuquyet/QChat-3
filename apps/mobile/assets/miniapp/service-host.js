@@ -6640,6 +6640,73 @@ true;`;
     if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);
     return promise;
   };
+  // wx.canvasGetImageData and wx.canvasPutImageData are the legacy canvas
+  // pixel APIs. Pixels cross the bridge as base64; the WebView is the only
+  // owner of the bitmap, so a missing 2D pixel API fails instead of inventing
+  // transparent pixels.
+  function canvasPixelTarget(opts) {
+    if (opts.canvas && typeof opts.canvas.__qchatTarget === "string") return opts.canvas.__qchatTarget;
+    if (typeof opts.canvasId === "string") return opts.canvasId;
+    return "";
+  }
+  function canvasPixelBox(opts) {
+    var x = Number(opts.x);
+    var y = Number(opts.y);
+    var width = Number(opts.width);
+    var height = Number(opts.height);
+    if (!isFinite(x) || !isFinite(y) || !isFinite(width) || !isFinite(height) ||
+        width <= 0 || height <= 0 || Math.floor(width) !== width || Math.floor(height) !== height) {
+      throw { code: "API_INVALID_ARGUMENT", message: "x, y, width and height must be valid pixel coordinates." };
+    }
+    return { x: x, y: y, width: width, height: height };
+  }
+  wx.canvasGetImageData = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var target = canvasPixelTarget(opts);
+    if (target.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId or canvas is required." };
+    }
+    var box = canvasPixelBox(opts);
+    var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
+      ? opts.canvas.__qchatFlush()
+      : Promise.resolve();
+    var promise = flush.then(function () {
+      return asyncCall("qchat.canvas", { target: target, read: box });
+    }).then(function (reply) {
+      var bytes = reply && typeof reply.data === "string" ? base64Decode(reply.data) : [];
+      if (bytes.length !== box.width * box.height * 4) {
+        throw { code: "API_FAILED", message: "The WebView returned no usable pixel data." };
+      }
+      return { width: box.width, height: box.height, data: new Uint8ClampedArray(bytes) };
+    });
+    if (typeof opts.success === "function") promise.then(opts.success, opts.fail);
+    if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);
+    return promise;
+  };
+  wx.canvasPutImageData = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var target = canvasPixelTarget(opts);
+    if (target.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "canvasId or canvas is required." };
+    }
+    var box = canvasPixelBox(opts);
+    var bytes = bytesOf(opts.data);
+    if (bytes.length !== box.width * box.height * 4) {
+      throw { code: "API_INVALID_ARGUMENT", message: "data must hold width * height * 4 bytes." };
+    }
+    var flush = opts.canvas && typeof opts.canvas.__qchatFlush === "function"
+      ? opts.canvas.__qchatFlush()
+      : Promise.resolve();
+    var promise = flush.then(function () {
+      return asyncCall("qchat.canvas", {
+        target: target,
+        write: { x: box.x, y: box.y, width: box.width, height: box.height, data: base64Encode(bytes) }
+      });
+    }).then(function () { return undefined; });
+    if (typeof opts.success === "function") promise.then(opts.success, opts.fail);
+    if (typeof opts.complete === "function") promise.then(opts.complete, opts.complete);
+    return promise;
+  };
   wx.createCameraContext = function () {
     var context = {};
     context.takePhoto = function (options) {
@@ -8557,6 +8624,18 @@ true;`;
             return { error: { code: "API_INVALID_ARGUMENT", message: "export must be an object." } };
           }
           return { command: { commandId, tag: "canvas", target, command: "export", params: params.export } };
+        }
+        if (params.read !== void 0) {
+          if (!isRecord2(params.read)) {
+            return { error: { code: "API_INVALID_ARGUMENT", message: "read must be an object." } };
+          }
+          return { command: { commandId, tag: "canvas", target, command: "read", params: params.read } };
+        }
+        if (params.write !== void 0) {
+          if (!isRecord2(params.write)) {
+            return { error: { code: "API_INVALID_ARGUMENT", message: "write must be an object." } };
+          }
+          return { command: { commandId, tag: "canvas", target, command: "write", params: params.write } };
         }
         if (!Array.isArray(params.actions)) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "actions must be an array." } };

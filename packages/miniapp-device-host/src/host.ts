@@ -993,6 +993,18 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { command: { commandId, tag: "canvas", target, command: "export", params: params.export } };
       }
+      if (params.read !== undefined) {
+        if (!isRecord(params.read)) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "read must be an object." } };
+        }
+        return { command: { commandId, tag: "canvas", target, command: "read", params: params.read } };
+      }
+      if (params.write !== undefined) {
+        if (!isRecord(params.write)) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "write must be an object." } };
+        }
+        return { command: { commandId, tag: "canvas", target, command: "write", params: params.write } };
+      }
       if (!Array.isArray(params.actions)) {
         return { error: { code: "API_INVALID_ARGUMENT", message: "actions must be an array." } };
       }

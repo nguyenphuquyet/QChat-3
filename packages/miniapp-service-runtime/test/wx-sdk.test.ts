@@ -1548,3 +1548,72 @@ test("SelectorQuery.selectNode behaves like the select it was renamed to", async
     tag: "wx-view", left: 1, top: 2, width: 3, height: 4,
   });
 });
+
+test("canvas image data crosses the bridge as base64", async () => {
+  const h = createHarness();
+  const pixels = Buffer.from([255, 0, 0, 255, 0, 255, 0, 255]);
+  h.evaluate(`
+    globalThis.__pixels = "pending";
+    globalThis.__pixelCallbacks = [];
+    wx.canvasGetImageData({
+      canvasId: "cv",
+      x: 1, y: 2, width: 2, height: 1,
+      success: function (res) {
+        globalThis.__pixels = {
+          width: res.width,
+          height: res.height,
+          data: Array.prototype.slice.call(res.data),
+        };
+      },
+      complete: function () { __pixelCallbacks.push("complete"); },
+    });
+  `);
+  await settle();
+  const read = h.messages.at(-1);
+  assert.equal(read?.payload.method, "qchat.canvas");
+  const readParams = plain(read?.payload.params) as Record<string, unknown>;
+  assert.equal(readParams.target, "cv");
+  assert.deepEqual(readParams.read, { x: 1, y: 2, width: 2, height: 1 });
+  h.respond(String(read?.payload.id), {
+    ok: true,
+    result: { width: 2, height: 1, data: pixels.toString("base64") },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__pixels")), {
+    width: 2, height: 1, data: [255, 0, 0, 255, 0, 255, 0, 255],
+  });
+  assert.deepEqual(plain(h.read("__pixelCallbacks")), ["complete"]);
+
+  h.evaluate(`
+    globalThis.__write = "pending";
+    wx.canvasPutImageData({
+      canvasId: "cv",
+      x: 1, y: 2, width: 2, height: 1,
+      data: new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255]),
+      success: function () { globalThis.__write = "done"; },
+    });
+  `);
+  await settle();
+  const write = h.messages.at(-1);
+  const writeParams = plain(write?.payload.params) as Record<string, unknown>;
+  assert.equal(writeParams.target, "cv");
+  const box = writeParams.write as Record<string, unknown>;
+  assert.deepEqual(
+    { x: box.x, y: box.y, width: box.width, height: box.height },
+    { x: 1, y: 2, width: 2, height: 1 },
+  );
+  assert.equal(Buffer.from(String(box.data), "base64").toString("hex"), pixels.toString("hex"));
+  h.respond(String(write?.payload.id), { ok: true, result: { width: 2, height: 1 } });
+  await settle();
+  await settle();
+  assert.equal(h.read("__write"), "done");
+
+  // An empty rectangle and a mismatched pixel buffer are invalid arguments.
+  h.evaluate(`
+    globalThis.__pixelErrors = [];
+    try { wx.canvasGetImageData({ canvasId: "cv", x: 0, y: 0, width: 0, height: 1 }); } catch (error) { __pixelErrors.push(error.code); }
+    try { wx.canvasPutImageData({ canvasId: "cv", x: 0, y: 0, width: 2, height: 1, data: [1, 2, 3] }); } catch (error) { __pixelErrors.push(error.code); }
+  `);
+  assert.deepEqual(plain(h.read("__pixelErrors")), ["API_INVALID_ARGUMENT", "API_INVALID_ARGUMENT"]);
+});
