@@ -58,6 +58,7 @@ import {
   type ScannerAdapter,
   type SocketAdapter,
   type StorageAdapter,
+  type TaskEventName,
   type ThemeControl,
   type TransferAdapter,
 } from "@qchat/miniapp-service-runtime";
@@ -830,7 +831,7 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     login: options.login,
     onViewCommand: view.command ? (command) => view.command!(command) : undefined,
     notifyTask(taskId, event, data) {
-      ensure(sdk.taskEvent(taskId, event as "progress" | "open" | "message" | "close" | "error", data), `task ${event}`);
+      ensure(sdk.taskEvent(taskId, event as TaskEventName, data), `task ${event}`);
     },
     emit(event, payload) {
       const entry: HostEvent = { event, payload: structuredClone(payload) };

@@ -16,6 +16,12 @@ export interface NetworkRequest {
   timeoutMs: number;
   /** Hard cap the adapter must enforce while reading the response. */
   maxBytes: number;
+  /** Aborts the transfer; the API host uses it for `RequestTask.abort()`. */
+  signal?: AbortSignal;
+  /** Called once the response headers are known, before the body. */
+  onHeaders?: (header: Record<string, string>) => void;
+  /** Called for each body chunk, only when the page enabled chunked mode. */
+  onChunk?: (chunk: Uint8Array) => void;
 }
 
 export interface NetworkResponse {
@@ -46,6 +52,8 @@ export function createFetchNetworkAdapter(): NetworkAdapter {
     async request(request) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), request.timeoutMs);
+      const onAbort = () => controller.abort();
+      request.signal?.addEventListener("abort", onAbort);
       try {
         const response = await fetch(request.url, {
           method: request.method,
@@ -58,6 +66,7 @@ export function createFetchNetworkAdapter(): NetworkAdapter {
         response.headers.forEach((value, name) => {
           header[name.toLowerCase()] = value;
         });
+        request.onHeaders?.(header);
 
         const reader = response.body?.getReader();
         if (!reader) return { statusCode: response.status, header, body: "" };
@@ -71,6 +80,7 @@ export function createFetchNetworkAdapter(): NetworkAdapter {
             await reader.cancel();
             throw new NetworkAdapterError("NETWORK_RESPONSE_TOO_LARGE", "The response exceeds the size limit.");
           }
+          request.onChunk?.(value);
           chunks.push(value);
         }
         const merged = new Uint8Array(received);
@@ -82,10 +92,14 @@ export function createFetchNetworkAdapter(): NetworkAdapter {
         return { statusCode: response.status, header, body: new TextDecoder().decode(merged) };
       } catch (cause) {
         if (cause instanceof NetworkAdapterError) throw cause;
+        // An external abort is the page cancelling the task; the host has
+        // already answered that call, so the raw case is enough.
+        if (request.signal?.aborted) throw cause;
         if (controller.signal.aborted) throw new NetworkAdapterError("NETWORK_TIMEOUT", "The request timed out.");
         throw cause;
       } finally {
         clearTimeout(timer);
+        request.signal?.removeEventListener("abort", onAbort);
       }
     },
   };

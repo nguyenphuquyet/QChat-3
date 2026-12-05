@@ -1282,9 +1282,52 @@ test("audio interruptions reach the page listeners and reject a bad payload", ()
   assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
 });
 
+test("socket task events reach the page listeners inside the engine", () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="status">{{status}}</text><text class="message">{{message}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { status: "none", message: "" },
+      onLoad() {
+        var task = wx.connectSocket({ url: "wss://api.example.com/ws" });
+        task.onOpen(() => this.setData({ status: "open" }));
+        task.onMessage((res) => this.setData({ message: res.data }));
+        task.onClose((res) => this.setData({ status: "close:" + res.code }));
+        task.onError(() => this.setData({ status: "error" }));
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(JSON.stringify(built.diagnostics));
+  const device = host({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } });
+
+  const opened = must(device.command("open", {}));
+  const request = opened.messages.find(
+    (entry) => entry.kind === "host.request" && (entry.payload as { method?: string }).method === "wx.connectSocket",
+  );
+  assert.ok(request, "expected a connectSocket host.request");
+  const taskId = (request.payload as unknown as { params: { taskId: string } }).params.taskId;
+
+  assert.deepEqual(patchedText(must(device.command("taskEvent", { taskId, event: "open", data: {} }))), ["open"]);
+  assert.deepEqual(
+    patchedText(must(device.command("taskEvent", { taskId, event: "message", data: { data: "hello", isBinary: false } }))),
+    ["hello"],
+  );
+  assert.deepEqual(
+    patchedText(must(device.command("taskEvent", { taskId, event: "close", data: { code: 1001, reason: "bye" } }))),
+    ["close:1001"],
+  );
+
+  const bad = device.command("taskEvent", { taskId, event: "bogus", data: {} });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error?.code, "BRIDGE_INVALID_MESSAGE");
+});
+
 test("an auto app follows the host theme", () => {
-  const files = fixture();
-  const app = JSON.parse(files["app.json"] as string) as Record<string, unknown>;
+  const files = fixture();  const app = JSON.parse(files["app.json"] as string) as Record<string, unknown>;
   app.qxColorScheme = "auto";
   files["app.json"] = JSON.stringify(app);
   const device = createDeviceHost(config({ files, theme: "dark" }));

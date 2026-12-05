@@ -17,18 +17,18 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 182 | pass |
+| `@qchat/miniapp-service-runtime` | 193 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
 | `@qchat/miniapp-view-web` | 75 | pass |
-| `@qchat/miniapp-device-host` | 69 | pass |
+| `@qchat/miniapp-device-host` | 71 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **740** | **fail 0** |
+| **Tổng** | **753** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
-`apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
-`MiniAppServiceHost`, gồm bốn test cho `onSaveExitState` và một test cho
-`realtimeLog`) và `apps/mobile/test/miniapp_exit_state_test.dart` (5 test cho
-store).
+`apps/mobile/test/miniapp_service_host_test.dart` (34 test cho
+`MiniAppServiceHost`, gồm bốn test cho `onSaveExitState`, một test cho
+`realtimeLog` và bốn test cho cầu nối mạng/socket) và
+`apps/mobile/test/miniapp_exit_state_test.dart` (5 test cho store).
 
 Test hành vi mới trong lượt này:
 
@@ -147,7 +147,8 @@ Test hành vi mới trong lượt này:
   paint/package/resource; `PerformanceObserver` giao một batch bất đồng bộ mỗi
   timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có
   `supportedEntryTypes` và `disconnect`; buffer mặc định 30 entry, giảm thì bỏ
-  entry cũ nhất; `wx.reportPerformance` vẫn `MISSING` (cần backend WeChat).
+  entry cũ nhất; `wx.reportPerformance` là `BLOCKED` `EXTERNAL_SERVICE_REQUIRED`
+  (cần backend giám sát hiệu năng của WeChat).
 - Crypto PHASE 2: `wx.getUserCryptoManager` trả một singleton; `getRandomValues`
   kiểm tra `length` 1-262144, gửi `qchat.cryptoRandom` tới device host, host phát
   `system` view command `randomValues`, view-web điền byte bằng
@@ -180,22 +181,22 @@ Test hành vi mới trong lượt này:
 
 Số liệu lấy từ inventory JSON tại thời điểm viết.
 
-| Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 76 | 18 | 12 | 4 | 6 | 1 | 0 |
-| 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
-| 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
-| 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
-| 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
-| 6. Storage & Analytics | 39 | 14 | 0 | 25 | 0 | 0 | 0 | 0 |
-| 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 8. Media | 139 | 14 | 0 | 125 | 0 | 0 | 0 | 0 |
-| 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
-| 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
-| 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 18 | 1 | 8 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **333** | **20** | **426** | **44** | **41** | **61** | **3** |
+| Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0. Hàm toàn cục / framework | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
+| 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
+| 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 |
+| 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 |
+| 4. Mạng | 71 | 14 | 11 | 0 | 46 | 0 | 0 | 0 | 0 |
+| 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
+| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 23 | 0 | 0 | 0 | 0 |
+| 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 |
+| 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 |
+| 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 1 |
+| 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
+| 12. WXML & Third-party | 33 | 19 | 0 | 0 | 8 | 1 | 2 | 2 | 1 |
+| **Tổng** | **928** | **337** | **17** | **21** | **400** | **46** | **41** | **63** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -216,7 +217,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   `wx.batchGetStorageSync`/`wx.batchGetStorage` chạy trên đúng các host call
   một-key, theo thứ tự `kvList`/`keyList`.
 - **Network/Transfer**: request/upload/download/socket ở tầng runtime và task
-  progress; WebSocket lifecycle.
+  progress; WebSocket lifecycle; `RequestTask` có abort/header/chunk; trên thiết
+  bị Dart sở hữu HTTP/WebSocket qua `dart:io` với chính sách riêng, không dùng
+  `fetch()` của WebView; sáu API socket toàn cục cũ dùng `SocketTask` gần nhất.
 - **UI**: toast/hideToast/loading/hideLoading được device host trả lời ngay và
   WebView vẽ trong chrome qua `view.command` tag `overlay`; modal/action sheet
   cũng do WebView vẽ và page call chờ câu trả lời của người dùng; nav bar color
@@ -270,7 +273,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | --- | --- | --- |
 | Nav bar, tab bar cấp app và nền trang đã được WebView vẽ | `wx-navigation-bar`, `wx-tab-bar` và background dùng `view.chrome`; tab bar chỉ hiện trên trang khai báo | Đã xong; `getTabBar` (custom tab bar component) còn `MISSING` |
 | `tabBar.custom: true` không vẽ tab bar host | App component phải tự vẽ; API tab bar trả `NAVIGATION_NO_TAB_BAR` | Cố ý, khớp WeChat |
-| `wx.request` trả Promise; `RequestTask` chỉ có một phần | `onHeadersReceived`, `onChunkReceived`, `off*` chưa có | `MISSING` PHASE 4 |
+| `wx.request` trả `RequestTask` thật | `abort`, `onHeadersReceived`/`offHeadersReceived`, `onChunkReceived`/`offChunkReceived` chạy ở Service Runtime và đi qua cầu nối HTTP của thiết bị (không `fetch()` của WebView); chunk chỉ khi `enableChunked` | `IMPLEMENTED`; cầu nối mới chạy loopback test, chưa chạy trên máy thật |
+| Sáu API socket toàn cục cũ dùng `SocketTask` gần nhất | `wx.sendSocketMessage`, `wx.onSocketOpen`/`onSocketMessage`/`onSocketError`/`onSocketClose`, `wx.closeSocket`; gọi khi chưa có socket bị reject `API_INVALID_ARGUMENT` | `IMPLEMENTED`; chưa chạy trên máy thật |
 | Download/Upload task thiếu `onHeadersReceived`, `off*` | Ứng dụng dựa vào header/progress nâng cao không chạy | `MISSING` PHASE 4 |
 | `createInnerAudioContext`, `getFileSystemManager` ném `API_UNSUPPORTED` | Âm thanh và FS chưa dùng được | `MISSING` |
 | Toast/loading đã được WebView vẽ | `wx.showToast`/`wx.hideToast`/`wx.showLoading`/`wx.hideLoading` đi qua `view.command` tag `overlay`; một page transition xoá overlay | Đã xong; chưa xác minh trên thiết bị |
@@ -284,7 +288,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `wx.requestIdleCallback` không phải idle thật | Service Runtime là script context nên callback chạy trên timer 1 ms với ngân sách cố định 50 ms; `timeRemaining()` là ước lượng, không phải đồng hồ rảnh của trình duyệt | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | Realtime log không có backend WeChat | Mỗi dòng tới device host rồi Dart `onLog`; filter là metadata gửi kèm chứ không lọc phía server; bộ đệm 5 KiB/200 dòng là bản sao giới hạn của WeChat, dòng vượt bị bỏ | Giới hạn của WebView-first; chưa xác minh trên thiết bị |
 | Route event chỉ phát cho tuyến đã khai báo mà host thực thi | Một lần điều hướng bị host từ chối (sai URL, sai tab rule) không phát `onBeforeAppRoute`/`onAppRoute`; `openType` của lần mở đầu là `appLaunch`; `webviewId` lấy từ số của page id | Cố ý; ghi trong PROGRESS B |
-| Dart host chỉ còn là fallback cho `wx.showToast` và `wx.exitMiniProgram` | Network/media/location thật trên thiết bị chưa chạy | MISSING host capability |
+| Dart host đã có cầu nối HTTP và WebSocket thật | Network đi qua `dart:io` với chính sách HTTPS/WSS, header cấm, timeout và trần 10 MiB; media/location vẫn là adapter Node hoặc `MISSING` trên thiết bị | `IMPLEMENTED`; mới chạy loopback test, chưa chạy trên máy thật |
 | `createMediaQueryObserver` đọc cửa sổ thật của host | So khớp `min/maxWidth`, `min/maxHeight`, `width`, `height`, `orientation`; View Runtime báo `onResize` thì observer đánh giá lại và chỉ phát khi `matches` đổi | `VERIFIED`; chưa xác minh trên thiết bị |
 | Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
 | Batch storage chỉ atomic theo từng key | Lô lỗi giữa đường để lại các key đã ghi trước đó; async `wx.batchGetStorage` trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload, `dataList` theo thứ tự `keyList` và rỗng cho key thiếu | Cố ý; ghi trong PROGRESS B |
@@ -326,16 +330,18 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 335/928 entry ở mức hành vi, 6 entry khác đã đi hết chuỗi
+Runtime đã chứng minh 337/928 entry ở mức hành vi, 17 entry khác đã đi hết chuỗi
 nhưng chờ xác minh thiết bị (`IMPLEMENTED`). Phần lớn còn lại là
-`MISSING` (413), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+`MISSING` (400), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
 nhóm cần adapter host thật; 46 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
 font dựng sẵn, restart phiên, backend hiệu năng và dịch vụ user encryptkey của
 WeChat), 41 `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat,
 cập nhật client, plugin marketplace và referrer page) và 63 `DEFERRED` (thanh
-toán, share/chat WeChat, preDownloadSubpackage, nhóm phase sau). PHASE 2 và
-PHASE 3 đã đóng: `wx.reportPerformance` là `BLOCKED` `EXTERNAL_SERVICE_REQUIRED`
-và `wx.restartMiniProgram` là `BLOCKED` `PLATFORM_LIMITATION` vì host chưa có
-đường dispose rồi dựng lại cả service engine và WebView. Báo cáo này không
-tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng khi không còn `MISSING` trong
-phạm vi của chúng.
+toán, share/chat WeChat, preDownloadSubpackage, nhóm phase sau). PHASE 2, PHASE 3
+và PHASE 5 đã đóng; PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ và
+`createBufferURL`/`revokeBufferURL` đã xong, còn mDNS/TCP/UDP, background fetch,
+CacheManager, Analytics và file system. `wx.reportPerformance` là `BLOCKED`
+`EXTERNAL_SERVICE_REQUIRED` và `wx.restartMiniProgram` là `BLOCKED`
+`PLATFORM_LIMITATION` vì host chưa có đường dispose rồi dựng lại cả service engine
+và WebView. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng
+khi không còn `MISSING` trong phạm vi của chúng.

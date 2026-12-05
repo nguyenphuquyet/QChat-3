@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/features/miniapps_host/miniapp_exit_state.dart';
 import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
+import 'package:qchat/features/miniapps_host/miniapp_network.dart';
 import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
+import 'package:qchat/features/miniapps_host/miniapp_socket.dart';
 
 /// One command the Dart host sent to the fake bundle.
 class _Command {
@@ -120,6 +123,8 @@ class _Harness {
     this.onLog,
     bool canClose = true,
     Map<String, Object?>? exitState,
+    MiniAppNetworkClient? network,
+    MiniAppSocketClient? socket,
   }) : fake = _FakeHost(responder: responder) {
     config = MiniAppHostConfig(
       appId: 'com.example.hello',
@@ -142,6 +147,8 @@ class _Harness {
       onPageMeta: onPageMeta,
       onExitState: onExitState,
       onLog: onLog,
+      network: network,
+      socket: socket,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -200,11 +207,57 @@ Map<String, Object?> _pageMetaMessage(Object? meta) => <String, Object?>{
   'payload': <String, Object?>{'pageId': 'p1', 'meta': meta},
 };
 
+/// One `host.request` the fake bundle emits while handling `open`.
+Map<String, Object?> _hostRequest(
+  String id,
+  String method,
+  Map<String, Object?> params,
+) => <String, Object?>{
+  'kind': 'host.request',
+  'payload': <String, Object?>{'id': id, 'method': method, 'params': params},
+};
+
+/// The decoded `respond` the Dart host sent for [id].
+Map<String, Object?> _responseFor(_Harness h, String id) {
+  for (final command in h.fake.commands.reversed) {
+    if (command.name != 'respond') continue;
+    if (command.payload['id'] != id) continue;
+    return command.payload['response']! as Map<String, Object?>;
+  }
+  throw StateError('no respond recorded for $id');
+}
+
+/// The last `taskEvent` command for [event], or null.
+Map<String, Object?>? _taskEvent(_Harness h, String event) {
+  for (final command in h.fake.commands.reversed) {
+    if (command.name == 'taskEvent' && command.payload['event'] == event) {
+      return command.payload;
+    }
+  }
+  return null;
+}
+
+/// A loopback server that answers every request with [handler].
+Future<HttpServer> _serveLoopback(
+  Future<void> Function(HttpRequest request) handler,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) {
+    handler(request).catchError((Object _) {});
+  });
+  return server;
+}
+
+/// Wait for queued socket events to reach the fake engine.
+Future<void> _settle() =>
+    Future<void>.delayed(const Duration(milliseconds: 50));
+
 void main() {
   test('boots with the config and opens the entry page once', () async {
     final h = _Harness();
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.fake.bundleEvaluated, isTrue);
     expect(h.fake.names, <String>['boot', 'open']);
@@ -223,6 +276,7 @@ void main() {
     await h.host.start(h.bridge);
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.fake.names, <String>['boot', 'open']);
   });
@@ -235,6 +289,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.sent, hasLength(1));
     final message = h.message(0);
@@ -275,6 +330,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.sent, hasLength(1));
     final message = h.message(0);
@@ -289,6 +345,7 @@ void main() {
     final h = _Harness();
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     await h.host.event(<String, Object?>{
       'handler': 'onTap',
@@ -323,6 +380,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.storage.values['k'], 'v');
     expect(h.storage.operations, <String>['set:k']);
@@ -347,6 +405,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.toasts, <String>['Saved']);
     final respond = h.fake.commands.last;
@@ -367,8 +426,8 @@ void main() {
                   'kind': 'host.request',
                   'payload': <String, Object?>{
                     'id': 's2',
-                    'method': 'wx.request',
-                    'params': <String, Object?>{'url': 'https://example.test'},
+                    'method': 'wx.scanCode',
+                    'params': <String, Object?>{},
                   },
                 },
               ],
@@ -377,6 +436,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     final respond = h.fake.commands.last;
     expect(respond.name, 'respond');
@@ -397,6 +457,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(h.fake.names, contains('timers'));
@@ -504,6 +565,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     await h.host.setTheme('dark');
     expect(h.fake.commands.last.name, 'theme');
@@ -533,6 +595,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(metas, hasLength(1));
     final meta = metas.single;
@@ -562,6 +625,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     // Every value was unusable, so the host has no metadata rather than a
     // half-filled object with a guessed colour or style.
@@ -585,6 +649,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(metas, hasLength(2));
     expect(metas.first?.backgroundColor, '#101010');
@@ -618,6 +683,8 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
+    await _settle();
 
     final responses = h.fake.commands
         .where((command) => command.name == 'respond')
@@ -651,6 +718,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     final response = h.fake.commands.last.payload['response']!
         as Map<String, Object?>;
@@ -671,6 +739,7 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(h.fake.commands.first.payload['exitState'], <String, Object?>{
       'route': 'pages/index/index',
@@ -796,7 +865,434 @@ void main() {
     );
     await h.host.start(h.bridge);
     addTearDown(h.dispose);
+    await _settle();
 
     expect(logs, <String>['warn:[net] status=500', 'info:plain']);
+  });
+
+  test('wx.request returns the real status, headers, JSON body and cookies',
+      () async {
+    final server = await _serveLoopback((request) async {
+      request.response
+        ..statusCode = 201
+        ..headers.set('content-type', 'application/json')
+        ..headers.add('set-cookie', 'sid=abc')
+        ..write('{"ok":true}');
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      network: MiniAppNetworkClient(allowInsecureLoopback: true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('s10', 'wx.request', <String, Object?>{
+                  'url': 'http://127.0.0.1:${server.port}/hello',
+                  'method': 'POST',
+                  'data': <String, Object?>{'a': 1},
+                  'timeout': 2000,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 's10');
+    expect(response['ok'], isTrue);
+    final result = response['result']! as Map<String, Object?>;
+    expect(result['statusCode'], 201);
+    expect(result['data'], <String, Object?>{'ok': true});
+    expect(
+      (result['header']! as Map<String, Object?>)['content-type'],
+      'application/json',
+    );
+    expect(result['cookies'], <String>['sid=abc']);
+  });
+
+  test('wx.request refuses plain HTTP without the loopback allowance', () async {
+    final server = await _serveLoopback((request) async {
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      // The default client is production policy: HTTPS only.
+      network: MiniAppNetworkClient(),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('s11', 'wx.request', <String, Object?>{
+                  'url': 'http://127.0.0.1:${server.port}/',
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 's11');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'NETWORK_HTTPS_REQUIRED',
+    );
+  });
+
+  test('wx.request reports a timeout instead of an empty success', () async {
+    final server = await _serveLoopback((request) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      network: MiniAppNetworkClient(allowInsecureLoopback: true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('s12', 'wx.request', <String, Object?>{
+                  'url': 'http://127.0.0.1:${server.port}/slow',
+                  'timeout': 20,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 's12');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'NETWORK_TIMEOUT',
+    );
+  });
+
+  test('wx.request rejects a response over the host byte cap', () async {
+    final server = await _serveLoopback((request) async {
+      request.response
+        ..headers.set('content-type', 'text/plain')
+        ..write('x' * 128);
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      network: MiniAppNetworkClient(
+        allowInsecureLoopback: true,
+        maxResponseBytes: 8,
+      ),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('s13', 'wx.request', <String, Object?>{
+                  'url': 'http://127.0.0.1:${server.port}/big',
+                  'timeout': 2000,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 's13');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'NETWORK_RESPONSE_TOO_LARGE',
+    );
+  });
+
+  test('wx.connectSocket opens, sends, receives and closes through task events',
+      () async {
+    final received = <String>[];
+    final server = await _serveLoopback((request) async {
+      final ws = await WebSocketTransformer.upgrade(request);
+      ws.listen((data) {
+        received.add('$data');
+        ws.add('echo:$data');
+      });
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      socket: MiniAppSocketClient(allowInsecureLoopback: true),
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('c1', 'wx.connectSocket', <String, Object?>{
+                'url': 'ws://127.0.0.1:${server.port}/ws',
+                'taskId': 'w1',
+                'timeout': 2000,
+              }),
+            ],
+          );
+        }
+        if (name == 'event') {
+          final handler = payload['handler'];
+          if (handler == 'send') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('c2', 'qchat.task', <String, Object?>{
+                  'taskId': 'w1',
+                  'op': 'send',
+                  'data': 'ping',
+                }),
+              ],
+            );
+          }
+          if (handler == 'close') {
+            return _envelope(
+              messages: <Object?>[
+                _hostRequest('c3', 'qchat.task', <String, Object?>{
+                  'taskId': 'w1',
+                  'op': 'close',
+                  'code': 1001,
+                  'reason': 'bye',
+                }),
+              ],
+            );
+          }
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+    await _settle();
+
+    expect(_responseFor(h, 'c1')['ok'], isTrue);
+    final open = _taskEvent(h, 'open');
+    expect(open, isNotNull);
+    expect(open!['taskId'], 'w1');
+
+    await h.host.event(<String, Object?>{'handler': 'send', 'type': 'tap'});
+    await _settle();
+    expect(received, <String>['ping']);
+    expect(_responseFor(h, 'c2')['ok'], isTrue);
+    final message = _taskEvent(h, 'message');
+    expect(message, isNotNull);
+    final messageData = message!['data']! as Map<String, Object?>;
+    expect(messageData['data'], 'echo:ping');
+    expect(messageData['isBinary'], isFalse);
+
+    await h.host.event(<String, Object?>{'handler': 'close', 'type': 'tap'});
+    await _settle();
+    expect(_responseFor(h, 'c3')['ok'], isTrue);
+    final close = _taskEvent(h, 'close');
+    expect(close, isNotNull);
+    final closeData = close!['data']! as Map<String, Object?>;
+    expect(closeData['code'], 1001);
+  });
+
+  test('wx.connectSocket refuses a non-WSS URL', () async {
+    final h = _Harness(
+      socket: MiniAppSocketClient(),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('c10', 'wx.connectSocket', <String, Object?>{
+                  'url': 'ws://example.test/ws',
+                  'taskId': 'w2',
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 'c10');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'NETWORK_HTTPS_REQUIRED',
+    );
+    expect(_taskEvent(h, 'open'), isNull);
+  });
+
+  test('wx.connectSocket reports a refused handshake instead of a fake open',
+      () async {
+    // A plain HTTP server that never upgrades: the WebSocket handshake fails.
+    final server = await _serveLoopback((request) async {
+      request.response
+        ..statusCode = 200
+        ..write('not a websocket');
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      socket: MiniAppSocketClient(allowInsecureLoopback: true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('c11', 'wx.connectSocket', <String, Object?>{
+                  'url': 'ws://127.0.0.1:${server.port}/ws',
+                  'taskId': 'w3',
+                  'timeout': 1000,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 'c11');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_FAILED',
+    );
+    expect(_taskEvent(h, 'open'), isNull);
+  });
+
+  test('qchat.task refuses an operation when the task is not running', () async {
+    final h = _Harness(
+      socket: MiniAppSocketClient(allowInsecureLoopback: true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('c12', 'qchat.task', <String, Object?>{
+                  'taskId': 'w9',
+                  'op': 'send',
+                  'data': 'x',
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 'c12');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_INVALID_ARGUMENT',
+    );
+  });
+
+  test('wx.request forwards headers and chunked body events to the task',
+      () async {
+    final server = await _serveLoopback((request) async {
+      request.response
+        ..statusCode = 200
+        ..headers.set('content-type', 'text/plain')
+        ..headers.set('x-trace', 't');
+      request.response.add(utf8.encode('hel'));
+      await request.response.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      request.response.add(utf8.encode('lo'));
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      network: MiniAppNetworkClient(allowInsecureLoopback: true),
+      responder: (name, payload) => name == 'open'
+          ? _envelope(
+              messages: <Object?>[
+                _hostRequest('r1', 'wx.request', <String, Object?>{
+                  'url': 'http://127.0.0.1:${server.port}/stream',
+                  'taskId': 'r1',
+                  'enableChunked': true,
+                  'timeout': 2000,
+                }),
+              ],
+            )
+          : _envelope(),
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 'r1');
+    expect(response['ok'], isTrue);
+    expect((response['result']! as Map<String, Object?>)['data'], 'hello');
+
+    final headers = _taskEvent(h, 'headersReceived');
+    expect(headers, isNotNull);
+    expect(
+      ((headers!['data']! as Map<String, Object?>)['header']!
+          as Map<String, Object?>)['x-trace'],
+      't',
+    );
+
+    final chunks = <String>[];
+    for (final command in h.fake.commands) {
+      if (command.name != 'taskEvent') continue;
+      if (command.payload['event'] != 'chunkReceived') continue;
+      final data = command.payload['data']! as Map<String, Object?>;
+      chunks.add(utf8.decode(base64Decode(data['data']! as String)));
+    }
+    expect(chunks.join(), 'hello');
+  });
+
+  test('qchat.task abort cancels an in-flight request and answers API_CANCELLED',
+      () async {
+    final server = await _serveLoopback((request) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await request.response.close();
+    });
+    addTearDown(server.close);
+
+    final h = _Harness(
+      network: MiniAppNetworkClient(allowInsecureLoopback: true),
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('r2', 'wx.request', <String, Object?>{
+                'url': 'http://127.0.0.1:${server.port}/slow',
+                'taskId': 'r2',
+                'timeout': 5000,
+              }),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'abort') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('c2', 'qchat.task', <String, Object?>{
+                'taskId': 'r2',
+                'op': 'abort',
+              }),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    await h.host.event(<String, Object?>{'handler': 'abort', 'type': 'tap'});
+    await _settle();
+
+    expect(_responseFor(h, 'c2')['ok'], isTrue);
+    final cancelled = _responseFor(h, 'r2');
+    expect(cancelled['ok'], isFalse);
+    expect(
+      (cancelled['error']! as Map<String, Object?>)['code'],
+      'API_CANCELLED',
+    );
   });
 }

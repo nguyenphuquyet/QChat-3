@@ -27,7 +27,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
-| PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 30 | 11 | 0 | 124 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
@@ -49,12 +49,19 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   một-key, theo thứ tự `kvList`/`keyList`, dừng ở lỗi đầu tiên.
 - **Network**: `request` qua transport host với domain allowlist, timeout, giới
   hạn kích thước; upload/download có task và progress; WebSocket có lifecycle.
+  Trên thiết bị, Dart sở hữu HTTP/WebSocket (`dart:io`) chứ không dùng `fetch()`
+  của WebView; RequestTask có `abort`, `onHeadersReceived`/`offHeadersReceived`,
+  `onChunkReceived`/`offChunkReceived` (chunk chỉ khi `enableChunked`), và sáu API
+  socket toàn cục cũ dùng `SocketTask` gần nhất. Các đường này là `IMPLEMENTED`
+  vì mới chạy bằng loopback test, chưa chạy trên máy thật.
 - **UI**: toast/modal/loading/action sheet là host event có kết quả; navigation bar
   color và tab bar style là host event.
 - **System/Basic**: `getSystemInfo(Sync/Async)`, `getDeviceInfo`,
   `getAppBaseInfo`, `getWindowInfo`, `getSystemSetting`, `getAccountInfoSync`,
   `getAppAuthorizeSetting`, `getLaunchOptionsSync`, `getEnterOptionsSync`,
-  `canIUse`, base64 helpers; `getRendererUserAgent` trả UserAgent do WebView báo
+  `canIUse`, base64 helpers; `createBufferURL` trả data URL thật với MIME dò từ
+  magic bytes và `revokeBufferURL` kiểm tra tham số (data URL không giữ tài
+  nguyên host); `getRendererUserAgent` trả UserAgent do WebView báo
   qua `system` view command (promise trả chuỗi, invoke trả `{ userAgent }`);
   `getDeviceBenchmarkInfo` trả mức benchmark/hạng máy host đo hoặc giá trị
   "không rõ" -1/0 khi QChat không có dữ liệu; `preloadAssets` nạp ảnh/font trong
@@ -144,8 +151,9 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   share/capsule, chat WeChat, share ticket và thanh toán định kỳ là `DEFERRED`;
   chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch
   của client WeChat là `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`.
-- RequestTask/DownloadTask/UploadTask mới có `abort` và `onProgressUpdate`; các
-  `onHeadersReceived`, `onChunkReceived`, `off*` còn thiếu.
+- RequestTask đã có `abort`, `onHeadersReceived`/`onChunkReceived` và các `off*`;
+  DownloadTask/UploadTask mới có `abort` và `onProgressUpdate`, còn
+  `onHeadersReceived`/`off*` của chúng vẫn thiếu.
 - `NodesRef.ref` là `BLOCKED` `PLATFORM_LIMITATION`: WeChat chỉ định nghĩa Ref
   trong worklet Skyline, WebView-first không có worklet hay node tree Skyline.
 - Bluetooth, Beacon, NFC, Wi-Fi, calendar/contacts, sensors, HCE: chưa có adapter

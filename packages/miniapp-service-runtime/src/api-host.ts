@@ -178,6 +178,23 @@ function readInteger(value: unknown, min: number, max: number): number | null {
   return value;
 }
 
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** Base64 is how a binary chunk crosses the JSON bridge to the page. */
+function base64Encode(bytes: Uint8Array): string {
+  let out = "";
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index]!;
+    const second = index + 1 < bytes.length ? bytes[index + 1]! : 0;
+    const third = index + 2 < bytes.length ? bytes[index + 2]! : 0;
+    out += BASE64_ALPHABET[first >> 2];
+    out += BASE64_ALPHABET[((first & 0x03) << 4) | (second >> 4)];
+    out += index + 1 < bytes.length ? BASE64_ALPHABET[((second & 0x0f) << 2) | (third >> 6)] : "=";
+    out += index + 2 < bytes.length ? BASE64_ALPHABET[third & 0x3f] : "=";
+  }
+  return out;
+}
+
 /** `key` rules shared by every storage API. */
 export function validateStorageKey(value: unknown): string | null {
   const key = readString(value, 256);
@@ -259,11 +276,13 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   const sheets = new Map<string, string>();
   let sheetSeq = 0;
   interface TaskEntry {
-    kind: "upload" | "download" | "socket";
+    kind: "request" | "upload" | "download" | "socket";
     controller: AbortController;
     connection?: SocketConnection;
     requestId?: string;
     method?: string;
+    /** Set when `qchat.task` aborted the task so the call settles once. */
+    cancelled?: boolean;
   }
   const tasks = new Map<string, TaskEntry>();
   let commandSeq = 0;
@@ -654,6 +673,18 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       answer(id, method, failure("API_INVALID_ARGUMENT", "timeout must be 1-60000 ms."));
       return;
     }
+    const taskId = params.taskId === undefined ? null : taskIdOf(params.taskId);
+    if (params.taskId !== undefined && taskId === null) {
+      answer(id, method, failure("API_INVALID_ARGUMENT", "taskId is invalid."));
+      return;
+    }
+    const controller = new AbortController();
+    const entry: TaskEntry = { kind: "request", controller, requestId: id, method };
+    if (taskId !== null) tasks.set(taskId, entry);
+    const notify = (event: string, data: Record<string, unknown>): void => {
+      if (taskId !== null && !entry.cancelled) notifyTask(taskId, event, data);
+    };
+    const enableChunked = params.enableChunked === true;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -665,11 +696,15 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           body,
           timeoutMs,
           maxBytes: maxResponse,
+          signal: controller.signal,
+          onHeaders: (header) => notify("headersReceived", { header }),
+          onChunk: enableChunked ? (chunk) => notify("chunkReceived", { data: base64Encode(chunk) }) : undefined,
         }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new NetworkAdapterError("NETWORK_TIMEOUT", "The request timed out.")), timeoutMs);
         }),
       ]);
+      if (entry.cancelled) return;
       if (utf8Bytes(response.body) > maxResponse) {
         answer(id, method, failure("NETWORK_RESPONSE_TOO_LARGE"));
         return;
@@ -686,6 +721,9 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       }
       answer(id, method, success({ data, statusCode: response.statusCode, header: response.header }));
     } catch (cause) {
+      // An abort already answered the original call; a second answer would be an
+      // unknown id at the page.
+      if (entry.cancelled) return;
       if (cause instanceof NetworkAdapterError) {
         answer(id, method, failure(cause.code));
       } else {
@@ -693,6 +731,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       }
     } finally {
       if (timer !== undefined) clearTimeout(timer);
+      if (taskId !== null && tasks.get(taskId) === entry) tasks.delete(taskId);
     }
   }
 
@@ -1095,7 +1134,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   }
 
   function taskIdOf(value: unknown): string | null {
-    return typeof value === "string" && /^[udw][0-9]{1,6}$/.test(value) ? value : null;
+    return typeof value === "string" && /^[udwr][0-9]{1,6}$/.test(value) ? value : null;
   }
 
   function notifyTask(taskId: string, event: string, data: Record<string, unknown>): void {
@@ -1262,6 +1301,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
     const entry = tasks.get(taskId);
     if (!entry) return answer(id, method, failure("API_INVALID_ARGUMENT", "The task is not running."));
     if (params.op === "abort") {
+      entry.cancelled = true;
       tasks.delete(taskId);
       entry.controller.abort();
       if (entry.requestId !== undefined && entry.method !== undefined) {

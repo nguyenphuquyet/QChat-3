@@ -43,9 +43,11 @@
   fix `bb7db65`; section 22.16); device, store and crash-delivery evidence stays
   `BLOCKED`
 - **WeChat runtime compatibility plan:** `IN PROGRESS` — see section 23 and
-  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 222 `VERIFIED`,
-  576 `MISSING`; no entry has a final status yet.
-- **Last updated:** 2026-12-04
+  `docs/compatibility/MASTER-PLAN.md`. Inventory: 928 entries, 337 `VERIFIED`,
+  17 `IMPLEMENTED`, 21 `PARTIAL`, 400 `MISSING`, 46 `BLOCKED`, 41 `UNSUPPORTED`,
+  63 `DEFERRED`, 3 `NOT_APPLICABLE`; PHASE 5, PHASE 3 and PHASE 2 are closed,
+  and PHASE 4 is in progress (network/storage/file).
+- **Last updated:** 2026-12-05
 
 ## 1. Where the work stands
 

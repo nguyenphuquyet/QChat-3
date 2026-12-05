@@ -388,6 +388,61 @@
       "names": ["wx.enableAlertBeforeUnload", "wx.disableAlertBeforeUnload"]
     },
     {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/network.ts",
+        "packages/miniapp-service-runtime/src/sdk-runtime.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_network.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "RequestTask chạy thật ở Service Runtime (abort, on/offHeadersReceived, on/offChunkReceived) và đi qua cầu nối HTTP của thiết bị với cùng chính sách HTTPS/WSS, header bị cấm, timeout và giới hạn 10 MiB; chunk chỉ phát khi enableChunked, dữ liệu qua bridge là base64 rồi đổi thành ArrayBuffer. Cầu nối Dart đã chạy bằng loopback test nhưng chưa chạy trên máy thật, nên để IMPLEMENTED.",
+      "names": [
+        "RequestTask.abort",
+        "RequestTask.onHeadersReceived",
+        "RequestTask.offHeadersReceived",
+        "RequestTask.onChunkReceived",
+        "RequestTask.offChunkReceived"
+      ]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Sáu API socket toàn cục cũ của WeChat được giữ đúng ngữ nghĩa deprecated: chúng dùng SocketTask gần nhất do wx.connectSocket tạo, gửi/đóng qua task đó, và gọi khi chưa có socket thì reject với API_INVALID_ARGUMENT chứ không tạo kết nối giả. Đường socket của thiết bị đã có nhưng chưa chạy trên máy thật.",
+      "names": [
+        "wx.sendSocketMessage",
+        "wx.onSocketOpen",
+        "wx.onSocketMessage",
+        "wx.onSocketError",
+        "wx.onSocketClose",
+        "wx.closeSocket"
+      ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-contracts/test/contracts.test.ts"
+      ],
+      "limitation": "createBufferURL trả data URL thật với MIME dò từ magic bytes (PNG/JPEG/GIF/WebP, còn lại application/octet-stream); revokeBufferURL kiểm tra tham số rồi không làm gì vì data URL không giữ tài nguyên host. Ảnh rất lớn nằm trong chuỗi data URL của engine, không có bộ nhớ native riêng.",
+      "names": ["wx.createBufferURL", "wx.revokeBufferURL"]
+    },
+    {
       "status": "VERIFIED",
       "files": [
         "packages/miniapp-contracts/src/apis.ts",

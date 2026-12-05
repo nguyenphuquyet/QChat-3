@@ -70,7 +70,14 @@ export interface RouteEventContext {
 }
 
 /** Task events the host may push into an engine-side task object. */
-export type TaskEventName = "progress" | "open" | "message" | "close" | "error";
+export type TaskEventName =
+  | "progress"
+  | "headersReceived"
+  | "chunkReceived"
+  | "open"
+  | "message"
+  | "close"
+  | "error";
 
 export interface SdkRuntimeOptions {
   engine: ServiceEngine;

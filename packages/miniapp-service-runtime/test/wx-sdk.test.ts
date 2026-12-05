@@ -203,7 +203,10 @@ test("wx.request sends method, data and headers", () => {
   `);
   const request = h.messages.at(-1);
   assert.equal(request?.payload.method, "wx.request");
-  assert.deepEqual(request?.payload.params, {
+  const params = request?.payload.params as Record<string, unknown>;
+  const { taskId, ...rest } = params;
+  assert.match(taskId as string, /^r[0-9]+$/);
+  assert.deepEqual(rest, {
     url: "https://api.example.com/x",
     method: "POST",
     data: { a: 1 },
@@ -498,6 +501,133 @@ test("connectSocket returns a socket task with events, send and close", async ()
   assert.equal((late.value as { code?: string }).code, "BRIDGE_PAGE_CLOSED");
 });
 
+test("the legacy global socket APIs operate on the last socket task", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__events = [];
+    globalThis.__sent = null;
+    globalThis.__socket = wx.connectSocket({ url: "wss://api.example.com/ws" });
+    wx.onSocketOpen(function () { __events.push("open"); });
+    wx.onSocketMessage(function (event) { __events.push({ message: event.data }); });
+    wx.onSocketClose(function (event) { __events.push({ close: event.code }); });
+    wx.onSocketError(function (event) { __events.push({ error: event.message }); });
+  `);
+  const connect = h.messages.at(-1);
+  assert.equal(connect?.payload.method, "wx.connectSocket");
+  const taskId = (connect?.payload.params as Record<string, unknown>).taskId as string;
+
+  h.engine.call("__qchatTaskEvent", [taskId, "open", "{}"]);
+  h.engine.call("__qchatTaskEvent", [taskId, "message", JSON.stringify({ data: "hi", isBinary: false })]);
+  assert.deepEqual(plain(h.read("__events")), ["open", { message: "hi" }]);
+
+  h.evaluate(`wx.sendSocketMessage({
+    data: "ping",
+    success: function () { __events.push("sent"); },
+  });`);
+  const send = h.messages.at(-1);
+  assert.equal(send?.payload.method, "qchat.task");
+  assert.deepEqual(send?.payload.params, { taskId, op: "send", data: "ping" });
+  h.respond(String(send?.payload.id), { ok: true, result: null });
+  await settle();
+  assert.equal(h.read<unknown[]>("__events").at(-1), "sent");
+
+  h.evaluate(`wx.closeSocket({ code: 1001, reason: "bye" });`);
+  const close = h.messages.at(-1);
+  assert.deepEqual(close?.payload.params, { taskId, op: "close", code: 1001, reason: "bye" });
+  h.respond(String(close?.payload.id), { ok: true, result: null });
+  await settle();
+
+  // The last task is cleared, so a send after close fails honestly.
+  const before = h.messages.length;
+  h.evaluate(`
+    globalThis.__failure = null;
+    globalThis.__late = wx.sendSocketMessage({
+      data: "late",
+      fail: function (error) { __failure = error; },
+    });
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__failure")), { code: "API_FAILED", message: "No socket is open." });
+  assert.equal(h.messages.length, before);
+});
+
+test("a global socket call without an open socket rejects instead of posting", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__failure = null;
+    globalThis.__done = false;
+    wx.sendSocketMessage({
+      data: "x",
+      fail: function (error) { __failure = error; },
+      complete: function () { __done = true; },
+    });
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__failure")), { code: "API_FAILED", message: "No socket is open." });
+  assert.equal(h.read("__done"), true);
+  // A local rejection never reaches the host.
+  assert.equal(h.messages.length, 0);
+
+  h.evaluate(`
+    globalThis.__closeFailure = null;
+    wx.closeSocket({ fail: function (error) { __closeFailure = error; } });
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__closeFailure")), { code: "API_FAILED", message: "No socket is open." });
+});
+
+test("request returns a RequestTask with headers, chunks and abort", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__headers = null;
+    globalThis.__chunk = null;
+    globalThis.__request = wx.request({
+      url: "https://api.example.com/data",
+      enableChunked: true,
+      success: function () { __chunk = "success"; },
+    });
+    __request.onHeadersReceived(function (event) { __headers = event.header; });
+    __request.onChunkReceived(function (event) {
+      var view = new Uint8Array(event.data);
+      globalThis.__bytes = [view[0], view[1]];
+    });
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.request");
+  const params = request?.payload.params as Record<string, unknown>;
+  const taskId = params.taskId as string;
+  assert.match(taskId, /^r[0-9]+$/);
+  assert.equal(params.enableChunked, true);
+
+  h.engine.call("__qchatTaskEvent", [taskId, "headersReceived", JSON.stringify({ header: { "x-trace": "t" } })]);
+  assert.deepEqual(plain(h.read("__headers")), { "x-trace": "t" });
+
+  h.engine.call("__qchatTaskEvent", [taskId, "chunkReceived", JSON.stringify({ data: "aGk=" })]);
+  assert.deepEqual(plain(h.read("__bytes")), [104, 105]);
+
+  // Header listeners are a list: a second subscriber is added, and off removes
+  // only the callback it names.
+  h.evaluate(`
+    globalThis.__removed = 0;
+    globalThis.__other = function () { __removed += 1; };
+    __request.onHeadersReceived(__other);
+  `);
+  h.engine.call("__qchatTaskEvent", [taskId, "headersReceived", JSON.stringify({ header: {} })]);
+  assert.equal(h.read("__removed"), 1);
+  h.evaluate(`__request.offHeadersReceived(__other);`);
+  h.engine.call("__qchatTaskEvent", [taskId, "headersReceived", JSON.stringify({ header: {} })]);
+  assert.equal(h.read("__removed"), 1);
+
+  h.evaluate(`__request.abort();`);
+  const abort = h.messages.at(-1);
+  assert.equal(abort?.payload.method, "qchat.task");
+  assert.deepEqual(abort?.payload.params, { taskId, op: "abort" });
+
+  // Aborting ends the task locally, so a late event is refused.
+  const late = h.engine.call("__qchatTaskEvent", [taskId, "message", "{}"]);
+  assert.equal((late.value as { code?: string }).code, "BRIDGE_PAGE_CLOSED");
+});
+
 test("a task event for an unknown id is rejected, never guessed", () => {
   const h = createHarness();
   const result = h.engine.call("__qchatTaskEvent", ["u99", "progress", "{}"]);
@@ -526,6 +656,38 @@ test("base64 helpers round-trip bytes and the engine has atob/btoa", () => {
   assert.deepEqual(plain(bytes), [81, 67, 104, 97, 116]);
   assert.equal(h.read(`btoa("QChat")`), "UUNoYXQ=");
   assert.equal(h.read(`atob("UUNoYXQ=")`), "QChat");
+});
+
+test("createBufferURL turns bytes into a typed data URL and revoke validates", () => {
+  const h = createHarness();
+
+  // A GIF89a signature is enough to pick the image type.
+  const url = h.read<string>(
+    `wx.createBufferURL(new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0]).buffer)`,
+  );
+  assert.match(url, /^data:image\/gif;base64,/);
+  const encoded = url.slice("data:image/gif;base64,".length);
+  const roundTrip = h.read<number[]>(
+    `Array.from(new Uint8Array(wx.base64ToArrayBuffer(${JSON.stringify(encoded)})))`,
+  );
+  assert.deepEqual(plain(roundTrip), [71, 73, 70, 56, 57, 97, 1, 0]);
+
+  // Unknown bytes are still a real URL, just a generic binary type.
+  assert.match(
+    h.read<string>(`wx.createBufferURL(new Uint8Array([1, 2, 3]).buffer)`),
+    /^data:application\/octet-stream;base64,/,
+  );
+
+  h.evaluate(`wx.revokeBufferURL("data:image/gif;base64,AA==");`);
+  // An invalid argument throws the typed error a page catches, like the other
+  // sync APIs; the engine must not swallow it into a generic script error.
+  h.evaluate(`
+    globalThis.__revokeError = null;
+    try { wx.revokeBufferURL(""); } catch (error) { globalThis.__revokeError = error; }
+  `);
+  const caught = h.read<{ code: string; message: string } | null>("__revokeError");
+  assert.equal(caught?.code, "API_INVALID_ARGUMENT");
+  assert.match(caught?.message ?? "", /url must be a non-empty string/);
 });
 
 test("wx.env exposes the documented user data path", () => {

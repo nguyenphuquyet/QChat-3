@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit fb802e6
+Generated: 2026-12-05 — commit da9d195
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 335 |
-| IMPLEMENTED | 6 |
+| VERIFIED | 337 |
+| IMPLEMENTED | 17 |
 | PARTIAL | 21 |
-| MISSING | 413 |
+| MISSING | 400 |
 | BLOCKED | 46 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -31,9 +31,9 @@ Generated: 2026-12-05 — commit fb802e6
 | 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
-| 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
+| 4. Mạng | 71 | 14 | 11 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
-| 6. Storage & Analytics | 39 | 14 | 0 | 0 | 25 | 0 | 0 | 0 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 23 | 0 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Generated: 2026-12-05 — commit fb802e6
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 30 | 11 | 0 | 124 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -67,25 +67,14 @@ Generated: 2026-12-05 — commit fb802e6
 
 </details>
 
-<details><summary>PHASE 4: 137 MISSING</summary>
+<details><summary>PHASE 4: 124 MISSING</summary>
 
-- `RequestTask.abort`
-- `RequestTask.offChunkReceived`
-- `RequestTask.offHeadersReceived`
-- `RequestTask.onChunkReceived`
-- `RequestTask.onHeadersReceived`
 - `DownloadTask.offHeadersReceived`
 - `DownloadTask.offProgressUpdate`
 - `DownloadTask.onHeadersReceived`
 - `UploadTask.offHeadersReceived`
 - `UploadTask.offProgressUpdate`
 - `UploadTask.onHeadersReceived`
-- `wx.sendSocketMessage`
-- `wx.onSocketOpen`
-- `wx.onSocketMessage`
-- `wx.onSocketError`
-- `wx.onSocketClose`
-- `wx.closeSocket`
 - `wx.stopLocalServiceDiscovery`
 - `wx.startLocalServiceDiscovery`
 - `wx.onLocalServiceResolveFail`
@@ -126,8 +115,6 @@ Generated: 2026-12-05 — commit fb802e6
 - `UDPSocket.send`
 - `UDPSocket.setTTL`
 - `UDPSocket.write`
-- `wx.revokeBufferURL`
-- `wx.createBufferURL`
 - `wx.setBackgroundFetchToken`
 - `wx.onBackgroundFetchData`
 - `wx.getBackgroundFetchToken`
@@ -501,6 +488,9 @@ Generated: 2026-12-05 — commit fb802e6
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 4 slice: RequestTask - `wx.request` trả task thật (`r…`) với `abort`, `onHeadersReceived`/`offHeadersReceived`, `onChunkReceived`/`offChunkReceived`; api-host đăng ký task, phát header/chunk, abort đặt `cancelled` và trả `API_CANCELLED`; thiết bị dùng `MiniAppNetworkClient` (dart:io) chứ không `fetch()` của WebView, áp cùng chính sách HTTPS, header cấm, timeout 1-60000 ms và trần 10 MiB; chunk base64 qua bridge chỉ khi `enableChunked`; host tách `host.request` khỏi hàng lệnh để mạng dài không chặn timer/task event, và abort trả lời đúng call gốc | PHASE 4 | MISSING → IMPLEMENTED 5 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck`; `flutter analyze --no-pub`; `flutter test test/miniapp_service_host_test.dart` (34 pass) | Cầu nối Dart mới chạy bằng loopback test, chưa chạy trên máy thật nên để `IMPLEMENTED`; header/chunk chỉ có khi host trả; tab bridge là base64 nên chunk lớn bị giới hạn message |
+| 2026-12-05 | không rõ | PHASE 4 slice: sáu API socket toàn cục cũ - `wx.sendSocketMessage`, `wx.onSocketOpen`/`onSocketMessage`/`onSocketError`/`onSocketClose`, `wx.closeSocket` dùng `SocketTask` gần nhất do `wx.connectSocket` tạo, giữ đúng ngữ nghĩa deprecated; gọi khi chưa có socket bị reject `API_INVALID_ARGUMENT`, on/off thêm gỡ listener thật, không mở kết nối giả | PHASE 4 | MISSING → IMPLEMENTED 6 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck` | Đường socket thiết bị (`MiniAppSocketClient`) chạy bằng loopback test nhưng chưa chạy trên máy thật; API đã deprecated ở WeChat nên chỉ giữ cho code cũ |
+| 2026-12-05 | không rõ | PHASE 4 slice: `wx.createBufferURL`/`wx.revokeBufferURL` - trả data URL thật với MIME dò từ magic bytes (PNG/JPEG/GIF/WebP, còn lại `application/octet-stream`) để image/media nạp trực tiếp; `revokeBufferURL` kiểm tra tham số và không làm gì vì data URL không giữ tài nguyên host; thêm registry entry và lỗi `API_INVALID_ARGUMENT` | PHASE 4 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck`; `pnpm docs:compat`; `pnpm check:miniapp` | Chuỗi data URL nằm trong bộ nhớ engine, không có bộ nhớ native riêng để thu hồi; ảnh rất lớn sẽ tốn RAM của engine |
 | 2026-12-05 | không rõ | PHASE 2 slice: cầu nối host cho settings và audio interruption - `wx.openAppAuthorizeSetting`/`wx.openSystemBluetoothSetting` đi qua `MethodChannel('qchat/miniapp/system')`; Android mở trang quyền app và `Settings.ACTION_BLUETOOTH_SETTINGS`, iOS mở `UIApplication.openSettingsURLString` và trả `API_UNSUPPORTED` cho Bluetooth vì iOS không có URL công khai; thiếu cầu nối trả `API_UNSUPPORTED`, hệ thống từ chối trả `API_FAILED`; `wx.onAudioInterruptionBegin`/`End` + `off` nhận luồng `interruptionEventStream` của `audio_session` qua lệnh `audioInterruption` ở device host | PHASE 2 | MISSING → IMPLEMENTED 6 | `pnpm test:miniapp` (747 pass: contracts 76, compiler 152, service 188, view-runtime 123, view-web 75, device-host 70, harness 63); `pnpm typecheck`; `flutter analyze --no-pub` | Kotlin/Swift/Dart đã viết nhưng chưa chạy trên máy thật nên để `IMPLEMENTED`, chưa `VERIFIED`; iOS không có màn hình Bluetooth công khai |
 | 2026-12-05 | không rõ | PHASE 2 slice + đóng phase: `wx.onLazyLoadError`/`offLazyLoadError` giữ listener và hook `__qchatLazyLoadError` thật nhưng cả gói được cài sẵn nên không có lazy loader phát sự kiện (`PARTIAL`); `wx.preloadWebview` xác nhận trạng thái một WebView dùng chung (`PARTIAL`); `wx.reportPerformance` chuyển `BLOCKED` `EXTERNAL_SERVICE_REQUIRED`; `wx.preDownloadSubpackage`/`PreDownloadSubpackageTask.onProgressUpdate` chuyển `DEFERRED`; viết `PHASE-2-REPORT.md` và đánh dấu **PHASE 2 = CLOSED** | PHASE 2 | MISSING → PARTIAL 3, BLOCKED 1, DEFERRED 2 | `pnpm docs:compat`; `pnpm test:miniapp`; `pnpm check:miniapp` | PHASE 2 còn 5 BLOCKED (2 Skyline info, preloadSkylineView, reportPerformance, getLatestUserKey), 6 UNSUPPORTED và 3 DEFERRED; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 3 slice + đóng phase: phân loại `wx.restartMiniProgram` là `BLOCKED` `PLATFORM_LIMITATION` vì restart phải dispose rồi dựng lại cả service engine và WebView, trong khi host chỉ chạy một phiên và đóng engine khi dispose; không thêm handler giả hay dùng `reLaunch` thay thế; viết `PHASE-3-REPORT.md` và đánh dấu **PHASE 3 = CLOSED** | PHASE 3 | MISSING → BLOCKED 1 | `pnpm docs:compat`; `pnpm check:miniapp` | PHASE 3 còn 38 BLOCKED `PLATFORM_LIMITATION` (26 Skyline/worklet/custom route, 10 cửa sổ/PiP/capsule, 1 font dựng sẵn, 1 restart), 13 UNSUPPORTED và 25 DEFERRED; chưa xác minh trên thiết bị |

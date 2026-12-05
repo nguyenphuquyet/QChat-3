@@ -395,14 +395,15 @@
         p("method", "string", false, "HTTP method; default GET."),
         p("data", "any", false, "Request body or query data."),
         p("header", "object", false, "Request headers."),
-        p("timeout", "number", false, "Timeout in milliseconds.")
+        p("timeout", "number", false, "Timeout in milliseconds."),
+        p("enableChunked", "boolean", false, "Receive chunked response events on the RequestTask.")
       ],
       result: "object",
       calling: "callback",
       promise: true,
       permission: "network",
       platforms: ["android", "ios"],
-      errors: ["NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "NETWORK_TIMEOUT", "NETWORK_RESPONSE_TOO_LARGE", "BRIDGE_TIMEOUT"],
+      errors: ["NETWORK_DOMAIN_REJECTED", "NETWORK_HTTPS_REQUIRED", "NETWORK_TIMEOUT", "NETWORK_RESPONSE_TOO_LARGE", "API_CANCELLED", "BRIDGE_TIMEOUT"],
       status: "Experimental",
       milestone: "M4"
     },
@@ -981,6 +982,87 @@
       milestone: "M7"
     },
     {
+      name: "wx.sendSocketMessage",
+      summary: "Send a message on the socket opened by wx.connectSocket.",
+      params: [p("data", "string", true, "Message text.")],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.closeSocket",
+      summary: "Close the socket opened by wx.connectSocket.",
+      params: [
+        p("code", "number", false, "Close code, 1000-4999."),
+        p("reason", "string", false, "Close reason.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onSocketOpen",
+      summary: "Listen for the current socket opening.",
+      params: [p("callback", "function", true, "Open handler.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onSocketMessage",
+      summary: "Listen for messages on the current socket.",
+      params: [p("callback", "function", true, "Message handler.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onSocketError",
+      summary: "Listen for an error on the current socket.",
+      params: [p("callback", "function", true, "Error handler.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.onSocketClose",
+      summary: "Listen for the current socket closing.",
+      params: [p("callback", "function", true, "Close handler.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: "network",
+      platforms: ["android", "ios"],
+      errors: [],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.login",
       summary: "Request a short-lived QChat login code for this Mini App.",
       params: [p("timeout", "number", false, "Timeout in milliseconds.")],
@@ -1537,6 +1619,32 @@
       platforms: ["android", "ios"],
       errors: [],
       status: "Supported",
+      milestone: "M7"
+    },
+    {
+      name: "wx.createBufferURL",
+      summary: "Turn an ArrayBuffer into a URL that an image or media component can load.",
+      params: [p("buffer", "object", true, "The image or media bytes.")],
+      result: "string",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.revokeBufferURL",
+      summary: "Release a URL created by wx.createBufferURL.",
+      params: [p("url", "string", true, "The URL to release.")],
+      result: "void",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT"],
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -4095,7 +4203,7 @@ true;`;
   // Task objects (upload/download/socket) live here; the host addresses them by
   // the id the SDK generated, never by a host handle (ADR 015).
   var tasks = Object.create(null);
-  var taskSeq = { u: 0, d: 0, w: 0 };
+  var taskSeq = { u: 0, d: 0, w: 0, r: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -5041,6 +5149,32 @@ true;`;
     task.onProgressUpdate = function (callback) {
       if (typeof callback === "function") handlers.progress = callback;
     };
+    if (kind === "r") {
+      // RequestTask: response headers and chunked bodies are pushed through the
+      // same task channel as progress events. Chunk events only arrive when the
+      // page asked for enableChunked, like WeChat. Header and chunk listeners
+      // are lists, matching the WeChat task surface where more than one
+      // callback can subscribe.
+      function addListener(name, callback) {
+        if (typeof callback !== "function") return;
+        if (!handlers[name]) handlers[name] = [];
+        if (handlers[name].indexOf(callback) === -1) handlers[name].push(callback);
+      }
+      function removeListener(name, callback) {
+        var list = handlers[name];
+        if (!list) return;
+        if (callback === undefined) {
+          delete handlers[name];
+          return;
+        }
+        var index = list.indexOf(callback);
+        if (index !== -1) list.splice(index, 1);
+      }
+      task.onHeadersReceived = function (callback) { addListener("headersReceived", callback); };
+      task.offHeadersReceived = function (callback) { removeListener("headersReceived", callback); };
+      task.onChunkReceived = function (callback) { addListener("chunkReceived", callback); };
+      task.offChunkReceived = function (callback) { removeListener("chunkReceived", callback); };
+    }
     task.abort = function (opts) {
       var entry = tasks[taskId];
       if (!entry) return;
@@ -5096,6 +5230,15 @@ true;`;
     var entry = tasks[String(taskId)];
     if (!entry) return { ok: false, code: "BRIDGE_PAGE_CLOSED" };
     var data = json ? JSON.parse(String(json)) : {};
+    // A chunk crosses the bridge as base64; the page receives the ArrayBuffer
+    // WeChat documents for onChunkReceived.
+    if (event === "chunkReceived" && data && typeof data.data === "string") {
+      var bytes = base64Decode(data.data);
+      var buffer = new ArrayBuffer(bytes.length);
+      var view = new Uint8Array(buffer);
+      for (var offset = 0; offset < bytes.length; offset += 1) view[offset] = bytes[offset];
+      data = { data: buffer };
+    }
     var handler = entry.handlers[String(event)];
     // close and error end the task; a later event is ignored.
     if (event === "close" || event === "error") delete tasks[String(taskId)];
@@ -5104,6 +5247,14 @@ true;`;
         handler.call(entry.task, data);
       } catch (error) {
         // A task listener must not break the host notification.
+      }
+    } else if (handler && typeof handler.length === "number") {
+      for (var index = 0; index < handler.length; index += 1) {
+        try {
+          handler[index].call(entry.task, data);
+        } catch (error) {
+          // One listener cannot stop the rest.
+        }
       }
     }
     return { ok: true };
@@ -5824,6 +5975,22 @@ true;`;
     return promise;
   }
 
+  // Reject a call locally, without a bridge round trip. Used when there is no
+  // open socket for the legacy global socket APIs.
+  function rejectCall(code, message, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(Promise.reject({ code: code, message: message }));
+    if (typeof opts.fail === "function" || typeof opts.complete === "function") {
+      promise.then(function (result) {
+        if (typeof opts.complete === "function") opts.complete(result);
+      }, function (error) {
+        if (typeof opts.fail === "function") opts.fail(error);
+        if (typeof opts.complete === "function") opts.complete(error);
+      });
+    }
+    return promise;
+  }
+
   // Some WeChat APIs have a synchronous twin but are still documented with a
   // callback/Promise form. Reading the sync value and delivering it in a
   // microtask behaves the same for page code and keeps working on the device
@@ -5873,6 +6040,7 @@ true;`;
     if (opts.timeout !== undefined) params.timeout = opts.timeout;
     if (opts.responseType !== undefined) params.responseType = opts.responseType;
     if (opts.dataType !== undefined) params.dataType = opts.dataType;
+    if (opts.enableChunked !== undefined) params.enableChunked = opts.enableChunked;
     return params;
   }
 
@@ -6211,7 +6379,8 @@ true;`;
   };
 
   wx.request = function (options) {
-    return asyncCall("wx.request", pickRequest(options), options);
+    var opts = options && typeof options === "object" ? options : {};
+    return taskCall("wx.request", pickRequest(opts), opts, "r");
   };
 
   wx.showToast = function (options) {
@@ -6415,8 +6584,37 @@ true;`;
     if (opts.timeout !== undefined) params.timeout = opts.timeout;
     return taskCall("wx.downloadFile", params, opts, "d");
   };
+  var lastSocketTask = null;
   wx.connectSocket = function (options) {
-    return socketCall(options);
+    var task = socketCall(options);
+    lastSocketTask = task;
+    return task;
+  };
+  // The legacy global socket APIs operate on the last socket opened, exactly
+  // like WeChat. They return the same Promise the task method returns.
+  wx.sendSocketMessage = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!lastSocketTask) return rejectCall("API_FAILED", "No socket is open.", opts);
+    return lastSocketTask.send(opts);
+  };
+  wx.closeSocket = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!lastSocketTask) return rejectCall("API_FAILED", "No socket is open.", opts);
+    var task = lastSocketTask;
+    lastSocketTask = null;
+    return task.close(opts);
+  };
+  wx.onSocketOpen = function (callback) {
+    if (lastSocketTask) lastSocketTask.onOpen(callback);
+  };
+  wx.onSocketMessage = function (callback) {
+    if (lastSocketTask) lastSocketTask.onMessage(callback);
+  };
+  wx.onSocketError = function (callback) {
+    if (lastSocketTask) lastSocketTask.onError(callback);
+  };
+  wx.onSocketClose = function (callback) {
+    if (lastSocketTask) lastSocketTask.onClose(callback);
   };
   wx.login = function (options) {
     var opts = options && typeof options === "object" ? options : {};
@@ -7405,6 +7603,30 @@ true;`;
     var view = new Uint8Array(buffer);
     for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
     return buffer;
+  };
+  // The URL is a real data URL, so an image or video component can load the
+  // bytes without a second host round trip. The MIME type is sniffed from the
+  // magic bytes; unknown formats fall back to a generic binary type.
+  function sniffMime(bytes) {
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+    if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "image/gif";
+    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+      return "image/webp";
+    }
+    return "application/octet-stream";
+  }
+  wx.createBufferURL = function (buffer) {
+    var bytes = bytesOf(buffer);
+    return "data:" + sniffMime(bytes) + ";base64," + base64Encode(bytes);
+  };
+  wx.revokeBufferURL = function (url) {
+    // A data URL holds no host resource; releasing it is a no-op, but the
+    // argument is still validated so a typo fails at the call site.
+    if (typeof url !== "string" || url.length === 0) {
+      throw { code: "API_INVALID_ARGUMENT", message: "url must be a non-empty string." };
+    }
   };
   // WeChat gives every Mini App a user file directory rooted at wxfile://usr.
   // QChat has no file system bridge yet, so this is the documented path value
@@ -10557,6 +10779,17 @@ true;`;
                 throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean.");
               }
               ensure(sdk.audioInterruption(payload.begin), "audio interruption");
+              flushPending();
+              break;
+            }
+            case "taskEvent": {
+              const taskId = payload.taskId;
+              const event2 = payload.event;
+              if (typeof taskId !== "string" || typeof event2 !== "string") {
+                throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "taskEvent needs a taskId and an event.");
+              }
+              const data = isRecord2(payload.data) ? payload.data : {};
+              ensure(sdk.taskEvent(taskId, event2, data), "task event");
               flushPending();
               break;
             }

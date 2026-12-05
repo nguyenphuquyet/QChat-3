@@ -17,6 +17,8 @@ import 'dart:convert';
 
 import 'miniapp_exit_state.dart';
 import 'miniapp_js_engine.dart';
+import 'miniapp_network.dart';
+import 'miniapp_socket.dart';
 import 'miniapp_system_settings.dart';
 
 /// The bundle protocol this Dart host speaks. The JS side reports it on boot.
@@ -186,10 +188,14 @@ class MiniAppServiceHost {
     this.onPageMeta,
     this.onExitState,
     this.systemSettings = const MiniAppSystemSettings(),
+    MiniAppNetworkClient? network,
+    MiniAppSocketClient? socket,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
-       _storage = storage;
+       _storage = storage,
+       network = network ?? MiniAppNetworkClient(),
+       socket = socket ?? MiniAppSocketClient();
 
   final MiniAppJsEngine _engine;
   final String _bundle;
@@ -198,6 +204,14 @@ class MiniAppServiceHost {
 
   /// The platform settings screens; tests replace it with a fake.
   final MiniAppSystemSettings systemSettings;
+
+  /// The device HTTP bridge behind `wx.request`; tests replace it with a fake
+  /// or a loopback-only client.
+  final MiniAppNetworkClient network;
+
+  /// The device WebSocket bridge behind `wx.connectSocket`; tests replace it
+  /// with a loopback-only client.
+  final MiniAppSocketClient socket;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -231,6 +245,10 @@ class MiniAppServiceHost {
   bool _failed = false;
   bool _exiting = false;
   String? _failureCode;
+
+  /// The page call waiting on each in-flight request task, so an abort can
+  /// answer the original `wx.request` with `API_CANCELLED`.
+  final Map<String, String> _requestIds = <String, String>{};
 
   bool get started => _started;
 
@@ -323,6 +341,7 @@ class MiniAppServiceHost {
   Future<void> dispose() async {
     if (_closed) return;
     _closed = true;
+    socket.closeAll();
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -442,7 +461,13 @@ class MiniAppServiceHost {
         }
       case 'host.request':
         final payload = message['payload'];
-        if (payload is Map<String, Object?>) await _answerRequest(payload);
+        // A host call can wait on a socket (network, WebSocket), so it must not
+        // hold the command queue: timers and task events would stall behind it.
+        // `_respond` and `_pumpTaskEvent` both enqueue their engine commands, so
+        // the page still sees one command at a time.
+        if (payload is Map<String, Object?>) {
+          unawaited(_answerRequest(payload));
+        }
       case 'host.pageMeta':
         final payload = message['payload'];
         if (payload is! Map<String, Object?>) return;
@@ -510,8 +535,9 @@ class MiniAppServiceHost {
     }
   }
 
-  /// Answer one `host.request`. The device supports the surfaces ADR 039
-  /// shipped: `wx.showToast` and `wx.exitMiniProgram`. Everything else is
+  /// Answer one `host.request`. The device supports `wx.request`,
+  /// `wx.connectSocket`/`qchat.task`, `wx.showToast`, `wx.exitMiniProgram`, the
+  /// two settings screens and `wx.preloadWebview`. Everything else is
   /// `API_UNSUPPORTED`, which the page's `fail` callback sees, never a made-up
   /// success.
   Future<void> _answerRequest(Map<String, Object?> request) async {
@@ -559,6 +585,95 @@ class MiniAppServiceHost {
       return;
     }
 
+    if (method == 'wx.request') {
+      // The page runs in the engine, not the WebView, so this request never
+      // touches `fetch()`. The device owns the socket and applies the same
+      // HTTPS, header, timeout and size policy as the Node API host.
+      final taskId = map['taskId'];
+      if (taskId is String) _requestIds[taskId] = id;
+      try {
+        final response = await network.request(map, sink: _pumpTaskEvent);
+        await _respond(id, <String, Object?>{
+          'ok': true,
+          'result': response.toJson(),
+        });
+      } on MiniAppNetworkFailure catch (error) {
+        // An abort answered the original call with API_CANCELLED; answering a
+        // second time would be an unknown id at the page.
+        if (error.code == 'API_CANCELLED') return;
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      } finally {
+        if (taskId is String) _requestIds.remove(taskId);
+      }
+      return;
+    }
+
+    if (method == 'wx.connectSocket') {
+      // The device owns the WebSocket; every event is pushed back through the
+      // `taskEvent` command, never through the WebView.
+      try {
+        await socket.connect(map, _pumpTaskEvent);
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppSocketFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'qchat.task') {
+      final op = map['op'];
+      final taskId = map['taskId'];
+      try {
+        if (op == 'abort' && taskId is String && taskId.startsWith('r')) {
+          // A request task is aborted through the network bridge; the original
+          // `wx.request` call is answered here, once, like the Node host.
+          final original = _requestIds.remove(taskId);
+          await network.abort(map);
+          if (original != null) {
+            await _respond(original, <String, Object?>{
+              'ok': false,
+              'error': <String, Object?>{
+                'code': 'API_CANCELLED',
+                'message': 'The task was aborted.',
+              },
+            });
+          }
+        } else {
+          switch (op) {
+            case 'send':
+              await socket.send(map);
+            case 'close':
+              await socket.close(map);
+            case 'abort':
+              await socket.abort(map);
+            default:
+              throw const MiniAppSocketFailure(
+                'API_INVALID_ARGUMENT',
+                'op must be abort, send or close.',
+              );
+          }
+        }
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppSocketFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      } on MiniAppNetworkFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
     if (method == 'wx.openAppAuthorizeSetting' ||
         method == 'wx.openSystemBluetoothSetting') {
       try {
@@ -586,15 +701,35 @@ class MiniAppServiceHost {
     });
   }
 
-  Future<void> _respond(String id, Map<String, Object?> response) async {
-    try {
-      await _apply(await _command('respond', <String, Object?>{
-        'id': id,
-        'response': response,
-      }));
-    } on MiniAppEngineFailure {
-      // The page is gone; the call it made is already rejected.
-    }
+  Future<void> _respond(String id, Map<String, Object?> response) {
+    return _enqueue(() async {
+      if (_closed) return;
+      try {
+        await _apply(await _command('respond', <String, Object?>{
+          'id': id,
+          'response': response,
+        }));
+      } on MiniAppEngineFailure {
+        // The page is gone; the call it made is already rejected.
+      }
+    });
+  }
+
+  /// Push one socket event into the engine as a `taskEvent` command.
+  ///
+  /// Socket events arrive on their own `dart:io` timeline, so they are queued
+  /// behind the current command instead of being awaited from inside it; that
+  /// keeps the engine single-threaded and never re-enters QuickJS.
+  void _pumpTaskEvent(
+    String taskId,
+    String event,
+    Map<String, Object?> data,
+  ) {
+    unawaited(_enqueue(() => _run('taskEvent', <String, Object?>{
+      'taskId': taskId,
+      'event': event,
+      'data': data,
+    })));
   }
 
   void _pumpTimer(int? nextTimer) {

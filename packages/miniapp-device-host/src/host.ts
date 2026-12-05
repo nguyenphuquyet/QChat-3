@@ -74,6 +74,7 @@ import {
   type SdkMessage,
   type SdkRuntime,
   type SyncApiResult,
+  type TaskEventName,
 } from "@qchat/miniapp-service-runtime/sdk-runtime";
 import type { EngineEvaluation } from "@qchat/miniapp-service-runtime/engine";
 import { invokeWxsEvent, wxsEventDetail } from "@qchat/miniapp-service-runtime/wxs-event";
@@ -2453,6 +2454,17 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
               throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "begin must be a boolean.");
             }
             ensure(sdk.audioInterruption(payload.begin), "audio interruption");
+            flushPending();
+            break;
+          }
+          case "taskEvent": {
+            const taskId = payload.taskId;
+            const event = payload.event;
+            if (typeof taskId !== "string" || typeof event !== "string") {
+              throw new DeviceHostError("BRIDGE_INVALID_MESSAGE", "taskEvent needs a taskId and an event.");
+            }
+            const data = isRecord(payload.data) ? payload.data : {};
+            ensure(sdk.taskEvent(taskId, event as TaskEventName, data), "task event");
             flushPending();
             break;
           }

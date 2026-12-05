@@ -120,15 +120,21 @@ function createHarness(options: {
   const network: NetworkAdapter = {
     async request(request) {
       requests.push(request);
-      if (typeof options.networkResponse === "function") return options.networkResponse();
-      if (options.networkResponse) {
-        return {
-          statusCode: options.networkResponse.statusCode ?? 200,
-          header: options.networkResponse.header ?? { "content-type": "application/json" },
-          body: options.networkResponse.body ?? "{}",
-        };
+      const response =
+        typeof options.networkResponse === "function"
+          ? await options.networkResponse()
+          : options.networkResponse
+            ? {
+                statusCode: options.networkResponse.statusCode ?? 200,
+                header: options.networkResponse.header ?? { "content-type": "application/json" },
+                body: options.networkResponse.body ?? "{}",
+              }
+            : { statusCode: 200, header: { "content-type": "application/json" }, body: '{"ok":true}' };
+      request.onHeaders?.(response.header);
+      if (request.onChunk && response.body.length > 0) {
+        request.onChunk(new TextEncoder().encode(response.body));
       }
-      return { statusCode: 200, header: { "content-type": "application/json" }, body: '{"ok":true}' };
+      return response;
     },
   };
 
@@ -357,6 +363,46 @@ test("request: timeout, size limit and JSON parsing", async () => {
   const text = createHarness({ networkResponse: { body: "plain", header: { "content-type": "text/plain" } } });
   const raw = await text.call("wx.request", { url: "https://api.example.com/text" });
   assert.equal(raw.ok && (raw.result as { data: unknown }).data, "plain");
+});
+
+test("request: a task receives headers, chunks and a real abort", async () => {
+  const events = createHarness({
+    networkResponse: { statusCode: 201, header: { "content-type": "text/plain" }, body: "hi" },
+  });
+  const result = await events.call("wx.request", {
+    url: "https://api.example.com/x",
+    taskId: "r1",
+    enableChunked: true,
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    events.taskEvents.map((entry) => entry.event),
+    ["headersReceived", "chunkReceived"],
+  );
+  assert.equal(events.taskEvents[1]?.taskId, "r1");
+  assert.equal(events.taskEvents[1]?.data.data, "aGk=");
+
+  // Header events fire even without chunked mode; only chunks stay off.
+  const headersOnly = createHarness();
+  const headersResult = await headersOnly.call("wx.request", {
+    url: "https://api.example.com/x",
+    taskId: "r2",
+  });
+  assert.equal(headersResult.ok, true);
+  assert.deepEqual(
+    headersOnly.taskEvents.map((entry) => entry.event),
+    ["headersReceived"],
+  );
+
+  const pending = createHarness({ requestTimeout: 5000, networkResponse: () => new Promise(() => {}) });
+  const inflight = pending.call("wx.request", { url: "https://api.example.com/slow", taskId: "r3" });
+  const aborted = await pending.call("qchat.task", { taskId: "r3", op: "abort" });
+  assert.equal(aborted.ok, true);
+  const cancelled = await inflight;
+  assert.equal(!cancelled.ok && cancelled.error.code, "API_CANCELLED");
+
+  const unknown = await pending.call("qchat.task", { taskId: "r9", op: "abort" });
+  assert.equal(!unknown.ok && unknown.error.code, "API_INVALID_ARGUMENT");
 });
 
 test("request: no adapter is API_UNSUPPORTED", () => {
