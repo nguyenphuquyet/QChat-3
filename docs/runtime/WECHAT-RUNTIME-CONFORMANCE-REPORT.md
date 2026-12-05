@@ -306,6 +306,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
 | Sự kiện capsule và font dựng sẵn của WeChat | Capsule đổi vị trí (Windows/HarmonyOS) và `loadBuiltInFontFace` cần tài nguyên do client WeChat cấp | `BLOCKED` `PLATFORM_LIMITATION` |
+| `wx.restartMiniProgram` cần rebuild cả phiên | Host hiện chạy một `MiniAppServiceHost` và đóng engine khi dispose; restart thật phải dispose rồi dựng lại service engine và WebView với route đích, nên chưa có handler và không dùng `reLaunch` thay thế | `BLOCKED` `PLATFORM_LIMITATION` |
 | Menu chia sẻ và chat WeChat | `showShareMenu`/`hideShareMenu`/`updateShareMenu`/`share*Message`/`onCopyUrl`/`getShareInfo` gắn với capsule, chat và share ticket của WeChat; QChat chưa có share sheet của hệ điều hành | `DEFERRED` (MASTER-PLAN 9.3/9.5) |
 | Tính năng client WeChat không có dịch vụ tương đương | Chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình, thanh ghim và menu dịch của client WeChat | `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` |
 | Cập nhật client, plugin marketplace và referrer page | `wx.updateWeChatApp` cần client WeChat, `wx.getPluginUpdateManager` cần plugin marketplace của WeChat, `wx.postMessageToReferrerPage` cần một Mini Program khác mở QChat; cả ba fail `API_UNSUPPORTED` | `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` |
@@ -319,12 +320,13 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 ## 6. Kết luận
 
-Runtime đã chứng minh 333/928 entry ở mức hành vi. Phần lớn còn lại là
-`MISSING` (426), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật; 44 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
-font dựng sẵn và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
-`EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật client, plugin
-marketplace và referrer page) và 61 `DEFERRED` (thanh toán, share/chat WeChat,
-nhóm phase sau). PHASE 3 chỉ còn `wx.restartMiniProgram` là `MISSING`. Báo cáo
-này không tuyên bố hoàn thành Phase 1–9; các phase chỉ đóng khi không còn
-`MISSING` trong phạm vi của chúng.
+Runtime đã chứng minh 335/928 entry ở mức hành vi. Phần lớn còn lại là
+`MISSING` (425), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+nhóm cần adapter host thật; 45 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
+font dựng sẵn, restart phiên và dịch vụ user encryptkey của WeChat), 41
+`UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật
+client, plugin marketplace và referrer page) và 61 `DEFERRED` (thanh toán,
+share/chat WeChat, nhóm phase sau). PHASE 3 đã đóng: `wx.restartMiniProgram` là
+`BLOCKED` `PLATFORM_LIMITATION` vì host chưa có đường dispose rồi dựng lại cả
+service engine và WebView. Báo cáo này không tuyên bố hoàn thành Phase 1–9; các
+phase chỉ đóng khi không còn `MISSING` trong phạm vi của chúng.

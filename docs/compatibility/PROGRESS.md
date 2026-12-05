@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 9456b93
+Generated: 2026-12-05 — commit cef48e5
 
 ### Theo trạng thái
 
@@ -15,8 +15,8 @@ Generated: 2026-12-05 — commit 9456b93
 | VERIFIED | 335 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 18 |
-| MISSING | 426 |
-| BLOCKED | 44 |
+| MISSING | 425 |
+| BLOCKED | 45 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
@@ -29,7 +29,7 @@ Generated: 2026-12-05 — commit 9456b93
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | 1. Cơ bản | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
-| 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
+| 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
@@ -47,7 +47,7 @@ Generated: 2026-12-05 — commit 9456b93
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -81,12 +81,6 @@ Generated: 2026-12-05 — commit 9456b93
 - `wx.preloadWebview`
 - `wx.preDownloadSubpackage`
 - `PreDownloadSubpackageTask.onProgressUpdate`
-
-</details>
-
-<details><summary>PHASE 3: 1 MISSING</summary>
-
-- `wx.restartMiniProgram`
 
 </details>
 
@@ -524,6 +518,7 @@ Generated: 2026-12-05 — commit 9456b93
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 3 slice + đóng phase: phân loại `wx.restartMiniProgram` là `BLOCKED` `PLATFORM_LIMITATION` vì restart phải dispose rồi dựng lại cả service engine và WebView, trong khi host chỉ chạy một phiên và đóng engine khi dispose; không thêm handler giả hay dùng `reLaunch` thay thế; viết `PHASE-3-REPORT.md` và đánh dấu **PHASE 3 = CLOSED** | PHASE 3 | MISSING → BLOCKED 1 | `pnpm docs:compat`; `pnpm check:miniapp` | PHASE 3 còn 38 BLOCKED `PLATFORM_LIMITATION` (26 Skyline/worklet/custom route, 10 cửa sổ/PiP/capsule, 1 font dựng sẵn, 1 restart), 13 UNSUPPORTED và 25 DEFERRED; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 5 slice + đóng phase: `wx.createMediaQueryObserver` và instance `createMediaQueryObserver` đọc kích thước thật từ `wx.getWindowInfo` (fallback `wx.getSystemInfoSync`), hỗ trợ `minWidth`/`maxWidth`/`minHeight`/`maxHeight`/`width`/`height`/`orientation`, nhận `onResize` từ View Runtime và chỉ phát callback khi `matches` đổi, `disconnect()` gỡ observer đúng cách; viết `PHASE-5-REPORT.md` và đánh dấu **PHASE 5 = CLOSED** | PHASE 5 | PARTIAL → VERIFIED 2 | `pnpm test:miniapp` (740 pass: contracts 76, compiler 152, service 182, view-runtime 123, view-web 75, device-host 69, harness 63); `pnpm typecheck`; `pnpm check:miniapp` | PHASE 5 còn 1 BLOCKED: `NodesRef.ref` `PLATFORM_LIMITATION` (chỉ có nghĩa trong worklet Skyline); bằng chứng pixel/GPU trên máy thật vẫn `HARDWARE_REQUIRED`; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 triage: API chỉ thuộc client WeChat - `wx.updateWeChatApp` trả Promise bị reject và gọi `fail`/`complete` với `API_UNSUPPORTED` (QChat không phải client WeChat); `wx.getPluginUpdateManager` ném `API_UNSUPPORTED` vì QChat không có plugin marketplace nên ba sự kiện `PluginUpdateManager.*` không có nguồn; `wx.postMessageToReferrerPage` ném `API_UNSUPPORTED` vì QChat không có referrer page (không hỗ trợ `wx.navigateToMiniProgram`); thêm registry entry Unsupported, không thêm handler giả hay success rỗng | PHASE 2 | MISSING → UNSUPPORTED 6 | `pnpm test:miniapp` (739 pass: contracts 76, compiler 152, service 181, view-runtime 123, view-web 75, device-host 69, harness 63) | Cần client WeChat, plugin marketplace của WeChat và một Mini Program khác mở QChat để có referrer page; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.env` - thêm `wx.env.USER_DATA_PATH` trả đúng hằng số `wxfile://usr` mà WeChat dùng, để code ghép đường dẫn chạy đúng; `wx.getFileSystemManager` vẫn `API_UNSUPPORTED` nên chưa đọc/ghi được thư mục này | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (738 pass: contracts 76, compiler 152, service 180, view-runtime 123, view-web 75, device-host 69, harness 63) | Đường dẫn đúng nhưng chưa có file system bridge; chưa xác minh trên thiết bị |
@@ -590,6 +585,7 @@ Generated: 2026-12-05 — commit 9456b93
 | `router.addRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `router.getRouteContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `router.removeRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.restartMiniProgram` | BLOCKED | PLATFORM_LIMITATION | Cần host dựng lại phiên Mini App: dispose service engine và WebView hiện tại, tạo MiniAppServiceHost mới với bundle/config/route đích rồi mở lại; cho đến khi có đường rebuild đó, không có handler thật để gọi. |
 | `wx.openPhotoTopicView` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.openInquiriesTopic` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.openEmbeddedMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |

@@ -12,8 +12,8 @@ Base library: 3.18.1 — total entries: 928
 | VERIFIED | 335 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 18 |
-| MISSING | 426 |
-| BLOCKED | 44 |
+| MISSING | 425 |
+| BLOCKED | 45 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
@@ -26,7 +26,7 @@ Base library: 3.18.1 — total entries: 928
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 | 0 |
-| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
@@ -227,7 +227,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0188 | `router.addRouteBuilder` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0189 | `router.getRouteContext` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0190 | `router.removeRouteBuilder` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
-| MP-0191 | `wx.restartMiniProgram` | PHASE 3 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0191 | `wx.restartMiniProgram` | PHASE 3 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0192 | `wx.requestAutomaticRepayment` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |
 | MP-0193 | `wx.openPhotoTopicView` | PHASE 3 | UNSUPPORTED | OFFICIAL_VERIFIED | — | — |
 | MP-0194 | `wx.openOfficialAccountProfile` | PHASE 3 | DEFERRED | OFFICIAL_VERIFIED | — | — |

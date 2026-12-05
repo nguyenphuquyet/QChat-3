@@ -26,7 +26,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 0 | 18 | 12 | 4 | 6 | 1 | 0 |
-| PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
+| PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
@@ -126,12 +126,13 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 - `getTabBar` (custom tab bar component) còn `MISSING`; các surface PHASE 3 khác
   (nav bar, tab bar cấp app, nền trang, pull-down, toast/loading, modal/action
   sheet, hộp thoại xác nhận rời trang, nút home, font) đã do WebView vẽ hoặc nạp.
-- PHASE 3 đã phân loại 31 entry còn lại: cửa sổ/PiP PC, sự kiện capsule đổi vị trí
-  và `wx.loadBuiltInFontFace` là `BLOCKED` `PLATFORM_LIMITATION`; menu
+- PHASE 3 đã đóng: cửa sổ/PiP PC, sự kiện capsule đổi vị trí,
+  `wx.loadBuiltInFontFace` và `wx.restartMiniProgram` là `BLOCKED`
+  `PLATFORM_LIMITATION` (restart cần host dispose rồi dựng lại cả service engine
+  và WebView; `reLaunch` không phải restart nên không dùng thay thế); menu
   share/capsule, chat WeChat, share ticket và thanh toán định kỳ là `DEFERRED`;
   chủ đề sticker, kênh hỏi đáp, thực danh, nửa màn hình, thanh ghim và menu dịch
-  của client WeChat là `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`;
-  `wx.restartMiniProgram` còn `MISSING` vì cần dựng lại engine ở host.
+  của client WeChat là `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED`.
 - RequestTask/DownloadTask/UploadTask mới có `abort` và `onProgressUpdate`; các
   `onHeadersReceived`, `onChunkReceived`, `off*` còn thiếu.
 - `NodesRef.ref` là `BLOCKED` `PLATFORM_LIMITATION`: WeChat chỉ định nghĩa Ref

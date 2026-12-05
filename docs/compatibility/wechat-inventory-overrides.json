@@ -873,6 +873,15 @@
         "PluginUpdateManager.onUpdateReady",
         "wx.postMessageToReferrerPage"
       ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Cần host dựng lại phiên Mini App: dispose service engine và WebView hiện tại, tạo MiniAppServiceHost mới với bundle/config/route đích rồi mở lại; cho đến khi có đường rebuild đó, không có handler thật để gọi.",
+      "note": "wx.restartMiniProgram phải khởi động lại cả service context và WebView, không phải reLaunch; host hiện chỉ chạy một phiên và đóng engine khi dispose.",
+      "names": [
+        "wx.restartMiniProgram"
+      ]
     }
   ]
 }

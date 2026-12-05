@@ -6256,14 +6256,14 @@ status page is `docs/compatibility/PROGRESS.md`.
 | VERIFIED | 335 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 18 |
-| MISSING | 426 |
-| BLOCKED | 44 |
+| MISSING | 425 |
+| BLOCKED | 45 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 61 |
 | NOT_APPLICABLE | 3 |
 | **Total** | **928** |
 
-PHASE 0 and PHASE 5 are closed. PHASE 1 and PHASE 3 are in progress. PHASE 1 delivered the
+PHASE 0, PHASE 3 and PHASE 5 are closed. PHASE 1 and PHASE 2 are in progress. PHASE 1 delivered the
 page view lifecycles `onPageScroll`, `onReachBottom` and `onResize` end to end
 (WebView scroll/resize → `view.event` → device host/harness → `sdk.pageLifecycle`,
 plain arguments, dedupe and 50 px bottom threshold), on top of `require.async`,
@@ -6591,8 +6591,12 @@ still misses
   `UNSUPPORTED`: QChat is not the WeChat client, has no plugin marketplace and
   has no Mini Program referrer page. They fail with `API_UNSUPPORTED` instead of
   emitting a false success.
-- PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
-  host-level engine rebuild, which is not built yet.
+- PHASE 3 is closed. `wx.restartMiniProgram` is `BLOCKED`
+  `PLATFORM_LIMITATION`: a real restart must dispose and rebuild both the
+  service engine and the WebView, while the host runs one session and closes the
+  engine on dispose, so no handler was added and `reLaunch` is not used as a
+  fake restart. The remaining 37 blockers are Skyline/worklet/custom route,
+  window/PiP/capsule and built-in font limits.
 - Payment is `DEFERRED`; no scope was invented.
 - Device evidence remains `BLOCKED` (no phone available in this environment).
 
