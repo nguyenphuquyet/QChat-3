@@ -7,8 +7,8 @@
   "counts": {
     "VERIFIED": 332,
     "IMPLEMENTED": 0,
-    "PARTIAL": 13,
-    "MISSING": 441,
+    "PARTIAL": 14,
+    "MISSING": 440,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -30,8 +30,8 @@
     "PHASE 2": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 11,
-      "MISSING": 27,
+      "PARTIAL": 12,
+      "MISSING": 26,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -131,8 +131,8 @@
     "1. Cơ bản": {
       "VERIFIED": 75,
       "IMPLEMENTED": 0,
-      "PARTIAL": 11,
-      "MISSING": 27,
+      "PARTIAL": 12,
+      "MISSING": 26,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -2252,11 +2252,18 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Đường gọi, callback success/fail/complete và Promise (QChat thêm) chạy thật; QChat không có cơ sở dữ liệu benchmark của WeChat nên chỉ trả số đo host cung cấp trong systemInfo (benchmarkLevel tối đa 50, modelLevel 1/2/3), còn nếu host không biết thì trả đúng giá trị 'không rõ' theo tài liệu: -1 và 0; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

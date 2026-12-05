@@ -6255,8 +6255,8 @@ status page is `docs/compatibility/PROGRESS.md`.
 | --- | --- |
 | VERIFIED | 332 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 13 |
-| MISSING | 441 |
+| PARTIAL | 14 |
+| MISSING | 440 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6423,6 +6423,9 @@ with the same canvas bridge and image loading as a page canvas.
 `<text>` node reaches `NodesRef.node()` with its id, the character range is
 measured with a DOM `Range`, the per-line rects are merged into one box per line,
 and a range outside the text fails instead of returning invented geometry.
+`wx.getDeviceBenchmarkInfo` answers the callback form with the level and model
+tier the host measured; when QChat has no benchmark for the device it returns
+WeChat's documented unknown sentinels (`-1` and `0`) instead of inventing a score.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6538,6 +6541,10 @@ still misses
   UTF-16 units across the element's text nodes in document order, boxes are in
   viewport coordinates, and a WebView without DOM `Range` fails with
   `VIEW_TARGET_UNSUPPORTED`. No device check yet.
+- `wx.getDeviceBenchmarkInfo` keeps WeChat's callback contract, but QChat has no
+  WeChat device benchmark database: it returns only values the host measured
+  (`benchmarkLevel` 1-50, `modelLevel` 1/2/3) and otherwise the documented
+  unknown sentinels `-1`/`0`; it never invents a score. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6545,7 +6552,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (728 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (730 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

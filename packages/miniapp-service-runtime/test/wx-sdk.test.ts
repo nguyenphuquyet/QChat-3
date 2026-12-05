@@ -44,6 +44,9 @@ function createHarness(): Harness {
       if (method === "wx.getDeviceInfo") {
         return JSON.stringify({ ok: true, result: { platform: "android", model: "Phone" } });
       }
+      if (method === "wx.getDeviceBenchmarkInfo") {
+        return JSON.stringify({ ok: true, result: { benchmarkLevel: 30, modelLevel: 2 } });
+      }
       if (method === "wx.getAppBaseInfo") {
         return JSON.stringify({ ok: true, result: { SDKVersion: "3.18.1", language: "vi" } });
       }
@@ -891,6 +894,41 @@ test("device and account sync APIs return the host values", () => {
   assert.equal(h.read<{ cameraAuthorized: string }>("wx.getAppAuthorizeSetting()").cameraAuthorized, "authorized");
   assert.deepEqual(plain(h.read("wx.getSystemSetting()")), { wifiEnabled: true });
   assert.deepEqual(plain(h.read("wx.getBatteryInfoSync()")), { level: 55, isCharging: true });
+});
+
+test("wx.getDeviceBenchmarkInfo answers with the host level and reports a failed read", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__bench = { phase: "sync" };
+    wx.getDeviceBenchmarkInfo({
+      success: function (res) { __bench.success = res; __bench.phase = "success"; },
+      complete: function (res) { __bench.complete = res; },
+    });
+  `);
+  // The callback form is asynchronous, like WeChat; nothing lands synchronously.
+  assert.equal(h.read<string>("__bench.phase"), "sync");
+  await settle();
+  assert.deepEqual(plain(h.read("__bench.success")), { benchmarkLevel: 30, modelLevel: 2 });
+  assert.deepEqual(plain(h.read("__bench.complete")), { benchmarkLevel: 30, modelLevel: 2 });
+
+  // A host that cannot read the value reaches `fail`, not a fake success.
+  const original = h.host.sync as (method: string, paramsJson: string) => string;
+  h.host.sync = (method: string, paramsJson: string) =>
+    method === "wx.getDeviceBenchmarkInfo"
+      ? JSON.stringify({ ok: false, error: { code: "API_FAILED", message: "no benchmark" } })
+      : original(method, paramsJson);
+  h.evaluate(`
+    globalThis.__benchError = {};
+    wx.getDeviceBenchmarkInfo({
+      success: function (res) { __benchError.success = res; },
+      fail: function (error) { __benchError.fail = error; },
+      complete: function (res) { __benchError.complete = res; },
+    });
+  `);
+  await settle();
+  assert.equal(h.read("__benchError.success"), undefined);
+  assert.deepEqual(plain(h.read("__benchError.fail")), { code: "API_FAILED", message: "no benchmark" });
+  assert.deepEqual(plain(h.read("__benchError.complete")), { code: "API_FAILED", message: "no benchmark" });
 });
 
 test("the realtime log manager posts tagged lines with page and filter metadata", () => {

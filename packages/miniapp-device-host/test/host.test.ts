@@ -336,6 +336,23 @@ function textRangeFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that reads the device benchmark through the callback form. */
+function benchmarkFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onBench">Bench</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({\n      data: { note: "" },\n      onBench() {\n        wx.getDeviceBenchmarkInfo({\n          success: (res) => this.setData({ note: res.benchmarkLevel + ":" + res.modelLevel }),\n          fail: (error) => this.setData({ note: "fail:" + error.code }),\n        });\n      }\n    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`benchmark fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -945,6 +962,31 @@ test("TextNode.getBoxesForRange measures the text and sets the note", async () =
     ...patchedText(must(device.command("timers", { now: Date.now() }))),
   ];
   assert.deepEqual(text, ["1:3"]);
+});
+
+test("wx.getDeviceBenchmarkInfo returns the host level or the documented unknown", async () => {
+  const cases: Array<{ systemInfo?: Record<string, unknown>; expected: string }> = [
+    { systemInfo: { benchmarkLevel: 30, modelLevel: 2 }, expected: "30:2" },
+    { systemInfo: { benchmarkLevel: 80.7, modelLevel: 3 }, expected: "50:3" },
+    { systemInfo: { benchmarkLevel: 0, modelLevel: 9 }, expected: "-1:0" },
+    { expected: "-1:0" },
+  ];
+  for (const entry of cases) {
+    const device = createDeviceHost(
+      config({
+        files: benchmarkFixture(),
+        ...(entry.systemInfo === undefined ? {} : { systemInfo: entry.systemInfo }),
+      }),
+    );
+    must(device.command("open", {}));
+    const envelope = must(device.command("event", tap("onBench")));
+    await settle();
+    const text = [
+      ...patchedText(envelope),
+      ...patchedText(must(device.command("timers", { now: Date.now() }))),
+    ];
+    assert.deepEqual(text, [entry.expected], JSON.stringify(entry.systemInfo ?? null));
+  }
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

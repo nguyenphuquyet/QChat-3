@@ -3187,6 +3187,12 @@ export const SDK_SOURCE = String.raw`
   wx.getDeviceInfo = function () {
     return syncCall("wx.getDeviceInfo", {});
   };
+  // WeChat returns the documented "unknown" values (-1 / 0) when it has no
+  // benchmark for the device. QChat keeps the same contract and reports what
+  // the host actually measured instead of inventing a score.
+  wx.getDeviceBenchmarkInfo = function (options) {
+    return asyncFromSync("wx.getDeviceBenchmarkInfo", {}, options);
+  };
   wx.getAppBaseInfo = function () {
     return syncCall("wx.getAppBaseInfo", {});
   };

@@ -1249,6 +1249,19 @@
       milestone: "M7"
     },
     {
+      name: "wx.getDeviceBenchmarkInfo",
+      summary: "Return the device benchmark level and model tier, or the documented unknown values.",
+      params: [p("success", "function", false, "Receives `{benchmarkLevel, modelLevel}`.")],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_FAILED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "wx.getAppBaseInfo",
       summary: "Return the app/library/language fields from the runtime identity.",
       params: [],
@@ -7021,6 +7034,12 @@ true;`;
   wx.getDeviceInfo = function () {
     return syncCall("wx.getDeviceInfo", {});
   };
+  // WeChat returns the documented "unknown" values (-1 / 0) when it has no
+  // benchmark for the device. QChat keeps the same contract and reports what
+  // the host actually measured instead of inventing a score.
+  wx.getDeviceBenchmarkInfo = function (options) {
+    return asyncFromSync("wx.getDeviceBenchmarkInfo", {}, options);
+  };
   wx.getAppBaseInfo = function () {
     return syncCall("wx.getAppBaseInfo", {});
   };
@@ -9265,6 +9284,13 @@ true;`;
             if (Object.prototype.hasOwnProperty.call(systemInfo, field)) result[field] = systemInfo[field];
           }
           return { ok: true, result };
+        }
+        case "wx.getDeviceBenchmarkInfo": {
+          const level = systemInfo.benchmarkLevel;
+          const tier = systemInfo.modelLevel;
+          const benchmarkLevel = typeof level === "number" && Number.isFinite(level) && level >= 1 ? Math.min(Math.floor(level), 50) : -1;
+          const modelLevel = tier === 1 || tier === 2 || tier === 3 ? tier : 0;
+          return { ok: true, result: { benchmarkLevel, modelLevel } };
         }
         case "wx.getAppBaseInfo": {
           const result = {

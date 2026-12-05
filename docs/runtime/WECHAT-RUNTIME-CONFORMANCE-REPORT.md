@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 175 | pass |
+| `@qchat/miniapp-service-runtime` | 176 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
 | `@qchat/miniapp-view-web` | 73 | pass |
-| `@qchat/miniapp-device-host` | 66 | pass |
+| `@qchat/miniapp-device-host` | 67 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **728** | **fail 0** |
+| **Tổng** | **730** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -156,7 +156,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 75 | 11 | 27 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 75 | 12 | 26 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -168,7 +168,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 18 | 1 | 8 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **332** | **13** | **441** | **43** | **35** | **61** | **3** |
+| **Tổng** | **928** | **332** | **14** | **440** | **43** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -201,7 +201,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   pull-down refresh (indicator và gesture) cũng nằm trong WebView.
 - **System**: system/device/app/window info, setting, authorize setting,
   account info, launch/enter options, `canIUse`, base64; `wx.getRendererUserAgent`
-  trả đúng UserAgent do WebView báo qua `system` view command.
+  trả đúng UserAgent do WebView báo qua `system` view command;
+  `wx.getDeviceBenchmarkInfo` trả mức benchmark và hạng máy do host đo, hoặc
+  đúng giá trị "không rõ" (`-1`/`0`) khi QChat không có dữ liệu.
 - **Console**: `log`/`info`/`debug`/`warn`/`error` và `group`/`groupEnd` do
   engine cài, mỗi dòng đi tới host thành message `console` có level.
 - **Idle**: `wx.requestIdleCallback`/`wx.cancelIdleCallback` chạy trên timer có
@@ -264,6 +266,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `Canvas.createImageData` giữ buffer ở service | `putImageData` đi base64 trong action queue nên ảnh lớn hơn giới hạn message không gửi được một lần; `getImageData` vẫn không hỗ trợ vì là API đồng bộ và bitmap chỉ ở WebView | Cố ý; ghi trong PROGRESS B |
 | `wx.createOffscreenCanvas` chỉ 2d | `type: "webgl"` trả `API_UNSUPPORTED`; canvas tách rời sống trong bộ nhớ view client của phiên trang, không phải canvas off-main-thread native; kích thước tối đa 16384 | Cố ý; ghi trong PROGRESS B |
 | `TextNode.getBoxesForRange` đo bằng WebView | API Skyline-only nhưng QChat đo layout thật của WebView; node phải là `<text>` có id, offset tính theo UTF-16 trên các text node con, hộp theo toạ độ viewport; WebView thiếu `Range` trả `VIEW_TARGET_UNSUPPORTED` | Cố ý; ghi trong PROGRESS B |
+| `wx.getDeviceBenchmarkInfo` không có cơ sở dữ liệu benchmark của WeChat | Chỉ trả số host đo trong `systemInfo` (`benchmarkLevel` 1-50, `modelLevel` 1/2/3); host không biết thì trả đúng giá trị "không rõ" -1/0, không bịa điểm | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |

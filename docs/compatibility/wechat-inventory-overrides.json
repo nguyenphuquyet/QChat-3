@@ -632,6 +632,20 @@
       ],
       "limitation": "API Skyline-only nhưng QChat đo bằng layout thật của WebView: TextNode lấy từ SelectorQuery.select(...).node() trên node text có id, offset tính theo UTF-16 trên toàn bộ text node con theo thứ tự tài liệu, hộp trả về theo toạ độ viewport và gộp các mảnh cùng dòng; range rỗng trả mảng rỗng, WebView thiếu Range trả VIEW_TARGET_UNSUPPORTED; chưa xác minh trên thiết bị.",
       "names": ["TextNode.getBoxesForRange"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/apis.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "Đường gọi, callback success/fail/complete và Promise (QChat thêm) chạy thật; QChat không có cơ sở dữ liệu benchmark của WeChat nên chỉ trả số đo host cung cấp trong systemInfo (benchmarkLevel tối đa 50, modelLevel 1/2/3), còn nếu host không biết thì trả đúng giá trị 'không rõ' theo tài liệu: -1 và 0; chưa xác minh trên thiết bị.",
+      "names": ["wx.getDeviceBenchmarkInfo"]
     }
   ],
   "statusGroups": [

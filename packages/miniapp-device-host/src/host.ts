@@ -1470,6 +1470,20 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { ok: true, result };
       }
+      case "wx.getDeviceBenchmarkInfo": {
+        // WeChat computes these from its own device database. QChat has no such
+        // database, so it reports the host-measured values when the host knows
+        // them and otherwise the documented "unknown" sentinels: -1 for the
+        // benchmark level and 0 for the model tier.
+        const level = systemInfo.benchmarkLevel;
+        const tier = systemInfo.modelLevel;
+        const benchmarkLevel =
+          typeof level === "number" && Number.isFinite(level) && level >= 1
+            ? Math.min(Math.floor(level), 50)
+            : -1;
+        const modelLevel = tier === 1 || tier === 2 || tier === 3 ? tier : 0;
+        return { ok: true, result: { benchmarkLevel, modelLevel } };
+      }
       case "wx.getAppBaseInfo": {
         const result: Record<string, unknown> = {
           SDKVersion: config.baseLibraryVersion,
