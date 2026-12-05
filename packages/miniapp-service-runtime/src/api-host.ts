@@ -26,6 +26,13 @@ import {
   type ViewCommandReply,
 } from "@qchat/miniapp-contracts";
 import { errorFromAdapter } from "./adapter-error.js";
+import type {
+  AudioAdapter,
+  AudioEventName,
+  AudioHandle,
+  AudioOptionRequest,
+  AudioPlayRequest,
+} from "./audio.js";
 import type { ClipboardAdapter } from "./clipboard.js";
 import type { LocationAdapter, ScannerAdapter } from "./device.js";
 import type {
@@ -143,6 +150,8 @@ export interface ApiHostOptions {
   udp?: UdpAdapter;
   /** mDNS resolver; absent means both local service discovery APIs are unsupported. */
   mdns?: MdnsAdapter;
+  /** Audio player; absent means the audio APIs are unsupported. */
+  audio?: AudioAdapter;
   /** File-system adapter; absent means the async file APIs are unsupported. */
   files?: FileSystemAdapter;
   /** Synchronous file-system adapter; absent means every `*Sync` call is unsupported. */
@@ -332,6 +341,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   let sheetSeq = 0;
   const tcpConnections = new Map<string, TcpConnection | null>();
   const udpSockets = new Map<string, UdpSocket | null>();
+  const audioContexts = new Map<string, AudioHandle>();
   let localServiceDiscovery: { serviceType: string } | null = null;
   interface TaskEntry {
     kind: "request" | "upload" | "download" | "socket";
@@ -1671,6 +1681,153 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
   }
 
   /**
+   * Dispatch one `qchat.audio` request. The SDK owns the page-facing object and
+   * its property bag; this layer validates the values and drives one host
+   * player per context. Events go back through the task channel, so a failed
+   * play reaches `onError` instead of resolving into silence.
+   */
+  function audioOperation(id: string, method: string, params: Record<string, unknown>): void {
+    const audio = options.audio;
+    if (!audio) return answer(id, method, failure("API_UNSUPPORTED", "The host has no audio player."));
+    const op = params.op;
+    const contextId = typeof params.contextId === "string" && /^[ab][0-9]{1,6}$/.test(params.contextId)
+      ? params.contextId
+      : null;
+    if (contextId === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "contextId is invalid."));
+
+    const emit = (event: AudioEventName, data: Record<string, unknown>): void => {
+      if (!audioContexts.has(contextId)) return;
+      notifyTask(contextId, event, data);
+    };
+    const handle = audioContexts.get(contextId) ?? null;
+
+    if (op === "open") {
+      if (handle) return answer(id, method, success());
+      const background = params.background === true;
+      Promise.resolve(audio.open(contextId, background, emit)).then(
+        (created) => {
+          audioContexts.set(contextId, created);
+          answer(id, method, success());
+        },
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (handle === null) {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "The audio context does not exist."));
+    }
+    if (op === "destroy") {
+      audioContexts.delete(contextId);
+      Promise.resolve()
+        .then(() => handle.destroy())
+        .then(
+          () => answer(id, method, success()),
+          (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+        );
+      return;
+    }
+    if (op === "pause" || op === "stop") {
+      Promise.resolve()
+        .then(() => (op === "pause" ? handle.pause() : handle.stop()))
+        .then(
+          () => answer(id, method, success()),
+          (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+        );
+      return;
+    }
+    if (op === "seek") {
+      const position = params.position;
+      if (typeof position !== "number" || !Number.isFinite(position) || position < 0 || position > 86_400) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "position must be a non-negative number of seconds."));
+      }
+      Promise.resolve()
+        .then(() => handle.seek(position))
+        .then(
+          () => answer(id, method, success()),
+          (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+        );
+      return;
+    }
+    if (op === "play") {
+      const src = readString(params.src, 65_536) ?? readText(params.src, 65_536);
+      if (src === null || src.length === 0) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "src must be a non-empty path or URL."));
+      }
+      const startTime = params.startTime === undefined ? 0 : params.startTime;
+      if (typeof startTime !== "number" || !Number.isFinite(startTime) || startTime < 0 || startTime > 86_400) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "startTime must be non-negative seconds."));
+      }
+      const volume = params.volume === undefined ? 1 : params.volume;
+      if (typeof volume !== "number" || !Number.isFinite(volume) || volume < 0 || volume > 1) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "volume must be between 0 and 1."));
+      }
+      const playbackRate = params.playbackRate === undefined ? 1 : params.playbackRate;
+      if (
+        typeof playbackRate !== "number" ||
+        !Number.isFinite(playbackRate) ||
+        playbackRate < 0.5 ||
+        playbackRate > 2
+      ) {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "playbackRate must be between 0.5 and 2."));
+      }
+      const request: AudioPlayRequest = {
+        src,
+        startTime,
+        loop: params.loop === true,
+        volume,
+        playbackRate,
+        obeyMuteSwitch: params.obeyMuteSwitch !== false,
+        background: params.background === true,
+      };
+      Promise.resolve()
+        .then(() => handle.play(request))
+        .then(
+          () => answer(id, method, success()),
+          (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+        );
+      return;
+    }
+    return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be open, play, pause, stop, seek or destroy."));
+  }
+
+  function setInnerAudioOption(id: string, method: string, params: Record<string, unknown>): void {
+    const audio = options.audio;
+    if (!audio?.setOption) {
+      return answer(id, method, failure("API_UNSUPPORTED", "The host cannot configure inner audio."));
+    }
+    const request: AudioOptionRequest = {};
+    for (const field of ["mixWithOther", "obeyMuteSwitch", "speakerOn"] as const) {
+      const value = params[field];
+      if (value !== undefined && typeof value !== "boolean") {
+        return answer(id, method, failure("API_INVALID_ARGUMENT", `${field} must be a boolean.`));
+      }
+      if (typeof value === "boolean") request[field] = value;
+    }
+    Promise.resolve()
+      .then(() => audio.setOption!(request))
+      .then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+  }
+
+  function availableAudioSources(id: string, method: string): void {
+    const audio = options.audio;
+    if (!audio?.sources) {
+      return answer(id, method, failure("API_UNSUPPORTED", "The host cannot report audio sources."));
+    }
+    Promise.resolve()
+      .then(() => audio.sources!())
+      .then(
+        (sources) => {
+          const list = Array.from(sources).filter((source) => typeof source === "string" && source.length <= 64);
+          answer(id, method, success({ audioSources: list }));
+        },
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+  }
+
+  /**
    * Dispatch one `qchat.fs` request. The SDK built the operation name and the
    * page-facing argument shapes; this layer validates the values, applies the
    * host adapter and converts binary data to base64 for the JSON bridge.
@@ -2527,6 +2684,12 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return udpOperation(id, method, params);
         case "qchat.task":
           return taskOperation(id, method, params);
+        case "qchat.audio":
+          return audioOperation(id, method, params);
+        case "wx.setInnerAudioOption":
+          return setInnerAudioOption(id, method, params);
+        case "wx.getAvailableAudioSources":
+          return availableAudioSources(id, method);
         case "qchat.fs":
           return fileOperation(id, method, params);
         case "wx.startLocalServiceDiscovery":
@@ -2690,6 +2853,14 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       for (const [sheetId, requestId] of sheets) {
         sheets.delete(sheetId);
         answer(requestId, "wx.showActionSheet", failure("BRIDGE_PAGE_CLOSED"));
+      }
+      for (const [contextId, handle] of audioContexts) {
+        audioContexts.delete(contextId);
+        try {
+          void Promise.resolve(handle.destroy()).catch(() => {});
+        } catch {
+          // A player that is already gone needs no destroy.
+        }
       }
       for (const [taskId, entry] of tasks) {
         tasks.delete(taskId);

@@ -6,9 +6,9 @@
   "total": 928,
   "counts": {
     "VERIFIED": 343,
-    "IMPLEMENTED": 99,
-    "PARTIAL": 48,
-    "MISSING": 276,
+    "IMPLEMENTED": 130,
+    "PARTIAL": 50,
+    "MISSING": 243,
     "BLOCKED": 55,
     "UNSUPPORTED": 41,
     "DEFERRED": 63,
@@ -84,9 +84,9 @@
     },
     "PHASE 6": {
       "VERIFIED": 15,
-      "IMPLEMENTED": 0,
-      "PARTIAL": 0,
-      "MISSING": 136,
+      "IMPLEMENTED": 31,
+      "PARTIAL": 2,
+      "MISSING": 103,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -207,9 +207,9 @@
     },
     "8. Media": {
       "VERIFIED": 14,
-      "IMPLEMENTED": 0,
-      "PARTIAL": 0,
-      "MISSING": 125,
+      "IMPLEMENTED": 31,
+      "PARTIAL": 2,
+      "MISSING": 92,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -15347,11 +15347,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "wx.setInnerAudioOption được nhận và áp cấu hình audio session kiểu music(); mixWithOther/obeyMuteSwitch/speakerOn được kiểm tra và truyền xuống adapter nhưng chưa map đầy đủ sang định tuyến loa/tai nghe của từng nền tảng, và chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15407,11 +15419,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "wx.getAvailableAudioSources trả danh sách cố định auto/buildInMic/headsetMic/mic từ adapter Dart; chưa hỏi hệ điều hành nên không phản ánh thiết bị thật, và chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15467,11 +15491,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15727,11 +15763,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15747,11 +15795,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15767,11 +15827,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15787,11 +15859,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15807,11 +15891,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15827,11 +15923,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15847,11 +15955,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15867,11 +15987,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15887,11 +16019,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15907,11 +16051,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15927,11 +16083,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15947,11 +16115,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15967,11 +16147,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -15987,11 +16179,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16007,11 +16211,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16027,11 +16243,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16047,11 +16275,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16067,11 +16307,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16087,11 +16339,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16107,11 +16371,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16127,11 +16403,23 @@
       "entryType": "event",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16147,11 +16435,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16167,11 +16467,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16187,11 +16499,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16207,11 +16531,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16227,11 +16563,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16635,11 +16983,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16655,11 +17015,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16675,11 +17047,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -16695,11 +17079,23 @@
       "entryType": "method",
       "planPhase": "PHASE 6",
       "classification": "UNVERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

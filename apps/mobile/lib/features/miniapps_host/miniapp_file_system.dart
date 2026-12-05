@@ -197,6 +197,13 @@ class MiniAppFileSystem {
   // --------------------------------------------------------------- paths ----
 
   /// Map a page path onto the sandbox and reject an escape.
+  ///
+  /// Audio and video adapters use this to turn a page path into a `dart:io`
+  /// path without copying the sandbox rules.
+  String resolvePath(String path, [String name = 'filePath']) =>
+      _path(path, name);
+
+  /// Map a page path onto the sandbox and reject an escape.
   String _path(Object? value, [String name = 'filePath']) {
     if (value is! String ||
         value.isEmpty ||

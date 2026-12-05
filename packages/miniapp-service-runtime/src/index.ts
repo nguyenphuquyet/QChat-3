@@ -58,6 +58,7 @@ export * from "./mdns.js";
 export * from "./file-system.js";
 export * from "./navigation.js";
 export * from "./adapter-error.js";
+export * from "./audio.js";
 export * from "./clipboard.js";
 export * from "./device.js";
 export * from "./login.js";

@@ -25,6 +25,8 @@ import {
   MemoryStorageAdapter,
   createApiHost,
   type ApiHost,
+  type AudioAdapter,
+  type AudioPlayRequest,
   type ClipboardAdapter,
   type LocationAdapter,
   type LoginAdapter,
@@ -99,6 +101,7 @@ function createHarness(options: {
   permission?: (permission: Permission) => PermissionState;
   themeControl?: ThemeControl;
   clipboard?: ClipboardAdapter;
+  audio?: AudioAdapter;
   media?: MediaAdapter;
   scanner?: ScannerAdapter;
   location?: LocationAdapter;
@@ -183,6 +186,7 @@ function createHarness(options: {
     permission: options.permission,
     themeControl: options.themeControl,
     clipboard: options.clipboard,
+    audio: options.audio,
     media: options.media,
     scanner: options.scanner,
     location: options.location,
@@ -2056,4 +2060,124 @@ test("qchat.fs sync is unsupported when the host has no sync adapter", () => {
   const h = createHarness({ files: new MemoryFileSystem() });
   const result = h.sync("qchat.fs", { op: "readFileSync", filePath: "usr/a" });
   assert.equal(!result.ok && result.error.code, "API_UNSUPPORTED");
+});
+
+test("qchat.audio validates, plays and reports events through the task channel", async () => {
+  const opened: Array<{ contextId: string; background: boolean }> = [];
+  const plays: AudioPlayRequest[] = [];
+  const calls: string[] = [];
+  const options: Array<Record<string, unknown>> = [];
+  const audio: AudioAdapter = {
+    open(contextId, background, emit) {
+      opened.push({ contextId, background });
+      return {
+        play(request) {
+          plays.push(request);
+          emit("canplay", { duration: 12 });
+          emit("play", {});
+        },
+        pause() {
+          calls.push("pause");
+        },
+        stop() {
+          calls.push("stop");
+        },
+        seek(position) {
+          calls.push(`seek:${position}`);
+        },
+        destroy() {
+          calls.push("destroy");
+        },
+      };
+    },
+    setOption(value) {
+      options.push(value as Record<string, unknown>);
+    },
+    sources() {
+      return ["auto", "mic"];
+    },
+  };
+  const h = createHarness({ audio });
+
+  const unsupported = await createHarness().call("qchat.audio", { contextId: "a1", op: "open" });
+  assert.equal(!unsupported.ok && unsupported.error.code, "API_UNSUPPORTED");
+
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "open" })).ok, true);
+  assert.deepEqual(opened, [{ contextId: "a1", background: false }]);
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "open" })).ok, true);
+  assert.equal(opened.length, 1);
+
+  const badContext = await h.call("qchat.audio", { contextId: "x1", op: "play" });
+  assert.equal(!badContext.ok && badContext.error.code, "API_INVALID_ARGUMENT");
+
+  const played = await h.call("qchat.audio", {
+    contextId: "a1",
+    op: "play",
+    src: "wxfile://tmp_a.mp3",
+    startTime: 2,
+    loop: true,
+    volume: 0.5,
+    playbackRate: 1.5,
+    obeyMuteSwitch: false,
+  });
+  assert.equal(played.ok, true);
+  assert.deepEqual(plays, [
+    {
+      src: "wxfile://tmp_a.mp3",
+      startTime: 2,
+      loop: true,
+      volume: 0.5,
+      playbackRate: 1.5,
+      obeyMuteSwitch: false,
+      background: false,
+    },
+  ]);
+  assert.deepEqual(
+    h.taskEvents.map((entry) => [entry.taskId, entry.event]),
+    [
+      ["a1", "canplay"],
+      ["a1", "play"],
+    ],
+  );
+
+  const badVolume = await h.call("qchat.audio", { contextId: "a1", op: "play", src: "a.mp3", volume: 2 });
+  assert.equal(!badVolume.ok && badVolume.error.code, "API_INVALID_ARGUMENT");
+  const badRate = await h.call("qchat.audio", { contextId: "a1", op: "play", src: "a.mp3", playbackRate: 3 });
+  assert.equal(!badRate.ok && badRate.error.code, "API_INVALID_ARGUMENT");
+  const noSource = await h.call("qchat.audio", { contextId: "a1", op: "play" });
+  assert.equal(!noSource.ok && noSource.error.code, "API_INVALID_ARGUMENT");
+
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "pause" })).ok, true);
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "stop" })).ok, true);
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "seek", position: 4 })).ok, true);
+  const badSeek = await h.call("qchat.audio", { contextId: "a1", op: "seek", position: -1 });
+  assert.equal(!badSeek.ok && badSeek.error.code, "API_INVALID_ARGUMENT");
+  assert.deepEqual(calls, ["pause", "stop", "seek:4"]);
+
+  assert.equal((await h.call("qchat.audio", { contextId: "a1", op: "destroy" })).ok, true);
+  assert.deepEqual(calls, ["pause", "stop", "seek:4", "destroy"]);
+  const gone = await h.call("qchat.audio", { contextId: "a1", op: "pause" });
+  assert.equal(!gone.ok && gone.error.code, "API_INVALID_ARGUMENT");
+
+  assert.equal((await h.call("wx.setInnerAudioOption", { mixWithOther: true, obeyMuteSwitch: false })).ok, true);
+  assert.deepEqual(options, [{ mixWithOther: true, obeyMuteSwitch: false }]);
+  const badOption = await h.call("wx.setInnerAudioOption", { speakerOn: "yes" });
+  assert.equal(!badOption.ok && badOption.error.code, "API_INVALID_ARGUMENT");
+
+  const sources = await h.call("wx.getAvailableAudioSources");
+  assert.equal(sources.ok, true);
+  assert.deepEqual(sources.ok && (sources.result as { audioSources: string[] }).audioSources, ["auto", "mic"]);
+});
+
+test("a background audio context keeps playing after the host opens it", async () => {
+  const opened: Array<{ contextId: string; background: boolean }> = [];
+  const audio: AudioAdapter = {
+    open(contextId, background) {
+      opened.push({ contextId, background });
+      return { play() {}, pause() {}, stop() {}, seek() {}, destroy() {} };
+    },
+  };
+  const h = createHarness({ audio });
+  assert.equal((await h.call("qchat.audio", { contextId: "b1", op: "open", background: true })).ok, true);
+  assert.deepEqual(opened, [{ contextId: "b1", background: true }]);
 });

@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 881d592
+Generated: 2026-12-05 — commit ae1360a
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
 | VERIFIED | 343 |
-| IMPLEMENTED | 99 |
-| PARTIAL | 48 |
-| MISSING | 276 |
+| IMPLEMENTED | 130 |
+| PARTIAL | 50 |
+| MISSING | 243 |
 | BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -35,7 +35,7 @@ Generated: 2026-12-05 — commit 881d592
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 16 | 14 | 0 | 0 | 9 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
+| 8. Media | 139 | 14 | 31 | 2 | 92 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 32 | 23 | 11 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -50,7 +50,7 @@ Generated: 2026-12-05 — commit 881d592
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 36 | 93 | 27 | 0 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 6 | 151 | 15 | 31 | 2 | 103 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
@@ -67,7 +67,7 @@ Generated: 2026-12-05 — commit 881d592
 
 </details>
 
-<details><summary>PHASE 6: 136 MISSING</summary>
+<details><summary>PHASE 6: 103 MISSING</summary>
 
 - `MapContext.addArc`
 - `MapContext.addCustomLayer`
@@ -124,13 +124,10 @@ Generated: 2026-12-05 — commit 881d592
 - `VideoContext.stop`
 - `VideoContext.switchCasting`
 - `wx.stopVoice`
-- `wx.setInnerAudioOption`
 - `wx.playVoice`
 - `wx.pauseVoice`
-- `wx.getAvailableAudioSources`
 - `wx.createWebAudioContext`
 - `wx.createMediaAudioPlayer`
-- `wx.createInnerAudioContext`
 - `wx.createAudioContext`
 - `AudioBuffer.copyFromChannel`
 - `AudioBuffer.copyToChannel`
@@ -143,32 +140,6 @@ Generated: 2026-12-05 — commit 881d592
 - `BufferSourceNode.disconnect`
 - `BufferSourceNode.start`
 - `BufferSourceNode.stop`
-- `InnerAudioContext.destroy`
-- `InnerAudioContext.offCanplay`
-- `InnerAudioContext.offEnded`
-- `InnerAudioContext.offError`
-- `InnerAudioContext.offPause`
-- `InnerAudioContext.offPlay`
-- `InnerAudioContext.offSeeked`
-- `InnerAudioContext.offSeeking`
-- `InnerAudioContext.offStop`
-- `InnerAudioContext.offTimeUpdate`
-- `InnerAudioContext.offWaiting`
-- `InnerAudioContext.onCanplay`
-- `InnerAudioContext.onEnded`
-- `InnerAudioContext.onError`
-- `InnerAudioContext.onPause`
-- `InnerAudioContext.onPlay`
-- `InnerAudioContext.onSeeked`
-- `InnerAudioContext.onSeeking`
-- `InnerAudioContext.onStop`
-- `InnerAudioContext.onTimeUpdate`
-- `InnerAudioContext.onWaiting`
-- `InnerAudioContext.pause`
-- `InnerAudioContext.play`
-- `InnerAudioContext.seek`
-- `InnerAudioContext.stop`
-- `wx.getBackgroundAudioManager`
 - `wx.getRecorderManager`
 - `wx.createLivePlayerContext`
 - `wx.createLivePusherContext`
@@ -187,10 +158,6 @@ Generated: 2026-12-05 — commit 881d592
 - `RecorderManager.onFrameRecorded`
 - `RecorderManager.onStart`
 - `RecorderManager.onStop`
-- `BackgroundAudioManager.play`
-- `BackgroundAudioManager.pause`
-- `BackgroundAudioManager.stop`
-- `BackgroundAudioManager.seek`
 - `CameraContext.startRecord`
 - `CameraContext.stopRecord`
 - `CameraContext.onCameraFrame`

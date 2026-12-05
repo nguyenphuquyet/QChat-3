@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'miniapp_audio.dart';
 import 'miniapp_exit_state.dart';
 import 'miniapp_js_engine.dart';
 import 'miniapp_network.dart';
@@ -198,6 +199,7 @@ class MiniAppServiceHost {
     MiniAppUdpClient? udp,
     MiniAppMdns? mdns,
     this.fileSystem,
+    this.audio,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -235,6 +237,11 @@ class MiniAppServiceHost {
   /// The device mDNS resolver behind `wx.startLocalServiceDiscovery`; tests
   /// replace it with a fake that emits known events.
   final MiniAppMdns mdns;
+
+  /// The player behind `wx.createInnerAudioContext` and
+  /// `wx.getBackgroundAudioManager`. Absent means every audio API reports
+  /// `API_UNSUPPORTED`; the launcher passes one and tests inject a fake.
+  final MiniAppAudio? audio;
 
   /// The sandbox behind `wx.getFileSystemManager`. Absent means every file API
   /// reports `API_UNSUPPORTED`; the launcher always passes one rooted at the
@@ -380,6 +387,8 @@ class MiniAppServiceHost {
     // Close every open file descriptor; a leaked handle would keep the file
     // locked after the session is gone.
     unawaited(fileSystem?.close() ?? Future<void>.value());
+    // Stop every player; an inner context left playing would outlive its page.
+    unawaited(audio?.close() ?? Future<void>.value());
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -843,6 +852,83 @@ class MiniAppServiceHost {
           'error': <String, Object?>{'code': error.code, 'message': error.message},
         });
       }
+      return;
+    }
+
+    if (method == 'qchat.audio') {
+      // The page object lives in the engine; this host owns the real player and
+      // reports its events through the same task channel as sockets.
+      final player = audio;
+      if (player == null) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_UNSUPPORTED',
+            'message': 'The host has no audio player.',
+          },
+        });
+        return;
+      }
+      try {
+        final result = await player.handle(map, _pumpTaskEvent);
+        await _respond(id, <String, Object?>{'ok': true, 'result': result});
+      } on MiniAppAudioFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      } on Object catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_FAILED',
+            'message': '$error',
+          },
+        });
+      }
+      return;
+    }
+
+    if (method == 'wx.setInnerAudioOption') {
+      final player = audio;
+      if (player == null) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_UNSUPPORTED',
+            'message': 'The host has no audio player.',
+          },
+        });
+        return;
+      }
+      try {
+        await player.setOption(map);
+        await _respond(id, <String, Object?>{'ok': true, 'result': null});
+      } on MiniAppAudioFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'wx.getAvailableAudioSources') {
+      final player = audio;
+      if (player == null) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_UNSUPPORTED',
+            'message': 'The host has no audio player.',
+          },
+        });
+        return;
+      }
+      await _respond(id, <String, Object?>{
+        'ok': true,
+        'result': <String, Object?>{'audioSources': player.sources()},
+      });
       return;
     }
 

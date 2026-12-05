@@ -21,6 +21,7 @@ import '../../core/design_system/components.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_store/store_app_icon.dart';
 import 'miniapp_app_storage.dart';
+import 'miniapp_audio.dart';
 import 'miniapp_crash_reporter.dart';
 import 'miniapp_exit_state.dart';
 import 'miniapp_host_screen.dart';
@@ -493,6 +494,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       await engine.close();
       return;
     }
+    final fileSystem = MiniAppFileSystem(root: widget.storage.directory);
     final host = MiniAppServiceHost(
       engine: engine,
       bundle: widget.bundle,
@@ -516,7 +518,8 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
               },
       ),
       storage: widget.storage,
-      fileSystem: MiniAppFileSystem(root: widget.storage.directory),
+      fileSystem: fileSystem,
+      audio: MiniAppAudio(fileSystem: fileSystem),
       onPageMeta: _onPageMeta,
       onExitState: (state) async {
         if (state == null) {

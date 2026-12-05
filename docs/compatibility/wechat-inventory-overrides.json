@@ -1415,6 +1415,99 @@
         "TCPSocket.onBindWifi",
         "TCPSocket.offBindWifi"
       ]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "InnerAudioContext và BackgroundAudioManager chạy thật: SDK giữ property bag và on*/off*, host giữ một player just_audio cho mỗi context, sự kiện canplay/play/pause/stop/ended/timeUpdate/seeking/seeked/waiting/error đi qua taskEvent và lỗi phát tới onError. BackgroundAudioManager tự phát khi gán src; metadata title/epname/singer/coverImgUrl/webUrl/protocol được lưu cho host. Chưa chạy trên máy thật nên chưa xác nhận âm thanh nền và khóa màn hình trên Android/iOS.",
+      "names": [
+        "wx.createInnerAudioContext",
+        "wx.getBackgroundAudioManager",
+        "InnerAudioContext.destroy",
+        "InnerAudioContext.play",
+        "InnerAudioContext.pause",
+        "InnerAudioContext.stop",
+        "InnerAudioContext.seek",
+        "InnerAudioContext.onCanplay",
+        "InnerAudioContext.offCanplay",
+        "InnerAudioContext.onEnded",
+        "InnerAudioContext.offEnded",
+        "InnerAudioContext.onError",
+        "InnerAudioContext.offError",
+        "InnerAudioContext.onPause",
+        "InnerAudioContext.offPause",
+        "InnerAudioContext.onPlay",
+        "InnerAudioContext.offPlay",
+        "InnerAudioContext.onSeeked",
+        "InnerAudioContext.offSeeked",
+        "InnerAudioContext.onSeeking",
+        "InnerAudioContext.offSeeking",
+        "InnerAudioContext.onStop",
+        "InnerAudioContext.offStop",
+        "InnerAudioContext.onTimeUpdate",
+        "InnerAudioContext.offTimeUpdate",
+        "InnerAudioContext.onWaiting",
+        "InnerAudioContext.offWaiting",
+        "BackgroundAudioManager.play",
+        "BackgroundAudioManager.pause",
+        "BackgroundAudioManager.stop",
+        "BackgroundAudioManager.seek"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "wx.setInnerAudioOption được nhận và áp cấu hình audio session kiểu music(); mixWithOther/obeyMuteSwitch/speakerOn được kiểm tra và truyền xuống adapter nhưng chưa map đầy đủ sang định tuyến loa/tai nghe của từng nền tảng, và chưa chạy trên máy thật.",
+      "names": [
+        "wx.setInnerAudioOption"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/audio.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_audio.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "wx.getAvailableAudioSources trả danh sách cố định auto/buildInMic/headsetMic/mic từ adapter Dart; chưa hỏi hệ điều hành nên không phản ánh thiết bị thật, và chưa chạy trên máy thật.",
+      "names": [
+        "wx.getAvailableAudioSources"
+      ]
     }
   ],
   "statusGroups": [

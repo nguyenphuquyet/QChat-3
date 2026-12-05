@@ -637,6 +637,30 @@
       milestone: "M7"
     },
     {
+      name: "qchat.audio",
+      summary: "Internal driver: open, play, pause, stop, seek or destroy one audio context.",
+      params: [
+        p("contextId", "string", true, "Audio context id the runtime generated."),
+        p("op", "string", true, "open, play, pause, stop, seek or destroy."),
+        p("src", "string", false, "Sandbox path or network URL for play."),
+        p("startTime", "number", false, "Playback start offset in seconds."),
+        p("loop", "boolean", false, "Repeat the source when it ends."),
+        p("volume", "number", false, "Playback volume, 0-1."),
+        p("playbackRate", "number", false, "Playback speed, 0.5-2."),
+        p("obeyMuteSwitch", "boolean", false, "Honour the device mute switch."),
+        p("background", "boolean", false, "Whether this is the background manager."),
+        p("position", "number", false, "Seek target in seconds.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "API_FAILED", "BRIDGE_TIMEOUT"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
       name: "wx.setNavigationBarTitle",
       summary: "Set the navigation bar title the WebView draws.",
       params: [p("title", "string", true, "Navigation bar title.")],
@@ -1320,7 +1344,7 @@
     },
     {
       name: "wx.createInnerAudioContext",
-      summary: "Play packaged audio; the runtime version has no audio surface yet.",
+      summary: "Create an InnerAudioContext backed by the host audio player.",
       params: [],
       result: "object",
       calling: "sync",
@@ -1328,7 +1352,57 @@
       permission: null,
       platforms: ["android", "ios"],
       errors: ["API_UNSUPPORTED"],
-      status: "Unsupported",
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getBackgroundAudioManager",
+      summary: "Return the background audio manager backed by the host player.",
+      params: [],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.setInnerAudioOption",
+      summary: "Apply the global inner-audio routing and mute options.",
+      params: [
+        p("mixWithOther", "boolean", false, "Mix with other audio."),
+        p("obeyMuteSwitch", "boolean", false, "Honour the device mute switch."),
+        p("speakerOn", "boolean", false, "Play through the speaker."),
+        p("success", "function", false, "Called when the host applied the options."),
+        p("fail", "function", false, "Called when the host cannot apply them."),
+        p("complete", "function", false, "Called on success and failure.")
+      ],
+      result: "void",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_UNSUPPORTED", "API_FAILED"],
+      status: "Experimental",
+      milestone: "M7"
+    },
+    {
+      name: "wx.getAvailableAudioSources",
+      summary: "List the audio sources this device can record from.",
+      params: [
+        p("success", "function", false, "Called with { audioSources }."),
+        p("fail", "function", false, "Called when the host cannot report sources."),
+        p("complete", "function", false, "Called on success and failure.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_UNSUPPORTED", "API_FAILED"],
+      status: "Experimental",
       milestone: "M7"
     },
     {
@@ -4448,7 +4522,7 @@ true;`;
   // Task objects (upload/download/socket) live here; the host addresses them by
   // the id the SDK generated, never by a host handle (ADR 015).
   var tasks = Object.create(null);
-  var taskSeq = { u: 0, d: 0, w: 0, r: 0, t: 0, p: 0 };
+  var taskSeq = { u: 0, d: 0, w: 0, r: 0, t: 0, p: 0, a: 0, b: 0 };
   var nativeSetTimeout = globalThis.setTimeout;
   var nativeClearTimeout = globalThis.clearTimeout;
   var nativeSetInterval = globalThis.setInterval;
@@ -5563,10 +5637,23 @@ true;`;
     if ((entry.kind === "t" || entry.kind === "p") && data && typeof data.message === "string") {
       data.message = bufferFromBase64(data.message);
     }
+    // The audio player reports the clock through events; the page reads the
+    // same values back from the context object, like WeChat's InnerAudioContext.
+    if ((entry.kind === "a" || entry.kind === "b") && data) {
+      var audio = entry.task;
+      if (typeof data.duration === "number") audio.duration = data.duration;
+      if (typeof data.currentTime === "number") audio.currentTime = data.currentTime;
+      if (typeof data.buffered === "number") audio.buffered = data.buffered;
+      if (event === "play") audio.paused = false;
+      else if (event === "pause" || event === "stop" || event === "ended") audio.paused = true;
+    }
     var handler = entry.handlers[String(event)];
-    // close ends a task; a TCP or UDP error is reported without ending the
-    // socket, matching the task surface where onError is informational.
-    if (event === "close" || (event === "error" && entry.kind !== "t" && entry.kind !== "p")) {
+    // close ends a task; a TCP, UDP or audio error is reported without ending
+    // the object, matching the task surface where onError is informational.
+    if (
+      event === "close" ||
+      (event === "error" && entry.kind !== "t" && entry.kind !== "p" && entry.kind !== "a" && entry.kind !== "b")
+    ) {
       delete tasks[String(taskId)];
     }
     if (typeof handler === "function") {
@@ -8669,12 +8756,155 @@ true;`;
     return context;
   };
 
-  // Registered in the API registry so a package can discover them, but the
-  // runtime version has no audio surface and no file manager (ADR 015). They
-  // fail loudly instead of returning a half-working object.
+  // ------------------------------------------------------------- audio ----
+  // InnerAudioContext and BackgroundAudioManager are one object over one host
+  // player: this side owns the property bag and the on*/off* handlers, the host
+  // owns the real decoder. Every event crosses the task channel, so the page
+  // sees canplay/play/timeUpdate exactly as it would from WeChat.
+  function audioFail(task, handlers, error) {
+    var data = {
+      errMsg: error && error.message ? error.message : "audio playback failed",
+      errCode: 10001
+    };
+    var list = handlers.error;
+    if (!list) return;
+    for (var index = 0; index < list.length; index += 1) {
+      try {
+        list[index].call(task, data);
+      } catch (ignored) {
+        // One listener cannot stop the rest.
+      }
+    }
+  }
+
+  function audioCall(task, params, options, handlers) {
+    var payload = {};
+    for (var key in params) {
+      if (params[key] !== undefined) payload[key] = params[key];
+    }
+    payload.contextId = task.taskId;
+    return Promise.resolve(task.__audioReady).then(function () {
+      return asyncCall("qchat.audio", payload, options);
+    }).then(null, function (error) {
+      // InnerAudioContext reports failures through onError, not a rejected
+      // promise; the page never awaits these methods.
+      if (handlers) audioFail(task, handlers, error);
+    });
+  }
+
+  function createAudioTask(kind, background) {
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask(kind, task, handlers);
+    task.taskId = taskId;
+    installListeners(task, handlers, [
+      "canplay", "play", "pause", "stop", "ended", "timeUpdate", "error",
+      "seeking", "seeked", "waiting"
+    ]);
+    var state = {
+      src: "",
+      startTime: 0,
+      autoplay: false,
+      loop: false,
+      volume: 1,
+      playbackRate: 1,
+      obeyMuteSwitch: true,
+      duration: 0,
+      currentTime: 0,
+      buffered: 0,
+      paused: true,
+      title: "",
+      epname: "",
+      singer: "",
+      coverImgUrl: "",
+      webUrl: "",
+      protocol: ""
+    };
+    function define(name, onChange) {
+      Object.defineProperty(task, name, {
+        enumerable: true,
+        configurable: true,
+        get: function () { return state[name]; },
+        set: function (next) {
+          state[name] = next;
+          if (onChange) onChange(next);
+        }
+      });
+    }
+    for (var nameIndex = 0; nameIndex < 14; nameIndex += 1) {
+      define([
+        "startTime", "autoplay", "loop", "volume", "playbackRate",
+        "obeyMuteSwitch", "duration", "currentTime", "buffered", "paused",
+        "title", "epname", "singer", "coverImgUrl"
+      ][nameIndex]);
+    }
+    define("webUrl");
+    define("protocol");
+    function playNow() {
+      if (!state.src) return;
+      audioCall(task, {
+        op: "play",
+        src: state.src,
+        startTime: state.startTime,
+        loop: state.loop,
+        volume: state.volume,
+        playbackRate: state.playbackRate,
+        obeyMuteSwitch: state.obeyMuteSwitch,
+        background: background
+      }, null, handlers);
+    }
+    Object.defineProperty(task, "src", {
+      enumerable: true,
+      configurable: true,
+      get: function () { return state.src; },
+      set: function (next) {
+        state.src = typeof next === "string" ? next : "";
+        // A background manager starts as soon as src is set; an inner context
+        // starts when autoplay is on. Nothing plays otherwise.
+        if (state.src && (background || state.autoplay === true)) playNow();
+      }
+    });
+    task.play = playNow;
+    task.pause = function () {
+      audioCall(task, { op: "pause" }, null, handlers);
+    };
+    task.stop = function () {
+      audioCall(task, { op: "stop" }, null, handlers);
+    };
+    task.seek = function (position) {
+      var value = typeof position === "number" && isFinite(position) && position >= 0 ? position : 0;
+      state.currentTime = value;
+      audioCall(task, { op: "seek", position: value }, null, handlers);
+    };
+    task.destroy = function () {
+      delete tasks[taskId];
+      audioCall(task, { op: "destroy" }, null, handlers);
+    };
+    task.__audioReady = asyncCall("qchat.audio", { contextId: taskId, op: "open", background: background });
+    task.__audioReady.then(null, function () { delete tasks[taskId]; });
+    return task;
+  }
+
   wx.createInnerAudioContext = function () {
-    throw { code: "API_UNSUPPORTED", message: "wx.createInnerAudioContext is not available in this runtime version." };
+    return createAudioTask("a", false);
   };
+  var backgroundAudioManager = null;
+  wx.getBackgroundAudioManager = function () {
+    if (!backgroundAudioManager) backgroundAudioManager = createAudioTask("b", true);
+    return backgroundAudioManager;
+  };
+  wx.setInnerAudioOption = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = {};
+    if (opts.mixWithOther !== undefined) params.mixWithOther = opts.mixWithOther;
+    if (opts.obeyMuteSwitch !== undefined) params.obeyMuteSwitch = opts.obeyMuteSwitch;
+    if (opts.speakerOn !== undefined) params.speakerOn = opts.speakerOn;
+    return asyncCall("wx.setInnerAudioOption", params, opts);
+  };
+  wx.getAvailableAudioSources = function (options) {
+    return asyncCall("wx.getAvailableAudioSources", {}, options);
+  };
+
   wx.getFileSystemManager = function () {
     return fileSystemManager();
   };

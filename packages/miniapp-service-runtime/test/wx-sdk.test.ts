@@ -449,13 +449,23 @@ test("menu button rectangle is read synchronously", () => {
   });
 });
 
-test("audio fails loudly instead of returning a stub", () => {
+test("the audio surface is a real context over the host player", () => {
   const h = createHarness();
   assert.equal(
     h.read<string>(
-      `(function () { try { wx.createInnerAudioContext(); return "returned"; } catch (error) { return error.code; } })()`,
+      `(function () {
+        var context = wx.createInnerAudioContext();
+        var names = ["play", "pause", "stop", "seek", "destroy", "onCanplay", "onPlay", "onPause", "onStop", "onEnded", "onTimeUpdate", "onError", "onSeeking", "onSeeked", "onWaiting"];
+        for (var index = 0; index < names.length; index += 1) {
+          if (typeof context[names[index]] !== "function") return "missing " + names[index];
+        }
+        var manager = wx.getBackgroundAudioManager();
+        if (typeof manager.play !== "function") return "missing background play";
+        if (manager !== wx.getBackgroundAudioManager()) return "background manager is not stable";
+        return "ok";
+      })()`,
     ),
-    "API_UNSUPPORTED",
+    "ok",
   );
   assert.equal(
     h.read<string>(
@@ -3178,4 +3188,135 @@ test("file manager decodes zip entries and reports a missing one", async () => {
   await settle();
   assert.equal(h.read<string>("__zip.entries['a.txt'].data"), "hello");
   assert.equal(h.read<string>("__zip.entries['missing.txt'].errMsg"), "the entry does not exist.");
+});
+
+test("InnerAudioContext posts qchat.audio calls and mirrors player events", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__audioLog = [];
+    globalThis.__audio = wx.createInnerAudioContext();
+    __audio.onPlay(function () { __audioLog.push(["play"]); });
+    __audio.onTimeUpdate(function () { __audioLog.push(["time", __audio.currentTime]); });
+    __audio.onError(function (event) { __audioLog.push(["error", event.errMsg]); });
+  `);
+  const open = h.messages.at(-1)!;
+  assert.equal(open.payload.method, "qchat.audio");
+  assert.deepEqual(open.payload.params, { contextId: "a1", op: "open", background: false });
+  h.respond(String(open.payload.id), { ok: true, result: {} });
+  await settle();
+
+  h.evaluate(`
+    __audio.src = "wxfile://tmp_a.mp3";
+    __audio.volume = 0.5;
+    __audio.playbackRate = 1.5;
+    __audio.loop = true;
+    __audio.startTime = 2;
+    __audio.play();
+  `);
+  await settle();
+  const play = h.messages.at(-1)!;
+  assert.equal(play.payload.method, "qchat.audio");
+  assert.deepEqual(play.payload.params, {
+    contextId: "a1",
+    op: "play",
+    src: "wxfile://tmp_a.mp3",
+    startTime: 2,
+    loop: true,
+    volume: 0.5,
+    playbackRate: 1.5,
+    obeyMuteSwitch: true,
+    background: false,
+  });
+  h.respond(String(play.payload.id), { ok: true, result: {} });
+  await settle();
+
+  h.engine.evaluate(`__qchatTaskEvent("a1", "play", "{}")`, "task.js");
+  h.engine.evaluate(
+    `__qchatTaskEvent("a1", "timeUpdate", ${JSON.stringify(JSON.stringify({ currentTime: 3.5, duration: 12 }))})`,
+    "task.js",
+  );
+  assert.equal(h.read("__audio.paused"), false);
+  assert.equal(h.read("__audio.currentTime"), 3.5);
+  assert.equal(h.read("__audio.duration"), 12);
+
+  h.evaluate(`__audio.pause();`);
+  await settle();
+  assert.deepEqual(h.messages.at(-1)!.payload.params, { contextId: "a1", op: "pause" });
+  h.respond(String(h.messages.at(-1)!.payload.id), { ok: true, result: {} });
+  await settle();
+
+  h.evaluate(`__audio.seek(7);`);
+  await settle();
+  assert.deepEqual(h.messages.at(-1)!.payload.params, { contextId: "a1", op: "seek", position: 7 });
+  h.respond(String(h.messages.at(-1)!.payload.id), { ok: true, result: {} });
+  await settle();
+
+  // A player error is informational: the context stays usable.
+  h.engine.evaluate(`__qchatTaskEvent("a1", "error", ${JSON.stringify(JSON.stringify({ errMsg: "boom" }))})`, "task.js");
+  assert.deepEqual(plain<unknown[]>(h.read("__audioLog")), [
+    ["play"],
+    ["time", 3.5],
+    ["error", "boom"],
+  ]);
+
+  h.evaluate(`__audio.destroy();`);
+  await settle();
+  assert.deepEqual(h.messages.at(-1)!.payload.params, { contextId: "a1", op: "destroy" });
+});
+
+test("a rejected qchat.audio call reaches onError", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__audioErrors = [];
+    globalThis.__failing = wx.createInnerAudioContext();
+    __failing.onError(function (event) { __audioErrors.push(event.errMsg); });
+  `);
+  const open = h.messages.at(-1)!;
+  h.respond(String(open.payload.id), { ok: true, result: {} });
+  await settle();
+  h.evaluate(`__failing.src = "missing.mp3"; __failing.play();`);
+  await settle();
+  const play = h.messages.at(-1)!;
+  assert.equal(play.payload.method, "qchat.audio");
+  h.respond(String(play.payload.id), { ok: false, error: { code: "API_FAILED", message: "no such file" } });
+  await settle();
+  assert.deepEqual(plain<unknown[]>(h.read("__audioErrors")), ["no such file"]);
+});
+
+test("the background audio manager starts when src is set", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__bg = wx.getBackgroundAudioManager();
+    __bg.title = "Episode";
+    __bg.epname = "One";
+  `);
+  const open = h.messages.at(-1)!;
+  assert.deepEqual(open.payload.params, { contextId: "b1", op: "open", background: true });
+  h.respond(String(open.payload.id), { ok: true, result: {} });
+  await settle();
+  assert.equal(h.read("__bg.title"), "Episode");
+  assert.equal(h.read("__bg.epname"), "One");
+
+  h.evaluate(`__bg.src = "https://cdn.example.com/a.mp3";`);
+  await settle();
+  const play = h.messages.at(-1)!;
+  const params = play.payload.params as Record<string, unknown>;
+  assert.equal(params.op, "play");
+  assert.equal(params.contextId, "b1");
+  assert.equal(params.background, true);
+});
+
+test("setInnerAudioOption and getAvailableAudioSources cross the bridge", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__audioOption = wx.setInnerAudioOption({ mixWithOther: true, obeyMuteSwitch: false });
+    globalThis.__sources = wx.getAvailableAudioSources();
+  `);
+  await settle();
+  const option = h.messages[h.messages.length - 2]!;
+  const sources = h.messages[h.messages.length - 1]!;
+  assert.equal(option.payload.method, "wx.setInnerAudioOption");
+  assert.deepEqual(option.payload.params, { mixWithOther: true, obeyMuteSwitch: false });
+  assert.equal(sources.payload.method, "wx.getAvailableAudioSources");
+  assert.deepEqual(sources.payload.params, {});
 });
