@@ -6,9 +6,9 @@
   "total": 928,
   "counts": {
     "VERIFIED": 343,
-    "IMPLEMENTED": 53,
+    "IMPLEMENTED": 67,
     "PARTIAL": 22,
-    "MISSING": 348,
+    "MISSING": 334,
     "BLOCKED": 55,
     "UNSUPPORTED": 41,
     "DEFERRED": 63,
@@ -51,9 +51,9 @@
     },
     "PHASE 4": {
       "VERIFIED": 36,
-      "IMPLEMENTED": 47,
+      "IMPLEMENTED": 61,
       "PARTIAL": 1,
-      "MISSING": 72,
+      "MISSING": 58,
       "BLOCKED": 9,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -185,9 +185,9 @@
     },
     "6. Storage & Analytics": {
       "VERIFIED": 16,
-      "IMPLEMENTED": 0,
+      "IMPLEMENTED": 14,
       "PARTIAL": 0,
-      "MISSING": 14,
+      "MISSING": 0,
       "BLOCKED": 9,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11601,11 +11601,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11621,11 +11627,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11641,11 +11653,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11661,11 +11679,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11681,11 +11705,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11701,11 +11731,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11721,11 +11757,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11741,11 +11783,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11761,11 +11809,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11781,11 +11835,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11801,11 +11861,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11821,11 +11887,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11841,11 +11913,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11861,11 +11939,17 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
+      "limitation": "CacheManager chạy hoàn toàn trong engine: rule chuỗi (method + path, :param, query), RegExp, object kèm dataSchema; cache id theo method + origin + path + query/dataSchema mà rule khai báo; request event, evt.request({needUpdateCache}), match trả fromCache, add/delete/clear rule và cache, start/stop cho mode none, và cache kết quả wx.login/wx.checkSession/wx.getSetting theo extra.apiList. Weak network lấy từ một lần gọi wx.getNetworkType lúc tạo manager (none/2g/3g) nên host không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả wx.getNetworkType nên mode weakNetwork chỉ chạy như online còn mode always và none vẫn đúng. Cache chỉ nằm trong bộ nhớ của phiên, không ghi storage và không có giới hạn kích thước ngoài bộ nhớ engine. Chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

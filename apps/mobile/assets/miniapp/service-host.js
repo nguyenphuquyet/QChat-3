@@ -388,6 +388,24 @@
       milestone: "M4"
     },
     {
+      name: "wx.createCacheManager",
+      summary: "Create the in-engine cache manager for wx.request and cacheable APIs.",
+      params: [
+        p("origin", "string", false, "Origin prepended to relative rules."),
+        p("mode", "string", false, "weakNetwork (default), always or none."),
+        p("maxAge", "number", false, "Default cache lifetime in milliseconds, at most 30 days."),
+        p("extra", "object", false, "Cache options; apiList limits the cached wx APIs.")
+      ],
+      result: "object",
+      calling: "sync",
+      promise: false,
+      permission: "storage",
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT"],
+      status: "Experimental",
+      milestone: "M4"
+    },
+    {
       name: "wx.request",
       summary: "HTTPS request to an allowlisted domain.",
       params: [
@@ -6357,6 +6375,710 @@ true;`;
     return params;
   }
 
+  // ----------------------------------------------------- cache manager ----
+  // wx.createCacheManager is a page-facing object whose methods answer
+  // synchronously, so the rules and the cache table live in the engine, like
+  // WeChat's. Only the network call the manager wraps crosses the bridge.
+  var cacheManager = null;
+  var CACHE_DEFAULT_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+  var CACHE_MAX_AGE_LIMIT = 30 * 24 * 60 * 60 * 1000;
+  var CACHE_EVENTS = ["request", "enterWeakNetwork", "exitWeakNetwork"];
+  var CACHE_API_LIST = ["wx.login", "wx.checkSession", "wx.getSetting"];
+  var CACHE_METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS", "HEAD"];
+
+  function isRegExp(value) {
+    return Object.prototype.toString.call(value) === "[object RegExp]";
+  }
+
+  function cacheMaxAge(value, fallback) {
+    var age = typeof value === "number" && isFinite(value) && value > 0 ? value : fallback;
+    return age > CACHE_MAX_AGE_LIMIT ? CACHE_MAX_AGE_LIMIT : age;
+  }
+
+  function splitUrl(text) {
+    var raw = String(text === undefined || text === null ? "" : text);
+    var hash = raw.indexOf("#");
+    if (hash !== -1) raw = raw.slice(0, hash);
+    var match = /^([A-Za-z][A-Za-z0-9+.-]*:)\/\/([^\/?#]*)([^?#]*)(\?[^#]*)?$/.exec(raw);
+    var origin = "";
+    var path = raw;
+    var queryText = "";
+    if (match) {
+      origin = match[1] + "//" + match[2];
+      path = match[3] || "/";
+      queryText = match[4] || "";
+    } else {
+      var mark = raw.indexOf("?");
+      if (mark !== -1) {
+        path = raw.slice(0, mark);
+        queryText = raw.slice(mark);
+      }
+    }
+    if (path === "") path = "/";
+    if (path.charAt(0) !== "/") path = "/" + path;
+    if (path.length > 1 && path.charAt(path.length - 1) === "/") {
+      path = path.slice(0, path.length - 1);
+    }
+    var query = [];
+    var body = queryText.charAt(0) === "?" ? queryText.slice(1) : queryText;
+    if (body.length > 0) {
+      var parts = body.split("&");
+      for (var index = 0; index < parts.length; index += 1) {
+        if (parts[index] === "") continue;
+        var eq = parts[index].indexOf("=");
+        var name = eq === -1 ? parts[index] : parts[index].slice(0, eq);
+        var value = eq === -1 ? "" : parts[index].slice(eq + 1);
+        try { name = decodeURIComponent(name); } catch (error) { /* keep raw */ }
+        try { value = decodeURIComponent(value); } catch (error) { /* keep raw */ }
+        query.push({ name: name, value: value, hasValue: eq !== -1 });
+      }
+    }
+    return { origin: origin, path: path, query: query };
+  }
+
+  function queryValue(parts, name) {
+    for (var index = 0; index < parts.length; index += 1) {
+      if (parts[index].name === name) return parts[index].value;
+    }
+    return undefined;
+  }
+
+  function cacheQueryString(parts) {
+    var out = [];
+    for (var index = 0; index < parts.length; index += 1) {
+      out.push(parts[index].name + "=" + parts[index].value);
+    }
+    return out.length > 0 ? "?" + out.join("&") : "";
+  }
+
+  function cacheOrigin(cm, split) {
+    if (split.origin) return split.origin;
+    if (!cm.origin) return "";
+    return splitUrl(cm.origin).origin;
+  }
+
+  function cacheUrlParts(cm, url) {
+    var split = splitUrl(url);
+    split.origin = cacheOrigin(cm, split);
+    return split;
+  }
+
+  function cacheSegments(path) {
+    var raw = path.split("/");
+    var out = [];
+    for (var index = 0; index < raw.length; index += 1) {
+      if (raw[index] !== "") out.push(raw[index]);
+    }
+    return out;
+  }
+
+  function cachePathMatches(rulePath, requestPath) {
+    var rule = cacheSegments(rulePath);
+    var request = cacheSegments(requestPath);
+    if (rule.length !== request.length) return false;
+    for (var index = 0; index < rule.length; index += 1) {
+      var part = rule[index];
+      if (part.charAt(0) === ":") {
+        if (part.length === 1) return false;
+      } else if (part !== request[index]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function cacheTypeMatches(type, value) {
+    if (type === "any") return true;
+    if (type === "null") return value === null;
+    if (type.length > 2 && type.slice(type.length - 2) === "[]") {
+      if (!Array.isArray(value)) return false;
+      var base = type.slice(0, type.length - 2);
+      for (var index = 0; index < value.length; index += 1) {
+        if (!cacheTypeMatches(base, value[index])) return false;
+      }
+      return true;
+    }
+    if (type === "object") return value !== null && typeof value === "object" && !Array.isArray(value);
+    return typeof value === type;
+  }
+
+  function cacheSchemaMatches(schema, value) {
+    if (!schema || typeof schema !== "object") return true;
+    if (schema.type !== undefined && !cacheTypeMatches(String(schema.type), value)) return false;
+    if (schema.value === undefined) return true;
+    if (typeof schema.value === "function") return !!schema.value(value);
+    if (isRegExp(schema.value)) {
+      schema.value.lastIndex = 0;
+      return schema.value.test(String(value));
+    }
+    if (Array.isArray(schema.value)) {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+      return cacheDataMatches(schema.value, value);
+    }
+    return String(value) === String(schema.value);
+  }
+
+  function cacheDataMatches(rules, data) {
+    var value = data;
+    if (typeof value === "string") {
+      try { value = JSON.parse(value); } catch (error) { return false; }
+    }
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    for (var index = 0; index < rules.length; index += 1) {
+      var rule = rules[index];
+      if (!rule || typeof rule !== "object" || typeof rule.name !== "string") return false;
+      var schemas = Array.isArray(rule.schema) ? rule.schema : [rule.schema];
+      var matched = false;
+      for (var inner = 0; inner < schemas.length; inner += 1) {
+        if (cacheSchemaMatches(schemas[inner], value[rule.name])) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  function cacheRuleId(cm) {
+    cm.ruleSeq += 1;
+    return "cache-rule-" + cm.ruleSeq;
+  }
+
+  function parseCacheRule(cm, rule) {
+    var parsed = {
+      id: "",
+      method: "",
+      origin: "",
+      path: "/",
+      query: [],
+      regex: null,
+      dataSchema: [],
+      maxAge: cm.maxAge
+    };
+    var url = "";
+    if (typeof rule === "string") {
+      url = rule.trim();
+      if (url.length === 0) throw { code: "API_INVALID_ARGUMENT", message: "rule must not be empty." };
+      var methodMatch = /^([A-Za-z]+)\s+(.+)$/.exec(url);
+      if (methodMatch && CACHE_METHODS.indexOf(methodMatch[1].toUpperCase()) !== -1) {
+        parsed.method = methodMatch[1].toUpperCase();
+        url = methodMatch[2];
+      }
+    } else if (isRegExp(rule)) {
+      parsed.regex = rule;
+    } else if (rule && typeof rule === "object") {
+      if (rule.id !== undefined) {
+        if (typeof rule.id !== "string" || rule.id.length === 0) {
+          throw { code: "API_INVALID_ARGUMENT", message: "rule.id must be a non-empty string." };
+        }
+        parsed.id = rule.id;
+      }
+      if (rule.method !== undefined) {
+        if (typeof rule.method !== "string" || CACHE_METHODS.indexOf(rule.method.toUpperCase()) === -1) {
+          throw { code: "API_INVALID_ARGUMENT", message: "rule.method is invalid." };
+        }
+        parsed.method = rule.method.toUpperCase();
+      }
+      if (rule.maxAge !== undefined) parsed.maxAge = cacheMaxAge(rule.maxAge, cm.maxAge);
+      if (isRegExp(rule.url)) parsed.regex = rule.url;
+      else if (typeof rule.url === "string" && rule.url.length > 0) url = rule.url;
+      else throw { code: "API_INVALID_ARGUMENT", message: "rule.url is required." };
+      if (rule.dataSchema !== undefined) {
+        if (!Array.isArray(rule.dataSchema)) {
+          throw { code: "API_INVALID_ARGUMENT", message: "rule.dataSchema must be an array." };
+        }
+        parsed.dataSchema = rule.dataSchema;
+      }
+    } else {
+      throw { code: "API_INVALID_ARGUMENT", message: "rule must be a string, RegExp or object." };
+    }
+    if (url) {
+      var split = splitUrl(url);
+      parsed.path = split.path;
+      parsed.query = split.query;
+      if (split.origin) parsed.origin = split.origin;
+      else if (cm.origin) parsed.origin = splitUrl(cm.origin).origin;
+    }
+    if (!parsed.id) parsed.id = cacheRuleId(cm);
+    return parsed;
+  }
+
+  function cacheRuleMatches(cm, rule, method, split, data) {
+    if (rule.method && rule.method !== method) return false;
+    if (rule.regex) {
+      var source = String(rule.regex.source || "");
+      var target;
+      if (source.indexOf("://") !== -1) {
+        target = split.origin + split.path + cacheQueryString(split.query);
+      } else {
+        if (cm.origin && split.origin && split.origin !== splitUrl(cm.origin).origin) return false;
+        target = split.path + cacheQueryString(split.query);
+      }
+      rule.regex.lastIndex = 0;
+      if (!rule.regex.test(target)) return false;
+    } else {
+      if (rule.origin && rule.origin !== split.origin) return false;
+      if (!cachePathMatches(rule.path, split.path)) return false;
+      for (var index = 0; index < rule.query.length; index += 1) {
+        var declared = rule.query[index];
+        var actual = queryValue(split.query, declared.name);
+        if (actual === undefined) return false;
+        if (declared.hasValue && actual !== declared.value) return false;
+      }
+    }
+    if (rule.dataSchema.length > 0 && !cacheDataMatches(rule.dataSchema, data)) return false;
+    return true;
+  }
+
+  function cacheCanonical(value) {
+    if (value === undefined) return "";
+    if (value === null) return "null";
+    if (typeof value === "object") {
+      try { return JSON.stringify(value); } catch (error) { return String(value); }
+    }
+    return String(value);
+  }
+
+  function cacheIdFor(rule, method, split, data) {
+    var text = method + " " + split.origin + split.path;
+    if (rule.query.length > 0) {
+      var query = [];
+      for (var index = 0; index < rule.query.length; index += 1) {
+        var name = rule.query[index].name;
+        var value = queryValue(split.query, name);
+        query.push(name + "=" + (value === undefined ? "" : value));
+      }
+      text += "?" + query.join("&");
+    }
+    if (rule.dataSchema.length > 0) {
+      var parsed = data;
+      if (typeof parsed === "string") {
+        try { parsed = JSON.parse(parsed); } catch (error) { parsed = null; }
+      }
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        var fields = [];
+        for (var inner = 0; inner < rule.dataSchema.length; inner += 1) {
+          var field = rule.dataSchema[inner];
+          if (field && typeof field.name === "string") {
+            fields.push(field.name + "=" + cacheCanonical(parsed[field.name]));
+          }
+        }
+        if (fields.length > 0) text += "#" + fields.join("&");
+      }
+    }
+    return text;
+  }
+
+  function cacheMark(value) {
+    if (value !== null && typeof value === "object") {
+      var copy = clone(value);
+      copy.fromCache = true;
+      return copy;
+    }
+    return value;
+  }
+
+  function cacheMatch(cm, evt) {
+    if (!evt || typeof evt !== "object" || typeof evt.url !== "string") return null;
+    var method = typeof evt.method === "string" && evt.method.length > 0 ? evt.method.toUpperCase() : "GET";
+    var split = cacheUrlParts(cm, evt.url);
+    for (var index = 0; index < cm.rules.length; index += 1) {
+      var rule = cm.rules[index];
+      if (!cacheRuleMatches(cm, rule, method, split, evt.data)) continue;
+      var cacheId = cacheIdFor(rule, method, split, evt.data);
+      var result = { ruleId: rule.id, cacheId: cacheId, maxAge: rule.maxAge };
+      var entry = cm.caches[cacheId];
+      if (entry) {
+        if (Date.now() - entry.createTime <= entry.maxAge) {
+          result.data = cacheMark(entry.data);
+          result.createTime = entry.createTime;
+        } else {
+          delete cm.caches[cacheId];
+        }
+      }
+      return result;
+    }
+    return null;
+  }
+
+  function cacheStore(cm, evt, result) {
+    if (result === undefined || !evt || typeof evt.url !== "string") return;
+    var method = typeof evt.method === "string" && evt.method.length > 0 ? evt.method.toUpperCase() : "GET";
+    var split = cacheUrlParts(cm, evt.url);
+    for (var index = 0; index < cm.rules.length; index += 1) {
+      var rule = cm.rules[index];
+      if (!cacheRuleMatches(cm, rule, method, split, evt.data)) continue;
+      cm.caches[cacheIdFor(rule, method, split, evt.data)] = {
+        data: clone(result),
+        createTime: Date.now(),
+        maxAge: rule.maxAge,
+        ruleId: rule.id
+      };
+      return;
+    }
+  }
+
+  function cacheAddRule(cm, rule) {
+    var parsed = parseCacheRule(cm, rule);
+    for (var index = 0; index < cm.rules.length; index += 1) {
+      if (cm.rules[index].id === parsed.id) {
+        cm.rules.splice(index, 1);
+        break;
+      }
+    }
+    cm.rules.push(parsed);
+    return parsed.id;
+  }
+
+  function cacheDropRuleCaches(cm, id) {
+    var ids = Object.keys(cm.caches);
+    for (var index = 0; index < ids.length; index += 1) {
+      if (cm.caches[ids[index]].ruleId === id) delete cm.caches[ids[index]];
+    }
+  }
+
+  function cacheDeleteRule(cm, id) {
+    if (typeof id !== "string") return;
+    for (var index = 0; index < cm.rules.length; index += 1) {
+      if (cm.rules[index].id === id) {
+        cm.rules.splice(index, 1);
+        break;
+      }
+    }
+    cacheDropRuleCaches(cm, id);
+  }
+
+  function cacheOn(cm, event, handler) {
+    if (CACHE_EVENTS.indexOf(event) === -1) {
+      throw { code: "API_INVALID_ARGUMENT", message: "event must be request, enterWeakNetwork or exitWeakNetwork." };
+    }
+    if (typeof handler !== "function") {
+      throw { code: "API_INVALID_ARGUMENT", message: "handler must be a function." };
+    }
+    var list = cm.listeners[event];
+    if (list.indexOf(handler) === -1) list.push(handler);
+  }
+
+  function cacheOff(cm, event, handler) {
+    var list = cm.listeners[event];
+    if (!list) return;
+    if (handler === undefined) {
+      cm.listeners[event] = [];
+      return;
+    }
+    var index = list.indexOf(handler);
+    if (index !== -1) list.splice(index, 1);
+  }
+
+  function cacheEmit(cm, event, payload) {
+    var list = cm.listeners[event];
+    for (var index = 0; index < list.length; index += 1) {
+      try { list[index](payload || {}); } catch (error) { /* one listener cannot stop the rest */ }
+    }
+  }
+
+  function cacheServing(cm) {
+    if (cm.mode === "always") return true;
+    if (cm.mode === "none") return cm.state === 1;
+    return cm.weak;
+  }
+
+  function cacheActive(cm) {
+    return cm.mode !== "none" || cm.state === 1;
+  }
+
+  function cacheUpdateState(cm) {
+    var next = cm.mode === "always" ? 1 : cm.mode === "weakNetwork" ? (cm.weak ? 1 : 0) : cm.state;
+    cm.state = next;
+    if (cm.manager) cm.manager.state = next;
+    if (cm.weak !== cm.lastWeak) {
+      cm.lastWeak = cm.weak;
+      cacheEmit(cm, cm.weak ? "enterWeakNetwork" : "exitWeakNetwork");
+    }
+  }
+
+  function cacheTrackNetwork(cm) {
+    cm.networkReady = observe(globalThis.__qchatCall("wx.getNetworkType", {})).then(
+      function (result) {
+        var type = result && typeof result.networkType === "string" ? result.networkType : "unknown";
+        cm.networkType = type;
+        cm.weak = type === "none" || type === "2g" || type === "3g";
+        cacheUpdateState(cm);
+        return type;
+      },
+      function () {
+        // A device host without connectivity information stays online; the
+        // request still works and always/none keep their documented state.
+        cm.networkType = "unknown";
+        cm.weak = false;
+        cacheUpdateState(cm);
+        return "unknown";
+      }
+    );
+  }
+
+  function cacheApiCall(cm, name, original, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    if (!cacheActive(cm)) return original(opts);
+    var entry = cm.apiCaches[name];
+    if (entry && Date.now() - entry.createTime <= entry.maxAge) {
+      return cacheAsyncResult(opts, cacheMark(entry.data));
+    }
+    if (entry) delete cm.apiCaches[name];
+    var wrapped = {};
+    for (var key in opts) {
+      if (Object.prototype.hasOwnProperty.call(opts, key)) wrapped[key] = opts[key];
+    }
+    var success = opts.success;
+    wrapped.success = function (result) {
+      cm.apiCaches[name] = { data: clone(result), createTime: Date.now(), maxAge: cm.maxAge };
+      if (typeof success === "function") success(result);
+    };
+    return original(wrapped);
+  }
+
+  function cacheAsyncResult(options, value) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(Promise.resolve(value));
+    if (typeof opts.success === "function" || typeof opts.fail === "function" || typeof opts.complete === "function") {
+      promise.then(function (result) {
+        if (typeof opts.success === "function") opts.success(result);
+        if (typeof opts.complete === "function") opts.complete(result);
+      }, function (error) {
+        if (typeof opts.fail === "function") opts.fail(error);
+        if (typeof opts.complete === "function") opts.complete(error);
+      });
+    }
+    return promise;
+  }
+
+  function installCacheApiCalls(cm) {
+    for (var index = 0; index < cm.apiList.length; index += 1) {
+      (function (name) {
+        var key = name.indexOf("wx.") === 0 ? name.slice(3) : name;
+        var original = wx[key];
+        if (typeof original !== "function") return;
+        wx[key] = function (options) {
+          return cacheApiCall(cm, name, original, options);
+        };
+      })(cm.apiList[index]);
+    }
+  }
+
+  function cacheCreateTask() {
+    var handlers = taskHandlers();
+    var task = { taskId: "" };
+    var taskId = registerTask("r", task, handlers);
+    task.taskId = taskId;
+    task.onProgressUpdate = function (callback) { taskAddListener(handlers, "progress", callback); };
+    task.offProgressUpdate = function (callback) { taskRemoveListener(handlers, "progress", callback); };
+    installTaskListeners(task, handlers, ["headersReceived", "chunkReceived"]);
+    var handle = {
+      task: task,
+      taskId: taskId,
+      aborted: false,
+      networkPromise: null,
+      abortReject: null,
+      abortPromise: null
+    };
+    handle.abortPromise = new Promise(function (resolve, reject) {
+      handle.abortReject = reject;
+    });
+    task.abort = function (abortOptions) {
+      handle.aborted = true;
+      var running = handle.networkPromise !== null;
+      delete tasks[taskId];
+      if (handle.abortReject) {
+        handle.abortReject({ code: "API_CANCELLED", message: "request:fail abort" });
+        handle.abortReject = null;
+      }
+      // A request served from cache never reached the host, so there is no
+      // task to cancel.
+      if (running) asyncCall("qchat.task", { taskId: taskId, op: "abort" }, abortOptions);
+    };
+    return handle;
+  }
+
+  function cacheNetworkRequest(cm, handle, params, evt, requestOptions) {
+    if (handle.aborted) {
+      return observe(Promise.reject({ code: "API_CANCELLED", message: "request:fail abort" }));
+    }
+    var options = requestOptions && typeof requestOptions === "object" ? requestOptions : {};
+    params.taskId = handle.taskId;
+    var promise = observe(globalThis.__qchatCall("wx.request", params)).then(
+      function (result) {
+        delete tasks[handle.taskId];
+        if (options.needUpdateCache === true) cacheStore(cm, evt, result);
+        return result;
+      },
+      function (error) {
+        delete tasks[handle.taskId];
+        throw error;
+      }
+    );
+    handle.networkPromise = promise;
+    return promise;
+  }
+
+  function cacheFireRequest(cm, evt) {
+    var list = cm.listeners.request;
+    if (list.length === 0) return null;
+    var promise = null;
+    for (var index = 0; index < list.length; index += 1) {
+      try {
+        var value = list[index](evt);
+        if (promise === null && value && typeof value.then === "function") promise = value;
+      } catch (error) {
+        if (promise === null) promise = Promise.reject(error);
+      }
+    }
+    return promise;
+  }
+
+  function cacheRequest(cm, options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var params = pickRequest(opts);
+    var method = typeof opts.method === "string" && opts.method.length > 0 ? opts.method.toUpperCase() : "GET";
+    var handle = cacheCreateTask();
+    var evt = {
+      url: params.url,
+      data: opts.data === undefined ? undefined : clone(opts.data),
+      method: method,
+      request: function (requestOptions) {
+        return cacheNetworkRequest(cm, handle, params, evt, requestOptions);
+      }
+    };
+    function work() {
+      if (handle.aborted) {
+        return Promise.reject({ code: "API_CANCELLED", message: "request:fail abort" });
+      }
+      if (!cacheServing(cm)) {
+        if (handle.networkPromise) return handle.networkPromise;
+        return cacheNetworkRequest(cm, handle, params, evt, null).then(function (result) {
+          cacheStore(cm, evt, result);
+          return result;
+        });
+      }
+      var handlerPromise = cacheFireRequest(cm, evt);
+      if (handlerPromise) return handlerPromise;
+      if (handle.networkPromise) return handle.networkPromise;
+      var match = cacheMatch(cm, evt);
+      if (match && match.data !== undefined) return Promise.resolve(match.data);
+      return cacheNetworkRequest(cm, handle, params, evt, null).then(function (result) {
+        cacheStore(cm, evt, result);
+        return result;
+      });
+    }
+    // In weak-network mode the answer depends on the current connection; wait
+    // for the one host probe the manager issued at creation. always and none
+    // do not depend on it.
+    var ready = cm.mode === "weakNetwork" && cm.networkReady ? cm.networkReady : Promise.resolve();
+    var settled = Promise.race([ready.then(work), handle.abortPromise]);
+    settled.then(function () {
+      delete tasks[handle.taskId];
+    }, function () {
+      delete tasks[handle.taskId];
+    });
+    cacheAsyncResult(opts, settled);
+    return handle.task;
+  }
+
+  function createCacheManager(options) {
+    if (cacheManager) return cacheManager.manager;
+    var opts = options && typeof options === "object" ? options : {};
+    var mode = opts.mode === "always" || opts.mode === "none" ? opts.mode : "weakNetwork";
+    var cm = {
+      mode: mode,
+      origin: typeof opts.origin === "string" ? opts.origin.replace(/\/+$/, "") : "",
+      maxAge: cacheMaxAge(opts.maxAge, CACHE_DEFAULT_MAX_AGE),
+      state: mode === "always" ? 1 : 0,
+      weak: false,
+      lastWeak: false,
+      networkType: "unknown",
+      networkReady: null,
+      rules: [],
+      ruleSeq: 0,
+      caches: Object.create(null),
+      apiCaches: Object.create(null),
+      listeners: { request: [], enterWeakNetwork: [], exitWeakNetwork: [] },
+      apiList: CACHE_API_LIST.slice()
+    };
+    if (opts.extra && typeof opts.extra === "object" && Array.isArray(opts.extra.apiList)) {
+      var selected = [];
+      for (var index = 0; index < opts.extra.apiList.length; index += 1) {
+        var name = opts.extra.apiList[index];
+        if (typeof name === "string" && CACHE_API_LIST.indexOf(name) !== -1 && selected.indexOf(name) === -1) {
+          selected.push(name);
+        }
+      }
+      cm.apiList = selected;
+    }
+    var manager = {
+      mode: cm.mode,
+      origin: cm.origin,
+      maxAge: cm.maxAge,
+      state: cm.state
+    };
+    manager.addRule = function (rule) {
+      return cacheAddRule(cm, rule);
+    };
+    manager.addRules = function (rules) {
+      if (!Array.isArray(rules)) throw { code: "API_INVALID_ARGUMENT", message: "rules must be an array." };
+      var ids = [];
+      for (var index = 0; index < rules.length; index += 1) ids.push(cacheAddRule(cm, rules[index]));
+      return ids;
+    };
+    manager.deleteRule = function (id) {
+      cacheDeleteRule(cm, id);
+    };
+    manager.deleteRules = function (ids) {
+      if (!Array.isArray(ids)) return;
+      for (var index = 0; index < ids.length; index += 1) cacheDeleteRule(cm, ids[index]);
+    };
+    manager.clearRules = function () {
+      cm.rules = [];
+      cm.caches = Object.create(null);
+    };
+    manager.on = function (event, handler) {
+      cacheOn(cm, event, handler);
+    };
+    manager.off = function (event, handler) {
+      cacheOff(cm, event, handler);
+    };
+    manager.start = function () {
+      if (cm.mode !== "none") return;
+      cm.state = 1;
+      manager.state = 1;
+    };
+    manager.stop = function () {
+      if (cm.mode !== "none") return;
+      cm.state = 0;
+      manager.state = 0;
+    };
+    manager.match = function (evt) {
+      return cacheMatch(cm, evt);
+    };
+    manager.deleteCache = function (id) {
+      if (typeof id === "string") delete cm.caches[id];
+    };
+    manager.deleteCaches = function (ids) {
+      if (!Array.isArray(ids)) return;
+      for (var index = 0; index < ids.length; index += 1) {
+        if (typeof ids[index] === "string") delete cm.caches[ids[index]];
+      }
+    };
+    manager.clearCaches = function () {
+      cm.caches = Object.create(null);
+      cm.apiCaches = Object.create(null);
+    };
+    cm.manager = manager;
+    cacheManager = { cm: cm, manager: manager };
+    cacheTrackNetwork(cm);
+    installCacheApiCalls(cm);
+    return manager;
+  }
+
   var wx = {};
   wx.requestIdleCallback = wxIdle;
   wx.cancelIdleCallback = wxCancelIdle;
@@ -6701,7 +7423,11 @@ true;`;
 
   wx.request = function (options) {
     var opts = options && typeof options === "object" ? options : {};
+    if (cacheManager && cacheActive(cacheManager.cm)) return cacheRequest(cacheManager.cm, opts);
     return taskCall("wx.request", pickRequest(opts), opts, "r");
+  };
+  wx.createCacheManager = function (options) {
+    return createCacheManager(options);
   };
 
   wx.showToast = function (options) {

@@ -260,6 +260,24 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
     milestone: "M4",
   },
   {
+    name: "wx.createCacheManager",
+    summary: "Create the in-engine cache manager for wx.request and cacheable APIs.",
+    params: [
+      p("origin", "string", false, "Origin prepended to relative rules."),
+      p("mode", "string", false, "weakNetwork (default), always or none."),
+      p("maxAge", "number", false, "Default cache lifetime in milliseconds, at most 30 days."),
+      p("extra", "object", false, "Cache options; apiList limits the cached wx APIs."),
+    ],
+    result: "object",
+    calling: "sync",
+    promise: false,
+    permission: "storage",
+    platforms: ["android", "ios"],
+    errors: ["API_INVALID_ARGUMENT"],
+    status: "Experimental",
+    milestone: "M4",
+  },
+  {
     name: "wx.request",
     summary: "HTTPS request to an allowlisted domain.",
     params: [

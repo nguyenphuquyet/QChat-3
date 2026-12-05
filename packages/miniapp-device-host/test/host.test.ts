@@ -511,6 +511,40 @@ test("an unhandled API becomes a host request the Dart side answers", () => {
   assert.equal(answered.ok, true);
 });
 
+test("wx.createCacheManager serves a request listener result without a host call", async () => {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text class="status">{{status}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { status: "pending" },
+      onLoad() {
+        var cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+        cm.addRule("/feed");
+        cm.on("request", function () {
+          return Promise.resolve({ statusCode: 200, data: { cached: true }, header: {} });
+        });
+        wx.request({
+          url: "https://api.test/feed",
+          success: (res) => this.setData({ status: "status:" + res.statusCode }),
+          fail: (error) => this.setData({ status: "fail:" + error.errMsg })
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) throw new Error(JSON.stringify(built.diagnostics));
+  const device = host({ files: { ...sources, "build/view.json": JSON.stringify(built.value.bundle) } });
+  must(device.command("open", {}));
+  await settle();
+
+  // The listener resolved inside the engine: the page sees a success result
+  // and the device host never receives a wx.request bridge call.
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["status:200"]);
+});
+
 test("wx.showToast, wx.hideToast and wx.showLoading draw in the WebView", async () => {
   const device = host();
   must(device.command("open", {}));

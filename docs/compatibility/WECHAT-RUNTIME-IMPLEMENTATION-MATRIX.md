@@ -10,9 +10,9 @@ Base library: 3.18.1 — total entries: 928
 | Status | Count |
 | --- | --- |
 | VERIFIED | 343 |
-| IMPLEMENTED | 53 |
+| IMPLEMENTED | 67 |
 | PARTIAL | 22 |
-| MISSING | 348 |
+| MISSING | 334 |
 | BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -27,7 +27,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 36 | 47 | 1 | 72 | 9 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 61 | 1 | 58 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -465,20 +465,20 @@ Base library: 3.18.1 — total entries: 928
 | MP-0426 | `wx.onBackgroundFetchData` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0427 | `wx.getBackgroundFetchToken` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0428 | `wx.getBackgroundFetchData` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
-| MP-0429 | `wx.createCacheManager` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0430 | `CacheManager.addRule` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0431 | `CacheManager.addRules` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0432 | `CacheManager.clearCaches` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0433 | `CacheManager.clearRules` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0434 | `CacheManager.deleteCache` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0435 | `CacheManager.deleteCaches` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0436 | `CacheManager.deleteRule` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0437 | `CacheManager.deleteRules` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0438 | `CacheManager.match` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0439 | `CacheManager.off` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0440 | `CacheManager.on` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0441 | `CacheManager.start` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0442 | `CacheManager.stop` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0429 | `wx.createCacheManager` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0430 | `CacheManager.addRule` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0431 | `CacheManager.addRules` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0432 | `CacheManager.clearCaches` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0433 | `CacheManager.clearRules` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0434 | `CacheManager.deleteCache` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0435 | `CacheManager.deleteCaches` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0436 | `CacheManager.deleteRule` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0437 | `CacheManager.deleteRules` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0438 | `CacheManager.match` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0439 | `CacheManager.off` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0440 | `CacheManager.on` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0441 | `CacheManager.start` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
+| MP-0442 | `CacheManager.stop` | PHASE 4 | IMPLEMENTED | OFFICIAL_VERIFIED | `packages/miniapp-contracts/src/apis.ts`<br>`packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0443 | `wx.reportMonitor` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0444 | `wx.reportEvent` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0445 | `wx.reportAnalytics` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |

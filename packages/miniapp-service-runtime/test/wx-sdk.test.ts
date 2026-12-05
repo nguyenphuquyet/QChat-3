@@ -114,6 +114,35 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+interface BridgeRequest {
+  id: string;
+  method: string;
+  params: Record<string, unknown>;
+}
+
+/** Bridge requests the page posted, in order. */
+function bridgeRequests(h: Harness): BridgeRequest[] {
+  const out: BridgeRequest[] = [];
+  for (const message of h.messages) {
+    if (message.kind !== "bridge.request") continue;
+    const id = message.payload.id;
+    const method = message.payload.method;
+    if (typeof id !== "string" || typeof method !== "string") continue;
+    const params = message.payload.params;
+    out.push({ id, method, params: params && typeof params === "object" ? (params as Record<string, unknown>) : {} });
+  }
+  return out;
+}
+
+/** Answer the newest request for one method; returns false when none is left. */
+function answer(h: Harness, method: string, result: unknown): boolean {
+  const requests = bridgeRequests(h).filter((entry) => entry.method === method);
+  const request = requests[requests.length - 1];
+  if (!request) return false;
+  h.respond(request.id, { ok: true, result });
+  return true;
+}
+
 /** Values from the engine belong to another realm; compare their data only. */
 function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -2657,4 +2686,371 @@ test("upload and download tasks add and remove header and progress listeners", (
     ["headers", "d"],
     ["second", 50],
   ]);
+});
+
+test("wx.createCacheManager returns one manager with the documented surface", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test/", mode: "always", maxAge: 1000 });
+    globalThis.__cmAgain = wx.createCacheManager({ mode: "none" });
+  `);
+  const info = plain<Record<string, unknown>>(h.read(`({
+    same: __cm === __cmAgain,
+    mode: __cm.mode,
+    origin: __cm.origin,
+    maxAge: __cm.maxAge,
+    state: __cm.state,
+    methods: [
+      "addRule", "addRules", "deleteRule", "deleteRules", "clearRules",
+      "on", "off", "start", "stop", "match", "deleteCache", "deleteCaches",
+      "clearCaches"
+    ].every(function (name) { return typeof __cm[name] === "function"; })
+  })`));
+  assert.deepEqual(info, {
+    same: true,
+    mode: "always",
+    origin: "https://api.test",
+    maxAge: 1000,
+    state: 1,
+    methods: true,
+  });
+});
+
+test("cache rules match method, path parameters, query, RegExp and dataSchema", () => {
+  const h = createHarness();
+  h.evaluate(`
+    var cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    globalThis.__ids = {
+      plain: cm.addRule("/plain"),
+      post: cm.addRule("POST /post"),
+      item: cm.addRule("/item/:id"),
+      q: cm.addRule("/search?q"),
+      qv: cm.addRule("/filter?kind=book"),
+      re: cm.addRule(/\\/regexp\\/(a|b)$/ig),
+      schema: cm.addRule({
+        id: "schema-rule",
+        method: "PUT",
+        url: "/data",
+        dataSchema: [
+          { name: "a", schema: { type: "number" } },
+          { name: "b", schema: { type: "string", value: "x" } }
+        ]
+      })
+    };
+    globalThis.__match = function (url, method, data) {
+      return cm.match({ url: url, method: method, data: data });
+    };
+  `);
+  const match = (url: string, method = "GET", data?: unknown) => plain<Record<string, unknown> | null>(
+    h.read(`__match(${JSON.stringify(url)}, ${JSON.stringify(method)}, ${data === undefined ? "undefined" : JSON.stringify(data)})`),
+  );
+  const ids = plain<Record<string, string>>(h.read("__ids"));
+
+  assert.equal(match("https://api.test/plain")?.ruleId, ids.plain);
+  assert.equal(match("https://api.test/plain?extra=1")?.ruleId, ids.plain);
+  assert.equal(match("https://api.test/post", "POST")?.ruleId, ids.post);
+  assert.equal(match("https://api.test/post", "GET"), null);
+  assert.equal(match("https://api.test/item/123")?.ruleId, ids.item);
+  assert.equal(match("https://api.test/item/123/extra"), null);
+  assert.equal(match("https://api.test/search?q=abc")?.ruleId, ids.q);
+  assert.equal(match("https://api.test/search"), null);
+  assert.equal(match("https://api.test/filter?kind=book&page=1")?.ruleId, ids.qv);
+  assert.equal(match("https://api.test/filter?kind=film"), null);
+  assert.equal(match("https://api.test/regexp/a")?.ruleId, ids.re);
+  assert.equal(match("https://api.test/regexp/c"), null);
+  assert.equal(match("https://api.test/data", "PUT", { a: 1, b: "x" })?.ruleId, ids.schema);
+  assert.equal(match("https://api.test/data", "PUT", { a: "1", b: "x" }), null);
+  assert.equal(match("https://api.test/data", "PUT", { a: 1, b: "y" }), null);
+});
+
+test("cache ids use the request path and only rule-declared query and data fields", () => {
+  const h = createHarness();
+  h.evaluate(`
+    var cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    cm.addRule("/list?page");
+    cm.addRule({ url: "/lookup", dataSchema: [{ name: "id", schema: { type: "number" } }] });
+    globalThis.__match = function (url, data) {
+      return cm.match({ url: url, method: "GET", data: data });
+    };
+  `);
+  const id = (url: string, data?: unknown) => plain<Record<string, unknown>>(
+    h.read(`__match(${JSON.stringify(url)}, ${data === undefined ? "undefined" : JSON.stringify(data)})`),
+  ).cacheId;
+
+  const first = id("https://api.test/list?page=1&token=a");
+  const second = id("https://api.test/list?page=2&token=a");
+  const third = id("https://api.test/list?page=1&token=b");
+  assert.notEqual(first, second);
+  assert.equal(first, third);
+
+  assert.notEqual(
+    id("https://api.test/lookup", { id: 1, token: "a" }),
+    id("https://api.test/lookup", { id: 2, token: "a" }),
+  );
+  assert.equal(
+    id("https://api.test/lookup", { id: 1, token: "a" }),
+    id("https://api.test/lookup", { id: 1, token: "b" }),
+  );
+});
+
+test("always mode caches a matching response and serves it with fromCache", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    __cm.addRule("/feed");
+    globalThis.__results = [];
+    wx.request({
+      url: "https://api.test/feed?token=1",
+      success: function (res) { __results.push(res); }
+    });
+  `);
+  await settle();
+  const first = bridgeRequests(h).filter((entry) => entry.method === "wx.request");
+  assert.equal(first.length, 1);
+  h.respond(first[0].id, {
+    ok: true,
+    result: { statusCode: 200, data: { items: [1, 2] }, header: {} },
+  });
+  await settle();
+  assert.deepEqual(plain<unknown[]>(h.read("__results")), [
+    { statusCode: 200, data: { items: [1, 2] }, header: {} },
+  ]);
+
+  h.evaluate(`
+    wx.request({
+      url: "https://api.test/feed?token=999",
+      success: function (res) { __results.push(res); }
+    });
+  `);
+  await settle();
+  assert.equal(
+    bridgeRequests(h).filter((entry) => entry.method === "wx.request").length,
+    1,
+  );
+  assert.deepEqual(plain<unknown[]>(h.read("__results"))[1], {
+    statusCode: 200,
+    data: { items: [1, 2] },
+    header: {},
+    fromCache: true,
+  });
+});
+
+test("weakNetwork mode reports weak state and serves the request listener result", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "weakNetwork" });
+    __cm.addRule("/status");
+    globalThis.__events = [];
+    globalThis.__results = [];
+    __cm.on("enterWeakNetwork", function () { __events.push("enter"); });
+    __cm.on("exitWeakNetwork", function () { __events.push("exit"); });
+    __cm.on("request", function (evt) {
+      return Promise.resolve({ statusCode: 200, data: { cached: evt.url }, header: {}, fromCache: true });
+    });
+  `);
+  await settle();
+  assert.equal(answer(h, "wx.getNetworkType", { networkType: "none" }), true);
+  await settle();
+  assert.deepEqual(plain<unknown[]>(h.read("__events")), ["enter"]);
+  assert.equal(h.read("__cm.state"), 1);
+
+  h.evaluate(`
+    wx.request({
+      url: "https://api.test/status",
+      success: function (res) { __results.push(res); }
+    });
+  `);
+  await settle();
+  assert.equal(
+    bridgeRequests(h).filter((entry) => entry.method === "wx.request").length,
+    0,
+  );
+  assert.deepEqual(plain<unknown[]>(h.read("__results")), [
+    { statusCode: 200, data: { cached: "https://api.test/status" }, header: {}, fromCache: true },
+  ]);
+});
+
+test("the request event can match, call the network and write the cache", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    __cm.addRule("/profile");
+    globalThis.__results = [];
+    __cm.on("request", function (evt) {
+      var hit = __cm.match(evt);
+      if (hit && hit.data) return Promise.resolve(hit.data);
+      return evt.request({ needUpdateCache: true });
+    });
+    wx.request({
+      url: "https://api.test/profile",
+      success: function (res) { __results.push(res); }
+    });
+  `);
+  await settle();
+  const first = bridgeRequests(h).filter((entry) => entry.method === "wx.request");
+  assert.equal(first.length, 1);
+  h.respond(first[0].id, {
+    ok: true,
+    result: { statusCode: 200, data: { name: "Ada" }, header: {} },
+  });
+  await settle();
+  assert.deepEqual(plain<unknown[]>(h.read("__results")), [
+    { statusCode: 200, data: { name: "Ada" }, header: {} },
+  ]);
+
+  h.evaluate(`
+    wx.request({
+      url: "https://api.test/profile",
+      success: function (res) { __results.push(res); }
+    });
+  `);
+  await settle();
+  assert.equal(
+    bridgeRequests(h).filter((entry) => entry.method === "wx.request").length,
+    1,
+  );
+  assert.deepEqual(plain<unknown[]>(h.read("__results"))[1], {
+    statusCode: 200,
+    data: { name: "Ada" },
+    header: {},
+    fromCache: true,
+  });
+});
+
+test("a request listener rejection becomes the request failure", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    __cm.addRule("/missing");
+    globalThis.__error = null;
+    __cm.on("request", function () {
+      return Promise.reject({ errMsg: "no cache" });
+    });
+    wx.request({
+      url: "https://api.test/missing",
+      fail: function (error) { __error = error; }
+    });
+  `);
+  await settle();
+  assert.deepEqual(plain(h.read("__error")), { errMsg: "no cache" });
+  assert.equal(
+    bridgeRequests(h).filter((entry) => entry.method === "wx.request").length,
+    0,
+  );
+});
+
+test("deleteRule, deleteCache and clearCaches drop the cached data", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "always" });
+    globalThis.__oneRule = __cm.addRule("/one");
+    globalThis.__twoRule = __cm.addRule("/two");
+    globalThis.__match = function (path) {
+      return __cm.match({ url: "https://api.test" + path, method: "GET" });
+    };
+    globalThis.__done = [];
+    wx.request({ url: "https://api.test/one", success: function (res) { __done.push(res); } });
+    wx.request({ url: "https://api.test/two", success: function (res) { __done.push(res); } });
+  `);
+  await settle();
+  const requests = bridgeRequests(h).filter((entry) => entry.method === "wx.request");
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    const path = String(request.params.url).endsWith("/one") ? "one" : "two";
+    h.respond(request.id, {
+      ok: true,
+      result: { statusCode: 200, data: { path: path }, header: {} },
+    });
+  }
+  await settle();
+  const one = plain<Record<string, unknown>>(h.read("__match('/one')"));
+  const two = plain<Record<string, unknown>>(h.read("__match('/two')"));
+  assert.deepEqual(one.data, {
+    statusCode: 200,
+    data: { path: "one" },
+    header: {},
+    fromCache: true,
+  });
+  assert.deepEqual(two.data, {
+    statusCode: 200,
+    data: { path: "two" },
+    header: {},
+    fromCache: true,
+  });
+
+  h.evaluate(`__cm.deleteCache(${JSON.stringify(one.cacheId)});`);
+  assert.equal(plain<Record<string, unknown>>(h.read("__match('/one')")).data, undefined);
+  assert.deepEqual(plain<Record<string, unknown>>(h.read("__match('/two')")).data, {
+    statusCode: 200,
+    data: { path: "two" },
+    header: {},
+    fromCache: true,
+  });
+
+  h.evaluate(`__cm.clearCaches();`);
+  assert.equal(plain<Record<string, unknown>>(h.read("__match('/two')")).data, undefined);
+
+  h.evaluate(`__cm.deleteRule(__oneRule);`);
+  assert.equal(plain(h.read("__match('/one')")), null);
+  assert.notEqual(plain(h.read("__match('/two')")), null);
+
+  h.evaluate(`__cm.deleteRules([__twoRule]);`);
+  assert.equal(plain(h.read("__match('/two')")), null);
+});
+
+test("none mode starts and stops explicitly while always ignores start and stop", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ origin: "https://api.test", mode: "none" });
+    globalThis.__states = [__cm.state];
+    __cm.start();
+    __states.push(__cm.state);
+    __cm.stop();
+    __states.push(__cm.state);
+    __cm.start();
+    __states.push(__cm.state);
+  `);
+  assert.deepEqual(plain<number[]>(h.read("__states")), [0, 1, 0, 1]);
+
+  const other = createHarness();
+  other.evaluate(`
+    globalThis.__cm = wx.createCacheManager({ mode: "always" });
+    __cm.stop();
+    globalThis.__state = __cm.state;
+  `);
+  assert.equal(other.read("__state"), 1);
+});
+
+test("extra.apiList caches a supported API result with fromCache", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__cm = wx.createCacheManager({
+      mode: "always",
+      extra: { apiList: ["wx.getSetting"] }
+    });
+    globalThis.__settings = [];
+    wx.getSetting({ success: function (res) { __settings.push(res); } });
+  `);
+  await settle();
+  const first = bridgeRequests(h).filter((entry) => entry.method === "wx.getSetting");
+  assert.equal(first.length, 1);
+  h.respond(first[0].id, {
+    ok: true,
+    result: { authSetting: { "scope.userLocation": true } },
+  });
+  await settle();
+  assert.deepEqual(plain<unknown[]>(h.read("__settings")), [
+    { authSetting: { "scope.userLocation": true } },
+  ]);
+
+  h.evaluate(`wx.getSetting({ success: function (res) { __settings.push(res); } });`);
+  await settle();
+  assert.equal(
+    bridgeRequests(h).filter((entry) => entry.method === "wx.getSetting").length,
+    1,
+  );
+  assert.deepEqual(plain<unknown[]>(h.read("__settings"))[1], {
+    authSetting: { "scope.userLocation": true },
+    fromCache: true,
+  });
 });

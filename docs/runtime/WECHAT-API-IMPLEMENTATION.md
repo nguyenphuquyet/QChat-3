@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
-| PHASE 4 | 165 | 36 | 47 | 1 | 72 | 9 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 61 | 1 | 58 | 9 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
@@ -65,7 +65,18 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   PTR/SRV/A qua multicast, trả `found`/`lost`/`resolveFail`/`stop`, chỉ một phiên
   tìm kiếm, tự dừng sau 30 giây, trùng start trả `scan task already exist.` và
   stop khi rảnh trả `task not found.`. Các đường này là `IMPLEMENTED` vì mới chạy
-  bằng loopback/fake test, chưa chạy trên máy thật.
+  bằng loopback/fake test, chưa chạy trên máy thật. CacheManager
+  (`wx.createCacheManager`) chạy hoàn toàn trong engine vì toàn bộ method trả về
+  đồng bộ: rule chuỗi (method + path, `:param`, query), RegExp, object kèm
+  `dataSchema`, cache id theo method + origin + path + query/dataSchema mà rule
+  khai báo, `request` event với `match`/`evt.request({needUpdateCache})`,
+  `fromCache`, add/delete/clear rule và cache, `start`/`stop` cho mode `none`, và
+  cache kết quả `wx.login`/`wx.checkSession`/`wx.getSetting` theo `extra.apiList`.
+  Weak network lấy từ một lần gọi `wx.getNetworkType` lúc tạo manager nên host
+  không đẩy thay đổi mạng giữa phiên; trên thiết bị Dart chưa trả
+  `wx.getNetworkType`, vì vậy mode `weakNetwork` chỉ chạy như online còn `always`
+  và `none` vẫn đúng. Cache chỉ nằm trong bộ nhớ phiên, không ghi storage.
+  Các entry này là `IMPLEMENTED`, chưa chạy trên máy thật.
 - **UI**: toast/modal/loading/action sheet là host event có kết quả; navigation bar
   color và tab bar style là host event.
 - **System/Basic**: `getSystemInfo(Sync/Async)`, `getDeviceInfo`,
