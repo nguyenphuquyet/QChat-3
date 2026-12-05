@@ -6336,14 +6336,32 @@ true;`;
     });
     return node;
   }
-  function queryResult(item, fields) {
+  function queryResult(item, fields, wantContext) {
     if (!item || typeof item !== "object") return item;
+    if (wantContext) return { context: nodeContext(item) };
     var result = {};
     for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
     if (fields && fields.node === true && (result.tag === "canvas" || result.tag === "wx-canvas")) {
       result.node = canvasNode(result.id || result.canvasId || "", result);
     }
     return result;
+  }
+  // NodesRef.context. Only the canvas and map contexts exist in this runtime;
+  // a node type QChat does not render still answers null, like WeChat does for
+  // a node that is not there, instead of handing back a fake object.
+  function nodeContext(item) {
+    var tag = item && typeof item.tag === "string" ? item.tag : "";
+    if (tag === "canvas" || tag === "wx-canvas") {
+      var canvasId = typeof item.canvasId === "string" && item.canvasId.length > 0
+        ? item.canvasId
+        : typeof item.id === "string" ? item.id : "";
+      return canvasId.length > 0 ? wx.createCanvasContext(canvasId) : null;
+    }
+    if (tag === "map" || tag === "wx-map") {
+      var mapId = typeof item.id === "string" ? item.id : "";
+      return mapId.length > 0 ? wx.createMapContext(mapId) : null;
+    }
+    return null;
   }
   wx.getWindowInfo = function () {
     return syncCall("wx.getWindowInfo", {});
@@ -6399,6 +6417,10 @@ true;`;
     NodesRef.prototype.node = function (callback) {
       return this.fields({ node: true }, callback);
     };
+    NodesRef.prototype.context = function (callback) {
+      this.__qchatContext = true;
+      return this.fields({ node: true, id: true }, callback);
+    };
     query.in = function () { return query; };
     query.select = function (selector) { return new NodesRef(selector, false); };
     query.selectAll = function (selector) { return new NodesRef(selector, true); };
@@ -6425,10 +6447,10 @@ true;`;
           if (list[replyIndex].__qchatAll) {
             entry = [];
             for (var itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
-              entry.push(queryResult(items[itemIndex], list[replyIndex].__qchatFields));
+              entry.push(queryResult(items[itemIndex], list[replyIndex].__qchatFields, list[replyIndex].__qchatContext === true));
             }
           } else {
-            entry = items.length > 0 ? queryResult(items[0], list[replyIndex].__qchatFields) : null;
+            entry = items.length > 0 ? queryResult(items[0], list[replyIndex].__qchatFields, list[replyIndex].__qchatContext === true) : null;
           }
           output.push(entry);
           if (typeof list[replyIndex].__qchatCallback === "function") list[replyIndex].__qchatCallback(entry);

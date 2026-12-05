@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 309 |
+| VERIFIED | 310 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 465 |
+| MISSING | 464 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 63 | 0 | 1 | 23 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -936,7 +936,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0897 | `wx.createIntersectionObserver` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0898 | `wx.createMediaQueryObserver` | PHASE 5 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0899 | `NodesRef.boundingClientRect` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
-| MP-0900 | `NodesRef.context` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0900 | `NodesRef.context` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0901 | `NodesRef.fields` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0902 | `NodesRef.node` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0903 | `NodesRef.ref` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |

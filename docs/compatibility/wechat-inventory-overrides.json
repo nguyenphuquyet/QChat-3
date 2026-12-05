@@ -514,6 +514,13 @@
       ],
       "limitation": "Chưa xác minh trên thiết bị; giá trị là đúng chuỗi navigator.userAgent của WebView, QChat không chuẩn hoá; WebView không có UserAgent thì trả API_UNSUPPORTED, promise trả chuỗi còn invoke trả { userAgent }.",
       "names": ["wx.getRendererUserAgent"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Chỉ canvas legacy và map có context trong runtime này; video/live-player/editor/selection không có component nên trả context: null, canvas thiếu cả canvas-id lẫn id cũng null; chưa xác minh trên thiết bị.",
+      "names": ["NodesRef.context"]
     }
   ],
   "statusGroups": [

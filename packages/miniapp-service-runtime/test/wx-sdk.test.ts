@@ -1358,3 +1358,59 @@ test("getRendererUserAgent resolves the string the WebView reports", async () =>
   await settle();
   assert.equal(h.read("__uaError"), "API_FAILED");
 });
+
+test("NodesRef.context returns the canvas and map contexts the query finds", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__ctx = {};
+    wx.createSelectorQuery().select("#cv").context(function (res) {
+      globalThis.__ctx.canvas = res.context === null ? null : typeof res.context.setFillStyle;
+    }).exec();
+  `);
+  await settle();
+  const canvasQuery = h.messages.at(-1);
+  assert.equal(canvasQuery?.payload.method, "qchat.query");
+  const canvasParams = canvasQuery?.payload.params as Record<string, unknown>;
+  assert.equal(canvasParams.selector, "#cv");
+  assert.deepEqual(canvasParams.fields, { node: true, id: true });
+  h.respond(String(canvasQuery?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__ctx.canvas"), "function");
+
+  // A map node becomes the map context, keyed by the node's id.
+  h.evaluate(`
+    wx.createSelectorQuery().select("#mp").context(function (res) {
+      globalThis.__ctx.map = res.context === null ? null : typeof res.context.getCenterLocation;
+    }).exec();
+  `);
+  await settle();
+  const mapQuery = h.messages.at(-1);
+  assert.equal((mapQuery?.payload.params as Record<string, unknown>).selector, "#mp");
+  h.respond(String(mapQuery?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "map", id: "mp" }] },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__ctx.map"), "function");
+
+  // A node type QChat does not render answers null, not a fake context.
+  h.evaluate(`
+    wx.createSelectorQuery().select("#vid").context(function (res) {
+      globalThis.__ctx.other = res.context;
+    }).exec();
+  `);
+  await settle();
+  const otherQuery = h.messages.at(-1);
+  h.respond(String(otherQuery?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "video", id: "vid" }] },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__ctx.other"), null);
+});

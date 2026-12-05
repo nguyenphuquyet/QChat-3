@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 443395c
+Generated: 2026-12-05 — commit 1ca18b0
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 309 |
+| VERIFIED | 310 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 465 |
+| MISSING | 464 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -39,7 +39,7 @@ Generated: 2026-12-05 — commit 443395c
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 15 | 0 | 1 | 12 | 0 | 2 | 2 | 0 | 1 |
+| 12. WXML & Third-party | 33 | 16 | 0 | 1 | 11 | 0 | 2 | 2 | 0 | 1 |
 
 ### Theo planPhase
 
@@ -49,7 +49,7 @@ Generated: 2026-12-05 — commit 443395c
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 63 | 0 | 1 | 23 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -247,7 +247,7 @@ Generated: 2026-12-05 — commit 443395c
 
 </details>
 
-<details><summary>PHASE 5: 24 MISSING</summary>
+<details><summary>PHASE 5: 23 MISSING</summary>
 
 - `wx.createOffscreenCanvas`
 - `wx.canvasPutImageData`
@@ -269,7 +269,6 @@ Generated: 2026-12-05 — commit 443395c
 - `Path2D.moveTo`
 - `Path2D.quadraticCurveTo`
 - `Path2D.rect`
-- `NodesRef.context`
 - `NodesRef.ref`
 - `SelectorQuery.selectNode`
 - `TextNode.getBoxesForRange`
@@ -568,6 +567,7 @@ Generated: 2026-12-05 — commit 443395c
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 5 slice: NodesRef.context - query trả tag/id của node, SDK trả CanvasContext legacy cho node canvas (dựng qua `wx.createCanvasContext`) và MapContext cho node map, trả `context: null` cho video/live-player/editor/selection (QChat không có component đó) và canvas thiếu id; không bịa context thay thế | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (707 pass: contracts 76, compiler 152, service 167, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas legacy và map có context, các loại node khác trả null thay vì context giả |
 | 2026-12-04 | không rõ | PHASE 2 slice: renderer UserAgent - `wx.getRendererUserAgent` đi qua bridge async tới device host, host gửi `view.command` tag `system` command `userAgent`, WebView trả đúng `navigator.userAgent` của nó; promise resolve thành chuỗi còn invoke nhận `{ userAgent }`; reply thiếu chuỗi trả `API_FAILED`, WebView không có UserAgent trả `API_UNSUPPORTED` | PHASE 2 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (706 pass: contracts 76, compiler 152, service 166, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; giá trị là nguyên văn UA của WebView, không chuẩn hoá, và QChat không đoán UA khi WebView không báo |
 | 2026-12-04 | không rõ | PHASE 4 slice: batch storage - `wx.batchSetStorageSync`/`wx.batchSetStorage` ghi từng entry `{ key, value }` của `kvList`, `wx.batchGetStorageSync`/`wx.batchGetStorage` đọc từng key của `keyList` qua đúng các host call một-key đã có, theo thứ tự, một key lỗi làm hỏng cả lô, danh sách sai kiểu trả `API_INVALID_ARGUMENT`; async get trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload thành công | PHASE 4 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (703 pass: contracts 76, compiler 152, service 165, view-runtime 117, view-web 70, device-host 60, harness 63) | Chưa xác minh trên thiết bị; batch chỉ atomic theo từng key (lỗi giữa lô để lại các key đã ghi trước đó), async get trả `dataList` theo đúng thứ tự `keyList` và chuỗi rỗng cho key thiếu |
 | 2026-12-04 | không rõ | PHASE 5 slice: legacy canvas - `CanvasContext` có thêm `arcTo`, `transform`, `setTransform` và `createPattern`; mọi lệnh vẫn đi qua `qchat.canvas`, `createPattern` cấp handle `__qchatPattern`, `setFillStyle`/`setStrokeStyle` nhận handle thành action `setPattern`, view-runtime nạp ảnh pattern qua `window.Image` (không dùng `Image` của wx-image đang che khuất constructor DOM) rồi gọi `ctx.createPattern` và gán pattern vào thuộc tính đích; sửa luôn lỗi cũ làm `drawImage` treo vì `canvasPreload` dựng nhầm wx-image | PHASE 5 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (700 pass: contracts 76, compiler 152, service 163, view-runtime 117, view-web 70, device-host 59, harness 63) | Chưa xác minh trên thiết bị; pattern chỉ nhận nguồn ảnh dạng chuỗi (không nhận canvas hay image data), WebView không có `createPattern` thì trả `CANVAS_UNSUPPORTED_METHOD` |

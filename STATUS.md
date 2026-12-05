@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 309 |
+| VERIFIED | 310 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 465 |
+| MISSING | 464 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6391,7 +6391,11 @@ payload. PHASE 2 gained the renderer UserAgent: `wx.getRendererUserAgent` sends
 one `system` view command, the WebView answers with its own
 `navigator.userAgent` (or `API_UNSUPPORTED` when it has none), the Promise
 resolves to the string while the invoke form receives `{ userAgent }`, and a
-reply without a string fails `API_FAILED` instead of returning `""`. PHASE 1
+reply without a string fails `API_FAILED` instead of returning `""`. PHASE 5 gained
+`NodesRef.context`: the query reports the node's tag and id, the SDK returns the
+legacy canvas context for a canvas node and the map context for a map node, and
+answers `context: null` for a node type QChat does not render (video,
+live-player, editor, selection) or a canvas with no id. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6461,6 +6465,11 @@ still misses
   verbatim; QChat does not append or normalise anything, and a WebView that
   reports no UserAgent fails `API_UNSUPPORTED` instead of returning an empty
   string. No device check yet.
+- `NodesRef.context` answers only the contexts QChat really has: the legacy
+  canvas context (`setFillStyle`/draw commands) and the map context. It returns
+  `context: null` for video, live-player, editor and selection nodes (those
+  components do not exist here) and for a canvas without `canvas-id`/`id`; it
+  never returns a stand-in object. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6468,7 +6477,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (706 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (707 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

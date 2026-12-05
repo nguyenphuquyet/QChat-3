@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 166 | pass |
+| `@qchat/miniapp-service-runtime` | 167 | pass |
 | `@qchat/miniapp-view-runtime` | 117 | pass |
 | `@qchat/miniapp-view-web` | 71 | pass |
 | `@qchat/miniapp-device-host` | 61 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **706** | **fail 0** |
+| **Tổng** | **707** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -167,8 +167,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **309** | **13** | **465** | **42** | **35** | **61** | **3** |
+| 12. WXML & Third-party | 33 | 16 | 1 | 11 | 0 | 2 | 2 | 1 |
+| **Tổng** | **928** | **310** | **13** | **464** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -211,7 +211,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   device host thành message `realtimeLog` (không có backend WeChat).
 - **WXML/Canvas**: selector query, intersection observer, canvas legacy + node,
   `toDataURL`, map/camera command; legacy `CanvasContext` có `arcTo`, `transform`,
-  `setTransform` và `createPattern` (pattern đi qua handle `__qchatPattern`).
+  `setTransform` và `createPattern` (pattern đi qua handle `__qchatPattern`);
+  `NodesRef.context` trả canvas/map context và `null` cho loại node không có.
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
   adapter (thiết bị thật vẫn chưa xác minh).
 
@@ -240,6 +241,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
 | Batch storage chỉ atomic theo từng key | Lô lỗi giữa đường để lại các key đã ghi trước đó; async `wx.batchGetStorage` trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload, `dataList` theo thứ tự `keyList` và rỗng cho key thiếu | Cố ý; ghi trong PROGRESS B |
 | `wx.getRendererUserAgent` trả nguyên văn UA của WebView | Không chuẩn hoá/không ghép thêm; WebView không có UserAgent thì `API_UNSUPPORTED`, reply thiếu chuỗi thì `API_FAILED`; promise trả chuỗi, invoke trả `{ userAgent }` | Đã ghi trong PROGRESS B |
+| `NodesRef.context` chỉ có canvas legacy và map | Video/live-player/editor/selection không có component nên `context: null`; canvas thiếu `canvas-id`/`id` cũng null | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
