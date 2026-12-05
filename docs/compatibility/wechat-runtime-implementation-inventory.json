@@ -8,8 +8,8 @@
     "VERIFIED": 310,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 464,
-    "BLOCKED": 42,
+    "MISSING": 463,
+    "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
     "VERSION_DEPENDENT": 0,
@@ -75,8 +75,8 @@
       "VERIFIED": 63,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 23,
-      "BLOCKED": 0,
+      "MISSING": 22,
+      "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
       "VERSION_DEPENDENT": 0,
@@ -253,8 +253,8 @@
       "VERIFIED": 16,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 11,
-      "BLOCKED": 0,
+      "MISSING": 10,
+      "BLOCKED": 1,
       "UNSUPPORTED": 2,
       "DEFERRED": 2,
       "VERSION_DEPENDENT": 0,
@@ -1746,9 +1746,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -1766,9 +1766,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -2155,9 +2155,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -2175,9 +2175,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -4379,9 +4379,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -5162,9 +5162,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -5182,9 +5182,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -5202,9 +5202,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -5222,9 +5222,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6857,9 +6857,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6877,9 +6877,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6897,9 +6897,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6917,9 +6917,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6937,9 +6937,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -6957,9 +6957,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8140,9 +8140,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8160,9 +8160,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8180,9 +8180,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8200,9 +8200,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8220,9 +8220,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8240,9 +8240,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8260,9 +8260,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8280,9 +8280,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8300,9 +8300,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8320,9 +8320,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8340,9 +8340,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8360,9 +8360,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8380,9 +8380,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8400,9 +8400,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8420,9 +8420,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -8440,9 +8440,9 @@
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {
@@ -20941,13 +20941,13 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "BLOCKED",
       "occurrence": 1,
       "implementationFiles": [],
       "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
-      "blockerReason": null,
-      "unblockCondition": null,
+      "limitation": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
+      "blockerReason": "PLATFORM_LIMITATION",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": null
     },
     {

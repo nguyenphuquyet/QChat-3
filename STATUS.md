@@ -6256,8 +6256,8 @@ status page is `docs/compatibility/PROGRESS.md`.
 | VERIFIED | 310 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 464 |
-| BLOCKED | 42 |
+| MISSING | 463 |
+| BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
 | NOT_APPLICABLE | 3 |
@@ -6395,7 +6395,10 @@ reply without a string fails `API_FAILED` instead of returning `""`. PHASE 5 gai
 `NodesRef.context`: the query reports the node's tag and id, the SDK returns the
 legacy canvas context for a canvas node and the map context for a map node, and
 answers `context: null` for a node type QChat does not render (video,
-live-player, editor, selection) or a canvas with no id. PHASE 1
+live-player, editor, selection) or a canvas with no id. PHASE 5 also classified
+`NodesRef.ref` as `BLOCKED` `PLATFORM_LIMITATION`: WeChat defines it only for the
+Skyline renderer and worklet, and the WebView renderer has neither, so no
+handler was added. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6420,7 +6423,8 @@ still misses
   owns the bar, so the host draws none and the tab-bar APIs answer
   `NAVIGATION_NO_TAB_BAR`; `getTabBar` (the custom component handle) is still
   `MISSING`.
-- Skyline, cross–Mini Program navigation, WeChat account/privacy services and
+- Skyline (including `NodesRef.ref`), cross–Mini Program navigation, WeChat
+  account/privacy services and
   real advertisements stay `BLOCKED`/`UNSUPPORTED` with the reasons and unblock
   conditions recorded in PROGRESS part D. So do the PC-only window/PiP APIs, the
   client capsule layout events, `wx.loadBuiltInFontFace`, the WeChat
@@ -6470,6 +6474,9 @@ still misses
   `context: null` for video, live-player, editor and selection nodes (those
   components do not exist here) and for a canvas without `canvas-id`/`id`; it
   never returns a stand-in object. No device check yet.
+- `NodesRef.ref` is `BLOCKED` by the platform, not by a missing adapter: WeChat
+  defines the Ref object only inside Skyline worklets, and the WebView renderer
+  has no worklet runtime or Skyline node tree. It is not stubbed.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.

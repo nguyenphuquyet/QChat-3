@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 63 | 0 | 1 | 23 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 63 | 0 | 1 | 22 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -106,6 +106,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `wx.restartMiniProgram` còn `MISSING` vì cần dựng lại engine ở host.
 - RequestTask/DownloadTask/UploadTask mới có `abort` và `onProgressUpdate`; các
   `onHeadersReceived`, `onChunkReceived`, `off*` còn thiếu.
+- `NodesRef.ref` là `BLOCKED` `PLATFORM_LIMITATION`: WeChat chỉ định nghĩa Ref
+  trong worklet Skyline, WebView-first không có worklet hay node tree Skyline.
 - Bluetooth, Beacon, NFC, Wi-Fi, calendar/contacts, sensors, HCE: chưa có adapter
   host; đây là MISSING, không được gắn BLOCKED.
 

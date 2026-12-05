@@ -167,8 +167,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 16 | 1 | 11 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **310** | **13** | **464** | **42** | **35** | **61** | **3** |
+| 12. WXML & Third-party | 33 | 16 | 1 | 10 | 1 | 2 | 2 | 1 |
+| **Tổng** | **928** | **310** | **13** | **463** | **43** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -243,7 +243,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `wx.getRendererUserAgent` trả nguyên văn UA của WebView | Không chuẩn hoá/không ghép thêm; WebView không có UserAgent thì `API_UNSUPPORTED`, reply thiếu chuỗi thì `API_FAILED`; promise trả chuỗi, invoke trả `{ userAgent }` | Đã ghi trong PROGRESS B |
 | `NodesRef.context` chỉ có canvas legacy và map | Video/live-player/editor/selection không có component nên `context: null`; canvas thiếu `canvas-id`/`id` cũng null | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
-| Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
+| Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |
 | Sự kiện capsule và font dựng sẵn của WeChat | Capsule đổi vị trí (Windows/HarmonyOS) và `loadBuiltInFontFace` cần tài nguyên do client WeChat cấp | `BLOCKED` `PLATFORM_LIMITATION` |
 | Menu chia sẻ và chat WeChat | `showShareMenu`/`hideShareMenu`/`updateShareMenu`/`share*Message`/`onCopyUrl`/`getShareInfo` gắn với capsule, chat và share ticket của WeChat; QChat chưa có share sheet của hệ điều hành | `DEFERRED` (MASTER-PLAN 9.3/9.5) |

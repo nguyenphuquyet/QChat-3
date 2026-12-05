@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 1ca18b0
+Generated: 2026-12-05 — commit 4953e95
 
 ### Theo trạng thái
 
@@ -15,8 +15,8 @@ Generated: 2026-12-05 — commit 1ca18b0
 | VERIFIED | 310 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 464 |
-| BLOCKED | 42 |
+| MISSING | 463 |
+| BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
 | VERSION_DEPENDENT | 0 |
@@ -39,7 +39,7 @@ Generated: 2026-12-05 — commit 1ca18b0
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 16 | 0 | 1 | 11 | 0 | 2 | 2 | 0 | 1 |
+| 12. WXML & Third-party | 33 | 16 | 0 | 1 | 10 | 1 | 2 | 2 | 0 | 1 |
 
 ### Theo planPhase
 
@@ -49,7 +49,7 @@ Generated: 2026-12-05 — commit 1ca18b0
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 63 | 0 | 1 | 23 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 63 | 0 | 1 | 22 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -247,7 +247,7 @@ Generated: 2026-12-05 — commit 1ca18b0
 
 </details>
 
-<details><summary>PHASE 5: 23 MISSING</summary>
+<details><summary>PHASE 5: 22 MISSING</summary>
 
 - `wx.createOffscreenCanvas`
 - `wx.canvasPutImageData`
@@ -269,7 +269,6 @@ Generated: 2026-12-05 — commit 1ca18b0
 - `Path2D.moveTo`
 - `Path2D.quadraticCurveTo`
 - `Path2D.rect`
-- `NodesRef.ref`
 - `SelectorQuery.selectNode`
 - `TextNode.getBoxesForRange`
 
@@ -567,6 +566,7 @@ Generated: 2026-12-05 — commit 1ca18b0
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 5 triage: `NodesRef.ref` - tài liệu WeChat nói Ref chỉ dùng trong worklet Skyline và node phải không phải virtual; WebView-first không có Skyline renderer/worklet nên chuyển MISSING → BLOCKED `PLATFORM_LIMITATION`, không thêm handler giả | PHASE 5 | MISSING → BLOCKED 1 | `pnpm check:miniapp` (inventory khớp) | Chưa xác minh trên thiết bị; mở lại chỉ khi QChat có Skyline renderer |
 | 2026-12-04 | không rõ | PHASE 5 slice: NodesRef.context - query trả tag/id của node, SDK trả CanvasContext legacy cho node canvas (dựng qua `wx.createCanvasContext`) và MapContext cho node map, trả `context: null` cho video/live-player/editor/selection (QChat không có component đó) và canvas thiếu id; không bịa context thay thế | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (707 pass: contracts 76, compiler 152, service 167, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas legacy và map có context, các loại node khác trả null thay vì context giả |
 | 2026-12-04 | không rõ | PHASE 2 slice: renderer UserAgent - `wx.getRendererUserAgent` đi qua bridge async tới device host, host gửi `view.command` tag `system` command `userAgent`, WebView trả đúng `navigator.userAgent` của nó; promise resolve thành chuỗi còn invoke nhận `{ userAgent }`; reply thiếu chuỗi trả `API_FAILED`, WebView không có UserAgent trả `API_UNSUPPORTED` | PHASE 2 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (706 pass: contracts 76, compiler 152, service 166, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; giá trị là nguyên văn UA của WebView, không chuẩn hoá, và QChat không đoán UA khi WebView không báo |
 | 2026-12-04 | không rõ | PHASE 4 slice: batch storage - `wx.batchSetStorageSync`/`wx.batchSetStorage` ghi từng entry `{ key, value }` của `kvList`, `wx.batchGetStorageSync`/`wx.batchGetStorage` đọc từng key của `keyList` qua đúng các host call một-key đã có, theo thứ tự, một key lỗi làm hỏng cả lô, danh sách sai kiểu trả `API_INVALID_ARGUMENT`; async get trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload thành công | PHASE 4 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (703 pass: contracts 76, compiler 152, service 165, view-runtime 117, view-web 70, device-host 60, harness 63) | Chưa xác minh trên thiết bị; batch chỉ atomic theo từng key (lỗi giữa lô để lại các key đã ghi trước đó), async get trả `dataList` theo đúng thứ tự `keyList` và chuỗi rỗng cho key thiếu |
@@ -604,15 +604,15 @@ Generated: 2026-12-05 — commit 1ca18b0
 <!-- GENERATED:D:START -->
 | API | Trạng thái | Lý do | Điều kiện gỡ |
 | --- | --- | --- | --- |
-| `animate` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `clearAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `wx.getSkylineInfoSync` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `wx.getSkylineInfo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `wx.preloadSkylineView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `wx.router` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `router.addRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `router.getRouteContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `router.removeRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `animate` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `clearAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.getSkylineInfoSync` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.getSkylineInfo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.preloadSkylineView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.router` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `router.addRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `router.getRouteContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `router.removeRouteBuilder` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.openPhotoTopicView` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.openInquiriesTopic` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.openEmbeddedMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
@@ -622,12 +622,12 @@ Generated: 2026-12-05 — commit 1ca18b0
 | `wx.navigateBackMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2). |
 | `wx.copyRealname` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.loadBuiltInFontFace` | BLOCKED | PLATFORM_LIMITATION | Cần bộ font dựng sẵn do WeChat cấp (không phân phối kèm QChat) hoặc bộ font tương đương do QChat tự cấp. |
-| `ScrollViewContext.closeRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `ScrollViewContext.closeTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `ScrollViewContext.scrollIntoView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `ScrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `ScrollViewContext.triggerRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `ScrollViewContext.triggerTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `ScrollViewContext.closeRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `ScrollViewContext.closeTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `ScrollViewContext.scrollIntoView` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `ScrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `ScrollViewContext.triggerRefresh` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `ScrollViewContext.triggerTwoLevel` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.setTopBarText` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4). |
 | `wx.onUserTriggerTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
 | `wx.onUserOffTranslation` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó. |
@@ -643,22 +643,22 @@ Generated: 2026-12-05 — commit 1ca18b0
 | `wx.offWindowResize` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
 | `wx.offParallelStateChange` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
 | `wx.checkIsPictureInPictureActive` | BLOCKED | PLATFORM_LIMITATION | Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái. |
-| `wx.worklet` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.cancelAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.derived` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.getBoundingClientRect` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.scrollViewContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.scrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.shared` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.decay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.Easing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.spring` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.timing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.delay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.repeat` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.sequence` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.runOnJS` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
-| `worklet.runOnUI` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline. |
+| `wx.worklet` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.cancelAnimation` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.derived` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.getBoundingClientRect` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.scrollViewContext` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.scrollViewContext.scrollTo` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.shared` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.decay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.Easing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.spring` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.timing` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.delay` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.repeat` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.sequence` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.runOnJS` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `worklet.runOnUI` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.getUserProfile` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.getUserInfo` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.authorizeForMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
@@ -679,6 +679,7 @@ Generated: 2026-12-05 — commit 1ca18b0
 | `wx.faceDetect` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.stopFaceDetect` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.getPhoneNumber(button)` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
+| `NodesRef.ref` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `wx.createRewardedVideoAd` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả. |
 | `wx.createInterstitialAd` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả. |
 <!-- GENERATED:D:END -->

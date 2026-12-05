@@ -565,8 +565,8 @@
     {
       "status": "BLOCKED",
       "blockerReason": "PLATFORM_LIMITATION",
-      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline.",
-      "note": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai.",
+      "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
+      "note": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "names": [
         "wx.router", "router.addRouteBuilder", "router.getRouteContext",
         "router.removeRouteBuilder", "wx.worklet", "worklet.cancelAnimation",
@@ -578,7 +578,7 @@
         "ScrollViewContext.scrollIntoView", "ScrollViewContext.scrollTo",
         "ScrollViewContext.triggerRefresh", "ScrollViewContext.triggerTwoLevel",
         "wx.getSkylineInfoSync", "wx.getSkylineInfo", "wx.preloadSkylineView",
-        "animate", "clearAnimation"
+        "animate", "clearAnimation", "NodesRef.ref"
       ]
     },
     {
