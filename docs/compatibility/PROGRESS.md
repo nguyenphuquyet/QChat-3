@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit dcecfab
+Generated: 2026-12-05 — commit e61ea19
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 337 |
+| VERIFIED | 343 |
 | IMPLEMENTED | 43 |
 | PARTIAL | 22 |
-| MISSING | 364 |
+| MISSING | 358 |
 | BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -31,7 +31,7 @@ Generated: 2026-12-05 — commit dcecfab
 | 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
-| 4. Mạng | 71 | 14 | 37 | 1 | 19 | 0 | 0 | 0 | 0 | 0 |
+| 4. Mạng | 71 | 20 | 37 | 1 | 13 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 16 | 0 | 0 | 14 | 9 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Generated: 2026-12-05 — commit dcecfab
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 30 | 37 | 1 | 88 | 9 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 37 | 1 | 82 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -67,14 +67,8 @@ Generated: 2026-12-05 — commit dcecfab
 
 </details>
 
-<details><summary>PHASE 4: 88 MISSING</summary>
+<details><summary>PHASE 4: 82 MISSING</summary>
 
-- `DownloadTask.offHeadersReceived`
-- `DownloadTask.offProgressUpdate`
-- `DownloadTask.onHeadersReceived`
-- `UploadTask.offHeadersReceived`
-- `UploadTask.offProgressUpdate`
-- `UploadTask.onHeadersReceived`
 - `wx.stopLocalServiceDiscovery`
 - `wx.startLocalServiceDiscovery`
 - `wx.onLocalServiceResolveFail`
@@ -452,6 +446,7 @@ Generated: 2026-12-05 — commit dcecfab
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 4 slice: Upload/DownloadTask header và off-progress - `onProgressUpdate`/`offProgressUpdate` chuyển sang danh sách listener (gọi `off` không tham số gỡ hết, gọi trùng không thêm hai lần); `onHeadersReceived`/`offHeadersReceived` có trên UploadTask, DownloadTask và RequestTask; api-host truyền `onHeaders` xuống adapter chuyển file và phát `headersReceived` trước progress/body; test giả lập adapter xác nhận thứ tự event | PHASE 4 | MISSING → VERIFIED 6 | `pnpm typecheck`; `pnpm --filter @qchat/miniapp-service-runtime test` (197 pass); `pnpm docs:compat`; `pnpm check:miniapp` | Header chỉ đến khi adapter chuyển file báo; thiết bị chưa có cầu nối upload/download riêng nên các API này mới chứng minh hành vi ở Node, chưa chạy trên máy thật |
 | 2026-12-05 | không rõ | PHASE 4 slice: TCP/UDP - `wx.createTCPSocket`/`wx.createUDPSocket` trả task thật (`t.`/`p.`) với `connect`/`write`/`close`, `on/off Connect`/`Message`/`Error`/`Close`; UDP có `bind`/`connect`/`send`/`write`/`setTTL`/`close` và `on/off Listening`; dữ liệu nhị phân qua bridge là base64 rồi đổi thành `ArrayBuffer`; api-host nhận adapter `tcp`/`udp`, thiết bị mở `Socket`/`RawDatagramSocket` thật qua `MiniAppTcpClient`/`MiniAppUdpClient`, không dùng WebView | PHASE 4 | MISSING → IMPLEMENTED 26, MISSING → PARTIAL 1 | `pnpm typecheck`; `pnpm --filter @qchat/miniapp-service-runtime test` (196 pass); `flutter analyze --no-pub`; `flutter test test/miniapp_service_host_test.dart` (39 pass) | Cầu nối Dart mới chạy bằng loopback test, chưa chạy trên máy thật nên để `IMPLEMENTED`; `UDPSocket.bind` xin cổng 0 trả 0 và cổng thật đến qua `onListening` (`PARTIAL`); `TCPSocket.bindWifi`/`onBindWifi`/`offBindWifi` (Android) vẫn `MISSING` |
 | 2026-12-05 | không rõ | PHASE 4 triage: analytics và background fetch - `wx.reportEvent`, `wx.reportAnalytics`, `wx.reportMonitor`, `wx.getExptInfoSync`, `wx.getCommonConfig` cần backend phân tích/remote config của WeChat; `wx.setBackgroundFetchToken`, `wx.getBackgroundFetchToken`, `wx.onBackgroundFetchData`, `wx.getBackgroundFetchData` cần dịch vụ fetch nền của QChat cùng lịch chạy nền Android/iOS. Không thêm handler giả, không trả success rỗng | PHASE 4 | MISSING → BLOCKED 9 | `pnpm docs:compat`; `pnpm check:miniapp` | BLOCKED `EXTERNAL_SERVICE_REQUIRED` với `blockerReason`/`unblockCondition`; mở lại khi có endpoint analytics/remote config và dịch vụ background fetch của QChat |
 | 2026-12-05 | không rõ | PHASE 4 slice: RequestTask - `wx.request` trả task thật (`r…`) với `abort`, `onHeadersReceived`/`offHeadersReceived`, `onChunkReceived`/`offChunkReceived`; api-host đăng ký task, phát header/chunk, abort đặt `cancelled` và trả `API_CANCELLED`; thiết bị dùng `MiniAppNetworkClient` (dart:io) chứ không `fetch()` của WebView, áp cùng chính sách HTTPS, header cấm, timeout 1-60000 ms và trần 10 MiB; chunk base64 qua bridge chỉ khi `enableChunked`; host tách `host.request` khỏi hàng lệnh để mạng dài không chặn timer/task event, và abort trả lời đúng call gốc | PHASE 4 | MISSING → IMPLEMENTED 5 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck`; `flutter analyze --no-pub`; `flutter test test/miniapp_service_host_test.dart` (34 pass) | Cầu nối Dart mới chạy bằng loopback test, chưa chạy trên máy thật nên để `IMPLEMENTED`; header/chunk chỉ có khi host trả; tab bridge là base64 nên chunk lớn bị giới hạn message |

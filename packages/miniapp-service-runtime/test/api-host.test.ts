@@ -813,6 +813,7 @@ test("upload: progress reaches the task, the result carries the body, and abort 
   const progress = { current: 0 };
   const transfer: TransferAdapter = {
     async upload(_request, hooks) {
+      hooks.onHeaders?.({ "content-type": "application/json" });
       hooks.onProgress?.({ progress: 40, totalBytesSent: 4, totalBytesExpectedToSend: 10 });
       progress.current = 40;
       return { statusCode: 201, data: '{"id":7}' };
@@ -831,6 +832,7 @@ test("upload: progress reaches the task, the result carries the body, and abort 
   assert.equal(progress.current, 40);
   assert.deepEqual(result, { ok: true, result: { data: '{"id":7}', statusCode: 201, errMsg: "wx.uploadFile:ok" } });
   assert.deepEqual(h.taskEvents, [
+    { taskId: "u1", event: "headersReceived", data: { header: { "content-type": "application/json" } } },
     { taskId: "u1", event: "progress", data: { progress: 40, totalBytesSent: 4, totalBytesExpectedToSend: 10 } },
   ]);
 
@@ -886,6 +888,7 @@ test("download: progress uses the download field names and the path comes back",
   const transfer: TransferAdapter = {
     upload: async () => ({ statusCode: 200, data: "" }),
     async download(_request, hooks) {
+      hooks.onHeaders?.({ "content-type": "application/octet-stream" });
       hooks.onProgress?.({ progress: 100, totalBytesSent: 64, totalBytesExpectedToSend: 64 });
       return { statusCode: 200, tempFilePath: "tmp/file.bin", bytes: 64 };
     },
@@ -897,6 +900,11 @@ test("download: progress uses the download field names and the path comes back",
     result: { tempFilePath: "tmp/file.bin", statusCode: 200, errMsg: "wx.downloadFile:ok" },
   });
   assert.deepEqual(h.taskEvents, [
+    {
+      taskId: "d1",
+      event: "headersReceived",
+      data: { header: { "content-type": "application/octet-stream" } },
+    },
     {
       taskId: "d1",
       event: "progress",

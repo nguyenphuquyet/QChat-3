@@ -1217,6 +1217,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         { url: target.url!.toString(), filePath, name, header: header.header ?? {}, formData, timeoutMs, maxBytes: maxResponse },
         {
           signal: controller.signal,
+          onHeaders: (header) => notifyTask(taskId, "headersReceived", { header }),
           onProgress: (progress) => {
             notifyTask(taskId, "progress", {
               progress: progress.progress,
@@ -1255,6 +1256,7 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
         { url: target.url!.toString(), header: header.header ?? {}, timeoutMs, maxBytes: maxResponse },
         {
           signal: controller.signal,
+          onHeaders: (header) => notifyTask(taskId, "headersReceived", { header }),
           onProgress: (progress) => {
             notifyTask(taskId, "progress", {
               progress: progress.progress,

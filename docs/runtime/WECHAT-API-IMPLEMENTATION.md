@@ -27,7 +27,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 |
-| PHASE 4 | 165 | 30 | 37 | 1 | 88 | 9 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 37 | 1 | 82 | 9 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,9 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `wx.batchGetStorageSync`/`wx.batchGetStorage`) chạy trên đúng các host call
   một-key, theo thứ tự `kvList`/`keyList`, dừng ở lỗi đầu tiên.
 - **Network**: `request` qua transport host với domain allowlist, timeout, giới
-  hạn kích thước; upload/download có task và progress; WebSocket có lifecycle.
+  hạn kích thước; upload/download có task, progress và `on`/`offHeadersReceived`
+  (adapter báo header trước khi đọc body), `offProgressUpdate` gỡ listener và
+  gọi không tham số gỡ hết; WebSocket có lifecycle.
   Trên thiết bị, Dart sở hữu HTTP/WebSocket (`dart:io`) chứ không dùng `fetch()`
   của WebView; RequestTask có `abort`, `onHeadersReceived`/`offHeadersReceived`,
   `onChunkReceived`/`offChunkReceived` (chunk chỉ khi `enableChunked`), và sáu API

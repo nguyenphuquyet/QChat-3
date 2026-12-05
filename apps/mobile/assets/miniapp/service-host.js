@@ -5214,39 +5214,57 @@ true;`;
     return taskId;
   }
 
+  function taskAddListener(handlers, name, callback) {
+    if (typeof callback !== "function") return;
+    if (!handlers[name]) handlers[name] = [];
+    if (handlers[name].indexOf(callback) === -1) handlers[name].push(callback);
+  }
+
+  function taskRemoveListener(handlers, name, callback) {
+    var list = handlers[name];
+    if (!list) return;
+    if (callback === undefined) {
+      delete handlers[name];
+      return;
+    }
+    var index = list.indexOf(callback);
+    if (index !== -1) list.splice(index, 1);
+  }
+
+  function installTaskListeners(task, handlers, names) {
+    for (var index = 0; index < names.length; index += 1) {
+      (function (name) {
+        var suffix = name.charAt(0).toUpperCase() + name.slice(1);
+        task["on" + suffix] = function (callback) {
+          taskAddListener(handlers, name, callback);
+        };
+        task["off" + suffix] = function (callback) {
+          taskRemoveListener(handlers, name, callback);
+        };
+      })(names[index]);
+    }
+  }
+
   function taskCall(method, params, options, kind) {
     var handlers = taskHandlers();
     var task = { taskId: "" };
     var taskId = registerTask(kind, task, handlers);
     task.taskId = taskId;
-    task.onProgressUpdate = function (callback) {
-      if (typeof callback === "function") handlers.progress = callback;
-    };
+    // Every task exposes a progress listener list; off without a callback drops
+    // all listeners, matching WeChat. The method suffix is ProgressUpdate
+    // while the event key stays progress.
+    task.onProgressUpdate = function (callback) { taskAddListener(handlers, "progress", callback); };
+    task.offProgressUpdate = function (callback) { taskRemoveListener(handlers, "progress", callback); };
     if (kind === "r") {
       // RequestTask: response headers and chunked bodies are pushed through the
       // same task channel as progress events. Chunk events only arrive when the
       // page asked for enableChunked, like WeChat. Header and chunk listeners
       // are lists, matching the WeChat task surface where more than one
       // callback can subscribe.
-      function addListener(name, callback) {
-        if (typeof callback !== "function") return;
-        if (!handlers[name]) handlers[name] = [];
-        if (handlers[name].indexOf(callback) === -1) handlers[name].push(callback);
-      }
-      function removeListener(name, callback) {
-        var list = handlers[name];
-        if (!list) return;
-        if (callback === undefined) {
-          delete handlers[name];
-          return;
-        }
-        var index = list.indexOf(callback);
-        if (index !== -1) list.splice(index, 1);
-      }
-      task.onHeadersReceived = function (callback) { addListener("headersReceived", callback); };
-      task.offHeadersReceived = function (callback) { removeListener("headersReceived", callback); };
-      task.onChunkReceived = function (callback) { addListener("chunkReceived", callback); };
-      task.offChunkReceived = function (callback) { removeListener("chunkReceived", callback); };
+      installTaskListeners(task, handlers, ["headersReceived", "chunkReceived"]);
+    } else if (kind === "u" || kind === "d") {
+      // Upload and download report response headers on the same task channel.
+      installTaskListeners(task, handlers, ["headersReceived"]);
     }
     task.abort = function (opts) {
       var entry = tasks[taskId];

@@ -2564,3 +2564,46 @@ test("raw TCP and UDP sockets post bridge calls and decode binary messages", asy
   const close = h.messages[h.messages.length - 1]!;
   assert.deepEqual(close.payload.params, { socketId: "t1", op: "close" });
 });
+
+test("upload and download tasks add and remove header and progress listeners", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__log = [];
+    globalThis.__upload = wx.uploadFile({ url: "https://api.example.com/u", filePath: "a.png", name: "file" });
+    globalThis.__first = function (event) { __log.push(["first", event.progress]); };
+    globalThis.__second = function (event) { __log.push(["second", event.progress]); };
+    globalThis.__headers = function (event) { __log.push(["headers", event.header["x-trace"]]); };
+    __upload.onProgressUpdate(__first);
+    __upload.onProgressUpdate(__second);
+    __upload.onProgressUpdate(__second);
+    __upload.onHeadersReceived(__headers);
+  `);
+  const uploadId = (h.messages.at(-1)?.payload.params as Record<string, unknown>).taskId as string;
+  h.engine.call("__qchatTaskEvent", [uploadId, "headersReceived", JSON.stringify({ header: { "x-trace": "t" } })]);
+  h.engine.call("__qchatTaskEvent", [uploadId, "progress", JSON.stringify({ progress: 10, totalBytesSent: 1, totalBytesExpectedToSend: 10 })]);
+  h.evaluate(`__upload.offProgressUpdate(__first); __upload.offHeadersReceived();`);
+  h.engine.call("__qchatTaskEvent", [uploadId, "progress", JSON.stringify({ progress: 20, totalBytesSent: 2, totalBytesExpectedToSend: 10 })]);
+  h.engine.call("__qchatTaskEvent", [uploadId, "headersReceived", JSON.stringify({ header: { "x-trace": "late" } })]);
+  assert.deepEqual(plain<unknown[]>(h.read("__log")), [
+    ["headers", "t"],
+    ["first", 10],
+    ["second", 10],
+    ["second", 20],
+  ]);
+
+  h.evaluate(`
+    globalThis.__down = wx.downloadFile({ url: "https://api.example.com/d" });
+    __down.onProgressUpdate(__second);
+    __down.onHeadersReceived(__headers);
+  `);
+  const downloadId = (h.messages.at(-1)?.payload.params as Record<string, unknown>).taskId as string;
+  h.engine.call("__qchatTaskEvent", [downloadId, "headersReceived", JSON.stringify({ header: { "x-trace": "d" } })]);
+  h.engine.call("__qchatTaskEvent", [downloadId, "progress", JSON.stringify({ progress: 50, totalBytesWritten: 5, totalBytesExpectedToWrite: 10 })]);
+  h.evaluate(`__down.offProgressUpdate(); __down.offHeadersReceived(__headers);`);
+  h.engine.call("__qchatTaskEvent", [downloadId, "progress", JSON.stringify({ progress: 60, totalBytesWritten: 6, totalBytesExpectedToWrite: 10 })]);
+  h.engine.call("__qchatTaskEvent", [downloadId, "headersReceived", JSON.stringify({ header: { "x-trace": "late" } })]);
+  assert.deepEqual(plain<unknown[]>(h.read("__log")).slice(4), [
+    ["headers", "d"],
+    ["second", 50],
+  ]);
+});
