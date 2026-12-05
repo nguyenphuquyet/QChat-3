@@ -568,6 +568,21 @@
       ],
       "limitation": "Chỉ canvas legacy (canvasId/canvas handle), pixel đi qua bridge dưới dạng base64 và phải đúng width*height*4 byte; WebView thiếu getImageData/putImageData trả CANVAS_UNSUPPORTED_METHOD; chưa xác minh trên thiết bị.",
       "names": ["wx.canvasGetImageData", "wx.canvasPutImageData"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Handle ảnh do service giữ; WebView tải ảnh thật rồi trả width/height/src, nên onload là bất đồng bộ và service không đọc được pixel; drawImage nhận handle và gửi src; chưa xác minh trên thiết bị.",
+      "names": ["Canvas.createImage"]
     }
   ],
   "statusGroups": [

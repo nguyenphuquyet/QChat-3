@@ -2509,6 +2509,14 @@ export const SDK_SOURCE = String.raw`
     definePathMethod("fill", "fillPath");
     definePathMethod("stroke", "strokePath");
     definePathMethod("clip", "clipPath");
+    // drawImage accepts a Canvas.createImage() handle; the view loads images by
+    // source, so the handle travels as its src string.
+    var drawImageCall = context.drawImage;
+    context.drawImage = function (source) {
+      var args = Array.prototype.slice.call(arguments);
+      if (source && source.__qchatImage === true) args[0] = source.src;
+      return drawImageCall.apply(context, args);
+    };
     context.measureText = function (text) {
       return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
     };
@@ -2539,7 +2547,36 @@ export const SDK_SOURCE = String.raw`
         return canvasContext2d(bridge);
       },
       createImage: function () {
-        throw { code: "API_UNSUPPORTED", message: "canvas.createImage is not available in this runtime." };
+        // The service cannot decode an image, so the WebView loads it and the
+        // service keeps the handle. onload/onerror fire with the real size or
+        // the load error; drawImage sends the src string the view can load.
+        var image = { __qchatImage: true, width: 0, height: 0, onload: null, onerror: null };
+        var source = "";
+        var token = 0;
+        Object.defineProperty(image, "src", {
+          enumerable: true,
+          get: function () { return source; },
+          set: function (value) {
+            source = value === undefined || value === null ? "" : String(value);
+            token += 1;
+            var current = token;
+            image.width = 0;
+            image.height = 0;
+            if (source.length === 0) return;
+            asyncCall("qchat.canvas", { target: target, image: { src: source } }).then(function (reply) {
+              if (current !== token) return;
+              image.width = Number(reply && reply.width) || 0;
+              image.height = Number(reply && reply.height) || 0;
+              if (typeof image.onload === "function") {
+                image.onload({ width: image.width, height: image.height, src: source });
+              }
+            }, function (error) {
+              if (current !== token) return;
+              if (typeof image.onerror === "function") image.onerror(error);
+            });
+          }
+        });
+        return image;
       },
       // Canvas.createPath2D optionally clones an existing path, matching the
       // documented signature; a path from another runtime is rejected.

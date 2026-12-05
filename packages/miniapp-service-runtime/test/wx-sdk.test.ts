@@ -1617,3 +1617,75 @@ test("canvas image data crosses the bridge as base64", async () => {
   `);
   assert.deepEqual(plain(h.read("__pixelErrors")), ["API_INVALID_ARGUMENT", "API_INVALID_ARGUMENT"]);
 });
+
+test("Canvas.createImage loads through the view and drawImage sends its src", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    wx.createSelectorQuery().select("#cv").node(function (res) {
+      globalThis.__imgNode = res.node;
+    }).exec();
+  `);
+  await settle();
+  const query = h.messages.at(-1);
+  h.respond(String(query?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+  });
+  await settle();
+  await settle();
+
+  h.evaluate(`
+    globalThis.__imageState = "pending";
+    globalThis.__image = __imgNode.createImage();
+    __image.onload = function (res) {
+      globalThis.__imageState = { width: res.width, height: res.height, src: __image.src };
+    };
+    __image.onerror = function (error) { globalThis.__imageState = { error: error.code }; };
+    __image.src = "./assets/logo.png";
+  `);
+  await settle();
+  const load = h.messages.at(-1);
+  assert.equal(load?.payload.method, "qchat.canvas");
+  const loadParams = plain(load?.payload.params) as Record<string, unknown>;
+  assert.equal(loadParams.target, "cv");
+  assert.deepEqual(loadParams.image, { src: "./assets/logo.png" });
+  h.respond(String(load?.payload.id), {
+    ok: true,
+    result: { width: 12, height: 34, src: "./assets/logo.png" },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__imageState")), {
+    width: 12, height: 34, src: "./assets/logo.png",
+  });
+
+  // drawImage receives the src string, which the view loads before drawing.
+  h.evaluate(`
+    const ctx = __imgNode.getContext("2d");
+    ctx.drawImage(__image, 0, 0, 12, 34);
+    __imgNode.__qchatFlush();
+  `);
+  const draw = h.messages.at(-1);
+  const drawParams = plain(draw?.payload.params) as { actions: Array<Record<string, unknown>> };
+  assert.deepEqual(drawParams.actions[0], {
+    op: "call", method: "drawImage", args: ["./assets/logo.png", 0, 0, 12, 34],
+  });
+
+  // A refused load calls onerror with the host code instead of onload.
+  h.evaluate(`
+    globalThis.__imageError = "pending";
+    var failed = __imgNode.createImage();
+    failed.onload = function () { globalThis.__imageError = "loaded"; };
+    failed.onerror = function (error) { globalThis.__imageError = error.code; };
+    failed.src = "./assets/missing.png";
+  `);
+  await settle();
+  const failedLoad = h.messages.at(-1);
+  h.respond(String(failedLoad?.payload.id), {
+    ok: false,
+    error: { code: "CANVAS_IMAGE_LOAD_FAILED", message: "missing" },
+  });
+  await settle();
+  await settle();
+  assert.equal(h.read("__imageError"), "CANVAS_IMAGE_LOAD_FAILED");
+});

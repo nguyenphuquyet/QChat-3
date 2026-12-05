@@ -999,6 +999,12 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
         }
         return { command: { commandId, tag: "canvas", target, command: "read", params: params.read } };
       }
+      if (params.image !== undefined) {
+        if (!isRecord(params.image) || typeof params.image.src !== "string" || params.image.src.length === 0) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "image.src must be a non-empty string." } };
+        }
+        return { command: { commandId, tag: "canvas", target, command: "image", params: { src: params.image.src } } };
+      }
       if (params.write !== undefined) {
         if (!isRecord(params.write)) {
           return { error: { code: "API_INVALID_ARGUMENT", message: "write must be an object." } };

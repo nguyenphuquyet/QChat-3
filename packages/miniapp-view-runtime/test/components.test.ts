@@ -680,6 +680,19 @@ test("canvas reads and writes pixel data for the legacy image-data API", async (
   );
 });
 
+test("canvas loads an image source for Canvas.createImage", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cvimage" });
+  const loaded = await element.__qchatCommand("image", { src: "./assets/logo.png" });
+  assert.equal(loaded.src, "./assets/logo.png");
+  assert.equal(loaded.width, 1);
+  assert.equal(loaded.height, 1);
+  await assert.rejects(
+    element.__qchatCommand("image", { src: "" }),
+    (error: any) => error.code === "CANVAS_INVALID_SOURCE",
+  );
+});
+
 test("canvas draws an image from a package path after the loader fix", async () => {
   const { make } = setup();
   const element = make("wx-canvas", {});

@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 326 |
+| VERIFIED | 327 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 447 |
+| MISSING | 446 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6409,6 +6409,10 @@ written against the old name still reach the same `NodesRef`.
 `wx.canvasGetImageData`/`wx.canvasPutImageData` move pixels as base64 through
 the view bridge, decode into a real `Uint8ClampedArray`, and validate the
 `width * height * 4` byte count on both sides.
+`Canvas.createImage` now returns a handle the service keeps: setting `src` asks
+the WebView to load the real image, `onload` fires asynchronously with the
+measured size, `onerror` gets the host error code, and `drawImage` accepts the
+handle by sending its `src`.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6505,6 +6509,11 @@ still misses
   require an exact `width * height * 4` buffer; pixels cross the bridge as
   base64, and a WebView without `getImageData`/`putImageData` fails with
   `CANVAS_UNSUPPORTED_METHOD`. No device check yet.
+- `Canvas.createImage` never decodes the image on the service: the WebView loads
+  it, so the service only knows the reported width/height, `onload` is
+  asynchronous, and `drawImage` sends the `src` string rather than pixels. A
+  WebView without `Image` fails with `CANVAS_UNSUPPORTED_METHOD`. No device
+  check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6512,7 +6521,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (715 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (718 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

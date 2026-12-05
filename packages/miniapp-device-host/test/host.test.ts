@@ -257,6 +257,34 @@ function pixelFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that loads a canvas image through Canvas.createImage. */
+function imageFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><canvas canvas-id="cv" id="cv"></canvas><button bindtap="onImage">Image</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onImage() {
+        wx.createSelectorQuery().select("#cv").node((res) => {
+          if (!res || !res.node) { this.setData({ note: "no-node" }); return; }
+          const image = res.node.createImage();
+          image.onload = (info) => this.setData({ note: "image:" + info.width + "x" + info.height });
+          image.onerror = (error) => this.setData({ note: "fail:" + error.code });
+          image.src = "./assets/logo.png";
+        }).exec();
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`image fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -680,6 +708,56 @@ test("canvas image data reads and writes through the view bridge", async () => {
   );
   await settle();
   assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["written"]);
+});
+
+test("Canvas.createImage loads its source through the view", async () => {
+  const device = createDeviceHost(config({ files: imageFixture() }));
+  must(device.command("open", {}));
+  const initial = must(device.command("event", tap("onImage")));
+  await settle();
+  const first = must(device.command("timers", { now: Date.now() }));
+  const queryCommand = [...initial.messages, ...first.messages].find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).tag === "query",
+  );
+  assert.ok(queryCommand, "expected the canvas node query");
+  const queryPayload = queryCommand.payload as OverlayCommand;
+  assert.equal(queryPayload.command, "select");
+  assert.deepEqual(queryPayload.params, {
+    selector: "#cv",
+    all: false,
+    fields: { node: true },
+  });
+  must(
+    device.command(
+      "event",
+      commandReply(queryPayload.commandId, {
+        ok: true,
+        result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+      }),
+    ),
+  );
+
+  await settle();
+  const second = must(device.command("timers", { now: Date.now() }));
+  const imageCommand = second.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).tag === "canvas",
+  );
+  assert.ok(imageCommand, "expected the image load command");
+  const imagePayload = imageCommand.payload as OverlayCommand;
+  assert.equal(imagePayload.command, "image");
+  assert.equal(imagePayload.target, "cv");
+  assert.deepEqual(imagePayload.params, { src: "./assets/logo.png" });
+  must(
+    device.command(
+      "event",
+      commandReply(imagePayload.commandId, {
+        ok: true,
+        result: { width: 12, height: 34, src: "./assets/logo.png" },
+      }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(patchedText(must(device.command("timers", { now: Date.now() }))), ["image:12x34"]);
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 326,
+    "VERIFIED": 327,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 447,
+    "MISSING": 446,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 79,
+      "VERIFIED": 80,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 6,
+      "MISSING": 5,
       "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -195,10 +195,10 @@
       "NOT_APPLICABLE": 0
     },
     "7. Canvas": {
-      "VERIFIED": 62,
+      "VERIFIED": 63,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 5,
+      "MISSING": 4,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11376,11 +11376,19 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Handle ảnh do service giữ; WebView tải ảnh thật rồi trả width/height/src, nên onload là bất đồng bộ và service không đọc được pixel; drawImage nhận handle và gửi src; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

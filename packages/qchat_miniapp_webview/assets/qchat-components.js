@@ -3143,6 +3143,30 @@
       return Promise.reject({ code: "CANVAS_WRITE_FAILED", message: String(error && error.message || error) });
     }
   }
+  function canvasLoadImage(data) {
+    var source = data && typeof data.src === "string" ? data.src : "";
+    if (source.length === 0) {
+      return Promise.reject({ code: "CANVAS_INVALID_SOURCE", message: "An image source is required." });
+    }
+    var Loader = typeof window !== "undefined" ? window.Image : null;
+    if (typeof Loader !== "function") {
+      return Promise.reject({ code: "CANVAS_UNSUPPORTED_METHOD", message: "This WebView cannot load an image." });
+    }
+    return new Promise(function (resolve, reject) {
+      var image = new Loader();
+      image.onload = function () {
+        resolve({
+          width: image.naturalWidth || image.width || 0,
+          height: image.naturalHeight || image.height || 0,
+          src: source,
+        });
+      };
+      image.onerror = function () {
+        reject({ code: "CANVAS_IMAGE_LOAD_FAILED", message: "The image could not be loaded." });
+      };
+      image.src = source;
+    });
+  }
   var Canvas = base(
     ["type", "canvas-id", "disable-scroll", "hidpi"],
     CANVAS_CSS,
@@ -3194,6 +3218,7 @@
         if (command === "export") return canvasExport(canvas, data);
         if (command === "read") return canvasRead(canvas, data);
         if (command === "write") return canvasWrite(canvas, data);
+        if (command === "image") return canvasLoadImage(data);
         return Promise.reject({ code: "CANVAS_UNKNOWN_COMMAND", message: "Unknown canvas command " + command });
       };
     },
