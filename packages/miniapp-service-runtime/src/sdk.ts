@@ -3804,6 +3804,28 @@ export const SDK_SOURCE = String.raw`
     if (index !== -1) themeListeners.splice(index, 1);
   };
 
+  // QChat hosts a Mini Program in one standalone context, which is WeChat's
+  // "default" API category; there is no native-functionalized, browse-only,
+  // embedded or chat-tool context to switch into. The change listeners are real
+  // registrations, but the category never changes here, so no event fires.
+  var apiCategoryListeners = [];
+  wx.getApiCategory = function () {
+    return "default";
+  };
+  wx.onApiCategoryChange = function (callback) {
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    if (apiCategoryListeners.indexOf(callback) === -1) apiCategoryListeners.push(callback);
+  };
+  wx.offApiCategoryChange = function (callback) {
+    if (callback === undefined) {
+      apiCategoryListeners.length = 0;
+      return;
+    }
+    if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
+    var index = apiCategoryListeners.indexOf(callback);
+    if (index !== -1) apiCategoryListeners.splice(index, 1);
+  };
+
   // QChat-namespaced surface. Only APIs QChat owns live here; WeChat APIs keep
   // their wx.* name and never move into this namespace (ADR 006, ADR 015).
   var qchat = {};

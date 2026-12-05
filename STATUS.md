@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 332 |
+| VERIFIED | 333 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 17 |
-| MISSING | 436 |
+| PARTIAL | 19 |
+| MISSING | 433 |
 | BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6434,6 +6434,9 @@ page call.
 WebView's `crypto.getRandomValues` through a `system` view command and returns
 the real `ArrayBuffer`, while `getLatestUserKey` fails with `API_UNSUPPORTED`
 because QChat has no WeChat user-encryption key service.
+`wx.getApiCategory` reports `"default"` for QChat's single standalone context;
+`onApiCategoryChange`/`offApiCategoryChange` register and remove listeners
+without duplicates, but no category change is ever delivered.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6564,6 +6567,9 @@ still misses
   bytes and refuses a larger request. `getLatestUserKey` is `BLOCKED` on WeChat's
   user-encryption key service and fails with `API_UNSUPPORTED`; no device check
   yet.
+- `wx.getApiCategory` returns `"default"` because QChat has one API context; the
+  change listeners are stored but never fire, since no browse-only, embedded,
+  native-functionalized or chat-tool context exists to switch to.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6571,7 +6577,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (736 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (737 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 332,
+    "VERIFIED": 333,
     "IMPLEMENTED": 0,
-    "PARTIAL": 17,
-    "MISSING": 436,
+    "PARTIAL": 19,
+    "MISSING": 433,
     "BLOCKED": 44,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 75,
+      "VERIFIED": 76,
       "IMPLEMENTED": 0,
-      "PARTIAL": 15,
-      "MISSING": 22,
+      "PARTIAL": 17,
+      "MISSING": 19,
       "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 75,
+      "VERIFIED": 76,
       "IMPLEMENTED": 0,
-      "PARTIAL": 15,
-      "MISSING": 22,
+      "PARTIAL": 17,
+      "MISSING": 19,
       "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -2561,11 +2561,15 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "onApiCategoryChange/offApiCategoryChange lưu và gỡ listener thật (bỏ trùng, off() xoá hết), nhưng QChat chỉ có một API category 'default' nên sự kiện đổi category không bao giờ phát; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -2581,11 +2585,15 @@
       "entryType": "event",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "onApiCategoryChange/offApiCategoryChange lưu và gỡ listener thật (bỏ trùng, off() xoá hết), nhưng QChat chỉ có một API category 'default' nên sự kiện đổi category không bao giờ phát; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -2663,11 +2671,15 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": null,
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

@@ -679,6 +679,20 @@
       ],
       "limitation": "getUserCryptoManager trả một singleton thật; getRandomValues lấy byte từ crypto.getRandomValues của WebView qua lệnh system randomValues và trả ArrayBuffer đúng độ dài yêu cầu. WeChat cho tối đa 1048576 byte nhưng reply của view command bị giới hạn 512 KiB và base64 làm phình dữ liệu, nên QChat chỉ nhận 1-262144 byte và từ chối phần còn lại; getLatestUserKey cần dịch vụ khóa mã hóa người dùng của WeChat nên BLOCKED; chưa xác minh trên thiết bị.",
       "names": ["wx.getUserCryptoManager", "UserCryptoManager.getRandomValues"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": null,
+      "names": ["wx.getApiCategory"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "onApiCategoryChange/offApiCategoryChange lưu và gỡ listener thật (bỏ trùng, off() xoá hết), nhưng QChat chỉ có một API category 'default' nên sự kiện đổi category không bao giờ phát; chưa xác minh trên thiết bị.",
+      "names": ["wx.onApiCategoryChange", "wx.offApiCategoryChange"]
     }
   ],
   "statusGroups": [

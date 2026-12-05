@@ -335,6 +335,31 @@ test("theme listeners stay inside the engine and offThemeChange removes them", (
   assert.equal((h.engine.call("__qchatTheme", ["sepia"]).value as { code?: string }).code, "THEME_INVALID_VALUE");
 });
 
+test("wx.getApiCategory reports the single default context and the change listeners accept functions", () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__category = wx.getApiCategory();
+    globalThis.__categoryCalls = 0;
+    globalThis.__categoryListener = function () { __categoryCalls += 1; };
+    wx.onApiCategoryChange(__categoryListener);
+    wx.onApiCategoryChange(__categoryListener);
+    wx.offApiCategoryChange(__categoryListener);
+    wx.offApiCategoryChange(__categoryListener);
+    wx.offApiCategoryChange();
+    globalThis.__categoryBadOn = "pending";
+    globalThis.__categoryBadOff = "pending";
+    try { wx.onApiCategoryChange("nope"); } catch (error) { __categoryBadOn = error.code; }
+    try { wx.offApiCategoryChange("nope"); } catch (error) { __categoryBadOff = error.code; }
+    wx.offApiCategoryChange();
+  `);
+  assert.equal(h.read("__category"), "default");
+  // QChat has one context and never delivers a category change.
+  assert.equal(h.read("__categoryCalls"), 0);
+  assert.equal(h.read("__categoryBadOn"), "API_INVALID_ARGUMENT");
+  assert.equal(h.read("__categoryBadOff"), "API_INVALID_ARGUMENT");
+  assert.equal(h.messages.length, 0, "the API category stays inside the engine");
+});
+
 test("qchat.setColorScheme crosses the bridge and keeps its name", async () => {
   const h = createHarness();
   h.evaluate(`
