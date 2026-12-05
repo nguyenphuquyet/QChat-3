@@ -1019,6 +1019,31 @@
         "wx.preDownloadSubpackage",
         "PreDownloadSubpackageTask.onProgressUpdate"
       ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success.",
+      "note": "WeChat gửi analytics và trả thí nghiệm/common config từ backend của WeChat; QChat chưa có dịch vụ tương đương nên các API này chưa thể trả dữ liệu thật.",
+      "names": [
+        "wx.reportEvent",
+        "wx.reportAnalytics",
+        "wx.reportMonitor",
+        "wx.getExptInfoSync",
+        "wx.getCommonConfig"
+      ]
+    },
+    {
+      "status": "BLOCKED",
+      "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
+      "unblockCondition": "Cần một dịch vụ background fetch của QChat (nhận token, đẩy dữ liệu về thiết bị) cùng lịch chạy nền của Android/iOS; chỉ khi có cả hai mới phát onBackgroundFetchData và trả getBackgroundFetchData thật.",
+      "note": "WeChat lấy dữ liệu background fetch từ server WeChat qua kết nối nền của client; QChat không có client WeChat và chưa có dịch vụ fetch riêng, nên API không thể phát dữ liệu thật.",
+      "names": [
+        "wx.setBackgroundFetchToken",
+        "wx.getBackgroundFetchToken",
+        "wx.onBackgroundFetchData",
+        "wx.getBackgroundFetchData"
+      ]
     }
   ]
 }

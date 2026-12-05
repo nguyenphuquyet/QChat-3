@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit da9d195
+Generated: 2026-12-05 — commit 57fe6ed
 
 ### Theo trạng thái
 
@@ -15,8 +15,8 @@ Generated: 2026-12-05 — commit da9d195
 | VERIFIED | 337 |
 | IMPLEMENTED | 17 |
 | PARTIAL | 21 |
-| MISSING | 400 |
-| BLOCKED | 46 |
+| MISSING | 391 |
+| BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
 | VERSION_DEPENDENT | 0 |
@@ -33,7 +33,7 @@ Generated: 2026-12-05 — commit da9d195
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 11 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
-| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 23 | 0 | 0 | 0 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 14 | 9 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
@@ -48,7 +48,7 @@ Generated: 2026-12-05 — commit da9d195
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 30 | 11 | 0 | 124 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 30 | 11 | 0 | 115 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -67,7 +67,7 @@ Generated: 2026-12-05 — commit da9d195
 
 </details>
 
-<details><summary>PHASE 4: 124 MISSING</summary>
+<details><summary>PHASE 4: 115 MISSING</summary>
 
 - `DownloadTask.offHeadersReceived`
 - `DownloadTask.offProgressUpdate`
@@ -115,10 +115,6 @@ Generated: 2026-12-05 — commit da9d195
 - `UDPSocket.send`
 - `UDPSocket.setTTL`
 - `UDPSocket.write`
-- `wx.setBackgroundFetchToken`
-- `wx.onBackgroundFetchData`
-- `wx.getBackgroundFetchToken`
-- `wx.getBackgroundFetchData`
 - `wx.createCacheManager`
 - `CacheManager.addRule`
 - `CacheManager.addRules`
@@ -133,11 +129,6 @@ Generated: 2026-12-05 — commit da9d195
 - `CacheManager.on`
 - `CacheManager.start`
 - `CacheManager.stop`
-- `wx.reportMonitor`
-- `wx.reportEvent`
-- `wx.reportAnalytics`
-- `wx.getExptInfoSync`
-- `wx.getCommonConfig`
 - `wx.getFileSystemManager`
 - `wx.saveFile`
 - `wx.getSavedFileList`
@@ -488,6 +479,7 @@ Generated: 2026-12-05 — commit da9d195
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 4 triage: analytics và background fetch - `wx.reportEvent`, `wx.reportAnalytics`, `wx.reportMonitor`, `wx.getExptInfoSync`, `wx.getCommonConfig` cần backend phân tích/remote config của WeChat; `wx.setBackgroundFetchToken`, `wx.getBackgroundFetchToken`, `wx.onBackgroundFetchData`, `wx.getBackgroundFetchData` cần dịch vụ fetch nền của QChat cùng lịch chạy nền Android/iOS. Không thêm handler giả, không trả success rỗng | PHASE 4 | MISSING → BLOCKED 9 | `pnpm docs:compat`; `pnpm check:miniapp` | BLOCKED `EXTERNAL_SERVICE_REQUIRED` với `blockerReason`/`unblockCondition`; mở lại khi có endpoint analytics/remote config và dịch vụ background fetch của QChat |
 | 2026-12-05 | không rõ | PHASE 4 slice: RequestTask - `wx.request` trả task thật (`r…`) với `abort`, `onHeadersReceived`/`offHeadersReceived`, `onChunkReceived`/`offChunkReceived`; api-host đăng ký task, phát header/chunk, abort đặt `cancelled` và trả `API_CANCELLED`; thiết bị dùng `MiniAppNetworkClient` (dart:io) chứ không `fetch()` của WebView, áp cùng chính sách HTTPS, header cấm, timeout 1-60000 ms và trần 10 MiB; chunk base64 qua bridge chỉ khi `enableChunked`; host tách `host.request` khỏi hàng lệnh để mạng dài không chặn timer/task event, và abort trả lời đúng call gốc | PHASE 4 | MISSING → IMPLEMENTED 5 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck`; `flutter analyze --no-pub`; `flutter test test/miniapp_service_host_test.dart` (34 pass) | Cầu nối Dart mới chạy bằng loopback test, chưa chạy trên máy thật nên để `IMPLEMENTED`; header/chunk chỉ có khi host trả; tab bridge là base64 nên chunk lớn bị giới hạn message |
 | 2026-12-05 | không rõ | PHASE 4 slice: sáu API socket toàn cục cũ - `wx.sendSocketMessage`, `wx.onSocketOpen`/`onSocketMessage`/`onSocketError`/`onSocketClose`, `wx.closeSocket` dùng `SocketTask` gần nhất do `wx.connectSocket` tạo, giữ đúng ngữ nghĩa deprecated; gọi khi chưa có socket bị reject `API_INVALID_ARGUMENT`, on/off thêm gỡ listener thật, không mở kết nối giả | PHASE 4 | MISSING → IMPLEMENTED 6 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck` | Đường socket thiết bị (`MiniAppSocketClient`) chạy bằng loopback test nhưng chưa chạy trên máy thật; API đã deprecated ở WeChat nên chỉ giữ cho code cũ |
 | 2026-12-05 | không rõ | PHASE 4 slice: `wx.createBufferURL`/`wx.revokeBufferURL` - trả data URL thật với MIME dò từ magic bytes (PNG/JPEG/GIF/WebP, còn lại `application/octet-stream`) để image/media nạp trực tiếp; `revokeBufferURL` kiểm tra tham số và không làm gì vì data URL không giữ tài nguyên host; thêm registry entry và lỗi `API_INVALID_ARGUMENT` | PHASE 4 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (753 pass: contracts 76, compiler 152, service 193, view-runtime 123, view-web 75, device-host 71, harness 63); `pnpm typecheck`; `pnpm docs:compat`; `pnpm check:miniapp` | Chuỗi data URL nằm trong bộ nhớ engine, không có bộ nhớ native riêng để thu hồi; ảnh rất lớn sẽ tốn RAM của engine |
@@ -608,6 +600,15 @@ Generated: 2026-12-05 — commit da9d195
 | `worklet.sequence` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `worklet.runOnJS` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
 | `worklet.runOnUI` | BLOCKED | PLATFORM_LIMITATION | Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref. |
+| `wx.setBackgroundFetchToken` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần một dịch vụ background fetch của QChat (nhận token, đẩy dữ liệu về thiết bị) cùng lịch chạy nền của Android/iOS; chỉ khi có cả hai mới phát onBackgroundFetchData và trả getBackgroundFetchData thật. |
+| `wx.onBackgroundFetchData` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần một dịch vụ background fetch của QChat (nhận token, đẩy dữ liệu về thiết bị) cùng lịch chạy nền của Android/iOS; chỉ khi có cả hai mới phát onBackgroundFetchData và trả getBackgroundFetchData thật. |
+| `wx.getBackgroundFetchToken` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần một dịch vụ background fetch của QChat (nhận token, đẩy dữ liệu về thiết bị) cùng lịch chạy nền của Android/iOS; chỉ khi có cả hai mới phát onBackgroundFetchData và trả getBackgroundFetchData thật. |
+| `wx.getBackgroundFetchData` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần một dịch vụ background fetch của QChat (nhận token, đẩy dữ liệu về thiết bị) cùng lịch chạy nền của Android/iOS; chỉ khi có cả hai mới phát onBackgroundFetchData và trả getBackgroundFetchData thật. |
+| `wx.reportMonitor` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success. |
+| `wx.reportEvent` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success. |
+| `wx.reportAnalytics` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success. |
+| `wx.getExptInfoSync` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success. |
+| `wx.getCommonConfig` | BLOCKED | EXTERNAL_SERVICE_REQUIRED | Cần endpoint phân tích của QChat (nhận reportEvent/reportAnalytics/reportMonitor đúng schema) và dịch vụ remote config/experiment trả getExptInfoSync/getCommonConfig; chỉ khi có các dịch vụ đó mới gửi hoặc trả dữ liệu thật, không fake success. |
 | `wx.getUserProfile` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.getUserInfo` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |
 | `wx.authorizeForMiniProgram` | UNSUPPORTED | EXTERNAL_SERVICE_REQUIRED | Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4). |

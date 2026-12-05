@@ -12,8 +12,8 @@ Base library: 3.18.1 — total entries: 928
 | VERIFIED | 337 |
 | IMPLEMENTED | 17 |
 | PARTIAL | 21 |
-| MISSING | 400 |
-| BLOCKED | 46 |
+| MISSING | 391 |
+| BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
 | VERSION_DEPENDENT | 0 |
@@ -27,7 +27,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 30 | 11 | 0 | 124 | 0 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 30 | 11 | 0 | 115 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -461,10 +461,10 @@ Base library: 3.18.1 — total entries: 928
 | MP-0422 | `wx.batchSetStorage` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0423 | `wx.batchGetStorageSync` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0424 | `wx.batchGetStorage` | PHASE 4 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0425 | `wx.setBackgroundFetchToken` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0426 | `wx.onBackgroundFetchData` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0427 | `wx.getBackgroundFetchToken` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0428 | `wx.getBackgroundFetchData` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0425 | `wx.setBackgroundFetchToken` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0426 | `wx.onBackgroundFetchData` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0427 | `wx.getBackgroundFetchToken` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0428 | `wx.getBackgroundFetchData` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0429 | `wx.createCacheManager` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0430 | `CacheManager.addRule` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0431 | `CacheManager.addRules` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
@@ -479,11 +479,11 @@ Base library: 3.18.1 — total entries: 928
 | MP-0440 | `CacheManager.on` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0441 | `CacheManager.start` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0442 | `CacheManager.stop` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0443 | `wx.reportMonitor` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0444 | `wx.reportEvent` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0445 | `wx.reportAnalytics` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0446 | `wx.getExptInfoSync` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0447 | `wx.getCommonConfig` | PHASE 4 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0443 | `wx.reportMonitor` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0444 | `wx.reportEvent` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0445 | `wx.reportAnalytics` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0446 | `wx.getExptInfoSync` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
+| MP-0447 | `wx.getCommonConfig` | PHASE 4 | BLOCKED | OFFICIAL_VERIFIED | — | — |
 | MP-0448 | `wx.createOffscreenCanvas` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-device-host/src/host.ts`<br>`packages/miniapp-view-runtime/src/components.ts`<br>`packages/miniapp-view-web/src/client.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-view-web/test/client.test.ts` |
 | MP-0449 | `wx.createCanvasContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0450 | `wx.canvasToTempFilePath` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |

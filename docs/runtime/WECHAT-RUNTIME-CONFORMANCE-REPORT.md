@@ -189,14 +189,14 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 11 | 0 | 46 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
-| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 23 | 0 | 0 | 0 | 0 |
+| 6. Storage & Analytics | 39 | 16 | 0 | 0 | 14 | 9 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 19 | 0 | 0 | 8 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **337** | **17** | **21** | **400** | **46** | **41** | **63** | **3** |
+| **Tổng** | **928** | **337** | **17** | **21** | **391** | **55** | **41** | **63** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -332,13 +332,14 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 
 Runtime đã chứng minh 337/928 entry ở mức hành vi, 17 entry khác đã đi hết chuỗi
 nhưng chờ xác minh thiết bị (`IMPLEMENTED`). Phần lớn còn lại là
-`MISSING` (400), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
-nhóm cần adapter host thật; 46 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
-font dựng sẵn, restart phiên, backend hiệu năng và dịch vụ user encryptkey của
-WeChat), 41 `UNSUPPORTED` `EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat,
-cập nhật client, plugin marketplace và referrer page) và 63 `DEFERRED` (thanh
-toán, share/chat WeChat, preDownloadSubpackage, nhóm phase sau). PHASE 2, PHASE 3
-và PHASE 5 đã đóng; PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ và
+`MISSING` (391), tập trung ở Media, Thiết bị, Vị trí & File và Mạng — những
+nhóm cần adapter host thật; 55 entry `BLOCKED` (Skyline, cửa sổ/PiP PC, capsule,
+font dựng sẵn, restart phiên, backend hiệu năng, analytics/common config,
+background fetch và dịch vụ user encryptkey của WeChat), 41 `UNSUPPORTED`
+`EXTERNAL_SERVICE_REQUIRED` (dịch vụ client WeChat, cập nhật client, plugin
+marketplace và referrer page) và 63 `DEFERRED` (thanh toán, share/chat WeChat,
+preDownloadSubpackage, nhóm phase sau). PHASE 2, PHASE 3 và PHASE 5 đã đóng;
+PHASE 4 đang mở: RequestTask, sáu API socket toàn cục cũ và
 `createBufferURL`/`revokeBufferURL` đã xong, còn mDNS/TCP/UDP, background fetch,
 CacheManager, Analytics và file system. `wx.reportPerformance` là `BLOCKED`
 `EXTERNAL_SERVICE_REQUIRED` và `wx.restartMiniProgram` là `BLOCKED`
