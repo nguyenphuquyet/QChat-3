@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 63 | 0 | 1 | 22 | 1 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 65 | 0 | 1 | 20 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -79,7 +79,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   `createIntersectionObserver`, canvas context legacy (gồm `arcTo`, `transform`,
   `setTransform`, `createPattern`), canvas node `getContext` và `toDataURL`,
   map/camera command qua view bridge; `NodesRef.context` trả canvas/map context,
-  `null` cho loại node QChat không có.
+  `null` cho loại node QChat không có; `Canvas.requestAnimationFrame`/
+  `cancelAnimationFrame` chạy trên timer 16 ms của runtime.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
 - **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 310,
+    "VERIFIED": 312,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 463,
+    "MISSING": 461,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 63,
+      "VERIFIED": 65,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 22,
+      "MISSING": 20,
       "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -195,10 +195,10 @@
       "NOT_APPLICABLE": 0
     },
     "7. Canvas": {
-      "VERIFIED": 47,
+      "VERIFIED": 49,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 20,
+      "MISSING": 18,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11336,11 +11336,15 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "Chạy trên timer 16 ms chung của SDK, không đồng bộ vsync hay repaint thật của canvas; id là id của requestAnimationFrame toàn cục và cancelAnimationFrame của node chỉ huỷ id do chính node đó đặt; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -11444,11 +11448,15 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "Chạy trên timer 16 ms chung của SDK, không đồng bộ vsync hay repaint thật của canvas; id là id của requestAnimationFrame toàn cục và cancelAnimationFrame của node chỉ huỷ id do chính node đó đặt; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

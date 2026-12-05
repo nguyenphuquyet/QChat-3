@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 310 |
+| VERIFIED | 312 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 463 |
+| MISSING | 461 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6398,7 +6398,10 @@ answers `context: null` for a node type QChat does not render (video,
 live-player, editor, selection) or a canvas with no id. PHASE 5 also classified
 `NodesRef.ref` as `BLOCKED` `PLATFORM_LIMITATION`: WeChat defines it only for the
 Skyline renderer and worklet, and the WebView renderer has neither, so no
-handler was added. PHASE 1
+handler was added. `Canvas.requestAnimationFrame`/`cancelAnimationFrame` now
+run on the runtime's 16 ms animation timer with per-node ids, the callback
+receives a timestamp, and cancelling only drops an id that node scheduled.
+PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6477,6 +6480,10 @@ still misses
 - `NodesRef.ref` is `BLOCKED` by the platform, not by a missing adapter: WeChat
   defines the Ref object only inside Skyline worklets, and the WebView renderer
   has no worklet runtime or Skyline node tree. It is not stubbed.
+- `Canvas.requestAnimationFrame` is the runtime's 16 ms animation timer, not a
+  canvas repaint or vsync callback; the timestamp is `Date.now()` when the timer
+  fires, and `cancelAnimationFrame` on a node only cancels ids that node
+  requested. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6484,7 +6491,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (707 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (708 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

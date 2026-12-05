@@ -1414,3 +1414,36 @@ test("NodesRef.context returns the canvas and map contexts the query finds", asy
   await settle();
   assert.equal(h.read("__ctx.other"), null);
 });
+
+test("Canvas.requestAnimationFrame runs one frame and cancelAnimationFrame drops the next", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    wx.createSelectorQuery().select("#cv").node(function (res) {
+      globalThis.__canvasNode = res.node;
+    }).exec();
+  `);
+  await settle();
+  const query = h.messages.at(-1);
+  h.respond(String(query?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+  });
+  await settle();
+  await settle();
+
+  h.evaluate(`
+    globalThis.__canvasFrames = [];
+    globalThis.__badFrame = null;
+    try { __canvasNode.requestAnimationFrame(1); } catch (error) { globalThis.__badFrame = error.code; }
+    var keep = __canvasNode.requestAnimationFrame(function (timestamp) {
+      globalThis.__canvasFrames.push(typeof timestamp);
+    });
+    var drop = __canvasNode.requestAnimationFrame(function () {
+      globalThis.__canvasFrames.push("dropped frame ran");
+    });
+    __canvasNode.cancelAnimationFrame(drop);
+  `);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(h.read("__badFrame"), "API_INVALID_ARGUMENT");
+  assert.deepEqual(plain(h.read("__canvasFrames")), ["number"]);
+});

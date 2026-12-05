@@ -521,6 +521,13 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "Chỉ canvas legacy và map có context trong runtime này; video/live-player/editor/selection không có component nên trả context: null, canvas thiếu cả canvas-id lẫn id cũng null; chưa xác minh trên thiết bị.",
       "names": ["NodesRef.context"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "Chạy trên timer 16 ms chung của SDK, không đồng bộ vsync hay repaint thật của canvas; id là id của requestAnimationFrame toàn cục và cancelAnimationFrame của node chỉ huỷ id do chính node đó đặt; chưa xác minh trên thiết bị.",
+      "names": ["Canvas.requestAnimationFrame", "Canvas.cancelAnimationFrame"]
     }
   ],
   "statusGroups": [

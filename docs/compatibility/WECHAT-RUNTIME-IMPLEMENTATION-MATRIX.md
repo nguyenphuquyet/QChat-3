@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 310 |
+| VERIFIED | 312 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 463 |
+| MISSING | 461 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 63 | 0 | 1 | 22 | 1 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 65 | 0 | 1 | 20 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -489,12 +489,12 @@ Base library: 3.18.1 — total entries: 928
 | MP-0450 | `wx.canvasToTempFilePath` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0451 | `wx.canvasPutImageData` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0452 | `wx.canvasGetImageData` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0453 | `Canvas.cancelAnimationFrame` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0453 | `Canvas.cancelAnimationFrame` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0454 | `Canvas.createImage` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0455 | `Canvas.createImageData` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0456 | `Canvas.createPath2D` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0457 | `Canvas.getContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
-| MP-0458 | `Canvas.requestAnimationFrame` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0458 | `Canvas.requestAnimationFrame` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0459 | `Canvas.toDataURL` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0460 | `OffscreenCanvas.createImage` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0461 | `OffscreenCanvas.getContext` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |

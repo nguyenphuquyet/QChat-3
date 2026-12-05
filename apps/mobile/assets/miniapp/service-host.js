@@ -6297,6 +6297,7 @@ true;`;
     var bridge = canvasBridge(target);
     var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
     var localHeight = Number(result.nodeHeight) || Number(result.height) || 0;
+    var canvasNodeFrames = Object.create(null);
     var node = {
       __qchatTarget: target,
       __qchatFlush: function () { return bridge.flush(); },
@@ -6306,6 +6307,25 @@ true;`;
       },
       createImage: function () {
         throw { code: "API_UNSUPPORTED", message: "canvas.createImage is not available in this runtime." };
+      },
+      // Canvas.requestAnimationFrame shares the runtime's 16 ms animation
+      // timer. Each node keeps its own ids so cancelAnimationFrame only drops
+      // a callback requested through this node.
+      requestAnimationFrame: function (callback) {
+        if (typeof callback !== "function") {
+          throw { code: "API_INVALID_ARGUMENT", message: "requestAnimationFrame needs a callback." };
+        }
+        var frameId = globalThis.requestAnimationFrame(function (timestamp) {
+          delete canvasNodeFrames[frameId];
+          callback(timestamp);
+        });
+        canvasNodeFrames[frameId] = true;
+        return frameId;
+      },
+      cancelAnimationFrame: function (frameId) {
+        if (canvasNodeFrames[Number(frameId)] !== true) return;
+        delete canvasNodeFrames[Number(frameId)];
+        globalThis.cancelAnimationFrame(Number(frameId));
       },
       toDataURL: function (type, quality) {
         return bridge.flush().then(function () {
