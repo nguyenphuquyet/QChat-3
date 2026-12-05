@@ -2688,6 +2688,9 @@ export const SDK_SOURCE = String.raw`
     };
     query.in = function () { return query; };
     query.select = function (selector) { return new NodesRef(selector, false); };
+    // selectNode is the pre-1.4 name for select; older pages still call it and
+    // must receive the same NodesRef.
+    query.selectNode = function (selector) { return new NodesRef(selector, false); };
     query.selectAll = function (selector) { return new NodesRef(selector, true); };
     query.selectViewport = function () { return new NodesRef("", false, true); };
     query.exec = function (callback) {

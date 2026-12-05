@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 169 | pass |
+| `@qchat/miniapp-service-runtime` | 170 | pass |
 | `@qchat/miniapp-view-runtime` | 119 | pass |
 | `@qchat/miniapp-view-web` | 71 | pass |
 | `@qchat/miniapp-device-host` | 61 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **711** | **fail 0** |
+| **Tổng** | **712** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -167,8 +167,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 16 | 1 | 10 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **323** | **13** | **450** | **43** | **35** | **61** | **3** |
+| 12. WXML & Third-party | 33 | 17 | 1 | 9 | 1 | 2 | 2 | 1 |
+| **Tổng** | **928** | **324** | **13** | **449** | **43** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -215,7 +215,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   `NodesRef.context` trả canvas/map context và `null` cho loại node không có;
   `Canvas.requestAnimationFrame`/`cancelAnimationFrame` chạy trên timer 16 ms;
   `Canvas.createPath2D` và `Path2D` ghi lệnh ở service rồi phát lại bằng
-  `Path2D` thật của WebView khi `fill`/`stroke`/`clip` nhận path.
+  `Path2D` thật của WebView khi `fill`/`stroke`/`clip` nhận path;
+  `SelectorQuery.selectNode` là bí danh cũ của `select`.
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
   adapter (thiết bị thật vẫn chưa xác minh).
 

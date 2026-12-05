@@ -1521,3 +1521,30 @@ test("Path2D records commands and fill, stroke, clip send them to the view", asy
     "API_INVALID_ARGUMENT",
   ]);
 });
+
+test("SelectorQuery.selectNode behaves like the select it was renamed to", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__oldNode = "pending";
+    wx.createSelectorQuery().selectNode("#old-node").boundingClientRect(function (rect) {
+      globalThis.__oldNode = rect;
+    }).exec();
+  `);
+  await settle();
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.query");
+  const params = plain(request?.payload.params) as Record<string, unknown>;
+  assert.equal(params.selector, "#old-node");
+  assert.equal(params.all, false);
+  assert.equal(params.viewport, false);
+  assert.deepEqual(params.fields, { rect: true, size: true });
+  h.respond(String(request?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "wx-view", left: 1, top: 2, width: 3, height: 4 }] },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__oldNode")), {
+    tag: "wx-view", left: 1, top: 2, width: 3, height: 4,
+  });
+});
