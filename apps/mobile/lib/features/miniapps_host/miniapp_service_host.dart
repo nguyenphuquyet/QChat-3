@@ -20,6 +20,7 @@ import 'miniapp_js_engine.dart';
 import 'miniapp_network.dart';
 import 'miniapp_socket.dart';
 import 'miniapp_system_settings.dart';
+import 'miniapp_file_system.dart';
 import 'miniapp_mdns.dart';
 import 'miniapp_tcp.dart';
 import 'miniapp_udp.dart';
@@ -196,6 +197,7 @@ class MiniAppServiceHost {
     MiniAppTcpClient? tcp,
     MiniAppUdpClient? udp,
     MiniAppMdns? mdns,
+    this.fileSystem,
   }) : _engine = engine,
        _bundle = bundle,
        _config = config,
@@ -233,6 +235,11 @@ class MiniAppServiceHost {
   /// The device mDNS resolver behind `wx.startLocalServiceDiscovery`; tests
   /// replace it with a fake that emits known events.
   final MiniAppMdns mdns;
+
+  /// The sandbox behind `wx.getFileSystemManager`. Absent means every file API
+  /// reports `API_UNSUPPORTED`; the launcher always passes one rooted at the
+  /// app's storage directory.
+  final MiniAppFileSystem? fileSystem;
 
   /// Bounded console lines the page produced; never the host log verbatim.
   final void Function(String level, String message)? onLog;
@@ -370,6 +377,9 @@ class MiniAppServiceHost {
     udp.closeAll();
     // The search holds a multicast socket; release it before the engine goes.
     unawaited(mdns.stop());
+    // Close every open file descriptor; a leaked handle would keep the file
+    // locked after the session is gone.
+    unawaited(fileSystem?.close() ?? Future<void>.value());
     _timer?.cancel();
     _timer = null;
     final bridge = _bridge;
@@ -734,12 +744,14 @@ class MiniAppServiceHost {
             await tcp.connect(map, _pumpTaskEvent);
           case 'write':
             await tcp.write(map);
+          case 'bindWifi':
+            await tcp.bindWifi(map);
           case 'close':
             await tcp.close(map);
           default:
             throw const MiniAppTcpFailure(
               'API_INVALID_ARGUMENT',
-              'op must be connect, write or close.',
+              'op must be connect, write, bindWifi or close.',
             );
         }
         await _respond(id, <String, Object?>{'ok': true, 'result': null});
@@ -826,6 +838,33 @@ class MiniAppServiceHost {
           'error': <String, Object?>{'code': error.code, 'message': error.message},
         });
       } on MiniAppNetworkFailure catch (error) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{'code': error.code, 'message': error.message},
+        });
+      }
+      return;
+    }
+
+    if (method == 'qchat.fs') {
+      // The engine-side manager already validated the page's arguments; the
+      // device owns the files, maps page paths into the app sandbox and answers
+      // with the same result shapes the Node API host produces.
+      final files = fileSystem;
+      if (files == null) {
+        await _respond(id, <String, Object?>{
+          'ok': false,
+          'error': <String, Object?>{
+            'code': 'API_UNSUPPORTED',
+            'message': 'The host has no file-system adapter.',
+          },
+        });
+        return;
+      }
+      try {
+        final result = await files.handle(map);
+        await _respond(id, <String, Object?>{'ok': true, 'result': result});
+      } on MiniAppFileSystemFailure catch (error) {
         await _respond(id, <String, Object?>{
           'ok': false,
           'error': <String, Object?>{'code': error.code, 'message': error.message},

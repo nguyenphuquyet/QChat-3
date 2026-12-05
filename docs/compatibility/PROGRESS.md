@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 5e1062b
+Generated: 2026-12-05 — commit 881d592
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
 | VERIFIED | 343 |
-| IMPLEMENTED | 67 |
-| PARTIAL | 22 |
-| MISSING | 334 |
+| IMPLEMENTED | 99 |
+| PARTIAL | 48 |
+| MISSING | 276 |
 | BLOCKED | 55 |
 | UNSUPPORTED | 41 |
 | DEFERRED | 63 |
@@ -31,12 +31,12 @@ Generated: 2026-12-05 — commit 5e1062b
 | 1. Cơ bản | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 0 | 5 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
-| 4. Mạng | 71 | 20 | 47 | 1 | 3 | 0 | 0 | 0 | 0 | 0 |
+| 4. Mạng | 71 | 20 | 47 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 16 | 14 | 0 | 0 | 9 | 0 | 0 | 0 | 0 |
 | 7. Canvas | 67 | 67 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
-| 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
+| 9. Vị trí & File | 67 | 1 | 32 | 23 | 11 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 19 | 0 | 0 | 8 | 1 | 2 | 2 | 0 | 1 |
@@ -48,7 +48,7 @@ Generated: 2026-12-05 — commit 5e1062b
 | PHASE 1 | 59 | 49 | 0 | 0 | 5 | 2 | 0 | 2 | 0 | 1 |
 | PHASE 2 | 117 | 76 | 6 | 21 | 0 | 5 | 6 | 3 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 0 | 38 | 13 | 25 | 0 | 0 |
-| PHASE 4 | 165 | 36 | 61 | 1 | 58 | 9 | 0 | 0 | 0 | 0 |
+| PHASE 4 | 165 | 36 | 93 | 27 | 0 | 9 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 86 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
@@ -64,69 +64,6 @@ Generated: 2026-12-05 — commit 5e1062b
 - `onShareAppMessage`
 - `moved`
 - `getTabBar`
-
-</details>
-
-<details><summary>PHASE 4: 58 MISSING</summary>
-
-- `TCPSocket.bindWifi`
-- `TCPSocket.offBindWifi`
-- `TCPSocket.onBindWifi`
-- `wx.getFileSystemManager`
-- `wx.saveFile`
-- `wx.getSavedFileList`
-- `wx.getSavedFileInfo`
-- `wx.removeSavedFile`
-- `wx.getFileInfo`
-- `wx.openDocument`
-- `wx.saveFileToDisk`
-- `FileSystemManager.access`
-- `FileSystemManager.accessSync`
-- `FileSystemManager.appendFile`
-- `FileSystemManager.appendFileSync`
-- `FileSystemManager.close`
-- `FileSystemManager.closeSync`
-- `FileSystemManager.copyFile`
-- `FileSystemManager.copyFileSync`
-- `FileSystemManager.fstat`
-- `FileSystemManager.fstatSync`
-- `FileSystemManager.ftruncate`
-- `FileSystemManager.ftruncateSync`
-- `FileSystemManager.getFileInfo`
-- `FileSystemManager.getSavedFileList`
-- `FileSystemManager.mkdir`
-- `FileSystemManager.mkdirSync`
-- `FileSystemManager.open`
-- `FileSystemManager.openSync`
-- `FileSystemManager.read`
-- `FileSystemManager.readSync`
-- `FileSystemManager.readCompressedFile`
-- `FileSystemManager.readCompressedFileSync`
-- `FileSystemManager.readdir`
-- `FileSystemManager.readdirSync`
-- `FileSystemManager.readFile`
-- `FileSystemManager.readFileSync`
-- `FileSystemManager.readZipEntry`
-- `FileSystemManager.removeSavedFile`
-- `FileSystemManager.rename`
-- `FileSystemManager.renameSync`
-- `FileSystemManager.rmdir`
-- `FileSystemManager.rmdirSync`
-- `FileSystemManager.saveFile`
-- `FileSystemManager.saveFileSync`
-- `FileSystemManager.stat`
-- `FileSystemManager.statSync`
-- `FileSystemManager.truncate`
-- `FileSystemManager.truncateSync`
-- `FileSystemManager.unlink`
-- `FileSystemManager.unlinkSync`
-- `FileSystemManager.unzip`
-- `FileSystemManager.write`
-- `FileSystemManager.writeFile`
-- `FileSystemManager.writeFileSync`
-- `FileSystemManager.writeSync`
-- `Stats.isDirectory`
-- `Stats.isFile`
 
 </details>
 

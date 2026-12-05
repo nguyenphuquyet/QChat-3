@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import type {
   Permission,
@@ -45,6 +46,11 @@ import {
   type ThemeControl,
   type TransferAdapter,
   type UdpAdapter,
+  type FileSystemAdapter,
+  type FileSystemSyncAdapter,
+  type FileStat,
+  type ReadResult,
+  type ZipEntryTable,
 } from "../src/index.js";
 
 const identity: RuntimeIdentity = {
@@ -101,6 +107,8 @@ function createHarness(options: {
   tcp?: TcpAdapter;
   udp?: UdpAdapter;
   mdns?: MdnsAdapter;
+  files?: FileSystemAdapter;
+  filesSync?: FileSystemSyncAdapter;
   login?: LoginAdapter;
   settings?: SettingsAdapter;
   onViewCommand?: (command: ViewCommand) => Promise<ViewCommandReply>;
@@ -183,6 +191,8 @@ function createHarness(options: {
     tcp: options.tcp,
     udp: options.udp,
     mdns: options.mdns,
+    files: options.files,
+    filesSync: options.filesSync,
     login: options.login,
     settings: options.settings,
     onViewCommand: options.onViewCommand,
@@ -1394,6 +1404,7 @@ test("raw TCP create, connect, write, message and close", async () => {
   let notify: ((event: TcpEvent) => void) | null = null;
   const writes: number[][] = [];
   let closed = false;
+  let boundToWifi = 0;
   const tcp: TcpAdapter = {
     async connect(request, onEvent) {
       assert.equal(request.address, "example.com");
@@ -1408,6 +1419,9 @@ test("raw TCP create, connect, write, message and close", async () => {
         close() {
           closed = true;
           onEvent({ type: "close" });
+        },
+        bindWifi() {
+          boundToWifi += 1;
         },
       };
     },
@@ -1439,6 +1453,11 @@ test("raw TCP create, connect, write, message and close", async () => {
 
   const badWrite = await h.call("qchat.tcp", { socketId: "t1", op: "write", data: "" });
   assert.equal(!badWrite.ok && badWrite.error.code, "API_INVALID_ARGUMENT");
+
+  const bound = await h.call("qchat.tcp", { socketId: "t1", op: "bindWifi" });
+  assert.equal(bound.ok, true);
+  assert.equal(boundToWifi, 1);
+  assert.deepEqual(h.taskEvents[h.taskEvents.length - 1], { taskId: "t1", event: "bindWifi", data: {} });
 
   const closedCall = await h.call("qchat.tcp", { socketId: "t1", op: "close" });
   assert.equal(closedCall.ok, true);
@@ -1565,4 +1584,476 @@ test("mDNS discovery is unsupported without an adapter", async () => {
   assert.equal(!start.ok && start.error.code, "API_UNSUPPORTED");
   const stop = await h.call("wx.stopLocalServiceDiscovery", {});
   assert.equal(!stop.ok && stop.error.code, "API_UNSUPPORTED");
+});
+
+/**
+ * In-memory file system used by the `qchat.fs` tests. Paths are sandbox
+ * relative, exactly like the ones the API host forwards; binary payloads stay
+ * `Uint8Array` at this interface.
+ */
+class MemoryFileSystem implements FileSystemAdapter, FileSystemSyncAdapter {
+  private readonly files = new Map<string, Uint8Array>();
+  private readonly dirs = new Set<string>(["/"]);
+  private readonly handles = new Map<number, { path: string; position: number }>();
+  private nextFd = 1;
+  private readonly saved = new Map<string, { data: Uint8Array; createTime: number }>();
+  private savedSeq = 0;
+
+  /** Every operation the host forwarded, in order. */
+  readonly ops: string[] = [];
+
+  private key(path: string): string {
+    return "/" + path.replace(/^\/+/, "").replace(/\/+$/, "");
+  }
+
+  private missing(path: string): never {
+    throw Object.assign(new Error(`ENOENT: ${path}`), { code: "API_FAILED" });
+  }
+
+  private readAll(path: string): Uint8Array {
+    const data = this.files.get(this.key(path));
+    if (data === undefined) this.missing(path);
+    return data;
+  }
+
+  private writeAll(path: string, data: Uint8Array): void {
+    const key = this.key(path);
+    const parent = key.slice(0, key.lastIndexOf("/")) || "/";
+    if (!this.dirs.has(parent)) this.missing(parent);
+    this.files.set(key, data);
+  }
+
+  private statOf(path: string): FileStat {
+    const key = this.key(path);
+    if (this.dirs.has(key)) return { mode: 0o040755, size: 0, lastAccessedTime: 1, lastModifiedTime: 2 };
+    const data = this.files.get(key);
+    if (data === undefined) this.missing(path);
+    return { mode: 0o100644, size: data.length, lastAccessedTime: 1, lastModifiedTime: 2 };
+  }
+
+  private descriptor(fd: number): { path: string; position: number } {
+    const entry = this.handles.get(fd);
+    if (!entry) throw Object.assign(new Error("EBADF"), { code: "API_INVALID_ARGUMENT" });
+    return entry;
+  }
+
+  access(path: string): Promise<void> { this.ops.push("access"); this.statOf(path); return Promise.resolve(); }
+  accessSync(path: string): void { this.ops.push("accessSync"); this.statOf(path); }
+
+  appendFile(path: string, data: Uint8Array): Promise<void> {
+    this.ops.push("appendFile");
+    const previous = this.files.get(this.key(path)) ?? new Uint8Array(0);
+    this.writeAll(path, Buffer.concat([previous, data]));
+    return Promise.resolve();
+  }
+  appendFileSync(path: string, data: Uint8Array): void {
+    this.ops.push("appendFileSync");
+    const previous = this.files.get(this.key(path)) ?? new Uint8Array(0);
+    this.writeAll(path, Buffer.concat([previous, data]));
+  }
+
+  close(fd: number): Promise<void> { this.ops.push("close"); this.handles.delete(fd); return Promise.resolve(); }
+  closeSync(fd: number): void { this.ops.push("closeSync"); this.handles.delete(fd); }
+
+  copyFile(srcPath: string, destPath: string): Promise<void> {
+    this.ops.push("copyFile");
+    this.writeAll(destPath, Uint8Array.from(this.readAll(srcPath)));
+    return Promise.resolve();
+  }
+  copyFileSync(srcPath: string, destPath: string): void {
+    this.ops.push("copyFileSync");
+    this.writeAll(destPath, Uint8Array.from(this.readAll(srcPath)));
+  }
+
+  fstat(fd: number): Promise<FileStat> { this.ops.push("fstat"); return Promise.resolve(this.statOf(this.descriptor(fd).path)); }
+  fstatSync(fd: number): FileStat { this.ops.push("fstatSync"); return this.statOf(this.descriptor(fd).path); }
+
+  ftruncate(fd: number, length: number): Promise<void> {
+    this.ops.push("ftruncate");
+    this.truncatePath(this.descriptor(fd).path, length);
+    return Promise.resolve();
+  }
+  ftruncateSync(fd: number, length: number): void { this.ops.push("ftruncateSync"); this.truncatePath(this.descriptor(fd).path, length); }
+
+  private truncatePath(path: string, length: number): void {
+    const data = this.readAll(path);
+    const next = new Uint8Array(length);
+    next.set(data.subarray(0, Math.min(length, data.length)));
+    this.files.set(this.key(path), next);
+  }
+
+  getFileInfo(filePath: string, digestAlgorithm = "md5"): Promise<{ size: number; digest?: string }> {
+    this.ops.push("getFileInfo");
+    return Promise.resolve(this.fileDigest(filePath, digestAlgorithm));
+  }
+  private fileDigest(filePath: string, digestAlgorithm: string): { size: number; digest?: string } {
+    const data = this.readAll(filePath);
+    const digest = createHash(digestAlgorithm === "sha256" ? "sha256" : digestAlgorithm === "sha1" ? "sha1" : "md5").update(data).digest("hex");
+    return { size: data.length, digest };
+  }
+
+  getSavedFileList(): Promise<Array<{ filePath: string; size: number; createTime: number }>> {
+    this.ops.push("getSavedFileList");
+    return Promise.resolve(this.savedList());
+  }
+  private savedList(): Array<{ filePath: string; size: number; createTime: number }> {
+    return [...this.saved.entries()].map(([filePath, value]) => ({ filePath, size: value.data.length, createTime: value.createTime }));
+  }
+
+  getSavedFileInfo(filePath: string): Promise<{ filePath: string; size: number; createTime: number } | null> {
+    this.ops.push("getSavedFileInfo");
+    const value = this.saved.get(this.key(filePath));
+    return Promise.resolve(value ? { filePath: this.key(filePath), size: value.data.length, createTime: value.createTime } : null);
+  }
+
+  mkdir(dirPath: string, recursive: boolean): Promise<void> { this.ops.push("mkdir"); this.makeDir(dirPath, recursive); return Promise.resolve(); }
+  mkdirSync(dirPath: string, recursive: boolean): void { this.ops.push("mkdirSync"); this.makeDir(dirPath, recursive); }
+  private makeDir(dirPath: string, recursive: boolean): void {
+    const key = this.key(dirPath);
+    const parent = key.slice(0, key.lastIndexOf("/")) || "/";
+    if (!this.dirs.has(parent)) {
+      if (!recursive) this.missing(parent);
+      this.makeDir(parent, true);
+    }
+    this.dirs.add(key);
+  }
+
+  open(filePath: string, flag: string): Promise<number> { this.ops.push("open"); return Promise.resolve(this.openHandle(filePath, flag)); }
+  openSync(filePath: string, flag: string): number { this.ops.push("openSync"); return this.openHandle(filePath, flag); }
+  private openHandle(filePath: string, flag: string): number {
+    if (flag.startsWith("w") || flag.startsWith("a")) {
+      if (!this.files.has(this.key(filePath))) this.writeAll(filePath, new Uint8Array(0));
+    } else {
+      this.readAll(filePath);
+    }
+    const fd = this.nextFd + 1;
+    this.nextFd = fd;
+    this.handles.set(fd, { path: this.key(filePath), position: flag.startsWith("a") ? this.readAll(filePath).length : 0 });
+    return fd;
+  }
+
+  read(fd: number, buffer: Uint8Array, offset: number, length: number, position?: number): Promise<ReadResult> {
+    this.ops.push("read");
+    return Promise.resolve(this.readInto(fd, buffer, offset, length, position));
+  }
+  readSync(fd: number, buffer: Uint8Array, offset: number, length: number, position?: number): ReadResult {
+    this.ops.push("readSync");
+    return this.readInto(fd, buffer, offset, length, position);
+  }
+  private readInto(fd: number, buffer: Uint8Array, offset: number, length: number, position?: number): ReadResult {
+    const entry = this.descriptor(fd);
+    if (position !== undefined) entry.position = position;
+    const data = this.readAll(entry.path);
+    const slice = data.subarray(entry.position, entry.position + length);
+    buffer.set(slice, offset);
+    entry.position += slice.length;
+    return { bytesRead: slice.length, buffer };
+  }
+
+  readCompressedFile(filePath: string): Promise<Uint8Array> {
+    this.ops.push("readCompressedFile");
+    return Promise.resolve(this.readAll(filePath));
+  }
+  readCompressedFileSync(filePath: string): Uint8Array { this.ops.push("readCompressedFileSync"); return this.readAll(filePath); }
+
+  readFile(filePath: string, position = 0, length?: number): Promise<Uint8Array> {
+    this.ops.push("readFile");
+    const data = this.readAll(filePath);
+    return Promise.resolve(data.subarray(position, length === undefined ? data.length : position + length));
+  }
+  readFileSync(filePath: string, position = 0, length?: number): Uint8Array {
+    this.ops.push("readFileSync");
+    const data = this.readAll(filePath);
+    return data.subarray(position, length === undefined ? data.length : position + length);
+  }
+
+  readZipEntry(): Promise<ZipEntryTable> {
+    this.ops.push("readZipEntry");
+    return Promise.reject(Object.assign(new Error("not used"), { code: "API_UNSUPPORTED" }));
+  }
+
+  readdir(dirPath: string): Promise<string[]> { this.ops.push("readdir"); return Promise.resolve(this.listDir(dirPath)); }
+  readdirSync(dirPath: string): string[] { this.ops.push("readdirSync"); return this.listDir(dirPath); }
+  private listDir(dirPath: string): string[] {
+    const prefix = this.key(dirPath) + "/";
+    const names = new Set<string>();
+    for (const key of [...this.files.keys(), ...this.dirs]) {
+      if (!key.startsWith(prefix)) continue;
+      const rest = key.slice(prefix.length);
+      if (rest.length > 0) names.add(rest.split("/")[0]);
+    }
+    return [...names].sort();
+  }
+
+  removeSavedFile(filePath: string): Promise<void> {
+    this.ops.push("removeSavedFile");
+    if (!this.saved.delete(this.key(filePath))) this.missing(filePath);
+    return Promise.resolve();
+  }
+
+  rename(oldPath: string, newPath: string): Promise<void> {
+    this.ops.push("rename");
+    const data = this.readAll(oldPath);
+    this.files.delete(this.key(oldPath));
+    this.writeAll(newPath, data);
+    return Promise.resolve();
+  }
+  renameSync(oldPath: string, newPath: string): void {
+    this.ops.push("renameSync");
+    const data = this.readAll(oldPath);
+    this.files.delete(this.key(oldPath));
+    this.writeAll(newPath, data);
+  }
+
+  rmdir(dirPath: string, recursive: boolean): Promise<void> { this.ops.push("rmdir"); this.removeDir(dirPath, recursive); return Promise.resolve(); }
+  rmdirSync(dirPath: string, recursive: boolean): void { this.ops.push("rmdirSync"); this.removeDir(dirPath, recursive); }
+  private removeDir(dirPath: string, recursive: boolean): void {
+    const key = this.key(dirPath);
+    const children = [...this.dirs, ...this.files.keys()].filter((candidate) => candidate.startsWith(key + "/"));
+    if (children.length > 0 && !recursive) throw Object.assign(new Error("ENOTEMPTY"), { code: "API_FAILED" });
+    for (const child of children) {
+      this.dirs.delete(child);
+      this.files.delete(child);
+    }
+    this.dirs.delete(key);
+  }
+
+  saveFile(tempFilePath: string): Promise<{ savedFilePath: string }> {
+    this.ops.push("saveFile");
+    return Promise.resolve(this.saveFileValue(tempFilePath));
+  }
+  saveFileSync(tempFilePath: string): { savedFilePath: string } { this.ops.push("saveFileSync"); return this.saveFileValue(tempFilePath); }
+  private saveFileValue(tempFilePath: string): { savedFilePath: string } {
+    const data = this.readAll(tempFilePath);
+    this.savedSeq += 1;
+    const savedFilePath = this.key(`usr/store_${this.savedSeq}`);
+    this.saved.set(savedFilePath, { data, createTime: 1_700_000_000 + this.savedSeq });
+    return { savedFilePath };
+  }
+
+  stat(path: string, _recursive: boolean): Promise<FileStat> { this.ops.push("stat"); return Promise.resolve(this.statOf(path)); }
+  statSync(path: string, _recursive: boolean): FileStat { this.ops.push("statSync"); return this.statOf(path); }
+
+  truncate(filePath: string, length: number): Promise<void> { this.ops.push("truncate"); this.truncatePath(filePath, length); return Promise.resolve(); }
+  truncateSync(filePath: string, length: number): void { this.ops.push("truncateSync"); this.truncatePath(filePath, length); }
+
+  unlink(filePath: string): Promise<void> {
+    this.ops.push("unlink");
+    if (!this.files.delete(this.key(filePath))) this.missing(filePath);
+    return Promise.resolve();
+  }
+  unlinkSync(filePath: string): void { this.ops.push("unlinkSync"); if (!this.files.delete(this.key(filePath))) this.missing(filePath); }
+
+  unzip(): Promise<void> {
+    this.ops.push("unzip");
+    return Promise.reject(Object.assign(new Error("not used"), { code: "API_UNSUPPORTED" }));
+  }
+
+  write(fd: number, data: Uint8Array, offset: number, length: number, position?: number): Promise<{ bytesWritten: number }> {
+    this.ops.push("write");
+    return Promise.resolve(this.writeInto(fd, data, offset, length, position));
+  }
+  writeSync(fd: number, data: Uint8Array, offset: number, length: number, position?: number): { bytesWritten: number } {
+    this.ops.push("writeSync");
+    return this.writeInto(fd, data, offset, length, position);
+  }
+  private writeInto(fd: number, data: Uint8Array, offset: number, length: number, position?: number): { bytesWritten: number } {
+    const entry = this.descriptor(fd);
+    if (position !== undefined) entry.position = position;
+    const current = this.files.get(entry.path) ?? new Uint8Array(0);
+    const size = Math.max(current.length, entry.position + length);
+    const next = new Uint8Array(size);
+    next.set(current);
+    next.set(data.subarray(offset, offset + length), entry.position);
+    this.files.set(entry.path, next);
+    entry.position += length;
+    return { bytesWritten: length };
+  }
+
+  writeFile(filePath: string, data: Uint8Array): Promise<void> {
+    this.ops.push("writeFile");
+    this.writeAll(filePath, Uint8Array.from(data));
+    return Promise.resolve();
+  }
+  writeFileSync(filePath: string, data: Uint8Array): void {
+    this.ops.push("writeFileSync");
+    this.writeAll(filePath, Uint8Array.from(data));
+  }
+}
+
+test("qchat.fs runs the async file operations and returns base64 bytes", async () => {
+  const files = new MemoryFileSystem();
+  const h = createHarness({ files });
+
+  const made = await h.call("qchat.fs", { op: "mkdir", dirPath: "usr/docs", recursive: true });
+  assert.equal(made.ok, true);
+  assert.deepEqual(made.ok && made.result, { errMsg: "qchat.fs:ok" });
+
+  const written = await h.call("qchat.fs", {
+    op: "writeFile",
+    filePath: "usr/docs/a.txt",
+    dataBase64: Buffer.from("hello", "utf8").toString("base64"),
+  });
+  assert.equal(written.ok, true);
+
+  const stat = await h.call("qchat.fs", { op: "stat", path: "usr/docs/a.txt", recursive: false });
+  assert.equal(stat.ok, true);
+  assert.deepEqual(stat.ok && stat.result, {
+    stat: { mode: 0o100644, size: 5, lastAccessedTime: 1, lastModifiedTime: 2 },
+    errMsg: "qchat.fs:ok",
+  });
+
+  const read = await h.call("qchat.fs", { op: "readFile", filePath: "usr/docs/a.txt" });
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.ok && read.result, { dataBase64: Buffer.from("hello").toString("base64"), errMsg: "qchat.fs:ok" });
+
+  const part = await h.call("qchat.fs", { op: "readFile", filePath: "usr/docs/a.txt", position: 1, length: 3 });
+  assert.deepEqual(part.ok && part.result, { dataBase64: Buffer.from("ell").toString("base64"), errMsg: "qchat.fs:ok" });
+
+  const listed = await h.call("qchat.fs", { op: "readdir", dirPath: "usr/docs" });
+  assert.deepEqual(listed.ok && listed.result, { files: ["a.txt"], errMsg: "qchat.fs:ok" });
+
+  const removed = await h.call("qchat.fs", { op: "unlink", filePath: "usr/docs/a.txt" });
+  assert.equal(removed.ok, true);
+  const missing = await h.call("qchat.fs", { op: "readFile", filePath: "usr/docs/a.txt" });
+  assert.equal(!missing.ok && missing.error.code, "API_FAILED");
+});
+
+test("qchat.fs reads and writes through a descriptor", async () => {
+  const files = new MemoryFileSystem();
+  const h = createHarness({ files });
+  await h.call("qchat.fs", { op: "mkdir", dirPath: "usr", recursive: true });
+
+  const opened = await h.call("qchat.fs", { op: "open", filePath: "usr/a.bin", flag: "w+" });
+  assert.equal(opened.ok, true);
+  const fd = opened.ok ? (opened.result as { fd: number }).fd : -1;
+  assert.ok(fd > 0);
+
+  const payload = Uint8Array.from([1, 2, 3, 4]);
+  const written = await h.call("qchat.fs", {
+    op: "write",
+    fd,
+    dataBase64: Buffer.from(payload).toString("base64"),
+    offset: 1,
+    length: 2,
+  });
+  assert.deepEqual(written.ok && written.result, { bytesWritten: 2, errMsg: "qchat.fs:ok" });
+
+  const read = await h.call("qchat.fs", { op: "read", fd, offset: 0, length: 2, position: 0 });
+  assert.equal(read.ok, true);
+  assert.equal(read.ok && (read.result as { bytesRead: number }).bytesRead, 2);
+  assert.deepEqual(
+    read.ok ? Buffer.from((read.result as { dataBase64: string }).dataBase64, "base64") : null,
+    Buffer.from([2, 3]),
+  );
+
+  const fstat = await h.call("qchat.fs", { op: "fstat", fd });
+  assert.equal(fstat.ok && (fstat.result as { stat: { size: number } }).stat.size, 2);
+
+  const closed = await h.call("qchat.fs", { op: "close", fd });
+  assert.equal(closed.ok, true);
+  const reused = await h.call("qchat.fs", { op: "read", fd, offset: 0, length: 1 });
+  assert.equal(!reused.ok && reused.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("qchat.fs validates operations, flags and paths", async () => {
+  const files = new MemoryFileSystem();
+  const h = createHarness({ files });
+
+  const unknown = await h.call("qchat.fs", { op: "explode" });
+  assert.equal(!unknown.ok && unknown.error.code, "API_INVALID_ARGUMENT");
+
+  const noOp = await h.call("qchat.fs", {});
+  assert.equal(!noOp.ok && noOp.error.code, "API_INVALID_ARGUMENT");
+
+  const badFlag = await h.call("qchat.fs", { op: "open", filePath: "usr/a", flag: "rw" });
+  assert.equal(!badFlag.ok && badFlag.error.code, "API_INVALID_ARGUMENT");
+
+  const noPath = await h.call("qchat.fs", { op: "writeFile", dataBase64: "" });
+  assert.equal(!noPath.ok && noPath.error.code, "API_INVALID_ARGUMENT");
+
+  const badBase64 = await h.call("qchat.fs", { op: "writeFile", filePath: "usr/a", dataBase64: "***" });
+  assert.equal(!badBase64.ok && badBase64.error.code, "API_INVALID_ARGUMENT");
+});
+
+test("qchat.fs is unsupported without an adapter and for document viewers", async () => {
+  const bare = createHarness();
+  const read = await bare.call("qchat.fs", { op: "readFile", filePath: "usr/a" });
+  assert.equal(!read.ok && read.error.code, "API_UNSUPPORTED");
+  const open = await bare.call("qchat.fs", { op: "openDocument", filePath: "usr/a.pdf" });
+  assert.equal(!open.ok && open.error.code, "API_UNSUPPORTED");
+
+  const files = new MemoryFileSystem();
+  files.mkdirSync("usr", true);
+  files.writeFileSync("usr/a.pdf", new Uint8Array(0));
+  const h = createHarness({ files });
+  const noViewer = await h.call("qchat.fs", { op: "openDocument", filePath: "usr/a.pdf" });
+  assert.equal(!noViewer.ok && noViewer.error.code, "API_UNSUPPORTED");
+  const noSaver = await h.call("qchat.fs", { op: "saveFileToDisk", filePath: "usr/a.pdf" });
+  assert.equal(!noSaver.ok && noSaver.error.code, "API_UNSUPPORTED");
+});
+
+test("qchat.fs reports file digests and saved files", async () => {
+  const files = new MemoryFileSystem();
+  files.mkdirSync("usr", true);
+  files.writeFileSync("usr/a.txt", new Uint8Array(Buffer.from("hello")));
+  const h = createHarness({ files });
+
+  const info = await h.call("qchat.fs", { op: "getFileInfo", filePath: "usr/a.txt", digestAlgorithm: "sha256" });
+  assert.equal(info.ok, true);
+  assert.deepEqual(info.ok && info.result, {
+    size: 5,
+    digest: createHash("sha256").update("hello").digest("hex"),
+    errMsg: "qchat.fs:ok",
+  });
+
+  const saved = await h.call("qchat.fs", { op: "saveFile", tempFilePath: "usr/a.txt" });
+  assert.equal(saved.ok, true);
+  const savedPath = saved.ok ? (saved.result as { savedFilePath: string }).savedFilePath : "";
+  assert.ok(savedPath.length > 0);
+
+  const list = await h.call("qchat.fs", { op: "getSavedFileList" });
+  assert.equal(list.ok, true);
+  const fileList = list.ok ? (list.result as { fileList: Array<{ filePath: string; size: number }> }).fileList : [];
+  assert.deepEqual(fileList.map((entry) => ({ filePath: entry.filePath, size: entry.size })), [{ filePath: savedPath, size: 5 }]);
+
+  const one = await h.call("qchat.fs", { op: "getSavedFileInfo", filePath: savedPath });
+  assert.equal(one.ok && (one.result as { size: number }).size, 5);
+
+  const gone = await h.call("qchat.fs", { op: "removeSavedFile", filePath: savedPath });
+  assert.equal(gone.ok, true);
+  const after = await h.call("qchat.fs", { op: "getSavedFileInfo", filePath: savedPath });
+  assert.equal(!after.ok && after.error.code, "API_FAILED");
+});
+
+test("qchat.fs answers the synchronous operations through handleSync", () => {
+  const files = new MemoryFileSystem();
+  const h = createHarness({ files, filesSync: files });
+
+  assert.equal(h.sync("qchat.fs", { op: "mkdirSync", dirPath: "usr", recursive: true }).ok, true);
+  const written = h.sync("qchat.fs", {
+    op: "writeFileSync",
+    filePath: "usr/a.txt",
+    dataBase64: Buffer.from("sync").toString("base64"),
+  });
+  assert.equal(written.ok, true);
+
+  const read = h.sync("qchat.fs", { op: "readFileSync", filePath: "usr/a.txt" });
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.ok && read.result, { dataBase64: Buffer.from("sync").toString("base64") });
+
+  const stat = h.sync("qchat.fs", { op: "statSync", path: "usr/a.txt", recursive: false });
+  assert.equal(stat.ok && (stat.result as { stat: { size: number } }).stat.size, 4);
+
+  const listed = h.sync("qchat.fs", { op: "readdirSync", dirPath: "usr" });
+  assert.deepEqual(listed.ok && listed.result, { files: ["a.txt"] });
+
+  const missing = h.sync("qchat.fs", { op: "readFileSync", filePath: "usr/none.txt" });
+  assert.equal(!missing.ok && missing.error.code, "API_FAILED");
+});
+
+test("qchat.fs sync is unsupported when the host has no sync adapter", () => {
+  const h = createHarness({ files: new MemoryFileSystem() });
+  const result = h.sync("qchat.fs", { op: "readFileSync", filePath: "usr/a" });
+  assert.equal(!result.ok && result.error.code, "API_UNSUPPORTED");
 });

@@ -147,12 +147,13 @@ test("the bridge allowlist is derived from the registry", () => {
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
   // QChat-namespaced entries are the runtime theme switch, the internal task
   // driver behind uploadFile/downloadFile/connectSocket, the raw TCP and UDP
-  // drivers, and the view command drivers behind canvas/camera/map, selector
-  // queries and text measurement. WeChat APIs are never renamed into the QChat
-  // namespace and QChat APIs never pretend to be `wx.*`.
+  // drivers, the file-system driver behind getFileSystemManager, and the view
+  // command drivers behind canvas/camera/map, selector queries and text
+  // measurement. WeChat APIs are never renamed into the QChat namespace and
+  // QChat APIs never pretend to be `wx.*`.
   assert.deepEqual(
     API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
-    ["qchat.setColorScheme", "qchat.task", "qchat.tcp", "qchat.udp", "qchat.query", "qchat.text", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.cryptoRandom", "qchat.page"],
+    ["qchat.setColorScheme", "qchat.task", "qchat.tcp", "qchat.udp", "qchat.fs", "qchat.query", "qchat.text", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.cryptoRandom", "qchat.page"],
   );
 });
 

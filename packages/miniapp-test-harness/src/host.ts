@@ -62,6 +62,8 @@ import {
   type TaskEventName,
   type ThemeControl,
   type TransferAdapter,
+  type FileSystemAdapter,
+  type FileSystemSyncAdapter,
 } from "@qchat/miniapp-service-runtime";
 import {
   MemoryDomAdapter,
@@ -145,6 +147,8 @@ export interface SampleHostOptions {
   transfer?: TransferAdapter;
   sockets?: SocketAdapter;
   mdns?: MdnsAdapter;
+  files?: FileSystemAdapter;
+  filesSync?: FileSystemSyncAdapter;
   login?: LoginAdapter;
   /** Console sink for the package's `console.*`; the simulator shows it. */
   onConsole?: (level: "log" | "warn" | "error", args: unknown[]) => void;
@@ -831,6 +835,8 @@ export function createSampleHost(sample: SamplePackage, options: SampleHostOptio
     transfer: options.transfer,
     sockets: options.sockets,
     mdns: options.mdns,
+    files: options.files,
+    filesSync: options.filesSync,
     login: options.login,
     onViewCommand: view.command ? (command) => view.command!(command) : undefined,
     notifyTask(taskId, event, data) {

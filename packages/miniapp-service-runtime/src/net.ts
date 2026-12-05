@@ -23,6 +23,8 @@ export type TcpEvent =
 export interface TcpConnection {
   write(data: Uint8Array): Promise<void> | void;
   close(): Promise<void> | void;
+  /** Bind the live socket to the Wi-Fi network; absent means unsupported. */
+  bindWifi?(): Promise<void> | void;
 }
 
 export interface TcpAdapter {

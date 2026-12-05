@@ -6,9 +6,9 @@
   "total": 928,
   "counts": {
     "VERIFIED": 343,
-    "IMPLEMENTED": 67,
-    "PARTIAL": 22,
-    "MISSING": 334,
+    "IMPLEMENTED": 99,
+    "PARTIAL": 48,
+    "MISSING": 276,
     "BLOCKED": 55,
     "UNSUPPORTED": 41,
     "DEFERRED": 63,
@@ -51,9 +51,9 @@
     },
     "PHASE 4": {
       "VERIFIED": 36,
-      "IMPLEMENTED": 61,
-      "PARTIAL": 1,
-      "MISSING": 58,
+      "IMPLEMENTED": 93,
+      "PARTIAL": 27,
+      "MISSING": 0,
       "BLOCKED": 9,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -164,8 +164,8 @@
     "4. Mạng": {
       "VERIFIED": 20,
       "IMPLEMENTED": 47,
-      "PARTIAL": 1,
-      "MISSING": 3,
+      "PARTIAL": 4,
+      "MISSING": 0,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -218,9 +218,9 @@
     },
     "9. Vị trí & File": {
       "VERIFIED": 1,
-      "IMPLEMENTED": 0,
-      "PARTIAL": 0,
-      "MISSING": 66,
+      "IMPLEMENTED": 32,
+      "PARTIAL": 23,
+      "MISSING": 11,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -9890,11 +9890,21 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCPSocket.bindWifi/onBindWifi/offBindWifi có đủ bề mặt và đi qua qchat.tcp (event bindWifi chỉ bắn sau khi bind thật), nhưng trên thiết bị chưa có bridge native để ghim socket vào mạng Wi-Fi (Android Network.bindSocket, iOS NWParameters.requiredInterfaceType); Dart MiniAppTcpClient trả API_UNSUPPORTED thay vì giả lập. Node/desktop có thể cung cấp bindWifi trên TcpConnection để hoàn tất đường đi; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -9974,11 +9984,21 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCPSocket.bindWifi/onBindWifi/offBindWifi có đủ bề mặt và đi qua qchat.tcp (event bindWifi chỉ bắn sau khi bind thật), nhưng trên thiết bị chưa có bridge native để ghim socket vào mạng Wi-Fi (Android Network.bindSocket, iOS NWParameters.requiredInterfaceType); Dart MiniAppTcpClient trả API_UNSUPPORTED thay vì giả lập. Node/desktop có thể cung cấp bindWifi trên TcpConnection để hoàn tất đường đi; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -10122,11 +10142,21 @@
       "entryType": "event",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCPSocket.bindWifi/onBindWifi/offBindWifi có đủ bề mặt và đi qua qchat.tcp (event bindWifi chỉ bắn sau khi bind thật), nhưng trên thiết bị chưa có bridge native để ghim socket vào mạng Wi-Fi (Android Network.bindSocket, iOS NWParameters.requiredInterfaceType); Dart MiniAppTcpClient trả API_UNSUPPORTED thay vì giả lập. Node/desktop có thể cung cấp bindWifi trên TcpConnection để hoàn tất đường đi; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17024,11 +17054,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17044,11 +17088,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17064,11 +17122,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17084,11 +17156,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17104,11 +17190,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17124,11 +17224,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17144,11 +17258,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "wx.openDocument chỉ kiểm tra tham số và gọi seam MiniAppDocumentOpener; chưa có viewer native trên mobile (Android ACTION_VIEW / iOS UIDocumentInteractionController) nên trả API_UNSUPPORTED. wx.saveFileToDisk là API PC, chỉ có seam MiniAppDiskSaver. readCompressedFile hỗ trợ gzip/deflate/zlib bằng dart:io; thuật toán br của WeChat trả API_UNSUPPORTED vì build không có bộ giải nén Brotli. readCompressedFileSync còn phụ thuộc kênh đồng bộ nêu trên.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17164,11 +17292,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "wx.openDocument chỉ kiểm tra tham số và gọi seam MiniAppDocumentOpener; chưa có viewer native trên mobile (Android ACTION_VIEW / iOS UIDocumentInteractionController) nên trả API_UNSUPPORTED. wx.saveFileToDisk là API PC, chỉ có seam MiniAppDiskSaver. readCompressedFile hỗ trợ gzip/deflate/zlib bằng dart:io; thuật toán br của WeChat trả API_UNSUPPORTED vì build không có bộ giải nén Brotli. readCompressedFileSync còn phụ thuộc kênh đồng bộ nêu trên.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17184,11 +17326,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17204,11 +17360,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17224,11 +17394,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17244,11 +17428,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17264,11 +17462,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17284,11 +17496,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17304,11 +17530,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17324,11 +17564,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17344,11 +17598,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17364,11 +17632,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17384,11 +17666,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17404,11 +17700,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17424,11 +17734,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17444,11 +17768,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17464,11 +17802,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17484,11 +17836,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17504,11 +17870,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17524,11 +17904,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17544,11 +17938,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17564,11 +17972,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17584,11 +18006,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "wx.openDocument chỉ kiểm tra tham số và gọi seam MiniAppDocumentOpener; chưa có viewer native trên mobile (Android ACTION_VIEW / iOS UIDocumentInteractionController) nên trả API_UNSUPPORTED. wx.saveFileToDisk là API PC, chỉ có seam MiniAppDiskSaver. readCompressedFile hỗ trợ gzip/deflate/zlib bằng dart:io; thuật toán br của WeChat trả API_UNSUPPORTED vì build không có bộ giải nén Brotli. readCompressedFileSync còn phụ thuộc kênh đồng bộ nêu trên.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17604,11 +18040,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "wx.openDocument chỉ kiểm tra tham số và gọi seam MiniAppDocumentOpener; chưa có viewer native trên mobile (Android ACTION_VIEW / iOS UIDocumentInteractionController) nên trả API_UNSUPPORTED. wx.saveFileToDisk là API PC, chỉ có seam MiniAppDiskSaver. readCompressedFile hỗ trợ gzip/deflate/zlib bằng dart:io; thuật toán br của WeChat trả API_UNSUPPORTED vì build không có bộ giải nén Brotli. readCompressedFileSync còn phụ thuộc kênh đồng bộ nêu trên.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17624,11 +18074,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17644,11 +18108,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17664,11 +18142,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17684,11 +18176,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17704,11 +18210,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17724,11 +18244,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17744,11 +18278,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17764,11 +18312,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17784,11 +18346,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17804,11 +18380,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17824,11 +18414,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17844,11 +18448,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17864,11 +18482,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17884,11 +18516,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17904,11 +18550,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17924,11 +18584,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17944,11 +18618,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17964,11 +18652,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -17984,11 +18686,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18004,11 +18720,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18024,11 +18754,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18044,11 +18788,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18064,11 +18822,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18084,11 +18856,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -18104,11 +18890,25 @@
       "entryType": "method",
       "planPhase": "PHASE 4",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "IMPLEMENTED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

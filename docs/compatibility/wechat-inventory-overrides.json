@@ -28,16 +28,47 @@
       ],
       "limitation": null,
       "names": [
-        "App", "Page", "Component", "Behavior", "getApp", "getCurrentPages",
-        "require", "require.async", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
-        "onLaunch", "onShow", "onHide", "onError", "onPageNotFound",
-        "onUnhandledRejection", "onThemeChange",
-        "onLoad", "onReady", "onUnload", "onPullDownRefresh",
-        "created", "attached", "ready", "detached",
-        "setData", "groupSetData", "selectComponent", "selectAllComponents", "getRelationNodes",
-        "triggerEvent", "createSelectorQuery", "createIntersectionObserver",
-        "getOpenerEventChannel", "getPageId", "hasBehavior", "selectOwnerComponent",
-        "error", "requestAnimationFrame"
+        "App",
+        "Page",
+        "Component",
+        "Behavior",
+        "getApp",
+        "getCurrentPages",
+        "require",
+        "require.async",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "onLaunch",
+        "onShow",
+        "onHide",
+        "onError",
+        "onPageNotFound",
+        "onUnhandledRejection",
+        "onThemeChange",
+        "onLoad",
+        "onReady",
+        "onUnload",
+        "onPullDownRefresh",
+        "created",
+        "attached",
+        "ready",
+        "detached",
+        "setData",
+        "groupSetData",
+        "selectComponent",
+        "selectAllComponents",
+        "getRelationNodes",
+        "triggerEvent",
+        "createSelectorQuery",
+        "createIntersectionObserver",
+        "getOpenerEventChannel",
+        "getPageId",
+        "hasBehavior",
+        "selectOwnerComponent",
+        "error",
+        "requestAnimationFrame"
       ],
       "limitationByGroup": null
     },
@@ -56,7 +87,11 @@
         "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
-      "names": ["onPageScroll", "onReachBottom", "onResize"]
+      "names": [
+        "onPageScroll",
+        "onReachBottom",
+        "onResize"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -78,8 +113,10 @@
       ],
       "limitation": null,
       "names": [
-        "wx.setNavigationBarTitle", "wx.showNavigationBarLoading",
-        "wx.hideNavigationBarLoading", "wx.setNavigationBarColor"
+        "wx.setNavigationBarTitle",
+        "wx.showNavigationBarLoading",
+        "wx.hideNavigationBarLoading",
+        "wx.setNavigationBarColor"
       ]
     },
     {
@@ -105,9 +142,13 @@
       "limitation": null,
       "names": [
         "onTabItemTap",
-        "wx.showTabBar", "wx.hideTabBar", "wx.setTabBarItem",
-        "wx.setTabBarBadge", "wx.removeTabBarBadge",
-        "wx.showTabBarRedDot", "wx.hideTabBarRedDot"
+        "wx.showTabBar",
+        "wx.hideTabBar",
+        "wx.setTabBarItem",
+        "wx.setTabBarBadge",
+        "wx.removeTabBarBadge",
+        "wx.showTabBarRedDot",
+        "wx.hideTabBarRedDot"
       ]
     },
     {
@@ -128,7 +169,8 @@
       ],
       "limitation": null,
       "names": [
-        "wx.setBackgroundColor", "wx.setBackgroundTextStyle"
+        "wx.setBackgroundColor",
+        "wx.setBackgroundTextStyle"
       ]
     },
     {
@@ -143,16 +185,40 @@
       ],
       "limitation": null,
       "names": [
-        "wx.canIUse", "wx.base64ToArrayBuffer", "wx.arrayBufferToBase64",
-        "wx.nextTick", "wx.createAnimation",
-        "Animation.backgroundColor", "Animation.bottom", "Animation.height",
-        "Animation.left", "Animation.matrix", "Animation.matrix3d", "Animation.opacity",
-        "Animation.right", "Animation.rotate", "Animation.rotate3d", "Animation.rotateX",
-        "Animation.rotateY", "Animation.rotateZ", "Animation.scale", "Animation.scale3d",
-        "Animation.scaleX", "Animation.scaleY", "Animation.scaleZ",
-        "Animation.skew", "Animation.skewX", "Animation.skewY", "Animation.step",
-        "Animation.export", "Animation.top", "Animation.translate", "Animation.translate3d",
-        "Animation.translateX", "Animation.translateY", "Animation.translateZ",
+        "wx.canIUse",
+        "wx.base64ToArrayBuffer",
+        "wx.arrayBufferToBase64",
+        "wx.nextTick",
+        "wx.createAnimation",
+        "Animation.backgroundColor",
+        "Animation.bottom",
+        "Animation.height",
+        "Animation.left",
+        "Animation.matrix",
+        "Animation.matrix3d",
+        "Animation.opacity",
+        "Animation.right",
+        "Animation.rotate",
+        "Animation.rotate3d",
+        "Animation.rotateX",
+        "Animation.rotateY",
+        "Animation.rotateZ",
+        "Animation.scale",
+        "Animation.scale3d",
+        "Animation.scaleX",
+        "Animation.scaleY",
+        "Animation.scaleZ",
+        "Animation.skew",
+        "Animation.skewX",
+        "Animation.skewY",
+        "Animation.step",
+        "Animation.export",
+        "Animation.top",
+        "Animation.translate",
+        "Animation.translate3d",
+        "Animation.translateX",
+        "Animation.translateY",
+        "Animation.translateZ",
         "Animation.width"
       ]
     },
@@ -175,7 +241,12 @@
         "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": null,
-      "names": ["wx.showToast", "wx.hideToast", "wx.showLoading", "wx.hideLoading"]
+      "names": [
+        "wx.showToast",
+        "wx.hideToast",
+        "wx.showLoading",
+        "wx.hideLoading"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -194,31 +265,88 @@
       ],
       "limitation": null,
       "names": [
-        "wx.navigateTo", "wx.redirectTo", "wx.switchTab", "wx.reLaunch", "wx.navigateBack",
-        "EventChannel.emit", "EventChannel.off", "EventChannel.on", "EventChannel.once",
-        "wx.getWindowInfo", "wx.getSystemSetting", "wx.getSystemInfoSync",
-        "wx.getSystemInfoAsync", "wx.getSystemInfo", "wx.getDeviceInfo",
-        "wx.getAppBaseInfo", "wx.getAppAuthorizeSetting", "wx.getAccountInfoSync",
-        "wx.getLaunchOptionsSync", "wx.getEnterOptionsSync",
-        "wx.getMenuButtonBoundingClientRect", "wx.getStorageInfoSync", "wx.getStorageInfo",
-        "wx.getBatteryInfoSync", "wx.getBatteryInfo", "wx.getNetworkType",
-        "wx.getSetting", "wx.checkSession", "wx.login",
-        "wx.setStorage", "wx.getStorage", "wx.removeStorage", "wx.clearStorage",
-        "wx.setStorageSync", "wx.getStorageSync", "wx.removeStorageSync", "wx.clearStorageSync",
-        "wx.request", "wx.uploadFile", "wx.downloadFile", "wx.connectSocket",
-        "UploadTask.abort", "UploadTask.onProgressUpdate", "UploadTask.offProgressUpdate",
-        "UploadTask.onHeadersReceived", "UploadTask.offHeadersReceived",
-        "DownloadTask.abort", "DownloadTask.onProgressUpdate", "DownloadTask.offProgressUpdate",
-        "DownloadTask.onHeadersReceived", "DownloadTask.offHeadersReceived",
-        "SocketTask.close", "SocketTask.onClose", "SocketTask.onError",
-        "SocketTask.onMessage", "SocketTask.onOpen", "SocketTask.send",
-        "wx.showModal", "wx.showActionSheet", "wx.setNavigationBarColor", "wx.setTabBarStyle",
-        "wx.setClipboardData", "wx.getClipboardData", "wx.chooseImage", "wx.chooseMedia",
-        "wx.scanCode", "wx.getLocation", "wx.pageScrollTo",
-        "wx.startPullDownRefresh", "wx.stopPullDownRefresh",
-        "wx.onAppShow", "wx.offAppShow", "wx.onAppHide", "wx.offAppHide",
-        "wx.onError", "wx.offError", "wx.onUnhandledRejection", "wx.offUnhandledRejection",
-        "wx.onPageNotFound", "wx.offPageNotFound", "wx.onThemeChange", "wx.offThemeChange"
+        "wx.navigateTo",
+        "wx.redirectTo",
+        "wx.switchTab",
+        "wx.reLaunch",
+        "wx.navigateBack",
+        "EventChannel.emit",
+        "EventChannel.off",
+        "EventChannel.on",
+        "EventChannel.once",
+        "wx.getWindowInfo",
+        "wx.getSystemSetting",
+        "wx.getSystemInfoSync",
+        "wx.getSystemInfoAsync",
+        "wx.getSystemInfo",
+        "wx.getDeviceInfo",
+        "wx.getAppBaseInfo",
+        "wx.getAppAuthorizeSetting",
+        "wx.getAccountInfoSync",
+        "wx.getLaunchOptionsSync",
+        "wx.getEnterOptionsSync",
+        "wx.getMenuButtonBoundingClientRect",
+        "wx.getStorageInfoSync",
+        "wx.getStorageInfo",
+        "wx.getBatteryInfoSync",
+        "wx.getBatteryInfo",
+        "wx.getNetworkType",
+        "wx.getSetting",
+        "wx.checkSession",
+        "wx.login",
+        "wx.setStorage",
+        "wx.getStorage",
+        "wx.removeStorage",
+        "wx.clearStorage",
+        "wx.setStorageSync",
+        "wx.getStorageSync",
+        "wx.removeStorageSync",
+        "wx.clearStorageSync",
+        "wx.request",
+        "wx.uploadFile",
+        "wx.downloadFile",
+        "wx.connectSocket",
+        "UploadTask.abort",
+        "UploadTask.onProgressUpdate",
+        "UploadTask.offProgressUpdate",
+        "UploadTask.onHeadersReceived",
+        "UploadTask.offHeadersReceived",
+        "DownloadTask.abort",
+        "DownloadTask.onProgressUpdate",
+        "DownloadTask.offProgressUpdate",
+        "DownloadTask.onHeadersReceived",
+        "DownloadTask.offHeadersReceived",
+        "SocketTask.close",
+        "SocketTask.onClose",
+        "SocketTask.onError",
+        "SocketTask.onMessage",
+        "SocketTask.onOpen",
+        "SocketTask.send",
+        "wx.showModal",
+        "wx.showActionSheet",
+        "wx.setNavigationBarColor",
+        "wx.setTabBarStyle",
+        "wx.setClipboardData",
+        "wx.getClipboardData",
+        "wx.chooseImage",
+        "wx.chooseMedia",
+        "wx.scanCode",
+        "wx.getLocation",
+        "wx.pageScrollTo",
+        "wx.startPullDownRefresh",
+        "wx.stopPullDownRefresh",
+        "wx.onAppShow",
+        "wx.offAppShow",
+        "wx.onAppHide",
+        "wx.offAppHide",
+        "wx.onError",
+        "wx.offError",
+        "wx.onUnhandledRejection",
+        "wx.offUnhandledRejection",
+        "wx.onPageNotFound",
+        "wx.offPageNotFound",
+        "wx.onThemeChange",
+        "wx.offThemeChange"
       ]
     },
     {
@@ -235,18 +363,37 @@
       ],
       "limitation": null,
       "names": [
-        "wx.createSelectorQuery", "NodesRef.fields", "NodesRef.boundingClientRect",
-        "NodesRef.scrollOffset", "NodesRef.node", "SelectorQuery.exec",
-        "SelectorQuery.in", "SelectorQuery.select", "SelectorQuery.selectAll",
-        "SelectorQuery.selectViewport", "wx.createIntersectionObserver",
-        "IntersectionObserver.disconnect", "IntersectionObserver.observe",
-        "IntersectionObserver.relativeTo", "IntersectionObserver.relativeToViewport",
-        "wx.createCanvasContext", "wx.canvasToTempFilePath", "CanvasGradient.addColorStop",
-        "Canvas.getContext", "Canvas.toDataURL",
-        "wx.createCameraContext", "CameraContext.takePhoto",
-        "wx.createMapContext", "MapContext.getCenterLocation", "MapContext.moveToLocation",
-        "MapContext.getRegion", "MapContext.getScale", "MapContext.getRotate",
-        "MapContext.getSkew", "MapContext.includePoints", "MapContext.translateMarker",
+        "wx.createSelectorQuery",
+        "NodesRef.fields",
+        "NodesRef.boundingClientRect",
+        "NodesRef.scrollOffset",
+        "NodesRef.node",
+        "SelectorQuery.exec",
+        "SelectorQuery.in",
+        "SelectorQuery.select",
+        "SelectorQuery.selectAll",
+        "SelectorQuery.selectViewport",
+        "wx.createIntersectionObserver",
+        "IntersectionObserver.disconnect",
+        "IntersectionObserver.observe",
+        "IntersectionObserver.relativeTo",
+        "IntersectionObserver.relativeToViewport",
+        "wx.createCanvasContext",
+        "wx.canvasToTempFilePath",
+        "CanvasGradient.addColorStop",
+        "Canvas.getContext",
+        "Canvas.toDataURL",
+        "wx.createCameraContext",
+        "CameraContext.takePhoto",
+        "wx.createMapContext",
+        "MapContext.getCenterLocation",
+        "MapContext.moveToLocation",
+        "MapContext.getRegion",
+        "MapContext.getScale",
+        "MapContext.getRotate",
+        "MapContext.getSkew",
+        "MapContext.includePoints",
+        "MapContext.translateMarker",
         "MapContext.setCenterOffset"
       ]
     },
@@ -263,33 +410,64 @@
       ],
       "limitation": null,
       "names": [
-        "CanvasContext.arc", "CanvasContext.arcTo", "CanvasContext.beginPath", "CanvasContext.bezierCurveTo",
-        "CanvasContext.clearRect", "CanvasContext.clip", "CanvasContext.closePath",
-        "CanvasContext.createCircularGradient", "CanvasContext.createLinearGradient",
+        "CanvasContext.arc",
+        "CanvasContext.arcTo",
+        "CanvasContext.beginPath",
+        "CanvasContext.bezierCurveTo",
+        "CanvasContext.clearRect",
+        "CanvasContext.clip",
+        "CanvasContext.closePath",
+        "CanvasContext.createCircularGradient",
+        "CanvasContext.createLinearGradient",
         "CanvasContext.createPattern",
-        "CanvasContext.draw", "CanvasContext.drawImage", "CanvasContext.fill",
-        "CanvasContext.fillRect", "CanvasContext.fillText", "CanvasContext.lineTo",
-        "CanvasContext.measureText", "CanvasContext.moveTo", "CanvasContext.quadraticCurveTo",
-        "CanvasContext.rect", "CanvasContext.restore", "CanvasContext.rotate",
-        "CanvasContext.save", "CanvasContext.scale", "CanvasContext.setFillStyle",
-        "CanvasContext.setFontSize", "CanvasContext.setGlobalAlpha",
-        "CanvasContext.setLineCap", "CanvasContext.setLineDash",
-        "CanvasContext.setLineJoin", "CanvasContext.setLineWidth",
-        "CanvasContext.setMiterLimit", "CanvasContext.setShadow",
-        "CanvasContext.setStrokeStyle", "CanvasContext.setTextAlign",
-        "CanvasContext.setTextBaseline", "CanvasContext.setTransform", "CanvasContext.stroke",
-        "CanvasContext.strokeRect", "CanvasContext.strokeText", "CanvasContext.transform",
+        "CanvasContext.draw",
+        "CanvasContext.drawImage",
+        "CanvasContext.fill",
+        "CanvasContext.fillRect",
+        "CanvasContext.fillText",
+        "CanvasContext.lineTo",
+        "CanvasContext.measureText",
+        "CanvasContext.moveTo",
+        "CanvasContext.quadraticCurveTo",
+        "CanvasContext.rect",
+        "CanvasContext.restore",
+        "CanvasContext.rotate",
+        "CanvasContext.save",
+        "CanvasContext.scale",
+        "CanvasContext.setFillStyle",
+        "CanvasContext.setFontSize",
+        "CanvasContext.setGlobalAlpha",
+        "CanvasContext.setLineCap",
+        "CanvasContext.setLineDash",
+        "CanvasContext.setLineJoin",
+        "CanvasContext.setLineWidth",
+        "CanvasContext.setMiterLimit",
+        "CanvasContext.setShadow",
+        "CanvasContext.setStrokeStyle",
+        "CanvasContext.setTextAlign",
+        "CanvasContext.setTextBaseline",
+        "CanvasContext.setTransform",
+        "CanvasContext.stroke",
+        "CanvasContext.strokeRect",
+        "CanvasContext.strokeText",
+        "CanvasContext.transform",
         "CanvasContext.translate"
       ]
     },
     {
       "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Trả về đối tượng quản lý và listener nhưng chưa có luồng cập nhật gói thật; applyUpdate là no-op.",
       "names": [
-        "wx.getUpdateManager", "UpdateManager.onCheckForUpdate",
-        "UpdateManager.onUpdateReady", "UpdateManager.onUpdateFailed",
+        "wx.getUpdateManager",
+        "UpdateManager.onCheckForUpdate",
+        "UpdateManager.onUpdateReady",
+        "UpdateManager.onUpdateFailed",
         "UpdateManager.applyUpdate"
       ]
     },
@@ -305,20 +483,34 @@
       ],
       "limitation": "Chỉ ghi entry thật QChat đo được: appLaunch/route/firstRender (đo trong SDK) và evaluateScript (đo thời gian module loader chạy app/page). Không bịa entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo các số đó; pageId/referrerPageId bỏ trống vì id trang QChat là chuỗi; observer giao một batch bất đồng bộ ở timer 0; wx.reportPerformance vẫn thiếu (cần backend phân tích của WeChat); chưa xác minh trên thiết bị.",
       "names": [
-        "wx.getPerformance", "PerformanceEntry",
-        "EntryList.getEntries", "EntryList.getEntriesByName", "EntryList.getEntriesByType",
-        "Performance.createObserver", "Performance.getEntries", "Performance.getEntriesByName",
-        "Performance.getEntriesByType", "Performance.setBufferSize",
-        "PerformanceObserver.disconnect", "PerformanceObserver.observe"
+        "wx.getPerformance",
+        "PerformanceEntry",
+        "EntryList.getEntries",
+        "EntryList.getEntriesByName",
+        "EntryList.getEntriesByType",
+        "Performance.createObserver",
+        "Performance.getEntries",
+        "Performance.getEntriesByName",
+        "Performance.getEntriesByType",
+        "Performance.setBufferSize",
+        "PerformanceObserver.disconnect",
+        "PerformanceObserver.observe"
       ]
     },
     {
       "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Chỉ ghi ra console; chưa có file log cục bộ như getLogManager của WeChat. setFilterMsg/addFilterMsg là no-op.",
       "names": [
-        "wx.getLogManager", "LogManager.debug", "LogManager.info", "LogManager.log",
+        "wx.getLogManager",
+        "LogManager.debug",
+        "LogManager.info",
+        "LogManager.log",
         "LogManager.warn"
       ]
     },
@@ -337,26 +529,47 @@
       "limitation": "Không có backend realtime của WeChat: mỗi dòng thành message realtimeLog tới device host rồi Dart in qua onLog (thêm tiền tố [tag]); mỗi manager giữ tối đa 5 KiB và 200 dòng, dòng vượt hạn mức bị bỏ; getCurrentState trả {size,maxSize,logCount,maxLogCount}; in() gắn route trang, setFilterMsg/addFilterMsg chỉ đi kèm như metadata chứ không lọc phía server; tag nối key=value, key không phải chuỗi trả API_INVALID_ARGUMENT; chưa xác minh trên thiết bị.",
       "names": [
         "wx.getRealtimeLogManager",
-        "RealtimeLogManager.info", "RealtimeLogManager.warn", "RealtimeLogManager.error",
-        "RealtimeLogManager.setFilterMsg", "RealtimeLogManager.addFilterMsg",
-        "RealtimeLogManager.getCurrentState", "RealtimeLogManager.in", "RealtimeLogManager.tag",
-        "RealtimeTagLogManager.info", "RealtimeTagLogManager.warn", "RealtimeTagLogManager.error",
-        "RealtimeTagLogManager.setFilterMsg", "RealtimeTagLogManager.addFilterMsg"
+        "RealtimeLogManager.info",
+        "RealtimeLogManager.warn",
+        "RealtimeLogManager.error",
+        "RealtimeLogManager.setFilterMsg",
+        "RealtimeLogManager.addFilterMsg",
+        "RealtimeLogManager.getCurrentState",
+        "RealtimeLogManager.in",
+        "RealtimeLogManager.tag",
+        "RealtimeTagLogManager.info",
+        "RealtimeTagLogManager.warn",
+        "RealtimeTagLogManager.error",
+        "RealtimeTagLogManager.setFilterMsg",
+        "RealtimeTagLogManager.addFilterMsg"
       ]
     },
     {
       "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Chỉ là no-op; chưa nối vào cờ debug của host.",
-      "names": ["wx.setEnableDebug"]
+      "names": [
+        "wx.setEnableDebug"
+      ]
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": null,
-      "names": ["wx.createMediaQueryObserver", "createMediaQueryObserver"]
+      "names": [
+        "wx.createMediaQueryObserver",
+        "createMediaQueryObserver"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -372,10 +585,21 @@
       ],
       "limitation": "Chỉ phát sự kiện route cho tuyến đã khai báo mà host thực thi; một lần điều hướng bị host từ chối không phát sự kiện route nào.",
       "names": [
-        "wx.onBeforeAppRoute", "wx.offBeforeAppRoute", "wx.onAppRoute", "wx.offAppRoute",
-        "wx.onAppRouteDone", "wx.offAppRouteDone", "wx.onBeforePageLoad", "wx.offBeforePageLoad",
-        "wx.onAfterPageLoad", "wx.offAfterPageLoad", "wx.onBeforePageUnload", "wx.offBeforePageUnload",
-        "wx.onAfterPageUnload", "wx.offAfterPageUnload", "wx.rewriteRoute"
+        "wx.onBeforeAppRoute",
+        "wx.offBeforeAppRoute",
+        "wx.onAppRoute",
+        "wx.offAppRoute",
+        "wx.onAppRouteDone",
+        "wx.offAppRouteDone",
+        "wx.onBeforePageLoad",
+        "wx.offBeforePageLoad",
+        "wx.onAfterPageLoad",
+        "wx.offAfterPageLoad",
+        "wx.onBeforePageUnload",
+        "wx.offBeforePageUnload",
+        "wx.onAfterPageUnload",
+        "wx.offAfterPageUnload",
+        "wx.rewriteRoute"
       ]
     },
     {
@@ -385,9 +609,14 @@
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-device-host/src/host.ts"
       ],
-      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
       "limitation": "Chỉ hỏi khi rời trang bằng back (nút back trên nav bar, cử chỉ back và wx.navigateBack); redirectTo/switchTab/reLaunch/navigateTo không hỏi; dialog là modal của WebView, chưa xác minh trên thiết bị.",
-      "names": ["wx.enableAlertBeforeUnload", "wx.disableAlertBeforeUnload"]
+      "names": [
+        "wx.enableAlertBeforeUnload",
+        "wx.disableAlertBeforeUnload"
+      ]
     },
     {
       "status": "IMPLEMENTED",
@@ -420,7 +649,9 @@
         "packages/miniapp-contracts/src/apis.ts",
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Sáu API socket toàn cục cũ của WeChat được giữ đúng ngữ nghĩa deprecated: chúng dùng SocketTask gần nhất do wx.connectSocket tạo, gửi/đóng qua task đó, và gọi khi chưa có socket thì reject với API_INVALID_ARGUMENT chứ không tạo kết nối giả. Đường socket của thiết bị đã có nhưng chưa chạy trên máy thật.",
       "names": [
         "wx.sendSocketMessage",
@@ -442,7 +673,10 @@
         "packages/miniapp-contracts/test/contracts.test.ts"
       ],
       "limitation": "createBufferURL trả data URL thật với MIME dò từ magic bytes (PNG/JPEG/GIF/WebP, còn lại application/octet-stream); revokeBufferURL kiểm tra tham số rồi không làm gì vì data URL không giữ tài nguyên host. Ảnh rất lớn nằm trong chuỗi data URL của engine, không có bộ nhớ native riêng.",
-      "names": ["wx.createBufferURL", "wx.revokeBufferURL"]
+      "names": [
+        "wx.createBufferURL",
+        "wx.revokeBufferURL"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -460,7 +694,9 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "Nút home do WebView vẽ ở bên trái nav bar (WeChat vẽ trong capsule bên phải), chỉ hiện khi trang không phải trang vào app và chưa gọi wx.hideHomeButton; chạm nút đi qua navigator reLaunch tới trang đầu app.json; chưa xác minh trên thiết bị.",
-      "names": ["wx.hideHomeButton"]
+      "names": [
+        "wx.hideHomeButton"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -476,7 +712,9 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "Font do WebView nạp bằng FontFace và API chỉ trả khi file đã nạp thật; WebView không có FontFace trả API_UNSUPPORTED; chỉ nhận scopes [\"webview\"] (native cần cache font của WeChat nên từ chối); global được nhận nhưng font là toàn document; nguồn remote phụ thuộc mạng của WebView; chưa xác minh trên thiết bị.",
-      "names": ["wx.loadFontFace"]
+      "names": [
+        "wx.loadFontFace"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -492,7 +730,9 @@
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
       "limitation": "Chỉ nhận khi gọi trong handler tap (bindtap/catchtap) như WeChat; gọi từ onLoad hoặc timer trả API_FAILED; device host đẩy host.request và Dart trả success sau khi đóng màn hình Mini App, host không có màn hình để đóng trả API_UNSUPPORTED; chưa xác minh trên thiết bị.",
-      "names": ["wx.exitMiniProgram"]
+      "names": [
+        "wx.exitMiniProgram"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -510,7 +750,9 @@
         "apps/mobile/test/miniapp_exit_state_test.dart"
       ],
       "limitation": "Chỉ hỏi onSaveExitState của trang trên cùng, ngay trước khi màn hình đóng; callback trả { data, expireTimeStamp } (mặc định hết hạn sau 1 ngày), trả không có data thì xoá state cũ, expireTimeStamp không phải số trả API_INVALID_ARGUMENT; state lưu trong exit-state.json riêng của app (không lẫn wx.setStorage) và chỉ khôi phục khi lần mở kế tiếp vào đúng route đã lưu, sau đó xoá ngay; restartStrategy (homePageAndLatestPage) chưa hỗ trợ nên QChat luôn mở trang entry của app.json; chưa xác minh trên thiết bị.",
-      "names": ["onSaveExitState"]
+      "names": [
+        "onSaveExitState"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -518,7 +760,9 @@
         "packages/miniapp-device-host/src/engine.ts",
         "packages/miniapp-device-host/src/host.ts"
       ],
-      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
       "limitation": "Console do engine của device host cung cấp (QuickJS/JavaScriptCore không có console sẵn): mỗi dòng cắt 500 ký tự và tối đa 8 tham số, gửi thành message console; object thành [object Object] thay vì inspector của WeChat; group chỉ thụt lề hai dấu cách cho các dòng sau (không gấp/mở trong devtools), groupEnd giảm mức, dòng không có tham số không phát gì; chưa xác minh trên thiết bị.",
       "names": [
         "console.debug",
@@ -535,7 +779,9 @@
       "files": [
         "packages/miniapp-service-runtime/src/sdk.ts"
       ],
-      "tests": ["packages/miniapp-device-host/test/host.test.ts"],
+      "tests": [
+        "packages/miniapp-device-host/test/host.test.ts"
+      ],
       "limitation": "requestIdleCallback không quan sát được nhịp rảnh của trình duyệt vì Service Runtime là script context, không phải trang; nó chạy như timer 1 ms có theo dõi và trả deadline với ngân sách 50 ms, options.timeout đã qua thì didTimeout = true và timeRemaining() = 0; cancelIdleCallback chỉ huỷ callback còn chờ, id không tồn tại thì bỏ qua; chưa xác minh trên thiết bị.",
       "names": [
         "wx.requestIdleCallback",
@@ -544,15 +790,19 @@
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
       "tests": [
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
         "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": "wx.batchGetStorage không công bố payload thành công trong tài liệu WeChat; QChat trả { errMsg: \"batchGetStorage:ok\", dataList: values } với values theo đúng thứ tự keyList, khớp batchGetStorageSync, và trả chuỗi rỗng cho key thiếu; một key lỗi làm hỏng cả lô; chưa xác minh trên thiết bị.",
       "names": [
-        "wx.batchSetStorage", "wx.batchSetStorageSync",
-        "wx.batchGetStorage", "wx.batchGetStorageSync"
+        "wx.batchSetStorage",
+        "wx.batchSetStorageSync",
+        "wx.batchGetStorage",
+        "wx.batchGetStorageSync"
       ]
     },
     {
@@ -570,21 +820,36 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "Chưa xác minh trên thiết bị; giá trị là đúng chuỗi navigator.userAgent của WebView, QChat không chuẩn hoá; WebView không có UserAgent thì trả API_UNSUPPORTED, promise trả chuỗi còn invoke trả { userAgent }.",
-      "names": ["wx.getRendererUserAgent"]
+      "names": [
+        "wx.getRendererUserAgent"
+      ]
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Chỉ canvas legacy và map có context trong runtime này; video/live-player/editor/selection không có component nên trả context: null, canvas thiếu cả canvas-id lẫn id cũng null; chưa xác minh trên thiết bị.",
-      "names": ["NodesRef.context"]
+      "names": [
+        "NodesRef.context"
+      ]
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Chạy trên timer 16 ms chung của SDK, không đồng bộ vsync hay repaint thật của canvas; id là id của requestAnimationFrame toàn cục và cancelAnimationFrame của node chỉ huỷ id do chính node đó đặt; chưa xác minh trên thiết bị.",
-      "names": ["Canvas.requestAnimationFrame", "Canvas.cancelAnimationFrame"]
+      "names": [
+        "Canvas.requestAnimationFrame",
+        "Canvas.cancelAnimationFrame"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -599,17 +864,30 @@
       "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "names": [
         "Canvas.createPath2D",
-        "Path2D.moveTo", "Path2D.lineTo", "Path2D.arc", "Path2D.arcTo",
-        "Path2D.rect", "Path2D.ellipse", "Path2D.bezierCurveTo",
-        "Path2D.quadraticCurveTo", "Path2D.closePath", "Path2D.addPath"
+        "Path2D.moveTo",
+        "Path2D.lineTo",
+        "Path2D.arc",
+        "Path2D.arcTo",
+        "Path2D.rect",
+        "Path2D.ellipse",
+        "Path2D.bezierCurveTo",
+        "Path2D.quadraticCurveTo",
+        "Path2D.closePath",
+        "Path2D.addPath"
       ]
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "Bí danh cũ (trước base library 1.4) của SelectorQuery.select; tài liệu WeChat hiện tại chỉ còn select, QChat giữ selectNode để trang cũ chạy đúng hành vi select; chưa xác minh trên thiết bị.",
-      "names": ["SelectorQuery.selectNode"]
+      "names": [
+        "SelectorQuery.selectNode"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -624,7 +902,10 @@
         "packages/miniapp-view-runtime/test/components.test.ts"
       ],
       "limitation": "Chỉ canvas legacy (canvasId/canvas handle), pixel đi qua bridge dưới dạng base64 và phải đúng width*height*4 byte; WebView thiếu getImageData/putImageData trả CANVAS_UNSUPPORTED_METHOD; chưa xác minh trên thiết bị.",
-      "names": ["wx.canvasGetImageData", "wx.canvasPutImageData"]
+      "names": [
+        "wx.canvasGetImageData",
+        "wx.canvasPutImageData"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -639,7 +920,9 @@
         "packages/miniapp-view-runtime/test/components.test.ts"
       ],
       "limitation": "Handle ảnh do service giữ; WebView tải ảnh thật rồi trả width/height/src, nên onload là bất đồng bộ và service không đọc được pixel; drawImage nhận handle và gửi src; chưa xác minh trên thiết bị.",
-      "names": ["Canvas.createImage"]
+      "names": [
+        "Canvas.createImage"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -654,7 +937,9 @@
         "packages/miniapp-view-runtime/test/components.test.ts"
       ],
       "limitation": "Buffer pixel do service tạo thật; nhận cả (width, height) và (data, width, height), data phải đúng width*height*4 byte; putImageData đi qua action queue dưới dạng base64 và view dựng ImageData thật; getImageData vẫn không hỗ trợ vì là API đồng bộ chỉ WebView giữ bitmap; chưa xác minh trên thiết bị.",
-      "names": ["Canvas.createImageData"]
+      "names": [
+        "Canvas.createImageData"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -671,7 +956,11 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
-      "names": ["wx.createOffscreenCanvas", "OffscreenCanvas.getContext", "OffscreenCanvas.createImage"]
+      "names": [
+        "wx.createOffscreenCanvas",
+        "OffscreenCanvas.getContext",
+        "OffscreenCanvas.createImage"
+      ]
     },
     {
       "status": "VERIFIED",
@@ -688,7 +977,9 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "API Skyline-only nhưng QChat đo bằng layout thật của WebView: TextNode lấy từ SelectorQuery.select(...).node() trên node text có id, offset tính theo UTF-16 trên toàn bộ text node con theo thứ tự tài liệu, hộp trả về theo toạ độ viewport và gộp các mảnh cùng dòng; range rỗng trả mảng rỗng, WebView thiếu Range trả VIEW_TARGET_UNSUPPORTED; chưa xác minh trên thiết bị.",
-      "names": ["TextNode.getBoxesForRange"]
+      "names": [
+        "TextNode.getBoxesForRange"
+      ]
     },
     {
       "status": "PARTIAL",
@@ -702,7 +993,9 @@
         "packages/miniapp-device-host/test/host.test.ts"
       ],
       "limitation": "Đường gọi, callback success/fail/complete và Promise (QChat thêm) chạy thật; QChat không có cơ sở dữ liệu benchmark của WeChat nên chỉ trả số đo host cung cấp trong systemInfo (benchmarkLevel tối đa 50, modelLevel 1/2/3), còn nếu host không biết thì trả đúng giá trị 'không rõ' theo tài liệu: -1 và 0; chưa xác minh trên thiết bị.",
-      "names": ["wx.getDeviceBenchmarkInfo"]
+      "names": [
+        "wx.getDeviceBenchmarkInfo"
+      ]
     },
     {
       "status": "PARTIAL",
@@ -719,7 +1012,9 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "WebView thật sự tải từng tài nguyên: ảnh qua thẻ img không gắn vào cây trang, font qua FontFace.load() với family nội bộ và cố ý không thêm vào document.fonts; dừng ở tài nguyên lỗi đầu tiên và trả API_FAILED, WebView thiếu FontFace trả API_UNSUPPORTED. Giới hạn cầu nối của QChat là 1-50 mục, mỗi src tối đa 65536 ký tự và tổng dữ liệu 400 KiB; không đo được việc WebView có dùng lại cache hay không; chưa xác minh trên thiết bị.",
-      "names": ["wx.preloadAssets"]
+      "names": [
+        "wx.preloadAssets"
+      ]
     },
     {
       "status": "PARTIAL",
@@ -735,28 +1030,50 @@
         "packages/miniapp-view-web/test/client.test.ts"
       ],
       "limitation": "getUserCryptoManager trả một singleton thật; getRandomValues lấy byte từ crypto.getRandomValues của WebView qua lệnh system randomValues và trả ArrayBuffer đúng độ dài yêu cầu. WeChat cho tối đa 1048576 byte nhưng reply của view command bị giới hạn 512 KiB và base64 làm phình dữ liệu, nên QChat chỉ nhận 1-262144 byte và từ chối phần còn lại; getLatestUserKey cần dịch vụ khóa mã hóa người dùng của WeChat nên BLOCKED; chưa xác minh trên thiết bị.",
-      "names": ["wx.getUserCryptoManager", "UserCryptoManager.getRandomValues"]
+      "names": [
+        "wx.getUserCryptoManager",
+        "UserCryptoManager.getRandomValues"
+      ]
     },
     {
       "status": "VERIFIED",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": null,
-      "names": ["wx.getApiCategory"]
+      "names": [
+        "wx.getApiCategory"
+      ]
     },
     {
       "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "onApiCategoryChange/offApiCategoryChange lưu và gỡ listener thật (bỏ trùng, off() xoá hết), nhưng QChat chỉ có một API category 'default' nên sự kiện đổi category không bao giờ phát; chưa xác minh trên thiết bị.",
-      "names": ["wx.onApiCategoryChange", "wx.offApiCategoryChange"]
+      "names": [
+        "wx.onApiCategoryChange",
+        "wx.offApiCategoryChange"
+      ]
     },
     {
       "status": "PARTIAL",
-      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "wx.env.USER_DATA_PATH trả đúng hằng số wxfile://usr mà WeChat dùng, nhưng wx.getFileSystemManager chưa hỗ trợ nên chưa đọc/ghi được đường dẫn này; chưa xác minh trên thiết bị.",
-      "names": ["wx.env"]
+      "names": [
+        "wx.env"
+      ]
     },
     {
       "status": "IMPLEMENTED",
@@ -774,7 +1091,10 @@
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
       "limitation": "openAppAuthorizeSetting mở trang quyền của app; openSystemBluetoothSetting mở Settings.ACTION_BLUETOOTH_SETTINGS trên Android. iOS mở UIApplication.openSettingsURLString cho quyền app và trả API_UNSUPPORTED cho Bluetooth vì iOS không có URL công khai. Cầu nối Kotlin/Swift đã viết nhưng chưa chạy trên máy thật; thiếu cầu nối trả API_UNSUPPORTED, lỗi hệ thống trả API_FAILED, không fake success.",
-      "names": ["wx.openAppAuthorizeSetting", "wx.openSystemBluetoothSetting"]
+      "names": [
+        "wx.openAppAuthorizeSetting",
+        "wx.openSystemBluetoothSetting"
+      ]
     },
     {
       "status": "IMPLEMENTED",
@@ -804,9 +1124,14 @@
         "packages/miniapp-service-runtime/src/sdk.ts",
         "packages/miniapp-contracts/src/apis.ts"
       ],
-      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
       "limitation": "onLazyLoadError/offLazyLoadError lưu và gỡ listener thật, __qchatLazyLoadError phát đúng payload, nhưng QChat cài toàn bộ subpackage trong một bundle nên không có lazy loader nào phát lỗi; sự kiện chỉ đến khi một loader tương lai gọi hook.",
-      "names": ["wx.onLazyLoadError", "wx.offLazyLoadError"]
+      "names": [
+        "wx.onLazyLoadError",
+        "wx.offLazyLoadError"
+      ]
     },
     {
       "status": "PARTIAL",
@@ -821,7 +1146,9 @@
         "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
       ],
       "limitation": "Cả phiên chạy trên một WebView đã tải trước khi code trang chạy, nên lời gọi xác nhận trạng thái thật chứ không tạo thêm WebView; chưa xác minh trên thiết bị.",
-      "names": ["wx.preloadWebview"]
+      "names": [
+        "wx.preloadWebview"
+      ]
     },
     {
       "status": "IMPLEMENTED",
@@ -883,7 +1210,9 @@
         "apps/mobile/test/miniapp_service_host_test.dart"
       ],
       "limitation": "WeChat trả cổng đã bind ngay từ UDPSocket.bind; bridge bất đồng bộ nên khi xin cổng 0 (cổng tạm) giá trị trả về là 0 còn cổng thật đến sau qua onListening. Bind một cổng cụ thể vẫn trả đúng cổng đó. Chưa xác minh trên máy thật.",
-      "names": ["UDPSocket.bind"]
+      "names": [
+        "UDPSocket.bind"
+      ]
     },
     {
       "status": "IMPLEMENTED",
@@ -944,6 +1273,148 @@
         "CacheManager.start",
         "CacheManager.stop"
       ]
+    },
+    {
+      "status": "IMPLEMENTED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "FileSystemManager chạy trong engine (mã hoá utf8/ascii/latin1/binary/base64/hex/ucs2/utf16le) và mọi thao tác bất đồng bộ đi qua một bridge qchat.fs; trên thiết bị, Dart MiniAppFileSystem sở hữu file trong sandbox của app (wxfile://usr → <appDir>/usr, wxfile://tmp_* → <appDir>/tmp_*, đường dẫn tuyệt đối tính từ <appDir>), từ chối đường dẫn thoát sandbox, URL mạng và NUL. Dữ liệu nhị phân luôn là base64 theo cả hai chiều; readZipEntry/unzip dùng package archive, getFileInfo băm md5/sha1/sha256, saved file lưu dưới usr/store_*. Một lần đọc rất lớn vẫn bị giới hạn 1 MiB của bridge JSON của engine nên phải dùng open+read theo đoạn; chưa chạy trên máy thật.",
+      "names": [
+        "wx.getFileSystemManager",
+        "wx.saveFile",
+        "wx.getSavedFileList",
+        "wx.getSavedFileInfo",
+        "wx.removeSavedFile",
+        "wx.getFileInfo",
+        "FileSystemManager.access",
+        "FileSystemManager.appendFile",
+        "FileSystemManager.close",
+        "FileSystemManager.copyFile",
+        "FileSystemManager.fstat",
+        "FileSystemManager.ftruncate",
+        "FileSystemManager.getFileInfo",
+        "FileSystemManager.getSavedFileList",
+        "FileSystemManager.mkdir",
+        "FileSystemManager.open",
+        "FileSystemManager.read",
+        "FileSystemManager.readFile",
+        "FileSystemManager.readZipEntry",
+        "FileSystemManager.readdir",
+        "FileSystemManager.removeSavedFile",
+        "FileSystemManager.rename",
+        "FileSystemManager.rmdir",
+        "FileSystemManager.saveFile",
+        "FileSystemManager.stat",
+        "FileSystemManager.truncate",
+        "FileSystemManager.unlink",
+        "FileSystemManager.unzip",
+        "FileSystemManager.write",
+        "FileSystemManager.writeFile",
+        "Stats.isDirectory",
+        "Stats.isFile"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "Các phương thức *Sync dùng FileSystemSyncAdapter và chạy được trong Node/desktop (test harness), nhưng trên thiết bị engine QuickJS/JavaScriptCore chỉ mở một kênh host bất đồng bộ nên host JavaScript trả API_UNSUPPORTED thay vì giả lập đọc đồng bộ. Muốn hoàn thiện cần một hook native đồng bộ hoặc VFS trong engine.",
+      "names": [
+        "FileSystemManager.accessSync",
+        "FileSystemManager.appendFileSync",
+        "FileSystemManager.closeSync",
+        "FileSystemManager.copyFileSync",
+        "FileSystemManager.fstatSync",
+        "FileSystemManager.ftruncateSync",
+        "FileSystemManager.mkdirSync",
+        "FileSystemManager.openSync",
+        "FileSystemManager.readSync",
+        "FileSystemManager.readdirSync",
+        "FileSystemManager.renameSync",
+        "FileSystemManager.rmdirSync",
+        "FileSystemManager.saveFileSync",
+        "FileSystemManager.statSync",
+        "FileSystemManager.truncateSync",
+        "FileSystemManager.unlinkSync",
+        "FileSystemManager.writeFileSync",
+        "FileSystemManager.readFileSync",
+        "FileSystemManager.writeSync"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/file-system.ts",
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-test-harness/src/host.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_file_system.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_launcher.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_file_system_test.dart",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "wx.openDocument chỉ kiểm tra tham số và gọi seam MiniAppDocumentOpener; chưa có viewer native trên mobile (Android ACTION_VIEW / iOS UIDocumentInteractionController) nên trả API_UNSUPPORTED. wx.saveFileToDisk là API PC, chỉ có seam MiniAppDiskSaver. readCompressedFile hỗ trợ gzip/deflate/zlib bằng dart:io; thuật toán br của WeChat trả API_UNSUPPORTED vì build không có bộ giải nén Brotli. readCompressedFileSync còn phụ thuộc kênh đồng bộ nêu trên.",
+      "names": [
+        "wx.openDocument",
+        "wx.saveFileToDisk",
+        "FileSystemManager.readCompressedFile",
+        "FileSystemManager.readCompressedFileSync"
+      ]
+    },
+    {
+      "status": "PARTIAL",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-service-runtime/src/api-host.ts",
+        "packages/miniapp-service-runtime/src/net.ts",
+        "apps/mobile/lib/features/miniapps_host/miniapp_tcp.dart",
+        "apps/mobile/lib/features/miniapps_host/miniapp_service_host.dart"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/api-host.test.ts",
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "apps/mobile/test/miniapp_service_host_test.dart"
+      ],
+      "limitation": "TCPSocket.bindWifi/onBindWifi/offBindWifi có đủ bề mặt và đi qua qchat.tcp (event bindWifi chỉ bắn sau khi bind thật), nhưng trên thiết bị chưa có bridge native để ghim socket vào mạng Wi-Fi (Android Network.bindSocket, iOS NWParameters.requiredInterfaceType); Dart MiniAppTcpClient trả API_UNSUPPORTED thay vì giả lập. Node/desktop có thể cung cấp bindWifi trên TcpConnection để hoàn tất đường đi; chưa chạy trên máy thật.",
+      "names": [
+        "TCPSocket.bindWifi",
+        "TCPSocket.onBindWifi",
+        "TCPSocket.offBindWifi"
+      ]
     }
   ],
   "statusGroups": [
@@ -952,37 +1423,69 @@
       "planPhase": "PAYMENT",
       "note": "Thanh toán là dự án riêng; giữ contract, không trả fake success (MASTER-PLAN 6.1).",
       "names": [
-        "wx.verifyHKPaymentPassword", "wx.requestVirtualPayment", "wx.requestPluginPayment",
-        "wx.requestPayment", "wx.requestOrderPayment", "wx.requestMerchantTransfer",
-        "wx.requestCommonPayment", "wx.requestAppleSubscribeSign", "wx.openHKOfflinePayView",
-        "wx.jumpToOfflinePay", "wx.createGlobalPayment", "GlobalPayment.abort",
-        "GlobalPayment.openMethodPicker", "GlobalPayment.requestGlobalPayment"
+        "wx.verifyHKPaymentPassword",
+        "wx.requestVirtualPayment",
+        "wx.requestPluginPayment",
+        "wx.requestPayment",
+        "wx.requestOrderPayment",
+        "wx.requestMerchantTransfer",
+        "wx.requestCommonPayment",
+        "wx.requestAppleSubscribeSign",
+        "wx.openHKOfflinePayView",
+        "wx.jumpToOfflinePay",
+        "wx.createGlobalPayment",
+        "GlobalPayment.abort",
+        "GlobalPayment.openMethodPicker",
+        "GlobalPayment.requestGlobalPayment"
       ]
     },
     {
       "status": "DEFERRED",
       "note": "Nhóm Official Account / Channels / Live / Store / Sticker / Emoticon / Customer Service (MASTER-PLAN 6.2).",
       "names": [
-        "wx.openOfficialAccountProfile", "wx.openOfficialAccountChat",
-        "wx.openOfficialAccountArticle", "wx.shareToOfficialAccount",
-        "wx.openChannelsUserProfile", "wx.openChannelsActivity", "wx.openChannelsLive",
-        "wx.openChannelsEvent", "wx.getChannelsLiveInfo", "wx.getChannelsLiveNoticeInfo",
-        "wx.reserveChannelsLive", "wx.openStoreCouponDetail", "wx.openStoreOrderDetail",
-        "wx.openBusinessView", "wx.openSingleStickerView", "wx.openStickerIPView",
-        "wx.openStickerSetView", "wx.openEmoticon", "wx.openCustomerServiceChat"
+        "wx.openOfficialAccountProfile",
+        "wx.openOfficialAccountChat",
+        "wx.openOfficialAccountArticle",
+        "wx.shareToOfficialAccount",
+        "wx.openChannelsUserProfile",
+        "wx.openChannelsActivity",
+        "wx.openChannelsLive",
+        "wx.openChannelsEvent",
+        "wx.getChannelsLiveInfo",
+        "wx.getChannelsLiveNoticeInfo",
+        "wx.reserveChannelsLive",
+        "wx.openStoreCouponDetail",
+        "wx.openStoreOrderDetail",
+        "wx.openBusinessView",
+        "wx.openSingleStickerView",
+        "wx.openStickerIPView",
+        "wx.openStickerSetView",
+        "wx.openEmoticon",
+        "wx.openCustomerServiceChat"
       ]
     },
     {
       "status": "DEFERRED",
       "note": "Nhóm Chat Tool / WeChat Group / WeRun / social & private message (MASTER-PLAN 6.3).",
       "names": [
-        "wx.shareVideoToGroup", "wx.shareImageToGroup", "wx.shareFileToGroup",
-        "wx.shareEmojiToGroup", "wx.shareAppMessageToGroup", "wx.selectGroupMembers",
-        "wx.openChatTool", "wx.notifyGroupMembers", "wx.getChatToolInfo",
-        "wx.enterChatToolMode", "wx.authPrivateMessage", "wx.shareToWeRun",
-        "wx.getWeRunData", "wx.getGroupEnterInfo", "wx.getGameClubData",
+        "wx.shareVideoToGroup",
+        "wx.shareImageToGroup",
+        "wx.shareFileToGroup",
+        "wx.shareEmojiToGroup",
+        "wx.shareAppMessageToGroup",
+        "wx.selectGroupMembers",
+        "wx.openChatTool",
+        "wx.notifyGroupMembers",
+        "wx.getChatToolInfo",
+        "wx.enterChatToolMode",
+        "wx.authPrivateMessage",
+        "wx.shareToWeRun",
+        "wx.getWeRunData",
+        "wx.getGroupEnterInfo",
+        "wx.getGameClubData",
         "wx.postMessageToReferrerMiniProgram",
-        "onShareTimeline", "onAddToFavorites"
+        "onShareTimeline",
+        "onAddToFavorites"
       ]
     },
     {
@@ -991,17 +1494,38 @@
       "unblockCondition": "Chỉ khi QChat bổ sung một Skyline renderer; WebView-first không có route builder Skyline hay worklet để trả Ref.",
       "note": "MASTER-PLAN 9.1: Skyline-only, không tạo router thứ hai; NodesRef.ref chỉ có nghĩa trong worklet Skyline nên WebView-first không trả được Ref.",
       "names": [
-        "wx.router", "router.addRouteBuilder", "router.getRouteContext",
-        "router.removeRouteBuilder", "wx.worklet", "worklet.cancelAnimation",
-        "worklet.derived", "worklet.getBoundingClientRect", "worklet.scrollViewContext",
-        "worklet.scrollViewContext.scrollTo", "worklet.shared", "worklet.decay",
-        "worklet.Easing", "worklet.spring", "worklet.timing", "worklet.delay",
-        "worklet.repeat", "worklet.sequence", "worklet.runOnJS", "worklet.runOnUI",
-        "ScrollViewContext.closeRefresh", "ScrollViewContext.closeTwoLevel",
-        "ScrollViewContext.scrollIntoView", "ScrollViewContext.scrollTo",
-        "ScrollViewContext.triggerRefresh", "ScrollViewContext.triggerTwoLevel",
-        "wx.getSkylineInfoSync", "wx.getSkylineInfo", "wx.preloadSkylineView",
-        "animate", "clearAnimation", "NodesRef.ref"
+        "wx.router",
+        "router.addRouteBuilder",
+        "router.getRouteContext",
+        "router.removeRouteBuilder",
+        "wx.worklet",
+        "worklet.cancelAnimation",
+        "worklet.derived",
+        "worklet.getBoundingClientRect",
+        "worklet.scrollViewContext",
+        "worklet.scrollViewContext.scrollTo",
+        "worklet.shared",
+        "worklet.decay",
+        "worklet.Easing",
+        "worklet.spring",
+        "worklet.timing",
+        "worklet.delay",
+        "worklet.repeat",
+        "worklet.sequence",
+        "worklet.runOnJS",
+        "worklet.runOnUI",
+        "ScrollViewContext.closeRefresh",
+        "ScrollViewContext.closeTwoLevel",
+        "ScrollViewContext.scrollIntoView",
+        "ScrollViewContext.scrollTo",
+        "ScrollViewContext.triggerRefresh",
+        "ScrollViewContext.triggerTwoLevel",
+        "wx.getSkylineInfoSync",
+        "wx.getSkylineInfo",
+        "wx.preloadSkylineView",
+        "animate",
+        "clearAnimation",
+        "NodesRef.ref"
       ]
     },
     {
@@ -1010,7 +1534,9 @@
       "unblockCondition": "Cần catalog và session stack Mini Program do QChat host sở hữu (MASTER-PLAN 9.2).",
       "note": "Host trả API_UNSUPPORTED, không fake success.",
       "names": [
-        "wx.navigateToMiniProgram", "wx.navigateBackMiniProgram", "wx.openEmbeddedMiniProgram"
+        "wx.navigateToMiniProgram",
+        "wx.navigateBackMiniProgram",
+        "wx.openEmbeddedMiniProgram"
       ]
     },
     {
@@ -1019,12 +1545,26 @@
       "unblockCondition": "Cần dịch vụ tương đương QChat cho account/privacy/subscription/card/invoice/identity/advertising (MASTER-PLAN 9.4).",
       "note": "Nhóm dịch vụ WeChat không có hạ tầng tương đương.",
       "names": [
-        "wx.authorize", "wx.authorizeForMiniProgram", "wx.getUserInfo", "wx.getUserProfile",
-        "wx.chooseAddress", "wx.openCard", "wx.addCard", "wx.chooseInvoiceTitle",
-        "wx.chooseInvoice", "wx.requestSubscribeMessage", "wx.requestSubscribeDeviceMessage",
-        "wx.checkIsAddedToMyMiniProgram", "wx.requirePrivacyAuthorize", "wx.getPrivacySetting",
-        "wx.openPrivacyContract", "wx.onNeedPrivacyAuthorization", "wx.initFaceDetect",
-        "wx.faceDetect", "wx.stopFaceDetect", "wx.getPhoneNumber(button)"
+        "wx.authorize",
+        "wx.authorizeForMiniProgram",
+        "wx.getUserInfo",
+        "wx.getUserProfile",
+        "wx.chooseAddress",
+        "wx.openCard",
+        "wx.addCard",
+        "wx.chooseInvoiceTitle",
+        "wx.chooseInvoice",
+        "wx.requestSubscribeMessage",
+        "wx.requestSubscribeDeviceMessage",
+        "wx.checkIsAddedToMyMiniProgram",
+        "wx.requirePrivacyAuthorize",
+        "wx.getPrivacySetting",
+        "wx.openPrivacyContract",
+        "wx.onNeedPrivacyAuthorization",
+        "wx.initFaceDetect",
+        "wx.faceDetect",
+        "wx.stopFaceDetect",
+        "wx.getPhoneNumber(button)"
       ]
     },
     {
@@ -1032,7 +1572,10 @@
       "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
       "unblockCondition": "Cần provider quảng cáo thật; MASTER-PLAN 8 cấm tạo quảng cáo giả.",
       "note": "Chưa có provider quảng cáo trong sản phẩm.",
-      "names": ["wx.createRewardedVideoAd", "wx.createInterstitialAd"]
+      "names": [
+        "wx.createRewardedVideoAd",
+        "wx.createInterstitialAd"
+      ]
     },
     {
       "status": "BLOCKED",
@@ -1040,9 +1583,14 @@
       "unblockCondition": "Cần nền tảng desktop có cửa sổ và PiP (Windows/macOS); WebView-first trên Android/iOS không có cửa sổ để đổi kích thước hay đo trạng thái.",
       "note": "Tài liệu WeChat ghi setWindowSize/onWindowResize/onWindowStateChange/onParallelStateChange chỉ có trên PC và PiP cần một cửa sổ nổi; QChat mobile không có cửa sổ, không có PiP nên không thể phát các sự kiện này.",
       "names": [
-        "wx.setWindowSize", "wx.onWindowStateChange", "wx.offWindowStateChange",
-        "wx.onWindowResize", "wx.offWindowResize", "wx.onParallelStateChange",
-        "wx.offParallelStateChange", "wx.checkIsPictureInPictureActive"
+        "wx.setWindowSize",
+        "wx.onWindowStateChange",
+        "wx.offWindowStateChange",
+        "wx.onWindowResize",
+        "wx.offWindowResize",
+        "wx.onParallelStateChange",
+        "wx.offParallelStateChange",
+        "wx.checkIsPictureInPictureActive"
       ]
     },
     {
@@ -1060,7 +1608,9 @@
       "blockerReason": "PLATFORM_LIMITATION",
       "unblockCondition": "Cần bộ font dựng sẵn do WeChat cấp (không phân phối kèm QChat) hoặc bộ font tương đương do QChat tự cấp.",
       "note": "loadBuiltInFontFace nạp font dựng sẵn trong client WeChat; QChat chỉ có wx.loadFontFace nạp từ URL.",
-      "names": ["wx.loadBuiltInFontFace"]
+      "names": [
+        "wx.loadBuiltInFontFace"
+      ]
     },
     {
       "status": "UNSUPPORTED",
@@ -1068,8 +1618,11 @@
       "unblockCondition": "Cần dịch vụ tương đương QChat cho chủ đề sticker, kênh hỏi đáp, thông tin thực danh, nửa màn hình và thanh ghim (MASTER-PLAN 9.4).",
       "note": "Tính năng của client WeChat, không có hạ tầng tương đương trong QChat.",
       "names": [
-        "wx.openPhotoTopicView", "wx.openInquiriesTopic", "wx.copyRealname",
-        "wx.onEmbeddedMiniProgramHeightChange", "wx.offEmbeddedMiniProgramHeightChange",
+        "wx.openPhotoTopicView",
+        "wx.openInquiriesTopic",
+        "wx.copyRealname",
+        "wx.onEmbeddedMiniProgramHeightChange",
+        "wx.offEmbeddedMiniProgramHeightChange",
         "wx.setTopBarText"
       ]
     },
@@ -1079,30 +1632,42 @@
       "unblockCondition": "Cần menu capsule và dịch vụ dịch nội dung của client WeChat; QChat không có menu đó.",
       "note": "Sự kiện menu dịch của client WeChat; QChat vẽ capsule riêng và không có dịch vụ dịch.",
       "names": [
-        "wx.onUserTriggerTranslation", "wx.offUserTriggerTranslation",
-        "wx.onUserOffTranslation", "wx.offUserOffTranslation"
+        "wx.onUserTriggerTranslation",
+        "wx.offUserTriggerTranslation",
+        "wx.onUserOffTranslation",
+        "wx.offUserOffTranslation"
       ]
     },
     {
       "status": "DEFERRED",
       "note": "Menu chia sẻ/capsule, chat WeChat và share ticket không tồn tại trong QChat; giữ cùng nhóm WeChat-exclusive (MASTER-PLAN 9.3/9.5) cho tới khi có share sheet của hệ điều hành.",
       "names": [
-        "wx.showShareMenu", "wx.hideShareMenu", "wx.updateShareMenu",
-        "wx.showShareImageMenu", "wx.shareVideoMessage", "wx.shareFileMessage",
-        "wx.onCopyUrl", "wx.offCopyUrl", "wx.getShareInfo"
+        "wx.showShareMenu",
+        "wx.hideShareMenu",
+        "wx.updateShareMenu",
+        "wx.showShareImageMenu",
+        "wx.shareVideoMessage",
+        "wx.shareFileMessage",
+        "wx.onCopyUrl",
+        "wx.offCopyUrl",
+        "wx.getShareInfo"
       ]
     },
     {
       "status": "DEFERRED",
       "note": "Nghiệp vụ thanh toán định kỳ của WeChat Pay; thanh toán là dự án riêng, giữ DEFERRED (MASTER-PLAN 6.1/9).",
-      "names": ["wx.requestAutomaticRepayment"]
+      "names": [
+        "wx.requestAutomaticRepayment"
+      ]
     },
     {
       "status": "BLOCKED",
       "blockerReason": "EXTERNAL_SERVICE_REQUIRED",
       "unblockCondition": "Cần dịch vụ khóa mã hóa người dùng của WeChat (user encryptkey) cấp encryptKey, iv, version và expireTime; QChat không có dịch vụ tương đương.",
       "note": "getLatestUserKey gọi fail với API_UNSUPPORTED, không trả khóa giả.",
-      "names": ["UserCryptoManager.getLatestUserKey"]
+      "names": [
+        "UserCryptoManager.getLatestUserKey"
+      ]
     },
     {
       "status": "UNSUPPORTED",

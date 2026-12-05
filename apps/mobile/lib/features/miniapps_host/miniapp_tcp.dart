@@ -161,6 +161,20 @@ class MiniAppTcpClient {
     await task.dispose();
   }
 
+  /// `qchat.tcp` with `op: "bindWifi"`.
+  ///
+  /// Pinning a Dart socket to the Wi-Fi network needs a native call
+  /// (`Network.bindSocket` on Android, an `NWParameters` interface on iOS).
+  /// The app has no such bridge yet, so the call is refused with a real code
+  /// instead of pretending the socket was bound.
+  Future<void> bindWifi(Map<String, Object?> params) async {
+    _requireTask(params['socketId']);
+    throw const MiniAppTcpFailure(
+      'API_UNSUPPORTED',
+      'This build cannot bind a socket to the Wi-Fi network.',
+    );
+  }
+
   /// Close every live socket. Used when the Mini App session ends.
   void closeAll() {
     final tasks = _tasks.values.toList();

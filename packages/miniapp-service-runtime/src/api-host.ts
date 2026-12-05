@@ -28,6 +28,15 @@ import {
 import { errorFromAdapter } from "./adapter-error.js";
 import type { ClipboardAdapter } from "./clipboard.js";
 import type { LocationAdapter, ScannerAdapter } from "./device.js";
+import type {
+  FileDigestInfo,
+  FileStat,
+  FileSystemAdapter,
+  FileSystemSyncAdapter,
+  SavedFileInfo,
+  ZipEntryRequest,
+  ZipEntryTable,
+} from "./file-system.js";
 import type { LoginAdapter } from "./login.js";
 import type { MediaAdapter, MediaKind, MediaSize, MediaSource } from "./media.js";
 import type { NavigationController } from "./navigation.js";
@@ -134,6 +143,10 @@ export interface ApiHostOptions {
   udp?: UdpAdapter;
   /** mDNS resolver; absent means both local service discovery APIs are unsupported. */
   mdns?: MdnsAdapter;
+  /** File-system adapter; absent means the async file APIs are unsupported. */
+  files?: FileSystemAdapter;
+  /** Synchronous file-system adapter; absent means every `*Sync` call is unsupported. */
+  filesSync?: FileSystemSyncAdapter;
   /** QChat login code provider; absent means `wx.login` is unsupported. */
   login?: LoginAdapter;
   /** Platform settings screens; absent means both settings APIs are unsupported. */
@@ -1458,6 +1471,24 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       );
       return;
     }
+    if (op === "bindWifi") {
+      // Binding a live socket to the Wi-Fi network is a platform capability;
+      // a host without the native hook reports it instead of pretending.
+      const connection = tcpConnections.get(socketId);
+      if (!connection) return answer(id, method, failure("API_INVALID_ARGUMENT", "The socket is not connected."));
+      if (!connection.bindWifi) {
+        return answer(id, method, failure("API_UNSUPPORTED", "This host cannot bind a socket to Wi-Fi."));
+      }
+      Promise.resolve(connection.bindWifi()).then(
+        () => {
+          if (!tcpConnections.has(socketId)) return;
+          notifyTask(socketId, "bindWifi", {});
+          answer(id, method, success());
+        },
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
     if (op === "close") {
       const connection = tcpConnections.get(socketId) ?? null;
       tcpConnections.delete(socketId);
@@ -1592,6 +1623,545 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
       return;
     }
     return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be bind, connect, send, setTTL or close."));
+  }
+
+  // ------------------------------------------------------------ file system ----
+  const OPEN_FLAGS = new Set(["r", "r+", "w", "w+", "a", "a+", "wx", "wx+", "ax", "ax+", "rs", "rs+"]);
+  const MAX_PATH_LENGTH = 1024;
+  const MAX_FILE_BYTES = DEFAULT_MAX_RESPONSE_BYTES;
+  const MAX_FILE_OFFSET = 1024 * 1024 * 1024;
+
+  function fileStatResult(stat: FileStat): Record<string, unknown> {
+    return {
+      mode: stat.mode,
+      size: stat.size,
+      lastAccessedTime: stat.lastAccessedTime,
+      lastModifiedTime: stat.lastModifiedTime,
+    };
+  }
+
+  function savedFileResult(info: SavedFileInfo): Record<string, unknown> {
+    return { filePath: info.filePath, size: info.size, createTime: info.createTime };
+  }
+
+  function filePath(value: unknown, name = "filePath"): { path: string } | { error: SyncApiResult } {
+    const path = readString(value, MAX_PATH_LENGTH);
+    if (path === null || path.includes("\u0000")) {
+      return { error: failure("API_INVALID_ARGUMENT", `${name} must be a non-empty path.`) };
+    }
+    return { path };
+  }
+
+  function fileOffset(value: unknown, name: string, fallback: number): number | null {
+    if (value === undefined) return fallback;
+    return readInteger(value, 0, MAX_FILE_OFFSET);
+  }
+
+  /** Raw bytes a write op carries; the SDK base64-encodes the page's value. */
+  function fileBytes(value: unknown): Uint8Array | null {
+    if (typeof value !== "string") return null;
+    if (value.length === 0) return new Uint8Array(0);
+    const decoded = base64Decode(value);
+    if (decoded === null || decoded.length > MAX_FILE_BYTES) return null;
+    return decoded;
+  }
+
+  function fileAnswerBytes(bytes: Uint8Array, extra: Record<string, unknown> = {}): SyncApiResult {
+    return success({ ...extra, dataBase64: base64Encode(bytes) });
+  }
+
+  /**
+   * Dispatch one `qchat.fs` request. The SDK built the operation name and the
+   * page-facing argument shapes; this layer validates the values, applies the
+   * host adapter and converts binary data to base64 for the JSON bridge.
+   */
+  function fileOperation(id: string, method: string, params: Record<string, unknown>): void {
+    const files = options.files;
+    const op = params.op;
+    const unavailable = (): void =>
+      answer(id, method, failure("API_UNSUPPORTED", "The host has no file-system adapter."));
+    if (typeof op !== "string") {
+      return answer(id, method, failure("API_INVALID_ARGUMENT", "op must be a file operation."));
+    }
+    if (op === "openDocument") {
+      const path = filePath(params.filePath);
+      if ("error" in path) return answer(id, method, path.error);
+      if (!files?.openDocument) {
+        return answer(id, method, failure("API_UNSUPPORTED", "The host has no document viewer."));
+      }
+      const fileType = params.fileType === undefined ? undefined : readText(params.fileType, 32);
+      if (fileType === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "fileType is too long."));
+      const showMenu = params.showMenu === undefined ? undefined : params.showMenu === true;
+      Promise.resolve(files.openDocument(path.path, fileType, showMenu)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (op === "saveFileToDisk") {
+      const path = filePath(params.filePath);
+      if ("error" in path) return answer(id, method, path.error);
+      if (!files?.saveFileToDisk) {
+        return answer(id, method, failure("API_UNSUPPORTED", "saveFileToDisk is only available on desktop."));
+      }
+      Promise.resolve(files.saveFileToDisk(path.path)).then(
+        () => answer(id, method, success()),
+        (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+      );
+      return;
+    }
+    if (!files) return unavailable();
+
+    const respondAdapter = (run: () => Promise<SyncApiResult> | SyncApiResult): void => {
+      Promise.resolve()
+        .then(run)
+        .then(
+          (result) => answer(id, method, result),
+          (cause) => answer(id, method, { ok: false, error: errorFromAdapter(cause, "API_FAILED") }),
+        );
+    };
+
+    switch (op) {
+      case "access": {
+        const path = filePath(params.path, "path");
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => {
+          await files.access(path.path);
+          return success();
+        });
+        return;
+      }
+      case "appendFile":
+      case "writeFile": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const data = fileBytes(params.dataBase64);
+        if (data === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "data is not valid bytes."));
+        respondAdapter(async () => {
+          if (op === "appendFile") await files.appendFile(path.path, data);
+          else await files.writeFile(path.path, data);
+          return success();
+        });
+        return;
+      }
+      case "close": {
+        const fd = readInteger(params.fd, 0, 2 ** 31);
+        if (fd === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer."));
+        respondAdapter(async () => {
+          await files.close(fd);
+          return success();
+        });
+        return;
+      }
+      case "copyFile":
+      case "rename": {
+        const src = filePath(op === "rename" ? params.oldPath : params.srcPath, op === "rename" ? "oldPath" : "srcPath");
+        if ("error" in src) return answer(id, method, src.error);
+        const dest = filePath(op === "rename" ? params.newPath : params.destPath, op === "rename" ? "newPath" : "destPath");
+        if ("error" in dest) return answer(id, method, dest.error);
+        respondAdapter(async () => {
+          if (op === "rename") await files.rename(src.path, dest.path);
+          else await files.copyFile(src.path, dest.path);
+          return success();
+        });
+        return;
+      }
+      case "fstat":
+      case "stat": {
+        const statRespond = (stat: FileStat): SyncApiResult => success({ stat: fileStatResult(stat) });
+        if (op === "fstat") {
+          const fd = readInteger(params.fd, 0, 2 ** 31);
+          if (fd === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer."));
+          respondAdapter(async () => statRespond(await files.fstat(fd)));
+        } else {
+          const path = filePath(params.path, "path");
+          if ("error" in path) return answer(id, method, path.error);
+          const recursive = params.recursive === true;
+          respondAdapter(async () => statRespond(await files.stat(path.path, recursive)));
+        }
+        return;
+      }
+      case "ftruncate":
+      case "truncate": {
+        const length = readInteger(params.length, 0, MAX_FILE_OFFSET);
+        if (length === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "length must be a non-negative integer."));
+        if (op === "ftruncate") {
+          const fd = readInteger(params.fd, 0, 2 ** 31);
+          if (fd === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer."));
+          respondAdapter(async () => {
+            await files.ftruncate(fd, length);
+            return success();
+          });
+        } else {
+          const path = filePath(params.filePath);
+          if ("error" in path) return answer(id, method, path.error);
+          respondAdapter(async () => {
+            await files.truncate(path.path, length);
+            return success();
+          });
+        }
+        return;
+      }
+      case "getFileInfo": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const algorithm = params.digestAlgorithm === undefined ? undefined : readText(params.digestAlgorithm, 32);
+        if (algorithm === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "digestAlgorithm is too long."));
+        respondAdapter(async () => {
+          const info: FileDigestInfo = await files.getFileInfo(path.path, algorithm || undefined);
+          return success(info.digest === undefined ? { size: info.size } : { size: info.size, digest: info.digest });
+        });
+        return;
+      }
+      case "getSavedFileList": {
+        respondAdapter(async () => {
+          const list = await files.getSavedFileList();
+          return success({ fileList: list.map(savedFileResult) });
+        });
+        return;
+      }
+      case "getSavedFileInfo": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => {
+          const info = await files.getSavedFileInfo(path.path);
+          if (info === null) throw Object.assign(new Error("The saved file does not exist."), { code: "API_FAILED" });
+          return success({ size: info.size, createTime: info.createTime });
+        });
+        return;
+      }
+      case "mkdir": {
+        const path = filePath(params.dirPath, "dirPath");
+        if ("error" in path) return answer(id, method, path.error);
+        const recursive = params.recursive === true;
+        respondAdapter(async () => {
+          await files.mkdir(path.path, recursive);
+          return success();
+        });
+        return;
+      }
+      case "open": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const flag = readString(params.flag, 8);
+        if (flag === null || !OPEN_FLAGS.has(flag)) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "flag is not a supported open mode."));
+        }
+        respondAdapter(async () => success({ fd: await files.open(path.path, flag) }));
+        return;
+      }
+      case "read": {
+        const fd = readInteger(params.fd, 0, 2 ** 31);
+        const offset = fileOffset(params.offset, "offset", 0);
+        const length = readInteger(params.length, 0, MAX_FILE_BYTES);
+        const position = params.position === undefined ? undefined : fileOffset(params.position, "position", 0);
+        if (fd === null || offset === null || length === null || position === null) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "fd, offset, length and position are invalid."));
+        }
+        respondAdapter(async () => {
+          const result = await files.read(fd, new Uint8Array(offset + length), offset, length, position);
+          return fileAnswerBytes(result.buffer.slice(offset, offset + result.bytesRead), { bytesRead: result.bytesRead });
+        });
+        return;
+      }
+      case "readCompressedFile": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const algorithm = readString(params.compressionAlgorithm, 16);
+        if (algorithm === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "compressionAlgorithm is required."));
+        respondAdapter(async () => fileAnswerBytes(await files.readCompressedFile(path.path, algorithm)));
+        return;
+      }
+      case "readFile": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const position = fileOffset(params.position, "position", 0);
+        const length = fileOffset(params.length, "length", 0);
+        if (position === null || length === null) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "position or length is invalid."));
+        }
+        respondAdapter(async () =>
+          fileAnswerBytes(await files.readFile(path.path, position, length === 0 ? undefined : length)),
+        );
+        return;
+      }
+      case "readdir": {
+        const path = filePath(params.dirPath, "dirPath");
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => success({ files: await files.readdir(path.path) }));
+        return;
+      }
+      case "readZipEntry": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        const raw = params.entries;
+        let entries: "all" | ZipEntryRequest[];
+        if (raw === "all") {
+          entries = "all";
+        } else if (Array.isArray(raw) && raw.length > 0 && raw.length <= 2048) {
+          const parsed: ZipEntryRequest[] = [];
+          for (const item of raw) {
+            if (!isRecord(item)) return answer(id, method, failure("API_INVALID_ARGUMENT", "entries must be objects."));
+            const entryPath = readString(item.path, MAX_PATH_LENGTH);
+            if (entryPath === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "an entry has no path."));
+            const position = fileOffset(item.position, "position", 0);
+            const length = fileOffset(item.length, "length", 0);
+            if (position === null || length === null) {
+              return answer(id, method, failure("API_INVALID_ARGUMENT", "an entry position or length is invalid."));
+            }
+            const entry: ZipEntryRequest = { path: entryPath };
+            if (item.encoding !== undefined) {
+              const encoding = readText(item.encoding, 32);
+              if (encoding === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "an entry encoding is invalid."));
+              entry.encoding = encoding;
+            }
+            if (position !== 0) entry.position = position;
+            if (length !== 0) entry.length = length;
+            parsed.push(entry);
+          }
+          entries = parsed;
+        } else {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "entries must be \"all\" or an array."));
+        }
+        respondAdapter(async () => {
+          const table: ZipEntryTable = await files.readZipEntry(path.path, entries);
+          const out: Record<string, unknown> = {};
+          for (const [entryPath, value] of Object.entries(table)) {
+            out[entryPath] = {
+              dataBase64: base64Encode(value.data),
+              ...(value.errMsg === undefined ? {} : { errMsg: value.errMsg }),
+            };
+          }
+          return success({ entries: out });
+        });
+        return;
+      }
+      case "removeSavedFile": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => {
+          await files.removeSavedFile(path.path);
+          return success();
+        });
+        return;
+      }
+      case "rmdir": {
+        const path = filePath(params.dirPath, "dirPath");
+        if ("error" in path) return answer(id, method, path.error);
+        const recursive = params.recursive === true;
+        respondAdapter(async () => {
+          await files.rmdir(path.path, recursive);
+          return success();
+        });
+        return;
+      }
+      case "saveFile": {
+        const path = filePath(params.tempFilePath, "tempFilePath");
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => success({ savedFilePath: (await files.saveFile(path.path)).savedFilePath }));
+        return;
+      }
+      case "unlink": {
+        const path = filePath(params.filePath);
+        if ("error" in path) return answer(id, method, path.error);
+        respondAdapter(async () => {
+          await files.unlink(path.path);
+          return success();
+        });
+        return;
+      }
+      case "unzip": {
+        const zip = filePath(params.zipFilePath, "zipFilePath");
+        if ("error" in zip) return answer(id, method, zip.error);
+        const target = filePath(params.targetPath, "targetPath");
+        if ("error" in target) return answer(id, method, target.error);
+        respondAdapter(async () => {
+          await files.unzip(zip.path, target.path);
+          return success();
+        });
+        return;
+      }
+      case "write": {
+        const fd = readInteger(params.fd, 0, 2 ** 31);
+        if (fd === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer."));
+        const data = fileBytes(params.dataBase64);
+        if (data === null) return answer(id, method, failure("API_INVALID_ARGUMENT", "data is not valid bytes."));
+        const offset = fileOffset(params.offset, "offset", 0);
+        const length = readInteger(params.length, 0, data.length);
+        const position = params.position === undefined ? undefined : fileOffset(params.position, "position", 0);
+        if (offset === null || length === null || position === null || offset + length > data.length) {
+          return answer(id, method, failure("API_INVALID_ARGUMENT", "offset, length or position is invalid."));
+        }
+        respondAdapter(async () => {
+          const result = await files.write(fd, data, offset, length, position);
+          return success({ bytesWritten: result.bytesWritten });
+        });
+        return;
+      }
+      default:
+        return answer(id, method, failure("API_INVALID_ARGUMENT", "Unknown file operation."));
+    }
+  }
+
+  /** The synchronous twin, answered only by a host that provides `filesSync`. */
+  function fileSyncOperation(method: string, params: Record<string, unknown>): SyncApiResult {
+    const files = options.filesSync;
+    const op = params.op;
+    if (!files) return failure("API_UNSUPPORTED", "The host cannot run file operations synchronously.");
+    if (typeof op !== "string") return failure("API_INVALID_ARGUMENT", "op must be a file operation.");
+    const path = (value: unknown, name = "filePath"): string | SyncApiResult => {
+      const parsed = filePath(value, name);
+      return "error" in parsed ? parsed.error : parsed.path;
+    };
+    const bytes = (): Uint8Array | SyncApiResult => {
+      const data = fileBytes(params.dataBase64);
+      return data === null ? failure("API_INVALID_ARGUMENT", "data is not valid bytes.") : data;
+    };
+    try {
+      switch (op) {
+        case "accessSync": {
+          const value = path(params.path, "path");
+          if (typeof value !== "string") return value;
+          files.accessSync(value);
+          return success();
+        }
+        case "appendFileSync":
+        case "writeFileSync": {
+          const value = path(params.filePath);
+          if (typeof value !== "string") return value;
+          const data = bytes();
+          if (!(data instanceof Uint8Array)) return data;
+          if (op === "appendFileSync") files.appendFileSync(value, data);
+          else files.writeFileSync(value, data);
+          return success();
+        }
+        case "closeSync": {
+          const fd = readInteger(params.fd, 0, 2 ** 31);
+          if (fd === null) return failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer.");
+          files.closeSync(fd);
+          return success();
+        }
+        case "copyFileSync":
+        case "renameSync": {
+          const src = path(op === "renameSync" ? params.oldPath : params.srcPath, op === "renameSync" ? "oldPath" : "srcPath");
+          if (typeof src !== "string") return src;
+          const dest = path(op === "renameSync" ? params.newPath : params.destPath, op === "renameSync" ? "newPath" : "destPath");
+          if (typeof dest !== "string") return dest;
+          if (op === "renameSync") files.renameSync(src, dest);
+          else files.copyFileSync(src, dest);
+          return success();
+        }
+        case "fstatSync":
+        case "statSync": {
+          const stat = op === "fstatSync"
+            ? (() => {
+                const fd = readInteger(params.fd, 0, 2 ** 31);
+                return fd === null ? null : files.fstatSync(fd);
+              })()
+            : (() => {
+                const value = path(params.path, "path");
+                return typeof value === "string" ? files.statSync(value, params.recursive === true) : null;
+              })();
+          if (stat === null) return failure("API_INVALID_ARGUMENT", "fstatSync/statSync arguments are invalid.");
+          return success({ stat: fileStatResult(stat) });
+        }
+        case "ftruncateSync":
+        case "truncateSync": {
+          const length = readInteger(params.length, 0, MAX_FILE_OFFSET);
+          if (length === null) return failure("API_INVALID_ARGUMENT", "length must be a non-negative integer.");
+          if (op === "ftruncateSync") {
+            const fd = readInteger(params.fd, 0, 2 ** 31);
+            if (fd === null) return failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer.");
+            files.ftruncateSync(fd, length);
+          } else {
+            const value = path(params.filePath);
+            if (typeof value !== "string") return value;
+            files.truncateSync(value, length);
+          }
+          return success();
+        }
+        case "mkdirSync": {
+          const value = path(params.dirPath, "dirPath");
+          if (typeof value !== "string") return value;
+          files.mkdirSync(value, params.recursive === true);
+          return success();
+        }
+        case "openSync": {
+          const value = path(params.filePath);
+          if (typeof value !== "string") return value;
+          const flag = readString(params.flag, 8);
+          if (flag === null || !OPEN_FLAGS.has(flag)) {
+            return failure("API_INVALID_ARGUMENT", "flag is not a supported open mode.");
+          }
+          return success({ fd: files.openSync(value, flag) });
+        }
+        case "readSync": {
+          const fd = readInteger(params.fd, 0, 2 ** 31);
+          const offset = fileOffset(params.offset, "offset", 0);
+          const length = readInteger(params.length, 0, MAX_FILE_BYTES);
+          const position = params.position === undefined ? undefined : fileOffset(params.position, "position", 0);
+          if (fd === null || offset === null || length === null || position === null) {
+            return failure("API_INVALID_ARGUMENT", "fd, offset, length and position are invalid.");
+          }
+          const result = files.readSync(fd, new Uint8Array(offset + length), offset, length, position);
+          return fileAnswerBytes(result.buffer.slice(offset, offset + result.bytesRead), { bytesRead: result.bytesRead });
+        }
+        case "readCompressedFileSync": {
+          const value = path(params.filePath);
+          if (typeof value !== "string") return value;
+          const algorithm = readString(params.compressionAlgorithm, 16);
+          if (algorithm === null) return failure("API_INVALID_ARGUMENT", "compressionAlgorithm is required.");
+          return fileAnswerBytes(files.readCompressedFileSync(value, algorithm));
+        }
+        case "readFileSync": {
+          const value = path(params.filePath);
+          if (typeof value !== "string") return value;
+          const position = fileOffset(params.position, "position", 0);
+          const length = fileOffset(params.length, "length", 0);
+          if (position === null || length === null) return failure("API_INVALID_ARGUMENT", "position or length is invalid.");
+          return fileAnswerBytes(files.readFileSync(value, position, length === 0 ? undefined : length));
+        }
+        case "readdirSync": {
+          const value = path(params.dirPath, "dirPath");
+          if (typeof value !== "string") return value;
+          return success({ files: files.readdirSync(value) });
+        }
+        case "rmdirSync": {
+          const value = path(params.dirPath, "dirPath");
+          if (typeof value !== "string") return value;
+          files.rmdirSync(value, params.recursive === true);
+          return success();
+        }
+        case "saveFileSync": {
+          const value = path(params.tempFilePath, "tempFilePath");
+          if (typeof value !== "string") return value;
+          return success({ savedFilePath: files.saveFileSync(value).savedFilePath });
+        }
+        case "unlinkSync": {
+          const value = path(params.filePath);
+          if (typeof value !== "string") return value;
+          files.unlinkSync(value);
+          return success();
+        }
+        case "writeSync": {
+          const fd = readInteger(params.fd, 0, 2 ** 31);
+          if (fd === null) return failure("API_INVALID_ARGUMENT", "fd must be a non-negative integer.");
+          const data = bytes();
+          if (!(data instanceof Uint8Array)) return data;
+          const offset = fileOffset(params.offset, "offset", 0);
+          const length = readInteger(params.length, 0, data.length);
+          const position = params.position === undefined ? undefined : fileOffset(params.position, "position", 0);
+          if (offset === null || length === null || position === null || offset + length > data.length) {
+            return failure("API_INVALID_ARGUMENT", "offset, length or position is invalid.");
+          }
+          return success({ bytesWritten: files.writeSync(fd, data, offset, length, position).bytesWritten });
+        }
+        default:
+          return failure("API_INVALID_ARGUMENT", "Unknown file operation.");
+      }
+    } catch (cause) {
+      return { ok: false, error: errorFromAdapter(cause, "API_FAILED") };
+    }
   }
 
   function localServiceEvent(event: LocalServiceEvent): void {
@@ -1957,6 +2527,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           return udpOperation(id, method, params);
         case "qchat.task":
           return taskOperation(id, method, params);
+        case "qchat.fs":
+          return fileOperation(id, method, params);
         case "wx.startLocalServiceDiscovery":
           return startLocalServiceDiscovery(id, method, params);
         case "wx.stopLocalServiceDiscovery":
@@ -2062,6 +2634,8 @@ export function createApiHost(options: ApiHostOptions): ApiHost {
           }
           return { ok: true, result: rect };
         }
+        case "qchat.fs":
+          return fileSyncOperation(method, params);
         default:
           return failure("API_UNSUPPORTED");
       }

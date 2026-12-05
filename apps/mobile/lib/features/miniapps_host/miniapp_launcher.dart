@@ -26,6 +26,7 @@ import 'miniapp_exit_state.dart';
 import 'miniapp_host_screen.dart';
 import 'miniapp_installer.dart';
 import 'miniapp_js_engine.dart';
+import 'miniapp_file_system.dart';
 import 'miniapp_service_host.dart';
 import 'miniapp_telemetry.dart';
 
@@ -515,6 +516,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
               },
       ),
       storage: widget.storage,
+      fileSystem: MiniAppFileSystem(root: widget.storage.directory),
       onPageMeta: _onPageMeta,
       onExitState: (state) async {
         if (state == null) {

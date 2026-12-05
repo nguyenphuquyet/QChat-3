@@ -3310,13 +3310,19 @@ export const SDK_SOURCE = String.raw`
     var task = { taskId: "" };
     var taskId = registerTask("t", task, handlers);
     task.taskId = taskId;
-    installListeners(task, handlers, ["connect", "message", "error", "close"]);
+    installListeners(task, handlers, ["connect", "message", "error", "close", "bindWifi"]);
     task.connect = function (options) {
       var opts = options && typeof options === "object" ? options : {};
       var params = { address: requiredString(opts, "address") };
       if (opts.port !== undefined) params.port = opts.port;
       if (opts.timeout !== undefined) params.timeout = opts.timeout;
       return rawSocketCall(task, "qchat.tcp", "connect", params, opts);
+    };
+    // WeChat binds a connected socket to the Wi-Fi network. The host owns the
+    // native network object; a host without one answers API_UNSUPPORTED, and
+    // onBindWifi fires only after a real bind.
+    task.bindWifi = function (options) {
+      return rawSocketCall(task, "qchat.tcp", "bindWifi", {}, options);
     };
     task.write = function (data, options) {
       var bytes = bytesOf(data);
@@ -4281,7 +4287,542 @@ export const SDK_SOURCE = String.raw`
     throw { code: "API_UNSUPPORTED", message: "wx.createInnerAudioContext is not available in this runtime version." };
   };
   wx.getFileSystemManager = function () {
-    throw { code: "API_UNSUPPORTED", message: "wx.getFileSystemManager is not available in this runtime version." };
+    return fileSystemManager();
+  };
+
+  // --------------------------------------------------------- file system ----
+  // The page-facing manager, its Stats objects and the top-level saved-file
+  // APIs all live in the engine. Every operation crosses the single qchat.fs
+  // bridge; the host owns the sandbox and the real files, this side owns the
+  // argument shapes and the text encodings.
+  function fsEncoding(encoding) {
+    return encoding === undefined || encoding === null || encoding === ""
+      ? "utf8"
+      : String(encoding).toLowerCase();
+  }
+
+  function fsUtf8Encode(text) {
+    var bytes = [];
+    for (var index = 0; index < text.length; index += 1) {
+      var code = text.charCodeAt(index);
+      if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length) {
+        var next = text.charCodeAt(index + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          code = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+          index += 1;
+        }
+      }
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+      else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+      else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+    }
+    return bytes;
+  }
+
+  function fsUtf8Decode(bytes) {
+    var text = "";
+    var index = 0;
+    while (index < bytes.length) {
+      var first = bytes[index];
+      index += 1;
+      if (first < 0x80) {
+        text += String.fromCharCode(first);
+      } else if (first < 0xe0) {
+        text += String.fromCharCode(((first & 31) << 6) | (bytes[index] & 63));
+        index += 1;
+      } else if (first < 0xf0) {
+        text += String.fromCharCode(((first & 15) << 12) | ((bytes[index] & 63) << 6) | (bytes[index + 1] & 63));
+        index += 2;
+      } else {
+        var code = ((first & 7) << 18) | ((bytes[index] & 63) << 12) | ((bytes[index + 1] & 63) << 6) | (bytes[index + 2] & 63);
+        index += 3;
+        code -= 0x10000;
+        text += String.fromCharCode(0xd800 + (code >> 10), 0xdc00 + (code & 1023));
+      }
+    }
+    return text;
+  }
+
+  function fsEncode(text, encoding) {
+    var enc = fsEncoding(encoding);
+    var source = String(text);
+    var bytes = [];
+    var index;
+    if (enc === "utf8" || enc === "utf-8") return fsUtf8Encode(source);
+    if (enc === "base64") return base64Decode(source);
+    if (enc === "hex") {
+      for (index = 0; index + 1 < source.length; index += 2) {
+        bytes.push(parseInt(source.substr(index, 2), 16));
+      }
+      return bytes;
+    }
+    if (enc === "ucs2" || enc === "ucs-2" || enc === "utf16le" || enc === "utf-16le") {
+      for (index = 0; index < source.length; index += 1) {
+        var unit = source.charCodeAt(index);
+        bytes.push(unit & 255, (unit >> 8) & 255);
+      }
+      return bytes;
+    }
+    if (enc === "latin1" || enc === "binary") {
+      for (index = 0; index < source.length; index += 1) bytes.push(source.charCodeAt(index) & 255);
+      return bytes;
+    }
+    if (enc === "ascii") {
+      for (index = 0; index < source.length; index += 1) bytes.push(source.charCodeAt(index) & 127);
+      return bytes;
+    }
+    throw { code: "API_INVALID_ARGUMENT", message: "Unsupported encoding: " + encoding };
+  }
+
+  function fsDecode(bytes, encoding) {
+    var enc = fsEncoding(encoding);
+    var text = "";
+    var index;
+    if (enc === "utf8" || enc === "utf-8") return fsUtf8Decode(bytes);
+    if (enc === "base64") return base64Encode(bytes);
+    if (enc === "hex") {
+      for (index = 0; index < bytes.length; index += 1) {
+        text += (bytes[index] < 16 ? "0" : "") + bytes[index].toString(16);
+      }
+      return text;
+    }
+    if (enc === "ucs2" || enc === "ucs-2" || enc === "utf16le" || enc === "utf-16le") {
+      for (index = 0; index + 1 < bytes.length; index += 2) {
+        text += String.fromCharCode(bytes[index] | (bytes[index + 1] << 8));
+      }
+      return text;
+    }
+    if (enc === "latin1" || enc === "binary") {
+      for (index = 0; index < bytes.length; index += 1) text += String.fromCharCode(bytes[index]);
+      return text;
+    }
+    if (enc === "ascii") {
+      for (index = 0; index < bytes.length; index += 1) text += String.fromCharCode(bytes[index] & 127);
+      return text;
+    }
+    throw { code: "API_INVALID_ARGUMENT", message: "Unsupported encoding: " + encoding };
+  }
+
+  function fsDataBytes(data, encoding) {
+    if (typeof data === "string") return fsEncode(data, encoding);
+    return bytesOf(data);
+  }
+
+  function fsArrayBuffer(bytes) {
+    var buffer = new ArrayBuffer(bytes.length);
+    var view = new Uint8Array(buffer);
+    for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
+    return buffer;
+  }
+
+  function fsStats(stat) {
+    var value = stat && typeof stat === "object" ? stat : {};
+    var mode = typeof value.mode === "number" ? value.mode : 0;
+    return {
+      mode: mode,
+      size: typeof value.size === "number" ? value.size : 0,
+      lastAccessedTime: typeof value.lastAccessedTime === "number" ? value.lastAccessedTime : 0,
+      lastModifiedTime: typeof value.lastModifiedTime === "number" ? value.lastModifiedTime : 0,
+      isDirectory: function () { return (mode & 61440) === 16384; },
+      isFile: function () { return (mode & 61440) === 32768; }
+    };
+  }
+
+  function fsParams(op, values) {
+    return Object.assign({ op: op }, values || {});
+  }
+
+  function fsAsync(op, params, options, map) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(globalThis.__qchatCall("qchat.fs", fsParams(op, params)));
+    var mapped = promise.then(function (result) {
+      return map ? map(result && typeof result === "object" ? result : {}) : (result || {});
+    });
+    observe(mapped);
+    if (typeof opts.success === "function" || typeof opts.fail === "function" || typeof opts.complete === "function") {
+      mapped.then(function (result) {
+        if (typeof opts.success === "function") opts.success(result);
+        if (typeof opts.complete === "function") opts.complete(result);
+      }, function (error) {
+        if (typeof opts.fail === "function") opts.fail(error);
+        if (typeof opts.complete === "function") opts.complete(error);
+      });
+    }
+    return mapped;
+  }
+
+  function fsSync(op, params) {
+    return syncCall("qchat.fs", fsParams(op, params));
+  }
+
+  function fsDataParams(data, encoding) {
+    var bytes = fsDataBytes(data, encoding);
+    return { dataBase64: base64Encode(bytes), encoding: encoding };
+  }
+
+  function fsManagerReadResult(result, buffer, offset) {
+    var bytes = base64Decode(typeof result.dataBase64 === "string" ? result.dataBase64 : "");
+    if (typeof ArrayBuffer !== "undefined" && buffer instanceof ArrayBuffer) {
+      var view = new Uint8Array(buffer);
+      for (var index = 0; index < bytes.length && offset + index < view.length; index += 1) {
+        view[offset + index] = bytes[index];
+      }
+    }
+    return { bytesRead: result.bytesRead || 0, arrayBuffer: buffer, errMsg: result.errMsg };
+  }
+
+  function fsManagerReadFileResult(result, encoding) {
+    var bytes = base64Decode(typeof result.dataBase64 === "string" ? result.dataBase64 : "");
+    return {
+      data: encoding === undefined ? fsArrayBuffer(bytes) : fsDecode(bytes, encoding),
+      errMsg: result.errMsg
+    };
+  }
+
+  var fileSystemManagerValue = null;
+  function fileSystemManager() {
+    if (fileSystemManagerValue !== null) return fileSystemManagerValue;
+    var manager = {};
+
+    manager.access = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("access", { path: opts.path }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.accessSync = function (path) {
+      fsSync("accessSync", { path: path });
+    };
+    manager.appendFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("appendFile", Object.assign({ filePath: opts.filePath }, fsDataParams(opts.data, opts.encoding)), opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.appendFileSync = function (filePath, data, encoding) {
+      fsSync("appendFileSync", Object.assign({ filePath: filePath }, fsDataParams(data, encoding)));
+    };
+    manager.close = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("close", { fd: opts.fd }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.closeSync = function (fd) {
+      fsSync("closeSync", { fd: fd });
+    };
+    manager.copyFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("copyFile", { srcPath: opts.srcPath, destPath: opts.destPath }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.copyFileSync = function (srcPath, destPath) {
+      fsSync("copyFileSync", { srcPath: srcPath, destPath: destPath });
+    };
+    manager.fstat = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("fstat", { fd: opts.fd }, opts, function (result) {
+        return { stats: fsStats(result.stat), errMsg: result.errMsg };
+      });
+    };
+    manager.fstatSync = function (fd) {
+      return fsStats(fsSync("fstatSync", { fd: fd }).stat);
+    };
+    manager.ftruncate = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("ftruncate", { fd: opts.fd, length: opts.length }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.ftruncateSync = function (fd, length) {
+      fsSync("ftruncateSync", { fd: fd, length: length });
+    };
+    manager.getFileInfo = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("getFileInfo", { filePath: opts.filePath, digestAlgorithm: opts.digestAlgorithm }, opts, function (result) {
+        var value = { size: result.size || 0, errMsg: result.errMsg };
+        if (result.digest !== undefined) value.digest = result.digest;
+        return value;
+      });
+    };
+    manager.getSavedFileList = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("getSavedFileList", {}, opts, function (result) {
+        return { fileList: result.fileList || [], errMsg: result.errMsg };
+      });
+    };
+    manager.mkdir = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("mkdir", { dirPath: opts.dirPath, recursive: opts.recursive === true }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.mkdirSync = function (dirPath, recursive) {
+      fsSync("mkdirSync", { dirPath: dirPath, recursive: recursive === true });
+    };
+    manager.open = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("open", { filePath: opts.filePath, flag: opts.flag }, opts, function (result) {
+        return { fd: result.fd, errMsg: result.errMsg };
+      });
+    };
+    manager.openSync = function (filePath, flag) {
+      return fsSync("openSync", { filePath: filePath, flag: flag }).fd;
+    };
+    manager.read = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var buffer = opts.arrayBuffer;
+      var offset = typeof opts.offset === "number" ? opts.offset : 0;
+      var length = typeof opts.length === "number"
+        ? opts.length
+        : (typeof ArrayBuffer !== "undefined" && buffer instanceof ArrayBuffer ? buffer.byteLength - offset : 0);
+      if (typeof ArrayBuffer === "undefined" || !(buffer instanceof ArrayBuffer)) {
+        return rejectCall("API_INVALID_ARGUMENT", "arrayBuffer must be an ArrayBuffer.", opts);
+      }
+      var params = { fd: opts.fd, offset: offset, length: length };
+      if (typeof opts.position === "number") params.position = opts.position;
+      return fsAsync("read", params, opts, function (result) {
+        return fsManagerReadResult(result, buffer, offset);
+      });
+    };
+    manager.readSync = function (fd, arrayBuffer, offset, length, position) {
+      if (typeof ArrayBuffer === "undefined" || !(arrayBuffer instanceof ArrayBuffer)) {
+        throw { code: "API_INVALID_ARGUMENT", message: "arrayBuffer must be an ArrayBuffer." };
+      }
+      var start = typeof offset === "number" ? offset : 0;
+      var count = typeof length === "number" ? length : arrayBuffer.byteLength - start;
+      var params = { fd: fd, offset: start, length: count };
+      if (typeof position === "number") params.position = position;
+      var result = fsSync("readSync", params);
+      fsManagerReadResult(result, arrayBuffer, start);
+      return result.bytesRead || 0;
+    };
+    manager.readCompressedFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("readCompressedFile", {
+        filePath: opts.filePath,
+        compressionAlgorithm: opts.compressionAlgorithm
+      }, opts, function (result) {
+        return { data: fsArrayBuffer(base64Decode(typeof result.dataBase64 === "string" ? result.dataBase64 : "")), errMsg: result.errMsg };
+      });
+    };
+    manager.readCompressedFileSync = function (filePath, compressionAlgorithm) {
+      return fsArrayBuffer(base64Decode(fsSync("readCompressedFileSync", {
+        filePath: filePath,
+        compressionAlgorithm: compressionAlgorithm
+      }).dataBase64 || ""));
+    };
+    manager.readFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var params = { filePath: opts.filePath };
+      if (typeof opts.position === "number") params.position = opts.position;
+      if (typeof opts.length === "number") params.length = opts.length;
+      return fsAsync("readFile", params, opts, function (result) {
+        return fsManagerReadFileResult(result, opts.encoding);
+      });
+    };
+    manager.readFileSync = function (filePath, encoding, position, length) {
+      var params = { filePath: filePath };
+      if (typeof position === "number") params.position = position;
+      if (typeof length === "number") params.length = length;
+      return fsManagerReadFileResult(fsSync("readFileSync", params), encoding).data;
+    };
+    manager.readZipEntry = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var request = [];
+      var all = opts.entries === "all" ? "all" : opts.entries;
+      if (Array.isArray(all)) {
+        for (var index = 0; index < all.length; index += 1) {
+          var entry = all[index] && typeof all[index] === "object" ? all[index] : {};
+          var item = { path: entry.path };
+          if (entry.encoding !== undefined) item.encoding = entry.encoding;
+          if (typeof entry.position === "number") item.position = entry.position;
+          if (typeof entry.length === "number") item.length = entry.length;
+          request.push(item);
+        }
+      }
+      return fsAsync("readZipEntry", {
+        filePath: opts.filePath,
+        entries: all === "all" ? "all" : request,
+        encoding: opts.encoding
+      }, opts, function (result) {
+        var source = result.entries && typeof result.entries === "object" ? result.entries : {};
+        var entries = {};
+        for (var key in source) {
+          if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+          var value = source[key] && typeof source[key] === "object" ? source[key] : {};
+          var bytes = base64Decode(typeof value.dataBase64 === "string" ? value.dataBase64 : "");
+          var entryEncoding = opts.encoding;
+          if (Array.isArray(all)) {
+            for (var entryIndex = 0; entryIndex < all.length; entryIndex += 1) {
+              if (all[entryIndex] && all[entryIndex].path === key && all[entryIndex].encoding !== undefined) {
+                entryEncoding = all[entryIndex].encoding;
+              }
+            }
+          }
+          var out = { data: entryEncoding === undefined ? fsArrayBuffer(bytes) : fsDecode(bytes, entryEncoding) };
+          if (value.errMsg !== undefined) out.errMsg = value.errMsg;
+          entries[key] = out;
+        }
+        return { entries: entries, errMsg: result.errMsg };
+      });
+    };
+    manager.readdir = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("readdir", { dirPath: opts.dirPath }, opts, function (result) {
+        return { files: result.files || [], errMsg: result.errMsg };
+      });
+    };
+    manager.readdirSync = function (dirPath) {
+      return fsSync("readdirSync", { dirPath: dirPath }).files || [];
+    };
+    manager.removeSavedFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("removeSavedFile", { filePath: opts.filePath }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.rename = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("rename", { oldPath: opts.oldPath, newPath: opts.newPath }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.renameSync = function (oldPath, newPath) {
+      fsSync("renameSync", { oldPath: oldPath, newPath: newPath });
+    };
+    manager.rmdir = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("rmdir", { dirPath: opts.dirPath, recursive: opts.recursive === true }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.rmdirSync = function (dirPath, recursive) {
+      fsSync("rmdirSync", { dirPath: dirPath, recursive: recursive === true });
+    };
+    manager.saveFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("saveFile", { tempFilePath: opts.tempFilePath }, opts, function (result) {
+        return { savedFilePath: result.savedFilePath, errMsg: result.errMsg };
+      });
+    };
+    manager.saveFileSync = function (tempFilePath) {
+      return fsSync("saveFileSync", { tempFilePath: tempFilePath }).savedFilePath;
+    };
+    manager.stat = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("stat", { path: opts.path, recursive: opts.recursive === true }, opts, function (result) {
+        return { stats: fsStats(result.stat), errMsg: result.errMsg };
+      });
+    };
+    manager.statSync = function (path, recursive) {
+      return fsStats(fsSync("statSync", { path: path, recursive: recursive === true }).stat);
+    };
+    manager.truncate = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("truncate", { filePath: opts.filePath, length: opts.length }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.truncateSync = function (filePath, length) {
+      fsSync("truncateSync", { filePath: filePath, length: length });
+    };
+    manager.unlink = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("unlink", { filePath: opts.filePath }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.unlinkSync = function (filePath) {
+      fsSync("unlinkSync", { filePath: filePath });
+    };
+    manager.unzip = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("unzip", { zipFilePath: opts.zipFilePath, targetPath: opts.targetPath }, opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.write = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      var params = Object.assign({ fd: opts.fd }, fsDataParams(opts.data, opts.encoding));
+      if (typeof opts.offset === "number") params.offset = opts.offset;
+      if (typeof opts.length === "number") params.length = opts.length;
+      if (typeof opts.position === "number") params.position = opts.position;
+      return fsAsync("write", params, opts, function (result) {
+        return { bytesWritten: result.bytesWritten || 0, errMsg: result.errMsg };
+      });
+    };
+    manager.writeSync = function (fd, data, offset, length, position, encoding) {
+      var params = Object.assign({ fd: fd }, fsDataParams(data, encoding));
+      if (typeof offset === "number") params.offset = offset;
+      if (typeof length === "number") params.length = length;
+      if (typeof position === "number") params.position = position;
+      return fsSync("writeSync", params).bytesWritten || 0;
+    };
+    manager.writeFile = function (options) {
+      var opts = options && typeof options === "object" ? options : {};
+      return fsAsync("writeFile", Object.assign({ filePath: opts.filePath }, fsDataParams(opts.data, opts.encoding)), opts, function (result) {
+        return { errMsg: result.errMsg };
+      });
+    };
+    manager.writeFileSync = function (filePath, data, encoding) {
+      fsSync("writeFileSync", Object.assign({ filePath: filePath }, fsDataParams(data, encoding)));
+    };
+
+    fileSystemManagerValue = manager;
+    return manager;
+  }
+
+  // Top-level saved-file APIs. They share the manager's qchat.fs operations.
+  wx.saveFile = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("saveFile", { tempFilePath: opts.tempFilePath }, opts, function (result) {
+      return { savedFilePath: result.savedFilePath, errMsg: result.errMsg };
+    });
+  };
+  wx.getSavedFileList = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("getSavedFileList", {}, opts, function (result) {
+      return { fileList: result.fileList || [], errMsg: result.errMsg };
+    });
+  };
+  wx.getSavedFileInfo = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("getSavedFileInfo", { filePath: opts.filePath }, opts, function (result) {
+      return { size: result.size || 0, createTime: result.createTime || 0, errMsg: result.errMsg };
+    });
+  };
+  wx.removeSavedFile = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("removeSavedFile", { filePath: opts.filePath }, opts, function (result) {
+      return { errMsg: result.errMsg };
+    });
+  };
+  wx.getFileInfo = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("getFileInfo", { filePath: opts.filePath, digestAlgorithm: opts.digestAlgorithm }, opts, function (result) {
+      var value = { size: result.size || 0, errMsg: result.errMsg };
+      if (result.digest !== undefined) value.digest = result.digest;
+      return value;
+    });
+  };
+  wx.openDocument = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("openDocument", {
+      filePath: opts.filePath,
+      fileType: opts.fileType,
+      showMenu: opts.showMenu === true
+    }, opts, function (result) {
+      return { errMsg: result.errMsg };
+    });
+  };
+  wx.saveFileToDisk = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    return fsAsync("saveFileToDisk", { filePath: opts.filePath }, opts, function (result) {
+      return { errMsg: result.errMsg };
+    });
   };
 
   wx.getSystemInfoSync = function () {

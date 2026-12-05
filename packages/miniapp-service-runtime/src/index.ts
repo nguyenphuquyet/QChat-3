@@ -55,6 +55,7 @@ export * from "./storage.js";
 export * from "./network.js";
 export * from "./net.js";
 export * from "./mdns.js";
+export * from "./file-system.js";
 export * from "./navigation.js";
 export * from "./adapter-error.js";
 export * from "./clipboard.js";

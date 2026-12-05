@@ -74,6 +74,32 @@ function createHarness(): Harness {
       if (method === "wx.getMenuButtonBoundingClientRect") {
         return JSON.stringify({ ok: true, result: { width: 87, height: 32, top: 26, right: 368, bottom: 58, left: 281 } });
       }
+      if (method === "qchat.fs") {
+        const op = params.op;
+        const filePath = String(params.path ?? params.filePath ?? params.dirPath ?? params.tempFilePath ?? "");
+        if (op === "writeFileSync" || op === "appendFileSync") {
+          const bytes = Buffer.from(String(params.dataBase64 ?? ""), "base64");
+          const previous = op === "appendFileSync" ? Buffer.from(store.get(`fs:${filePath}`) ?? "", "base64") : Buffer.alloc(0);
+          store.set(`fs:${filePath}`, Buffer.concat([previous, bytes]).toString("base64"));
+          return JSON.stringify({ ok: true, result: {} });
+        }
+        if (op === "readFileSync") {
+          const raw = store.get(`fs:${filePath}`);
+          if (raw === undefined) return JSON.stringify({ ok: false, error: { code: "API_FAILED", message: "missing" } });
+          return JSON.stringify({ ok: true, result: { dataBase64: raw } });
+        }
+        if (op === "readdirSync") {
+          return JSON.stringify({ ok: true, result: { files: ["a.txt", "b.txt"] } });
+        }
+        if (op === "statSync" || op === "fstatSync") {
+          return JSON.stringify({ ok: true, result: { stat: { mode: 0o100644, size: 3, lastAccessedTime: 1, lastModifiedTime: 2 } } });
+        }
+        if (op === "unlinkSync") {
+          store.delete(`fs:${filePath}`);
+          return JSON.stringify({ ok: true, result: {} });
+        }
+        return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "no" } });
+      }
       return JSON.stringify({ ok: false, error: { code: "API_UNSUPPORTED", message: "no" } });
     },
   };
@@ -423,7 +449,7 @@ test("menu button rectangle is read synchronously", () => {
   });
 });
 
-test("audio and file manager fail loudly instead of returning a stub", () => {
+test("audio fails loudly instead of returning a stub", () => {
   const h = createHarness();
   assert.equal(
     h.read<string>(
@@ -432,8 +458,17 @@ test("audio and file manager fail loudly instead of returning a stub", () => {
     "API_UNSUPPORTED",
   );
   assert.equal(
-    h.read<string>(`(function () { try { wx.getFileSystemManager(); return "returned"; } catch (error) { return error.code; } })()`),
-    "API_UNSUPPORTED",
+    h.read<string>(
+      `(function () {
+        var manager = wx.getFileSystemManager();
+        var names = ["readFile", "writeFile", "writeFileSync", "open", "stat", "readdir", "unzip", "readZipEntry", "getSavedFileList", "saveFile"];
+        for (var index = 0; index < names.length; index += 1) {
+          if (typeof manager[names[index]] !== "function") return "missing " + names[index];
+        }
+        return "ok";
+      })()`,
+    ),
+    "ok",
   );
 });
 
@@ -2585,6 +2620,8 @@ test("raw TCP and UDP sockets post bridge calls and decode binary messages", asy
     __net.tcp.onMessage(function (res) { __net.messages.push(Array.from(new Uint8Array(res.message))); });
     __net.tcp.offMessage();
     __net.tcp.onMessage(function (res) { __net.messages.push(Array.from(new Uint8Array(res.message))); });
+    __net.bound = false;
+    __net.tcp.onBindWifi(function () { __net.bound = true; });
   `);
 
   const createTcp = h.messages[h.messages.length - 2]!;
@@ -2620,6 +2657,14 @@ test("raw TCP and UDP sockets post bridge calls and decode binary messages", asy
   await settle();
   const write = h.messages[h.messages.length - 1]!;
   assert.deepEqual(write.payload.params, { socketId: "t1", op: "write", data: "cGluZw==" });
+
+  h.evaluate(`__net.tcp.bindWifi();`);
+  await settle();
+  const bindWifi = h.messages[h.messages.length - 1]!;
+  assert.equal(bindWifi.payload.method, "qchat.tcp");
+  assert.deepEqual(bindWifi.payload.params, { socketId: "t1", op: "bindWifi" });
+  h.engine.evaluate(`__qchatTaskEvent("t1", "bindWifi", "{}")`, "task.js");
+  assert.equal(h.read("__net.bound"), true);
 
   h.evaluate(`__net.bindPort = __net.udp.bind({ port: 0 });`);
   await settle();
@@ -3053,4 +3098,84 @@ test("extra.apiList caches a supported API result with fromCache", async () => {
     authSetting: { "scope.userLocation": true },
     fromCache: true,
   });
+});
+
+test("file manager writes, reads and encodes through qchat.fs", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__write = null;
+    globalThis.__read = null;
+    wx.getFileSystemManager().writeFile({
+      filePath: "wxfile://usr/a.txt",
+      data: "\u0041\u00e9",
+      encoding: "utf8",
+      success: function (res) { globalThis.__write = res; },
+    });
+  `);
+  await settle();
+  const write = bridgeRequests(h).find((entry) => entry.method === "qchat.fs");
+  assert.ok(write);
+  assert.equal(write.params.op, "writeFile");
+  assert.equal(write.params.filePath, "wxfile://usr/a.txt");
+  assert.equal(write.params.dataBase64, Buffer.from("\u0041\u00e9", "utf8").toString("base64"));
+  h.respond(write.id, { ok: true, result: {} });
+  await settle();
+  assert.equal(h.read<boolean>("__write !== null"), true);
+
+  h.evaluate(`
+    wx.getFileSystemManager().readFile({
+      filePath: "wxfile://usr/a.txt",
+      encoding: "utf8",
+      success: function (res) { globalThis.__read = res; },
+    });
+  `);
+  await settle();
+  const read = bridgeRequests(h).filter((entry) => entry.method === "qchat.fs").at(-1);
+  assert.ok(read);
+  assert.equal(read.params.op, "readFile");
+  h.respond(read.id, { ok: true, result: { dataBase64: Buffer.from("\u0041\u00e9", "utf8").toString("base64") } });
+  await settle();
+  assert.equal(h.read<string>("__read.data"), "\u0041\u00e9");
+});
+
+test("file manager sync methods cross qchat.fs and build Stats", () => {
+  const h = createHarness();
+  h.evaluate(`wx.getFileSystemManager().writeFileSync("wxfile://usr/b.bin", "4869", "hex");`);
+  assert.equal(h.store.get("fs:wxfile://usr/b.bin"), Buffer.from("Hi", "utf8").toString("base64"));
+
+  h.evaluate(`globalThis.__hex = wx.getFileSystemManager().readFileSync("wxfile://usr/b.bin", "hex");`);
+  assert.equal(h.read<string>("__hex"), "4869");
+
+  const stats = plain<Record<string, unknown>>(h.read("wx.getFileSystemManager().statSync('wxfile://usr/b.bin')"));
+  assert.equal((stats as { size: number }).size, 3);
+  assert.deepEqual(plain<string[]>(h.read("wx.getFileSystemManager().readdirSync('wxfile://usr')")), ["a.txt", "b.txt"]);
+});
+
+test("file manager decodes zip entries and reports a missing one", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__zip = null;
+    wx.getFileSystemManager().readZipEntry({
+      filePath: "wxfile://usr/a.zip",
+      entries: [{ path: "a.txt" }, { path: "missing.txt" }],
+      encoding: "utf8",
+      success: function (res) { globalThis.__zip = res; },
+    });
+  `);
+  await settle();
+  const request = bridgeRequests(h).filter((entry) => entry.method === "qchat.fs").at(-1);
+  assert.ok(request);
+  assert.deepEqual(request.params.entries, [{ path: "a.txt" }, { path: "missing.txt" }]);
+  h.respond(request.id, {
+    ok: true,
+    result: {
+      entries: {
+        "a.txt": { dataBase64: Buffer.from("hello", "utf8").toString("base64") },
+        "missing.txt": { dataBase64: "", errMsg: "the entry does not exist." },
+      },
+    },
+  });
+  await settle();
+  assert.equal(h.read<string>("__zip.entries['a.txt'].data"), "hello");
+  assert.equal(h.read<string>("__zip.entries['missing.txt'].errMsg"), "the entry does not exist.");
 });

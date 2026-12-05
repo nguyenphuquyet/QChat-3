@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/features/miniapps_host/miniapp_exit_state.dart';
+import 'package:qchat/features/miniapps_host/miniapp_file_system.dart';
 import 'package:qchat/features/miniapps_host/miniapp_js_engine.dart';
 import 'package:qchat/features/miniapps_host/miniapp_mdns.dart';
 import 'package:qchat/features/miniapps_host/miniapp_network.dart';
@@ -152,6 +153,7 @@ class _Harness {
     MiniAppTcpClient? tcp,
     MiniAppUdpClient? udp,
     MiniAppMdns? mdns,
+    MiniAppFileSystem? fileSystem,
   }) : fake = _FakeHost(responder: responder) {
     config = MiniAppHostConfig(
       appId: 'com.example.hello',
@@ -179,6 +181,7 @@ class _Harness {
       tcp: tcp,
       udp: udp,
       mdns: mdns,
+      fileSystem: fileSystem,
     );
     bridge = MiniAppHostBridge(
       send: (message) async => sent.add(message),
@@ -1427,6 +1430,54 @@ void main() {
     expect(_responseFor(h, 't3')['ok'], isTrue);
   });
 
+  test('qchat.tcp bindWifi refuses without a native network bridge', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((client) => client.listen((_) {}));
+
+    final h = _Harness(
+      tcp: MiniAppTcpClient(),
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('t1', 'qchat.tcp', <String, Object?>{
+                'socketId': 't1',
+                'op': 'connect',
+                'address': '127.0.0.1',
+                'port': server.port,
+                'timeout': 2000,
+              }),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'bind') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('t2', 'qchat.tcp', <String, Object?>{
+                'socketId': 't1',
+                'op': 'bindWifi',
+              }),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+    expect(_responseFor(h, 't1')['ok'], isTrue);
+
+    await h.host.event(<String, Object?>{'handler': 'bind', 'type': 'tap'});
+    await _settle();
+    final response = _responseFor(h, 't2');
+    expect(response['ok'], isFalse);
+    final error = response['error']! as Map<String, Object?>;
+    expect(error['code'], 'API_UNSUPPORTED');
+    expect(_taskEvent(h, 'bindWifi'), isNull);
+  });
+
   test('qchat.tcp reports a refused connection instead of a fake connect',
       () async {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -1775,5 +1826,145 @@ void main() {
     expect(invalidError['code'], 'API_INVALID_ARGUMENT');
     expect(invalidError['message'], 'serviceType is invalid.');
     expect(mdns.starts, isEmpty);
+  });
+
+  test('qchat.fs writes and reads inside the app sandbox', () async {
+    final root = await Directory.systemTemp.createTemp('qchat-fs-host');
+    addTearDown(() => root.delete(recursive: true));
+    final files = MiniAppFileSystem(root: root.path);
+    final h = _Harness(
+      fileSystem: files,
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('m1', 'qchat.fs', <String, Object?>{
+                'op': 'mkdir',
+                'dirPath': 'usr/docs',
+                'recursive': true,
+              }),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'write') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('m2', 'qchat.fs', <String, Object?>{
+                'op': 'writeFile',
+                'filePath': 'usr/docs/a.txt',
+                'dataBase64': base64Encode(utf8.encode('hello')),
+              }),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'read') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('m3', 'qchat.fs', <String, Object?>{
+                'op': 'readFile',
+                'filePath': 'usr/docs/a.txt',
+              }),
+              _hostRequest('m4', 'qchat.fs', <String, Object?>{
+                'op': 'readFile',
+                'filePath': 'usr/missing.txt',
+              }),
+            ],
+          );
+        }
+        if (name == 'event' && payload['handler'] == 'escape') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('m5', 'qchat.fs', <String, Object?>{
+                'op': 'readFile',
+                'filePath': '../outside.txt',
+              }),
+              _hostRequest('m6', 'qchat.fs', <String, Object?>{
+                'op': 'openDocument',
+                'filePath': 'usr/docs/a.txt',
+              }),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    expect(_responseFor(h, 'm1')['ok'], isTrue);
+    expect(Directory('${root.path}/usr/docs').existsSync(), isTrue);
+
+    await h.host.event(<String, Object?>{'handler': 'write', 'type': 'tap'});
+    await _settle();
+    expect(_responseFor(h, 'm2')['ok'], isTrue);
+    expect(File('${root.path}/usr/docs/a.txt').readAsStringSync(), 'hello');
+
+    await h.host.event(<String, Object?>{'handler': 'read', 'type': 'tap'});
+    await _settle();
+    final read = _responseFor(h, 'm3');
+    expect(read['ok'], isTrue);
+    expect(
+      (read['result']! as Map<String, Object?>)['dataBase64'],
+      base64Encode(utf8.encode('hello')),
+    );
+    final missing = _responseFor(h, 'm4');
+    expect(missing['ok'], isFalse);
+    expect(
+      (missing['error']! as Map<String, Object?>)['code'],
+      'API_FAILED',
+    );
+
+    await h.host.event(<String, Object?>{'handler': 'escape', 'type': 'tap'});
+    await _settle();
+    final escape = _responseFor(h, 'm5');
+    expect(escape['ok'], isFalse);
+    expect(
+      (escape['error']! as Map<String, Object?>)['code'],
+      'API_INVALID_ARGUMENT',
+    );
+    final viewer = _responseFor(h, 'm6');
+    expect(viewer['ok'], isFalse);
+    expect(
+      (viewer['error']! as Map<String, Object?>)['code'],
+      'API_UNSUPPORTED',
+    );
+
+    // The session teardown closes the descriptors the manager left open.
+    final opened = await files.handle(<String, Object?>{
+      'op': 'open',
+      'filePath': 'usr/docs/a.txt',
+      'flag': 'r',
+    });
+    expect(opened['fd'], isA<int>());
+    await h.dispose();
+  });
+
+  test('qchat.fs is unsupported when the host has no sandbox', () async {
+    final h = _Harness(
+      responder: (name, payload) {
+        if (name == 'open') {
+          return _envelope(
+            messages: <Object?>[
+              _hostRequest('m1', 'qchat.fs', <String, Object?>{
+                'op': 'readFile',
+                'filePath': 'usr/a.txt',
+              }),
+            ],
+          );
+        }
+        return _envelope();
+      },
+    );
+    await h.host.start(h.bridge);
+    addTearDown(h.dispose);
+    await _settle();
+
+    final response = _responseFor(h, 'm1');
+    expect(response['ok'], isFalse);
+    expect(
+      (response['error']! as Map<String, Object?>)['code'],
+      'API_UNSUPPORTED',
+    );
   });
 }
