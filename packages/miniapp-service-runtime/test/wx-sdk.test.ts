@@ -1322,3 +1322,39 @@ test("batch storage rejects a malformed list and fails the async call", async ()
   assert.equal(h.read("__batchFail"), "API_INVALID_ARGUMENT");
   assert.equal(h.read("__batchComplete"), 1);
 });
+
+test("getRendererUserAgent resolves the string the WebView reports", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__ua = "pending";
+    globalThis.__uaCallbacks = [];
+    wx.getRendererUserAgent({
+      success: function (res) { __uaCallbacks.push(["success", res]); },
+      fail: function (error) { __uaCallbacks.push(["fail", error.code]); },
+      complete: function (res) { __uaCallbacks.push(["complete", res]); },
+    }).then(function (userAgent) { globalThis.__ua = userAgent; }, function () { globalThis.__ua = "rejected"; });
+  `);
+  await settle();
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "wx.getRendererUserAgent");
+  h.respond(String(request?.payload.id), { ok: true, result: { userAgent: "Mozilla/5.0 (Test WebView)" } });
+  await settle();
+  await settle();
+  assert.equal(h.read("__ua"), "Mozilla/5.0 (Test WebView)");
+  assert.deepEqual(plain(h.read("__uaCallbacks")), [
+    ["success", { userAgent: "Mozilla/5.0 (Test WebView)" }],
+    ["complete", { userAgent: "Mozilla/5.0 (Test WebView)" }],
+  ]);
+
+  // A reply without a UserAgent fails instead of returning an empty string.
+  h.evaluate(`
+    globalThis.__uaError = "pending";
+    wx.getRendererUserAgent().then(function () { globalThis.__uaError = "resolved"; }, function (error) { globalThis.__uaError = error.code; });
+  `);
+  await settle();
+  const empty = h.messages.at(-1);
+  h.respond(String(empty?.payload.id), { ok: true, result: {} });
+  await settle();
+  await settle();
+  assert.equal(h.read("__uaError"), "API_FAILED");
+});

@@ -87,6 +87,7 @@ function setup(
     innerWidth?: number;
     innerHeight?: number;
   },
+  userAgent?: string,
 ): Setup {
   const page = createFakePage();
   const sent: BridgeEvent[] = [];
@@ -95,6 +96,7 @@ function setup(
     root: page.root,
     binding,
     ...(window ? { window } : {}),
+    ...(userAgent === undefined ? {} : { userAgent }),
     send: send ?? ((message) => sent.push(message)),
     now: () => 42,
   });
@@ -1841,4 +1843,60 @@ test("view.command font loads a FontFace and reports the real load result", asyn
     if (savedFontFace === undefined) delete globals.FontFace;
     else globals.FontFace = savedFontFace;
   }
+});
+
+test("view.command system reports the WebView UserAgent or fails honestly", async () => {
+  const { sent, client } = setup(undefined, undefined, "Mozilla/5.0 (QChat WebView)");
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c1",
+        tag: "system",
+        target: "",
+        command: "userAgent",
+        params: {},
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  assert.deepEqual(commandReplies(sent).at(-1), {
+    commandId: "c1",
+    ok: true,
+    result: { userAgent: "Mozilla/5.0 (QChat WebView)" },
+  });
+
+  // A WebView with no UserAgent says so instead of returning an empty string.
+  const empty = setup(undefined, undefined, "");
+  ok(
+    empty.client.receive(
+      event("view.command", {
+        commandId: "c2",
+        tag: "system",
+        target: "",
+        command: "userAgent",
+        params: {},
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const unsupported = commandReplies(empty.sent).at(-1);
+  assert.equal(unsupported?.ok, false);
+  assert.equal((unsupported?.error as Record<string, unknown>).code, "API_UNSUPPORTED");
+
+  // An unknown system command is a protocol error, not a silent success.
+  ok(
+    empty.client.receive(
+      event("view.command", {
+        commandId: "c3",
+        tag: "system",
+        target: "",
+        command: "battery",
+        params: {},
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  const unknown = commandReplies(empty.sent).at(-1);
+  assert.equal(unknown?.ok, false);
+  assert.equal((unknown?.error as Record<string, unknown>).code, "VIEW_COMMAND_FAILED");
 });

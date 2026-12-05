@@ -2531,6 +2531,29 @@ export const SDK_SOURCE = String.raw`
   wx.getWindowInfo = function () {
     return syncCall("wx.getWindowInfo", {});
   };
+  // The WebView owns the renderer, so only it can report the UserAgent. The
+  // device host forwards this as a system view command; a WebView that
+  // answers nothing fails instead of inventing a string. WeChat's Promise form
+  // resolves to the string while the invoke form receives { userAgent }.
+  wx.getRendererUserAgent = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(asyncCall("wx.getRendererUserAgent", {}).then(function (result) {
+      var userAgent = result && result.userAgent;
+      if (typeof userAgent !== "string" || userAgent.length === 0) {
+        throw { code: "API_FAILED", message: "The WebView did not report a UserAgent." };
+      }
+      return userAgent;
+    }));
+    promise.then(function (userAgent) {
+      var value = { userAgent: userAgent };
+      if (typeof opts.success === "function") opts.success(value);
+      if (typeof opts.complete === "function") opts.complete(value);
+    }, function (error) {
+      if (typeof opts.fail === "function") opts.fail(error);
+      if (typeof opts.complete === "function") opts.complete(error);
+    });
+    return promise;
+  };
   wx.createSelectorQuery = function () {
     var queries = [];
     var query = {};

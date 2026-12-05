@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 165 | pass |
+| `@qchat/miniapp-service-runtime` | 166 | pass |
 | `@qchat/miniapp-view-runtime` | 117 | pass |
-| `@qchat/miniapp-view-web` | 70 | pass |
-| `@qchat/miniapp-device-host` | 60 | pass |
+| `@qchat/miniapp-view-web` | 71 | pass |
+| `@qchat/miniapp-device-host` | 61 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **703** | **fail 0** |
+| **Tổng** | **706** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -156,7 +156,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | Section | Tổng | VERIFIED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 1 | 5 | 2 | 0 | 2 | 1 |
-| 1. Cơ bản | 117 | 74 | 11 | 28 | 3 | 0 | 1 | 0 |
+| 1. Cơ bản | 117 | 75 | 11 | 27 | 3 | 0 | 1 | 0 |
 | 2. Route | 49 | 11 | 0 | 1 | 4 | 8 | 25 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 33 | 5 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 57 | 0 | 0 | 0 | 0 |
@@ -168,7 +168,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
 | 12. WXML & Third-party | 33 | 15 | 1 | 12 | 0 | 2 | 2 | 1 |
-| **Tổng** | **928** | **308** | **13** | **466** | **42** | **35** | **61** | **3** |
+| **Tổng** | **928** | **309** | **13** | **465** | **42** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -200,7 +200,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   (`wx.setBackgroundColor`/`wx.setBackgroundTextStyle`) cũng do WebView vẽ;
   pull-down refresh (indicator và gesture) cũng nằm trong WebView.
 - **System**: system/device/app/window info, setting, authorize setting,
-  account info, launch/enter options, `canIUse`, base64.
+  account info, launch/enter options, `canIUse`, base64; `wx.getRendererUserAgent`
+  trả đúng UserAgent do WebView báo qua `system` view command.
 - **Console**: `log`/`info`/`debug`/`warn`/`error` và `group`/`groupEnd` do
   engine cài, mỗi dòng đi tới host thành message `console` có level.
 - **Idle**: `wx.requestIdleCallback`/`wx.cancelIdleCallback` chạy trên timer có
@@ -238,6 +239,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `createMediaQueryObserver` luôn `matches: false` trên engine không có `window` | UI responsive theo media query không đổi | `PARTIAL` |
 | Canvas legacy pattern chỉ nhận nguồn ảnh dạng chuỗi | `createPattern` không nhận canvas/`ImageData`, và WebView không có `createPattern` thì action fail `CANVAS_UNSUPPORTED_METHOD` | Đã xong cho nguồn ảnh; chưa xác minh trên thiết bị |
 | Batch storage chỉ atomic theo từng key | Lô lỗi giữa đường để lại các key đã ghi trước đó; async `wx.batchGetStorage` trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload, `dataList` theo thứ tự `keyList` và rỗng cho key thiếu | Cố ý; ghi trong PROGRESS B |
+| `wx.getRendererUserAgent` trả nguyên văn UA của WebView | Không chuẩn hoá/không ghép thêm; WebView không có UserAgent thì `API_UNSUPPORTED`, reply thiếu chuỗi thì `API_FAILED`; promise trả chuỗi, invoke trả `{ userAgent }` | Đã ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, ...) | Không có renderer Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |

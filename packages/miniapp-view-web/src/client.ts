@@ -101,6 +101,11 @@ export interface ViewClientOptions {
   };
   now?: () => number;
   maxNodes?: number;
+  /**
+   * The UserAgent `wx.getRendererUserAgent` reports. Absent reads
+   * `globalThis.navigator.userAgent`, which is what a real WebView has.
+   */
+  userAgent?: string;
 }
 
 export interface ViewClient {
@@ -824,6 +829,13 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return isRecord(cause) && typeof cause.message === "string" ? cause.message : fallback;
   }
 
+  /** The renderer UserAgent, from the option or the WebView's own navigator. */
+  function readUserAgent(): string {
+    if (typeof options.userAgent === "string") return options.userAgent;
+    const nav = (globalThis as { navigator?: { userAgent?: unknown } }).navigator;
+    return nav && typeof nav.userAgent === "string" ? nav.userAgent : "";
+  }
+
   /**
    * `wx.loadFontFace`: the WebView owns the font, so this loads it with
    * FontFace and answers only once the file is ready. A WebView without
@@ -888,6 +900,26 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
   }
 
   function runCommandUnchecked(command: ViewCommand): Promise<ViewCommandReply> {
+    if (command.tag === "system") {
+      // `wx.getRendererUserAgent`. The WebView is the only owner of the real
+      // UserAgent, so this answers with it or fails; it never invents one.
+      if (command.command !== "userAgent") {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: false,
+          error: { code: "VIEW_COMMAND_FAILED", message: `unknown system command ${command.command}.` },
+        });
+      }
+      const userAgent = readUserAgent();
+      if (userAgent.length === 0) {
+        return Promise.resolve({
+          commandId: command.commandId,
+          ok: false,
+          error: { code: "API_UNSUPPORTED", message: "This WebView reports no UserAgent." },
+        });
+      }
+      return Promise.resolve({ commandId: command.commandId, ok: true, result: { userAgent } });
+    }
     if (command.tag === "overlay") {
       return runOverlayCommand(command).then((outcome) =>
         outcome.ok

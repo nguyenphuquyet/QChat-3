@@ -887,6 +887,23 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
     milestone: "M7",
   },
   {
+    name: "wx.getRendererUserAgent",
+    summary: "Return the UserAgent the WebView reports for this Mini App.",
+    params: [
+      p("success", "function", false, "Called with { userAgent }."),
+      p("fail", "function", false, "Called when the WebView reports no UserAgent."),
+      p("complete", "function", false, "Called on success and failure."),
+    ],
+    result: "string",
+    calling: "callback",
+    promise: true,
+    permission: null,
+    platforms: ["android", "ios"],
+    errors: ["API_FAILED", "API_UNSUPPORTED"],
+    status: "Supported",
+    milestone: "M7",
+  },
+  {
     name: "wx.createSelectorQuery",
     summary: "Measure and inspect rendered nodes inside the WebView.",
     params: [],

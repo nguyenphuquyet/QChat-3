@@ -497,6 +497,23 @@
         "wx.batchSetStorage", "wx.batchSetStorageSync",
         "wx.batchGetStorage", "wx.batchGetStorageSync"
       ]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chưa xác minh trên thiết bị; giá trị là đúng chuỗi navigator.userAgent của WebView, QChat không chuẩn hoá; WebView không có UserAgent thì trả API_UNSUPPORTED, promise trả chuỗi còn invoke trả { userAgent }.",
+      "names": ["wx.getRendererUserAgent"]
     }
   ],
   "statusGroups": [

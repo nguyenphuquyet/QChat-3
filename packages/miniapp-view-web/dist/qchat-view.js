@@ -270,7 +270,8 @@ var QChatView = (() => {
     "navigator",
     "overlay",
     "page",
-    "query"
+    "query",
+    "system"
   ];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
@@ -2561,6 +2562,11 @@ var QChatView = (() => {
     function errorMessageOf(cause, fallback) {
       return isRecord(cause) && typeof cause.message === "string" ? cause.message : fallback;
     }
+    function readUserAgent() {
+      if (typeof options.userAgent === "string") return options.userAgent;
+      const nav = globalThis.navigator;
+      return nav && typeof nav.userAgent === "string" ? nav.userAgent : "";
+    }
     async function runFontCommand(command) {
       if (command.command !== "loadFontFace") {
         return overlayFailure("unknown font command ".concat(command.command, "."));
@@ -2605,6 +2611,24 @@ var QChatView = (() => {
       }
     }
     function runCommandUnchecked(command) {
+      if (command.tag === "system") {
+        if (command.command !== "userAgent") {
+          return Promise.resolve({
+            commandId: command.commandId,
+            ok: false,
+            error: { code: "VIEW_COMMAND_FAILED", message: "unknown system command ".concat(command.command, ".") }
+          });
+        }
+        const userAgent = readUserAgent();
+        if (userAgent.length === 0) {
+          return Promise.resolve({
+            commandId: command.commandId,
+            ok: false,
+            error: { code: "API_UNSUPPORTED", message: "This WebView reports no UserAgent." }
+          });
+        }
+        return Promise.resolve({ commandId: command.commandId, ok: true, result: { userAgent } });
+      }
       if (command.tag === "overlay") {
         return runOverlayCommand(command).then(
           (outcome) => outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }

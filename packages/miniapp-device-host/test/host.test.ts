@@ -198,6 +198,31 @@ function batchFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that asks the WebView for its UserAgent. */
+function userAgentFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><button bindtap="onAgent">Agent</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({
+      data: { note: "" },
+      onAgent() {
+        wx.getRendererUserAgent({
+          success: (res) => this.setData({ note: "ua:" + res.userAgent }),
+          fail: (error) => this.setData({ note: "fail:" + error.code }),
+        });
+      }
+    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`user agent fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -507,6 +532,56 @@ test("batch storage writes and reads several keys in one call", async () => {
   );
   const asyncWrite = flushed.messages.find((entry) => entry.kind === "storage.write");
   assert.deepEqual(asyncWrite?.payload, { op: "set", key: "c", value: 3 });
+});
+
+test("wx.getRendererUserAgent waits for the WebView UserAgent", async () => {
+  const device = createDeviceHost(config({ files: userAgentFixture() }));
+  must(device.command("open", {}));
+
+  // The page call stays pending until the renderer answers.
+  const pending = must(device.command("event", tap("onAgent")));
+  const command = pending.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system",
+  );
+  assert.ok(command, "expected a system view.command");
+  const payload = command.payload as OverlayCommand;
+  assert.equal(payload.command, "userAgent");
+  assert.deepEqual(payload.params, {});
+  assert.equal(pending.messages.some((entry) => entry.kind === "view.render"), false);
+
+  // The WebView is the owner of the string; the page gets exactly that value.
+  must(
+    device.command(
+      "event",
+      commandReply(payload.commandId, { ok: true, result: { userAgent: "Mozilla/5.0 (QChat)" } }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(
+    patchedText(must(device.command("timers", { now: Date.now() }))),
+    ["ua:Mozilla/5.0 (QChat)"],
+  );
+
+  // A WebView with no UserAgent fails the page call instead of returning "".
+  const second = must(device.command("event", tap("onAgent")));
+  const secondCommand = second.messages.find(
+    (entry) => entry.kind === "view.command" && (entry.payload as { tag?: string }).tag === "system",
+  );
+  assert.ok(secondCommand);
+  must(
+    device.command(
+      "event",
+      commandReply((secondCommand.payload as OverlayCommand).commandId, {
+        ok: false,
+        error: { code: "API_UNSUPPORTED", message: "This WebView reports no UserAgent." },
+      }),
+    ),
+  );
+  await settle();
+  assert.deepEqual(
+    patchedText(must(device.command("timers", { now: Date.now() }))),
+    ["fail:API_UNSUPPORTED"],
+  );
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

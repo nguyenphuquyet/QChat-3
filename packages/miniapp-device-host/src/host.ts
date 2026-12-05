@@ -1018,6 +1018,10 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       const args = isRecord(params.params) ? params.params : {};
       return { command: { commandId, tag: "map", target, command: verb, params: args } };
     }
+    // The WebView owns the renderer, so the UserAgent can only come from it.
+    if (method === "wx.getRendererUserAgent") {
+      return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
+    }
     return null;
   }
 

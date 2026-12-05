@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-04 — commit a79f0c0
+Generated: 2026-12-05 — commit 443395c
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 308 |
+| VERIFIED | 309 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 466 |
+| MISSING | 465 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Generated: 2026-12-04 — commit a79f0c0
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-04 — commit a79f0c0
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 | 0 |
@@ -67,12 +67,11 @@ Generated: 2026-12-04 — commit a79f0c0
 
 </details>
 
-<details><summary>PHASE 2: 28 MISSING</summary>
+<details><summary>PHASE 2: 27 MISSING</summary>
 
 - `wx.env`
 - `wx.openSystemBluetoothSetting`
 - `wx.openAppAuthorizeSetting`
-- `wx.getRendererUserAgent`
 - `wx.getDeviceBenchmarkInfo`
 - `wx.updateWeChatApp`
 - `wx.getPluginUpdateManager`
@@ -569,6 +568,7 @@ Generated: 2026-12-04 — commit a79f0c0
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | không rõ | PHASE 2 slice: renderer UserAgent - `wx.getRendererUserAgent` đi qua bridge async tới device host, host gửi `view.command` tag `system` command `userAgent`, WebView trả đúng `navigator.userAgent` của nó; promise resolve thành chuỗi còn invoke nhận `{ userAgent }`; reply thiếu chuỗi trả `API_FAILED`, WebView không có UserAgent trả `API_UNSUPPORTED` | PHASE 2 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (706 pass: contracts 76, compiler 152, service 166, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; giá trị là nguyên văn UA của WebView, không chuẩn hoá, và QChat không đoán UA khi WebView không báo |
 | 2026-12-04 | không rõ | PHASE 4 slice: batch storage - `wx.batchSetStorageSync`/`wx.batchSetStorage` ghi từng entry `{ key, value }` của `kvList`, `wx.batchGetStorageSync`/`wx.batchGetStorage` đọc từng key của `keyList` qua đúng các host call một-key đã có, theo thứ tự, một key lỗi làm hỏng cả lô, danh sách sai kiểu trả `API_INVALID_ARGUMENT`; async get trả `{ errMsg: "batchGetStorage:ok", dataList }` vì WeChat không công bố payload thành công | PHASE 4 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (703 pass: contracts 76, compiler 152, service 165, view-runtime 117, view-web 70, device-host 60, harness 63) | Chưa xác minh trên thiết bị; batch chỉ atomic theo từng key (lỗi giữa lô để lại các key đã ghi trước đó), async get trả `dataList` theo đúng thứ tự `keyList` và chuỗi rỗng cho key thiếu |
 | 2026-12-04 | không rõ | PHASE 5 slice: legacy canvas - `CanvasContext` có thêm `arcTo`, `transform`, `setTransform` và `createPattern`; mọi lệnh vẫn đi qua `qchat.canvas`, `createPattern` cấp handle `__qchatPattern`, `setFillStyle`/`setStrokeStyle` nhận handle thành action `setPattern`, view-runtime nạp ảnh pattern qua `window.Image` (không dùng `Image` của wx-image đang che khuất constructor DOM) rồi gọi `ctx.createPattern` và gán pattern vào thuộc tính đích; sửa luôn lỗi cũ làm `drawImage` treo vì `canvasPreload` dựng nhầm wx-image | PHASE 5 | MISSING → VERIFIED 4 | `pnpm test:miniapp` (700 pass: contracts 76, compiler 152, service 163, view-runtime 117, view-web 70, device-host 59, harness 63) | Chưa xác minh trên thiết bị; pattern chỉ nhận nguồn ảnh dạng chuỗi (không nhận canvas hay image data), WebView không có `createPattern` thì trả `CANVAS_UNSUPPORTED_METHOD` |
 | 2026-12-04 | không rõ | PHASE 2 slice 4: performance buffer - `wx.getPerformance` trả singleton (`now`, `timeOrigin`, `getEntries`, `getEntriesByName`, `getEntriesByType`, `setBufferSize`, `createObserver`); entry thật chỉ gồm `appLaunch`/`route`/`firstRender` (SDK đo lúc mở trang/điều hướng) và `evaluateScript` (module loader đo thời gian chạy app/page), không bịa entry paint/package/resource, bỏ `pageId`/`referrerPageId` vì id trang QChat là chuỗi; `PerformanceObserver` giao một batch bất đồng bộ mỗi timer tick, nhận `type` hoặc `entryTypes` (không cả hai), có `supportedEntryTypes`, `disconnect`; buffer mặc định 30 entry, `setBufferSize` bỏ entry cũ nhất, size sai trả `API_INVALID_ARGUMENT`; `__qchatRecordScript` chỉ ghi khi JSON hợp lệ | PHASE 2 | MISSING → VERIFIED 11; PARTIAL → VERIFIED 1 | `pnpm test:miniapp` (697 pass: contracts 76, compiler 152, service 162, view-runtime 115, view-web 70, device-host 59, harness 63) | Chưa xác minh trên thiết bị; không có entry firstPaint/firstContentfulPaint/largestContentfulPaint/downloadPackage/resourceTiming vì WebView chưa báo; observer chạy ở timer 0 chứ không cùng lượt; `wx.reportPerformance` vẫn thiếu |

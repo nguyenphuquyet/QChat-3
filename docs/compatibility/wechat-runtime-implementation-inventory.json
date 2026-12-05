@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 308,
+    "VERIFIED": 309,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 466,
+    "MISSING": 465,
     "BLOCKED": 42,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -28,10 +28,10 @@
       "NOT_APPLICABLE": 1
     },
     "PHASE 2": {
-      "VERIFIED": 74,
+      "VERIFIED": 75,
       "IMPLEMENTED": 0,
       "PARTIAL": 11,
-      "MISSING": 28,
+      "MISSING": 27,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -129,10 +129,10 @@
       "NOT_APPLICABLE": 1
     },
     "1. Cơ bản": {
-      "VERIFIED": 74,
+      "VERIFIED": 75,
       "IMPLEMENTED": 0,
       "PARTIAL": 11,
-      "MISSING": 28,
+      "MISSING": 27,
       "BLOCKED": 3,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -2191,11 +2191,21 @@
       "entryType": "method",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-contracts/src/apis.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-view-web/src/client.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "Chưa xác minh trên thiết bị; giá trị là đúng chuỗi navigator.userAgent của WebView, QChat không chuẩn hoá; WebView không có UserAgent thì trả API_UNSUPPORTED, promise trả chuỗi còn invoke trả { userAgent }.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

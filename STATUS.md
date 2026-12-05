@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 308 |
+| VERIFIED | 309 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 466 |
+| MISSING | 465 |
 | BLOCKED | 42 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6387,7 +6387,11 @@ gained batch storage: `wx.batchSetStorageSync`/`wx.batchSetStorage` write every
 `keyList` entry through the existing single-key host calls, in order, failing the
 whole batch on the first error; the async get answers
 `{ errMsg: "batchGetStorage:ok", dataList }` because WeChat does not publish that
-payload. PHASE 1
+payload. PHASE 2 gained the renderer UserAgent: `wx.getRendererUserAgent` sends
+one `system` view command, the WebView answers with its own
+`navigator.userAgent` (or `API_UNSUPPORTED` when it has none), the Promise
+resolves to the string while the invoke form receives `{ userAgent }`, and a
+reply without a string fails `API_FAILED` instead of returning `""`. PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
 `moved` and `getTabBar`; `getTabBar` needs the custom tab bar component and stays
@@ -6453,6 +6457,10 @@ still misses
   returns `{ errMsg: "batchGetStorage:ok", dataList }` with values in `keyList`
   order (matching `batchGetStorageSync`) and an empty string for a missing key.
   No device check yet.
+- `wx.getRendererUserAgent` reports the WebView's own `navigator.userAgent`
+  verbatim; QChat does not append or normalise anything, and a WebView that
+  reports no UserAgent fails `API_UNSUPPORTED` instead of returning an empty
+  string. No device check yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6460,7 +6468,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (703 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (706 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

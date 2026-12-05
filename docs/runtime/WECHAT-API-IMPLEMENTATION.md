@@ -25,7 +25,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 1 |
-| PHASE 2 | 117 | 74 | 0 | 11 | 28 | 3 | 0 | 1 | 0 |
+| PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 62 | 0 | 1 | 24 | 0 | 0 | 0 | 0 |
@@ -54,7 +54,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 - **System/Basic**: `getSystemInfo(Sync/Async)`, `getDeviceInfo`,
   `getAppBaseInfo`, `getWindowInfo`, `getSystemSetting`, `getAccountInfoSync`,
   `getAppAuthorizeSetting`, `getLaunchOptionsSync`, `getEnterOptionsSync`,
-  `canIUse`, base64 helpers.
+  `canIUse`, base64 helpers; `getRendererUserAgent` trả UserAgent do WebView báo
+  qua `system` view command (promise trả chuỗi, invoke trả `{ userAgent }`).
 - **Console**: `console.log`/`info`/`debug`/`warn`/`error`/`group`/`groupEnd` do
   engine device host cài; mỗi dòng thành message `console` đến host, có giới hạn
   kích thước và level.

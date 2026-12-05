@@ -204,7 +204,7 @@ test("view commands validate their target, verb and payload size", () => {
   assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
   assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
   assert.equal(validateViewCommand({ ...command, params: [] }), false);
-  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "font", "map", "navigator", "overlay", "page", "query"]);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "font", "map", "navigator", "overlay", "page", "query", "system"]);
   assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
   assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
   const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };

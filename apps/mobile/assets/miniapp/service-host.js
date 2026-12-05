@@ -1015,6 +1015,23 @@
       milestone: "M7"
     },
     {
+      name: "wx.getRendererUserAgent",
+      summary: "Return the UserAgent the WebView reports for this Mini App.",
+      params: [
+        p("success", "function", false, "Called with { userAgent }."),
+        p("fail", "function", false, "Called when the WebView reports no UserAgent."),
+        p("complete", "function", false, "Called on success and failure.")
+      ],
+      result: "string",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_FAILED", "API_UNSUPPORTED"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "wx.createSelectorQuery",
       summary: "Measure and inspect rendered nodes inside the WebView.",
       params: [],
@@ -6331,6 +6348,29 @@ true;`;
   wx.getWindowInfo = function () {
     return syncCall("wx.getWindowInfo", {});
   };
+  // The WebView owns the renderer, so only it can report the UserAgent. The
+  // device host forwards this as a system view command; a WebView that
+  // answers nothing fails instead of inventing a string. WeChat's Promise form
+  // resolves to the string while the invoke form receives { userAgent }.
+  wx.getRendererUserAgent = function (options) {
+    var opts = options && typeof options === "object" ? options : {};
+    var promise = observe(asyncCall("wx.getRendererUserAgent", {}).then(function (result) {
+      var userAgent = result && result.userAgent;
+      if (typeof userAgent !== "string" || userAgent.length === 0) {
+        throw { code: "API_FAILED", message: "The WebView did not report a UserAgent." };
+      }
+      return userAgent;
+    }));
+    promise.then(function (userAgent) {
+      var value = { userAgent: userAgent };
+      if (typeof opts.success === "function") opts.success(value);
+      if (typeof opts.complete === "function") opts.complete(value);
+    }, function (error) {
+      if (typeof opts.fail === "function") opts.fail(error);
+      if (typeof opts.complete === "function") opts.complete(error);
+    });
+    return promise;
+  };
   wx.createSelectorQuery = function () {
     var queries = [];
     var query = {};
@@ -8435,6 +8475,9 @@ true;`;
         }
         const args = isRecord2(params.params) ? params.params : {};
         return { command: { commandId, tag: "map", target, command: verb, params: args } };
+      }
+      if (method === "wx.getRendererUserAgent") {
+        return { command: { commandId, tag: "system", target: "", command: "userAgent", params: {} } };
       }
       return null;
     }
