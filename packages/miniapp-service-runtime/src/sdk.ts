@@ -3327,6 +3327,10 @@ export const SDK_SOURCE = String.raw`
     for (var index = 0; index < bytes.length; index += 1) view[index] = bytes[index];
     return buffer;
   };
+  // WeChat gives every Mini App a user file directory rooted at wxfile://usr.
+  // QChat has no file system bridge yet, so this is the documented path value
+  // but nothing can read or write it until wx.getFileSystemManager exists.
+  wx.env = { USER_DATA_PATH: "wxfile://usr" };
   wx.nextTick = function (callback) {
     if (typeof callback !== "function") throw { code: "API_INVALID_ARGUMENT", message: "callback must be a function." };
     microtask(callback);

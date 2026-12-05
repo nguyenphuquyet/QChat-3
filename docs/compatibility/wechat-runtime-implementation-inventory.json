@@ -7,8 +7,8 @@
   "counts": {
     "VERIFIED": 333,
     "IMPLEMENTED": 0,
-    "PARTIAL": 19,
-    "MISSING": 433,
+    "PARTIAL": 20,
+    "MISSING": 432,
     "BLOCKED": 44,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -30,8 +30,8 @@
     "PHASE 2": {
       "VERIFIED": 76,
       "IMPLEMENTED": 0,
-      "PARTIAL": 17,
-      "MISSING": 19,
+      "PARTIAL": 18,
+      "MISSING": 18,
       "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -131,8 +131,8 @@
     "1. Cơ bản": {
       "VERIFIED": 76,
       "IMPLEMENTED": 0,
-      "PARTIAL": 17,
-      "MISSING": 19,
+      "PARTIAL": 18,
+      "MISSING": 18,
       "BLOCKED": 4,
       "UNSUPPORTED": 0,
       "DEFERRED": 1,
@@ -1858,11 +1858,15 @@
       "entryType": "object",
       "planPhase": "PHASE 2",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts"
+      ],
+      "limitation": "wx.env.USER_DATA_PATH trả đúng hằng số wxfile://usr mà WeChat dùng, nhưng wx.getFileSystemManager chưa hỗ trợ nên chưa đọc/ghi được đường dẫn này; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

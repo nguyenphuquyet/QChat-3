@@ -6,7 +6,7 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit b147011
+Generated: 2026-12-05 — commit 0161668
 
 ### Theo trạng thái
 
@@ -14,8 +14,8 @@ Generated: 2026-12-05 — commit b147011
 | --- | --- |
 | VERIFIED | 333 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 19 |
-| MISSING | 433 |
+| PARTIAL | 20 |
+| MISSING | 432 |
 | BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Generated: 2026-12-05 — commit b147011
 | Section | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0. Hàm toàn cục / framework | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| 1. Cơ bản | 117 | 76 | 0 | 17 | 19 | 4 | 0 | 1 | 0 | 0 |
+| 1. Cơ bản | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 | 0 |
 | 2. Route | 49 | 11 | 0 | 0 | 1 | 4 | 8 | 25 | 0 | 0 |
 | 3. Giao diện | 98 | 60 | 0 | 0 | 0 | 33 | 5 | 0 | 0 | 0 |
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
@@ -46,7 +46,7 @@ Generated: 2026-12-05 — commit b147011
 | planPhase | Tổng | VERIFIED | IMPLEMENTED | PARTIAL | MISSING | BLOCKED | UNSUPPORTED | DEFERRED | VERSION_DEPENDENT | NOT_APPLICABLE |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 17 | 19 | 4 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -67,9 +67,8 @@ Generated: 2026-12-05 — commit b147011
 
 </details>
 
-<details><summary>PHASE 2: 19 MISSING</summary>
+<details><summary>PHASE 2: 18 MISSING</summary>
 
-- `wx.env`
 - `wx.openSystemBluetoothSetting`
 - `wx.openAppAuthorizeSetting`
 - `wx.updateWeChatApp`
@@ -531,6 +530,7 @@ Generated: 2026-12-05 — commit b147011
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | không rõ | PHASE 2 slice: `wx.env` - thêm `wx.env.USER_DATA_PATH` trả đúng hằng số `wxfile://usr` mà WeChat dùng, để code ghép đường dẫn chạy đúng; `wx.getFileSystemManager` vẫn `API_UNSUPPORTED` nên chưa đọc/ghi được thư mục này | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (738 pass: contracts 76, compiler 152, service 180, view-runtime 123, view-web 75, device-host 69, harness 63) | Đường dẫn đúng nhưng chưa có file system bridge; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.getApiCategory` / `wx.onApiCategoryChange` / `wx.offApiCategoryChange` - QChat chỉ có một context standalone nên `getApiCategory` trả `"default"`; on/off lưu và gỡ listener thật (bỏ trùng, `off()` xoá hết), nhưng không có context browse-only/embedded/native-functionalized/chat-tool để đổi category nên sự kiện không phát; không thêm bridge hay handler giả | PHASE 2 | MISSING → VERIFIED 1, MISSING → PARTIAL 2 | `pnpm test:miniapp` (737 pass: contracts 76, compiler 152, service 179, view-runtime 123, view-web 75, device-host 69, harness 63) | QChat chỉ có category `default`; listener đổi category không bao giờ chạy; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.getUserCryptoManager` - service trả một singleton; `getRandomValues` kiểm tra `length` 1-262144 rồi gửi `qchat.cryptoRandom`; device host phát `view.command` tag `system` command `randomValues`; view-web lấy byte từ `crypto.getRandomValues`, mã hoá base64 trả về, service giải mã thành `ArrayBuffer` đúng độ dài; WebView thiếu `crypto` trả `API_UNSUPPORTED`; `getLatestUserKey` gọi fail `API_UNSUPPORTED` vì cần dịch vụ user encryptkey của WeChat | PHASE 2 | MISSING → PARTIAL 2, MISSING → BLOCKED 1 | `pnpm test:miniapp` (736 pass: contracts 76, compiler 152, service 178, view-runtime 123, view-web 75, device-host 69, harness 63) | WeChat cho tối đa 1048576 byte nhưng reply view command giới hạn 512 KiB và base64 làm phình dữ liệu nên QChat chỉ nhận 1-262144 byte; `getLatestUserKey` BLOCKED `EXTERNAL_SERVICE_REQUIRED`; chưa xác minh trên thiết bị |
 | 2026-12-05 | không rõ | PHASE 2 slice: `wx.preloadAssets` - service kiểm tra `data` là mảng không rỗng rồi gửi `{ data }`; device host kiểm tra từng mục (`type` font/image, `src` 1-65536 ký tự, 1-50 mục, tổng 400 KiB) và phát `view.command` tag `system` command `preloadAssets`; view-web nạp ảnh bằng thẻ `<img>` không gắn cây trang (đường dẫn `/x` thành `./x`), nạp font bằng `FontFace.load()` với family nội bộ và cố ý không thêm vào `document.fonts`, dừng ở tài nguyên lỗi đầu tiên; WebView thiếu `FontFace` trả `API_UNSUPPORTED` | PHASE 2 | MISSING → PARTIAL 1 | `pnpm test:miniapp` (733 pass: contracts 76, compiler 152, service 177, view-runtime 123, view-web 74, device-host 68, harness 63) | QChat không chứng minh được WebView giữ cache; cầu nối giới hạn 1-50 mục, mỗi `src` tối đa 65536 ký tự và tổng 400 KiB; font preload không đăng ký family; chưa xác minh trên thiết bị |

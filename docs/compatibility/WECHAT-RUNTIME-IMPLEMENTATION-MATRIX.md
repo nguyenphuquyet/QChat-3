@@ -11,8 +11,8 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- |
 | VERIFIED | 333 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 19 |
-| MISSING | 433 |
+| PARTIAL | 20 |
+| MISSING | 432 |
 | BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -25,7 +25,7 @@ Base library: 3.18.1 — total entries: 928
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PAYMENT | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | PHASE 1 | 59 | 48 | 0 | 1 | 5 | 2 | 0 | 2 | 0 | 1 |
-| PHASE 2 | 117 | 76 | 0 | 17 | 19 | 4 | 0 | 1 | 0 | 0 |
+| PHASE 2 | 117 | 76 | 0 | 18 | 18 | 4 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -96,7 +96,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0057 | `getTabBar` | PHASE 1 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0058 | `getPageId` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0059 | `getOpenerEventChannel` | PHASE 1 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/sdk-runtime.ts`<br>`packages/miniapp-service-runtime/src/module-loader.ts` | `packages/miniapp-service-runtime/test/sdk-runtime.test.ts`<br>`packages/miniapp-service-runtime/test/service.test.ts`<br>`packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
-| MP-0060 | `wx.env` | PHASE 2 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0060 | `wx.env` | PHASE 2 | PARTIAL | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0061 | `wx.canIUse` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0062 | `wx.base64ToArrayBuffer` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0063 | `wx.arrayBufferToBase64` | PHASE 2 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |

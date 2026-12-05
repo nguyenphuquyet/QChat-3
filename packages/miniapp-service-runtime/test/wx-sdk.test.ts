@@ -525,6 +525,13 @@ test("base64 helpers round-trip bytes and the engine has atob/btoa", () => {
   assert.equal(h.read(`atob("UUNoYXQ=")`), "QChat");
 });
 
+test("wx.env exposes the documented user data path", () => {
+  const h = createHarness();
+  assert.equal(h.read("wx.env.USER_DATA_PATH"), "wxfile://usr");
+  // The value is a plain path string a page can join to a file name.
+  assert.equal(h.read(`wx.env.USER_DATA_PATH + "/hello.txt"`), "wxfile://usr/hello.txt");
+});
+
 test("wx.nextTick runs after the current turn and createAnimation exports steps", async () => {
   const h = createHarness();
   h.evaluate(`

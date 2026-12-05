@@ -6255,8 +6255,8 @@ status page is `docs/compatibility/PROGRESS.md`.
 | --- | --- |
 | VERIFIED | 333 |
 | IMPLEMENTED | 0 |
-| PARTIAL | 19 |
-| MISSING | 433 |
+| PARTIAL | 20 |
+| MISSING | 432 |
 | BLOCKED | 44 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6437,6 +6437,8 @@ because QChat has no WeChat user-encryption key service.
 `wx.getApiCategory` reports `"default"` for QChat's single standalone context;
 `onApiCategoryChange`/`offApiCategoryChange` register and remove listeners
 without duplicates, but no category change is ever delivered.
+`wx.env.USER_DATA_PATH` returns WeChat's documented `wxfile://usr` path; the file
+system manager is still unsupported, so the path cannot be read or written yet.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6570,6 +6572,9 @@ still misses
 - `wx.getApiCategory` returns `"default"` because QChat has one API context; the
   change listeners are stored but never fire, since no browse-only, embedded,
   native-functionalized or chat-tool context exists to switch to.
+- `wx.env.USER_DATA_PATH` is the documented `wxfile://usr` string, but
+  `wx.getFileSystemManager` still throws `API_UNSUPPORTED`, so nothing can read
+  or write that directory yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6577,7 +6582,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (737 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (738 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

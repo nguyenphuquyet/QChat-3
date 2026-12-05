@@ -693,6 +693,13 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "onApiCategoryChange/offApiCategoryChange lưu và gỡ listener thật (bỏ trùng, off() xoá hết), nhưng QChat chỉ có một API category 'default' nên sự kiện đổi category không bao giờ phát; chưa xác minh trên thiết bị.",
       "names": ["wx.onApiCategoryChange", "wx.offApiCategoryChange"]
+    },
+    {
+      "status": "PARTIAL",
+      "files": ["packages/miniapp-service-runtime/src/sdk.ts"],
+      "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
+      "limitation": "wx.env.USER_DATA_PATH trả đúng hằng số wxfile://usr mà WeChat dùng, nhưng wx.getFileSystemManager chưa hỗ trợ nên chưa đọc/ghi được đường dẫn này; chưa xác minh trên thiết bị.",
+      "names": ["wx.env"]
     }
   ],
   "statusGroups": [
