@@ -2957,6 +2957,29 @@
       } else if (action.op === "setPattern") {
         var patterns = element.__qchatPatterns || {};
         if (patterns[action.id]) ctx[action.key] = patterns[action.id];
+      } else if (action.op === "fillPath" || action.op === "strokePath" || action.op === "clipPath") {
+        // The service records Path2D commands; the WebView replays them into
+        // its own Path2D so fill/stroke/clip receive a real path object.
+        var PathCtor = typeof window !== "undefined" ? window.Path2D : undefined;
+        if (typeof PathCtor !== "function") {
+          throw { code: "CANVAS_UNSUPPORTED_METHOD", message: "This WebView has no Path2D." };
+        }
+        var path = new PathCtor();
+        var pathOps = Array.isArray(action.ops) ? action.ops : [];
+        for (var pathIndex = 0; pathIndex < pathOps.length; pathIndex += 1) {
+          var pathOp = pathOps[pathIndex] || {};
+          var pathMethod = path[pathOp.op];
+          if (typeof pathMethod !== "function") {
+            throw { code: "CANVAS_UNSUPPORTED_METHOD", message: String(pathOp.op) + " is not a Path2D method." };
+          }
+          pathMethod.apply(path, Array.isArray(pathOp.args) ? pathOp.args : []);
+        }
+        var pathVerb = action.op === "fillPath" ? "fill" : action.op === "strokePath" ? "stroke" : "clip";
+        var pathDraw = ctx[pathVerb];
+        if (typeof pathDraw !== "function") {
+          throw { code: "CANVAS_UNSUPPORTED_METHOD", message: String(pathVerb) + " is not a 2D context method." };
+        }
+        pathDraw.apply(ctx, [path].concat(Array.isArray(action.args) ? action.args : []));
       } else if (action.op === "call") {
         var method = ctx[action.method];
         if (typeof method !== "function") {

@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 312,
+    "VERIFIED": 323,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 461,
+    "MISSING": 450,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 65,
+      "VERIFIED": 76,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 20,
+      "MISSING": 9,
       "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -195,10 +195,10 @@
       "NOT_APPLICABLE": 0
     },
     "7. Canvas": {
-      "VERIFIED": 49,
+      "VERIFIED": 60,
       "IMPLEMENTED": 0,
       "PARTIAL": 0,
-      "MISSING": 18,
+      "MISSING": 7,
       "BLOCKED": 0,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -11400,11 +11400,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12702,11 +12708,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12722,11 +12734,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12742,11 +12760,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12762,11 +12786,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12782,11 +12812,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12802,11 +12838,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12822,11 +12864,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12842,11 +12890,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12862,11 +12916,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null
@@ -12882,11 +12942,17 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

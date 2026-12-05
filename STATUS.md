@@ -6253,10 +6253,10 @@ status page is `docs/compatibility/PROGRESS.md`.
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 312 |
+| VERIFIED | 323 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 461 |
+| MISSING | 450 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -6401,6 +6401,9 @@ Skyline renderer and worklet, and the WebView renderer has neither, so no
 handler was added. `Canvas.requestAnimationFrame`/`cancelAnimationFrame` now
 run on the runtime's 16 ms animation timer with per-node ids, the callback
 receives a timestamp, and cancelling only drops an id that node scheduled.
+`Canvas.createPath2D` and the `Path2D` path methods are now available too: the
+path records its commands on the service, `fill`/`stroke`/`clip` send those
+commands with the action, and the WebView replays them into a real `Path2D`.
 PHASE 1
 still misses
 `requirePlugin`, `requirePlugin.async`, `onShareAppMessage`,
@@ -6484,6 +6487,11 @@ still misses
   canvas repaint or vsync callback; the timestamp is `Date.now()` when the timer
   fires, and `cancelAnimationFrame` on a node only cancels ids that node
   requested. No device check yet.
+- `Path2D`/`Canvas.createPath2D` record path commands on the service and replay
+  them in the WebView's own `Path2D`; no SVG path data is accepted, `addPath`
+  copies the commands but takes no transform argument, and a WebView without
+  `Path2D` rejects the draw with `CANVAS_UNSUPPORTED_METHOD`. No device check
+  yet.
 - PHASE 3 has one `MISSING` left, `wx.restartMiniProgram`; a real restart needs a
   host-level engine rebuild, which is not built yet.
 - Payment is `DEFERRED`; no scope was invented.
@@ -6491,7 +6499,7 @@ still misses
 
 ### 23.4 Checks run
 
-`pnpm test:miniapp` (708 tests, 0 fail), `flutter test
+`pnpm test:miniapp` (711 tests, 0 fail), `flutter test
 test/miniapp_service_host_test.dart test/miniapp_exit_state_test.dart` (24 + 5
 tests), `flutter analyze --no-pub`,
 `pnpm typecheck`, and `pnpm check:miniapp` after rebuilding

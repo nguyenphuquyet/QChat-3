@@ -607,6 +607,51 @@ test("canvas maps arcTo, transform, setTransform and a pattern fill", async () =
   assert.equal(context.fillStyle, element.__qchatPatterns.p1);
 });
 
+test("canvas replays Path2D actions into the WebView Path2D", async () => {
+  const { make } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cvpath" });
+  const ops = [
+    { op: "moveTo", args: [1, 2] },
+    { op: "lineTo", args: [30, 40] },
+    { op: "closePath", args: [] },
+  ];
+  const result = await element.__qchatCommand("draw", {
+    actions: [
+      { op: "fillPath", ops, args: ["evenodd"] },
+      { op: "strokePath", ops, args: [] },
+      { op: "clipPath", ops, args: [] },
+    ],
+  });
+  assert.equal(result.applied, 3);
+  const context = element.__qchatCanvas.getContext("2d");
+  assert.deepEqual(
+    context.operations.map((entry: any) => entry.name),
+    ["fill", "stroke", "clip"],
+  );
+  const fill = context.operations.find((entry: any) => entry.name === "fill");
+  assert.deepEqual(plain(fill.args[0].ops), ops);
+  assert.deepEqual(fill.args.slice(1), ["evenodd"]);
+  const stroke = context.operations.find((entry: any) => entry.name === "stroke");
+  assert.deepEqual(plain(stroke.args[0].ops), ops);
+  const clip = context.operations.find((entry: any) => entry.name === "clip");
+  assert.deepEqual(plain(clip.args[0].ops), ops);
+});
+
+test("canvas rejects a path action when the WebView has no Path2D", async () => {
+  const { make, shim } = setup();
+  const element = make("wx-canvas", { "canvas-id": "cvnopath" });
+  const saved = (shim.window as any).Path2D;
+  delete (shim.window as any).Path2D;
+  try {
+    await assert.rejects(
+      element.__qchatCommand("draw", { actions: [{ op: "fillPath", ops: [] }] }),
+      (error: any) => error.code === "CANVAS_UNSUPPORTED_METHOD",
+    );
+  } finally {
+    (shim.window as any).Path2D = saved;
+  }
+});
+
 test("canvas draws an image from a package path after the loader fix", async () => {
   const { make } = setup();
   const element = make("wx-canvas", {});

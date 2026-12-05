@@ -9,10 +9,10 @@ Base library: 3.18.1 — total entries: 928
 
 | Status | Count |
 | --- | --- |
-| VERIFIED | 312 |
+| VERIFIED | 323 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 461 |
+| MISSING | 450 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -28,7 +28,7 @@ Base library: 3.18.1 — total entries: 928
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 65 | 0 | 1 | 20 | 1 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 76 | 0 | 1 | 9 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -492,7 +492,7 @@ Base library: 3.18.1 — total entries: 928
 | MP-0453 | `Canvas.cancelAnimationFrame` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0454 | `Canvas.createImage` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0455 | `Canvas.createImageData` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0456 | `Canvas.createPath2D` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0456 | `Canvas.createPath2D` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0457 | `Canvas.getContext` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0458 | `Canvas.requestAnimationFrame` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts` |
 | MP-0459 | `Canvas.toDataURL` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
@@ -541,16 +541,16 @@ Base library: 3.18.1 — total entries: 928
 | MP-0502 | `CanvasContext.strokeText` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0503 | `CanvasContext.transform` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
 | MP-0504 | `CanvasContext.translate` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts`<br>`packages/miniapp-device-host/test/host.test.ts` |
-| MP-0505 | `Path2D.addPath` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0506 | `Path2D.arc` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0507 | `Path2D.arcTo` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0508 | `Path2D.bezierCurveTo` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0509 | `Path2D.closePath` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0510 | `Path2D.ellipse` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0511 | `Path2D.lineTo` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0512 | `Path2D.moveTo` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0513 | `Path2D.quadraticCurveTo` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
-| MP-0514 | `Path2D.rect` | PHASE 5 | MISSING | OFFICIAL_VERIFIED | — | — |
+| MP-0505 | `Path2D.addPath` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0506 | `Path2D.arc` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0507 | `Path2D.arcTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0508 | `Path2D.bezierCurveTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0509 | `Path2D.closePath` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0510 | `Path2D.ellipse` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0511 | `Path2D.lineTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0512 | `Path2D.moveTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0513 | `Path2D.quadraticCurveTo` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
+| MP-0514 | `Path2D.rect` | PHASE 5 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0515 | `wx.createMapContext` | PHASE 6 | VERIFIED | OFFICIAL_VERIFIED | `packages/miniapp-service-runtime/src/sdk.ts`<br>`packages/miniapp-service-runtime/src/api-host.ts`<br>`packages/miniapp-view-runtime/src/components.ts` | `packages/miniapp-service-runtime/test/wx-sdk.test.ts`<br>`packages/miniapp-service-runtime/test/api-host.test.ts`<br>`packages/miniapp-view-runtime/test/components.test.ts` |
 | MP-0516 | `MapContext.addArc` | PHASE 6 | MISSING | OFFICIAL_VERIFIED | — | — |
 | MP-0517 | `MapContext.addCustomLayer` | PHASE 6 | MISSING | OFFICIAL_VERIFIED | — | — |

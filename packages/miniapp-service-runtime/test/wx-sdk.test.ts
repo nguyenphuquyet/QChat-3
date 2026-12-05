@@ -1447,3 +1447,77 @@ test("Canvas.requestAnimationFrame runs one frame and cancelAnimationFrame drops
   assert.equal(h.read("__badFrame"), "API_INVALID_ARGUMENT");
   assert.deepEqual(plain(h.read("__canvasFrames")), ["number"]);
 });
+
+test("Path2D records commands and fill, stroke, clip send them to the view", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    wx.createSelectorQuery().select("#cv").node(function (res) {
+      globalThis.__pathNode = res.node;
+    }).exec();
+  `);
+  await settle();
+  const query = h.messages.at(-1);
+  h.respond(String(query?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "canvas", id: "cv", canvasId: "cv" }] },
+  });
+  await settle();
+  await settle();
+
+  h.evaluate(`
+    const ctx = __pathNode.getContext("2d");
+    const path = __pathNode.createPath2D();
+    path.moveTo(1, 2);
+    path.lineTo(30, 40);
+    path.arc(5, 6, 7, 0, 3.14);
+    path.arcTo(1, 2, 3, 4, 5);
+    path.rect(1, 2, 3, 4);
+    path.ellipse(1, 2, 3, 4, 5, 6, 7);
+    path.bezierCurveTo(1, 2, 3, 4, 5, 6);
+    path.quadraticCurveTo(1, 2, 3, 4);
+    path.closePath();
+    const copy = __pathNode.createPath2D(path);
+    const extra = new Path2D();
+    extra.addPath(path);
+    ctx.fill(copy, "evenodd");
+    ctx.stroke(extra);
+    ctx.clip(path);
+    __pathNode.__qchatFlush();
+  `);
+  const request = h.messages.at(-1);
+  assert.equal(request?.payload.method, "qchat.canvas");
+  const params = plain(request?.payload.params) as {
+    target: string;
+    actions: Array<{ op: string; ops?: Array<{ op: string; args: unknown[] }>; args?: unknown[] }>;
+  };
+  assert.equal(params.target, "cv");
+  const pathOps = [
+    { op: "moveTo", args: [1, 2] },
+    { op: "lineTo", args: [30, 40] },
+    { op: "arc", args: [5, 6, 7, 0, 3.14] },
+    { op: "arcTo", args: [1, 2, 3, 4, 5] },
+    { op: "rect", args: [1, 2, 3, 4] },
+    { op: "ellipse", args: [1, 2, 3, 4, 5, 6, 7] },
+    { op: "bezierCurveTo", args: [1, 2, 3, 4, 5, 6] },
+    { op: "quadraticCurveTo", args: [1, 2, 3, 4] },
+    { op: "closePath", args: [] },
+  ];
+  assert.deepEqual(params.actions, [
+    { op: "fillPath", ops: pathOps, args: ["evenodd"] },
+    { op: "strokePath", ops: pathOps, args: [] },
+    { op: "clipPath", ops: pathOps, args: [] },
+  ]);
+
+  // SVG path data and a foreign path are rejected instead of silently ignored.
+  h.evaluate(`
+    globalThis.__pathErrors = [];
+    try { new Path2D("M0 0 L10 10"); } catch (error) { globalThis.__pathErrors.push(error.code); }
+    try { __pathNode.createPath2D({}); } catch (error) { globalThis.__pathErrors.push(error.code); }
+    try { new Path2D().addPath({}); } catch (error) { globalThis.__pathErrors.push(error.code); }
+  `);
+  assert.deepEqual(plain(h.read("__pathErrors")), [
+    "API_UNSUPPORTED",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+});

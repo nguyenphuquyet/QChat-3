@@ -528,6 +528,24 @@
       "tests": ["packages/miniapp-service-runtime/test/wx-sdk.test.ts"],
       "limitation": "Chạy trên timer 16 ms chung của SDK, không đồng bộ vsync hay repaint thật của canvas; id là id của requestAnimationFrame toàn cục và cancelAnimationFrame của node chỉ huỷ id do chính node đó đặt; chưa xác minh trên thiết bị.",
       "names": ["Canvas.requestAnimationFrame", "Canvas.cancelAnimationFrame"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-view-runtime/src/components.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-view-runtime/test/components.test.ts"
+      ],
+      "limitation": "Path2D chỉ dựng qua Canvas.createPath2D hoặc new Path2D() không tham số; không nhận SVG path data, addPath sao chép lệnh chứ không nhận tham số transform; lệnh được ghi ở service rồi phát lại bằng Path2D thật của WebView; chưa xác minh trên thiết bị.",
+      "names": [
+        "Canvas.createPath2D",
+        "Path2D.moveTo", "Path2D.lineTo", "Path2D.arc", "Path2D.arcTo",
+        "Path2D.rect", "Path2D.ellipse", "Path2D.bezierCurveTo",
+        "Path2D.quadraticCurveTo", "Path2D.closePath", "Path2D.addPath"
+      ]
     }
   ],
   "statusGroups": [

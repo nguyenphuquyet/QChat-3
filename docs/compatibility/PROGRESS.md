@@ -6,16 +6,16 @@
 ## A. Tổng quan
 
 <!-- GENERATED:A:START -->
-Generated: 2026-12-05 — commit 64c02a2
+Generated: 2026-12-05 — commit 38b4260
 
 ### Theo trạng thái
 
 | Trạng thái | Số lượng |
 | --- | --- |
-| VERIFIED | 312 |
+| VERIFIED | 323 |
 | IMPLEMENTED | 0 |
 | PARTIAL | 13 |
-| MISSING | 461 |
+| MISSING | 450 |
 | BLOCKED | 43 |
 | UNSUPPORTED | 35 |
 | DEFERRED | 61 |
@@ -34,7 +34,7 @@ Generated: 2026-12-05 — commit 64c02a2
 | 4. Mạng | 71 | 14 | 0 | 0 | 57 | 0 | 0 | 0 | 0 | 0 |
 | 5. Thanh toán | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 0 | 0 |
 | 6. Storage & Analytics | 39 | 14 | 0 | 0 | 25 | 0 | 0 | 0 | 0 | 0 |
-| 7. Canvas | 67 | 49 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 0 |
+| 7. Canvas | 67 | 60 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 0 |
 | 8. Media | 139 | 14 | 0 | 0 | 125 | 0 | 0 | 0 | 0 | 0 |
 | 9. Vị trí & File | 67 | 1 | 0 | 0 | 66 | 0 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 0 | 5 | 0 | 20 | 17 | 0 | 1 |
@@ -49,7 +49,7 @@ Generated: 2026-12-05 — commit 64c02a2
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 65 | 0 | 1 | 20 | 1 | 0 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 76 | 0 | 1 | 9 | 1 | 0 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 0 | 2 |
@@ -247,26 +247,15 @@ Generated: 2026-12-05 — commit 64c02a2
 
 </details>
 
-<details><summary>PHASE 5: 20 MISSING</summary>
+<details><summary>PHASE 5: 9 MISSING</summary>
 
 - `wx.createOffscreenCanvas`
 - `wx.canvasPutImageData`
 - `wx.canvasGetImageData`
 - `Canvas.createImage`
 - `Canvas.createImageData`
-- `Canvas.createPath2D`
 - `OffscreenCanvas.createImage`
 - `OffscreenCanvas.getContext`
-- `Path2D.addPath`
-- `Path2D.arc`
-- `Path2D.arcTo`
-- `Path2D.bezierCurveTo`
-- `Path2D.closePath`
-- `Path2D.ellipse`
-- `Path2D.lineTo`
-- `Path2D.moveTo`
-- `Path2D.quadraticCurveTo`
-- `Path2D.rect`
 - `SelectorQuery.selectNode`
 - `TextNode.getBoxesForRange`
 
@@ -564,7 +553,7 @@ Generated: 2026-12-05 — commit 64c02a2
 
 | Ngày | Commit | Slice | planPhase | Chuyển trạng thái | Test đã chạy | Limitation |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-04 | không rõ | PHASE 5 slice: canvas animation frames - `Canvas.requestAnimationFrame` đặt callback lên timer 16 ms chung của SDK và trả id, callback nhận timestamp; `Canvas.cancelAnimationFrame` chỉ huỷ id do chính node đó đặt; callback không phải function trả `API_INVALID_ARGUMENT` | PHASE 5 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (708 pass: contracts 76, compiler 152, service 168, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; không đồng bộ vsync/repaint thật, timestamp là `Date.now()` lúc timer chạy |
+| 2026-12-04 | không rõ | PHASE 5 slice: Path2D - `Path2D` và `Canvas.createPath2D` ghi lệnh path ở service (`moveTo`, `lineTo`, `arc`, `arcTo`, `rect`, `ellipse`, `bezierCurveTo`, `quadraticCurveTo`, `closePath`, `addPath`); `fill`/`stroke`/`clip` nhận Path2D và gửi action `fillPath`/`strokePath`/`clipPath` kèm ops, view-runtime phát lại bằng `Path2D` thật của WebView; SVG path data và path lạ bị từ chối | PHASE 5 | MISSING → VERIFIED 11 | `pnpm test:miniapp` (711 pass: contracts 76, compiler 152, service 169, view-runtime 119, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas 2d, không nhận SVG path string, addPath không có tham số transform, WebView thiếu Path2D trả `CANVAS_UNSUPPORTED_METHOD` |\n| 2026-12-04 | không rõ | PHASE 5 slice: canvas animation frames - `Canvas.requestAnimationFrame` đặt callback lên timer 16 ms chung của SDK và trả id, callback nhận timestamp; `Canvas.cancelAnimationFrame` chỉ huỷ id do chính node đó đặt; callback không phải function trả `API_INVALID_ARGUMENT` | PHASE 5 | MISSING → VERIFIED 2 | `pnpm test:miniapp` (708 pass: contracts 76, compiler 152, service 168, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; không đồng bộ vsync/repaint thật, timestamp là `Date.now()` lúc timer chạy |
 | 2026-12-04 | không rõ | PHASE 5 triage: `NodesRef.ref` - tài liệu WeChat nói Ref chỉ dùng trong worklet Skyline và node phải không phải virtual; WebView-first không có Skyline renderer/worklet nên chuyển MISSING → BLOCKED `PLATFORM_LIMITATION`, không thêm handler giả | PHASE 5 | MISSING → BLOCKED 1 | `pnpm check:miniapp` (inventory khớp) | Chưa xác minh trên thiết bị; mở lại chỉ khi QChat có Skyline renderer |
 | 2026-12-04 | không rõ | PHASE 5 slice: NodesRef.context - query trả tag/id của node, SDK trả CanvasContext legacy cho node canvas (dựng qua `wx.createCanvasContext`) và MapContext cho node map, trả `context: null` cho video/live-player/editor/selection (QChat không có component đó) và canvas thiếu id; không bịa context thay thế | PHASE 5 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (707 pass: contracts 76, compiler 152, service 167, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; chỉ canvas legacy và map có context, các loại node khác trả null thay vì context giả |
 | 2026-12-04 | không rõ | PHASE 2 slice: renderer UserAgent - `wx.getRendererUserAgent` đi qua bridge async tới device host, host gửi `view.command` tag `system` command `userAgent`, WebView trả đúng `navigator.userAgent` của nó; promise resolve thành chuỗi còn invoke nhận `{ userAgent }`; reply thiếu chuỗi trả `API_FAILED`, WebView không có UserAgent trả `API_UNSUPPORTED` | PHASE 2 | MISSING → VERIFIED 1 | `pnpm test:miniapp` (706 pass: contracts 76, compiler 152, service 166, view-runtime 117, view-web 71, device-host 61, harness 63) | Chưa xác minh trên thiết bị; giá trị là nguyên văn UA của WebView, không chuẩn hoá, và QChat không đoán UA khi WebView không báo |

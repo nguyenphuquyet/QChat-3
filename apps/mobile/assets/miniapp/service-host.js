@@ -6247,6 +6247,37 @@ true;`;
       }
     };
   }
+  // Path2D records path commands in the service and replays them inside the
+  // WebView, so the object itself never crosses the bridge. WeChat builds a
+  // path with Canvas.createPath2D(); the global name is kept for code written
+  // against the Canvas 2D API. SVG path data is not supported.
+  function Path2D(source) {
+    if (source !== undefined && source !== null) {
+      throw { code: "API_UNSUPPORTED", message: "Path2D does not accept SVG path data in this runtime." };
+    }
+    this.__qchatPath = true;
+    this.__qchatOps = [];
+  }
+  function pathRecord(op) {
+    return function () {
+      this.__qchatOps.push({ op: op, args: Array.prototype.slice.call(arguments) });
+    };
+  }
+  var pathMethods = ["moveTo", "lineTo", "arc", "arcTo", "rect", "ellipse",
+    "bezierCurveTo", "quadraticCurveTo", "closePath"];
+  for (var pathMethodIndex = 0; pathMethodIndex < pathMethods.length; pathMethodIndex += 1) {
+    Path2D.prototype[pathMethods[pathMethodIndex]] = pathRecord(pathMethods[pathMethodIndex]);
+  }
+  Path2D.prototype.addPath = function (path) {
+    if (!path || path.__qchatPath !== true || !Array.isArray(path.__qchatOps)) {
+      throw { code: "API_INVALID_ARGUMENT", message: "addPath needs a Path2D created by this runtime." };
+    }
+    for (var pathIndex = 0; pathIndex < path.__qchatOps.length; pathIndex += 1) {
+      var pathEntry = path.__qchatOps[pathIndex];
+      this.__qchatOps.push({ op: pathEntry.op, args: Array.prototype.slice.call(pathEntry.args) });
+    }
+  };
+  globalThis.Path2D = Path2D;
   function canvasContext2d(bridge) {
     var context = {};
     var properties = ["fillStyle", "strokeStyle", "lineWidth", "font", "globalAlpha",
@@ -6276,6 +6307,25 @@ true;`;
     for (var methodIndex = 0; methodIndex < methods.length; methodIndex += 1) {
       defineMethod(methods[methodIndex]);
     }
+    // fill/stroke/clip accept a Path2D built by this runtime. The path's
+    // commands travel with the action instead of serialising the object.
+    function definePathMethod(name, action) {
+      context[name] = function (path) {
+        if (path && path.__qchatPath === true) {
+          bridge.push({
+            op: action,
+            ops: path.__qchatOps.slice(0),
+            args: Array.prototype.slice.call(arguments, 1)
+          });
+          bridge.schedule();
+          return undefined;
+        }
+        return bridge.call(name, Array.prototype.slice.call(arguments));
+      };
+    }
+    definePathMethod("fill", "fillPath");
+    definePathMethod("stroke", "strokePath");
+    definePathMethod("clip", "clipPath");
     context.measureText = function (text) {
       return { width: String(text === undefined ? "" : text).length * bridge.fontSize() * 0.55 };
     };
@@ -6307,6 +6357,18 @@ true;`;
       },
       createImage: function () {
         throw { code: "API_UNSUPPORTED", message: "canvas.createImage is not available in this runtime." };
+      },
+      // Canvas.createPath2D optionally clones an existing path, matching the
+      // documented signature; a path from another runtime is rejected.
+      createPath2D: function (path) {
+        var created = new Path2D();
+        if (path !== undefined && path !== null) {
+          if (path.__qchatPath !== true) {
+            throw { code: "API_INVALID_ARGUMENT", message: "createPath2D needs a Path2D created by this runtime." };
+          }
+          created.addPath(path);
+        }
+        return created;
       },
       // Canvas.requestAnimationFrame shares the runtime's 16 ms animation
       // timer. Each node keeps its own ids so cancelAnimationFrame only drops

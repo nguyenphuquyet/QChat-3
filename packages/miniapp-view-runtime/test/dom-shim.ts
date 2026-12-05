@@ -87,9 +87,15 @@ export class ShimCanvasContext {
     this.record("ellipse", [x, y, rx, ry, rotation, start, end]);
   }
   rect(x: number, y: number, width: number, height: number): void { this.record("rect", [x, y, width, height]); }
-  fill(): void { this.record("fill", []); }
-  stroke(): void { this.record("stroke", []); }
-  clip(): void { this.record("clip", []); }
+  fill(path?: unknown, ...rest: unknown[]): void {
+    this.record("fill", path === undefined ? [] : [path, ...rest]);
+  }
+  stroke(path?: unknown, ...rest: unknown[]): void {
+    this.record("stroke", path === undefined ? [] : [path, ...rest]);
+  }
+  clip(path?: unknown, ...rest: unknown[]): void {
+    this.record("clip", path === undefined ? [] : [path, ...rest]);
+  }
   fillRect(x: number, y: number, width: number, height: number): void {
     this.record("fillRect", [x, y, width, height]);
   }
@@ -133,9 +139,45 @@ export class ShimCanvasContext {
   }
 }
 
+/**
+ * A stand-in `Path2D` that records the commands a component replays. The
+ * component only needs a path object accepted by `fill`/`stroke`/`clip`.
+ */
+export class ShimPath2D {
+  readonly ops: Array<{ op: string; args: unknown[] }> = [];
+
+  private record(op: string, args: unknown[]): void {
+    this.ops.push({ op, args });
+  }
+
+  moveTo(x: number, y: number): void { this.record("moveTo", [x, y]); }
+  lineTo(x: number, y: number): void { this.record("lineTo", [x, y]); }
+  arc(x: number, y: number, radius: number, start: number, end: number): void {
+    this.record("arc", [x, y, radius, start, end]);
+  }
+  arcTo(x1: number, y1: number, x2: number, y2: number, radius: number): void {
+    this.record("arcTo", [x1, y1, x2, y2, radius]);
+  }
+  rect(x: number, y: number, width: number, height: number): void {
+    this.record("rect", [x, y, width, height]);
+  }
+  ellipse(x: number, y: number, rx: number, ry: number, rotation: number, start: number, end: number): void {
+    this.record("ellipse", [x, y, rx, ry, rotation, start, end]);
+  }
+  bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void {
+    this.record("bezierCurveTo", [a, b, c, d, e, f]);
+  }
+  quadraticCurveTo(a: number, b: number, c: number, d: number): void {
+    this.record("quadraticCurveTo", [a, b, c, d]);
+  }
+  closePath(): void { this.record("closePath", []); }
+  addPath(path: ShimPath2D): void {
+    for (const entry of path.ops) this.record(entry.op, entry.args.slice());
+  }
+}
+
 /** A stand-in `Image` for `ctx.drawImage(path, ...)`: it loads immediately. */
-export class ShimImage {
-  onload: (() => void) | null = null;
+export class ShimImage {  onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   naturalWidth = 1;
   naturalHeight = 1;
@@ -686,6 +728,7 @@ export function createDomShim(): DomShim {
     matchMedia,
     devicePixelRatio: 1,
     Image: ShimImage,
+    Path2D: ShimPath2D,
     ResizeObserver: class {
       private readonly callback: () => void;
       constructor(callback: () => void) {
@@ -734,6 +777,7 @@ export function createDomShim(): DomShim {
     HTMLElement: ShimElement,
     CustomEvent: ShimEvent,
     Image: ShimImage,
+    Path2D: ShimPath2D,
     ResizeObserver: window.ResizeObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 },
     MutationObserver: class {
