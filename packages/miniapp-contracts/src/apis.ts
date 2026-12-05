@@ -995,6 +995,23 @@ export const API_REGISTRY: readonly ApiDefinition[] = [
     milestone: "M7",
   },
   {
+    name: "qchat.text",
+    summary: "Internal driver: measure the line boxes of a text range in the WebView.",
+    params: [
+      p("target", "string", true, "The id of the text node."),
+      p("start", "number", true, "The first character offset."),
+      p("end", "number", true, "The character offset after the range."),
+    ],
+    result: "object",
+    calling: "callback",
+    promise: true,
+    permission: null,
+    platforms: ["android", "ios"],
+    errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+    status: "Supported",
+    milestone: "M7",
+  },
+  {
     name: "qchat.canvas",
     summary: "Internal driver: apply drawing actions to a canvas in the WebView.",
     params: [

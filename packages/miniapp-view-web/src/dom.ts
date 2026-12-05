@@ -57,6 +57,13 @@ export interface DomRectLike {
   readonly bottom?: number;
 }
 
+/** The part of the DOM `Range` that `TextNode.getBoxesForRange` needs. */
+export interface DomRangeLike {
+  setStart(node: DomNodeLike, offset: number): void;
+  setEnd(node: DomNodeLike, offset: number): void;
+  getClientRects?(): ArrayLike<DomRectLike>;
+}
+
 export interface DomElementLike extends DomNodeLike {
   readonly childNodes: ArrayLike<DomNodeLike>;
   readonly style?: DomStyleLike;
@@ -108,6 +115,8 @@ export interface DomDocumentLike {
   /** The browser font set `wx.loadFontFace` adds a loaded face to. */
   readonly fonts?: unknown;
   getElementById(id: string): DomElementLike | null;
+  /** Missing in a minimal fake; `TextNode.getBoxesForRange` fails honestly then. */
+  createRange?(): DomRangeLike;
 }
 
 /** The page root the host serves and the renderer draws into. */

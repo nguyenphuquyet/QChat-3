@@ -147,11 +147,12 @@ test("the bridge allowlist is derived from the registry", () => {
   assert.equal(apiByName("wx.onThemeChange")?.milestone, "M7");
   // QChat-namespaced entries are the runtime theme switch, the internal task
   // driver behind uploadFile/downloadFile/connectSocket, and the view command
-  // drivers behind canvas/camera/map and selector queries. WeChat APIs are never
-  // renamed into the QChat namespace and QChat APIs never pretend to be `wx.*`.
+  // drivers behind canvas/camera/map, selector queries and text measurement.
+  // WeChat APIs are never renamed into the QChat namespace and QChat APIs never
+  // pretend to be `wx.*`.
   assert.deepEqual(
     API_REGISTRY.filter((api) => !api.name.startsWith("wx.")).map((api) => api.name),
-    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.page"],
+    ["qchat.setColorScheme", "qchat.task", "qchat.query", "qchat.text", "qchat.canvas", "qchat.camera", "qchat.map", "qchat.page"],
   );
 });
 
@@ -204,7 +205,7 @@ test("view commands validate their target, verb and payload size", () => {
   assert.equal(validateViewCommand({ ...command, target: "a\u0000b" }), false);
   assert.equal(validateViewCommand({ ...command, command: "1bad" }), false);
   assert.equal(validateViewCommand({ ...command, params: [] }), false);
-  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "font", "map", "navigator", "overlay", "page", "query", "system"]);
+  assert.deepEqual([...VIEW_COMMAND_TAGS], ["canvas", "camera", "font", "map", "navigator", "overlay", "page", "query", "system", "text"]);
   assert.equal(VIEW_COMMAND_REPLY_HANDLER, "__qchatViewCommand");
   assert.equal(MAX_VIEW_COMMAND_BYTES, 512 * 1024);
   const oversized = { ...command, params: { blob: "x".repeat(MAX_VIEW_COMMAND_BYTES + 1) } };

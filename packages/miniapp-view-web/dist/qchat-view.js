@@ -271,7 +271,8 @@ var QChatView = (() => {
     "overlay",
     "page",
     "query",
-    "system"
+    "system",
+    "text"
   ];
   var MAX_VIEW_COMMAND_BYTES = 512 * 1024;
   var COMMAND_ID = /^c[0-9]{1,9}$/;
@@ -2453,6 +2454,107 @@ var QChatView = (() => {
       if (cause instanceof Error) return { code: "VIEW_COMMAND_FAILED", message: cause.message.slice(0, 2048) };
       return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
     }
+    function collectTextNodes(node, output) {
+      const children = node.childNodes;
+      if (!children) return;
+      for (let index = 0; index < children.length; index += 1) {
+        const child = children[index];
+        if (typeof child.data === "string") {
+          output.push(child);
+          continue;
+        }
+        collectTextNodes(child, output);
+      }
+    }
+    function runTextCommand(command) {
+      var _a2, _b2, _c2, _d2;
+      const params = command.params;
+      const start = params.start;
+      const end = params.end;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
+        return {
+          ok: false,
+          error: {
+            code: "VIEW_TEXT_RANGE_INVALID",
+            message: "getBoxesForRange needs integers with end >= start >= 0."
+          }
+        };
+      }
+      const from = start;
+      const to = end;
+      const element = findTarget(command.target);
+      if (element === null) {
+        return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: "No text node matches ".concat(command.target, ".") } };
+      }
+      const texts = [];
+      collectTextNodes(element, texts);
+      let length = 0;
+      for (let index = 0; index < texts.length; index += 1) length += texts[index].data.length;
+      if (from > length || to > length) {
+        return {
+          ok: false,
+          error: { code: "VIEW_TEXT_RANGE_INVALID", message: "The range is outside the text content." }
+        };
+      }
+      if (from === to || texts.length === 0) return { ok: true, result: { boxes: [] } };
+      const range = (_b2 = (_a2 = options.document).createRange) == null ? void 0 : _b2.call(_a2);
+      if (!range || typeof range.getClientRects !== "function") {
+        return {
+          ok: false,
+          error: { code: "VIEW_TARGET_UNSUPPORTED", message: "This WebView cannot measure text ranges." }
+        };
+      }
+      const point = (offset) => {
+        let remaining = offset;
+        for (let index = 0; index < texts.length; index += 1) {
+          if (remaining <= texts[index].data.length) return { node: texts[index], offset: remaining };
+          remaining -= texts[index].data.length;
+        }
+        throw new Error("text offset is outside the content");
+      };
+      try {
+        const begin = point(from);
+        const finish = point(to);
+        range.setStart(begin.node, begin.offset);
+        range.setEnd(finish.node, finish.offset);
+      } catch (e) {
+        return {
+          ok: false,
+          error: { code: "VIEW_TEXT_RANGE_INVALID", message: "The range could not be applied to this text." }
+        };
+      }
+      const rects = range.getClientRects();
+      const lines = [];
+      for (let index = 0; index < rects.length; index += 1) {
+        const rect = rects[index];
+        if (!rect || !Number.isFinite(rect.left) || !Number.isFinite(rect.top) || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)) {
+          continue;
+        }
+        if (rect.width <= 0 && rect.height <= 0) continue;
+        const right = (_c2 = rect.right) != null ? _c2 : rect.left + rect.width;
+        const bottom = (_d2 = rect.bottom) != null ? _d2 : rect.top + rect.height;
+        const line = lines.find((box) => Math.abs(box.top - rect.top) <= 0.5);
+        if (line === void 0) {
+          lines.push({ left: rect.left, top: rect.top, right, bottom });
+        } else {
+          line.left = Math.min(line.left, rect.left);
+          line.top = Math.min(line.top, rect.top);
+          line.right = Math.max(line.right, right);
+          line.bottom = Math.max(line.bottom, bottom);
+        }
+      }
+      return {
+        ok: true,
+        result: {
+          boxes: lines.map((box) => ({
+            left: box.left,
+            top: box.top,
+            width: box.right - box.left,
+            height: box.bottom - box.top
+          }))
+        }
+      };
+    }
     function runPageCommand(command) {
       var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h, _i, _j, _k, _l, _m, _n;
       if (command.command === "startPullDownRefresh") {
@@ -2663,6 +2765,12 @@ var QChatView = (() => {
       }
       if (command.tag === "query") {
         const outcome = runQuery(command.params);
+        return Promise.resolve(
+          outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
+        );
+      }
+      if (command.tag === "text") {
+        const outcome = runTextCommand(command);
         return Promise.resolve(
           outcome.ok ? { commandId: command.commandId, ok: true, result: outcome.result } : { commandId: command.commandId, ok: false, error: outcome.error }
         );

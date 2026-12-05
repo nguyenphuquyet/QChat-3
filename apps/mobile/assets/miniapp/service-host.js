@@ -1123,6 +1123,23 @@
       milestone: "M7"
     },
     {
+      name: "qchat.text",
+      summary: "Internal driver: measure the line boxes of a text range in the WebView.",
+      params: [
+        p("target", "string", true, "The id of the text node."),
+        p("start", "number", true, "The first character offset."),
+        p("end", "number", true, "The character offset after the range.")
+      ],
+      result: "object",
+      calling: "callback",
+      promise: true,
+      permission: null,
+      platforms: ["android", "ios"],
+      errors: ["API_INVALID_ARGUMENT", "API_FAILED", "API_UNSUPPORTED", "BRIDGE_TIMEOUT"],
+      status: "Supported",
+      milestone: "M7"
+    },
+    {
       name: "qchat.canvas",
       summary: "Internal driver: apply drawing actions to a canvas in the WebView.",
       params: [
@@ -6429,6 +6446,41 @@ true;`;
     });
     return image;
   }
+  // TextNode.getBoxesForRange is documented for Skyline, but the WebView already
+  // lays text out for real. The service forwards the character range and lets
+  // the view return its measured line boxes instead of inventing geometry.
+  function textNode(target) {
+    return {
+      getBoxesForRange: function (start, end, callback) {
+        var from = Number(start);
+        var to = Number(end);
+        if (!isFinite(from) || !isFinite(to) || Math.floor(from) !== from || Math.floor(to) !== to || from < 0 || to < from) {
+          throw { code: "API_INVALID_ARGUMENT", message: "getBoxesForRange needs integer offsets with end >= start." };
+        }
+        if (typeof target !== "string" || target.length === 0) {
+          throw { code: "API_INVALID_ARGUMENT", message: "getBoxesForRange needs a text node with an id." };
+        }
+        var promise = asyncCall("qchat.text", { target: target, start: from, end: to }).then(function (reply) {
+          var items = reply && Array.isArray(reply.boxes) ? reply.boxes : [];
+          var boxes = [];
+          for (var index = 0; index < items.length; index += 1) {
+            var box = items[index] || {};
+            boxes.push({
+              left: Number(box.left) || 0,
+              top: Number(box.top) || 0,
+              width: Number(box.width) || 0,
+              height: Number(box.height) || 0
+            });
+          }
+          return boxes;
+        });
+        if (typeof callback === "function") promise.then(function (boxes) { callback(boxes); });
+        // WeChat returns nothing; the Promise is a QChat addition so a failed
+        // measurement is not silently reported as an empty layout.
+        return promise;
+      }
+    };
+  }
   function canvasNode(target, result) {
     var bridge = canvasBridge(target);
     var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
@@ -6545,6 +6597,8 @@ true;`;
     for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
     if (fields && fields.node === true && (result.tag === "canvas" || result.tag === "wx-canvas")) {
       result.node = canvasNode(result.id || result.canvasId || "", result);
+    } else if (fields && fields.node === true && (result.tag === "text" || result.tag === "wx-text")) {
+      result.node = textNode(result.id || "");
     }
     return result;
   }
@@ -6617,7 +6671,9 @@ true;`;
       return this.fields({ scrollOffset: true }, callback);
     };
     NodesRef.prototype.node = function (callback) {
-      return this.fields({ node: true }, callback);
+      // The id is the handle the runtime uses to address the node later (a
+      // canvas target or a text node range), so it is read with the node.
+      return this.fields({ node: true, id: true }, callback);
     };
     NodesRef.prototype.context = function (callback) {
       this.__qchatContext = true;
@@ -8793,6 +8849,31 @@ true;`;
         }
         const fields = isRecord2(params.fields) ? params.fields : {};
         return { command: { commandId, tag: "query", target: "", command: "select", params: { selector, all: params.all === true, fields } } };
+      }
+      if (method === "qchat.text") {
+        const target = params.target;
+        if (typeof target !== "string" || target.length === 0 || target.length > 128) {
+          return { error: { code: "API_INVALID_ARGUMENT", message: "target must be a non-empty id." } };
+        }
+        const start = params.start;
+        const end = params.end;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) {
+          return {
+            error: {
+              code: "API_INVALID_ARGUMENT",
+              message: "start and end must be integers with end >= start >= 0."
+            }
+          };
+        }
+        return {
+          command: {
+            commandId,
+            tag: "text",
+            target,
+            command: "getBoxesForRange",
+            params: { start, end }
+          }
+        };
       }
       if (method === "qchat.canvas") {
         const target = typeof params.target === "string" ? params.target : typeof params.canvasId === "string" ? params.canvasId : "";

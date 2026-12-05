@@ -129,7 +129,8 @@ export const TAB_BAR_EVENT_HANDLER = "__qchatTabBar" as const;
  * Components and surfaces a command can address. `query` is the document,
  * `overlay` is the WebView-drawn toast/loading chrome, `font` is the WebView's
  * font set (`wx.loadFontFace`), `system` is a renderer fact only the WebView
- * knows (`wx.getRendererUserAgent`).
+ * knows (`wx.getRendererUserAgent`), and `text` measures a `<text>` layout
+ * range for `TextNode.getBoxesForRange`.
  */
 export const VIEW_COMMAND_TAGS = [
   "canvas",
@@ -141,6 +142,7 @@ export const VIEW_COMMAND_TAGS = [
   "page",
   "query",
   "system",
+  "text",
 ] as const;
 export type ViewCommandTag = (typeof VIEW_COMMAND_TAGS)[number];
 

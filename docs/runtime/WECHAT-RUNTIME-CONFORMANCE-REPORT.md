@@ -17,12 +17,12 @@ Thiếu khả năng host là `MISSING`, không phải blocker.
 | --- | --- | --- |
 | `@qchat/miniapp-contracts` | 76 | pass |
 | `@qchat/miniapp-compiler` | 152 | pass |
-| `@qchat/miniapp-service-runtime` | 174 | pass |
+| `@qchat/miniapp-service-runtime` | 175 | pass |
 | `@qchat/miniapp-view-runtime` | 123 | pass |
-| `@qchat/miniapp-view-web` | 72 | pass |
-| `@qchat/miniapp-device-host` | 65 | pass |
+| `@qchat/miniapp-view-web` | 73 | pass |
+| `@qchat/miniapp-device-host` | 66 | pass |
 | `@qchat/miniapp-test-harness` | 63 | pass |
-| **Tổng** | **725** | **fail 0** |
+| **Tổng** | **728** | **fail 0** |
 
 Hai file test Flutter chạy riêng bằng `flutter test`, không nằm trong tổng trên:
 `apps/mobile/test/miniapp_service_host_test.dart` (24 test cho
@@ -167,8 +167,8 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | 9. Vị trí & File | 67 | 1 | 0 | 66 | 0 | 0 | 0 | 0 |
 | 10. Open API | 47 | 4 | 0 | 5 | 0 | 20 | 17 | 1 |
 | 11. Thiết bị | 128 | 6 | 0 | 122 | 0 | 0 | 0 | 0 |
-| 12. WXML & Third-party | 33 | 17 | 1 | 9 | 1 | 2 | 2 | 1 |
-| **Tổng** | **928** | **331** | **13** | **442** | **43** | **35** | **61** | **3** |
+| 12. WXML & Third-party | 33 | 18 | 1 | 8 | 1 | 2 | 2 | 1 |
+| **Tổng** | **928** | **332** | **13** | **441** | **43** | **35** | **61** | **3** |
 
 ## 3. Điểm tương thích đã chứng minh
 
@@ -225,7 +225,9 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
   base64 trong action queue và WebView dựng lại `ImageData` trước khi vẽ.
   `wx.createOffscreenCanvas` giữ một canvas tách rời trong WebView,
   `OffscreenCanvas.getContext`/`createImage` dùng chung bridge canvas và đường
-  nạp ảnh của canvas trang.
+  nạp ảnh của canvas trang;
+  `TextNode.getBoxesForRange` đo layout thật của WebView bằng DOM `Range`, gộp
+  các mảnh cùng dòng thành một hộp mỗi dòng và từ chối range ngoài văn bản.
 - **Media**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` ở tầng
   adapter (thiết bị thật vẫn chưa xác minh).
 
@@ -261,6 +263,7 @@ Số liệu lấy từ inventory JSON tại thời điểm viết.
 | `Canvas.createImage` nạp ảnh ở WebView | Service không giải mã ảnh, chỉ biết width/height WebView báo; `onload` bất đồng bộ; `drawImage` gửi `src`; WebView thiếu `Image` trả `CANVAS_UNSUPPORTED_METHOD` | Cố ý; ghi trong PROGRESS B |
 | `Canvas.createImageData` giữ buffer ở service | `putImageData` đi base64 trong action queue nên ảnh lớn hơn giới hạn message không gửi được một lần; `getImageData` vẫn không hỗ trợ vì là API đồng bộ và bitmap chỉ ở WebView | Cố ý; ghi trong PROGRESS B |
 | `wx.createOffscreenCanvas` chỉ 2d | `type: "webgl"` trả `API_UNSUPPORTED`; canvas tách rời sống trong bộ nhớ view client của phiên trang, không phải canvas off-main-thread native; kích thước tối đa 16384 | Cố ý; ghi trong PROGRESS B |
+| `TextNode.getBoxesForRange` đo bằng WebView | API Skyline-only nhưng QChat đo layout thật của WebView; node phải là `<text>` có id, offset tính theo UTF-16 trên các text node con, hộp theo toạ độ viewport; WebView thiếu `Range` trả `VIEW_TARGET_UNSUPPORTED` | Cố ý; ghi trong PROGRESS B |
 | `requestAnimationFrame` là timer 16 ms | Không đồng bộ theo vsync | Đã ghi trong PROGRESS B |
 | Skyline (`wx.router`, `worklet`, `NodesRef.ref`, ...) | Không có renderer Skyline; `NodesRef.ref` chỉ có nghĩa trong worklet Skyline | `BLOCKED` `PLATFORM_LIMITATION` |
 | API cửa sổ và PiP của WeChat PC | `setWindowSize`, window/parallel state và `checkIsPictureInPictureActive` chỉ có trên nền tảng desktop; QChat mobile không có cửa sổ để đổi kích thước hay đo PiP | `BLOCKED` `PLATFORM_LIMITATION` |

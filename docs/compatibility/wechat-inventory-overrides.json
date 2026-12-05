@@ -615,6 +615,23 @@
       ],
       "limitation": "Chỉ type 2d, type webgl trả API_UNSUPPORTED; canvas offscreen sống ngoài cây trang trong WebView và mọi lệnh canvas mang thêm target/offscreen/width/height; width/height phải là số nguyên dương tới 16384; createImage dùng chung đường ảnh của canvas thường; chưa xác minh trên thiết bị.",
       "names": ["wx.createOffscreenCanvas", "OffscreenCanvas.getContext", "OffscreenCanvas.createImage"]
+    },
+    {
+      "status": "VERIFIED",
+      "files": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-view-web/src/dom.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "API Skyline-only nhưng QChat đo bằng layout thật của WebView: TextNode lấy từ SelectorQuery.select(...).node() trên node text có id, offset tính theo UTF-16 trên toàn bộ text node con theo thứ tự tài liệu, hộp trả về theo toạ độ viewport và gộp các mảnh cùng dòng; range rỗng trả mảng rỗng, WebView thiếu Range trả VIEW_TARGET_UNSUPPORTED; chưa xác minh trên thiết bị.",
+      "names": ["TextNode.getBoxesForRange"]
     }
   ],
   "statusGroups": [

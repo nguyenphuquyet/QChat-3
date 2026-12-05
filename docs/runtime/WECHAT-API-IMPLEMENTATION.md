@@ -28,7 +28,7 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
 | PHASE 2 | 117 | 75 | 0 | 11 | 27 | 3 | 0 | 1 | 0 |
 | PHASE 3 | 147 | 71 | 0 | 0 | 1 | 37 | 13 | 25 | 0 |
 | PHASE 4 | 165 | 28 | 0 | 0 | 137 | 0 | 0 | 0 | 0 |
-| PHASE 5 | 87 | 84 | 0 | 1 | 1 | 1 | 0 | 0 | 0 |
+| PHASE 5 | 87 | 85 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
 | PHASE 6 | 151 | 15 | 0 | 0 | 136 | 0 | 0 | 0 | 0 |
 | PHASE 7 | 128 | 6 | 0 | 0 | 122 | 0 | 0 | 0 | 0 |
 | PHASE 8 | 60 | 4 | 0 | 0 | 13 | 0 | 22 | 19 | 2 |
@@ -89,7 +89,8 @@ Xem bảng đầy đủ trong `docs/compatibility/PROGRESS.md` phần A.
   nhận handle; `Canvas.createImageData` dựng buffer ở service và `putImageData`
   gửi buffer base64 để WebView dựng lại `ImageData`; `wx.createOffscreenCanvas`
   tạo canvas tách rời trong WebView và `OffscreenCanvas.getContext`/`createImage`
-  dùng chung bridge canvas.
+  dùng chung bridge canvas; `TextNode.getBoxesForRange` đo layout thật của
+  WebView bằng DOM `Range` và trả hộp theo dòng.
 - **Media picker**: `chooseImage`, `chooseMedia`, `scanCode`, `getLocation` qua
   adapter; thiết bị thật vẫn `UNVERIFIED` ở tầng xác minh.
 - **Page exit state**: `onSaveExitState` chạy trên trang trên cùng trước khi

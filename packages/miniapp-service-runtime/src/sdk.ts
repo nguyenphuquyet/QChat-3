@@ -2612,6 +2612,41 @@ export const SDK_SOURCE = String.raw`
     });
     return image;
   }
+  // TextNode.getBoxesForRange is documented for Skyline, but the WebView already
+  // lays text out for real. The service forwards the character range and lets
+  // the view return its measured line boxes instead of inventing geometry.
+  function textNode(target) {
+    return {
+      getBoxesForRange: function (start, end, callback) {
+        var from = Number(start);
+        var to = Number(end);
+        if (!isFinite(from) || !isFinite(to) || Math.floor(from) !== from || Math.floor(to) !== to || from < 0 || to < from) {
+          throw { code: "API_INVALID_ARGUMENT", message: "getBoxesForRange needs integer offsets with end >= start." };
+        }
+        if (typeof target !== "string" || target.length === 0) {
+          throw { code: "API_INVALID_ARGUMENT", message: "getBoxesForRange needs a text node with an id." };
+        }
+        var promise = asyncCall("qchat.text", { target: target, start: from, end: to }).then(function (reply) {
+          var items = reply && Array.isArray(reply.boxes) ? reply.boxes : [];
+          var boxes = [];
+          for (var index = 0; index < items.length; index += 1) {
+            var box = items[index] || {};
+            boxes.push({
+              left: Number(box.left) || 0,
+              top: Number(box.top) || 0,
+              width: Number(box.width) || 0,
+              height: Number(box.height) || 0
+            });
+          }
+          return boxes;
+        });
+        if (typeof callback === "function") promise.then(function (boxes) { callback(boxes); });
+        // WeChat returns nothing; the Promise is a QChat addition so a failed
+        // measurement is not silently reported as an empty layout.
+        return promise;
+      }
+    };
+  }
   function canvasNode(target, result) {
     var bridge = canvasBridge(target);
     var localWidth = Number(result.nodeWidth) || Number(result.width) || 0;
@@ -2728,6 +2763,8 @@ export const SDK_SOURCE = String.raw`
     for (var key in item) if (Object.prototype.hasOwnProperty.call(item, key)) result[key] = item[key];
     if (fields && fields.node === true && (result.tag === "canvas" || result.tag === "wx-canvas")) {
       result.node = canvasNode(result.id || result.canvasId || "", result);
+    } else if (fields && fields.node === true && (result.tag === "text" || result.tag === "wx-text")) {
+      result.node = textNode(result.id || "");
     }
     return result;
   }
@@ -2800,7 +2837,9 @@ export const SDK_SOURCE = String.raw`
       return this.fields({ scrollOffset: true }, callback);
     };
     NodesRef.prototype.node = function (callback) {
-      return this.fields({ node: true }, callback);
+      // The id is the handle the runtime uses to address the node later (a
+      // canvas target or a text node range), so it is read with the node.
+      return this.fields({ node: true, id: true }, callback);
     };
     NodesRef.prototype.context = function (callback) {
       this.__qchatContext = true;

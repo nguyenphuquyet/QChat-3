@@ -5,10 +5,10 @@
   "baseLibrary": "3.18.1",
   "total": 928,
   "counts": {
-    "VERIFIED": 331,
+    "VERIFIED": 332,
     "IMPLEMENTED": 0,
     "PARTIAL": 13,
-    "MISSING": 442,
+    "MISSING": 441,
     "BLOCKED": 43,
     "UNSUPPORTED": 35,
     "DEFERRED": 61,
@@ -72,10 +72,10 @@
       "NOT_APPLICABLE": 0
     },
     "PHASE 5": {
-      "VERIFIED": 84,
+      "VERIFIED": 85,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 1,
+      "MISSING": 0,
       "BLOCKED": 1,
       "UNSUPPORTED": 0,
       "DEFERRED": 0,
@@ -250,10 +250,10 @@
       "NOT_APPLICABLE": 0
     },
     "12. WXML & Third-party": {
-      "VERIFIED": 17,
+      "VERIFIED": 18,
       "IMPLEMENTED": 0,
       "PARTIAL": 1,
-      "MISSING": 9,
+      "MISSING": 8,
       "BLOCKED": 1,
       "UNSUPPORTED": 2,
       "DEFERRED": 2,
@@ -21401,11 +21401,21 @@
       "entryType": "method",
       "planPhase": "PHASE 5",
       "classification": "OFFICIAL_VERIFIED",
-      "status": "MISSING",
+      "status": "VERIFIED",
       "occurrence": 1,
-      "implementationFiles": [],
-      "tests": [],
-      "limitation": "Chưa triển khai. Không có handler trong Service Runtime, View Runtime hoặc Host Runtime.",
+      "implementationFiles": [
+        "packages/miniapp-service-runtime/src/sdk.ts",
+        "packages/miniapp-device-host/src/host.ts",
+        "packages/miniapp-contracts/src/renderer.ts",
+        "packages/miniapp-view-web/src/client.ts",
+        "packages/miniapp-view-web/src/dom.ts"
+      ],
+      "tests": [
+        "packages/miniapp-service-runtime/test/wx-sdk.test.ts",
+        "packages/miniapp-device-host/test/host.test.ts",
+        "packages/miniapp-view-web/test/client.test.ts"
+      ],
+      "limitation": "API Skyline-only nhưng QChat đo bằng layout thật của WebView: TextNode lấy từ SelectorQuery.select(...).node() trên node text có id, offset tính theo UTF-16 trên toàn bộ text node con theo thứ tự tài liệu, hộp trả về theo toạ độ viewport và gộp các mảnh cùng dòng; range rỗng trả mảng rỗng, WebView thiếu Range trả VIEW_TARGET_UNSUPPORTED; chưa xác minh trên thiết bị.",
       "blockerReason": null,
       "unblockCondition": null,
       "note": null

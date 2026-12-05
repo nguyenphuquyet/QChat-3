@@ -62,6 +62,8 @@ import {
   type DomDocumentLike,
   type DomElementLike,
   type DomEventLike,
+  type DomNodeLike,
+  type DomTextLike,
 } from "./dom.js";
 import { PULL_DOWN_THRESHOLD, createViewChrome, type ViewChromeController, type ViewToastIcon } from "./chrome.js";
 
@@ -696,6 +698,128 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     return { code: "VIEW_COMMAND_FAILED", message: String(cause).slice(0, 2048) };
   }
 
+  /**
+   * `TextNode.getBoxesForRange` is a Skyline API, but the WebView already owns a
+   * real text layout. The client maps the character range onto the element's
+   * text nodes and measures the browser's own line boxes with a DOM Range.
+   */
+  function collectTextNodes(node: DomNodeLike, output: DomTextLike[]): void {
+    const children = (node as DomElementLike).childNodes;
+    if (!children) return;
+    for (let index = 0; index < children.length; index += 1) {
+      const child = children[index];
+      if (typeof (child as DomTextLike).data === "string") {
+        output.push(child as DomTextLike);
+        continue;
+      }
+      collectTextNodes(child, output);
+    }
+  }
+
+  function runTextCommand(command: ViewCommand):
+    | { ok: true; result: Record<string, unknown> }
+    | { ok: false; error: { code: string; message: string } } {
+    const params = command.params;
+    const start = params.start;
+    const end = params.end;
+    if (
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      (start as number) < 0 ||
+      (end as number) < (start as number)
+    ) {
+      return {
+        ok: false,
+        error: {
+          code: "VIEW_TEXT_RANGE_INVALID",
+          message: "getBoxesForRange needs integers with end >= start >= 0.",
+        },
+      };
+    }
+    const from = start as number;
+    const to = end as number;
+    const element = findTarget(command.target);
+    if (element === null) {
+      return { ok: false, error: { code: "VIEW_TARGET_MISSING", message: `No text node matches ${command.target}.` } };
+    }
+    const texts: DomTextLike[] = [];
+    collectTextNodes(element, texts);
+    let length = 0;
+    for (let index = 0; index < texts.length; index += 1) length += texts[index].data.length;
+    if (from > length || to > length) {
+      return {
+        ok: false,
+        error: { code: "VIEW_TEXT_RANGE_INVALID", message: "The range is outside the text content." },
+      };
+    }
+    if (from === to || texts.length === 0) return { ok: true, result: { boxes: [] } };
+    const range = options.document.createRange?.();
+    if (!range || typeof range.getClientRects !== "function") {
+      return {
+        ok: false,
+        error: { code: "VIEW_TARGET_UNSUPPORTED", message: "This WebView cannot measure text ranges." },
+      };
+    }
+    const point = (offset: number): { node: DomTextLike; offset: number } => {
+      let remaining = offset;
+      for (let index = 0; index < texts.length; index += 1) {
+        if (remaining <= texts[index].data.length) return { node: texts[index], offset: remaining };
+        remaining -= texts[index].data.length;
+      }
+      throw new Error("text offset is outside the content");
+    };
+    try {
+      const begin = point(from);
+      const finish = point(to);
+      range.setStart(begin.node, begin.offset);
+      range.setEnd(finish.node, finish.offset);
+    } catch {
+      return {
+        ok: false,
+        error: { code: "VIEW_TEXT_RANGE_INVALID", message: "The range could not be applied to this text." },
+      };
+    }
+    const rects = range.getClientRects();
+    const lines: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+    for (let index = 0; index < rects.length; index += 1) {
+      const rect = rects[index];
+      if (
+        !rect ||
+        !Number.isFinite(rect.left) ||
+        !Number.isFinite(rect.top) ||
+        !Number.isFinite(rect.width) ||
+        !Number.isFinite(rect.height)
+      ) {
+        continue;
+      }
+      if (rect.width <= 0 && rect.height <= 0) continue;
+      const right = rect.right ?? rect.left + rect.width;
+      const bottom = rect.bottom ?? rect.top + rect.height;
+      // A Range returns one rect per line fragment; merge the fragments that
+      // share a line so the answer is one box per line, like WeChat.
+      const line = lines.find((box) => Math.abs(box.top - rect.top) <= 0.5);
+      if (line === undefined) {
+        lines.push({ left: rect.left, top: rect.top, right, bottom });
+      } else {
+        line.left = Math.min(line.left, rect.left);
+        line.top = Math.min(line.top, rect.top);
+        line.right = Math.max(line.right, right);
+        line.bottom = Math.max(line.bottom, bottom);
+      }
+    }
+    return {
+      ok: true,
+      result: {
+        boxes: lines.map((box) => ({
+          left: box.left,
+          top: box.top,
+          width: box.right - box.left,
+          height: box.bottom - box.top,
+        })),
+      },
+    };
+  }
+
   function runPageCommand(command: ViewCommand):
     | { ok: true; result: Record<string, unknown> }
     | { ok: false; error: { code: string; message: string } } {
@@ -968,6 +1092,14 @@ export function createViewClient(options: ViewClientOptions): ViewClient {
     }
     if (command.tag === "query") {
       const outcome = runQuery(command.params);
+      return Promise.resolve(
+        outcome.ok
+          ? { commandId: command.commandId, ok: true, result: outcome.result }
+          : { commandId: command.commandId, ok: false, error: outcome.error },
+      );
+    }
+    if (command.tag === "text") {
+      const outcome = runTextCommand(command);
       return Promise.resolve(
         outcome.ok
           ? { commandId: command.commandId, ok: true, result: outcome.result }

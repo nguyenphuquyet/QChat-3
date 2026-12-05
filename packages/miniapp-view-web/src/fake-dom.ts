@@ -5,7 +5,7 @@
  * test without a WebView.
  */
 
-import { VIEW_ROOT_ID, type DomDocumentLike, type DomElementLike, type DomEventLike, type DomNodeLike, type DomStyleLike, type DomTextLike } from "./dom.js";
+import { VIEW_ROOT_ID, type DomDocumentLike, type DomElementLike, type DomEventLike, type DomNodeLike, type DomRangeLike, type DomStyleLike, type DomTextLike } from "./dom.js";
 
 export class FakeStyle implements DomStyleLike {
   readonly properties = new Map<string, string>();
@@ -25,6 +25,53 @@ export class FakeText implements DomTextLike {
 }
 
 export type FakeNode = FakeElement | FakeText;
+
+/**
+ * The fake range exists for tests only. It lays the selected text out at 8 px
+ * per character and 10 characters per line, so one range can produce several
+ * line rects and the client's line merging is exercised.
+ */
+export class FakeRange implements DomRangeLike {
+  private startNode: FakeText | null = null;
+  private startOffset = 0;
+  private endNode: FakeText | null = null;
+  private endOffset = 0;
+
+  setStart(node: DomNodeLike, offset: number): void {
+    if (!(node instanceof FakeText)) throw new Error("FakeRange: the start must be a text node");
+    this.startNode = node;
+    this.startOffset = offset;
+  }
+
+  setEnd(node: DomNodeLike, offset: number): void {
+    if (!(node instanceof FakeText)) throw new Error("FakeRange: the end must be a text node");
+    this.endNode = node;
+    this.endOffset = offset;
+  }
+
+  getClientRects(): Array<{ left: number; top: number; width: number; height: number }> {
+    if (this.startNode === null || this.endNode === null) return [];
+    if (this.startNode !== this.endNode) throw new Error("FakeRange: one text node per range");
+    const text = this.startNode.data;
+    const from = Math.max(0, Math.min(this.startOffset, text.length));
+    const to = Math.max(from, Math.min(this.endOffset, text.length));
+    const rects: Array<{ left: number; top: number; width: number; height: number }> = [];
+    const perLine = 10;
+    const charWidth = 8;
+    const lineHeight = 16;
+    for (let line = Math.floor(from / perLine); line <= Math.floor((to - 1) / perLine) && to > from; line += 1) {
+      const lineStart = Math.max(from, line * perLine);
+      const lineEnd = Math.min(to, (line + 1) * perLine);
+      rects.push({
+        left: (lineStart - line * perLine) * charWidth,
+        top: line * lineHeight,
+        width: (lineEnd - lineStart) * charWidth,
+        height: lineHeight,
+      });
+    }
+    return rects;
+  }
+}
 
 interface SelectorPart {
   kind: "id" | "class" | "attr";
@@ -296,6 +343,10 @@ export class FakeDocument implements DomDocumentLike {
 
   createTextNode(text: string): FakeText {
     return new FakeText(text);
+  }
+
+  createRange(): FakeRange {
+    return new FakeRange();
   }
 
   getElementById(id: string): FakeElement | null {

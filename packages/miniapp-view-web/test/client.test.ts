@@ -540,6 +540,30 @@ function commandTree(): Record<string, unknown> {
   };
 }
 
+function textTree(): Record<string, unknown> {
+  return {
+    pageId: binding.pageId,
+    seq: 1,
+    update: {
+      kind: "tree",
+      theme: "light",
+      tree: {
+        type: "element",
+        tag: "wx-view",
+        props: {},
+        children: [
+          {
+            type: "element",
+            tag: "wx-text",
+            props: { id: "t1" },
+            children: [{ type: "text", text: "abcdefghijklmnopqrst" }],
+          },
+        ],
+      },
+    },
+  };
+}
+
 function commandReplies(sent: BridgeEvent[]): Array<Record<string, unknown>> {
   return viewEvents(sent)
     .filter((message) => (message.payload as Record<string, unknown>).handler === "__qchatViewCommand")
@@ -624,6 +648,66 @@ test("view.command routes an offscreen canvas to the components factory", async 
   );
   for (let index = 0; index < 3; index += 1) await Promise.resolve();
   assert.equal(calls.length, 1);
+});
+
+test("view.command text merges the measured line boxes of a character range", async () => {
+  const { document, sent, client } = setup();
+  ok(client.receive(event("view.render", textTree())));
+  ok(
+    client.receive(
+      event("view.command", {
+        commandId: "c30",
+        tag: "text",
+        target: "t1",
+        command: "getBoxesForRange",
+        params: { start: 2, end: 14 },
+      }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  let replies = commandReplies(sent);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, true);
+  assert.deepEqual(replies[0].result, {
+    boxes: [
+      { left: 16, top: 0, width: 64, height: 16 },
+      { left: 0, top: 16, width: 32, height: 16 },
+    ],
+  });
+
+  // Bad offsets and a missing target answer errors instead of empty boxes.
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c31", tag: "text", target: "t1", command: "getBoxesForRange", params: { start: 4, end: 2 } }),
+    ),
+  );
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c32", tag: "text", target: "t1", command: "getBoxesForRange", params: { start: 0, end: 99 } }),
+    ),
+  );
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c33", tag: "text", target: "nope", command: "getBoxesForRange", params: { start: 0, end: 1 } }),
+    ),
+  );
+  for (let index = 0; index < 9; index += 1) await Promise.resolve();
+  replies = commandReplies(sent);
+  assert.equal(replies.length, 4);
+  assert.equal((replies[1].error as Record<string, unknown>).code, "VIEW_TEXT_RANGE_INVALID");
+  assert.equal((replies[2].error as Record<string, unknown>).code, "VIEW_TEXT_RANGE_INVALID");
+  assert.equal((replies[3].error as Record<string, unknown>).code, "VIEW_TARGET_MISSING");
+
+  // A WebView without Range refuses instead of pretending the text is empty.
+  (document as any).createRange = undefined;
+  ok(
+    client.receive(
+      event("view.command", { commandId: "c34", tag: "text", target: "t1", command: "getBoxesForRange", params: { start: 0, end: 2 } }),
+    ),
+  );
+  for (let index = 0; index < 3; index += 1) await Promise.resolve();
+  replies = commandReplies(sent);
+  assert.equal((replies[4].error as Record<string, unknown>).code, "VIEW_TARGET_UNSUPPORTED");
 });
 
 test("view.command query returns the selected nodes", async () => {

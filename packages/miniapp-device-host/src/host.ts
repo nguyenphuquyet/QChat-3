@@ -977,6 +977,31 @@ export function createDeviceHost(config: DeviceHostConfig): DeviceHost {
       const fields = isRecord(params.fields) ? params.fields : {};
       return { command: { commandId, tag: "query", target: "", command: "select", params: { selector, all: params.all === true, fields } } };
     }
+    if (method === "qchat.text") {
+      const target = params.target;
+      if (typeof target !== "string" || target.length === 0 || target.length > 128) {
+        return { error: { code: "API_INVALID_ARGUMENT", message: "target must be a non-empty id." } };
+      }
+      const start = params.start;
+      const end = params.end;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 0 || (end as number) < (start as number)) {
+        return {
+          error: {
+            code: "API_INVALID_ARGUMENT",
+            message: "start and end must be integers with end >= start >= 0.",
+          },
+        };
+      }
+      return {
+        command: {
+          commandId,
+          tag: "text",
+          target,
+          command: "getBoxesForRange",
+          params: { start, end },
+        },
+      };
+    }
     if (method === "qchat.canvas") {
       const target =
         typeof params.target === "string"

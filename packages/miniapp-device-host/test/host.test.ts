@@ -319,6 +319,23 @@ function offscreenFixture(): Record<string, string> {
   return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
 }
 
+/** A page that measures a text range through a TextNode handle. */
+function textRangeFixture(): Record<string, string> {
+  const sources: Record<string, string> = {
+    "app.json": JSON.stringify({ pages: [INDEX], qxColorScheme: "light" }),
+    "app.js": "App({});",
+    [`${INDEX}.json`]: "{}",
+    [`${INDEX}.wxml`]: `<view><text id="t1">hello</text><button bindtap="onRange">Range</button><text>{{note}}</text></view>`,
+    [`${INDEX}.wxss`]: "",
+    [`${INDEX}.js`]: `Page({\n      data: { note: "" },\n      onRange() {\n        wx.createSelectorQuery().select("#t1").node((res) => {\n          if (!res || !res.node) { this.setData({ note: "no-node" }); return; }\n          res.node.getBoxesForRange(0, 3, (boxes) => {\n            this.setData({ note: boxes.length + ":" + boxes[0].width });\n          });\n        }).exec();\n      }\n    });`,
+  };
+  const built = buildViewBundle((path) => sources[path] ?? null);
+  if (!built.ok) {
+    throw new Error(`text range fixture did not compile: ${JSON.stringify(built.diagnostics)}`);
+  }
+  return { ...sources, "build/view.json": JSON.stringify(built.value.bundle) };
+}
+
 function config(overrides: Partial<DeviceHostConfig> = {}): DeviceHostConfig {
   return {
     appId: "com.qchat.fixture",
@@ -762,7 +779,7 @@ test("Canvas.createImage loads its source through the view", async () => {
   assert.deepEqual(queryPayload.params, {
     selector: "#cv",
     all: false,
-    fields: { node: true },
+    fields: { node: true, id: true },
   });
   must(
     device.command(
@@ -873,6 +890,61 @@ test("wx.createOffscreenCanvas draws on a target outside the page tree", async (
   await settle();
   const text = [...patchedText(envelope), ...patchedText(first), ...patchedText(must(device.command("timers", { now: Date.now() })))];
   assert.deepEqual(text, ["offscreen"]);
+});
+
+test("TextNode.getBoxesForRange measures the text and sets the note", async () => {
+  const device = createDeviceHost(config({ files: textRangeFixture() }));
+  must(device.command("open", {}));
+  const envelope = must(device.command("event", tap("onRange")));
+  await settle();
+  const first = must(device.command("timers", { now: Date.now() }));
+  const queryCommand = [...envelope.messages, ...first.messages].find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).tag === "query",
+  );
+  assert.ok(queryCommand, "expected the text node query");
+  const queryPayload = queryCommand.payload as OverlayCommand;
+  assert.deepEqual(queryPayload.params, {
+    selector: "#t1",
+    all: false,
+    fields: { node: true, id: true },
+  });
+  must(
+    device.command(
+      "event",
+      commandReply(queryPayload.commandId, {
+        ok: true,
+        result: { items: [{ tag: "wx-text", id: "t1" }] },
+      }),
+    ),
+  );
+
+  await settle();
+  const second = must(device.command("timers", { now: Date.now() }));
+  const rangeCommand = [...first.messages, ...second.messages].find(
+    (entry) => entry.kind === "view.command" && (entry.payload as OverlayCommand).tag === "text",
+  );
+  assert.ok(rangeCommand, "expected a text range command");
+  const rangePayload = rangeCommand.payload as OverlayCommand;
+  assert.equal(rangePayload.command, "getBoxesForRange");
+  assert.equal(rangePayload.target, "t1");
+  assert.deepEqual(rangePayload.params, { start: 0, end: 3 });
+  must(
+    device.command(
+      "event",
+      commandReply(rangePayload.commandId, {
+        ok: true,
+        result: { boxes: [{ left: 1, top: 2, width: 3, height: 4 }] },
+      }),
+    ),
+  );
+  await settle();
+  const text = [
+    ...patchedText(envelope),
+    ...patchedText(first),
+    ...patchedText(second),
+    ...patchedText(must(device.command("timers", { now: Date.now() }))),
+  ];
+  assert.deepEqual(text, ["1:3"]);
 });
 
 test("a successful view.command reply validates without TextEncoder", () => {

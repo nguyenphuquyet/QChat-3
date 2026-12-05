@@ -1767,6 +1767,80 @@ test("Canvas.createImageData builds a real buffer that putImageData sends to the
   ]);
 });
 
+test("TextNode.getBoxesForRange measures through the view and validates offsets", async () => {
+  const h = createHarness();
+  h.evaluate(`
+    globalThis.__text = {};
+    wx.createSelectorQuery().select("#t1").node(function (res) {
+      globalThis.__text.tag = res.tag;
+      globalThis.__text.id = res.id;
+      globalThis.__text.kind = typeof res.node.getBoxesForRange;
+    }).exec();
+  `);
+  await settle();
+  const query = h.messages.at(-1);
+  assert.equal(query?.payload.method, "qchat.query");
+  const queryParams = plain(query?.payload.params) as Record<string, unknown>;
+  assert.deepEqual(queryParams.fields, { node: true, id: true });
+  h.respond(String(query?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "wx-text", id: "t1" }] },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__text")), { tag: "wx-text", id: "t1", kind: "function" });
+
+  h.evaluate(`
+    globalThis.__boxes = "pending";
+    wx.createSelectorQuery().select("#t1").node(function (res) {
+      res.node.getBoxesForRange(1, 4, function (boxes) {
+        globalThis.__boxes = boxes;
+      });
+    }).exec();
+  `);
+  await settle();
+  let message = h.messages.at(-1);
+  assert.equal(message?.payload.method, "qchat.query");
+  h.respond(String(message?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "wx-text", id: "t1" }] },
+  });
+  await settle();
+  await settle();
+  message = h.messages.at(-1);
+  assert.equal(message?.payload.method, "qchat.text");
+  assert.deepEqual(plain(message?.payload.params), { target: "t1", start: 1, end: 4 });
+  h.respond(String(message?.payload.id), {
+    ok: true,
+    result: { boxes: [{ left: 1, top: 2, width: 3, height: 4 }] },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__boxes")), [{ left: 1, top: 2, width: 3, height: 4 }]);
+
+  // Invalid offsets fail before a message is sent.
+  h.evaluate(`
+    globalThis.__rangeErrors = [];
+    wx.createSelectorQuery().select("#t1").node(function (res) {
+      try { res.node.getBoxesForRange(-1, 1, function () {}); } catch (error) { __rangeErrors.push(error.code); }
+      try { res.node.getBoxesForRange(3, 2, function () {}); } catch (error) { __rangeErrors.push(error.code); }
+      try { res.node.getBoxesForRange(0.5, 1, function () {}); } catch (error) { __rangeErrors.push(error.code); }
+    }).exec();
+  `);
+  await settle();
+  h.respond(String(h.messages.at(-1)?.payload.id), {
+    ok: true,
+    result: { items: [{ tag: "wx-text", id: "t1" }] },
+  });
+  await settle();
+  await settle();
+  assert.deepEqual(plain(h.read("__rangeErrors")), [
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+    "API_INVALID_ARGUMENT",
+  ]);
+});
+
 test("wx.createOffscreenCanvas draws through a detached canvas target", async () => {
   const h = createHarness();
   h.evaluate(`
