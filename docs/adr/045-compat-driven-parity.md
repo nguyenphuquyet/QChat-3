@@ -108,3 +108,28 @@ parity rule: the map is derived from the compiled bundle, never from a source
 tree layout. `registrationScript` is a pure function with XCTest and Kotlin JVM
 coverage, and `app-service.ts` follows the same rule for the service realm.
 
+## Amendment 2026-12-06 (2): the view→service SYNC is part of the handshake
+
+Every webview is a client of `WAService.js`'s message channel. The service only
+delivers to ids it has registered, and it registers one from the `jsbridge:SYNC`
+subscription (`addClient`), which also flushes the publishes queued for that id
+while it was unknown. `WAWebview.js` publishes that SYNC from the page itself
+with `id: undefined` because native transport is off; the id therefore has to
+come from the host.
+
+Treating that publication as view-local bookkeeping (ACK and return) breaks
+parity with DevTools for every view created after launch: `switchTab`,
+`navigateTo`, `redirectTo` and `reLaunch` pages are new clients, receive
+nothing, and render blank. The bridge must forward the view's SYNC to the
+service, and it must stamp the source webview id into the payload, because both
+native hosts pass an id array as `subscribeHandler`'s second argument while the
+service reads that argument as a scalar client id.
+
+So the handshake has two halves: the native `onReady` SYNC that the entry page
+receives, and the view's own SYNC that registers each later webview. Neither may
+be swallowed, and neither may be answered only locally. `syncPayload` is a pure
+function with XCTest and Kotlin JVM coverage, and `navigation.test.ts` pins the
+ordering: no publish may reach a new webview before its SYNC, and the
+`jsbridge:ACK` / `onAppRoute` / `invokeWebviewMethod` / `vdSync` / `vdSyncBatch`
+flush must follow it.
+

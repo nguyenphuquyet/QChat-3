@@ -1135,6 +1135,18 @@ path the only one end to end.
   and always publish the real `<id>.json`; `registrationScript` is a pure
   function covered by XCTest and the Kotlin JVM tests. `app-service.ts` applies
   the same rule so source trees and packaged bundles agree.
+- Every view's `jsbridge:SYNC` now reaches the service. `WAService.js` keeps a
+  client set plus a per-id pending queue: publishes to an unregistered id are
+  queued and flushed only by `addClient`, which runs from the service's
+  `jsbridge:SYNC` subscription. `WAWebview.js` publishes that SYNC with
+  `id: undefined` (native transport off), so both bridges stamp the source
+  webview id into the payload (`syncPayload`) and deliver
+  `custom_event_jsbridge:SYNC` before answering `jsbridge:ACK`. Without the
+  forward, `switchTab`/`navigateTo`/`redirectTo`/`reLaunch` pages were new
+  unregistered clients and stayed blank; the entry page only worked because the
+  native `onReady` handshake had registered webview 1. `syncPayload` has XCTest
+  and Kotlin JVM coverage, and `navigation.test.ts` pins "no publish before the
+  SYNC, then the ACK/onAppRoute/vdSync/vdSyncBatch flush".
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
 
@@ -1192,3 +1204,8 @@ No physical Android or iPhone has booted a Mini Program through
 asset bytes; it does not prove runtime behaviour on a device or the host bridge
 under a real keyboard, safe area or network policy. The matrix keeps the two
 device-execution rows at `NOT_STARTED`.
+
+Both 2026-12-06 native fixes are in the device build: component registration from
+`$gwx` (`cb866f9`, redesigned in `04cc130`) and the view→service SYNC forward
+(`ba7aeff`). The owner's retest of tab switching, detail and reader on both
+platforms is the outstanding evidence; bundle 1.0.3 needs no republication.

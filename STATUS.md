@@ -6347,3 +6347,62 @@ Verification on `04cc130` (the test fix; the escaping mismatch was `\/` in
 The fix is native-only, so the already-published stable 1.0.3 will render once the
 new app is installed; republishing is optional. `UNVERIFIED`: no device has run
 the 04cc130 binary yet.
+
+### 22.45 The white second tab: the bridge swallowed the view's SYNC - 2026-12-06
+
+The next build rendered the home page and its components, but tapping another tab
+produced an empty page: only the QChat capsule and the status bar were visible.
+The custom tab bar ran `wx.switchTab`, the route changed, and nothing else
+appeared.
+
+Root cause: `WAService.js` gives every webview a client id and keeps its
+transport in a class that holds `clients` (a `Set`) and `pending` (a `Map`):
+
+- `publish(event, data, ids)` delivers only to ids already in `clients`. For an
+  unknown id it appends the message to that id's `pending` queue (and discards
+  entries older than five minutes).
+- `addClient(id)` adds the id and calls `flushQueue(id)`.
+- `addClient` is reached from exactly one place: the service's
+  `jsbridge:SYNC` subscription, using the client id from the payload's `id` or,
+  when the payload has none, from `subscribeHandler`'s second argument.
+
+`WAWebview.js` publishes `jsbridge:SYNC` with
+`{enableNTrans:false, id:undefined, extra:{ua}}`, because native transport is
+off. Both native hosts matched that event in `onPublish`, answered
+`jsbridge:ACK` locally and returned, so the service never saw the new client.
+The entry page worked only because the `onReady()` handshake had already
+delivered SYNC for webview 1. Every view created after launch (`switchTab`,
+`navigateTo`, `redirectTo`, `reLaunch`) is a new client id, so
+`appDataChange`, `vdSync(Batch)` and `onAppRoute` queued forever and the page
+stayed blank.
+
+Reproduced with `scripts/switchtab-probe.mts` against the published 1.0.3
+archive and the real 2.25.3 `WAService.js`: after `switchTab` the only publish
+was `custom_event_onAppRoute ids=[1]`; delivering the view's SYNC for id 2 - the
+handshake the bridge used to drop - produced `custom_event_jsbridge:ACK`,
+`pingWebView`, `onAppRoute`, `invokeWebviewMethod`, `vdSync`, `vdSyncBatch` and
+`onAppRouteDone`, all `ids=[2]`.
+
+Fix in `ba7aeff`: `onPublish` forwards the view's SYNC to the service as
+`custom_event_jsbridge:SYNC` before the local ACK. The source webview id is
+stamped into the payload (`syncPayload`) because the native hosts pass an id
+array as `subscribeHandler`'s second argument while WAService reads it as a
+scalar client id. `syncPayload` is a pure helper with XCTest and Kotlin JVM
+coverage, and `navigation.test.ts` now asserts that no publish reaches the new
+webview before its SYNC, then that the ACK/onAppRoute/invokeWebviewMethod/
+vdSync/vdSyncBatch flush follows. A second `addClient` for the entry page is
+harmless: `Set.add` is idempotent and `flushQueue` deletes the queue.
+
+Verification on `ba7aeff`:
+
+- iOS run 47664474323 green: Swift build + XCTest + podspec, unsigned IPA
+  `qchat-wechat-ios-release-unsigned-ba7aeff...` 35,098,278 B,
+  SHA-256 `1c266a021815de131c6620026f175ddb2586c9e2e72cbe895373227d8047c31c`.
+- Android run 47664479697 green: Kotlin JVM tests + release APK
+  `app-release.apk` 220,315,225 B,
+  SHA-256 `0642947f68c0873dd9b0deafedba5ff653da323e93912e3ee6a5cc13520b5310`.
+- `pnpm typecheck` clean (root and package), `pnpm test` 36/36.
+
+Native-only again: bundle 1.0.3 needs no republish. `UNVERIFIED`: no device has
+run the `ba7aeff` binary yet; the owner's retest is what confirms tabs, detail
+and reader.
