@@ -16,7 +16,6 @@ import {
   Cloud,
   Copy,
   Download,
-  Hammer,
   Link2,
   LogIn,
   LogOut,
@@ -28,6 +27,7 @@ import {
   Rocket,
   Server,
   Smartphone,
+  Upload,
   UserRound,
 } from "lucide-react";
 import { useStudio } from "../lib/store";
@@ -552,7 +552,7 @@ export function CloudSidebar() {
                   onClick={() => void runAction(() => build(version))}
                   disabled={busy || !boundProjectId}
                 >
-                  {busy ? <Spinner size={10} /> : <Hammer size={10} />} {t("cloud.build")}
+                  {busy ? <Spinner size={10} /> : <Upload size={10} />} {t("cloud.build")}
                 </button>
               </div>
 
