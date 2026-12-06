@@ -74,7 +74,43 @@ export const DEFAULT_DEVTOOLS_ROOT = "D:\\WX DEV TOOL\\wechat-devtools-win";
 export function repoRuntimeDir(
   version: string = PINNED_BASE_LIBRARY_VERSION,
 ): string {
-  return path.join(PACKAGE_ROOT, "runtime", version);
+  const candidates = [
+    // Running from the package source (tests, server, unbundled imports).
+    path.join(PACKAGE_ROOT, "runtime", version),
+    // A bundled sidecar ships the runtime next to its resources directory.
+    path.join(PACKAGE_ROOT, "wechat-runtime", version),
+  ];
+  // Running the sidecar from the monorepo (for example `tauri dev`): walk up
+  // from the module itself until the package checkout is found.
+  for (const root of repoSearchRoots()) {
+    candidates.push(
+      path.join(root, "packages", "miniapp-wechat-runtime", "runtime", version),
+    );
+  }
+  for (const candidate of candidates) {
+    if (existsSync(path.join(candidate, "WAService.js"))) return candidate;
+  }
+  return candidates[0];
+}
+
+/** Ancestor directories that may contain the monorepo checkout. */
+function repoSearchRoots(): string[] {
+  const roots: string[] = [];
+  const configured = process.env.QCHAT_REPO_ROOT?.trim();
+  if (configured) roots.push(configured);
+  for (const start of [
+    path.dirname(fileURLToPath(import.meta.url)),
+    PACKAGE_ROOT,
+  ]) {
+    let dir = path.resolve(start);
+    for (;;) {
+      roots.push(dir);
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  return unique(roots);
 }
 
 function unique(values: Array<string | undefined>): string[] {

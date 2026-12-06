@@ -517,6 +517,8 @@ not merely what is compared against.
 `src/toolchain.ts` now exports:
 
 - `repoRuntimeDir(version?)` and `PINNED_BASE_LIBRARY_VERSION` (`"2.25.3"`);
+- `repoSearchRoots()`, the ancestor scan that lets a bundled sidecar find the
+  monorepo checkout during `tauri dev`;
 - `readRuntimeManifest(dir)` / `parseRuntimeManifest(value)`;
 - `sha256File(file)`;
 - `verifyRuntimeManifest(dir, manifest?)`, which checks presence, byte size and
@@ -529,6 +531,14 @@ not merely what is compared against.
 
 `findBaseLibrary()` delegates to `resolveBaseLibrary()`, so existing callers did
 not change.
+
+`repoRuntimeDir()` looks for `runtime/<version>` next to the module, then
+`wechat-runtime/<version>` in the same folder, then
+`packages/miniapp-wechat-runtime/runtime/<version>` in every ancestor and in
+`QCHAT_REPO_ROOT`. `prepare-sidecar.mjs` copies the pinned folder into
+`src-tauri/resources/wechat-runtime`, and `tauri.conf.json` ships it as a
+resource, so a packaged Studio no longer fails with
+`WECHAT_BASE_LIBRARY_MISSING` when the repo checkout is absent.
 
 ### 9.3 Repo test evidence (23 tests, no environment variable)
 

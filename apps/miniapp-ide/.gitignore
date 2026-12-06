@@ -4,6 +4,6 @@ src-tauri/target
 src-tauri/gen
 src-tauri/resources/node
 src-tauri/resources/sidecar
-public/simulator
+src-tauri/resources/wechat-runtime
 *.local
 .DS_Store

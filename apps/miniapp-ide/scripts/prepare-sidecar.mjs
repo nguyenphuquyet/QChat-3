@@ -13,6 +13,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -28,6 +29,13 @@ const repoRoot = path.resolve(ideDir, "..", "..");
 const resourcesDir = path.join(ideDir, "src-tauri", "resources");
 const sidecarDir = path.join(resourcesDir, "sidecar");
 const nodeDir = path.join(resourcesDir, "node");
+const runtimeDir = path.join(resourcesDir, "wechat-runtime");
+const runtimeSource = path.join(
+  repoRoot,
+  "packages",
+  "miniapp-wechat-runtime",
+  "runtime",
+);
 // esbuild is a declared dev dependency, but a packaged checkout may not have
 // linked it into this app yet; the repo root is a valid resolution root.
 const esbuildRoots = [ideDir, repoRoot];
@@ -117,11 +125,36 @@ function copyNodeRuntime() {
   return { path: target, version: process.version };
 }
 
+function copyRuntime() {
+  if (!existsSync(runtimeSource)) {
+    fail(`the pinned Base Library folder is missing: ${runtimeSource}`);
+  }
+  const versions = readdirSync(runtimeSource, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        existsSync(path.join(runtimeSource, entry.name, "WAService.js")),
+    )
+    .map((entry) => entry.name);
+  if (versions.length === 0) {
+    fail(`the pinned Base Library is missing from ${runtimeSource}`);
+  }
+  rmSync(runtimeDir, { recursive: true, force: true });
+  mkdirSync(runtimeDir, { recursive: true });
+  for (const version of versions) {
+    cpSync(path.join(runtimeSource, version), path.join(runtimeDir, version), {
+      recursive: true,
+    });
+  }
+  return { version: versions.join(", "), path: runtimeDir };
+}
+
 async function main() {
   mkdirSync(sidecarDir, { recursive: true });
 
   const sizes = await bundleSidecar();
   const node = copyNodeRuntime();
+  const runtime = copyRuntime();
 
   const compiler = JSON.parse(
     readFileSync(
@@ -138,6 +171,7 @@ async function main() {
   console.log(
     `  node runtime    ${node ? `${node.version} (${node.path})` : "not bundled"}`,
   );
+  console.log(`  wechat runtime  ${runtime.version} (${runtime.path})`);
   console.log(`  resources       ${resourcesDir}`);
   console.log("");
 }

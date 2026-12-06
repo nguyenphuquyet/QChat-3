@@ -41,7 +41,8 @@
     "copyright": "Copyright © QChat",
     "resources": [
       "resources/sidecar/**/*",
-      "resources/node/**/*"
+      "resources/node/**/*",
+      "resources/wechat-runtime/**/*"
     ],
     "icon": [
       "icons/32x32.png",

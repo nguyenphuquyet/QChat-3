@@ -33,7 +33,10 @@ pnpm --filter @qchat/miniapp-ide tauri dev      # full desktop app
 ```
 
 `tauri dev` and `tauri build` run `prepare:sidecar`, which bundles `build.mjs`
-into `src-tauri/resources/sidecar`. The step needs no separate framework build.
+into `src-tauri/resources/sidecar` and copies the pinned Base Library into
+`src-tauri/resources/wechat-runtime`. Both folders are shipped as Tauri
+resources, so a packaged Studio resolves the runtime without a repo checkout.
+The step needs no separate framework build.
 
 ```sh
 pnpm --filter @qchat/miniapp-ide prepare:sidecar
