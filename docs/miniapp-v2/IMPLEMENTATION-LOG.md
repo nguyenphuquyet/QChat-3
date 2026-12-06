@@ -1124,6 +1124,17 @@ path the only one end to end.
   `LAUNCH_TIMEOUT` with the last host log lines, instead of a white screen.
 - The installer downloads the bundle, verifies the archive and writes it under
   `<Application Support>/miniapps`; Dart computes the version directory itself.
+- The view host publishes `__wxAppCode__` from `$gwx`, never from the
+  filesystem. The compiler fuses every template into one `app.wxml.js` and
+  writes no per-route `.wxml`, so a `hasWxml(route)` gate was always false and
+  suppressed both the WXML and the JSON registration. `WAWebview.js` reads
+  `__wxAppCode__["<route>.json"].usingComponents` before instantiating a
+  component, so `nav-bar`, `book-cover`, `book-row` and `custom-tab-bar`
+  degraded to raw inline markup on both platforms. Both hosts now emit
+  `var g=$gwx("./<id>.wxml"); if (typeof g==='function') __wxAppCode__["<id>.wxml"]=g;`
+  and always publish the real `<id>.json`; `registrationScript` is a pure
+  function covered by XCTest and the Kotlin JVM tests. `app-service.ts` applies
+  the same rule so source trees and packaged bundles agree.
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
 

@@ -6294,3 +6294,56 @@ APK + WebView-host test, iOS simulator, unsigned iOS IPA) and Server run
 47646026964 is green. Artifacts: `qchat-ios-unsigned-88acb32…` (33.4 MiB),
 `qchat-ios-simulator-…` (114.7 MiB), `qchat-android-…` (98.5 MiB),
 `qchat-android-debug-…` (172.5 MiB), `qchat-web-…` (20.6 MiB).
+
+### 22.44 The 1.0.3 layout: the view host never registered a single component - 2026-12-06
+
+The owner's second screenshot was taken about ten minutes after publishing 1.0.3
+(build `2026-12-06T13:05:47Z`, package SHA-256 `72abdc81...c97e5b`), so it was
+not a stale bundle: it was our new compiler output rendered by the 8d3641d host.
+The layout matched the report exactly - no cover art, no book rows, no tab bar,
+and the nav-bar slot text (the brand) spilling unstyled onto the page.
+
+Root cause: both view hosts gated the entire `__wxAppCode__` publication for a
+page or component on `<route>.wxml` existing on disk
+(`for id in appCodeIds where bundle.hasWxml(id)`). The compiler fuses every
+template into one `app.wxml.js` and writes no per-route `.wxml`; the real
+1.0.3 archive contains 10 routes and zero `.wxml` files. The gate was
+therefore always false, and because the JSON write sat inside the same branch,
+*both* maps were empty:
+
+- `("./<route>.wxml")` resolves 10/10 routes in the shipped bundle (proved
+  by evaluating `app.wxml.js` in a VM), but the host registered 0/10.
+- `WAWebview.js` reads `__wxAppCode__["<route>.json"].usingComponents`
+  before instantiating a component. With no JSON key, `nav-bar`,
+  `book-cover`, `book-row` and `custom-tab-bar` were unknown tags, so their
+  slot children rendered inline. The home template emits 1 `wx-nav-bar`, 12
+  `wx-book-cover` and 10 `wx-book-row` nodes; all of them were inert.
+
+Fix in `cb866f9`: `` is the authority, not the filesystem. Both hosts now
+emit `var g=("./<id>.wxml"); if (typeof g==='function') __wxAppCode__["<id>.wxml"]=g;`
+and always publish the real `<id>.json`. The dead `hasWxml` helpers are gone
+and `registrationScript` is a pure function on both platforms. `app-service.ts`
+applies the same rule so a source tree and a packaged bundle agree. Replaying the
+new script against bundle 1.0.3 registers 10/10 WXML and 10/10 JSON keys with 16
+`usingComponents` entries.
+
+Why the tests missed it: `45d029e` had fabricated `pages/index/index.wxml` in
+the Swift and Kotlin fixtures so `hasWxml` would be true, which hid the gate.
+The fixtures now have no `.wxml` at all, mirroring the compiler, and assert the
+registration script. `test/registration.test.ts` builds an app-service for a
+root with no `.wxml` and asserts the page and component entries.
+
+Verification on `04cc130` (the test fix; the escaping mismatch was `\/` in
+`WechatJson.quote`, valid JavaScript for `/`):
+
+- iOS run 47658712637 green: Swift build + XCTest + podspec, unsigned IPA.
+  `qchat-wechat-ios-release-unsigned-04cc130...` 35,096,903 B,
+  SHA-256 `c78346c36ce4672be86e33e8a85dfe5b58893106515ce27bcc7870194efa45d2`.
+- Android run 47658717946 green: Kotlin JVM tests + release APK.
+  `app-release.apk` 220,315,225 B,
+  SHA-256 `6d81d394058cfc286254bf4e46625baa3eb4e491ad4790a5991fea8eb11e08ec`.
+- Package: `pnpm typecheck` clean, `pnpm test` 36/36.
+
+The fix is native-only, so the already-published stable 1.0.3 will render once the
+new app is installed; republishing is optional. `UNVERIFIED`: no device has run
+the 04cc130 binary yet.

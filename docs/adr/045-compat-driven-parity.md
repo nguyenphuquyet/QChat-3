@@ -89,3 +89,22 @@ architecture.
   and device verification stays `UNVERIFIED` until the APK is rebuilt.
 - `wx-compat-test` is an external, untracked input. It is never edited to make a
   run green.
+
+## Amendment 2026-12-06: what "parity" means for `__wxAppCode__`
+
+The view host must publish the same `__wxAppCode__` map the DevTools page frame
+publishes before it loads `WAWebview.js`. That map is keyed by a route and it is
+what `WAWebview.js` consults (`usingComponents`, component WXML, component
+WXSS). A route's presence in that map is decided by `$gwx`, not by a file on
+disk: the compiler fuses every template into one `app.wxml.js` and never writes
+a per-route `.wxml`.
+
+Gating registration on `<route>.wxml` therefore disabled the whole map on both
+platforms, and a Mini Program that renders correctly in DevTools degraded to raw
+inline markup on device: no custom components, no cover art, no tab bar. The
+host now calls `$gwx("./<route>.wxml")` and registers the key only when it
+returns a function, and always publishes the real `<route>.json`. This is the
+parity rule: the map is derived from the compiled bundle, never from a source
+tree layout. `registrationScript` is a pure function with XCTest and Kotlin JVM
+coverage, and `app-service.ts` follows the same rule for the service realm.
+
