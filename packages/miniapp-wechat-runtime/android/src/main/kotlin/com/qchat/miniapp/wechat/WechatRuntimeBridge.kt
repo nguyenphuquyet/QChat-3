@@ -222,8 +222,8 @@ internal class WechatRuntimeBridge(
             )
         val done = JSONObject(payload.toString())
             .put("frameset", JSONObject().put("webviewId", entry.webviewId))
-        service?.deliver("onAppRoute", payload)
-        service?.deliver("onAppRouteDone", done)
+        service?.deliver("onAppRoute", payload, listOf(entry.webviewId))
+        service?.deliver("onAppRouteDone", done, listOf(entry.webviewId))
     }
 
     private fun closeViewsAbove(index: Int) {
