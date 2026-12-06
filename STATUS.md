@@ -6222,3 +6222,24 @@ does have `TextEncoder`, so it sent a valid reply the device host then refused.
   `service-host.js`, `qchat-view.js` and `qchat-components.js`.
 - `UNVERIFIED`: the phone. The Swift wrapper and the rebuilt bundles need the
   APK/IPA rebuilt in CI before they can be exercised on a device.
+
+### 22.42 Production updated to the Slice 6 server - 2026-12-06
+
+The VPS at `/opt/qchat` ran `aa4da82` (`qchat-backend:20261203-aa4da82`). It now
+runs `b000731` as `qchat-backend:20261206-b000731`, the first image with the
+synchronous bundle upload: the compile worker and its Redis queue are removed
+and `up -d --remove-orphans` deleted `qchat-worker-1`. `infra/compose.vps.yaml`
+no longer defines a `worker` service, because `pnpm --filter @qchat/server worker`
+stopped existing in Slice 6 and would otherwise crash-loop.
+
+- Before the update: PostgreSQL dump, the `qchat_media` and `qchat_miniapps`
+  volume archives, and the `.env`, all under `/opt/qchat/backups` with the
+  `20261206-102935` prefix. The rollback image is `20261203-aa4da82`.
+- `prisma migrate status` reports up to date, so Slice 6 added no migration.
+- `GET /api/health` returns `{"ok":true}`, `/developer` and `/admin` return
+  `200`, and `/api/v1/store/apps` returns `401 UNAUTHORIZED` with a request id.
+- `PUT /api/v1/projects/:id/bundle` answers `400 BODY_REQUIRED`, proving the
+  route is live; `infra/smoke-test.mjs` passes HTTPS, database, Redis, chat,
+  media and admin.
+- `UNVERIFIED`: a real bundle upload. It needs a developer session and a Studio
+  build, and the smoke test creates no developer account.

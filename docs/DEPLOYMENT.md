@@ -270,6 +270,19 @@ rotation, then `docker volume rm qchat_signerkeys`. The developer account for
 the Developer Center and the first end-to-end build still need a real upload
 from the owner; no automated check covers that.
 
+On 2026-12-06 the checkout moved to `b000731` and the stack to
+`qchat-backend:20261206-b000731`. This is the first image after the Slice 6
+cutover: `PUT /api/v1/projects/:id/bundle` ingests the Studio ZIP synchronously,
+so the compile worker and its Redis queue are gone. `up -d --remove-orphans`
+removed `qchat-worker-1`. `prisma migrate status` reports up to date, and
+`infra/smoke-test.mjs` passes on HTTPS, database, Redis, chat, media and admin.
+Backups taken first: `/opt/qchat/backups/qchat-20261206-102935-pre-b000731.dump`,
+`qchat_media-20261206-102935.tgz`, `qchat_miniapps-20261206-102935.tgz` and
+`.env.bak-20261206-102935-before-b000731`; the rollback image is
+`qchat-backend:20261203-aa4da82`. The bundle route answers `BODY_REQUIRED`
+without a body; a real upload still needs a developer session and a Studio
+build.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
