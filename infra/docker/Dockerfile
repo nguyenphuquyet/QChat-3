@@ -5,12 +5,11 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/realtime/package.json apps/realtime/package.json
-# The build worker imports @qchat/miniapp-compiler, which imports the contracts
-# and the view runtime. Their manifests must exist before `pnpm install`, or the
-# workspace links are never created and `worker` dies with MODULE_NOT_FOUND.
-COPY packages/miniapp-compiler/package.json packages/miniapp-compiler/package.json
+# The server reads the bundle contract and the SDK contract straight from
+# these workspaces, so their manifests must exist before `pnpm install` or the
+# workspace links are never created.
 COPY packages/miniapp-contracts/package.json packages/miniapp-contracts/package.json
-COPY packages/miniapp-view-runtime/package.json packages/miniapp-view-runtime/package.json
+COPY packages/miniapp-wechat-runtime/package.json packages/miniapp-wechat-runtime/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
 # The Firebase service account is copied from the host checkout when it exists.

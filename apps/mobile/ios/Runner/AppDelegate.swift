@@ -42,7 +42,7 @@ final class WechatRuntimeViewFactory: NSObject, FlutterPlatformViewFactory {
     super.init()
   }
 
-  func createArgsCodec() -> (FlutterMessageCodec & NSObjectProtocol)? {
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
     return FlutterStandardMessageCodec.sharedInstance()
   }
 
