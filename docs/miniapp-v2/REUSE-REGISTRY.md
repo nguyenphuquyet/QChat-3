@@ -1,0 +1,77 @@
+# Mini Program V2 — Reuse Registry
+
+This registry is the ledger of what was reused from WeChat, how, and with what
+evidence. It follows the required reuse hierarchy:
+
+1. **Actual WeChat implementation** (official artifact executes).
+2. **Adapter** (a documented shim around the official artifact).
+3. **Derived compatible implementation** (rebuilt from the official contract).
+4. **Independent implementation** (original, no official code).
+
+Nothing below is labelled tier 1 unless the unmodified artifact produced the
+cited result in a captured run.
+
+---
+
+## 1. Reused official artifacts
+
+| ID   | Artifact                                        | Version                         | Tier | Reused how                                                                                          | Evidence                                               |
+| ---- | ----------------------------------------------- | ------------------------------- | ---- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| R-01 | `wcc.exe`                                       | `v0.5vv_20211229_syb_scopedata` | 1    | Invoked directly to compile WXML                                                                    | `render-proof.json` → `toolchain.wcc`; 39,806 B output |
+| R-02 | `wcsc.exe`                                      | `v0.4me_20200724_db`            | 1    | Invoked directly to compile WXSS                                                                    | `render-proof.json` → `toolchain.wcsc`; 3,896 B stdout |
+| R-03 | `WAWebview.js`                                  | 2.25.3 / 2022.8.17              | 1    | Booted unmodified in Chromium; builds real DOM                                                      | `render-proof.json` → `view`                           |
+| R-04 | `WAService.js`                                  | 2.25.3 / 2022.8.17              | 1    | Booted unmodified in Node `vm`; runs lifecycle + `setData`                                          | `render-proof.json` → `service`                        |
+| R-05 | `.wxvpkg` extraction                            | 2.25.3                          | 1    | Base Library unpacked from installed `js\vendor\2.25.3.wxvpkg`                                      | 43 files; sizes in log §1                              |
+| R-06 | DevTools compiler contract                      | installed `asar`                | 1    | Read real `compileUtils.js` / `pageframeCompile` / `pageInitSourceCompile` to reproduce invocations | log §1, §2                                             |
+| R-07 | `tools.js:wrapCodeByEval` / WXML `ToStringCode` | installed `asar`                | 1    | Source of the unescape table reproduced at build time                                               | log §2.2                                               |
+
+## 2. Adapters (tier 2)
+
+Each adapter is a thin shim whose behaviour is dictated by an observed official
+contract. None alters Mini Program source or payload contents.
+
+| ID   | Adapter                                                                  | Official contract it satisfies     | Root cause it fixes                                                  |
+| ---- | ------------------------------------------------------------------------ | ---------------------------------- | -------------------------------------------------------------------- |
+| A-01 | `jsbridge:SYNC {id, enableNTrans:false}`                                 | Service `F.ready`/NTrans handshake | Service queues all publishes until SYNC                              |
+| A-02 | Webview id stamping on view→service publish                              | Native page-frame stamps source id | Service drops events with empty `webviewIds`                         |
+| A-03 | Page-init sequence (wxss → `$gwx` → `generateFuncReady`)                 | `pageInitSourceCompile` snippet    | Nothing renders until `generateFuncReady`                            |
+| A-04 | `./`-prefixed WXML compile path                                          | DevTools `files.map(f => './'+f)`  | `$gwx` resolves only the exact `./` key                              |
+| A-05 | WXSS compile-time unescape                                               | DevTools `eval(\`<value>\`)`       | Replace runtime `eval` with inspectable output (identical semantics) |
+| A-06 | `__wxConfig` (`clientDebug`, `wmpfDirectInvokeJs`, `renderer:"webview"`) | Service config boot                | Needed for the webview-renderer lifecycle                            |
+| A-07 | Transport relay (publish routing)                                        | `WeixinJSCore` ↔ `WeixinJSBridge`  | Connects the two official runtimes                                   |
+
+## 3. Derived / independent (tier 3–4)
+
+| ID   | Component                                                                | Tier | Notes                                                                                                                        |
+| ---- | ------------------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
+| D-01 | Repo compiler module (`packages/miniapp-wechat-runtime/src/compiler.ts`) | 2    | Wraps R-01/R-02 and reproduces R-07 unescape.                                                                                |
+| D-02 | Service host (`src/service-host.ts`)                                     | 2    | Boots R-04 with A-01/A-06.                                                                                                   |
+| D-03 | View-host protocol (`src/view-host-protocol.ts`)                         | 2    | Produces A-02/A-03 instructions for a view shell.                                                                            |
+| I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deliberately not** reused by this tier. Its M0–M11 status is tracked separately in `STATUS.md`. |
+
+The official-runtime tier is a **new package**. It does not extend or force the
+independent runtime into the WeChat execution model; the two coexist.
+
+---
+
+## 4. Reuse decisions and rejected substitutes
+
+| Decision                                                        | Why                                                                                                                   |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Windows `wcc.exe`/`wcsc.exe` CLIs over Electron-ABI addons      | The addons are ABI-bound to the DevTools Electron version; the CLIs are standalone and versioned by their own banner. |
+| Official `WAWebview.js`/`WAService.js` over rewritten renderers | Requirement: actual WeChat implementation first. Proven to render and interact unmodified.                            |
+| Compile-time unescape over `eval`                               | Same string-literal semantics, auditable output, no `eval` in shipped artifacts.                                      |
+| Node `vm` + Chromium lab before repo integration                | Prove feasibility with the real artifacts before committing to a host design.                                         |
+| New package tier over extending V8.7 runtime                    | Avoids inheriting independent-runtime assumptions; keeps official reuse auditable.                                    |
+
+## 5. Open reuse questions
+
+- **API result shapes.** The native host must return API-shaped payloads
+  (`{data:…}`). Today `{errMsg}`-only triggers `MiniProgramError`. Reusing the
+  real native API layer is the next tier-1 question.
+- **NTrans codec.** Enabling `enableNTrans` requires the matching native
+  compress/expand implementation; currently disabled.
+- **Newer Base Library.** Only 2.25.3 is installed. Newer APIs require a newer
+  `.wxvpkg`.
+- **Device hosts.** Android/iOS execution is not yet wired; the lab is Node +
+  Chromium.

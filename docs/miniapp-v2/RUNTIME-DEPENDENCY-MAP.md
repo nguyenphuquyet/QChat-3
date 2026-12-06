@@ -1,0 +1,129 @@
+# Mini Program V2 — Runtime Dependency Map
+
+This map records, for each runtime stage, **exactly which artifact it depends on**
+and **what the host must supply** for that artifact to run. It exists so that
+"official reuse" is auditable: every arrow points at a file that came out of the
+installed DevTools, and every host obligation is named.
+
+All references resolve under the installed DevTools:
+
+```
+D:\WX DEV TOOL\wechat-devtools-win\
+  tmp\asar-full\node_modules\wcc-exec\wcc.exe
+  tmp\asar-full\node_modules\wcc-exec\wcsc.exe
+  js\vendor\2.25.3.wxvpkg  →  extracted Base Library 2.25.3
+```
+
+---
+
+## 1. Stage graph
+
+```
+   Mini Program source
+   (app.json, page .wxml/.wxss/.js)
+            │
+            ▼
+   ┌────────────────────────┐        ┌────────────────────────┐
+   │ wcc.exe   (WXML→JS)     │        │ wcsc.exe  (WXSS→JS)     │
+   │ v0.5vv_20211229_…       │        │ v0.4me_20200724_db      │
+   └───────────┬────────────┘        └───────────┬────────────┘
+               │ app.wxml.js  (one bundle,       │ wxss.comm.js
+               │  all `./<route>.wxml` entries)  │ <route>.wxss.js
+               ▼                                 ▼
+   ┌────────────────────────────────────────────────────────────┐
+   │  View host (Chromium / page-frame webview)                  │
+   │  boots official WAWebview.js  (2.25.3)                      │
+   │    • page-init: wxss rewritor → $gwx('./<route>.wxml')      │
+   │                 → generateFuncReady                         │
+   │    • applies COMPONENT_DEF / vdSyncBatch → real DOM         │
+   └───────────────▲──────────────────────────────┬─────────────┘
+                   │ custom_event_vdSync*          │ WeixinJSBridge
+                   │ (ids [webviewId])             │ .publish (stamped id)
+                   │                               ▼
+   ┌───────────────┴────────────────────────────────────────────┐
+   │  Transport relay (native host role)                         │
+   │    service→view : publishHandler → subscribeHandler         │
+   │    view→service : publish → subscribeHandler(custom_event_*)│
+   └───────────────▲──────────────────────────────┬─────────────┘
+                   │ custom_event_*  (ids [1])     │ vdSync / vdSyncBatch
+                   │                               ▼
+   ┌────────────────────────────────────────────────────────────┐
+   │  App-service host (Node vm / logic thread)                  │
+   │  boots official WAService.js (2.25.3)                       │
+   │    • WeixinJSCore.invokeHandler / publishHandler            │
+   │    • owns setData → vdSync diffs                            │
+   └────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Stage 1 — Compilation
+
+| Output            | Producer (official)             | Inputs                           | Host obligations                                                                                                                         |
+| ----------------- | ------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.wxml.js`     | `wcc.exe`                       | `./<route>.wxml` for every route | Pass `./`-prefixed paths; keep `-gn $gwx`; load before `WAWebview.js`. One bundle holds all entries, so one `$gwx` resolves every route. |
+| `wxss.comm.js`    | `wcsc.exe` (key `comm`)         | all page `.wxss`                 | Strip UTF-8 BOM first; unescape string-literal; load once per compile.                                                                   |
+| `<route>.wxss.js` | `wcsc.exe` (key `<route>.wxss`) | `<route>.wxss`                   | Assign to `__wxAppCode__["<route>.wxss"]`; call **before** `$gwx`.                                                                       |
+| `app.wxss.js`     | `wcsc.exe` (key `./app.wxss`)   | `app.wxss`                       | Execute through the shared runtime (`setCssToHead([],…)()`).                                                                             |
+
+Nothing in this stage is reimplemented. The only transformation is the
+string-literal unescape that replaces DevTools' runtime `eval`.
+
+---
+
+## 3. Stage 2 — View runtime
+
+| Dependency                                | Official artifact | Provided by host                                                         |
+| ----------------------------------------- | ----------------- | ------------------------------------------------------------------------ |
+| Component system, DOM creation            | `WAWebview.js`    | Browser DOM (`document`, `window`).                                      |
+| Framework bootstrap probes                | `WAWebview.js`    | `WeixinJSBridge` object with `invoke/publish/subscribe/on`.              |
+| Handshake (`jsbridge:SYNC`/`ACK`/`RESET`) | `WAWebview.js`    | Host answers SYNC; forwards ACK/RESET.                                   |
+| Render trigger                            | `WAWebview.js`    | Page-init snippet calling `generateFuncReady`.                           |
+| Compiled WXML fn                          | `wcc` output      | `$gwx('./<route>.wxml')` registered in `__wxAppCode__`.                  |
+| Page CSS                                  | `wcsc` output     | `__wxAppCode__["<route>.wxss"]()` before `$gwx`.                         |
+| Webview identity                          | `WAWebview.js`    | `window.__webviewId__` (numeric ≥ 1) set by native shell.                |
+| Event source id                           | `WAWebview.js`    | Shell stamps `webviewIds:[__webviewId__]` on every view→service publish. |
+
+The view never reimplements rendering. It executes the official runtime and
+supplies the browser + transport surfaces the native layer would supply.
+
+---
+
+## 4. Stage 3 — App-service runtime
+
+| Dependency                         | Official artifact               | Provided by host                                                                                             |
+| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Logic thread, lifecycle, `setData` | `WAService.js`                  | Bare JS realm (`vm`) + minimal DOM stub.                                                                     |
+| `__wxConfig` bootstrapping         | `WAService.js`                  | Host writes `__wxConfig` (`clientDebug:true`, `wmpfDirectInvokeJs:true`, `renderer:"webview"`, pages/entry). |
+| Transport                          | `WAService.js` (`WeixinJSCore`) | `invokeHandler`/`publishHandler` wired to the relay.                                                         |
+| First SYNC                         | `WAService.js`                  | Host delivers `custom_event_jsbridge:SYNC {id:1, enableNTrans:false}`.                                       |
+| Route / page open                  | `WAService.js`                  | Host delivers `onAppRoute { path, webviewId, viewId, … }`.                                                   |
+| App/page JS modules                | App's own `.js`                 | Host injects `App()`, `Page()`, `Component()` globals and module source.                                     |
+| API results                        | `WAService.js`                  | Host must answer with API-shaped payloads (`{data:…}`, `{errMsg:…}`) — **not yet done**.                     |
+
+---
+
+## 5. Stage 4 — Transport relay
+
+| Direction      | Event family                                                                                                                                                              | Encoding                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| service → view | `custom_event_jsbridge:ACK`, `custom_event_pingWebView`, `custom_event_onAppRoute`, `custom_event_vdSync`, `custom_event_vdSyncBatch`, `custom_event_invokeWebviewMethod` | Payload `{data, options}`, `ids:[webviewId]`.                            |
+| view → service | `vdSync`, `vdSyncBatch`, `tapAnyWhere`, `getEnterAppInfo`, `updatePerfTimeline`                                                                                           | Payload `{data, options}`, `webviewIds:[webviewId]` **stamped by host**. |
+
+The relay is the only adapter code. It changes no payload contents; it only
+routes and stamps ids, mirroring what the native page-frame layer does.
+
+---
+
+## 6. Dependency summary
+
+| Runtime   | Depends on official artifact         | Depends on host shim                                               |
+| --------- | ------------------------------------ | ------------------------------------------------------------------ |
+| Compiler  | `wcc.exe`, `wcsc.exe`                | BOM strip, path form, unescape                                     |
+| View      | `WAWebview.js`                       | DOM, `WeixinJSBridge`, id stamping, page-init, `generateFuncReady` |
+| Service   | `WAService.js`                       | realm + DOM stub, `__wxConfig`, SYNC, route, API results           |
+| Transport | — (contract defined by base library) | relay + id stamping                                                |
+
+Host shims are intentionally minimal and each maps to a root cause recorded in
+`IMPLEMENTATION-LOG.md`. No shim modifies Mini Program source or substitutes a
+fake runtime.
