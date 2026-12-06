@@ -42,8 +42,6 @@ internal data class WechatBundle(
 
     fun hasAppWxss(): Boolean = file("app.wxss.js").isFile
 
-    fun hasWxml(route: String): Boolean = file("$route.wxml").isFile
-
     /**
      * The page/component JSON the compiled bundle carries.
      *

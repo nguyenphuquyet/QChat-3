@@ -138,11 +138,13 @@ export function buildAppServiceSource(
       `__wxAppCode__[${JSON.stringify(`${file}.json`)}] = ${JSON.stringify(json)};`,
     );
     const wxmlKey = `${file}.wxml`;
-    if (fs.existsSync(path.join(appRoot, wxmlKey))) {
-      parts.push(
-        `__wxAppCode__[${JSON.stringify(wxmlKey)}] = $gwx(${JSON.stringify(`./${wxmlKey}`)});`,
-      );
-    }
+    // `$gwx` is the authority on whether a route was compiled into the
+    // combined WXML bundle. Source trees do keep `<route>.wxml`, but packaged
+    // bundles never do, so existence checks make the two paths disagree.
+    parts.push(
+      `(function(){var g=typeof $gwx==='function'?$gwx(${JSON.stringify(`./${wxmlKey}`)}):undefined;` +
+        `if(typeof g==='function'){__wxAppCode__[${JSON.stringify(wxmlKey)}]=g;}})();`,
+    );
     const jsKey = `${file}.js`;
     if (jsSet.has(jsKey)) {
       parts.push(`__wxRoute = ${JSON.stringify(file)};`);

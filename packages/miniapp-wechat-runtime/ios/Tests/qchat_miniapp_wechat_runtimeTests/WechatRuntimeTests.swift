@@ -78,10 +78,6 @@ final class WechatRuntimeTests: XCTestCase {
             #"{"usingComponents":{"card":"/components/card/card"}}"#,
             to: root.appendingPathComponent("pages/index/index.json")
         )
-        try write(
-            "<view class=\"page\"/>",
-            to: root.appendingPathComponent("pages/index/index.wxml")
-        )
 
         let bundle = try WechatBundle.read(
             rootDir: root,
@@ -106,7 +102,35 @@ final class WechatRuntimeTests: XCTestCase {
         let pageJson = try XCTUnwrap(bundle.appCodeJson("pages/index/index"))
         let using = try XCTUnwrap(pageJson["usingComponents"] as? [String: Any])
         XCTAssertEqual(using["card"] as? String, "/components/card/card")
-        XCTAssertTrue(bundle.hasWxml("pages/index/index"))
+
+        // The compiler emits one combined `app.wxml.js` and no per-route
+        // `.wxml` files, so the host cannot use file existence to decide what
+        // to register. It has to publish the `$gwx` render functions and the
+        // real JSON; gating on the missing file emptied `usingComponents` and
+        // dropped every custom component.
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: root.appendingPathComponent("pages/index/index.wxml").path
+            )
+        )
+        let registration = WechatViewHost.registrationScript(bundle: bundle)
+        XCTAssertTrue(
+            registration.contains("$gwx(\"./pages/index/index.wxml\")"),
+            registration
+        )
+        XCTAssertTrue(
+            registration.contains("__wxAppCode__[\"pages/index/index.wxml\"]"),
+            registration
+        )
+        XCTAssertTrue(
+            registration.contains("__wxAppCode__[\"components/card/card.wxml\"]"),
+            registration
+        )
+        XCTAssertTrue(
+            registration.contains("__wxAppCode__[\"pages/index/index.json\"]="),
+            registration
+        )
+        XCTAssertTrue(registration.contains("\"card\":\"/components/card/card\""), registration)
     }
 
     func testRefusesTheOtherRuntimeFormat() throws {

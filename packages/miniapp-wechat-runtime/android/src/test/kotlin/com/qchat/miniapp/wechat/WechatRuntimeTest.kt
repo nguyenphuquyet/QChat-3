@@ -67,7 +67,6 @@ class WechatRuntimeTest {
             File(root, "pages/index/index.json").writeText(
                 """{"usingComponents":{"card":"/components/card/card"}}""",
             )
-            File(root, "pages/index/index.wxml").writeText("""<view class="page"/>""")
 
             val bundle = WechatBundle.read(root, "com.example.hello", "1.0.0")
             assertEquals("pages/second/second", bundle.entryPage)
@@ -87,7 +86,30 @@ class WechatRuntimeTest {
                     ?.optJSONObject("usingComponents")
                     ?.optString("card"),
             )
-            assertTrue(bundle.hasWxml("pages/index/index"))
+            // The compiler emits one combined `app.wxml.js` and no per-route
+            // `.wxml` files, so the host cannot use file existence to decide
+            // what to register. It has to publish the `$gwx` render functions
+            // and the real JSON; gating on the missing file emptied
+            // `usingComponents` and dropped every custom component.
+            assertFalse(File(root, "pages/index/index.wxml").exists())
+            val registration = WechatViewHost.registrationScript(bundle)
+            assertTrue(registration.contains("\$gwx(\"./pages/index/index.wxml\")"), registration)
+            assertTrue(
+                registration.contains("__wxAppCode__[\"pages/index/index.wxml\"]"),
+                registration,
+            )
+            assertTrue(
+                registration.contains("__wxAppCode__[\"components/card/card.wxml\"]"),
+                registration,
+            )
+            assertTrue(
+                registration.contains("__wxAppCode__[\"pages/index/index.json\"]="),
+                registration,
+            )
+            assertTrue(
+                registration.contains("\"card\":\"/components/card/card\""),
+                registration,
+            )
         } finally {
             root.deleteRecursively()
         }

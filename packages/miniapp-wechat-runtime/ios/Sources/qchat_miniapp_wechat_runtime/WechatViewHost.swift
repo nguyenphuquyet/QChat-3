@@ -257,20 +257,7 @@ final class WechatViewHost: NSObject {
             )?.absoluteString else { continue }
             scripts += "<script src=\"\(url)\"></script>"
         }
-        // Publish the page/component JSON and WXML maps exactly as the DevTools
-        // page frame does. `__wxAppCode__["<route>.json"].usingComponents` is
-        // what tells `WAWebview.js` to instantiate `<nav-bar>`; a synthesised
-        // empty map silently drops every custom component.
-        scripts += "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};"
-        for id in appCodeIds where bundle.hasWxml(id) {
-            let key = "\(id).wxml"
-            scripts += "window.__wxAppCode__[\(WechatJson.quote(key))]=" +
-                "window.$gwx(\(WechatJson.quote("./\(key)")));"
-            let json = bundle.appCodeJson(id).map { WechatJson.scriptJson($0) }
-                ?? "{usingComponents:{},componentGenerics:{}}"
-            scripts += "window.__wxAppCode__[\(WechatJson.quote("\(id).json"))]=\(json);"
-        }
-        scripts += "}catch(e){console.error('qchat view wxml',e);}})();</script>"
+        scripts += "<script>\(Self.registrationScript(bundle: bundle))</script>"
         scripts += "<script src=\"\(webviewURL)\"></script>"
         scripts += "<script>\(pageInit(wxssKey: wxssKey, wxmlKey: wxmlKey, hasPageWxss: hasPageWxss))</script>"
 
@@ -397,6 +384,31 @@ final class WechatViewHost: NSObject {
         <body></body>
         </html>
         """
+    }
+
+    /// The `__wxAppCode__` bootstrap the DevTools page frame performs before
+    /// handing control to `WAWebview.js`.
+    ///
+    /// `__wxAppCode__["<route>.json"].usingComponents` is what tells the view
+    /// runtime to instantiate `<nav-bar>` and friends, so the real JSON has to
+    /// be published; a synthesised empty map silently drops every custom
+    /// component. The compiler emits one combined `app.wxml.js` and never a
+    /// per-route `<route>.wxml` file, so file existence cannot decide whether a
+    /// route has a render function. `$gwx` is the authority: it returns a
+    /// function for every route compiled into the bundle, and `undefined` for
+    /// anything else.
+    static func registrationScript(bundle: WechatBundle) -> String {
+        var script = "(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};"
+        for id in bundle.pages + bundle.components {
+            let key = "\(id).wxml"
+            script += "var g=window.$gwx(\(WechatJson.quote("./\(key)")));" +
+                "if(typeof g==='function'){window.__wxAppCode__[\(WechatJson.quote(key))]=g;}"
+            let json = bundle.appCodeJson(id).map { WechatJson.scriptJson($0) }
+                ?? "{usingComponents:{},componentGenerics:{}}"
+            script += "window.__wxAppCode__[\(WechatJson.quote("\(id).json"))]=\(json);"
+        }
+        script += "}catch(e){console.error('qchat view wxml',e);}})();"
+        return script
     }
 
     private func pageInit(wxssKey: String, wxmlKey: String, hasPageWxss: Bool) -> String {

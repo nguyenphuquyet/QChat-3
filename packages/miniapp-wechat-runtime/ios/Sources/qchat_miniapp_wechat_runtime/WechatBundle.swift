@@ -58,10 +58,6 @@ struct WechatBundle {
         FileManager.default.fileExists(atPath: file(Self.appWxss).path)
     }
 
-    func hasWxml(_ route: String) -> Bool {
-        FileManager.default.fileExists(atPath: file("\(route).wxml").path)
-    }
-
     /// The page/component JSON the compiled bundle carries.
     ///
     /// `WAWebview.js` reads `__wxAppCode__["<route>.json"].usingComponents`
