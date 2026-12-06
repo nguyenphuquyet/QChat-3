@@ -1,0 +1,474 @@
+import Foundation
+import UIKit
+import WebKit
+
+/// The native relay between the service `JSContext` and the page `WKWebView`s.
+///
+/// It owns the same three pieces the WeChat native layer owns:
+///
+/// 1. the handshake (`custom_event_jsbridge:SYNC` -> `custom_event_jsbridge:ACK`
+///    for the service, `jsbridge:SYNC` -> `jsbridge:ACK` for each view);
+/// 2. publish routing (`COMPONENT_DEF`, `vdSync`, `vdSyncBatch`, `appDataChange`,
+///    ...), stamping view->service events with the source webview id;
+/// 3. the dispatcher (`WechatNativeDispatcher`) and the host-owned page stack
+///    (`navigateTo` / `navigateBack` / `redirectTo` / `reLaunch` / `switchTab`),
+///    including `onAppRoute` / `onAppRouteDone`.
+final class WechatRuntimeBridge: NSObject {
+    protocol Listener: AnyObject {
+        func onLog(line: String)
+        func onError(code: String, message: String)
+        func onNavigation(route: String, webviewId: Int)
+    }
+
+    private struct PageEntry {
+        let route: String
+        let webviewId: Int
+        let query: [String: String]
+    }
+
+    private let bundle: WechatBundle
+    private let assets: WechatRuntimeAssets
+    private weak var listener: Listener?
+    private weak var container: UIView?
+    private let storage: WechatStorage
+    private let lock = NSRecursiveLock()
+    private lazy var dispatcher = WechatNativeDispatcher(
+        bundle: bundle,
+        storage: storage,
+        navigation: self
+    )
+
+    private var service: WechatServiceHost?
+    private var views: [Int: WechatViewHost] = [:]
+    private var stack: [PageEntry] = []
+    private var nextWebviewId = 2
+    private var launched = false
+    private var disposed = false
+
+    init(
+        bundle: WechatBundle,
+        assets: WechatRuntimeAssets,
+        listener: Listener,
+        container: UIView?
+    ) {
+        self.bundle = bundle
+        self.assets = assets
+        self.listener = listener
+        self.container = container
+        self.storage = WechatStorage(appId: bundle.appId)
+        super.init()
+    }
+
+    func start() {
+        lock.lock()
+        let alive = !disposed && service == nil
+        lock.unlock()
+        guard alive else { return }
+
+        let host = WechatServiceHost(bundle: bundle, assets: assets, listener: self)
+        lock.lock()
+        if disposed {
+            lock.unlock()
+            host.dispose()
+            return
+        }
+        service = host
+        lock.unlock()
+        host.boot()
+    }
+
+    func getPageStack() -> [(route: String, webviewId: Int)] {
+        lock.lock()
+        let pages = stack.map { ($0.route, $0.webviewId) }
+        lock.unlock()
+        return pages
+    }
+
+    func dispose() {
+        lock.lock()
+        if disposed {
+            lock.unlock()
+            return
+        }
+        disposed = true
+        let remaining = Array(views.values)
+        views.removeAll()
+        stack.removeAll()
+        let host = service
+        service = nil
+        lock.unlock()
+
+        DispatchQueue.main.async {
+            for view in remaining {
+                view.dispose()
+            }
+        }
+        host?.dispose()
+    }
+
+    private var isDisposed: Bool {
+        lock.lock()
+        let value = disposed
+        lock.unlock()
+        return value
+    }
+
+    // MARK: - Service side
+
+    private func handleServicePublish(event: String, payload: Any?, webviewIds: [Int]) {
+        if isDisposed { return }
+
+        let name = event.hasPrefix("custom_event_")
+            ? String(event.dropFirst("custom_event_".count))
+            : event
+        if name == "jsbridge:ACK" {
+            DispatchQueue.main.async { [weak self] in
+                self?.launchEntryPage()
+            }
+            return
+        }
+
+        lock.lock()
+        let ids = webviewIds.isEmpty ? Array(views.keys) : webviewIds
+        var targets: [WechatViewHost] = []
+        for id in ids {
+            if let view = views[id] {
+                targets.append(view)
+            }
+        }
+        lock.unlock()
+
+        for view in targets {
+            view.deliver(event: event, payload: payload)
+        }
+    }
+
+    private func launchEntryPage() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.launchEntryPage() }
+            return
+        }
+        lock.lock()
+        if disposed || launched {
+            lock.unlock()
+            return
+        }
+        launched = true
+        let entry = PageEntry(
+            route: bundle.entryPage,
+            webviewId: 1,
+            query: [:]
+        )
+        stack.append(entry)
+        lock.unlock()
+
+        openPage(entry, openType: "appLaunch")
+    }
+
+    // MARK: - View side
+
+    private func openPage(_ entry: PageEntry, openType: String) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in
+                self?.openPage(entry, openType: openType)
+            }
+            return
+        }
+
+        lock.lock()
+        let alive = !disposed
+        let alreadyOpen = views[entry.webviewId] != nil
+        lock.unlock()
+        guard alive else { return }
+
+        if !alreadyOpen {
+            let view = WechatViewHost(
+                bundle: bundle,
+                assets: assets,
+                webviewId: entry.webviewId,
+                route: entry.route,
+                firstPage: entry.webviewId == 1,
+                listener: self
+            )
+            lock.lock()
+            if disposed {
+                lock.unlock()
+                view.dispose()
+                return
+            }
+            views[entry.webviewId] = view
+            lock.unlock()
+
+            view.boot()
+            if let container = self.container {
+                view.attach(to: container)
+            }
+        }
+
+        deliverRoute(entry, openType: openType)
+        listener?.onNavigation(route: entry.route, webviewId: entry.webviewId)
+    }
+
+    private func deliverRoute(_ entry: PageEntry, openType: String) {
+        let payload: [String: Any] = [
+            "path": entry.route,
+            "webviewId": entry.webviewId,
+            "viewId": "p\(entry.webviewId)",
+            "query": entry.query,
+            "openType": openType,
+            "renderer": "webview",
+            "resizing": false,
+            "page": ["window": bundle.window]
+        ]
+        var done = payload
+        done["frameset"] = ["webviewId": entry.webviewId]
+
+        service?.deliver(event: "onAppRoute", payload: payload, webviewIds: [])
+        service?.deliver(event: "onAppRouteDone", payload: done, webviewIds: [])
+    }
+
+    private func closeViewsAbove(_ index: Int) {
+        var removed: [WechatViewHost] = []
+        lock.lock()
+        if index + 1 < stack.count {
+            let tail = Array(stack[(index + 1)...])
+            stack.removeSubrange((index + 1)...)
+            for entry in tail {
+                if let view = views.removeValue(forKey: entry.webviewId) {
+                    removed.append(view)
+                }
+            }
+        }
+        lock.unlock()
+
+        DispatchQueue.main.async {
+            for view in removed {
+                view.dispose()
+            }
+        }
+    }
+
+    private func closeAllViews() {
+        lock.lock()
+        stack.removeAll()
+        let remaining = Array(views.values)
+        views.removeAll()
+        lock.unlock()
+
+        DispatchQueue.main.async {
+            for view in remaining {
+                view.dispose()
+            }
+        }
+    }
+
+    // MARK: - URL parsing
+
+    private func parseRouteURL(
+        _ raw: String
+    ) -> (route: String, query: [String: String])? {
+        var url = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else { return nil }
+        if url.hasPrefix("/") {
+            url.removeFirst()
+        }
+
+        let queryIndex = url.firstIndex(of: "?")
+        var route = queryIndex.map { String(url[..<$0]) } ?? url
+        route = route.trimmingCharacters(in: .whitespacesAndNewlines)
+        if route.hasPrefix("./") {
+            route.removeFirst(2)
+        }
+        if route.hasSuffix(".html") {
+            route.removeLast(5)
+        }
+        guard !route.isEmpty else { return nil }
+
+        var query: [String: String] = [:]
+        if let queryIndex {
+            let encoded = String(url[url.index(after: queryIndex)...])
+            for pair in encoded.split(separator: "&", omittingEmptySubsequences: true) {
+                let parts = pair.split(
+                    separator: "=",
+                    maxSplits: 1,
+                    omittingEmptySubsequences: false
+                )
+                let key = decode(parts.first.map(String.init) ?? "")
+                let value = parts.count > 1 ? decode(String(parts[1])) : ""
+                query[key] = value
+            }
+        }
+
+        return (route, query)
+    }
+
+    private func decode(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "+", with: " ")
+            .removingPercentEncoding ?? value
+    }
+}
+
+// MARK: - WechatServiceHost.Listener
+
+extension WechatRuntimeBridge: WechatServiceHost.Listener {
+    func onReady() {
+        guard !isDisposed else { return }
+        service?.deliver(
+            event: "custom_event_jsbridge:SYNC",
+            payload: ["id": 1, "enableNTrans": false],
+            webviewIds: [1]
+        )
+    }
+
+    func onInvoke(api: String, argsJson: String, callbackId: String) -> String {
+        WechatJson.scriptJson(dispatcher.dispatch(api: api, argsJson: argsJson))
+    }
+
+    func onPublish(event: String, payload: Any?, webviewIds: [Int]) {
+        handleServicePublish(event: event, payload: payload, webviewIds: webviewIds)
+    }
+
+    func onLog(line: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.listener?.onLog(line: line)
+        }
+    }
+
+    func onError(code: String, message: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.listener?.onError(code: code, message: message)
+        }
+    }
+}
+
+// MARK: - WechatViewHost.Listener
+
+extension WechatRuntimeBridge: WechatViewHost.Listener {
+    func onCreated(webviewId: Int, view: WKWebView) {
+        // The view attaches itself in boot(); this hook exists so a future
+        // platform view can hand the WKWebView to Flutter.
+    }
+
+    func onReady(webviewId: Int) {
+        listener?.onLog(line: "view \(webviewId) ready")
+    }
+
+    func onInvoke(
+        webviewId: Int,
+        api: String,
+        argsJson: String,
+        callbackId: String
+    ) {
+        let result = dispatcher.dispatch(api: api, argsJson: argsJson)
+        lock.lock()
+        let view = views[webviewId]
+        lock.unlock()
+        view?.invokeCallback(callbackId, result: result)
+    }
+
+    func onPublish(
+        webviewId: Int,
+        event: String,
+        payload: Any?,
+        webviewIds: [Int]
+    ) {
+        guard !isDisposed else { return }
+
+        if event == "jsbridge:SYNC" || event == "custom_event_jsbridge:SYNC" {
+            // Let WAWebview finish its post-boot registerEvent pass before the
+            // ACK, exactly like the verified page-frame shell.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in
+                guard let self, !self.isDisposed else { return }
+                self.lock.lock()
+                let view = self.views[webviewId]
+                self.lock.unlock()
+                view?.deliver(
+                    event: "jsbridge:ACK",
+                    payload: ["enableNTrans": false]
+                )
+            }
+            return
+        }
+
+        let name = event.hasPrefix("custom_event_")
+            ? event
+            : "custom_event_\(event)"
+        let ids = webviewIds.isEmpty ? [webviewId] : webviewIds
+        service?.deliver(event: name, payload: payload, webviewIds: ids)
+    }
+}
+
+// MARK: - WechatNavigationHandling
+
+extension WechatRuntimeBridge: WechatNavigationHandling {
+    func navigateTo(url: String) -> [String: Any] {
+        let parsed = parseRouteURL(url)
+        guard let parsed, bundle.pages.contains(parsed.route) else {
+            return [
+                "errMsg": "navigateTo:fail page \"\(parsed?.route ?? url)\" is not found"
+            ]
+        }
+
+        lock.lock()
+        if disposed {
+            lock.unlock()
+            return ["errMsg": "navigateTo:fail host is disposed"]
+        }
+        let id = nextWebviewId
+        nextWebviewId += 1
+        let entry = PageEntry(route: parsed.route, webviewId: id, query: parsed.query)
+        stack.append(entry)
+        lock.unlock()
+
+        DispatchQueue.main.async { [weak self] in
+            self?.openPage(entry, openType: "navigateTo")
+        }
+        return ["errMsg": "navigateTo:ok"]
+    }
+
+    func navigateBack(delta: Int) -> [String: Any] {
+        lock.lock()
+        if stack.count <= 1 {
+            lock.unlock()
+            return [
+                "errMsg": "navigateBack:fail cannot navigate back at first page."
+            ]
+        }
+        let index = max(0, stack.count - 1 - max(1, delta))
+        let target = stack[index]
+        lock.unlock()
+
+        closeViewsAbove(index)
+        DispatchQueue.main.async { [weak self] in
+            self?.openPage(target, openType: "navigateBack")
+        }
+        return ["errMsg": "navigateBack:ok"]
+    }
+
+    func replaceRoute(url: String, type: String) -> [String: Any] {
+        let parsed = parseRouteURL(url)
+        guard let parsed, bundle.pages.contains(parsed.route) else {
+            return [
+                "errMsg": "\(type):fail page \"\(parsed?.route ?? url)\" is not found"
+            ]
+        }
+
+        lock.lock()
+        if disposed {
+            lock.unlock()
+            return ["errMsg": "\(type):fail host is disposed"]
+        }
+        closeAllViews()
+        let id = nextWebviewId
+        nextWebviewId += 1
+        let entry = PageEntry(route: parsed.route, webviewId: id, query: parsed.query)
+        stack.append(entry)
+        lock.unlock()
+
+        DispatchQueue.main.async { [weak self] in
+            self?.openPage(entry, openType: type)
+        }
+        return ["errMsg": "\(type):ok"]
+    }
+}

@@ -1,0 +1,482 @@
+import Foundation
+import UIKit
+import WebKit
+
+/// One visible page `WKWebView` (`webviewId >= 1`).
+///
+/// The host supplies what WeChat's page-frame webview supplies:
+///
+/// - `window.useGlobalJSBridge = true` and a `WeixinJSBridge` object that posts
+///   through `WKScriptMessageHandler`;
+/// - `__webviewId__`, `__pageFrameStartTime__`, `__wxAppCode__`, `__wxConfig`;
+/// - the compiled WXML/WXSS before `WAWebview.js`;
+/// - the page-init snippet (`<route>.wxss()` -> `$gwx` -> `generateFuncReady`).
+///
+/// Every view->service publish is stamped with this webview id, and all inbound
+/// publishes are buffered until the base library's `jsbridge:SYNC` has been
+/// answered with `jsbridge:ACK`.
+final class WechatViewHost: NSObject {
+    protocol Listener: AnyObject {
+        func onCreated(webviewId: Int, view: WKWebView)
+        func onReady(webviewId: Int)
+        func onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
+        func onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: [Int])
+        func onLog(line: String)
+        func onError(code: String, message: String)
+    }
+
+    let webviewId: Int
+
+    private let bundle: WechatBundle
+    private let assets: WechatRuntimeAssets
+    private let route: String
+    private let firstPage: Bool
+    private weak var listener: Listener?
+
+    private var webView: WKWebView?
+    private var schemeHandler: WechatRuntimeSchemeHandler?
+    private var container: UIView?
+    private var started = false
+    private var readyNotified = false
+    private var disposed = false
+    private var metrics: (scale: CGFloat, width: CGFloat, height: CGFloat) = (3, 390, 844)
+
+    init(
+        bundle: WechatBundle,
+        assets: WechatRuntimeAssets,
+        webviewId: Int,
+        route: String,
+        firstPage: Bool,
+        listener: Listener
+    ) {
+        self.bundle = bundle
+        self.assets = assets
+        self.webviewId = webviewId
+        self.route = route
+        self.firstPage = firstPage
+        self.listener = listener
+        super.init()
+    }
+
+    func boot() {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, !self.started else { return }
+            self.started = true
+            self.bootOnMain()
+        }
+    }
+
+    func attach(to parent: UIView) {
+        container = parent
+        runOnMain { [weak self] in
+            guard let self, let view = self.webView, view.superview == nil else { return }
+            view.translatesAutoresizingMaskIntoConstraints = false
+            parent.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                view.topAnchor.constraint(equalTo: parent.topAnchor),
+                view.bottomAnchor.constraint(equalTo: parent.bottomAnchor)
+            ])
+        }
+    }
+
+    func detach() {
+        runOnMain { [weak self] in
+            self?.webView?.removeFromSuperview()
+        }
+    }
+
+    /// Deliver a service publish to this page.
+    func deliver(event: String, payload: Any?) {
+        let script = "(function(){try{var f=window.__qchatDeliver;if(typeof f==='function')" +
+            "f(\(WechatJson.quote(event)),\(WechatJson.quote(WechatJson.scriptJson(payload))));" +
+            "}catch(e){console.error(e);}})()"
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
+    /// Resolve a view->native `WeixinJSBridge.invoke` callback.
+    func invokeCallback(_ callbackId: String, result: Any?) {
+        guard !callbackId.isEmpty else { return }
+        let script = "(function(){try{window.WeixinJSBridge.invokeCallbackHandler(" +
+            "\(WechatJson.quote(callbackId)),\(WechatJson.scriptJson(result)));" +
+            "}catch(e){console.error(e);}})()"
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
+    func dispose() {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed else { return }
+            self.disposed = true
+            if let view = self.webView {
+                view.configuration.userContentController
+                    .removeScriptMessageHandler(forName: Self.messageHandler)
+                view.stopLoading()
+                view.navigationDelegate = nil
+                view.removeFromSuperview()
+                self.webView = nil
+            }
+            self.schemeHandler = nil
+            self.container = nil
+        }
+    }
+
+    // MARK: - Boot
+
+    private func bootOnMain() {
+        let screen = UIScreen.main
+        metrics = (max(screen.scale, 1), screen.bounds.width, screen.bounds.height)
+
+        let schemeHandler = WechatRuntimeSchemeHandler(
+            assets: assets,
+            root: bundle.rootDir,
+            appId: bundle.appId,
+            version: bundle.version
+        ) { [weak self] page in
+            guard let self, page == Self.pageName else { return nil }
+            return self.html()
+        }
+        self.schemeHandler = schemeHandler
+
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(
+            schemeHandler,
+            forURLScheme: WechatRuntimeAssets.scheme
+        )
+        configuration.userContentController.add(self, name: Self.messageHandler)
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        configuration.suppressesIncrementalRendering = false
+
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = self
+        view.allowsBackForwardNavigationGestures = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        webView = view
+
+        if let container = self.container {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ])
+        }
+
+        listener?.onCreated(webviewId: webviewId, view: view)
+        guard let url = WechatRuntimeAssets.hostURL(Self.pageName) else {
+            listener?.onError(
+                code: "view-load",
+                message: "view.html URL could not be built"
+            )
+            return
+        }
+        view.load(URLRequest(url: url))
+    }
+
+    // MARK: - Host page
+
+    private func html() -> String {
+        var config = bundle.wxConfig(platform: "ios")
+        config["isFirstPage"] = firstPage
+        var system = config["system"] as? [String: Any] ?? [:]
+        system["pixelRatio"] = Double(metrics.scale)
+        system["windowWidth"] = Double(metrics.width)
+        system["windowHeight"] = Double(metrics.height)
+        config["system"] = system
+
+        let wxmlKey = "./\(route).wxml"
+        let wxssKey = "\(route).wxss"
+        let hasPageWxss = bundle.hasWxss(route)
+        let hasAppWxss = bundle.hasAppWxss()
+
+        let webviewURL = WechatRuntimeAssets.runtimeURL(WechatRuntimeAssets.viewFile)?.absoluteString ?? ""
+        let wxmlURL = WechatRuntimeAssets.appURL(
+            appId: bundle.appId,
+            version: bundle.version,
+            relative: WechatBundle.wxml
+        )?.absoluteString ?? ""
+        let commURL = WechatRuntimeAssets.appURL(
+            appId: bundle.appId,
+            version: bundle.version,
+            relative: WechatBundle.wxssComm
+        )?.absoluteString ?? ""
+        let appWxssURL = WechatRuntimeAssets.appURL(
+            appId: bundle.appId,
+            version: bundle.version,
+            relative: WechatBundle.appWxss
+        )?.absoluteString ?? ""
+        let pageWxssURL = WechatRuntimeAssets.appURL(
+            appId: bundle.appId,
+            version: bundle.version,
+            relative: "\(route).wxss.js"
+        )?.absoluteString ?? ""
+
+        var scripts = "<script src=\"\(wxmlURL)\"></script>"
+        if hasPageWxss || hasAppWxss {
+            scripts += "<script src=\"\(commURL)\"></script>"
+            if hasAppWxss {
+                scripts += "<script src=\"\(appWxssURL)\"></script>"
+            }
+            if hasPageWxss {
+                scripts += "<script src=\"\(pageWxssURL)\"></script>"
+            }
+        }
+        scripts += (
+            "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};" +
+            "window.__wxAppCode__[\(WechatJson.quote(wxmlKey))]=window.$gwx(\(WechatJson.quote(wxmlKey)));" +
+            "window.__wxAppCode__[\(WechatJson.quote("\(route).json"))]=" +
+            "{usingComponents:{},componentGenerics:{}};}catch(e){" +
+            "console.error('qchat view wxml',e);}})();</script>"
+        )
+        scripts += "<script src=\"\(webviewURL)\"></script>"
+        scripts += "<script>\(pageInit(wxssKey: wxssKey, wxmlKey: wxmlKey, hasPageWxss: hasPageWxss))</script>"
+
+        return """
+        <!doctype html>
+        <html>
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+        <style>html,body{margin:0;padding:0;touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
+        <script>
+        window.useGlobalJSBridge = true;
+        window.__webviewId__ = \(webviewId);
+        window.__pageFrameStartTime__ = Date.now();
+        window.__wxAppCode__ = window.__wxAppCode__ || {};
+        window.__wxConfig = \(WechatJson.scriptJson(config));
+        window.__wxConfig.onReady = function (callback) { setTimeout(callback, 0); };
+        (function () {
+          function post(message) {
+            try {
+              window.webkit.messageHandlers.qchatWechatView.postMessage(message);
+            } catch (error) {
+              // The handler is gone once the page is disposed.
+            }
+          }
+          function log(args) {
+            var parts = [];
+            for (var i = 0; i < args.length; i++) { parts.push(String(args[i])); }
+            post({ kind: 'log', message: parts.join(' ') });
+          }
+          window.console = {
+            log: function () { log(arguments); },
+            info: function () { log(arguments); },
+            warn: function () { log(arguments); },
+            error: function () { log(arguments); },
+            debug: function () { log(arguments); }
+          };
+          window.onerror = function (message, source, line) {
+            post({ kind: 'log', message: 'error: ' + message + ' @ ' + source + ':' + line });
+          };
+
+          var subs = {};
+          var ons = {};
+          var callbacks = {};
+          var sequence = 0;
+          var accepting = false;
+          var buffered = [];
+
+          function add(map, name, callback) {
+            if (!map[name]) { map[name] = []; }
+            map[name].push(callback);
+          }
+          function notify(map, name, data) {
+            var list = map[name];
+            if (!list) { return; }
+            for (var i = 0; i < list.length; i++) {
+              try { list[i](data); } catch (error) { console.error('qchat view handler', name, error); }
+            }
+          }
+          function deliverEvent(eventName, data) {
+            if (eventName === 'jsbridge:ACK') {
+              notify(subs, 'jsbridge:ACK', data);
+              notify(ons, 'jsbridge:ACK', data);
+              accepting = true;
+              var pending = buffered.splice(0);
+              for (var i = 0; i < pending.length; i++) {
+                deliverEvent(pending[i][0], pending[i][1]);
+              }
+              return;
+            }
+            var name = eventName.indexOf('custom_event_') === 0 ? eventName.slice(13) : eventName;
+            notify(subs, name, data);
+            notify(ons, name, data);
+          }
+
+          var bridge = {
+            __isStub: false,
+            invoke: function (api, args, callback) {
+              var id = '';
+              if (typeof callback === 'function') {
+                id = 'cb' + (++sequence);
+                callbacks[id] = callback;
+              }
+              post({
+                kind: 'invoke',
+                api: String(api),
+                args: JSON.stringify(args === undefined ? null : args),
+                callbackId: id
+              });
+            },
+            publish: function (eventName, envelope, webviewIds) {
+              post({
+                kind: 'publish',
+                event: String(eventName),
+                payload: JSON.stringify(envelope === undefined ? null : envelope),
+                webviewIds: JSON.stringify(webviewIds || [])
+              });
+            },
+            subscribe: function (name, callback) { add(subs, name, callback); },
+            addEventListener: function (name, callback) { add(subs, name, callback); },
+            removeEventListener: function () {},
+            on: function (api, callback) { add(ons, api, callback); },
+            subscribeHandler: function (eventName, data) { deliverEvent(eventName, data); },
+            invokeCallbackHandler: function (id, result) {
+              var callback = callbacks[id];
+              if (!callback) { return; }
+              delete callbacks[id];
+              try { callback(result); } catch (error) { console.error(error); }
+            }
+          };
+          window.WeixinJSBridge = bridge;
+          window.__qchatDeliver = function (eventName, payloadJson) {
+            var data = payloadJson ? JSON.parse(payloadJson) : undefined;
+            if (accepting || eventName === 'jsbridge:ACK') {
+              deliverEvent(eventName, data);
+            } else {
+              buffered.push([eventName, data]);
+            }
+          };
+        })();
+        </script>
+        \(scripts)
+        </head>
+        <body></body>
+        </html>
+        """
+    }
+
+    private func pageInit(wxssKey: String, wxmlKey: String, hasPageWxss: Bool) -> String {
+        let wxss = hasPageWxss
+            ? "try{var wxss=window.__wxAppCode__&&window.__wxAppCode__[\(WechatJson.quote(wxssKey))];" +
+              "if(typeof wxss==='function')wxss();}catch(e){console.error('qchat page wxss',e);}"
+            : ""
+        return "(function(){\(wxss)" +
+            "var generateFunc;try{generateFunc=window.$gwx(\(WechatJson.quote(wxmlKey)));}" +
+            "catch(e){console.error('qchat page gwx',e);return;}" +
+            "if(typeof window.__wxAppCodeReadyCallback__==='function'){" +
+            "window.__wxAppCodeReadyCallback__(generateFunc);}else{" +
+            "document.dispatchEvent(new CustomEvent('generateFuncReady'," +
+            "{detail:{generateFunc:generateFunc,pageId:0}}));}" +
+            "})();"
+    }
+
+    private static let pageName = "view.html"
+    private static let messageHandler = "qchatWechatView"
+
+    private func runOnMain(_ block: @escaping () -> Void) {
+        if Thread.isMainThread {
+            block()
+        } else {
+            DispatchQueue.main.async(execute: block)
+        }
+    }
+}
+
+extension WechatViewHost: WKScriptMessageHandler {
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
+        guard !disposed,
+              message.name == Self.messageHandler,
+              let body = message.body as? [String: Any],
+              let kind = body["kind"] as? String else {
+            return
+        }
+
+        switch kind {
+        case "invoke":
+            listener?.onInvoke(
+                webviewId: webviewId,
+                api: body["api"] as? String ?? "",
+                argsJson: body["args"] as? String ?? "null",
+                callbackId: body["callbackId"] as? String ?? ""
+            )
+
+        case "publish":
+            let ids = WechatJson.parseIds(
+                WechatJson.parseValue(body["webviewIds"] as? String)
+            )
+            listener?.onPublish(
+                webviewId: webviewId,
+                event: body["event"] as? String ?? "",
+                payload: WechatJson.parseValue(body["payload"] as? String),
+                webviewIds: ids
+            )
+
+        case "log":
+            listener?.onLog(line: "view[\(webviewId)]: \(body["message"] as? String ?? "")")
+
+        default:
+            break
+        }
+    }
+}
+
+extension WechatViewHost: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        if let url = navigationAction.request.url,
+           url.scheme == WechatRuntimeAssets.scheme {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard !disposed, !readyNotified else { return }
+        guard webView.url?.path.hasSuffix(Self.pageName) == true else { return }
+        readyNotified = true
+        listener?.onReady(webviewId: webviewId)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFail navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        report(error: error)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        report(error: error)
+    }
+
+    private func report(error: Error) {
+        guard !disposed else { return }
+        listener?.onError(
+            code: "view-load",
+            message: "View \(webviewId) failed to load: \(error.localizedDescription)"
+        )
+    }
+}

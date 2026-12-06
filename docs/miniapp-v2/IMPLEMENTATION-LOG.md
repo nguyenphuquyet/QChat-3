@@ -657,3 +657,191 @@ will be replaced with real command output once an SDK and device are available.
   `__wxAppCode__["<route>.json"]` with empty `usingComponents`; nested component
   JSON is not yet packaged per page.
 - **NTrans.** Still disabled (`enableNTrans:false`).
+
+## 10. Slice 4 - iOS Swift host for the official runtime
+
+Slice 4 adds the iOS half of the official-runtime tier. It mirrors the Android
+Kotlin host contract-for-contract, but it is a **separate module** from the
+existing independent iOS Mini App runtime (`packages/qchat_miniapp_webview`),
+which is untouched.
+
+**Status: written, not compiled and not run.** This machine is Windows 10.0.26100
+with no macOS, Xcode or Swift toolchain; see 10.6.
+
+### 10.1 Module layout
+
+```
+packages/miniapp-wechat-runtime/ios/
+  Package.swift                            Swift package, iOS 15
+  qchat_miniapp_wechat_runtime.podspec     CocoaPods manifest (secondary)
+  Sources/qchat_miniapp_wechat_runtime/
+    WechatJson.swift                       JSON encode/decode, webviewIds normalisation
+    WechatRuntimeManifest.swift            runtime-manifest.json + SHA-256/size verification
+    WechatRuntimeAssets.swift              packaged-runtime lookup, qchat-wechat:// URLs, path allowlist
+    WechatRuntimeSchemeHandler.swift       WKURLSchemeHandler for host/runtime/bundle hosts
+    WechatBundle.swift                     qchat-miniapp-bundle reader + __wxConfig
+    WechatStorage.swift                    per-app wx.setStorage* (namespaced UserDefaults)
+    WechatServiceHost.swift                JSContext + WeixinJSCore + native timers
+    WechatViewHost.swift                   WKWebView + WeixinJSBridge + page-init
+    WechatNativeDispatcher.swift           native API dispatcher
+    WechatRuntimeBridge.swift              SYNC/ACK, publish relay, page stack
+    WechatRuntimeHost.swift                public entry point + runtime-type probe
+    Resources/WechatRuntime/2.25.3/        byte-identical copies of runtime/2.25.3
+  Tests/qchat_miniapp_wechat_runtimeTests/
+    WechatRuntimeTests.swift               XCTest (written, not run)
+```
+
+`Package.swift` is at `ios/` (not `ios/<plugin>/`) because the package is not a
+Flutter plugin yet; the app links it as a local Swift package.
+
+### 10.2 Runtime resources and parity test
+
+SwiftPM only bundles resources that live inside the target directory, and the
+canonical 2.25.3 runtime lives at `packages/miniapp-wechat-runtime/runtime/2.25.3`.
+The iOS target therefore carries a copy:
+
+```
+packages/miniapp-wechat-runtime/scripts/sync-ios-runtime.mjs
+  runtime/2.25.3/{WAService.js,WAWebview.js,WAVersion.json,runtime-manifest.json}
+        -> ios/Sources/qchat_miniapp_wechat_runtime/Resources/WechatRuntime/2.25.3/...
+```
+
+- The script copies bytes with `copyFileSync`; it never recompresses or rewrites.
+- `.gitattributes` pins both trees with `-text`, so a fresh checkout cannot
+  line-ending-convert the artifacts (same rule as Slice 3).
+- `test/ios-runtime.test.ts` hashes every packaged file and compares it to
+  `runtime/2.25.3`; it fails if the copy is stale.
+- `wcc.exe` / `wcsc.exe` are never copied. A test asserts their absence.
+
+The podspec points at the same copied files inside the pod directory, so a
+CocoaPods consumer gets the same four resources without reaching outside the pod.
+
+### 10.3 iOS architecture (mirrors Android)
+
+| Android (Slice 3)            | iOS (Slice 4)                     | Contract |
+| --------------------------- | --------------------------------- | -------- |
+| Headless service `WebView`   | `JSContext` on one serial queue   | `WAService.js` + `app-service.js`, `__wxConfig`, `WeixinJSCore.invokeHandler`/`publishHandler` |
+| Visible page `WebView`       | `WKWebView` per `webviewId >= 1`  | `useGlobalJSBridge`, `WeixinJSBridge`, `__webviewId__`, WXML -> WXSS -> `WAWebview.js` -> page-init |
+| `WebViewAssetLoader` on `https://appassets.androidplatform.net` | `WKURLSchemeHandler` on `qchat-wechat://` | Runtime, bundle and host shells never use `file://`; the bundle path is decoded once and canonicalised under the version directory |
+| `@JavascriptInterface` service bridge | `JSExport` object (`qchatWechatService`) | Values cross as JSON strings; the JS wrapper parses the result back |
+| `@JavascriptInterface` view bridge | `WKScriptMessageHandler` (`qchatWechatView`) | Messages are `{kind:invoke|publish|log, ...}` with JSON-string payloads |
+| `Handler`/`Looper` main thread | `DispatchQueue.main` + `runOnMain` | UIKit/WebKit work stays on main |
+| Java `Timer`-style bridge? (none; WebView `setTimeout`) | Native timer shims (`setTimeout`/`setInterval`/`clear*`) | JavaScriptCore has no timer host, so `WechatServiceHost` owns them |
+
+Everything else is a direct translation of the Android contracts:
+
+- Service handshake: native sends `custom_event_jsbridge:SYNC
+  {id:1, enableNTrans:false}`; the service answers `custom_event_jsbridge:ACK`;
+  the bridge then opens the entry page.
+- View handshake: `WAWebview.js` publishes `jsbridge:SYNC`; the host delays the
+  `jsbridge:ACK {enableNTrans:false}` by 10 ms, and inbound events are buffered
+  in the page until the ACK.
+- View -> service publishes are prefixed with `custom_event_` when needed and
+  stamped with the source `webviewId`; empty id lists default to the source id.
+- Service -> view publishes are routed to the payload ids, or to every open view
+  when the ids are empty.
+- `navigateTo` / `navigateBack` / `redirectTo` / `reLaunch` / `switchTab` are
+  host-owned. The bridge pushes/pops its own stack, creates/disposes page views,
+  and delivers `onAppRoute` + `onAppRouteDone`. At the first page, `navigateBack`
+  returns WeChat's exact `navigateBack:fail cannot navigate back at first page.`
+- The dispatcher answers the same probes as Android: `getSystemInfo*`,
+  `getNetworkType` (`"wifi"`), `getABTestConfig` (`testConfig:"0"`),
+  storage (`{data,dataType}`, `getStorageInfo` sizing), `getAppConfig`,
+  `operateWXData`, `stat`, `access`, `getPermissionBytes` and navigation.
+
+The `WeixinJSCore` and `WeixinJSBridge` wrappers are the same adapters (A-01,
+A-02, A-07, A-08, A-13, A-14) expressed for JavaScriptCore/WebKit.
+
+### 10.4 What is different, and why it is not claimed
+
+`WAService.js` normally runs inside a WebView, so JavaScriptCore has to supply
+the globals the base library assumes: `window`, `self`, `global`, `document`,
+`navigator`, `location`, `screen`, `localStorage`, `console`, `performance`,
+`btoa`/`atob`, `XMLHttpRequest`/`WebSocket` stubs and timers. The shim is
+deliberately small and is **not proven** to satisfy the real 2.25.3 base library;
+that is exactly what a macOS build and a device run must decide. No claim is
+made here that a Mini Program renders on iOS yet.
+
+Likewise, `WKURLSchemeHandler`, `WKScriptMessageHandler` and `JSContext` are
+source-only in this slice. The XCTest file covers the pure contracts (bundle
+runtime-type probe, manifest verification, webview-id normalisation, path
+allowlist); it does not boot either base library.
+
+### 10.5 App wiring
+
+`apps/mobile/ios` is an **SPM-only** Flutter project: there is no `Podfile`, and
+`Runner.xcodeproj` references
+`Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage`. Creating a
+Podfile purely to add this module would switch the app to CocoaPods, so the
+module is linked as a local Swift package instead:
+
+```
+XCLocalSwiftPackageReference
+  relativePath = ../../../packages/miniapp-wechat-runtime/ios
+product      = qchat-miniapp-wechat-runtime
+target       = Runner
+```
+
+That is three pbxproj additions: the local package reference in
+`packageReferences`, a product dependency in the Runner target, and one
+`PBXBuildFile` in the Runner frameworks phase. The project still builds only
+through the generated Flutter SPM package; no Flutter UI code calls
+`WechatRuntimeHost` yet, so the live launcher keeps opening the existing
+independent runtime.
+
+The podspec remains available for CocoaPods consumers. It is not used by this
+app and has not been linted (`pod` is not installed).
+
+### 10.6 iOS build evidence - BLOCKED, not claimed
+
+```
+OS: Microsoft Windows NT 10.0.26100.0
+
+Get-Command swift      -> (not found)
+Get-Command swiftc     -> (not found)
+Get-Command xcodebuild -> (not found)
+Get-Command xcrun      -> (not found)
+Get-Command pod        -> (not found)
+```
+
+No macOS host, Xcode, `swift build`, `swift test`, `xcodebuild` or `pod lib
+lint` exists here, so the Swift sources were **not compiled**, the XCTest suite
+was **not run**, and the Xcode project was **not built**. The only executable
+evidence in this slice is the Node parity test and the TypeScript suite:
+
+```
+pnpm --filter @qchat/miniapp-wechat-runtime typecheck
+  (no output, clean)
+
+pnpm --filter @qchat/miniapp-wechat-runtime test
+  tests 27
+  pass 27
+  fail 0
+  skipped 0
+```
+
+Four of the 27 are new: the iOS resource parity test, the "exactly the runtime
+and no compiler binary" test, the Swift-package/podspec wiring test, and the sync
+script test. Structural checks on the Swift sources were limited to delimiter
+balance (a lexer that ignores comments and strings); that is not a substitute for
+a compiler.
+
+The pbxproj edit was loaded back with the `pbxproj` Python library and its
+object graph inspected (two `XCLocalSwiftPackageReference` entries, two product
+dependencies, and both products in the Runner frameworks phase); the project has
+not been opened by Xcode.
+
+### 10.7 Remaining gaps after Slice 4
+
+- **macOS build.** No Swift compile, no XCTest, no Xcode project build, no
+  `pod lib lint`.
+- **Device run.** Neither base library has been booted on iOS. The JavaScriptCore
+  DOM/timer shim is unproven against real `WAService.js`, and the `WKWebView`
+  page shell is unproven against real `WAWebview.js`.
+- **Flutter wiring.** `WechatRuntimeHost` is not a platform view; the launcher
+  still opens the existing runtime, and the runtime-type probe `detects` is not
+  called from Dart.
+- **Navigation title / lifecycle.** The Swift host reports `onNavigation` but the
+  Flutter shell does not display it yet.
+- **Real native APIs.** Same scope as Android: only the probes the framework
+  needs; no network/media/file/socket natives, no NTrans.

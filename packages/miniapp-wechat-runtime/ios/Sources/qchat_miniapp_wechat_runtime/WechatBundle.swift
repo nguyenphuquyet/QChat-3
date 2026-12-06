@@ -1,0 +1,228 @@
+import Foundation
+
+/// A malformed or unsupported installed bundle.
+struct WechatBundleError: Error {
+    let code: String
+    let message: String
+}
+
+/// The installed `qchat-miniapp-bundle` the official runtime boots.
+///
+/// `manifest.json` is written by `packageBundle()` in `src/bundle.ts`; this type
+/// reads the fields the iOS host needs and refuses a package of the other
+/// runtime (`qchat-view-bundle`), so the existing independent Mini Apps keep
+/// running through their own host unchanged.
+struct WechatBundle {
+    static let format = "qchat-miniapp-bundle"
+    static let formatVersion = 1
+
+    static let manifest = "manifest.json"
+    static let appConfig = "app-config.json"
+    static let appService = "app-service.js"
+    static let wxml = "app.wxml.js"
+    static let wxssComm = "wxss.comm.js"
+    static let appWxss = "app.wxss.js"
+
+    let rootDir: URL
+    let appId: String
+    let version: String
+    let entryPage: String
+    let pages: [String]
+    let components: [String]
+    let window: [String: Any]
+
+    func file(_ name: String) -> URL {
+        rootDir.appendingPathComponent(name)
+    }
+
+    @discardableResult
+    func requireFile(_ name: String) throws -> URL {
+        let file = self.file(name)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            throw WechatBundleError(
+                code: "bundle-missing-file",
+                message: "bundle is missing \(name)"
+            )
+        }
+        return file
+    }
+
+    func hasWxss(_ route: String) -> Bool {
+        FileManager.default.fileExists(atPath: file("\(route).wxss.js").path)
+    }
+
+    func hasAppWxss() -> Bool {
+        FileManager.default.fileExists(atPath: file(Self.appWxss).path)
+    }
+
+    func title() -> String {
+        (window["navigationBarTitleText"] as? String) ?? "Mini Program"
+    }
+
+    /// The `__wxConfig` both realms read at boot. The Node host in
+    /// `src/service-host.ts` writes the same shape; the fields the official
+    /// libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are
+    /// explicit so the webview path is selected.
+    func wxConfig(platform: String = "ios") -> [String: Any] {
+        var pageConfig: [String: Any] = [:]
+        for route in pages {
+            pageConfig["\(route).html"] = ["window": window]
+        }
+
+        return [
+            "isIsolateContext": false,
+            "platform": platform,
+            "renderer": "webview",
+            "pages": pages,
+            "page": pageConfig,
+            "global": ["window": window],
+            "tabBar": NSNull(),
+            "subPackages": [Any](),
+            "plugins": [String: Any](),
+            "accountInfo": [
+                "appId": "wx0000000000000000",
+                "envVersion": "develop"
+            ],
+            "appLaunchInfo": [
+                "path": entryPage,
+                "scene": 1001,
+                "query": [String: Any](),
+                "mode": "default"
+            ] as [String: Any],
+            "entryPagePath": entryPage,
+            "debug": true,
+            "clientDebug": true,
+            "wmpfDirectInvokeJs": true,
+            "isFirstPage": true,
+            "isLazyLoad": false,
+            "version": 2,
+            "SDKVersion": WechatRuntimeManifest.version,
+            "clientVersion": 402653184,
+            "envVersion": "develop",
+            "host": ["env": "WeChat"],
+            "system": [
+                "model": "iPhone",
+                "pixelRatio": 3,
+                "windowWidth": 390,
+                "windowHeight": 844,
+                "platform": platform
+            ] as [String: Any],
+            "theme": ["theme": "light"],
+            "window": window
+        ]
+    }
+
+    // MARK: - Reading
+
+    /// Cheap runtime-type probe for the launcher: true only for the official
+    /// tier. `qchat-view-bundle` packages return false and stay on the old host.
+    static func detects(_ rootDir: URL) -> Bool {
+        let manifest = rootDir.appendingPathComponent(Self.manifest)
+        guard let data = try? Data(contentsOf: manifest),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let json = object as? [String: Any] else {
+            return false
+        }
+        return json["format"] as? String == format
+    }
+
+    static func read(rootDir: URL, appId: String, version: String) throws -> WechatBundle {
+        let manifestFile = rootDir.appendingPathComponent(manifest)
+        guard let data = try? Data(contentsOf: manifestFile) else {
+            throw WechatBundleError(
+                code: "bundle-manifest-missing",
+                message: "manifest.json is missing from \(rootDir.path)"
+            )
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              let json = object as? [String: Any] else {
+            throw WechatBundleError(
+                code: "bundle-manifest-invalid",
+                message: "manifest.json is not valid JSON"
+            )
+        }
+        guard json["format"] as? String == format else {
+            throw WechatBundleError(
+                code: "bundle-runtime-type",
+                message: "manifest.json is not a \(format) package"
+            )
+        }
+        let declaredFormat = (json["formatVersion"] as? NSNumber)?.intValue ?? -1
+        guard declaredFormat == formatVersion else {
+            throw WechatBundleError(
+                code: "bundle-format-version",
+                message: "unsupported bundle format version \(declaredFormat)"
+            )
+        }
+
+        var pages: [String] = []
+        for item in (json["pages"] as? [Any] ?? []) {
+            guard let route = item as? String, isRoute(route) else {
+                throw WechatBundleError(
+                    code: "bundle-route",
+                    message: "illegal page route \"\(String(describing: item))\""
+                )
+            }
+            pages.append(route)
+        }
+        guard !pages.isEmpty else {
+            throw WechatBundleError(code: "bundle-route", message: "bundle declares no pages")
+        }
+
+        let declaredEntry = (json["entryPage"] as? String) ?? ""
+        let entry = declaredEntry.isEmpty ? pages[0] : declaredEntry
+        guard pages.contains(entry) else {
+            throw WechatBundleError(
+                code: "bundle-entry",
+                message: "entryPage \"\(entry)\" is not one of the bundle pages"
+            )
+        }
+
+        var components: [String] = []
+        for item in (json["components"] as? [Any] ?? []) {
+            if let component = item as? String, !component.isEmpty {
+                components.append(component)
+            }
+        }
+
+        let window = readWindow(rootDir: rootDir)
+        let bundle = WechatBundle(
+            rootDir: rootDir,
+            appId: appId,
+            version: version,
+            entryPage: entry,
+            pages: pages,
+            components: components,
+            window: window
+        )
+        _ = try bundle.requireFile(appService)
+        _ = try bundle.requireFile(wxml)
+        return bundle
+    }
+
+    private static func readWindow(rootDir: URL) -> [String: Any] {
+        let appConfigFile = rootDir.appendingPathComponent(appConfig)
+        if let data = try? Data(contentsOf: appConfigFile),
+           let object = try? JSONSerialization.jsonObject(with: data),
+           let json = object as? [String: Any],
+           let window = json["window"] as? [String: Any] {
+            return window
+        }
+        return [
+            "navigationBarTitleText": "Mini Program",
+            "navigationStyle": "default"
+        ]
+    }
+
+    private static func isRoute(_ route: String) -> Bool {
+        guard !route.trimmingCharacters(in: .whitespaces).isEmpty,
+              !route.hasPrefix("/"),
+              !route.contains("\\") else {
+            return false
+        }
+        return !route.split(separator: "/", omittingEmptySubsequences: false)
+            .contains(where: { $0.isEmpty || $0 == "." || $0 == ".." })
+    }
+}

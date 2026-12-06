@@ -3,3 +3,7 @@
 # Android host refuse to boot on a mismatch. Git must never apply line-ending
 # conversion to them, or a fresh checkout would silently differ from the hashes.
 packages/miniapp-wechat-runtime/runtime/** -text
+# The iOS Swift package cannot reference resources outside its target directory,
+# so it carries byte-identical copies of the same artifacts. They are held to the
+# same rule; `test/ios-runtime.test.ts` compares them back to `runtime/2.25.3`.
+packages/miniapp-wechat-runtime/ios/Sources/qchat_miniapp_wechat_runtime/Resources/WechatRuntime/** -text

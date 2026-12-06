@@ -17,6 +17,7 @@
     "./bundle": "./src/bundle.ts"
   },
   "scripts": {
+    "sync:ios-runtime": "node scripts/sync-ios-runtime.mjs",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

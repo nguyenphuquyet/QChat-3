@@ -80,6 +80,15 @@ The matrix describes the **official-runtime tier**
 | Android relay / dispatcher / page stack         | `WRITTEN_NOT_RUN`       | SYNC/ACK, publish routing, native APIs, `onAppRoute`/`onAppRouteDone`; not run (log §9.4). |
 | Gradle runtime asset packaging                  | `WRITTEN_NOT_RUN`       | `Sync` task + `preBuild` dependency; asset merge not observed (log §9.5). |
 | Device host (Android) execution                 | `NOT_STARTED`           | Kotlin host written but no SDK build or device run.  |
+| iOS packaged runtime parity (SwiftPM resources) | `VERIFIED_IN_QCHAT`     | `test/ios-runtime.test.ts` hashes every file in `ios/…/Resources/WechatRuntime/2.25.3` against `runtime/2.25.3`; bytes/SHA-256 match, no `wcc.exe`/`wcsc.exe` copied (log §10.2). |
+| iOS service host (`WechatServiceHost.swift`)    | `WRITTEN_NOT_RUN`       | `JSContext` + `JSExport` + native timer/DOM shim; no Swift toolchain on this machine (log §10.6). |
+| iOS view host (`WechatViewHost.swift`)          | `WRITTEN_NOT_RUN`       | `WKWebView` + `WKScriptMessageHandler` + page-init; not compiled (log §10.6). |
+| iOS scheme handler / relay / dispatcher         | `WRITTEN_NOT_RUN`       | `WKURLSchemeHandler`, SYNC/ACK, publish routing, native APIs, page stack; not run (log §10.3). |
+| iOS storage (`WechatStorage.swift`)             | `WRITTEN_NOT_RUN`       | Namespaced `UserDefaults` JSON round-trip mirroring Android; XCTest written, not run (log §10.3). |
+| Swift Package Manager resource packaging        | `VERIFIED_IN_QCHAT`     | `Package.swift` declares `.copy("Resources/WechatRuntime")`; parity test confirms the bundled tree (log §10.2). |
+| Xcode app wiring (local Swift package)          | `WRITTEN_NOT_RUN`       | `XCLocalSwiftPackageReference` + product dependency + frameworks build file; project not opened in Xcode (log §10.5). |
+| XCTest suite (`WechatRuntimeTests.swift`)       | `WRITTEN_NOT_RUN`       | Pure contracts only; `swift test`/`xcodebuild test` impossible here (log §10.6). |
+| Device host (iOS) execution                     | `NOT_STARTED`           | Swift host written but no macOS build or device run.  |
 
 ---
 
@@ -96,3 +105,9 @@ The matrix describes the **official-runtime tier**
 - The Android host is **written, not proven**. No `assembleDebug`, module compile
   or device run happened here; `WRITTEN_NOT_RUN` rows are not evidence of a
   working Android host. The blocker is recorded in the implementation log §9.6.
+- The iOS host is likewise **written, not proven**. No `swift build`, `swift test`,
+  `xcodebuild` or `pod lib lint` happened here (no macOS/Xcode/Swift toolchain);
+  the `WRITTEN_NOT_RUN` iOS rows are not evidence of a working iOS host. The
+  blocker is recorded in the implementation log §10.6. The JavaScriptCore DOM
+  shim and the `WKWebView` page shell have never executed against the real 2.25.3
+  base libraries.

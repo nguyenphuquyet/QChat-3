@@ -173,6 +173,44 @@ Gradle stages only `WAService.js`, `WAWebview.js`, `WAVersion.json` and
 > `docs/miniapp-v2/IMPLEMENTATION-LOG.md` §9.6. Do not treat the Kotlin host as
 > proven until a real build and device run are recorded.
 
+### iOS host (written, not yet built)
+
+`ios/` is a Swift package (`qchat-miniapp-wechat-runtime`, iOS 15) that boots the
+same vendored runtime on iOS, mirroring the Android contracts:
+
+- `WechatServiceHost` — `JSContext` on one serial queue, `WeixinJSCore` over
+  `JSExport`, native timer/DOM shim (JavaScriptCore has no DOM);
+- `WechatViewHost` — `WKWebView`, `WeixinJSBridge` over `WKScriptMessageHandler`,
+  id stamping, page-init;
+- `WechatRuntimeBridge` — SYNC/ACK, publish relay, native API dispatcher and
+  host-owned page stack;
+- `WechatRuntimeSchemeHandler` / `WechatRuntimeAssets` / `WechatRuntimeManifest` /
+  `WechatBundle` — `qchat-wechat://` serving, SHA-256 verification, runtime-type
+  detection.
+
+SwiftPM cannot reference resources outside the target directory, so the target
+carries byte-identical copies of the four files under
+`Sources/qchat_miniapp_wechat_runtime/Resources/WechatRuntime/2.25.3/`. Keep them
+in sync with:
+
+```powershell
+pnpm --filter @qchat/miniapp-wechat-runtime sync:ios-runtime
+```
+
+`test/ios-runtime.test.ts` hashes every copied file against `runtime/2.25.3` and
+fails if the copy is stale; `wcc.exe`/`wcsc.exe` are never copied. The app links
+the package through a local `XCLocalSwiftPackageReference` in
+`apps/mobile/ios/Runner.xcodeproj` (there is no `ios/Podfile`; the app is
+SPM-only). A secondary podspec exists for CocoaPods consumers and is not used by
+the app.
+
+> **Verification status:** this machine is Windows with no macOS, Xcode or Swift
+> toolchain, so the Swift sources have not been compiled, the XCTest suite has
+> not run, and the Xcode project has not been built. See
+> `docs/miniapp-v2/IMPLEMENTATION-LOG.md` §10.6. Only the resource parity is
+> verified. Do not treat the Swift host as proven until a macOS build and device
+> run are recorded.
+
 ## Known gaps
 
 - Real network / media / socket / file natives are not wired; they are answered
@@ -183,7 +221,8 @@ Gradle stages only `WAService.js`, `WAWebview.js`, `WAVersion.json` and
 - `enableNTrans` is off; the compressed stream needs its native codec.
 - Only Base Library 2.25.3 is exercised.
 - Android/iOS device execution is not verified; the Android host is written but
-  unbuilt, and the Flutter launcher is not wired to it yet.
+  unbuilt, and the iOS Swift host is written but unbuilt. The Flutter launcher is
+  not wired to either yet.
 
 See `docs/miniapp-v2/` for the evidence, compatibility matrix, dependency map
 and reuse registry.

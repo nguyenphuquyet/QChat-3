@@ -171,3 +171,42 @@ APK.
 Status: the mapping is implemented in source, but **no Android SDK build or
 device run has happened** (log §9.6). This section is a dependency map, not an
 execution claim.
+
+---
+
+## 8. iOS host mapping (Slice 4 — written, not built)
+
+The same vendored runtime is served to a `JSContext` and a `WKWebView` instead of
+two WebViews. SwiftPM cannot reference resources outside the target directory, so
+the iOS target carries byte-identical copies of the four artifacts (kept in sync
+by `scripts/sync-ios-runtime.mjs` and checked by `test/ios-runtime.test.ts`):
+
+```
+packages/miniapp-wechat-runtime/runtime/2.25.3/
+  WAService.js  WAWebview.js  WAVersion.json  runtime-manifest.json
+        │  scripts/sync-ios-runtime.mjs (byte copy, -text pinned)
+        ▼
+packages/miniapp-wechat-runtime/ios/Sources/
+  qchat_miniapp_wechat_runtime/Resources/WechatRuntime/2.25.3/…
+        │  SwiftPM .copy("Resources/WechatRuntime")
+        ▼
+Bundle resource → qchat-wechat://runtime/… → WKURLSchemeHandler
+```
+
+`wcc.exe` / `wcsc.exe` are still build-time-only; they are never copied into the
+iOS resources (a test asserts their absence).
+
+| Official dependency | iOS host file | Host obligation |
+| ------------------- | ------------- | --------------- |
+| `WAService.js` | `WechatServiceHost.swift` | `JSContext` on one serial queue; `__wxConfig` (`renderer:"webview"`, `clientDebug:true`, `wmpfDirectInvokeJs:true`); `WeixinJSCore.invokeHandler`/`publishHandler`; `window`/`document`/`navigator`/`localStorage`/timers shim (JavaScriptCore has no DOM). |
+| `WAWebview.js` | `WechatViewHost.swift` | `WKWebView` per `webviewId`; `useGlobalJSBridge`; `WeixinJSBridge` over `WKScriptMessageHandler`; `__webviewId__`; WXML → comm WXSS → app/page WXSS → `WAWebview.js` → page-init. |
+| `WAVersion.json` + manifest | `WechatRuntimeManifest.swift`, `WechatBundle.swift` | Verify SHA-256/size (`CryptoKit`) and `SDKVersion`; build `__wxConfig`. |
+| `WeixinJSCore` transport | `WechatRuntimeBridge.swift` | `custom_event_jsbridge:SYNC` → ACK; service publish routing. |
+| `WeixinJSBridge` transport | `WechatRuntimeBridge.swift` | `jsbridge:SYNC` → ACK; buffer inbound until ACK; stamp view→service ids. |
+| Native API contract | `WechatNativeDispatcher.swift` | `getABTestConfig`, `getSystemInfo`, `getNetworkType`, per-app `UserDefaults` storage, navigation. |
+| Navigation contract | `WechatRuntimeBridge.swift` | Host page stack; `onAppRoute` + `onAppRouteDone`; `navigatorLock` clear. |
+| Bundle / runtime URL scheme | `WechatRuntimeSchemeHandler.swift`, `WechatRuntimeAssets.swift` | `qchat-wechat://host|runtime|bundle/…`; no `file://`; path canonicalised under the version dir. |
+
+Status: the mapping is implemented in source, but **no macOS/Swift build or
+device run has happened** (log §10.6). This section is a dependency map, not an
+execution claim.
