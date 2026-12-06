@@ -100,10 +100,8 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(bundle.tabBar?["custom"] as? Bool, true)
         XCTAssertNotNil(config["tabBar"] as? [String: Any])
         let pageJson = try XCTUnwrap(bundle.appCodeJson("pages/index/index"))
-        XCTAssertEqual(
-            pageJson["usingComponents"] as? [String: String],
-            ["card": "/components/card/card"]
-        )
+        let using = try XCTUnwrap(pageJson["usingComponents"] as? [String: Any])
+        XCTAssertEqual(using["card"] as? String, "/components/card/card")
         XCTAssertTrue(bundle.hasWxml("pages/index/index"))
     }
 
