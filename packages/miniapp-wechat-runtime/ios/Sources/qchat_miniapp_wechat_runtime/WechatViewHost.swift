@@ -178,8 +178,14 @@ final class WechatViewHost: NSObject {
         view.navigationDelegate = self
         view.allowsBackForwardNavigationGestures = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        view.isOpaque = false
-        view.backgroundColor = .clear
+        // WeChat paints `window.backgroundColor` behind the page from the first
+        // frame. A transparent WebView showed the container's white while a
+        // freshly created `switchTab`/`navigateTo` page loaded, which read as a
+        // full-screen white flash before the content appeared.
+        let background = Self.pageColor(bundle.pageBackground)
+        view.isOpaque = true
+        view.backgroundColor = background
+        view.scrollView.backgroundColor = background
         webView = view
 
         if let container = self.container {
@@ -267,7 +273,7 @@ final class WechatViewHost: NSObject {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-        <style>html,body{margin:0;padding:0;touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
+        <style>html,body{margin:0;padding:0;background:\(bundle.pageBackground);touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
         <script>
         window.useGlobalJSBridge = true;
         window.__webviewId__ = \(webviewId);
@@ -428,6 +434,24 @@ final class WechatViewHost: NSObject {
 
     private static let pageName = "view.html"
     private static let messageHandler = "qchatWechatView"
+
+    /// `#RGB` / `#RRGGBB` (already normalised) to a colour.
+    static func pageColor(_ hex: String) -> UIColor {
+        var digits = hex
+        if digits.hasPrefix("#") { digits.removeFirst() }
+        if digits.count == 3 {
+            digits = digits.map { "\($0)\($0)" }.joined()
+        }
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else {
+            return .white
+        }
+        return UIColor(
+            red: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: 1
+        )
+    }
 
     private func runOnMain(_ block: @escaping () -> Void) {
         if Thread.isMainThread {

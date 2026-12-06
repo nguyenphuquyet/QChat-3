@@ -89,6 +89,11 @@ internal class WechatViewHost(
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun bootOnMain() {
         val view = WebView(context)
+        // WeChat paints `window.backgroundColor` behind the page from the first
+        // frame. A WebView defaults to white, which showed as a full-screen
+        // white flash while a freshly created `switchTab`/`navigateTo` page
+        // loaded (and on launch, before the entry page rendered).
+        view.setBackgroundColor(pageColor(bundle.pageBackground))
         val settings = view.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -324,7 +329,7 @@ internal class WechatViewHost(
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-            <style>html,body{margin:0;padding:0;touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
+            <style>html,body{margin:0;padding:0;background:${bundle.pageBackground};touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
             <script>
             window.useGlobalJSBridge = true;
             window.__webviewId__ = $webviewId;
@@ -468,6 +473,22 @@ internal class WechatViewHost(
     internal companion object {
         const val VIEW_PAGE = "view.html"
         const val VIEW_BRIDGE = "qchatWechatView"
+
+        /** A normalised `#RGB` / `#RRGGBB` literal to an ARGB colour. */
+        fun pageColor(hex: String): Int {
+            val digits = if (hex.startsWith("#")) hex.substring(1) else hex
+            val expanded = if (digits.length == 3) {
+                digits.map { "$it$it" }.joinToString("")
+            } else {
+                digits
+            }
+            if (expanded.length != 6) return android.graphics.Color.WHITE
+            return try {
+                android.graphics.Color.parseColor("#$expanded")
+            } catch (_: IllegalArgumentException) {
+                android.graphics.Color.WHITE
+            }
+        }
 
         /**
          * The `__wxAppCode__` bootstrap the DevTools page frame performs before

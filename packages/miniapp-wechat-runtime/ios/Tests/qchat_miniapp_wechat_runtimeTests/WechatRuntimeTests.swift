@@ -207,6 +207,19 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(WechatJson.parseIds("nope"), [])
     }
 
+    func testNormalisesTheWindowPageBackground() {
+        // `window.backgroundColor` is what WeChat paints behind a page before
+        // its WXSS runs; the host used to leave the WebView white instead.
+        XCTAssertEqual(WechatBundle.normalizeBackground("#fff5f9"), "#FFF5F9")
+        XCTAssertEqual(WechatBundle.normalizeBackground("#abc"), "#ABC")
+        XCTAssertEqual(WechatBundle.normalizeBackground("  #FFFFFF  "), "#FFFFFF")
+        XCTAssertEqual(WechatBundle.normalizeBackground("red"), "#FFFFFF")
+        XCTAssertEqual(WechatBundle.normalizeBackground("#ff"), "#FFFFFF")
+        XCTAssertEqual(WechatBundle.normalizeBackground("#GGGGGG"), "#FFFFFF")
+        XCTAssertEqual(WechatBundle.normalizeBackground(nil), "#FFFFFF")
+        XCTAssertEqual(WechatBundle.normalizeBackground(42), "#FFFFFF")
+    }
+
     func testStampsTheSourceWebviewIdOnAViewSync() {
         // `WAWebview.js` publishes `{enableNTrans:false}` with no id because
         // native transport is off. WAService registers a message-channel client

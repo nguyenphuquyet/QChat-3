@@ -209,6 +209,19 @@ class WechatRuntimeTest {
     }
 
     @Test
+    fun `normalises the window page background`() {
+        // `window.backgroundColor` is what WeChat paints behind a page before
+        // its WXSS runs; the host used to leave the WebView white instead.
+        assertEquals("#FFF5F9", WechatBundle.normalizeBackground("#fff5f9"))
+        assertEquals("#ABC", WechatBundle.normalizeBackground("#abc"))
+        assertEquals("#FFFFFF", WechatBundle.normalizeBackground("  #FFFFFF  "))
+        assertEquals("#FFFFFF", WechatBundle.normalizeBackground("red"))
+        assertEquals("#FFFFFF", WechatBundle.normalizeBackground("#ff"))
+        assertEquals("#FFFFFF", WechatBundle.normalizeBackground("#GGGGGG"))
+        assertEquals("#FFFFFF", WechatBundle.normalizeBackground(null))
+    }
+
+    @Test
     fun `normalises webview ids and drops zero`() {
         assertEquals(listOf(3, 4), WechatJson.parseIds(JSONArray().put(3).put(0).put(4)))
         assertEquals(listOf(7), WechatJson.parseIds(7))

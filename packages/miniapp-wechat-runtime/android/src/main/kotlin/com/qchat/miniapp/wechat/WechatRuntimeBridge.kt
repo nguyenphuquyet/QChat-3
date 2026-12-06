@@ -63,6 +63,12 @@ internal class WechatRuntimeBridge(
 
     fun start() {
         if (disposed) return
+        val background = WechatViewHost.pageColor(bundle.pageBackground)
+        runOnMain {
+            // Keep the gap between a tab being replaced and its successor's
+            // first frame the Mini Program's own colour, never platform white.
+            container?.setBackgroundColor(background)
+        }
         val host = WechatServiceHost(context, bundle, assets, serviceListener)
         service = host
         host.boot()

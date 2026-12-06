@@ -75,6 +75,28 @@ struct WechatBundle {
         (window["navigationBarTitleText"] as? String) ?? "Mini Program"
     }
 
+    /// `window.backgroundColor`: the colour WeChat paints behind a page until
+    /// its own WXSS runs. The compiled `app.wxss` sets the same colour on the
+    /// page element, so the first frames already match the finished page
+    /// instead of flashing the WebView's default white.
+    var pageBackground: String {
+        WechatBundle.normalizeBackground(window["backgroundColor"])
+    }
+
+    /// Normalise a WeChat colour literal (`#RGB` / `#RRGGBB`) to `#RRGGBB`.
+    /// Anything else falls back to white, WeChat's default page colour.
+    static func normalizeBackground(_ value: Any?) -> String {
+        guard let raw = value as? String else { return "#FFFFFF" }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasPrefix("#") else { return "#FFFFFF" }
+        let hex = String(text.dropFirst())
+        guard hex.count == 3 || hex.count == 6,
+              hex.allSatisfy({ $0.isHexDigit }) else {
+            return "#FFFFFF"
+        }
+        return "#" + hex.uppercased()
+    }
+
     /// The `__wxConfig` both realms read at boot. The Node host in
     /// `src/service-host.ts` writes the same shape; the fields the official
     /// libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are

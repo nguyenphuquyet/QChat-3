@@ -63,6 +63,15 @@ internal data class WechatBundle(
         window.optString("navigationBarTitleText", "Mini Program")
 
     /**
+     * `window.backgroundColor`: the colour WeChat paints behind a page until its
+     * own WXSS runs. The compiled `app.wxss` sets the same colour on the page
+     * element, so the first frames match the finished page instead of flashing
+     * the WebView's default white.
+     */
+    val pageBackground: String
+        get() = normalizeBackground(window.optString("backgroundColor"))
+
+    /**
      * The `__wxConfig` both realms read at boot. The service host in
      * `src/service-host.ts` writes the same shape; the fields the official
      * libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are
@@ -132,6 +141,21 @@ internal data class WechatBundle(
         const val WXML = "app.wxml.js"
         const val WXSS_COMM = "wxss.comm.js"
         const val APP_WXSS = "app.wxss.js"
+
+        /**
+         * Normalise a WeChat colour literal (`#RGB` / `#RRGGBB`) to `#RRGGBB`.
+         * Anything else falls back to white, WeChat's default page colour.
+         */
+        fun normalizeBackground(raw: String?): String {
+            val text = raw?.trim().orEmpty()
+            if (!text.startsWith("#")) return "#FFFFFF"
+            val hex = text.substring(1)
+            val valid = hex.length == 3 || hex.length == 6
+            if (!valid || !hex.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }) {
+                return "#FFFFFF"
+            }
+            return "#" + hex.uppercase()
+        }
 
         /**
          * Cheap runtime-type probe for the launcher: true only for the official

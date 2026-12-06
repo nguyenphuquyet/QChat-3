@@ -67,6 +67,16 @@ final class WechatRuntimeBridge: NSObject {
         lock.unlock()
         guard alive else { return }
 
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // Paint the page colour behind the views so the gap between a tab
+            // being replaced and its successor's first frame is the Mini
+            // Program's own background, not the platform view's default white.
+            self.container?.backgroundColor = WechatViewHost.pageColor(
+                self.bundle.pageBackground
+            )
+        }
+
         let host = WechatServiceHost(bundle: bundle, assets: assets, listener: self)
         lock.lock()
         if disposed {
