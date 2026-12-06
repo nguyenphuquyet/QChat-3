@@ -54,10 +54,19 @@ class WechatRuntimeTest {
                 """.trimIndent(),
             )
             File(root, "app-config.json").writeText(
-                """{"window":{"navigationBarTitleText":"Hello"}}""",
+                """
+                {
+                  "window": {"navigationBarTitleText": "Hello"},
+                  "tabBar": {"custom": true, "list": [{"pagePath": "pages/index/index.html"}]}
+                }
+                """.trimIndent(),
             )
             File(root, "app-service.js").writeText("/* service */")
             File(root, "app.wxml.js").writeText("/* wxml */")
+            File(root, "pages/index").mkdirs()
+            File(root, "pages/index/index.json").writeText(
+                """{"usingComponents":{"card":"/components/card/card"}}""",
+            )
 
             val bundle = WechatBundle.read(root, "com.example.hello", "1.0.0")
             assertEquals("pages/second/second", bundle.entryPage)
@@ -66,6 +75,18 @@ class WechatRuntimeTest {
             assertEquals("webview", bundle.wxConfig().optString("renderer"))
             assertTrue(bundle.wxConfig().optBoolean("clientDebug"))
             assertTrue(bundle.wxConfig().optBoolean("wmpfDirectInvokeJs"))
+
+            // `tabBar` has to reach the view runtime or the custom tab bar is
+            // never mounted, and the real page JSON carries `usingComponents`.
+            assertTrue(bundle.tabBar?.optBoolean("custom") == true)
+            assertNotNull(bundle.wxConfig().optJSONObject("tabBar"))
+            assertEquals(
+                "/components/card/card",
+                bundle.appCodeJson("pages/index/index")
+                    ?.optJSONObject("usingComponents")
+                    ?.optString("card"),
+            )
+            assertTrue(bundle.hasWxml("pages/index/index"))
         } finally {
             root.deleteRecursively()
         }

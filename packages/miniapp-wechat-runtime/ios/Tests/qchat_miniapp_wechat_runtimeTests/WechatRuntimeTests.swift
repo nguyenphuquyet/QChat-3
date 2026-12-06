@@ -60,11 +60,24 @@ final class WechatRuntimeTests: XCTestCase {
             to: root.appendingPathComponent("manifest.json")
         )
         try write(
-            #"{"window":{"navigationBarTitleText":"Hello"}}"#,
+            #"""
+            {
+              "window": {"navigationBarTitleText": "Hello"},
+              "tabBar": {"custom": true, "list": [{"pagePath": "pages/index/index.html"}]}
+            }
+            """#,
             to: root.appendingPathComponent("app-config.json")
         )
         try write("/* service */", to: root.appendingPathComponent("app-service.js"))
         try write("/* wxml */", to: root.appendingPathComponent("app.wxml.js"))
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("pages/index"),
+            withIntermediateDirectories: true
+        )
+        try write(
+            #"{"usingComponents":{"card":"/components/card/card"}}"#,
+            to: root.appendingPathComponent("pages/index/index.json")
+        )
 
         let bundle = try WechatBundle.read(
             rootDir: root,
@@ -81,6 +94,17 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(config["wmpfDirectInvokeJs"] as? Bool, true)
         XCTAssertEqual(config["platform"] as? String, "ios")
         XCTAssertEqual(config["SDKVersion"] as? String, "2.25.3")
+
+        // `tabBar` has to reach the view runtime or the custom tab bar is never
+        // mounted, and the real page JSON carries `usingComponents`.
+        XCTAssertEqual(bundle.tabBar?["custom"] as? Bool, true)
+        XCTAssertNotNil(config["tabBar"] as? [String: Any])
+        let pageJson = try XCTUnwrap(bundle.appCodeJson("pages/index/index"))
+        XCTAssertEqual(
+            pageJson["usingComponents"] as? [String: String],
+            ["card": "/components/card/card"]
+        )
+        XCTAssertTrue(bundle.hasWxml("pages/index/index"))
     }
 
     func testRefusesTheOtherRuntimeFormat() throws {
