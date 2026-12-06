@@ -14,7 +14,9 @@ import WebKit
 ///
 /// Every view->service publish is stamped with this webview id, and all inbound
 /// publishes are buffered until the base library's `jsbridge:SYNC` has been
-/// answered with `jsbridge:ACK`.
+/// answered with `jsbridge:ACK`. Deliveries that arrive before `didFinish` wait
+/// here: evaluating them against the loading document would lose the first
+/// `COMPONENT_DEF` / `appDataChange` and leave the page blank.
 final class WechatViewHost: NSObject {
     protocol Listener: AnyObject {
         func onCreated(webviewId: Int, view: WKWebView)
@@ -37,6 +39,8 @@ final class WechatViewHost: NSObject {
     private var schemeHandler: WechatRuntimeSchemeHandler?
     private var container: UIView?
     private var started = false
+    private var pageReady = false
+    private var pendingDeliveries: [(event: String, payload: Any?)] = []
     private var readyNotified = false
     private var disposed = false
     private var metrics: (scale: CGFloat, width: CGFloat, height: CGFloat) = (3, 390, 844)
@@ -88,14 +92,29 @@ final class WechatViewHost: NSObject {
     }
 
     /// Deliver a service publish to this page.
+    ///
+    /// The service starts answering as soon as it sees `onAppRoute`, which is
+    /// before the page document finishes loading. `evaluateJavaScript` against
+    /// the still-loading document runs on the previous page, where
+    /// `__qchatDeliver` does not exist, so those publishes would be lost and
+    /// the page would stay blank. Hold them until the document is ready, then
+    /// flush in order.
     func deliver(event: String, payload: Any?) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed else { return }
+            guard self.pageReady else {
+                self.pendingDeliveries.append((event: event, payload: payload))
+                return
+            }
+            self.deliverOnMain(event: event, payload: payload)
+        }
+    }
+
+    private func deliverOnMain(event: String, payload: Any?) {
         let script = "(function(){try{var f=window.__qchatDeliver;if(typeof f==='function')" +
             "f(\(WechatJson.quote(event)),\(WechatJson.quote(WechatJson.scriptJson(payload))));" +
             "}catch(e){console.error(e);}})()"
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else { return }
-            view.evaluateJavaScript(script, completionHandler: nil)
-        }
+        webView?.evaluateJavaScript(script, completionHandler: nil)
     }
 
     /// Resolve a view->native `WeixinJSBridge.invoke` callback.
@@ -114,6 +133,7 @@ final class WechatViewHost: NSObject {
         runOnMain { [weak self] in
             guard let self, !self.disposed else { return }
             self.disposed = true
+            self.pendingDeliveries.removeAll()
             if let view = self.webView {
                 view.configuration.userContentController
                     .removeScriptMessageHandler(forName: Self.messageHandler)
@@ -453,6 +473,16 @@ extension WechatViewHost: WKNavigationDelegate {
         guard !disposed, !readyNotified else { return }
         guard webView.url?.path.hasSuffix(Self.pageName) == true else { return }
         readyNotified = true
+
+        // The document and its bootstrap scripts are now live: flush everything
+        // the service published while the page was loading, in arrival order.
+        pageReady = true
+        let pending = pendingDeliveries
+        pendingDeliveries.removeAll()
+        for item in pending {
+            deliverOnMain(event: item.event, payload: item.payload)
+        }
+
         listener?.onReady(webviewId: webviewId)
     }
 

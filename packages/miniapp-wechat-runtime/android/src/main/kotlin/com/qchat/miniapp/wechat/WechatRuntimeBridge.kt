@@ -38,6 +38,9 @@ internal class WechatRuntimeBridge(
         fun onLog(line: String)
         fun onError(code: String, message: String)
         fun onNavigation(route: String, webviewId: Int)
+
+        /** The page document is loaded and its bootstrap scripts have run. */
+        fun onPageReady(route: String, webviewId: Int)
     }
 
     private data class PageEntry(
@@ -139,6 +142,10 @@ internal class WechatRuntimeBridge(
 
         override fun onReady(webviewId: Int) {
             listener.onLog("view $webviewId ready")
+            val route = synchronized(stack) {
+                stack.firstOrNull { it.webviewId == webviewId }?.route
+            } ?: return
+            listener.onPageReady(route, webviewId)
         }
 
         override fun onInvoke(

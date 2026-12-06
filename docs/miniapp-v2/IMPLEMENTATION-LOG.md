@@ -1117,6 +1117,11 @@ path the only one end to end.
 - Android and iOS keep `WechatRuntimeHost`, exposed as the platform view
   `qchat/miniapp/wechat`. Dart starts it with `start` and tears it down with
   `dispose`; native reports `onReady`, `onError`, `onLog` and `onNavigation`.
+  `onReady` now means "the entry page document finished loading", not "start()
+  returned": the host queues service publishes that arrive while the page is
+  loading and flushes them in order at `didFinish` / `onPageFinished`. A
+  25-second Dart watchdog turns a page that never announces itself into
+  `LAUNCH_TIMEOUT` with the last host log lines, instead of a white screen.
 - The installer downloads the bundle, verifies the archive and writes it under
   `<Application Support>/miniapps`; Dart computes the version directory itself.
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are

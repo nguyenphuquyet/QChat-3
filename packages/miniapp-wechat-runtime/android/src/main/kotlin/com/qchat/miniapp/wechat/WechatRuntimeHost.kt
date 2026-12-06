@@ -36,6 +36,12 @@ class WechatRuntimeHost(
         fun onLog(line: String)
         fun onError(code: String, message: String)
         fun onNavigation(route: String, webviewId: Int)
+
+        /**
+         * The page document finished loading. The entry page's first call is
+         * the signal a launcher should use instead of "start() returned true".
+         */
+        fun onPageReady(route: String, webviewId: Int)
     }
 
     private val appContext = context.applicationContext
@@ -74,6 +80,9 @@ class WechatRuntimeHost(
 
             override fun onNavigation(route: String, webviewId: Int) =
                 listener.onNavigation(route, webviewId)
+
+            override fun onPageReady(route: String, webviewId: Int) =
+                listener.onPageReady(route, webviewId)
         }
         val created = WechatRuntimeBridge(
             context = appContext,

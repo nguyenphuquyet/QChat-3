@@ -89,8 +89,16 @@ private class WechatRuntimePlatformView(
                     "onNavigation",
                     mapOf("route" to route, "webviewId" to webviewId),
                 )
+
+            override fun onPageReady(route: String, webviewId: Int) =
+                emit(
+                    "onReady",
+                    mapOf("route" to route, "webviewId" to webviewId),
+                )
         })
-        if (ok) emit("onReady", null)
+        // `start()` only boots the service; Dart hears `onReady` when the entry
+        // page document has loaded. Reporting earlier turned every slow first
+        // frame into a white screen indistinguishable from a failure.
         return ok
     }
 

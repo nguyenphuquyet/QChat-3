@@ -18,6 +18,8 @@ final class WechatRuntimeBridge: NSObject {
         func onLog(line: String)
         func onError(code: String, message: String)
         func onNavigation(route: String, webviewId: Int)
+        /// The page document is loaded and its bootstrap scripts have run.
+        func onPageReady(route: String, webviewId: Int)
     }
 
     private struct PageEntry {
@@ -352,6 +354,11 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
 
     func onReady(webviewId: Int) {
         listener?.onLog(line: "view \(webviewId) ready")
+        lock.lock()
+        let route = stack.first(where: { $0.webviewId == webviewId })?.route
+        lock.unlock()
+        guard let route else { return }
+        listener?.onPageReady(route: route, webviewId: webviewId)
     }
 
     func onInvoke(

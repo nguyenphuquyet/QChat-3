@@ -24,6 +24,9 @@ public final class WechatRuntimeHost {
         func onLog(line: String)
         func onError(code: String, message: String)
         func onNavigation(route: String, webviewId: Int)
+        /// The page document finished loading. The entry page's first call is
+        /// the signal a launcher should use instead of "start() returned".
+        func onPageReady(route: String, webviewId: Int)
     }
 
     private let bundleRoot: URL
@@ -110,5 +113,9 @@ extension WechatRuntimeHost: WechatRuntimeBridge.Listener {
 
     func onNavigation(route: String, webviewId: Int) {
         listener?.onNavigation(route: route, webviewId: webviewId)
+    }
+
+    func onPageReady(route: String, webviewId: Int) {
+        listener?.onPageReady(route: route, webviewId: webviewId)
     }
 }

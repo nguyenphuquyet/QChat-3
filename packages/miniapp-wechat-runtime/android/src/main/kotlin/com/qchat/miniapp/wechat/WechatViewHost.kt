@@ -31,7 +31,9 @@ import java.io.ByteArrayInputStream
  *
  * Every view→service publish is stamped with this webview id, and all inbound
  * publishes are buffered until the base library's `jsbridge:SYNC` has been
- * answered with `jsbridge:ACK`.
+ * answered with `jsbridge:ACK`. Deliveries that arrive before `onPageFinished`
+ * wait here: evaluating them against the loading document would lose the first
+ * `COMPONENT_DEF` / `appDataChange` and leave the page blank.
  */
 internal class WechatViewHost(
     private val context: Context,
@@ -55,6 +57,8 @@ internal class WechatViewHost(
     private var webView: WebView? = null
     private var container: ViewGroup? = null
     private var started = false
+    private var pageReady = false
+    private val pendingDeliveries = mutableListOf<Pair<String, Any?>>()
     private var readyNotified = false
     private var disposed = false
 
@@ -159,6 +163,19 @@ internal class WechatViewHost(
                 if (disposed || readyNotified) return
                 if (!url.endsWith(VIEW_PAGE)) return
                 readyNotified = true
+
+                // The document and its bootstrap scripts are now live: flush
+                // everything the service published while the page was loading,
+                // in arrival order. Sending earlier ran `evaluateJavascript`
+                // against the previous document and silently dropped the
+                // COMPONENT_DEF / appDataChange that paint the first frame.
+                pageReady = true
+                val pending = pendingDeliveries.toList()
+                pendingDeliveries.clear()
+                for ((event, payload) in pending) {
+                    deliverNow(event, payload)
+                }
+
                 listener.onReady(webviewId)
             }
 
@@ -187,12 +204,21 @@ internal class WechatViewHost(
     /** Deliver a service publish to this page. */
     fun deliver(event: String, payload: Any?) {
         if (disposed) return
+        runOnMain {
+            if (disposed) return@runOnMain
+            if (!pageReady) {
+                pendingDeliveries.add(event to payload)
+                return@runOnMain
+            }
+            deliverNow(event, payload)
+        }
+    }
+
+    private fun deliverNow(event: String, payload: Any?) {
         val script = "(function(){try{var f=window.__qchatDeliver;" +
             "if(typeof f==='function')f(${WechatJson.quote(event)}," +
             "${WechatJson.quote(WechatJson.scriptJson(payload))});}catch(e){console.error(e);}})()"
-        runOnMain {
-            webView?.evaluateJavascript(script, null)
-        }
+        webView?.evaluateJavascript(script, null)
     }
 
     /** Resolve a view→native `WeixinJSBridge.invoke` callback. */
@@ -209,6 +235,7 @@ internal class WechatViewHost(
         if (disposed) return
         disposed = true
         runOnMain {
+            pendingDeliveries.clear()
             webView?.let { view ->
                 try {
                     view.removeJavascriptInterface(VIEW_BRIDGE)

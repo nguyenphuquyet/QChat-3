@@ -287,13 +287,38 @@ class _MiniAppSessionScreen extends StatefulWidget {
 }
 
 class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
+  /// How long the native host has to load the entry page before the screen
+  /// replaces the white starting view with a diagnostic.
+  static const Duration _launchTimeout = Duration(seconds: 25);
+  static const int _logTailLimit = 40;
+
   bool _started = false;
   bool _launched = false;
   String? _errorCode;
   String? _errorMessage;
 
+  final List<String> _logTail = <String>[];
+  Timer? _watchdog;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchdog = Timer(_launchTimeout, _onLaunchTimeout);
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    _watchdog = null;
+    super.dispose();
+  }
+
   void _onReady() {
     if (!mounted) return;
+    _watchdog?.cancel();
+    _watchdog = null;
+    // A late ready after a timeout must not paint over the failure.
+    if (_errorCode != null || _started) return;
     setState(() => _started = true);
     if (_launched) return;
     _launched = true;
@@ -303,8 +328,35 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     );
   }
 
+  /// The native host kept loading or booting without ever reporting an entry
+  /// page. Without this the user stared at the starting view forever; the code
+  /// and the last host lines make the failure supportable.
+  void _onLaunchTimeout() {
+    if (!mounted || _started || _errorCode != null) return;
+    final tail = _logTail.isEmpty
+        ? ''
+        : '\n\n${_logTail.skip(_logTail.length - 8).join('\n')}';
+    _onError(
+      'LAUNCH_TIMEOUT',
+      'The entry page did not finish loading within '
+      '${_launchTimeout.inSeconds}s.$tail',
+    );
+  }
+
+  void _onLog(String line) {
+    final text = line.trim();
+    if (text.isEmpty) return;
+    _logTail.add(text);
+    if (_logTail.length > _logTailLimit) {
+      _logTail.removeRange(0, _logTail.length - _logTailLimit);
+    }
+  }
+
   void _onError(String code, String message) {
     if (!mounted) return;
+    _watchdog?.cancel();
+    _watchdog = null;
+    if (_errorCode != null) return;
     setState(() {
       _errorCode = code;
       _errorMessage = message;
@@ -345,6 +397,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         versionDir: widget.installed.versionDir,
         onReady: _onReady,
         onError: _onError,
+        onLog: _onLog,
       ),
     );
   }

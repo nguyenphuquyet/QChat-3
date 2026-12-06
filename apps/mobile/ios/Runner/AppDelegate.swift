@@ -122,7 +122,9 @@ private final class WechatRuntimePlatformView: NSObject, FlutterPlatformView {
     )
     host = created
     let ok = created.start(container: container, listener: self)
-    if ok { emit("onReady", nil) }
+    // `start()` only boots the service; Dart hears `onReady` when the entry
+    // page document has loaded. Emitting here raced the page and turned a slow
+    // first frame into a white screen the user could not tell from a failure.
     return ok
   }
 
@@ -149,5 +151,9 @@ extension WechatRuntimePlatformView: WechatRuntimeHost.Listener {
 
   func onNavigation(route: String, webviewId: Int) {
     emit("onNavigation", ["route": route, "webviewId": webviewId])
+  }
+
+  func onPageReady(route: String, webviewId: Int) {
+    emit("onReady", ["route": route, "webviewId": webviewId])
   }
 }
