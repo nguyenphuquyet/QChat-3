@@ -8,7 +8,6 @@ import { CommandPalette } from "./components/CommandPalette";
 import { DocsPanel } from "./components/DocsPanel";
 import { EditorArea, Welcome } from "./components/EditorArea";
 import { NewProjectDialog } from "./components/NewProjectDialog";
-import { SimulatorPanel } from "./components/SimulatorPanel";
 import { ProjectChooserDialog } from "./components/ProjectChooserDialog";
 import { ProjectSettingsDialog } from "./components/ProjectSettingsDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -25,8 +24,6 @@ import type { ProjectCandidate } from "./types";
 
 const SIDEBAR_MIN = 190;
 const SIDEBAR_MAX = 460;
-const PREVIEW_MIN = 280;
-const PREVIEW_MAX = 520;
 const BOTTOM_MIN = 110;
 const BOTTOM_MAX = 620;
 
@@ -85,9 +82,7 @@ export default function App() {
   const { t } = useI18n();
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const bottomOpen = useStudio((state) => state.bottomOpen);
-  const previewOpen = useStudio((state) => state.previewOpen);
   const setBottomOpen = useStudio((state) => state.setBottomOpen);
-  const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
   const openProject = useStudio((state) => state.openProject);
   const saveActive = useStudio((state) => state.saveActive);
   const buildProject = useStudio((state) => state.buildProject);
@@ -96,7 +91,6 @@ export default function App() {
   const projectPath = project?.path ?? null;
 
   const [sidebarWidth, setSidebarWidth] = useState(264);
-  const [previewWidth, setPreviewWidth] = useState(336);
   const [bottomHeight, setBottomHeight] = useState(210);
   const [bottomMax, setBottomMax] = useState(false);
   const [dialog, setDialog] = useState<null | "new" | "settings" | "project" | "about" | "docs">(
@@ -171,8 +165,7 @@ export default function App() {
     };
   }, [projectPath, pollDisk]);
 
-  // Flush auto-saved files when the window goes away. The simulator is owned by
-  // its panel, which stops the sidecar on unmount.
+  // Flush auto-saved files when the window goes away.
   useEffect(() => {
     const onUnload = () => {
       const state = useStudio.getState();
@@ -401,28 +394,6 @@ export default function App() {
             </>
           ) : null}
         </main>
-
-        {previewOpen ? (
-          <>
-            <Resizer
-              orientation="vertical"
-              onStart={beginResize(
-                "x",
-                -1,
-                previewWidth,
-                setPreviewWidth,
-                PREVIEW_MIN,
-                PREVIEW_MAX,
-              )}
-            />
-            <div
-              className="min-h-0 shrink-0 overflow-hidden"
-              style={{ width: previewWidth }}
-            >
-              <SimulatorPanel onClose={() => setPreviewOpen(false)} />
-            </div>
-          </>
-        ) : null}
       </div>
 
       <StatusBar onSettings={() => setDialog("settings")} />

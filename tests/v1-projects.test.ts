@@ -197,6 +197,22 @@ function memoryProjects() {
       const { developerId, bytes, ...view } = row;
       return { ...view };
     },
+    async putBundle(caller, projectId, upload) {
+      if (caller.role === "VIEWER") throw new ApiError(403, "FORBIDDEN");
+      const row = owned(caller, projectId);
+      const id = pid(++sequence);
+      return {
+        buildId: id,
+        packageId: id,
+        versionId: id,
+        appId: row.appId,
+        version: upload.version,
+        sha256: upload.sha256,
+        bytes: upload.bytes.length,
+        format: "qchat-miniapp-bundle",
+        baseLibVersion: upload.baseLibVersion,
+      };
+    },
   };
 
   return {

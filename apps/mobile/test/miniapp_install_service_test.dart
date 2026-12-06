@@ -12,6 +12,8 @@ import 'package:qchat/features/miniapps_host/miniapp_telemetry.dart';
 import 'package:qchat/features/miniapps_store/miniapp_install_service.dart';
 import 'package:qchat/features/miniapps_store/store_api.dart';
 
+import 'miniapp_bundle_fixture.dart';
+
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.respond);
 
@@ -48,8 +50,7 @@ ResponseBody _json(Object body, {int status = 200}) => ResponseBody.fromString(
   },
 );
 
-Uint8List _fixture(String version) =>
-    File('test/fixtures/miniapp/fixture-$version.qxpkg').readAsBytesSync();
+Uint8List _fixture(String version) => bundleFixture(version: version);
 
 Map<String, dynamic> _downloadJson({
   required String appId,
@@ -70,7 +71,7 @@ Map<String, dynamic> _downloadJson({
     'permissions': <String>[],
   },
   'download': {
-    'url': 'https://s3.example/signed/package.qxpkg',
+    'url': 'https://s3.example/signed/package.zip',
     'expiresAt': '2026-11-30T00:05:00.000Z',
   },
 };

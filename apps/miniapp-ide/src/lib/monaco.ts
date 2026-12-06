@@ -1,9 +1,6 @@
 import * as monaco from "monaco-editor";
 import { loader } from "@monaco-editor/react";
-import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
-import { compileWxml } from "@qchat/miniapp-compiler/wxml-compiler";
-import { compileWxss } from "@qchat/miniapp-compiler/wxss";
-import { parseWxs } from "@qchat/miniapp-compiler/wxs";
+import { lintWxml, lintWxss, lintWxs, type Diagnostic } from "./diagnostics";
 import {
   APP_JSON_SCHEMA,
   PAGE_JSON_SCHEMA,
@@ -17,7 +14,6 @@ import {
   WXS_LANGUAGE_ID,
   WXS_MONARCH,
   componentAttributes,
-  componentTags,
   pageGlobalsDts,
   wxmlDirectiveCompletions,
   wxmlTagCompletions,
@@ -353,9 +349,9 @@ function modelPath(model: monaco.editor.ITextModel): string {
 }
 
 /**
- * Live syntax markers for the three WXML languages. The compiler is the only
- * parser: unknown tags are treated as custom components here so this pass only
- * reports syntax and expression errors; the build resolves `usingComponents`.
+ * Live syntax markers for the three WXML languages. The WeChat build is the
+ * only parser that decides whether a package is valid; this pass reports only
+ * structural mistakes so the editor can help while typing.
  */
 function validateModel(model: monaco.editor.ITextModel): void {
   const language = model.getLanguageId();
@@ -370,18 +366,11 @@ function validateModel(model: monaco.editor.ITextModel): void {
   const file = modelPath(model);
   let diagnostics: Diagnostic[] = [];
   if (language === WXML_LANGUAGE_ID) {
-    const tags = Array.from(
-      source.matchAll(/<\/?([a-zA-Z][\w-]*)/g),
-      (match) => match[1],
-    );
-    diagnostics = compileWxml(source, file, {
-      components: [...componentTags(), ...tags],
-      allowWxs: true,
-    }).diagnostics;
+    diagnostics = lintWxml(source, file);
   } else if (language === WXSS_LANGUAGE_ID) {
-    diagnostics = compileWxss(source, file).diagnostics;
+    diagnostics = lintWxss(source, file);
   } else {
-    diagnostics = parseWxs(source, file).diagnostics;
+    diagnostics = lintWxs(source, file);
   }
   monaco.editor.setModelMarkers(model, "qchat-compiler", markersFor(diagnostics));
 }

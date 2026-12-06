@@ -27,23 +27,22 @@ Proven with the installed toolchain and Base Library **2.25.3**:
 - Official `WAWebview.js` renders real DOM, applies compiled WXSS, and handles a
   tap end to end (`count=0` → `count=1`).
 - The 2.25.3 runtime is vendored in the repo with a byte/SHA-256 manifest, and
-  the package tests pass **without** `QCHAT_WECHAT_BASE_LIBRARY` (27 tests).
-- An Android Kotlin host (`WechatServiceHost` + `WechatViewHost` +
-  `WechatRuntimeBridge`) and Gradle asset packaging are **written**, but there is
-  no Android SDK on this machine, so they are not built or device-verified.
-- An iOS Swift host (`JSContext` service + `WKWebView` page) and its SwiftPM
-  resources are **written** and linked into the app as a local Swift package;
-  there is no macOS/Xcode/Swift toolchain here, so it is not compiled or run.
-  Only the iOS resource parity is verified (bytes/SHA-256 against
-  `runtime/2.25.3`).
-- Two GitHub Actions workflows are **written** to build and test both native
-  hosts on cloud runners (Linux for Kotlin/APK, macOS for Swift/simulator), but
-  they have **not run yet**; see [Continuous integration](#continuous-integration).
+  the package tests pass **without** `QCHAT_WECHAT_BASE_LIBRARY` (34 tests).
+- Android and iOS run the bundle through the native `WechatRuntimeHost`; Dart
+  downloads and installs the ZIP under `<Application Support>/miniapps`, and the
+  platform view `qchat/miniapp/wechat` reports ready/error/log/navigation back.
+- Both native hosts are **built and tested in CI** on GitHub-hosted runners
+  (`ubuntu-latest` for Kotlin/APK, `macos-latest` for Swift/XCTest and the
+  unsigned IPA); see [Continuous integration](#continuous-integration).
+- The independent runtime tier is deleted: `qchat_miniapp_quickjs`,
+  `qchat_miniapp_webview`, `miniapp-compiler`, `miniapp-service-runtime`,
+  `miniapp-view-runtime`, `miniapp-view-web`, `miniapp-device-host` and
+  `miniapp-test-harness` no longer exist.
 
-Not yet done: Android/iOS build and device execution, a first CI run, Flutter
-launcher wiring, real network/media/file natives, view-side component
-instantiation, subpackage split compile, and NTrans. See the matrix
-(`WRITTEN_NOT_RUN` rows).
+Not yet done: execution on a physical Android device or iPhone (the CI builds and
+tests the hosts but no device has booted a Mini Program), real network/media/file
+natives, view-side component instantiation, subpackage split compile, and NTrans.
+See the matrix (`NOT_STARTED` rows).
 
 ## Package
 
@@ -64,13 +63,17 @@ compile-dependent tests skip rather than fail.
 
 ## Continuous integration
 
-Two workflows cover the native hosts. They are **written, not run**: no GitHub
-Actions run exists yet, so no green check, log or artifact is evidence.
+Two workflows cover the native hosts. Both have green runs at commit `96f305d`:
 
 | Workflow | Runner | Checks |
 | --- | --- | --- |
-| [`miniapp-wechat-android.yml`](../../.github/workflows/miniapp-wechat-android.yml) | `ubuntu-latest` | TypeScript typecheck/test (compiler tests skip on Linux), Kotlin unit tests + library assembly, debug APK, APK asset bytes/SHA-256 and no `wcc.exe`/`wcsc.exe` |
-| [`miniapp-wechat-ios.yml`](../../.github/workflows/miniapp-wechat-ios.yml) | `macos-latest` | Swift package build + XCTest via `xcodebuild`, `pod lib lint`, Flutter simulator app, `Runner.app` runtime bytes/SHA-256 and no `wcc.exe`/`wcsc.exe` |
+| [`miniapp-wechat-android.yml`](../../.github/workflows/miniapp-wechat-android.yml) | `ubuntu-latest` | TypeScript typecheck/test (compiler tests skip on Linux), Kotlin unit tests + library assembly, release APK, APK asset bytes/SHA-256 and no `wcc.exe`/`wcsc.exe` |
+| [`miniapp-wechat-ios.yml`](../../.github/workflows/miniapp-wechat-ios.yml) | `macos-latest` | Swift package build + XCTest via `xcodebuild`, `pod lib lint`, Flutter device-only release app, `Runner.app` runtime bytes/SHA-256, no `wcc.exe`/`wcsc.exe`, and an unsigned IPA |
+
+Green runs: Android
+https://github.com/Quyet-Guic/QChat/actions/runs/47619850083, iOS
+https://github.com/Quyet-Guic/QChat/actions/runs/47619850097, unsigned IPA
+https://github.com/Quyet-Guic/QChat/actions/runs/47620628519.
 
 Both run on `workflow_dispatch`, and on pushes to `main`/`feat/**` or pull
 requests that touch `packages/miniapp-wechat-runtime/**` plus the matching app
@@ -82,8 +85,9 @@ with `workflow_dispatch`.
   `gh workflow run miniapp-wechat-android.yml --ref release/v1.0.6` /
   `gh workflow run miniapp-wechat-ios.yml --ref release/v1.0.6`.
 - Inspect: the run page and the uploaded artifacts
-  (`qchat-wechat-android-debug-*`, `qchat-wechat-android-reports-*`,
-  `qchat-wechat-ios-swift-*`, `qchat-wechat-ios-simulator-*`).
+  (`qchat-wechat-android-release-*`, `qchat-wechat-android-reports-*`,
+  `qchat-wechat-ios-swift-*`, `qchat-wechat-ios-release-unsigned-*`,
+  `qchat-wechat-ios-app-logs-*`).
 - Prerequisites: the iOS app job needs
   `bash tool/patch_onnxruntime_spm.sh`, exactly like `flutter.yml`; the Android
   job builds the APK before `./gradlew` because Flutter injects the gitignored

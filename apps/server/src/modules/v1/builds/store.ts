@@ -1,21 +1,18 @@
 /**
- * Builds for `/api/v1` (M9 task 5).
+ * Builds for `/api/v1` (M9 task 5, read-only after the Slice 6 cutover).
  *
- * A build is a compile job, not a compile: the API pins a project revision and
- * a version, writes a `QUEUED` row and enqueues its id. A separate worker
- * process claims it, compiles with `packages/miniapp-compiler`, stores the
- * `.qxpkg` and reports the result. The API process never compiles, so a hostile
- * source tree cannot exhaust the request workers.
+ * The IDE compiles a Mini Program locally with the official WeChat toolchain and
+ * publishes the bundle through `PUT /projects/:id/bundle`. That upload writes a
+ * `SUCCEEDED` build row in the same transaction as the package and version, so
+ * there is no compile queue and no worker any more. This module only lists and
+ * reads the historical rows the Studio shows.
  *
- * Statuses:
+ * The status vocabulary is kept because the historical rows still carry it.
  *
  *   QUEUED ──claim──▶ RUNNING ──▶ SUCCEEDED
  *      │                 │
  *      │                 └──▶ FAILED
  *      └──cancel──▶ CANCELLED
- *
- * `FAILED` and `CANCELLED` may be retried (back to `QUEUED`) until
- * `MAX_BUILD_ATTEMPTS` claims have been spent. `SUCCEEDED` is final.
  */
 
 export const BUILD_STATUSES = [
@@ -87,17 +84,13 @@ export type BuildInput = {
   version: string;
 };
 
+/**
+ * After the Slice 6 cutover the IDE publishes a compiled bundle through
+ * `PUT /projects/:id/bundle`; there is no compile queue any more. The build
+ * module is read-only: it lists the historical rows and shows one, and the
+ * bundle upload creates the `SUCCEEDED` row it reads.
+ */
 export interface BuildStore {
   list(caller: BuildCaller, projectId: string): Promise<BuildView[]>;
-  create(
-    caller: BuildCaller,
-    projectId: string,
-    input: BuildInput,
-  ): Promise<BuildView>;
   get(caller: BuildCaller, buildId: string): Promise<BuildDetailView>;
-  /** QUEUED becomes CANCELLED; RUNNING only records the request. */
-  cancel(caller: BuildCaller, buildId: string): Promise<BuildView>;
-  retry(caller: BuildCaller, buildId: string): Promise<BuildView>;
-  /** The queue refused the id; record it instead of returning a lie. */
-  queueFailed(caller: BuildCaller, buildId: string): Promise<void>;
 }

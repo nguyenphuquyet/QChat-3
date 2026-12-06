@@ -44,7 +44,7 @@ class MiniAppLibraryVersion {
   /// read, in which case the next rescan replaces it.
   final String sha256;
 
-  /// SHA-256 of the exact `.qxpkg` bytes, the digest telemetry reports. Older
+  /// SHA-256 of the exact bundle ZIP bytes, the digest telemetry reports. Older
   /// markers do not have it; an empty value means the event is not sent.
   final String packageSha256;
 

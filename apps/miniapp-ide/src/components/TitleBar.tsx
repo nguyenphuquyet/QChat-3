@@ -20,7 +20,6 @@ import {
   Moon,
   PanelBottom,
   PanelLeft,
-  PanelRight,
   RefreshCw,
   Save,
   Search,
@@ -150,11 +149,9 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
   const sidebarTab = useStudio((state) => state.sidebarTab);
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const bottomOpen = useStudio((state) => state.bottomOpen);
-  const previewOpen = useStudio((state) => state.previewOpen);
   const setSidebarTab = useStudio((state) => state.setSidebarTab);
   const setSidebarOpen = useStudio((state) => state.setSidebarOpen);
   const setBottomOpen = useStudio((state) => state.setBottomOpen);
-  const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
   const buildProject = useStudio((state) => state.buildProject);
   const refreshTree = useStudio((state) => state.refreshTree);
   const clearLogs = useStudio((state) => state.clearLogs);
@@ -241,7 +238,6 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         <Menu id="view" label={t("menu.view")}>
           <Item icon={<PanelLeft size={13} />} label={t("title.toggleSidebar")} onClick={() => setSidebarOpen(!sidebarOpen)} />
           <Item icon={<PanelBottom size={13} />} label={t("title.toggleOutput")} onClick={() => setBottomOpen(!bottomOpen)} />
-          <Item icon={<PanelRight size={13} />} label={t("title.toggleSimulator")} onClick={() => setPreviewOpen(!previewOpen)} />
           <div className="menu-separator" />
           <Item icon={<Boxes size={13} />} label={t("title.projectExplorer")} onClick={() => setSidebarTab("project")} />
           <Item icon={<Hammer size={13} />} label={t("title.buildOverview")} onClick={() => setSidebarTab("build")} />
@@ -262,11 +258,6 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         </Menu>
 
         <Menu id="run" label={t("menu.run")}>
-          <Item
-            icon={<PanelRight size={13} />}
-            label={t("title.toggleSimulator")}
-            onClick={() => setPreviewOpen(!previewOpen)}
-          />
           <Item icon={<RefreshCw size={13} />} label={t("title.redetectNode")} onClick={() => void detect()} />
         </Menu>
 
@@ -302,7 +293,7 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         </button>
       </div>
 
-      {/* Build / simulator tools */}
+      {/* Build tools */}
       <div className="flex shrink-0 items-center gap-1 px-1">
         <button
           className={cn(
@@ -322,10 +313,6 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
           )}
           {t("common.build")}
         </button>
-        {tool("preview", <PanelRight size={13} />, t("title.toggleSimulator"), () => setPreviewOpen(!previewOpen), {
-          active: previewOpen,
-          disabled: !project,
-        })}
       </div>
 
       {/* Right side: Node status, language, theme, layout, settings */}
@@ -368,7 +355,6 @@ export function TitleBar({ commands }: { commands: StudioCommands }) {
         )}
         {tool("sidebar", <PanelLeft size={14} />, t("title.toggleSidebar"), () => setSidebarOpen(!sidebarOpen), { active: sidebarOpen })}
         {tool("panel", <PanelBottom size={14} />, t("title.toggleOutput"), () => setBottomOpen(!bottomOpen), { active: bottomOpen })}
-        {tool("preview", <PanelRight size={14} />, t("title.toggleSimulatorTitle"), () => setPreviewOpen(!previewOpen), { active: previewOpen })}
         {tool("settings", <Settings size={14} />, t("common.settings"), commands.settings)}
         {tool("palette", <Command size={14} />, t("title.paletteTitle"), commands.palette)}
       </div>

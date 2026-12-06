@@ -40,7 +40,6 @@ import 'features/payments/wallet_screen.dart';
 import 'features/payments/transfer_screen.dart';
 import 'features/miniapps_host/miniapp_crash_reporter.dart';
 import 'features/miniapps_host/miniapp_reporting.dart';
-import 'features/miniapps_host/miniapp_spike_screen.dart';
 import 'features/miniapps_host/miniapp_telemetry.dart';
 import 'features/miniapps_store/miniapps_routes.dart';
 import 'features/search/search_screen.dart';
@@ -263,13 +262,9 @@ class _QChatAppState extends ConsumerState<QChatApp>
           path: '/miniApps',
           builder: (_, s) => const MiniAppsStoreRoute(),
         ),
-        // Debug-only Android/iOS diagnostic: the host spike, the page bridge and
-        // the service runtime check. Static routes stay before `:appId`, so
-        // `spike` and `library` are never read as app ids.
-        qchatRoute(
-          path: '/miniApps/spike',
-          builder: (_, s) => const MiniAppSpikeScreen(),
-        ),
+        // Only `library` is a static route before `:appId`, so it is never read
+        // as an app id. The old debug spike page was retired with the legacy
+        // independent runtime (Slice 6).
         qchatRoute(
           path: '/miniApps/library',
           builder: (_, s) => const MiniAppsLibraryRoute(),

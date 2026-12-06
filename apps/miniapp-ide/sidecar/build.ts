@@ -1,48 +1,58 @@
 /**
  * Local build sidecar for QChat Mini App Studio.
  *
- * Studio never compiles a Mini App in the renderer. This script is bundled by
- * `scripts/prepare-sidecar.mjs`, runs on the Node runtime the installer ships,
- * and calls the same compiler the server uses. It writes three artifacts next
- * to each other:
- *
- * - `view.json` — the compiled view bundle the simulator reads (task 5);
- * - `manifest.json` — the package manifest, for inspection;
- * - `<appId>-<version>.qxpkg` — the archive itself. Packages are unsigned
- *   (ADR 042); only the build worker produces the ones the store serves.
+ * Studio never compiles a Mini Program in the renderer. This script runs on the
+ * Node runtime the installer ships and drives the same toolchain the server
+ * uses: `wcc`/`wcsc` from the installed WeChat DevTools, the pinned official
+ * Base Library, and `packageBundle()` from `@qchat/miniapp-wechat-runtime`. It
+ * writes a bundle directory and the `<appId>-<version>.zip` the publish call
+ * uploads.
  *
  * The process prints one JSON object on stdout and exits 0 (built), 1 (build
- * diagnostics) or 2 (usage/internal error). Rust owns the timeout and the
- * cancel path, so this script never installs a signal handler.
+ * failure) or 2 (usage/internal error). Rust owns the timeout and the cancel
+ * path, so this script never installs a signal handler.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isAppId, type Permission } from "@qchat/miniapp-contracts";
+import { isAppId } from "@qchat/miniapp-contracts";
 import {
-  createAppPackageFromDirectory,
-  type Diagnostic,
-} from "@qchat/miniapp-compiler";
+  findToolchain,
+  packageBundle,
+  resolveBaseLibrary,
+  writeBundleArchive,
+} from "@qchat/miniapp-wechat-runtime";
+
+/** One diagnostic line printed for the Studio's Problems panel. */
+export interface BuildDiagnostic {
+  code: string;
+  message: string;
+  file: string;
+  line: number;
+  column: number;
+}
 
 export interface BuildInput {
   project: string;
   /** Defaults to `<project>/.qchat/build`. */
   out?: string;
   appId: string;
-  /** Defaults to `0.0.0-local`. */
+  /** Defaults to `0.0.0-local`. Must be semver to publish. */
   version?: string;
   /** Defaults to the `app.json` window title, then the app id. */
   name?: string;
-  /** Defaults to `1.0.0`, the runtime the Studio simulator implements. */
-  minRuntimeVersion?: string;
-  /** The permissions the package declares; defaults to none. */
-  permissions?: readonly Permission[];
+  /** WeChat DevTools root; defaults to `QCHAT_WECHAT_DEVTOOLS`, then the usual install. */
+  devToolsRoot?: string;
+  /** Extracted Base Library directory; defaults to the repo-pinned runtime. */
+  baseLibraryDir?: string;
 }
 
 export interface BuildOutputs {
-  view: string;
+  /** The bundle directory `packageBundle()` wrote. */
+  bundle: string;
   manifest: string;
+  /** The ZIP uploaded by `PUT /projects/:id/bundle`. */
   package: string;
 }
 
@@ -53,13 +63,14 @@ export interface BuildResult {
   appId: string;
   version: string;
   durationMs: number;
-  diagnostics: Diagnostic[];
+  diagnostics: BuildDiagnostic[];
   outputs?: BuildOutputs;
   error?: { code: string; message: string };
 }
 
 const DEFAULT_VERSION = "0.0.0-local";
-const DEFAULT_MIN_RUNTIME = "1.0.0";
+const SEMVER =
+  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 function appTitle(project: string): string | undefined {
   try {
@@ -75,6 +86,23 @@ function appTitle(project: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function failure(
+  base: BuildResult,
+  started: number,
+  code: string,
+  message: string,
+  file = "",
+): BuildResult {
+  return {
+    ...base,
+    durationMs: Date.now() - started,
+    diagnostics: [
+      { code, message, file, line: 1, column: 1 },
+    ],
+    error: { code, message },
+  };
 }
 
 /** Run one build. Never throws: every failure becomes a result. */
@@ -95,55 +123,78 @@ export function runBuild(input: BuildInput): BuildResult {
   };
 
   if (!isAppId(appId)) {
-    return {
-      ...base,
-      durationMs: Date.now() - started,
-      error: {
-        code: "MANIFEST_INVALID",
-        message:
-          "An app id starts with a letter and uses lowercase dot or dash segments.",
-      },
-    };
+    return failure(
+      base,
+      started,
+      "MANIFEST_INVALID",
+      "An app id starts with a letter and uses lowercase dot or dash segments.",
+    );
+  }
+  if (!SEMVER.test(version)) {
+    return failure(
+      base,
+      started,
+      "VERSION_INVALID",
+      `The version "${version}" is not semver (for example 1.0.0).`,
+    );
   }
 
-  const built = createAppPackageFromDirectory(project, {
-    appId,
-    version,
-    name: input.name?.trim() || appTitle(project) || appId,
-    minRuntimeVersion: input.minRuntimeVersion?.trim() || DEFAULT_MIN_RUNTIME,
-    permissions: input.permissions ?? [],
-  });
-  if (!built.ok || !built.created || !built.bundle) {
-    return {
-      ...base,
-      durationMs: Date.now() - started,
-      diagnostics: built.diagnostics,
-      error: built.error ?? {
-        code: "COMPILER_DIAGNOSTIC",
-        message: "The build failed without a diagnostic.",
-      },
-    };
+  const toolchain = findToolchain(input.devToolsRoot);
+  if (!toolchain) {
+    return failure(
+      base,
+      started,
+      "WECHAT_TOOLCHAIN_MISSING",
+      "WeChat DevTools is not installed. Set QCHAT_WECHAT_DEVTOOLS to its folder.",
+    );
+  }
+  const baseLibrary = resolveBaseLibrary(input.baseLibraryDir);
+  if (!baseLibrary) {
+    return failure(
+      base,
+      started,
+      "WECHAT_BASE_LIBRARY_MISSING",
+      "The pinned WeChat Base Library is missing from packages/miniapp-wechat-runtime/runtime.",
+    );
   }
 
-  const packageFile = join(out, `${appId}-${version}.qxpkg`);
-  const viewFile = join(out, "view.json");
-  const manifestFile = join(out, "manifest.json");
-  mkdirSync(out, { recursive: true });
-  writeFileSync(viewFile, `${JSON.stringify(built.bundle, null, 2)}\n`, "utf8");
-  writeFileSync(
-    manifestFile,
-    `${JSON.stringify(built.created.manifest, null, 2)}\n`,
-    "utf8",
-  );
-  writeFileSync(packageFile, built.created.bytes);
+  const bundleDir = join(out, "bundle");
+  const packageFile = join(out, `${appId}-${version}.zip`);
+  const manifestFile = join(bundleDir, "manifest.json");
+  try {
+    // A previous build may have compiled pages the project no longer has; the
+    // ZIP must contain exactly what this build produced.
+    rmSync(bundleDir, { recursive: true, force: true });
+    mkdirSync(out, { recursive: true });
 
-  return {
-    ...base,
-    ok: true,
-    durationMs: Date.now() - started,
-    diagnostics: built.diagnostics,
-    outputs: { view: viewFile, manifest: manifestFile, package: packageFile },
-  };
+    const result = packageBundle({
+      toolchain,
+      baseLibrary,
+      appRoot: project,
+      outDir: bundleDir,
+      appId,
+      version,
+      name: input.name?.trim() || appTitle(project) || appId,
+    });
+    const archive = writeBundleArchive(result.outDir);
+    writeFileSync(packageFile, archive.bytes);
+    // The archive writer reads manifest.json; keep a copy next to the ZIP for
+    // inspection even when the bundle directory is later cleaned.
+    writeFileSync(manifestFile, JSON.stringify(archive.manifest, null, 2));
+
+    return {
+      ...base,
+      ok: true,
+      durationMs: Date.now() - started,
+      outputs: { bundle: bundleDir, manifest: manifestFile, package: packageFile },
+    };
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    if (!existsSync(join(project, "app.json"))) {
+      return failure(base, started, "APP_JSON_MISSING", "The project has no app.json.");
+    }
+    return failure(base, started, "COMPILE_FAILED", message);
+  }
 }
 
 interface CliArgs {
@@ -152,8 +203,8 @@ interface CliArgs {
   appId?: string;
   version?: string;
   name?: string;
-  minRuntimeVersion?: string;
-  permissions?: string[];
+  devToolsRoot?: string;
+  baseLibraryDir?: string;
   help: boolean;
 }
 
@@ -184,14 +235,11 @@ function parseArgs(argv: readonly string[]): CliArgs {
       case "--name":
         args.name = next();
         break;
-      case "--min-runtime":
-        args.minRuntimeVersion = next();
+      case "--devtools":
+        args.devToolsRoot = next();
         break;
-      case "--permissions":
-        args.permissions = next()
-          .split(",")
-          .map((entry) => entry.trim())
-          .filter((entry) => entry !== "");
+      case "--base-library":
+        args.baseLibraryDir = next();
         break;
       case "--help":
       case "-h":
@@ -208,10 +256,10 @@ const USAGE = `Usage: build.mjs --project <dir> --app-id <id> [options]
 
 Options:
   --out <dir>           output directory (default: <project>/.qchat/build)
-  --version <version>   package version (default: ${DEFAULT_VERSION})
+  --version <version>   bundle version, semver (default: ${DEFAULT_VERSION})
   --name <name>         display name (default: app.json window title)
-  --min-runtime <ver>   minimum runtime version (default: ${DEFAULT_MIN_RUNTIME})
-  --permissions <list>  comma-separated permissions (default: none)
+  --devtools <dir>      WeChat DevTools root
+  --base-library <dir>  extracted Base Library directory
   --help                show this text
 
 Prints one JSON build result on stdout. Exit 0 built, 1 diagnostics, 2 usage.`;
@@ -249,12 +297,8 @@ function main(argv: readonly string[]): number {
       ...(args.out ? { out: args.out } : {}),
       ...(args.version ? { version: args.version } : {}),
       ...(args.name ? { name: args.name } : {}),
-      ...(args.minRuntimeVersion
-        ? { minRuntimeVersion: args.minRuntimeVersion }
-        : {}),
-      ...(args.permissions
-        ? { permissions: args.permissions as Permission[] }
-        : {}),
+      ...(args.devToolsRoot ? { devToolsRoot: args.devToolsRoot } : {}),
+      ...(args.baseLibraryDir ? { baseLibraryDir: args.baseLibraryDir } : {}),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (!result.ok) {

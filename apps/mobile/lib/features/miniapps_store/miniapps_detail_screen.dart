@@ -26,9 +26,8 @@ import 'store_labels.dart';
 /// previous version installed and shows the real code.
 ///
 /// Opening is a callback: the router or the default mobile launcher supplies it
-/// once the on-device service runtime is wired (ADR 039). A build without a
-/// launcher shows the installed state without promising a page it cannot
-/// render.
+/// once the native WeChat host can boot the installed bundle. A build without a
+/// launcher shows the installed state without promising a page it cannot render.
 class MiniAppsDetailScreen extends ConsumerStatefulWidget {
   const MiniAppsDetailScreen({
     super.key,

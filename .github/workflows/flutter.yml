@@ -11,16 +11,12 @@ on:
     branches: [main, 'feat/**']
     paths:
       - 'apps/mobile/**'
-      - 'packages/qchat_miniapp_webview/**'
-      - 'packages/qchat_miniapp_quickjs/**'
-      - 'packages/miniapp-view-web/**'
+      - 'packages/miniapp-wechat-runtime/**'
       - '.github/workflows/flutter.yml'
   pull_request:
     paths:
       - 'apps/mobile/**'
-      - 'packages/qchat_miniapp_webview/**'
-      - 'packages/qchat_miniapp_quickjs/**'
-      - 'packages/miniapp-view-web/**'
+      - 'packages/miniapp-wechat-runtime/**'
       - '.github/workflows/flutter.yml'
   workflow_dispatch:
 
@@ -69,7 +65,7 @@ jobs:
           # A Dart-only change still changes the binary a phone installs, so
           # `apps/mobile/lib` counts as an iOS change; `android/` and `test/` do
           # not. The local packages the app embeds and this workflow file do.
-          IOS_PATHS='^(apps/mobile/(lib|ios|assets|tool)/|apps/mobile/pubspec\.(yaml|lock)$|packages/[^/]+/ios/|packages/(qchat_miniapp_webview|qchat_miniapp_quickjs|miniapp-view-web)/|\.github/workflows/flutter\.yml$)'
+          IOS_PATHS='^(apps/mobile/(lib|ios|assets|tool)/|apps/mobile/pubspec\.(yaml|lock)$|packages/miniapp-wechat-runtime/(android|ios)/|\.github/workflows/flutter\.yml$)'
           if git diff --name-only "$BASE_SHA" "$HEAD" | grep -Eq "$IOS_PATHS"; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
@@ -93,9 +89,6 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - name: Check the Mini App WebView bundle is in sync
-        working-directory: .
-        run: node scripts/check-miniapp-webview-assets.mjs
 
   build:
     name: Build ${{ matrix.target }}
@@ -254,13 +247,13 @@ jobs:
             echo "::error title=Gradle::${line:0:900}"
           done
           exit 1
-      - name: Test the Mini App WebView host
+      - name: Test the Mini App WeChat runtime host
         id: hosttests
         continue-on-error: true
         working-directory: apps/mobile/android
         run: |
           set -o pipefail
-          ./gradlew :qchat_miniapp_webview:testDebugUnitTest --no-daemon \
+          ./gradlew :miniapp_wechat_runtime:testDebugUnitTest --no-daemon \
             2>&1 | tee "$RUNNER_TEMP/host-test.log"
       - name: Report the host test failure
         if: steps.hosttests.outcome == 'failure'

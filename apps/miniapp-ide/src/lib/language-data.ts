@@ -312,7 +312,7 @@ export interface WxmlCompletion {
   insertText: string;
 }
 
-/** In-page component tags the View Runtime implements. */
+/** In-page component tags the native runtime implements. */
 export function componentTags(): string[] {
   return COMPONENT_REGISTRY.map((component) => component.name);
 }

@@ -62,6 +62,39 @@ export type SourceUpload = {
   sha256: string;
 };
 
+/**
+ * A compiled WeChat-native bundle uploaded by the IDE.
+ *
+ * Unlike a source upload, the bytes are already the runnable artifact: the IDE
+ * compiled them with the official toolchain. The store writes a `SUCCEEDED`
+ * build, its immutable package and the published version state in one
+ * transaction, so a bundle can never be half-published.
+ */
+export type BundleUpload = {
+  bytes: Buffer;
+  sha256: string;
+  /** Semver the bundle publishes; the package/version row uses it. */
+  version: string;
+  /** The validated `qchat-miniapp-bundle` manifest, stored verbatim. */
+  manifest: unknown;
+  /** `appId` the IDE embedded, or `""` when it did not. */
+  appId: string;
+  name: string;
+  baseLibVersion: string;
+};
+
+export type BundlePublishView = {
+  buildId: string;
+  packageId: string;
+  versionId: string;
+  appId: string;
+  version: string;
+  sha256: string;
+  bytes: number;
+  format: "qchat-miniapp-bundle";
+  baseLibVersion: string;
+};
+
 export interface ProjectStore {
   list(caller: ProjectCaller, appId: string): Promise<ProjectView[]>;
   create(
@@ -81,6 +114,11 @@ export interface ProjectStore {
     projectId: string,
     upload: SourceUpload,
   ): Promise<ProjectView>;
+  putBundle(
+    caller: ProjectCaller,
+    projectId: string,
+    upload: BundleUpload,
+  ): Promise<BundlePublishView>;
 }
 
 export function requireProjectWriter(caller: ProjectCaller) {
@@ -101,4 +139,19 @@ export function sourceStorageKey(
   nonce: string,
 ) {
   return `sources/${appId}/${projectId}/r${revision}-${nonce}.zip`;
+}
+
+/**
+ * `bundles/<appId>/<buildId>/<sha256>.zip`.
+ *
+ * The digest is part of the key, so the object is content addressed: a second
+ * upload of the same bytes cannot overwrite a different build, and the storage
+ * adapter validates the same shape before touching a file.
+ */
+export function bundleStorageKey(
+  appId: string,
+  buildId: string,
+  sha256: string,
+) {
+  return `bundles/${appId}/${buildId}/${sha256}.zip`;
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Bundles the build sidecar and, optionally, the Node runtime the installer
- * ships. The sidecar is the only build path in Studio: it runs the real
- * `@qchat/miniapp-compiler` and writes `view.json`, `manifest.json` and a
- * `.qxpkg` (tasks 4 and 5 of the M10 plan). Packages are unsigned (ADR 042).
+ * ships. The sidecar is the only build path in Studio: it runs the real WeChat
+ * toolchain (`wcc`/`wcsc`) through `@qchat/miniapp-wechat-runtime` and writes a
+ * bundle directory plus the publishable `.zip`.
  *
  * Usage:
  *   node scripts/prepare-sidecar.mjs
@@ -29,26 +29,12 @@ const resourcesDir = path.join(ideDir, "src-tauri", "resources");
 const sidecarDir = path.join(resourcesDir, "sidecar");
 const nodeDir = path.join(resourcesDir, "node");
 // esbuild is a declared dev dependency, but a packaged checkout may not have
-// linked it into this app yet; the workspace packages that also declare it are
-// valid resolution roots.
-const esbuildRoots = [
-  ideDir,
-  path.join(repoRoot, "packages", "miniapp-device-host"),
-  path.join(repoRoot, "packages", "miniapp-view-web"),
-  repoRoot,
-];
+// linked it into this app yet; the repo root is a valid resolution root.
+const esbuildRoots = [ideDir, repoRoot];
 const entries = [
   {
     entry: path.join(ideDir, "sidecar", "build.ts"),
     outfile: path.join(sidecarDir, "build.mjs"),
-  },
-  {
-    entry: path.join(ideDir, "sidecar", "simulate.ts"),
-    outfile: path.join(sidecarDir, "simulate.mjs"),
-  },
-  {
-    entry: path.join(ideDir, "sidecar", "source.ts"),
-    outfile: path.join(sidecarDir, "source.mjs"),
   },
 ];
 
@@ -139,7 +125,7 @@ async function main() {
 
   const compiler = JSON.parse(
     readFileSync(
-      path.join(repoRoot, "packages", "miniapp-compiler", "package.json"),
+      path.join(repoRoot, "packages", "miniapp-wechat-runtime", "package.json"),
       "utf8",
     ),
   );

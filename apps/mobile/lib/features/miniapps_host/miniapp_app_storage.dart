@@ -16,7 +16,12 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import 'miniapp_service_host.dart';
+/// The write surface one installed app's storage exposes.
+abstract class MiniAppStorageSink {
+  Future<void> set(String key, Object? value);
+  Future<void> remove(String key);
+  Future<void> clear();
+}
 
 /// A storage failure the page cannot fix; the host surfaces the code.
 class MiniAppStorageError implements Exception {

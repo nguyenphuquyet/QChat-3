@@ -4,8 +4,8 @@
  * The folder is the package: `app.json` declares the routes, `app.wxss` the
  * global styles, and every route owns a `.wxml`/`.wxss`/`.js`/`.json` set. This
  * module only reads and patches that layout; the scaffold itself comes from
- * `@qchat/miniapp-compiler/project`, so the IDE cannot create a page the
- * compiler rejects.
+ * `./project-scaffold`, so the IDE cannot create a page the WeChat toolchain
+ * would reject.
  */
 
 import {
@@ -16,8 +16,10 @@ import {
   type ProjectFile,
   type ProjectResult,
   type ProjectScaffoldOptions,
-} from "@qchat/miniapp-compiler/project";
+} from "./project-scaffold";
 import { COLOR_SCHEMES, PERMISSIONS, type ColorScheme, type Permission } from "@qchat/miniapp-contracts";
+
+export type { ProjectFile, ProjectResult, ProjectScaffoldOptions };
 
 /** The project file the Studio writes its metadata into, next to WeChat's keys. */
 export const PROJECT_CONFIG_FILE = "project.config.json";

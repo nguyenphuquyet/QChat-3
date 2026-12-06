@@ -37,7 +37,7 @@
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "Desktop IDE for QChat WXML mini apps",
-    "longDescription": "QChat Mini App Studio edits WXML Mini App projects, builds them with the real QChat compiler in a bundled Node sidecar, and runs the compiled view bundle in a simulator.",
+    "longDescription": "QChat Mini App Studio edits WXML Mini Program projects, builds them with the official WeChat toolchain in a bundled Node sidecar, and publishes the compiled bundle through /api/v1.",
     "copyright": "Copyright © QChat",
     "resources": [
       "resources/sidecar/**/*",

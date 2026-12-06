@@ -1,13 +1,13 @@
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 mod v1;
 
@@ -47,17 +47,8 @@ struct BuildState {
     cancelled: Arc<AtomicBool>,
 }
 
-/// One simulator at a time. The child stays alive between messages; stdin is
-/// kept so `send_simulator` can write one JSON line per command.
-#[derive(Default)]
-struct SimulatorState {
-    child: Mutex<Option<Child>>,
-    stdin: Mutex<Option<ChildStdin>>,
-}
-
-/// The Node runtime the build and simulator sidecars need. Studio has no
-/// other external dependency: the compiler, the service runtime and the view
-/// bundle all run inside Node.
+/// The Node runtime the build sidecar needs. Studio has no other external
+/// dependency: the WeChat toolchain runs inside Node.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NodeInfo {
@@ -67,15 +58,6 @@ struct NodeInfo {
     platform: String,
     arch: String,
     error: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SourceArchiveOutput {
-    path: String,
-    bytes: u64,
-    sha256: String,
-    files: usize,
 }
 
 #[derive(Serialize)]
@@ -239,7 +221,7 @@ fn find_sidecar(app: &AppHandle, name: &str) -> Option<PathBuf> {
                 return Some(joined);
             }
         } else if candidate.is_file() {
-            // The dev override points at build.mjs; the simulator is its sibling.
+            // The dev override points at build.mjs; siblings resolve beside it.
             if let Some(parent) = candidate.parent() {
                 let sibling = parent.join(name);
                 if sibling.is_file() {
@@ -397,7 +379,6 @@ fn build_project_blocking(
     version: Option<&str>,
     name: Option<&str>,
     out: Option<&str>,
-    permissions: Option<&[String]>,
     timeout_secs: u64,
 ) -> Result<BuildOutput, String> {
     if project.trim().is_empty() {
@@ -432,17 +413,6 @@ fn build_project_blocking(
     }
     if let Some(out) = out.filter(|value| !value.trim().is_empty()) {
         command.arg("--out").arg(out);
-    }
-    if let Some(permissions) = permissions {
-        let list = permissions
-            .iter()
-            .map(|value| value.trim())
-            .filter(|value| !value.is_empty())
-            .collect::<Vec<_>>()
-            .join(",");
-        if !list.is_empty() {
-            command.arg("--permissions").arg(list);
-        }
     }
     command
         .stdin(Stdio::null())
@@ -529,7 +499,6 @@ async fn build_project(
     version: Option<String>,
     name: Option<String>,
     out: Option<String>,
-    permissions: Option<Vec<String>>,
     timeout_secs: Option<u64>,
 ) -> Result<BuildOutput, String> {
     let state = state.inner().clone();
@@ -544,102 +513,8 @@ async fn build_project(
             version.as_deref(),
             name.as_deref(),
             out.as_deref(),
-            permissions.as_deref(),
             timeout,
         )
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-fn source_archive_blocking(
-    app: &AppHandle,
-    node: &str,
-    project: &str,
-    out: Option<&str>,
-) -> Result<SourceArchiveOutput, String> {
-    if project.trim().is_empty() {
-        return Err("Open a project before uploading.".into());
-    }
-    if !Path::new(project).is_dir() {
-        return Err(format!("The project folder does not exist: {project}"));
-    }
-    let node_path = find_node(node, app).ok_or_else(|| {
-        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
-            .to_string()
-    })?;
-    let sidecar = find_sidecar(app, "source.mjs").ok_or_else(|| {
-        "The source sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
-    })?;
-
-    let mut command = command_for(&node_path.to_string_lossy());
-    command.arg(&sidecar).arg("--project").arg(project);
-    if let Some(out) = out.filter(|value| !value.trim().is_empty()) {
-        command.arg("--out").arg(out);
-    }
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let output = command
-        .output()
-        .map_err(|error| format!("Could not start the source sidecar: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let line = stdout
-        .lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .unwrap_or("");
-    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| {
-        format!(
-            "The source sidecar printed no JSON result (exit {}). {}",
-            output.status.code().unwrap_or(-1),
-            stderr.trim()
-        )
-    })?;
-    if !output.status.success() || value.get("ok").and_then(|value| value.as_bool()) != Some(true) {
-        let code = value
-            .pointer("/error/code")
-            .and_then(|value| value.as_str())
-            .unwrap_or("SOURCE_ARCHIVE_FAILED");
-        let message = value
-            .pointer("/error/message")
-            .and_then(|value| value.as_str())
-            .unwrap_or("The source archive failed.");
-        return Err(format!("{code}: {message}"));
-    }
-
-    let path = value
-        .get("out")
-        .and_then(|value| value.as_str())
-        .ok_or_else(|| "The source sidecar did not report an archive path.".to_string())?;
-    Ok(SourceArchiveOutput {
-        path: path.to_string(),
-        bytes: value.get("bytes").and_then(|value| value.as_u64()).unwrap_or(0),
-        sha256: value
-            .get("sha256")
-            .and_then(|value| value.as_str())
-            .unwrap_or_default()
-            .to_string(),
-        files: value
-            .get("files")
-            .and_then(|value| value.as_array())
-            .map(|files| files.len())
-            .unwrap_or(0),
-    })
-}
-
-#[tauri::command]
-async fn create_source_archive(
-    app: AppHandle,
-    node: String,
-    project: String,
-    out: Option<String>,
-) -> Result<SourceArchiveOutput, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        source_archive_blocking(&app, &node, &project, out.as_deref())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -652,134 +527,6 @@ fn cancel_build(state: State<'_, BuildState>) -> Result<(), String> {
     if let Some(mut child) = child {
         kill_tree(&mut child);
     }
-    Ok(())
-}
-
-fn stop_simulator_inner(state: &SimulatorState) {
-    // Drop stdin first so the sidecar sees EOF, then kill its process tree.
-    let _ = state.stdin.lock().unwrap().take();
-    let child = state.child.lock().unwrap().take();
-    if let Some(mut child) = child {
-        kill_tree(&mut child);
-    }
-}
-
-#[tauri::command]
-fn start_simulator(
-    app: AppHandle,
-    state: State<'_, SimulatorState>,
-    node: String,
-    project: String,
-    route: Option<String>,
-    theme: Option<String>,
-) -> Result<(), String> {
-    if project.trim().is_empty() {
-        return Err("Open a project before starting the simulator.".into());
-    }
-    if !Path::new(&project).is_dir() {
-        return Err(format!("The project folder does not exist: {project}"));
-    }
-
-    stop_simulator_inner(&state);
-
-    let node_path = find_node(&node, &app).ok_or_else(|| {
-        "Node.js was not found. Install Node 20 or newer, or set its path in Studio settings."
-            .to_string()
-    })?;
-    let sidecar = find_sidecar(&app, "simulate.mjs").ok_or_else(|| {
-        "The simulator sidecar was not found. Run `corepack pnpm prepare:sidecar`.".to_string()
-    })?;
-
-    let mut command = command_for(&node_path.to_string_lossy());
-    command
-        .arg(&sidecar)
-        .arg("--project")
-        .arg(&project)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if let Some(route) = route.filter(|value| !value.trim().is_empty()) {
-        command.arg("--route").arg(route);
-    }
-    if let Some(theme) = theme.filter(|value| value == "light" || value == "dark") {
-        command.arg("--theme").arg(theme);
-    }
-
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("Could not start the simulator sidecar: {error}"))?;
-
-    let stdin = child.stdin.take();
-
-    if let Some(stdout) = child.stdout.take() {
-        let handle = app.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                let _ = handle.emit("simulator-message", line);
-            }
-        });
-    }
-
-    if let Some(stderr) = child.stderr.take() {
-        let handle = app.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                let _ = handle.emit("simulator-stderr", line);
-            }
-        });
-    }
-
-    *state.stdin.lock().unwrap() = stdin;
-    *state.child.lock().unwrap() = Some(child);
-
-    let handle = app.clone();
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(250));
-        let state = handle.state::<SimulatorState>();
-        let mut guard = state.child.lock().unwrap();
-        match guard.as_mut() {
-            Some(child) => match child.try_wait() {
-                Ok(Some(status)) => {
-                    let code = status.code().unwrap_or(-1);
-                    *guard = None;
-                    drop(guard);
-                    let _ = state.stdin.lock().unwrap().take();
-                    let _ = handle.emit("simulator-exit", code);
-                    break;
-                }
-                Ok(None) => {}
-                Err(_) => {
-                    *guard = None;
-                    drop(guard);
-                    let _ = state.stdin.lock().unwrap().take();
-                    let _ = handle.emit("simulator-exit", -1);
-                    break;
-                }
-            },
-            None => break,
-        }
-    });
-
-    Ok(())
-}
-
-#[tauri::command]
-fn send_simulator(state: State<'_, SimulatorState>, message: String) -> Result<(), String> {
-    let mut guard = state.stdin.lock().unwrap();
-    let stdin = guard
-        .as_mut()
-        .ok_or_else(|| "The simulator is not running.".to_string())?;
-    writeln!(stdin, "{message}")
-        .map_err(|error| format!("Could not send to the simulator: {error}"))?;
-    stdin
-        .flush()
-        .map_err(|error| format!("Could not flush the simulator input: {error}"))?;
-    Ok(())
-}
-
-#[tauri::command]
-fn stop_simulator(state: State<'_, SimulatorState>) -> Result<(), String> {
-    stop_simulator_inner(&state);
     Ok(())
 }
 
@@ -1117,8 +864,8 @@ fn collect_artifacts(dir: &Path, extension: &str, out: &mut Vec<Artifact>) {
 fn list_artifacts(project: String) -> Result<Vec<Artifact>, String> {
     let root = PathBuf::from(&project);
     let mut artifacts = Vec::new();
-    // The sidecar writes one `.qxpkg` under `.qchat/build` per build.
-    collect_artifacts(&root.join(".qchat").join("build"), ".qxpkg", &mut artifacts);
+    // The sidecar writes one bundle ZIP under `.qchat/build` per build.
+    collect_artifacts(&root.join(".qchat").join("build"), ".zip", &mut artifacts);
     artifacts.sort_by(|left, right| right.modified_ms.cmp(&left.modified_ms));
     Ok(artifacts)
 }
@@ -1176,21 +923,16 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(BuildState::default())
-        .manage(SimulatorState::default())
         .manage(v1::V1State::default())
         .invoke_handler(tauri::generate_handler![
             detect_node,
             build_project,
-            create_source_archive,
             cancel_build,
-            start_simulator,
-            send_simulator,
-            stop_simulator,
             v1::v1_login,
             v1::v1_restore,
             v1::v1_logout,
             v1::v1_request,
-            v1::v1_upload_source,
+            v1::v1_upload_bundle,
             v1::v1_download,
             list_tree,
             tree_signature,

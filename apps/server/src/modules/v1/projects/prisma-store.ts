@@ -9,11 +9,16 @@
 
 import { randomUUID } from "node:crypto";
 
+import { Prisma } from "@prisma/client";
+
 import { ApiError } from "../../../security/errors";
 import { db } from "../../../services/db";
 import {
+  bundleStorageKey,
   requireProjectWriter,
   sourceStorageKey,
+  type BundlePublishView,
+  type BundleUpload,
   type ProjectCaller,
   type ProjectInput,
   type ProjectPatch,
@@ -178,6 +183,91 @@ export function prismaProjectStore(objects: ProjectObjects): ProjectStore {
         where: { id: row.id },
       });
       return view(next, appId);
+    },
+
+    async putBundle(caller, projectId, upload: BundleUpload) {
+      requireProjectWriter(caller);
+      const { row, appId } = await scoped(projectId, caller.developerId);
+      if (upload.appId && upload.appId !== appId)
+        throw new ApiError(400, "BUNDLE_APP_MISMATCH");
+
+      const app = await db.miniApp.findUniqueOrThrow({
+        where: { id: row.miniAppId },
+        select: { status: true },
+      });
+      if (app.status === "REVOKED") throw new ApiError(409, "APP_REVOKED");
+
+      // The build id is minted before the write so the object key is immutable
+      // and content addressed; a failed transaction leaves an orphan the sweep
+      // removes, never a row without bytes.
+      const buildId = randomUUID();
+      const key = bundleStorageKey(appId, buildId, upload.sha256);
+      await objects.put(key, upload.bytes);
+
+      let published: Omit<BundlePublishView, "appId" | "version" | "sha256" | "bytes" | "format" | "baseLibVersion">;
+      try {
+        published = await db.$transaction(async (tx) => {
+          const build = await tx.miniAppBuild.create({
+            data: {
+              id: buildId,
+              miniAppId: row.miniAppId,
+              projectId: row.id,
+              version: upload.version,
+              sourceRevision: row.sourceRevision,
+              status: "SUCCEEDED",
+              attempts: 1,
+              requestedBy: caller.userId,
+              startedAt: new Date(),
+              finishedAt: new Date(),
+              artifactKey: key,
+              artifactSha256: upload.sha256,
+              artifactBytes: upload.bytes.length,
+              logText: "Uploaded a compiled WeChat bundle.",
+            },
+          });
+          const pkg = await tx.miniAppPackage.create({
+            data: {
+              miniAppId: row.miniAppId,
+              buildId: build.id,
+              version: upload.version,
+              storageKey: key,
+              sha256: upload.sha256,
+              bytes: upload.bytes.length,
+              manifest: upload.manifest as Prisma.InputJsonValue,
+            },
+          });
+          const version = await tx.miniAppVersionState.create({
+            data: {
+              packageId: pkg.id,
+              miniAppId: row.miniAppId,
+              version: upload.version,
+            },
+          });
+          return {
+            buildId: build.id,
+            packageId: pkg.id,
+            versionId: version.id,
+          };
+        });
+      } catch (error) {
+        await discard(key);
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        )
+          throw new ApiError(409, "VERSION_EXISTS");
+        throw error;
+      }
+
+      return {
+        ...published,
+        appId,
+        version: upload.version,
+        sha256: upload.sha256,
+        bytes: upload.bytes.length,
+        format: "qchat-miniapp-bundle" as const,
+        baseLibVersion: upload.baseLibVersion,
+      };
     },
   };
 }

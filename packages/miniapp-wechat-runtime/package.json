@@ -14,7 +14,9 @@
     "./app-service": "./src/app-service.ts",
     "./service-host": "./src/service-host.ts",
     "./view-host-protocol": "./src/view-host-protocol.ts",
-    "./bundle": "./src/bundle.ts"
+    "./bundle": "./src/bundle.ts",
+    "./bundle-format": "./src/bundle-format.ts",
+    "./bundle-archive": "./src/bundle-archive.ts"
   },
   "scripts": {
     "sync:ios-runtime": "node scripts/sync-ios-runtime.mjs",

@@ -7,7 +7,6 @@ import {
   FolderTree,
   Hammer,
   PanelBottom,
-  PanelRight,
   RefreshCw,
   Search,
   Settings,
@@ -47,8 +46,6 @@ export function CommandPalette({
   const buildProject = useStudio((state) => state.buildProject);
   const refreshTree = useStudio((state) => state.refreshTree);
   const clearLogs = useStudio((state) => state.clearLogs);
-  const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
-  const previewOpen = useStudio((state) => state.previewOpen);
   const setBottomOpen = useStudio((state) => state.setBottomOpen);
   const bottomOpen = useStudio((state) => state.bottomOpen);
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
@@ -97,15 +94,6 @@ export function CommandPalette({
         group: t("palette.groupBuild"),
         disabled: !canBuild,
         run: () => runAction(() => buildProject(), t("common.packageBuilt")),
-      },
-      {
-        id: "preview",
-        label: previewOpen ? t("palette.hideSimulator") : t("palette.showSimulator"),
-        hint: t("palette.previewHint"),
-        icon: <PanelRight size={14} />,
-        group: t("palette.groupRun"),
-        disabled: !project,
-        run: () => setPreviewOpen(!previewOpen),
       },
       {
         id: "refresh",
@@ -185,11 +173,9 @@ export function CommandPalette({
     bottomOpen,
     buildProject,
     clearLogs,
-    previewOpen,
     project,
     refreshTree,
     setBottomOpen,
-    setPreviewOpen,
     setSidebarOpen,
     sidebarOpen,
     studio,

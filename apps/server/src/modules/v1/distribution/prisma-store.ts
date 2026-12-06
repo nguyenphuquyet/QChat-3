@@ -20,6 +20,7 @@ import {
   isSafeRoute,
   isSemver,
 } from "../../../../../../packages/miniapp-contracts/src/validate";
+import { BUNDLE_FORMAT } from "../../../../../../packages/miniapp-wechat-runtime/src/bundle-format";
 import { ApiError } from "../../../security/errors";
 import { db } from "../../../services/db";
 import { resolveReleaseCohort } from "../shared/rollout";
@@ -70,6 +71,7 @@ type DetailRow = {
   developerName: string;
   supportUrl: string;
   privacyUrl: string;
+  requestedPermissions: unknown;
   updatedAt: Date;
   channelReleases: ReleaseRow[];
 };
@@ -83,6 +85,7 @@ const DETAIL_SELECT = {
   developerName: true,
   supportUrl: true,
   privacyUrl: true,
+  requestedPermissions: true,
   updatedAt: true,
   channelReleases: {
     where: { channel: STORE_CHANNEL },
@@ -103,18 +106,29 @@ function invalid(): never {
   throw new ApiError(500, "PACKAGE_MANIFEST_INVALID");
 }
 
-function packageView(manifest: unknown): StorePackageView {
+function packageView(
+  manifest: unknown,
+  requestedPermissions: unknown,
+): StorePackageView {
   if (!isRecord(manifest)) invalid();
-  const { minRuntimeVersion, entry, pages, permissions } = manifest;
-  if (!isSemver(minRuntimeVersion) || !isSafeRoute(entry)) invalid();
+  // After the Slice 6 cutover every package is a WeChat-native bundle. A row
+  // that still holds an old Vite manifest is corrupt, not a second format.
+  if (manifest.format !== BUNDLE_FORMAT) invalid();
+  const base = manifest.baseLibrary;
+  if (!isRecord(base) || !isSemver(base.version)) invalid();
+  const { entryPage, pages } = manifest;
+  if (!isSafeRoute(entryPage)) invalid();
   if (!Array.isArray(pages) || pages.length === 0) invalid();
   const routes = pages.filter((page): page is string => isSafeRoute(page));
   if (routes.length !== pages.length) invalid();
-  const declared = validateDeclaredPermissions(permissions);
+  if (!routes.includes(entryPage)) invalid();
+  const declared = validateDeclaredPermissions(requestedPermissions);
   if (!declared.ok) invalid();
   return {
-    minRuntimeVersion,
-    entry,
+    format: BUNDLE_FORMAT,
+    baseLibVersion: base.version,
+    minRuntimeVersion: base.version,
+    entry: entryPage,
     pages: routes,
     permissions: declared.permissions,
   };
@@ -167,6 +181,7 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
           iconUrl: true,
           category: true,
           developerName: true,
+          requestedPermissions: true,
           updatedAt: true,
           channelReleases: {
             where: { channel: STORE_CHANNEL },
@@ -192,7 +207,10 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
 
       return rows.map((row): StoreAppView => {
         const release = row.channelReleases[0];
-        const pkg = packageView(release.version.package.manifest);
+        const pkg = packageView(
+          release.version.package.manifest,
+          row.requestedPermissions,
+        );
         return {
           appId: row.appId,
           name: row.name,
@@ -212,7 +230,7 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
       const row = await load(appId);
       const release = row.channelReleases[0];
       const { cohort, target } = pickVersion(release, appId, userId);
-      const pkg = packageView(target.package.manifest);
+      const pkg = packageView(target.package.manifest, row.requestedPermissions);
 
       return {
         appId: row.appId,
@@ -244,7 +262,7 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
       const row = await load(appId);
       const release = row.channelReleases[0];
       const { cohort, target } = pickVersion(release, appId, userId);
-      const pkg = packageView(target.package.manifest);
+      const pkg = packageView(target.package.manifest, row.requestedPermissions);
       const download = await location(target.package.storageKey, origin);
 
       return {

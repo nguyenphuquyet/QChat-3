@@ -67,13 +67,14 @@ contract. None alters Mini Program source or payload contents.
 | D-03 | View-host protocol (`src/view-host-protocol.ts`)                         | 2    | Produces A-02/A-03 instructions for a view shell.                                                                            |
 | D-04 | Bundle packager (`src/bundle.ts`)                                       | 2    | Emits manifest/`app-config`/artifacts with Base Library + toolchain SHA-256.                                                 |
 | D-05 | App-service builder (`src/app-service.ts`)                              | 2    | Assembles the official boot sequence (A-09) shared by the host and the server bundle.                                        |
-| D-06 | Android host (`packages/miniapp-wechat-runtime/android`)                  | 2    | Kotlin `WechatServiceHost`/`WechatViewHost`/`WechatRuntimeBridge`; **written, not compiled or run** (log §9.6).             |
+| D-06 | Android host (`packages/miniapp-wechat-runtime/android`)                  | 2    | Kotlin `WechatServiceHost`/`WechatViewHost`/`WechatRuntimeBridge`; compiled and unit-tested in CI (run 47619850083).        |
 | D-07 | Runtime resolver + checksum verifier (`src/toolchain.ts`)                | 2    | Resolves the vendored 2.25.3 runtime and verifies the manifest before use.                                                  |
-| D-08 | iOS host (`packages/miniapp-wechat-runtime/ios`)                         | 2    | Swift `JSContext`/`WKWebView` host mirroring D-06; **written, not compiled or run** (log §10.6).                           |
-| I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deliberately not** reused by this tier. Its M0–M11 status is tracked separately in `STATUS.md`. |
+| D-08 | iOS host (`packages/miniapp-wechat-runtime/ios`)                         | 2    | Swift `JSContext`/`WKWebView` host mirroring D-06; compiled and XCTested in CI (run 47619850097).                           |
+| I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deleted in Slice 6**, not reused by this tier.                                                |
 
-The official-runtime tier is a **new package**. It does not extend or force the
-independent runtime into the WeChat execution model; the two coexist.
+The official-runtime tier is a **new package**. The independent runtime it was
+once compared against no longer exists: Slice 6 deleted its packages, so the
+official tier is the only Mini Program runtime in the repository.
 
 ---
 
@@ -98,14 +99,14 @@ independent runtime into the WeChat execution model; the two coexist.
   compress/expand implementation; currently disabled.
 - **Newer Base Library.** Only 2.25.3 is installed. Newer APIs require a newer
   `.wxvpkg`.
-- **Device hosts.** The Android Kotlin host is written, but this machine has no
-  Android SDK, so it has not been compiled or run; the iOS Swift host (D-08) is
-  written too, but there is no macOS/Xcode/Swift toolchain, so it has not been
-  compiled or run. The reusable artifact is still the vendored 2.25.3 runtime,
-  not the host code.
+- **Device hosts.** The Android Kotlin host (D-06) and the iOS Swift host (D-08)
+  now compile and pass their unit/XCTest suites in CI, and the release APK/IPA
+  package them. No physical device has run a Mini Program yet, so the reusable
+  artifact is still the vendored 2.25.3 runtime, not device-proof host code.
 - **iOS WebView assumptions.** `WAService.js` normally runs in a WebView; the
   Swift host supplies its globals through a hand-written `JSContext` shim (A-19).
-  Whether that shim satisfies the real 2.25.3 base library is the first thing a
-  macOS build must answer; no device evidence exists.
+  `xcodebuild test` exercises the pure contracts, but whether the shim satisfies
+  the real 2.25.3 base library still needs an on-device run; no device evidence
+  exists.
 - **Artifact redistribution.** The vendored Base Library is WeChat-proprietary
   and is redistributed unmodified for compatibility testing, not as open source.

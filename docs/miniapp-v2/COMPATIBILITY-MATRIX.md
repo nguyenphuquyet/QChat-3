@@ -9,6 +9,7 @@ deliberately narrow:
 | `VERIFIED_WITH_ADAPTER` | Proven with a real WeChat artifact plus a small, documented host shim (transport/ID stamping). |
 | `VERIFIED_IN_QCHAT`     | Proven running through the QChat package boundary.                                             |
 | `ADAPTED`               | Real artifact runs, but a contract had to be translated (documented below).                    |
+| `VERIFIED_IN_CI`        | Built and executed on a GitHub-hosted runner; the run log is cited.                             |
 | `WRITTEN_NOT_RUN`       | Source exists, but it was not built or executed in an environment with the required SDK.       |
 | `NOT_STARTED`           | No working evidence yet.                                                                       |
 
@@ -75,22 +76,22 @@ The matrix describes the **official-runtime tier**
 | Host-owned page stack + route events| `VERIFIED_WITH_ADAPTER` | `navigateTo`/`Back`/`redirect`/`reLaunch`/`switchTab` deliver `onAppRoute`/`onAppRouteDone` (log §8.4). |
 | Shared bundle manifest (Base Library + digests) | `VERIFIED_STANDALONE` | `manifest.json`/`app-config.json`/`app-service.js` with SHA-256 (log §8.1). |
 | Vendored 2.25.3 runtime + checksum verification | `VERIFIED_IN_QCHAT`     | `runtime/2.25.3/`; bytes/SHA-256 verified by 4 new tests with the env override unset (log §9.1–9.3). |
-| Android service host (`WechatServiceHost.kt`)   | `WRITTEN_NOT_RUN`       | Headless WebView + `WeixinJSCore`; Android SDK absent, so not compiled (log §9.6). |
-| Android view host (`WechatViewHost.kt`)         | `WRITTEN_NOT_RUN`       | Visible WebView, `WeixinJSBridge`, id stamping, page-init; not compiled (log §9.6). |
-| Android relay / dispatcher / page stack         | `WRITTEN_NOT_RUN`       | SYNC/ACK, publish routing, native APIs, `onAppRoute`/`onAppRouteDone`; not run (log §9.4). |
-| Gradle runtime asset packaging                  | `WRITTEN_NOT_RUN`       | `Sync` task + `preBuild` dependency; asset merge not observed (log §9.5). |
-| Device host (Android) execution                 | `NOT_STARTED`           | Kotlin host written but no SDK build or device run.  |
+| Android service host (`WechatServiceHost.kt`)   | `VERIFIED_IN_CI`        | Compiled and exercised by `:miniapp_wechat_runtime:testDebugUnitTest` on the Android runner (run 47619850083). |
+| Android view host (`WechatViewHost.kt`)         | `VERIFIED_IN_CI`        | Visible WebView, `WeixinJSBridge`, id stamping and page-init compiled into the release APK (run 47619850083). |
+| Android relay / dispatcher / page stack         | `VERIFIED_IN_CI`        | SYNC/ACK, publish routing, native APIs and route events pass the Kotlin unit suite (run 47619850083). |
+| Gradle runtime asset packaging                  | `VERIFIED_IN_CI`        | The release APK contains the four runtime assets and the installed bundle prefix; the CI step asserts bytes/SHA-256 (run 47619850083). |
+| Device host (Android) execution                 | `NOT_STARTED`           | The host builds and passes JVM tests, but no physical Android device has run a Mini Program yet. |
 | iOS packaged runtime parity (SwiftPM resources) | `VERIFIED_IN_QCHAT`     | `test/ios-runtime.test.ts` hashes every file in `ios/…/Resources/WechatRuntime/2.25.3` against `runtime/2.25.3`; bytes/SHA-256 match, no `wcc.exe`/`wcsc.exe` copied (log §10.2). |
-| iOS service host (`WechatServiceHost.swift`)    | `WRITTEN_NOT_RUN`       | `JSContext` + `JSExport` + native timer/DOM shim; no Swift toolchain on this machine (log §10.6). |
-| iOS view host (`WechatViewHost.swift`)          | `WRITTEN_NOT_RUN`       | `WKWebView` + `WKScriptMessageHandler` + page-init; not compiled (log §10.6). |
-| iOS scheme handler / relay / dispatcher         | `WRITTEN_NOT_RUN`       | `WKURLSchemeHandler`, SYNC/ACK, publish routing, native APIs, page stack; not run (log §10.3). |
-| iOS storage (`WechatStorage.swift`)             | `WRITTEN_NOT_RUN`       | Namespaced `UserDefaults` JSON round-trip mirroring Android; XCTest written, not run (log §10.3). |
-| Swift Package Manager resource packaging        | `VERIFIED_IN_QCHAT`     | `Package.swift` declares `.copy("Resources/WechatRuntime")`; parity test confirms the bundled tree (log §10.2). |
-| Xcode app wiring (local Swift package)          | `WRITTEN_NOT_RUN`       | `XCLocalSwiftPackageReference` + product dependency + frameworks build file; project not opened in Xcode (log §10.5). |
-| XCTest suite (`WechatRuntimeTests.swift`)       | `WRITTEN_NOT_RUN`       | Pure contracts only; `swift test`/`xcodebuild test` impossible here (log §10.6). |
-| Device host (iOS) execution                     | `NOT_STARTED`           | Swift host written but no macOS build or device run.  |
-| Android CI workflow (`miniapp-wechat-android.yml`) | `WRITTEN_NOT_RUN`      | TypeScript checks, Kotlin tests and debug APK; YAML/shell/Python syntax-checked locally, never executed on Actions (log §11.5). |
-| iOS CI workflow (`miniapp-wechat-ios.yml`)         | `WRITTEN_NOT_RUN`      | Swift build/XCTest, podspec lint and simulator app; YAML/shell/Python syntax-checked locally, never executed on Actions (log §11.5). |
+| iOS service host (`WechatServiceHost.swift`)    | `VERIFIED_IN_CI`        | `JSContext` + `JSExport` + native timer/DOM shim compiled by `xcodebuild build` on the macOS runner (run 47619850097). |
+| iOS view host (`WechatViewHost.swift`)          | `VERIFIED_IN_CI`        | `WKWebView` + `WKScriptMessageHandler` + page-init compiled into `Runner.app` (run 47619850097). |
+| iOS scheme handler / relay / dispatcher         | `VERIFIED_IN_CI`        | `WKURLSchemeHandler`, SYNC/ACK, publish routing, native APIs and page stack pass the Swift test target (run 47619850097). |
+| iOS storage (`WechatStorage.swift`)             | `VERIFIED_IN_CI`        | Namespaced `UserDefaults` JSON round-trip passes XCTest on the macOS runner (run 47619850097). |
+| Swift Package Manager resource packaging        | `VERIFIED_IN_CI`        | `Package.swift` declares `.copy("Resources/WechatRuntime")`; the CI step hashes the resources inside the built app (run 47619850097). |
+| Xcode app wiring (local Swift package)          | `VERIFIED_IN_CI`        | `XCLocalSwiftPackageReference` + product dependency + frameworks build file resolve in `xcodebuild` (run 47619850097). |
+| XCTest suite (`WechatRuntimeTests.swift`)       | `VERIFIED_IN_CI`        | Pure contracts run through `xcodebuild test` on the macOS runner (run 47619850097). |
+| Device host (iOS) execution                     | `NOT_STARTED`           | The host builds and passes XCTest, but no physical iPhone has run a Mini Program yet. |
+| Android CI workflow (`miniapp-wechat-android.yml`) | `VERIFIED_IN_CI`      | Release APK run: https://github.com/Quyet-Guic/QChat/actions/runs/47619850083 (commit `96f305d`). |
+| iOS CI workflow (`miniapp-wechat-ios.yml`)         | `VERIFIED_IN_CI`      | Release app run: https://github.com/Quyet-Guic/QChat/actions/runs/47619850097; unsigned IPA run: https://github.com/Quyet-Guic/QChat/actions/runs/47620628519 (commit `96f305d`). |
 
 ---
 
@@ -104,16 +105,16 @@ The matrix describes the **official-runtime tier**
   log.
 - "Official reuse" is claimed only where an unmodified WeChat artifact executed
   and produced the cited result.
-- The Android host is **written, not proven**. No `assembleDebug`, module compile
-  or device run happened here; `WRITTEN_NOT_RUN` rows are not evidence of a
-  working Android host. The blocker is recorded in the implementation log §9.6.
-- The iOS host is likewise **written, not proven**. No `swift build`, `swift test`,
-  `xcodebuild` or `pod lib lint` happened here (no macOS/Xcode/Swift toolchain);
-  the `WRITTEN_NOT_RUN` iOS rows are not evidence of a working iOS host. The
-  blocker is recorded in the implementation log §10.6. The JavaScriptCore DOM
-  shim and the `WKWebView` page shell have never executed against the real 2.25.3
-  base libraries.
-- The CI workflows are **written, not run**. No GitHub Actions run exists for
-  `miniapp-wechat-android.yml` or `miniapp-wechat-ios.yml`, so no runner log,
-  artifact or green check is evidence. Only YAML/shell/Python syntax and the two
-  bundle verifiers were checked locally (log §11.5).
+- The Android host is **built and tested in CI**, not device-proven. The release
+  APK compile, the Kotlin unit suite and the APK asset assertions pass on
+  `ubuntu-latest`; no physical Android device has booted a Mini Program yet, so
+  device execution stays `NOT_STARTED`.
+- The iOS host is likewise **built and tested in CI**, not device-proven. The
+  Swift package build, XCTest, `pod lib lint`, the device-only release app and the
+  unsigned IPA assembly pass on `macos-latest`; no physical iPhone has booted a
+  Mini Program yet, so device execution stays `NOT_STARTED`.
+- The CI workflows have runner logs and artifacts:
+  Android https://github.com/Quyet-Guic/QChat/actions/runs/47619850083,
+  iOS https://github.com/Quyet-Guic/QChat/actions/runs/47619850097 and the
+  unsigned IPA https://github.com/Quyet-Guic/QChat/actions/runs/47620628519
+  (commit `96f305d`).

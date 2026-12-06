@@ -1,9 +1,8 @@
-// The Android half of the WeChat-native Mini Program tier.
+// The Android half of the WeChat-native Mini Program runtime.
 //
-// It is a separate Gradle library, not a Flutter plugin yet: the host is exercised
-// from the app once the Flutter launcher learns to pick the `qchat-miniapp-bundle`
-// runtime type. The existing `qchat_miniapp_webview` / `qchat_miniapp_quickjs`
-// modules are untouched.
+// It is a Gradle library linked by the Flutter app (`:miniapp_wechat_runtime`).
+// Every installed `qchat-miniapp-bundle` is launched through
+// `WechatRuntimeHost`; it is the only Mini Program runtime the app ships.
 //
 // The versioned Base Library is staged into generated assets so the app never
 // depends on a desktop DevTools install at build or run time. Only the four

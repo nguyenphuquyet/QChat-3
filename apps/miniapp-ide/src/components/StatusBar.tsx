@@ -94,7 +94,7 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
           className="flex items-center gap-1 px-1 py-0.5 text-white/90 transition hover:bg-white/15 hover:text-white"
           onClick={onSettings}
         >
-          <Settings size={9} /> {t("status.simulatorEngine")}
+          <Settings size={9} /> {t("common.settings")}
         </button>
       </div>
     </footer>

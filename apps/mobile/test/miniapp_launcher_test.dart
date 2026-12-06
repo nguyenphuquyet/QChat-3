@@ -5,14 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qchat/features/miniapps_host/miniapp_launcher.dart';
 
-/// Build one installed version in a temporary root, mirroring the installer.
+/// Build one installed bundle in a temporary root, mirroring the installer.
 Future<String> _install(
   Directory root, {
   String appId = 'com.example.hello',
   String version = '1.0.0',
-  String? entry,
-  String appJson = '{"pages":["pages/index/index","pages/second/index"]}',
+  String entry = 'pages/index/index',
+  String name = 'Hello',
   bool marker = true,
+  bool manifest = true,
+  String format = 'qchat-miniapp-bundle',
 }) async {
   final versionDir = p.join(
     root.path,
@@ -22,30 +24,36 @@ Future<String> _install(
     'versions',
     version,
   );
-  await Directory(p.join(versionDir, 'build')).create(recursive: true);
+  await Directory(versionDir).create(recursive: true);
   if (marker) {
     await File(p.join(versionDir, 'install.json')).writeAsString(
       jsonEncode(<String, Object?>{
         'format': 'qchat-miniapp-install',
         'formatVersion': 1,
+        'manifestFormat': 'qchat-miniapp-bundle',
         'appId': appId,
         'version': version,
+        'name': name,
+        'entry': entry,
         'packageSha256': 'b' * 64,
-        'entry': ?entry,
       }),
     );
   }
-  await File(p.join(versionDir, 'app.json')).writeAsString(appJson);
-  await File(p.join(versionDir, 'app.js')).writeAsString('App({})');
-  await File(p.join(versionDir, 'build', 'view.json')).writeAsString('{}');
-  await Directory(p.join(versionDir, 'pages', 'index')).create(recursive: true);
-  await File(
-    p.join(versionDir, 'pages', 'index', 'index.js'),
-  ).writeAsString('Page({})');
-  await File(p.join(versionDir, 'pages', 'index', 'index.wxss')).writeAsString(
-    '.body{}',
-  );
-  await File(p.join(versionDir, 'logo.png')).writeAsBytes(<int>[1, 2, 3]);
+  if (manifest) {
+    await File(p.join(versionDir, 'manifest.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'format': format,
+        'formatVersion': 1,
+        'appId': appId,
+        'version': version,
+        'name': name,
+        'entryPage': entry,
+        'pages': <String>['pages/index/index', 'pages/second/index'],
+      }),
+    );
+  }
+  await File(p.join(versionDir, 'app-service.js')).writeAsString('App({})');
+  await File(p.join(versionDir, 'app.wxml.js')).writeAsString('{}');
   return versionDir;
 }
 
@@ -60,7 +68,7 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  test('reads the marker, app.json and every JavaScript module', () async {
+  test('reads the marker and the bundle manifest', () async {
     final versionDir = await _install(root, entry: 'pages/second/index');
     final installed = await readInstalledMiniApp(
       versionDir: versionDir,
@@ -69,34 +77,9 @@ void main() {
     );
 
     expect(installed.entry, 'pages/second/index');
-    expect(installed.appDirectory, p.join(root.path, 'miniapps', 'apps', 'com.example.hello'));
-    expect(installed.files.keys, containsAll(<String>['app.json', 'app.js', 'build/view.json', 'pages/index/index.js']));
-    expect(installed.files, isNot(contains('install.json')));
-    expect(installed.files, isNot(contains('pages/index/index.wxss')));
-    expect(installed.files, isNot(contains('logo.png')));
+    expect(installed.name, 'Hello');
+    expect(installed.versionDir, versionDir);
     expect(installed.packageSha256, 'b' * 64);
-  });
-
-  test('falls back to the first declared page without a marker entry', () async {
-    final versionDir = await _install(root);
-    final installed = await readInstalledMiniApp(
-      versionDir: versionDir,
-      appId: 'com.example.hello',
-      version: '1.0.0',
-    );
-
-    expect(installed.entry, 'pages/index/index');
-  });
-
-  test('refuses an entry the package does not declare', () async {
-    final versionDir = await _install(root, entry: 'pages/missing/index');
-    final installed = await readInstalledMiniApp(
-      versionDir: versionDir,
-      appId: 'com.example.hello',
-      version: '1.0.0',
-    );
-
-    expect(installed.entry, 'pages/index/index');
   });
 
   test('refuses a directory without an install marker', () async {
@@ -137,9 +120,8 @@ void main() {
     );
   });
 
-  test('refuses a package without app.json', () async {
-    final versionDir = await _install(root);
-    await File(p.join(versionDir, 'app.json')).delete();
+  test('refuses a bundle without manifest.json', () async {
+    final versionDir = await _install(root, manifest: false);
 
     await expectLater(
       readInstalledMiniApp(
@@ -157,8 +139,27 @@ void main() {
     );
   });
 
-  test('refuses app.json without pages', () async {
-    final versionDir = await _install(root, appJson: '{"window":{}}');
+  test('refuses a manifest of another runtime type', () async {
+    final versionDir = await _install(root, format: 'qchat-view-bundle');
+
+    await expectLater(
+      readInstalledMiniApp(
+        versionDir: versionDir,
+        appId: 'com.example.hello',
+        version: '1.0.0',
+      ),
+      throwsA(
+        isA<MiniAppLaunchError>().having(
+          (error) => error.code,
+          'code',
+          'LAUNCH_PACKAGE_UNREADABLE',
+        ),
+      ),
+    );
+  });
+
+  test('refuses a manifest without an entry page', () async {
+    final versionDir = await _install(root, entry: '');
 
     await expectLater(
       readInstalledMiniApp(
@@ -179,7 +180,14 @@ void main() {
   test('refuses a missing version directory', () async {
     await expectLater(
       readInstalledMiniApp(
-        versionDir: p.join(root.path, 'miniapps', 'apps', 'com.example.hello', 'versions', '9.9.9'),
+        versionDir: p.join(
+          root.path,
+          'miniapps',
+          'apps',
+          'com.example.hello',
+          'versions',
+          '9.9.9',
+        ),
         appId: 'com.example.hello',
         version: '9.9.9',
       ),

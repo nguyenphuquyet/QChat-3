@@ -1,36 +1,60 @@
-/// Installs a verified `.qxpkg` into the layout the native host reads.
+/// Installs a verified `qchat-miniapp-bundle` into the layout the native
+/// WeChat host reads (Slice 6).
 ///
-/// ADR 008 §4: at most two verified versions per app, an atomic rename instead
-/// of an in-place write, and a downgrade is refused unless the caller asks for
-/// it. The directory itself comes from the host (`qchat/miniapp/installer`,
-/// method `versionDir`), so the installer and the WebView can never disagree
-/// about where a version lives.
+/// The IDE compiles with the official `wcc`/`wcsc` toolchain and uploads the
+/// bundle ZIP. Before a byte reaches the installed directory this verifier:
 ///
-/// Packages are unsigned (ADR 042): [verifyMiniAppPackage] checks the ZIP
-/// structure, the manifest schema and every file hash, and nothing else.
+///   size -> ZIP structure and safe paths -> `manifest.json` contract ->
+///   every artifact SHA-256 and size -> the three files the native hosts boot.
+///
+/// At most two verified versions are kept per app (ADR 008 §4), the write is an
+/// atomic rename, and a downgrade is refused unless the caller asks for it.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
-import 'package:qchat_miniapp_webview/qchat_miniapp_webview.dart';
 
+import 'miniapp_install_paths.dart';
 import 'miniapp_package.dart';
 
 /// Resolves the installed version directory for an app and version.
 typedef MiniAppVersionDir =
     Future<String> Function(String appId, String version);
 
-/// The host runtime version the installer gates `minRuntimeVersion` against.
+/// The Base Library version the shipped native hosts run.
 ///
-/// It is the version the shipped View Runtime and Service Runtime implement,
-/// not the store release's version. Bumping it is a deliberate runtime change;
-/// the store detail screen compares against the same constant so a package it
-/// shows as installable cannot be refused later by the gate.
-const String miniAppHostRuntimeVersion = '1.0.0';
+/// This is the version the vendored `WAService.js` / `WAWebview.js` report; a
+/// bundle compiled against another version is refused here instead of failing
+/// inside the engine.
+const String miniAppHostRuntimeVersion = '2.25.3';
+
+const String miniAppBundleFormat = 'qchat-miniapp-bundle';
+const int miniAppBundleFormatVersion = 1;
+
+/// The files both native hosts boot before they run user code.
+const List<String> miniAppBundleRequiredArtifacts = <String>[
+  'app-config.json',
+  'app-service.js',
+  'app.wxml.js',
+];
+
+/// Extensions a bundle may contain, mirroring `bundle-format.ts`.
+const Set<String> _allowedExtensions = <String>{
+  'json', 'js', 'mjs', 'wxml', 'wxss', 'wxs',
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg',
+  'ttf', 'otf', 'woff', 'woff2',
+  'mp3', 'wav', 'mp4', 'webm',
+};
+
+final RegExp _sha256Hex = RegExp(r'^[0-9a-f]{64}$');
+final RegExp _semver = RegExp(
+  r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$',
+);
 
 /// What the installer wrote, for the screen that opens the page.
 class MiniAppInstallResult {
@@ -51,21 +75,20 @@ class MiniAppInstallResult {
   /// False when the same package was already installed and nothing was written.
   final bool installed;
 
-  /// SHA-256 of the exact `.qxpkg` bytes that were installed. It is the digest
-  /// the store returns with a download and the server checks for telemetry and
-  /// crash identity (ADR 033 §2); empty for a result built by hand.
+  /// SHA-256 of the exact bundle bytes that were installed.
   final String packageSha256;
 }
 
-/// Verifies, stages and atomically installs one package.
-///
-/// The installer is the only writer of the installed layout; the WebView only
-/// reads it, and only after [install] returned.
+/// Verifies, stages and atomically installs one bundle.
 class MiniAppInstaller {
   MiniAppInstaller({
     this.runtimeVersion = miniAppHostRuntimeVersion,
     MiniAppVersionDir? versionDir,
     this.keepVersions = 2,
+    this.maxArchiveBytes = 48 * 1024 * 1024,
+    this.maxEntryBytes = 32 * 1024 * 1024,
+    this.maxTotalBytes = 64 * 1024 * 1024,
+    this.maxEntries = 4096,
   }) : _versionDir =
            versionDir ??
            ((appId, version) => MiniAppInstallPaths.versionDir(
@@ -73,11 +96,16 @@ class MiniAppInstaller {
              version: version,
            ));
 
-  /// The host runtime version used for the `minRuntimeVersion` gate.
+  /// The Base Library version used for the compatibility gate.
   final String runtimeVersion;
 
   /// Verified versions kept per app (ADR 008 §4).
   final int keepVersions;
+
+  final int maxArchiveBytes;
+  final int maxEntryBytes;
+  final int maxTotalBytes;
+  final int maxEntries;
 
   final MiniAppVersionDir _versionDir;
 
@@ -89,7 +117,7 @@ class MiniAppInstaller {
     if (!await file.exists()) {
       throw MiniAppPackageError(
         'PACKAGE_INSTALL_FAILED',
-        'The package file is missing: ${file.path}',
+        'The bundle file is missing: ${file.path}',
       );
     }
     return install(await file.readAsBytes(), allowDowngrade: allowDowngrade);
@@ -103,12 +131,9 @@ class MiniAppInstaller {
     Uint8List bytes, {
     bool allowDowngrade = false,
   }) async {
-    final package = await verifyMiniAppPackage(
-      bytes,
-      runtimeVersion: runtimeVersion,
-    );
+    final package = _verifyBundle(bytes);
     final manifest = package.manifest;
-    final fingerprint = packageFingerprint(package);
+    final fingerprint = _packageFingerprint(package);
     final packageSha256 = sha256.convert(bytes).toString();
 
     final targetPath = await _versionDir(manifest.appId, manifest.version);
@@ -130,7 +155,7 @@ class MiniAppInstaller {
       }
       throw MiniAppPackageError(
         'PACKAGE_INSTALL_FAILED',
-        'Another package is already installed as ${manifest.version}.',
+        'Another bundle is already installed as ${manifest.version}.',
       );
     }
 
@@ -146,7 +171,7 @@ class MiniAppInstaller {
     }
 
     final staging = Directory('$targetPath.staging');
-    if (await staging.exists()) await staging.delete(recursive: true);
+    await MiniAppInstallPaths.deleteQuietly(staging);
     try {
       await staging.create(recursive: true);
       final stagingRoot = p.canonicalize(staging.path);
@@ -155,17 +180,22 @@ class MiniAppInstaller {
         if (!p.isWithin(stagingRoot, path)) {
           throw MiniAppPackageError(
             'PACKAGE_UNSAFE_PATH',
-            'A package file escapes the install directory: ${entry.key}',
+            'A bundle file escapes the install directory: ${entry.key}',
           );
         }
         final file = File(path);
         await file.parent.create(recursive: true);
         await file.writeAsBytes(entry.value, flush: true);
       }
+      await File(p.join(stagingRoot, 'manifest.json')).writeAsBytes(
+        package.manifestBytes,
+        flush: true,
+      );
       await File(p.join(stagingRoot, 'install.json')).writeAsString(
         jsonEncode(<String, Object?>{
           'format': 'qchat-miniapp-install',
           'formatVersion': 1,
+          'manifestFormat': miniAppBundleFormat,
           'appId': manifest.appId,
           'version': manifest.version,
           'name': manifest.name,
@@ -179,17 +209,11 @@ class MiniAppInstaller {
       );
       await staging.rename(targetPath);
     } catch (error) {
-      if (await staging.exists()) {
-        try {
-          await staging.delete(recursive: true);
-        } catch (_) {
-          // The next install removes a stale staging directory anyway.
-        }
-      }
+      await MiniAppInstallPaths.deleteQuietly(staging);
       if (error is MiniAppPackageError) rethrow;
       throw MiniAppPackageError(
         'PACKAGE_INSTALL_FAILED',
-        'The package could not be written: $error',
+        'The bundle could not be written: $error',
       );
     }
 
@@ -261,12 +285,7 @@ class MiniAppInstaller {
       if (entity is! Directory) continue;
       final name = p.basename(entity.path);
       if (name.endsWith('.staging')) {
-        // A staging directory from a killed process is never a version.
-        try {
-          await entity.delete(recursive: true);
-        } catch (_) {
-          // Nothing depends on this cleanup succeeding.
-        }
+        await MiniAppInstallPaths.deleteQuietly(entity);
         continue;
       }
       if (name != keepVersion && await _readMarker(entity) == null) continue;
@@ -280,17 +299,303 @@ class MiniAppInstaller {
     }
     for (final version in versions) {
       if (keep.contains(version)) continue;
-      try {
-        await Directory(p.join(versionsDir.path, version)).delete(recursive: true);
-      } catch (_) {
-        // A version that cannot be removed stays readable but unlisted.
+      await MiniAppInstallPaths.deleteQuietly(
+        Directory(p.join(versionsDir.path, version)),
+      );
+    }
+  }
+
+  /// Decode, validate and hash one bundle archive.
+  _VerifiedBundle _verifyBundle(Uint8List bytes) {
+    if (bytes.isEmpty) {
+      throw const MiniAppPackageError(
+        'PACKAGE_EMPTY',
+        'The bundle is empty.',
+      );
+    }
+    if (bytes.length > maxArchiveBytes) {
+      throw const MiniAppPackageError(
+        'PACKAGE_TOO_LARGE',
+        'The bundle is larger than 48 MiB.',
+      );
+    }
+
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    } on Object catch (error) {
+      throw MiniAppPackageError('PACKAGE_INVALID', 'Not a valid ZIP: $error');
+    }
+
+    final entries = <String, Uint8List>{};
+    var total = 0;
+    for (final file in archive.files) {
+      if (!file.isFile) continue;
+      final name = file.name.replaceAll(r'\', '/');
+      if (!MiniAppInstallPaths.isSafeRelative(name)) {
+        throw MiniAppPackageError(
+          'PACKAGE_UNSAFE_PATH',
+          'The bundle contains an unsafe path: $name',
+        );
+      }
+      if (entries.length >= maxEntries) {
+        throw const MiniAppPackageError(
+          'PACKAGE_TOO_MANY_FILES',
+          'The bundle contains too many files.',
+        );
+      }
+      final bytes = Uint8List.fromList(file.content as List<int>);
+      if (bytes.length > maxEntryBytes) {
+        throw MiniAppPackageError(
+          'PACKAGE_ENTRY_TOO_LARGE',
+          '$name is too large.',
+        );
+      }
+      total += bytes.length;
+      if (total > maxTotalBytes) {
+        throw const MiniAppPackageError(
+          'PACKAGE_TOO_LARGE',
+          'The bundle expands past its size limit.',
+        );
+      }
+      final extension = name.split('.').last.toLowerCase();
+      if (!_allowedExtensions.contains(extension)) {
+        throw MiniAppPackageError(
+          'PACKAGE_FILE_TYPE',
+          '$name is not a file a bundle may contain.',
+        );
+      }
+      if (entries.containsKey(name.toLowerCase())) {
+        throw MiniAppPackageError(
+          'PACKAGE_DUPLICATE_FILE',
+          '$name appears twice.',
+        );
+      }
+      entries[name] = bytes;
+    }
+
+    final manifestBytes = entries['manifest.json'];
+    if (manifestBytes == null) {
+      throw const MiniAppPackageError(
+        'MANIFEST_MISSING',
+        'The bundle has no manifest.json.',
+      );
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(manifestBytes));
+    } on Object {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'manifest.json is not valid JSON.',
+      );
+    }
+    if (decoded is! Map<String, Object?>) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'manifest.json is not an object.',
+      );
+    }
+    if (decoded['format'] != miniAppBundleFormat ||
+        decoded['formatVersion'] != miniAppBundleFormatVersion) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'manifest.json is not a $miniAppBundleFormat v1 manifest.',
+      );
+    }
+
+    final appId = decoded['appId'];
+    final version = decoded['version'];
+    if (appId is! String || !_appId.hasMatch(appId)) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle has no valid appId.',
+      );
+    }
+    if (version is! String || !_semver.hasMatch(version)) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle has no valid version.',
+      );
+    }
+    final entryPage = decoded['entryPage'];
+    final pages = decoded['pages'];
+    if (entryPage is! String || !_safeRoute(entryPage)) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle has no valid entry page.',
+      );
+    }
+    if (pages is! List || pages.isEmpty) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle declares no pages.',
+      );
+    }
+    final routes = <String>[];
+    for (final page in pages) {
+      if (page is! String || !_safeRoute(page)) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'The bundle declares an unsafe page.',
+        );
+      }
+      routes.add(page);
+    }
+    if (!routes.contains(entryPage)) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The entry page is not one of the declared pages.',
+      );
+    }
+
+    final base = decoded['baseLibrary'];
+    final baseVersion = base is Map<String, Object?> ? base['version'] : null;
+    if (baseVersion is! String || !_semver.hasMatch(baseVersion)) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle does not name its Base Library version.',
+      );
+    }
+    if (baseVersion != runtimeVersion) {
+      throw MiniAppPackageError(
+        'PACKAGE_RUNTIME_INCOMPATIBLE',
+        'The bundle needs Base Library $baseVersion, this app runs '
+            '$runtimeVersion.',
+      );
+    }
+
+    final artifacts = decoded['artifacts'];
+    if (artifacts is! Map<String, Object?> || artifacts.isEmpty) {
+      throw const MiniAppPackageError(
+        'MANIFEST_INVALID',
+        'The bundle lists no artifacts.',
+      );
+    }
+    final files = <MiniAppManifestFile>[];
+    for (final entry in artifacts.entries) {
+      final name = entry.key;
+      if (!MiniAppInstallPaths.isSafeRelative(name)) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'The manifest names an unsafe artifact: $name',
+        );
+      }
+      final digest = entry.value;
+      if (digest is! Map<String, Object?>) {
+        throw const MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'An artifact digest is not an object.',
+        );
+      }
+      final expectedBytes = digest['bytes'];
+      final expectedSha = digest['sha256'];
+      if (expectedBytes is! int ||
+          expectedBytes < 0 ||
+          expectedSha is! String ||
+          !_sha256Hex.hasMatch(expectedSha)) {
+        throw MiniAppPackageError(
+          'MANIFEST_INVALID',
+          'The digest for $name is invalid.',
+        );
+      }
+      final content = entries[name];
+      if (content == null) {
+        throw MiniAppPackageError(
+          'PACKAGE_ARTIFACT_MISSING',
+          'The bundle is missing $name.',
+        );
+      }
+      if (content.length != expectedBytes) {
+        throw MiniAppPackageError(
+          'PACKAGE_HASH_MISMATCH',
+          '$name is ${content.length} bytes, the manifest says '
+              '$expectedBytes.',
+        );
+      }
+      final actual = sha256.convert(content).toString();
+      if (actual != expectedSha) {
+        throw MiniAppPackageError(
+          'PACKAGE_HASH_MISMATCH',
+          '$name does not match its SHA-256.',
+        );
+      }
+      files.add(
+        MiniAppManifestFile(
+          path: name,
+          sha256: expectedSha,
+          bytes: expectedBytes,
+        ),
+      );
+    }
+    for (final name in miniAppBundleRequiredArtifacts) {
+      if (!entries.containsKey(name) || !artifacts.containsKey(name)) {
+        throw MiniAppPackageError(
+          'PACKAGE_ARTIFACT_MISSING',
+          'The bundle does not include $name.',
+        );
       }
     }
+
+    final permissions = decoded['permissions'];
+    final name = decoded['name'];
+    final manifest = MiniAppManifest(
+      appId: appId,
+      version: version,
+      name: name is String && name.trim().isNotEmpty ? name : appId,
+      minRuntimeVersion: baseVersion,
+      entry: entryPage,
+      pages: List<String>.unmodifiable(routes),
+      permissions: permissions is List
+          ? List<String>.unmodifiable(
+              permissions.whereType<String>(),
+            )
+          : const <String>[],
+      qxColorScheme: 'auto',
+      files: List<MiniAppManifestFile>.unmodifiable(files),
+    );
+
+    final content = <String, Uint8List>{};
+    for (final entry in entries.entries) {
+      if (entry.key == 'manifest.json') continue;
+      content[entry.key] = entry.value;
+    }
+    return _VerifiedBundle(
+      manifest: manifest,
+      manifestBytes: manifestBytes,
+      files: content,
+    );
   }
 }
 
+class _VerifiedBundle {
+  const _VerifiedBundle({
+    required this.manifest,
+    required this.manifestBytes,
+    required this.files,
+  });
+
+  final MiniAppManifest manifest;
+  final Uint8List manifestBytes;
+  final Map<String, Uint8List> files;
+}
+
+final RegExp _appId = RegExp(r'^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}$');
+
+bool _safeRoute(String value) {
+  if (value.isEmpty || value.length > 512) return false;
+  if (value.startsWith('/') || value.contains('?') || value.contains('#')) {
+    return false;
+  }
+  if (value.endsWith('.json')) return false;
+  for (final part in value.split('/')) {
+    if (part.isEmpty || part == '.' || part == '..') return false;
+  }
+  return true;
+}
+
 /// A stable hash of what was installed: the manifest's identity and file list.
-String packageFingerprint(VerifiedMiniAppPackage package) {
+String _packageFingerprint(_VerifiedBundle package) {
   final manifest = package.manifest;
   return sha256
       .convert(

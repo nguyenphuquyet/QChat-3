@@ -17,14 +17,12 @@ import { api } from "./api";
 import { translate } from "./i18n";
 import { readProjectMeta, type ProjectBinding } from "./miniapp-project";
 import { applyCompilerDiagnostics } from "./monaco";
-import type { Diagnostic } from "@qchat/miniapp-compiler/diagnostics";
+import type { Diagnostic } from "./diagnostics";
 import {
   absoluteDownloadUrl,
   describeV1Error,
   devChannelLink,
-  getBuild,
   getBuildPackage,
-  isBuildDone,
   listApps,
   listBuilds,
   listProjects,
@@ -123,7 +121,7 @@ type SidecarDiagnostic = Diagnostic;
 interface SidecarBuildResult {
   ok: boolean;
   diagnostics?: SidecarDiagnostic[];
-  outputs?: { view: string; manifest: string; package: string };
+  outputs?: { bundle: string; manifest: string; package: string };
   error?: { code: string; message: string };
   durationMs?: number;
 }
@@ -193,8 +191,6 @@ export interface StudioState {
   sidebarTab: SidebarTab;
   sidebarOpen: boolean;
   bottomOpen: boolean;
-  /** The Simulator panel (real view + service runtimes in the desktop app). */
-  previewOpen: boolean;
 
   buildStatus: "idle" | "running" | "success" | "error";
   buildMessage: string;
@@ -248,7 +244,7 @@ export interface StudioState {
   createProject: (input: NewProjectInput) => Promise<string>;
   /** Write a new page and declare its route in `app.json`. */
   createPage: (route: string, title?: string) => Promise<void>;
-  buildProject: () => Promise<void>;
+  buildProject: (version?: string) => Promise<string | null>;
   /** Stop the running sidecar build; the next build starts cleanly. */
   cancelBuild: () => Promise<void>;
   appendLog: (stream: LogStream, text: string) => void;
@@ -257,7 +253,6 @@ export interface StudioState {
   setSidebarTab: (tab: SidebarTab) => void;
   setSidebarOpen: (open: boolean) => void;
   setBottomOpen: (open: boolean) => void;
-  setPreviewOpen: (open: boolean) => void;
   setCursor: (line: number, column: number) => void;
   createEntry: (parent: string, name: string, directory: boolean) => Promise<void>;
   renameEntry: (path: string, next: string) => Promise<void>;
@@ -284,7 +279,7 @@ export interface StudioState {
   cloudCreateProject: () => Promise<void>;
   /** Write `appId`/`projectId` into `project.config.json`. */
   cloudBind: (projectId: string) => Promise<void>;
-  cloudUploadSource: () => Promise<void>;
+  /** Build locally with the WeChat toolchain and upload the bundle. */
   cloudBuild: (version: string) => Promise<void>;
   cloudRefreshBuilds: () => Promise<void>;
   cloudSelectBuild: (buildId: string) => void;
@@ -334,7 +329,6 @@ export const useStudio = create<StudioState>()(
       sidebarTab: "project",
       sidebarOpen: true,
       bottomOpen: true,
-      previewOpen: true,
 
       buildStatus: "idle",
       buildMessage: "",
@@ -926,11 +920,11 @@ export const useStudio = create<StudioState>()(
         await get().openFile(pagePath);
       },
 
-      async buildProject() {
+      async buildProject(version) {
         const project = get().project;
         const language = get().settings.language;
         if (!project) throw new Error(translate(language, "store.openFirst"));
-        // The compiler reads the files from disk: flush unsaved editors first.
+        // The toolchain reads the files from disk: flush unsaved editors first.
         if (get().settings.autoSave) await get().saveAllDirty();
         set({
           buildStatus: "running",
@@ -950,10 +944,10 @@ export const useStudio = create<StudioState>()(
           const result = await api.buildProject({
             project: project.path,
             appId: project.binding?.appId ?? "",
+            ...(version ? { version } : {}),
             name: project.name,
             node: get().settings.nodePath,
             timeoutSecs: 120,
-            permissions: project.binding?.permissions ?? [],
           });
           if (result.stderr.trim()) get().appendLog("stderr", result.stderr.trim());
           const parsed = parseSidecarResult(result.stdout);
@@ -993,6 +987,7 @@ export const useStudio = create<StudioState>()(
             }),
           });
           if (built) get().appendLog("system", built);
+          return built ?? null;
         } catch (error) {
           set({
             buildStatus: "error",
@@ -1038,10 +1033,6 @@ export const useStudio = create<StudioState>()(
 
       setBottomOpen(open) {
         set({ bottomOpen: open });
-      },
-
-      setPreviewOpen(open) {
-        set({ previewOpen: open });
       },
 
       setCursor(line, column) {
@@ -1351,93 +1342,46 @@ export const useStudio = create<StudioState>()(
         toast.success(translate(language, "cloud.bound"));
       },
 
-      async cloudUploadSource() {
+      async cloudBuild(version) {
         const language = get().settings.language;
         const project = get().project;
         const server = get().cloudServer;
         const projectId = project?.binding?.projectId ?? get().cloudProjectId;
         if (!project) throw new Error(translate(language, "store.openFirst"));
-        if (!server || !projectId) throw new Error(translate(language, "cloud.bindFirst"));
-        if (get().settings.autoSave) await get().saveAllDirty();
-        set({ cloudBusy: true, cloudError: null });
-        try {
-          const archive = await api.createSourceArchive({
-            project: project.path,
-            node: get().settings.nodePath,
-          });
-          const updated = await v1.uploadSource(server, projectId, archive.path);
-          set({
-            cloudProjects: get().cloudProjects.map((item) =>
-              item.id === updated.id ? updated : item,
-            ),
-            cloudProjectId: updated.id,
-          });
-          toast.success(
-            translate(language, "cloud.uploaded", {
-              files: archive.files,
-              size: formatBytes(archive.bytes),
-              sha: archive.sha256.slice(0, 12),
-            }),
-          );
-          await get().cloudLoadBuilds(updated.id);
-        } catch (error) {
-          set({ cloudError: describeV1Error(error) });
-          throw error;
-        } finally {
-          set({ cloudBusy: false });
-        }
-      },
-
-      async cloudBuild(version) {
-        const language = get().settings.language;
-        const server = get().cloudServer;
-        const projectId = get().project?.binding?.projectId ?? get().cloudProjectId;
         if (!server) throw new Error(translate(language, "cloud.signInRequired"));
         if (!projectId) throw new Error(translate(language, "cloud.bindFirst"));
         const trimmed = version.trim();
         if (!isSemver(trimmed)) throw new Error(translate(language, "cloud.invalidVersion"));
         set({ cloudBusy: true, cloudError: null });
         try {
-          let build = await v1.createBuild(server, projectId, trimmed);
-          set({
-            cloudBuilds: [
-              build,
-              ...get().cloudBuilds.filter((item) => item.id !== build.id),
-            ],
-            cloudBuildId: build.id,
-            cloudPackage: null,
-          });
-          const deadline = Date.now() + 180_000;
-          while (!isBuildDone(build) && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-            build = await getBuild(server, build.id);
-            set({
-              cloudBuilds: get().cloudBuilds.map((item) =>
-                item.id === build.id ? build : item,
-              ),
-            });
+          // One publish path: the WeChat toolchain builds the bundle locally,
+          // then the ZIP is uploaded as-is. The server never compiles source.
+          const bundlePath = await get().buildProject(trimmed);
+          if (!bundlePath) {
+            throw new Error(translate(language, "cloud.buildFailed"));
           }
-          if (!isBuildDone(build)) {
-            toast.warning(translate(language, "cloud.buildPending"));
-            return;
+          const published = await v1.uploadBundle(server, projectId, bundlePath);
+          await get().cloudLoadBuilds(projectId);
+          set({ cloudBuildId: published.buildId, cloudPackage: null });
+          const built = get().cloudBuilds.find(
+            (item) => item.id === published.buildId,
+          );
+          if (built) {
+            const pkg = await getBuildPackage(server, built.id);
+            set({ cloudPackage: pkg });
           }
-          if (build.status !== "SUCCEEDED") {
-            const message = build.error?.message ?? translate(language, "cloud.buildFailed");
-            set({
-              cloudError: `${build.error?.code ?? build.status}: ${message}`,
-            });
-            throw new Error(message);
-          }
-          const pkg = await getBuildPackage(server, build.id);
-          set({ cloudPackage: pkg });
-          // A successful build writes the version row; make it the one the
+          // A successful upload writes the version row; make it the one the
           // release form offers next.
           await get().cloudLoadReleaseData();
           const created = get().cloudVersions.find(
-            (item) => item.version === build.version,
+            (item) => item.version === published.version,
           );
           if (created) set({ cloudVersionId: created.id });
-          toast.success(translate(language, "cloud.buildSucceeded", { version: build.version }));
+          toast.success(
+            translate(language, "cloud.buildSucceeded", {
+              version: published.version,
+            }),
+          );
         } catch (error) {
           set({ cloudError: describeV1Error(error) });
           throw error;
@@ -1473,8 +1417,8 @@ export const useStudio = create<StudioState>()(
           throw new Error(translate(language, "cloud.notReady"));
         }
         const destination = await api.pickSaveFile(
-          `${build.appId}-${build.version}.qxpkg`,
-          [{ name: "QChat Mini App", extensions: ["qxpkg"] }],
+          `${build.appId}-${build.version}.zip`,
+          [{ name: "QChat Mini App bundle", extensions: ["zip"] }],
         );
         if (!destination) return;
         set({ cloudBusy: true, cloudError: null });

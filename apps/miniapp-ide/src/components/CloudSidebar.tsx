@@ -28,7 +28,6 @@ import {
   Rocket,
   Server,
   Smartphone,
-  Upload,
   UserRound,
 } from "lucide-react";
 import { useStudio } from "../lib/store";
@@ -170,7 +169,6 @@ export function CloudSidebar() {
   const selectProject = useStudio((state) => state.cloudSelectProject);
   const createProject = useStudio((state) => state.cloudCreateProject);
   const bind = useStudio((state) => state.cloudBind);
-  const upload = useStudio((state) => state.cloudUploadSource);
   const build = useStudio((state) => state.cloudBuild);
   const refreshBuilds = useStudio((state) => state.cloudRefreshBuilds);
   const selectBuild = useStudio((state) => state.cloudSelectBuild);
@@ -202,7 +200,6 @@ export function CloudSidebar() {
 
   const selectedApp = apps.find((item) => item.appId === appId) ?? null;
   const boundProjectId = project?.binding?.projectId ?? projectId ?? null;
-  const boundProject = projects.find((item) => item.id === boundProjectId) ?? null;
   const selectedBuild = builds.find((item) => item.id === buildId) ?? null;
   const selectedVersion =
     versions.find((item) => item.id === versionId) ?? versions[0] ?? null;
@@ -528,37 +525,6 @@ export function CloudSidebar() {
                 ) : null}
               </Card>
             ) : null}
-
-            <Card>
-              <div className="mb-2 flex items-center justify-between">
-                <SectionTitle>{t("cloud.bindingTitle")}</SectionTitle>
-                {boundProject ? (
-                  <span className="max-w-[130px] truncate text-[9px] text-mint-300">
-                    {t("cloud.boundTo", { name: boundProject.name })}
-                  </span>
-                ) : null}
-              </div>
-              <button
-                className="btn btn-primary h-7 w-full text-[10px]"
-                onClick={() => void runAction(() => upload())}
-                disabled={busy || !project || !boundProjectId}
-              >
-                {busy ? <Spinner size={10} /> : <Upload size={10} />} {t("cloud.upload")}
-              </button>
-              <p className="mt-2 text-[9px] leading-4 text-studio-500">
-                {t("cloud.uploadHint")}
-              </p>
-              {boundProject?.source ? (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded bg-black/20 px-2 py-1.5 text-[9px]">
-                  <span className="text-studio-500">
-                    {t("cloud.sourceRevision", { revision: boundProject.source.revision })}
-                  </span>
-                  <span className="font-mono text-studio-300" title={boundProject.source.sha256}>
-                    {formatBytes(boundProject.source.bytes)} · {boundProject.source.sha256.slice(0, 10)}
-                  </span>
-                </div>
-              ) : null}
-            </Card>
 
             <Card>
               <div className="mb-2 flex items-center justify-between">

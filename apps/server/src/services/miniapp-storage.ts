@@ -50,6 +50,9 @@ const SOURCE_KEY =
 /// build's bytes.
 const ARTIFACT_KEY =
   /^artifacts\/[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}\/[0-9a-f-]{36}\/[a-f0-9]{64}\.qxpkg$/;
+/// A WeChat-native bundle: `bundles/<appId>/<buildId>/<sha256>.zip`.
+const BUNDLE_KEY =
+  /^bundles\/[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,7}\/[0-9a-f-]{36}\/[a-f0-9]{64}\.zip$/;
 
 function checkKey(key: string, pattern: RegExp) {
   if (!pattern.test(key)) throw new Error("INVALID_STORAGE_KEY");
@@ -127,6 +130,24 @@ export const deleteArtifact = (key: string) =>
 
 export const readArtifact = (key: string) =>
   readObject(key, ARTIFACT_KEY, "ARTIFACT_NOT_FOUND");
+
+/// WeChat-native bundles (`qchat-miniapp-bundle`). A bundle is an immutable
+/// object keyed by its own digest, just like a compiled package.
+export const putBundle = (key: string, bytes: Buffer) =>
+  putObject(key, BUNDLE_KEY, bytes);
+
+export const deleteBundle = (key: string) => deleteObject(key, BUNDLE_KEY);
+
+export const readBundle = (key: string) =>
+  readObject(key, BUNDLE_KEY, "BUNDLE_NOT_FOUND");
+
+/** Read a published object, accepting either the legacy `.qxpkg` prefix or the
+ * WeChat bundle prefix. The blob route cannot tell which kind a signed link
+ * points at, and the two key shapes are disjoint, so trying both is safe. */
+export async function readPublishedObject(key: string): Promise<Buffer> {
+  if (BUNDLE_KEY.test(key)) return readBundle(key);
+  return readArtifact(key);
+}
 
 function sign(key: string, expiresAt: number) {
   const secret = process.env.MINIAPP_SIGNING_SECRET ?? process.env.JWT_SECRET;

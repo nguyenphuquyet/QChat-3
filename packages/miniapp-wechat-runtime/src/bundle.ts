@@ -4,6 +4,15 @@ import path from "node:path";
 import type { WechatBaseLibrary, WechatToolchain } from "./toolchain.js";
 import { compileApp, type CompiledApp } from "./compiler.js";
 import { buildAppServiceSource } from "./app-service.js";
+import {
+  BUNDLE_FORMAT,
+  BUNDLE_FORMAT_VERSION,
+  parseBundleManifest,
+  type BundleManifest,
+  type FileDigest,
+} from "./bundle-format.js";
+
+export * from "./bundle-format.js";
 
 /**
  * Package a compiled Mini Program into a runnable bundle shared by the IDE and
@@ -23,37 +32,7 @@ import { buildAppServiceSource } from "./app-service.js";
  * and render with `WAWebview.js`, exactly like the IDE does.
  */
 
-export const BUNDLE_FORMAT = "qchat-miniapp-bundle";
-export const BUNDLE_FORMAT_VERSION = 1;
 export const DEFAULT_BUNDLE_DIR = ".qchat-bundle";
-
-export interface FileDigest {
-  bytes: number;
-  sha256: string;
-}
-
-export interface BundleManifest {
-  format: typeof BUNDLE_FORMAT;
-  formatVersion: number;
-  createdAt: string;
-  entryPage: string;
-  pages: string[];
-  components: string[];
-  wxs: string[];
-  baseLibrary: {
-    version: string | null;
-    updateTime: string | null;
-    service: FileDigest & { name: string };
-    webview: FileDigest & { name: string };
-  };
-  toolchain: {
-    devToolsRoot: string;
-    wcc: FileDigest & { name: string };
-    wcsc: FileDigest & { name: string };
-    wxssVersion: string | null;
-  };
-  artifacts: Record<string, FileDigest>;
-}
 
 export interface PackageBundleOptions {
   toolchain: WechatToolchain;
@@ -64,6 +43,10 @@ export interface PackageBundleOptions {
   outDir?: string;
   routes?: string[];
   split?: string;
+  /** Publication identity, written to the manifest for the store. */
+  appId?: string;
+  name?: string;
+  version?: string;
 }
 
 export interface BundleResult {
@@ -149,6 +132,9 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
     format: BUNDLE_FORMAT,
     formatVersion: BUNDLE_FORMAT_VERSION,
     createdAt: new Date().toISOString(),
+    ...(options.appId ? { appId: options.appId } : {}),
+    ...(options.name ? { name: options.name } : {}),
+    ...(options.version ? { version: options.version } : {}),
     entryPage,
     pages: compiled.routes,
     components: compiled.components,
@@ -194,16 +180,5 @@ export function readBundleManifest(
   const file = fs.statSync(dirOrFile).isDirectory()
     ? path.join(dirOrFile, "manifest.json")
     : dirOrFile;
-  const manifest = JSON.parse(
-    fs.readFileSync(file, "utf8"),
-  ) as Partial<BundleManifest>;
-  if (manifest.format !== BUNDLE_FORMAT) {
-    throw new Error(`not a ${BUNDLE_FORMAT} manifest: ${file}`);
-  }
-  if (manifest.formatVersion !== BUNDLE_FORMAT_VERSION) {
-    throw new Error(
-      `unsupported bundle format version ${String(manifest.formatVersion)} in ${file}`,
-    );
-  }
-  return manifest as BundleManifest;
+  return parseBundleManifest(JSON.parse(fs.readFileSync(file, "utf8")));
 }

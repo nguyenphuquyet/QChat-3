@@ -8,12 +8,8 @@ on:
     branches: [main]
     paths:
       - 'apps/miniapp-ide/**'
-      - 'packages/miniapp-compiler/**'
       - 'packages/miniapp-contracts/**'
-      - 'packages/miniapp-service-runtime/**'
-      - 'packages/miniapp-test-harness/**'
-      - 'packages/miniapp-view-runtime/**'
-      - 'packages/miniapp-view-web/**'
+      - 'packages/miniapp-wechat-runtime/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -22,12 +18,8 @@ on:
   pull_request:
     paths:
       - 'apps/miniapp-ide/**'
-      - 'packages/miniapp-compiler/**'
       - 'packages/miniapp-contracts/**'
-      - 'packages/miniapp-service-runtime/**'
-      - 'packages/miniapp-test-harness/**'
-      - 'packages/miniapp-view-runtime/**'
-      - 'packages/miniapp-view-web/**'
+      - 'packages/miniapp-wechat-runtime/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'package.json'
@@ -90,30 +82,7 @@ jobs:
       - name: Verify the bundled build sidecar
         run: |
           corepack pnpm --filter @qchat/miniapp-ide prepare:sidecar
-          node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
-          node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
-          node apps/miniapp-ide/src-tauri/resources/sidecar/source.mjs --help
-          probe="$RUNNER_TEMP/wxml-probe"
-          out="$RUNNER_TEMP/wxml-build"
-          mkdir -p "$probe/pages/index"
-          cat > "$probe/app.json" <<'JSON'
-          {"pages":["pages/index/index"],"window":{"navigationBarTitleText":"Probe"}}
-          JSON
-          printf 'App({});\n' > "$probe/app.js"
-          printf '.page{color:#111}\n' > "$probe/app.wxss"
-          printf '<view class="page">{{title}}</view>\n' > "$probe/pages/index/index.wxml"
-          printf '.page{padding:16rpx}\n' > "$probe/pages/index/index.wxss"
-          printf "Page({data:{title:'Probe'}});\n" > "$probe/pages/index/index.js"
-          printf '{"navigationBarTitleText":"Probe"}\n' > "$probe/pages/index/index.json"
-          node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs \
-            --project "$probe" --app-id qchat.probe --out "$out" | tee "$RUNNER_TEMP/sidecar.json"
-          grep -q '"ok":true' "$RUNNER_TEMP/sidecar.json"
-          test -f "$out/view.json"
-          test -f "$out/qchat.probe-0.0.0-local.qxpkg"
-          node apps/miniapp-ide/src-tauri/resources/sidecar/source.mjs \
-            --project "$probe" --out "$RUNNER_TEMP/source.zip" | tee "$RUNNER_TEMP/source.json"
-          grep -q '"ok":true' "$RUNNER_TEMP/source.json"
-          test -f "$RUNNER_TEMP/source.zip"
+          node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help | grep -q "Usage: build.mjs"
 
   build:
     name: Build ${{ matrix.name }} installer

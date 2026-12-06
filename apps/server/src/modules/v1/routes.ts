@@ -8,7 +8,13 @@
 
 import { redis } from "../../security/rate-limit";
 import { db } from "../../services/db";
-import { deleteSource, putSource, artifactLocation } from "../../services/miniapp-storage";
+import {
+  artifactLocation,
+  deleteBundle,
+  deleteSource,
+  putBundle,
+  putSource,
+} from "../../services/miniapp-storage";
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
 import { adminRoutes } from "./admin/routes";
@@ -23,7 +29,6 @@ import { auditRoutes } from "./audit/routes";
 import { prismaAuditStore } from "./audit/prisma-store";
 import { buildRoutes } from "./builds/routes";
 import { prismaBuildStore } from "./builds/prisma-store";
-import { redisBuildQueue } from "./builds/queue";
 import type { BuildCallerResolver } from "./builds/store";
 import { compatibilityRoutes } from "./compatibility/routes";
 import { contractCompatibilityStore } from "./compatibility/store";
@@ -82,11 +87,12 @@ const resolvePermissionCaller: PermissionCallerResolver = resolveAccountCaller;
 const resolveAnalyticsCaller: AnalyticsCallerResolver = resolveAccountCaller;
 const resolveCrashCaller: CrashCallerResolver = resolveAccountCaller;
 const projectStore = prismaProjectStore({
-  put: putSource,
-  remove: deleteSource,
+  put: async (key, bytes) =>
+    key.startsWith("bundles/") ? putBundle(key, bytes) : putSource(key, bytes),
+  remove: async (key) =>
+    key.startsWith("bundles/") ? deleteBundle(key) : deleteSource(key),
 });
 const buildStore = prismaBuildStore();
-const buildQueue = redisBuildQueue(redis);
 const packageStore = prismaPackageStore();
 const versionStore = prismaVersionStore();
 const releaseStore = prismaReleaseStore();
@@ -126,7 +132,7 @@ export const v1Routes: readonly V1Route[] = [
   ...developerTeamRoutes(prismaDeveloperStore),
   ...appRoutes(appStore, resolveAppCaller),
   ...projectRoutes(projectStore, resolveProjectCaller),
-  ...buildRoutes(buildStore, buildQueue, resolveBuildCaller),
+  ...buildRoutes(buildStore, resolveBuildCaller),
   ...packageRoutes(packageStore, resolvePackageCaller, artifactLocation),
   ...versionRoutes(versionStore, resolveVersionCaller),
   ...releaseRoutes(releaseStore, resolveReleaseCaller),

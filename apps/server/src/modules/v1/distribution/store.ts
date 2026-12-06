@@ -37,6 +37,10 @@ export type StoreLocationResolver = (
 
 /** The manifest fields the store discloses before installation. */
 export type StorePackageView = {
+  /** Only `qchat-miniapp-bundle` is served after the Slice 6 cutover. */
+  format: "qchat-miniapp-bundle";
+  /** The Base Library the bundle was compiled against. */
+  baseLibVersion: string;
   minRuntimeVersion: string;
   entry: string;
   pages: string[];

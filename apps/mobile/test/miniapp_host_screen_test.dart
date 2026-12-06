@@ -1,63 +1,39 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/core/design_system/components.dart';
 import 'package:qchat/features/miniapps_host/miniapp_host_screen.dart';
-import 'package:qchat/features/miniapps_host/miniapp_service_host.dart';
 import 'package:qchat/features/miniapps_store/store_app_icon.dart';
 
 import 'test_app.dart';
 
-/// The platform view is a native surface; the test only needs it to exist so
-/// the chrome above it (the capsule, the starting screen) can be pumped.
-void _mockPlatformViews(WidgetTester tester) {
-  final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(
-    SystemChannels.platform_views,
-    (call) async => call.method == 'create' ? 0 : null,
-  );
-  addTearDown(
-    () => messenger.setMockMethodCallHandler(
-      SystemChannels.platform_views,
-      null,
-    ),
-  );
-}
-
 Future<void> _pumpHost(
   WidgetTester tester, {
   VoidCallback? onAbout,
-  MiniAppPageMeta? pageMeta,
+  bool started = false,
+  String? errorCode,
+  String? errorMessage,
 }) async {
-  // MiniAppWebView picks its platform view from the target platform; the test
-  // host is Windows, which has no view at all.
-  debugDefaultTargetPlatformOverride = TargetPlatform.android;
-  _mockPlatformViews(tester);
   await tester.pumpWidget(
     qchatHarness(
       MiniAppHostScreen(
-        appId: 'qchat.hello',
-        version: '1.2.0',
-        route: 'pages/index/index',
-        sessionId: 'session_test',
-        pageId: 'p1',
         title: 'Hello',
         icon: const StoreAppIcon(
           appId: 'qchat.hello',
           name: 'Hello',
           iconUrl: '',
-          size: 68,
+          size: 50,
         ),
         onAbout: onAbout,
-        pageMeta: pageMeta,
+        started: started,
+        errorCode: errorCode,
+        errorMessage: errorMessage,
+        child: const SizedBox.expand(),
       ),
     ),
   );
-  // Not pumpAndSettle: the starting screen's dot breathes forever while the
-  // page has not announced view.ready.
+  // Not pumpAndSettle: the starting screen's dot orbits forever while the page
+  // has not announced ready.
   await tester.pump();
-  debugDefaultTargetPlatformOverride = null;
 }
 
 void main() {
@@ -94,9 +70,15 @@ void main() {
     expect((second - centre).distance, inInclusiveRange(26, 32));
   });
 
-  testWidgets('the capsule menu reaches the about page and closes', (
-    tester,
-  ) async {
+  testWidgets('a started page drops the starting card', (tester) async {
+    await _pumpHost(tester, started: true);
+
+    expect(find.text('Hello'), findsNothing);
+    expect(find.byKey(const Key('miniAppsStartingDot')), findsNothing);
+    expect(find.byType(QChatCapsule), findsOneWidget);
+  });
+
+  testWidgets('the capsule menu reaches the about page', (tester) async {
     var about = 0;
     await _pumpHost(tester, onAbout: () => about += 1);
 
@@ -115,60 +97,21 @@ void main() {
     expect(about, 1);
   });
 
-  testWidgets('page-meta paints the surface behind the WebView', (tester) async {
-    await _pumpHost(
-      tester,
-      pageMeta: const MiniAppPageMeta(backgroundColor: '#101010'),
-    );
-
-    final box = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
-    expect(box.color, const Color(0xFF101010));
-  });
-
-  testWidgets('page-meta text style names the status bar glyph colour', (
+  testWidgets('a native failure shows the code instead of a blank page', (
     tester,
   ) async {
     await _pumpHost(
       tester,
-      pageMeta: const MiniAppPageMeta(
-        navigationBarBackgroundColor: '#ffffff',
-        navigationBarTextStyle: 'white',
-      ),
+      errorCode: 'LAUNCH_PACKAGE_UNREADABLE',
+      errorMessage: 'The installed bundle has no manifest.json.',
     );
 
-    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
-      find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+    expect(find.text('LAUNCH_PACKAGE_UNREADABLE'), findsOneWidget);
+    expect(
+      find.text('The installed bundle has no manifest.json.'),
+      findsOneWidget,
     );
-    // WeChat names the text, not the bar: white text means light glyphs.
-    expect(region.value.statusBarIconBrightness, Brightness.light);
-  });
-
-  testWidgets('a dark page-meta surface derives light status bar glyphs', (
-    tester,
-  ) async {
-    await _pumpHost(
-      tester,
-      pageMeta: const MiniAppPageMeta(backgroundColor: '#101010'),
-    );
-
-    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
-      find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
-    );
-    expect(region.value.statusBarBrightness, Brightness.dark);
-    expect(region.value.statusBarIconBrightness, Brightness.light);
-  });
-
-  testWidgets('a malformed page-meta colour falls back to the QChat surface', (
-    tester,
-  ) async {
-    await _pumpHost(tester);
-    final fallback = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
-
-    await _pumpHost(
-      tester,
-      pageMeta: const MiniAppPageMeta(backgroundColor: 'not-a-colour'),
-    );
-    final box = tester.widget<ColoredBox>(find.byType(ColoredBox).first);
-    expect(box.color, fallback.color);
+    expect(find.byType(QChatButton), findsOneWidget);
+    expect(find.byKey(const Key('miniAppsStartingDot')), findsNothing);
   });
 }

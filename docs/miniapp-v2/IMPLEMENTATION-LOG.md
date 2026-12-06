@@ -1061,3 +1061,95 @@ pnpm --filter @qchat/miniapp-wechat-runtime test        tests 27 / pass 27 /
 
 Only after such a run can the matrix rows move from `WRITTEN_NOT_RUN` to a
 proven label, and the log must cite the run URL and the job result.
+
+## 12. Slice 6 — final cutover
+
+Slice 6 deletes the independent Mini App runtime and makes the official WeChat
+path the only one end to end.
+
+### 12.1 One publish path: a WeChat bundle ZIP
+
+- `@qchat/miniapp-wechat-runtime` gained the bundle contract
+  (`src/bundle-format.ts`, `src/bundle-archive.ts`, `src/bundle.ts`). A bundle is
+  a directory of compiled files, not a serialized runtime:
+  `manifest.json` (Base Library version, artifact checksum, optional
+  `appId`/`name`/`version`), `app-config.json`, `app-service.js`, `app.wxml.js`,
+  `wxss.comm.js` and the per-page/component `.wxss.js` files.
+- Validation is dependency-free: only `node:crypto` is imported, so the server
+  can validate an upload without pulling `wcc.exe` into the request runtime.
+- The archive writer produces the `<appId>-<version>.zip` the IDE uploads; the
+  reader verifies ZIP structure, manifest membership and the SHA-256 of every
+  entry before the bytes are accepted.
+
+### 12.2 Server: bundle upload replaces the compile queue
+
+- `PUT /api/v1/projects/:id/bundle` accepts the ZIP (48 MiB budget), validates
+  it with `inspectBundle()` and writes, in one transaction, a `SUCCEEDED` build,
+  a `MiniAppPackage` and a `MiniAppVersionState`. There is no `QUEUED`/`RUNNING`
+  row and no compile worker any more; `apps/server/src/modules/v1/builds/store.ts`
+  is read-only history.
+- Upload rules: `format` must be `qchat-miniapp-bundle`, `baseLibVersion` must be
+  one the runtime reports, `version` must be semver (`BUNDLE_VERSION_REQUIRED`)
+  and a manifest `appId` must match the project app (`BUNDLE_APP_MISMATCH`).
+- Distribution serves `format: "qchat-miniapp-bundle"`,
+  `baseLibVersion: "2.25.3"` and the signed download URL. Release permissions
+  come from `MiniApp.requestedPermissions`, not from the ZIP manifest.
+
+### 12.3 Mobile: native WeChat hosts only
+
+- Android and iOS keep `WechatRuntimeHost`, exposed as the platform view
+  `qchat/miniapp/wechat`. Dart starts it with `start` and tears it down with
+  `dispose`; native reports `onReady`, `onError`, `onLog` and `onNavigation`.
+- The installer downloads the bundle, verifies the archive and writes it under
+  `<Application Support>/miniapps`; Dart computes the version directory itself.
+- The old QuickJS/WebView host packages and their assets, fixtures and tests are
+  deleted. `pubspec.yaml` no longer references them.
+
+### 12.4 IDE: build with the official toolchain, publish the ZIP
+
+- `apps/miniapp-ide/sidecar/build.ts` calls `findToolchain`, `resolveBaseLibrary`,
+  `packageBundle` and `writeBundleArchive`; it emits `BundleOutputs`
+  (`bundle`, `manifest`, `package`).
+- `cloudBuild(version)` builds locally, uploads through Rust `v1_upload_bundle`
+  and reloads the Cloud build/package/version lists. `cloudUploadSource`, the
+  source sidecar and the source commands are gone.
+- The simulator UI, `sidecar/simulate.ts`, `scripts/prepare-simulator.mjs` and
+  the Rust simulator commands are removed. Diagnostics are local again
+  (`src/lib/diagnostics.ts`), and project scaffolding lives in
+  `src/lib/project-scaffold.ts`.
+
+### 12.5 Legacy packages deleted
+
+`packages/qchat_miniapp_quickjs`, `packages/qchat_miniapp_webview`,
+`miniapp-compiler`, `miniapp-service-runtime`, `miniapp-view-runtime`,
+`miniapp-view-web`, `miniapp-device-host` and `miniapp-test-harness` are deleted.
+`miniapp-contracts` (the language/SDK contract) and `miniapp-examples-v2`
+(the fixtures) stay. `pnpm-workspace.yaml`, the root `package.json`,
+`tsconfig.json`, the Flutter app, Gradle, Xcode and the workflows reference only
+`packages/miniapp-wechat-runtime`.
+
+### 12.6 Verification
+
+```
+node scripts/check-legacy-removal.mjs     1125 files, 67 allowlisted refs -> OK
+node scripts/check-miniapp-isolation.mjs  5 roots -> OK
+pnpm --filter @qchat/miniapp-wechat-runtime test   34/34 pass
+pnpm test:miniapp                         contracts + wechat-runtime -> OK
+npx tsc --noEmit                          clean
+pnpm --filter @qchat/miniapp-ide typecheck clean
+flutter analyze / flutter test            see the mobile section of the PR
+```
+
+CI for the Slice 5 cutover at commit `96f305d` is green:
+
+- Android release APK: https://github.com/Quyet-Guic/QChat/actions/runs/47619850083
+- iOS release app: https://github.com/Quyet-Guic/QChat/actions/runs/47619850097
+- iOS unsigned IPA: https://github.com/Quyet-Guic/QChat/actions/runs/47620628519
+
+### 12.7 Remaining gap
+
+No physical Android or iPhone has booted a Mini Program through
+`WechatRuntimeHost`. The CI proves compilation, unit tests, APK/IPA packaging and
+asset bytes; it does not prove runtime behaviour on a device or the host bridge
+under a real keyboard, safe area or network policy. The matrix keeps the two
+device-execution rows at `NOT_STARTED`.

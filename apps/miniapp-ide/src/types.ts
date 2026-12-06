@@ -60,11 +60,17 @@ export interface FileStamp {
 }
 
 /** Result of the source sidecar: the deterministic ZIP uploaded to `/api/v1`. */
-export interface SourceArchive {
-  path: string;
-  bytes: number;
+/** The server's answer to `PUT /projects/:id/bundle`. */
+export interface BundlePublish {
+  buildId: string;
+  packageId: string;
+  versionId: string;
+  appId: string;
+  version: string;
   sha256: string;
-  files: number;
+  bytes: number;
+  format: "qchat-miniapp-bundle";
+  baseLibVersion: string;
 }
 
 export interface EditorTab {

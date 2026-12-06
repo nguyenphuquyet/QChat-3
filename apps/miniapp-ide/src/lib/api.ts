@@ -5,12 +5,12 @@ import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { DEFAULT_PROJECTS_FOLDER, joinPath } from "./utils";
 import type {
   Artifact,
+  BundlePublish,
   FileStamp,
   FsEntry,
   NodeInfo,
   ProcessOutput,
   ProjectCandidate,
-  SourceArchive,
 } from "../types";
 
 export function isTauri(): boolean {
@@ -53,8 +53,9 @@ export const api = {
   },
 
   /**
-   * Run the bundled build sidecar: the real compiler, no external CLI. Rust owns
-   * the timeout and the cancel path; the sidecar prints one JSON result.
+   * Run the bundled build sidecar: the real WeChat toolchain, no external CLI.
+   * Rust owns the timeout and the cancel path; the sidecar prints one JSON
+   * result.
    */
   buildProject(input: {
     project: string;
@@ -64,7 +65,6 @@ export const api = {
     out?: string;
     timeoutSecs?: number;
     node?: string;
-    permissions?: readonly string[];
   }): Promise<ProcessOutput> {
     if (!isTauri()) return desktopOnly(undefined as never);
     return invoke<ProcessOutput>("build_project", {
@@ -75,60 +75,12 @@ export const api = {
       name: input.name ?? null,
       out: input.out ?? null,
       timeoutSecs: input.timeoutSecs ?? null,
-      permissions: input.permissions ?? null,
     });
   },
 
   cancelBuild(): Promise<void> {
     if (!isTauri()) return Promise.resolve();
     return invoke<void>("cancel_build");
-  },
-
-  /**
-   * Write the deterministic source archive the upload sends. The sidecar calls
-   * `createSourceArchive` from `@qchat/miniapp-compiler`, so the bytes and the
-   * SHA-256 are the compiler's, not the renderer's.
-   */
-  createSourceArchive(input: {
-    project: string;
-    node?: string;
-    out?: string;
-  }): Promise<SourceArchive> {
-    if (!isTauri()) return desktopOnly(undefined as never);
-    return invoke<SourceArchive>("create_source_archive", {
-      node: input.node ?? "",
-      project: input.project,
-      out: input.out ?? null,
-    });
-  },
-
-  /**
-   * Start the simulator sidecar. Rust owns the process, its stdin and its exit;
-   * messages arrive as `simulator-message` events, one JSON object per line.
-   */
-  startSimulator(input: {
-    project: string;
-    node?: string;
-    route?: string;
-    theme?: "light" | "dark";
-  }): Promise<void> {
-    if (!isTauri()) return desktopOnly(undefined as never);
-    return invoke<void>("start_simulator", {
-      node: input.node ?? "",
-      project: input.project,
-      route: input.route ?? null,
-      theme: input.theme ?? null,
-    });
-  },
-
-  sendSimulator(message: string): Promise<void> {
-    if (!isTauri()) return Promise.resolve();
-    return invoke<void>("send_simulator", { message });
-  },
-
-  stopSimulator(): Promise<void> {
-    if (!isTauri()) return Promise.resolve();
-    return invoke<void>("stop_simulator");
   },
 
   listTree(root: string): Promise<FsEntry[]> {

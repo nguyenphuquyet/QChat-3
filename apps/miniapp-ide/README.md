@@ -1,14 +1,14 @@
 # QChat Mini App Studio
 
-Desktop IDE for native QChat mini apps. A project is a WXML folder (`app.json`,
-`app.js`, `app.wxss`, pages under `pages/*`) built by
-`@qchat/miniapp-compiler`; the IDE never runs an external CLI. The Simulator
-runs the real platform runtimes: the Service Runtime in Node and the View
-Runtime in an iframe, connected by the same bridge envelope a device uses.
+Desktop IDE for native QChat mini programs. A project is a WeChat WXML folder
+(`app.json`, `app.js`, `app.wxss`, pages under `pages/*`) built by the official
+WeChat toolchain through `@qchat/miniapp-wechat-runtime`: Studio runs `wcc`/`wcsc`
+from the installed WeChat DevTools, stages the vendored Base Library 2.25.3, and
+writes a `.zip` bundle. It never ships a rewritten compiler.
 
-Stack: Tauri 2, React 19, Vite 8, Tailwind CSS 4, Monaco Editor 0.57, Zustand,
-`@qchat/miniapp-compiler`, `@qchat/miniapp-service-runtime` and
-`@qchat/miniapp-view-web`.
+Stack: Tauri 2, React 19, Vite 8, Tailwind CSS 4, Monaco Editor 0.57, Zustand and
+`@qchat/miniapp-wechat-runtime` (plus `@qchat/miniapp-contracts` for the language
+catalog).
 
 ## Requirements
 
@@ -17,9 +17,12 @@ Stack: Tauri 2, React 19, Vite 8, Tailwind CSS 4, Monaco Editor 0.57, Zustand,
 - Rust stable and the [Tauri 2 system dependencies](https://v2.tauri.app/start/prerequisites/)
   for desktop builds (`tauri dev` / `tauri build`)
 - WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux
+- WeChat DevTools installed (compiler binaries), or `QCHAT_WECHAT_DEVTOOLS`
+  pointing at its install directory. The Base Library 2.25.3 is vendored in
+  `packages/miniapp-wechat-runtime/runtime`.
 
 The web frontend can be developed without Rust; anything that touches the
-filesystem, a build or the Simulator requires the Tauri shell.
+filesystem, a build or publishing requires the Tauri shell.
 
 ## Quick start
 
@@ -29,20 +32,15 @@ pnpm --filter @qchat/miniapp-ide dev            # UI in a browser, localhost:142
 pnpm --filter @qchat/miniapp-ide tauri dev      # full desktop app
 ```
 
-`tauri dev` and `tauri build` run `prepare:sidecar`, which bundles `build.mjs`,
-`simulate.mjs` and `source.mjs` into `src-tauri/resources/sidecar`. `dev`,
-`build` and `build:web` run `prepare:simulator`, which copies the view bundle
-from `packages/miniapp-view-web/dist` into `public/simulator` and writes the
-iframe page. Neither step needs the framework to be built separately.
+`tauri dev` and `tauri build` run `prepare:sidecar`, which bundles `build.mjs`
+into `src-tauri/resources/sidecar`. The step needs no separate framework build.
 
 ```sh
 pnpm --filter @qchat/miniapp-ide prepare:sidecar
 node apps/miniapp-ide/src-tauri/resources/sidecar/build.mjs --help
-node apps/miniapp-ide/src-tauri/resources/sidecar/simulate.mjs --help
-node apps/miniapp-ide/src-tauri/resources/sidecar/source.mjs --help
 ```
 
-In a browser, filesystem, build and Simulator actions are disabled with a
+In a browser, filesystem, build and publish actions are disabled with a
 "desktop runtime required" message.
 
 ## Projects
@@ -52,17 +50,17 @@ A project is the WXML package folder itself. `app.json` declares `pages` and
 `project.config.json`, the project file WeChat tooling also uses:
 
 - `appId` and `projectId` link the folder to a server app.
-- `permissions` is the declaration used by the next build; it becomes part of
-  the package manifest, not `app.json`.
+- `permissions` is a local declaration kept for the project dialog; the release
+  permissions come from the app's `MiniApp.requestedPermissions` on the server.
 
 Every other key of `project.config.json` is preserved, so a project can also be
-opened in WeChat DevTools, and the compiler never ships the file in a package.
-Build output stays in `.qchat/`, which is a cache: `build/view.json`,
-`manifest.json`, the `.qxpkg`, and the Simulator's storage.
+opened in WeChat DevTools, and the build never ships the file in a bundle.
+Build output stays in `.qchat/`, which is a cache: `build/bundle/`,
+`manifest.json`, `<appId>-<version>.zip`.
 
 The project finder recognises a folder when `app.json` has a `pages` array. The
 display name comes from `window.navigationBarTitleText`, otherwise the folder
-name. A WXML package has no version file: each build takes the version and the
+name. A WeChat project has no version file: the build takes the version and the
 server records it.
 
 ## Features
@@ -70,27 +68,23 @@ server records it.
 - Explorer with create, rename and delete, plus Monaco tabs, unsaved-change
   tracking, auto-save and per-project cursor state.
 - Monaco languages for WXML, WXSS, WXS, JS, TS and JSON, driven by the
-  contracts catalog. Diagnostics from the compiler become markers.
+  contracts catalog. Local syntax diagnostics become markers.
 - Auto-save is on by default: a dirty tab is written after a short idle, when
-  the window loses focus and before every build, so the compiler always reads
-  what is on screen.
+  the window loses focus and before every build.
 - External-edit sync: a 1.5 s stat-based watcher (`file_stamps` +
   `tree_signature` in Rust) keeps tabs, the explorer, artifacts and `app.json`
   in step with edits made by other editors or git.
-- Build (`Ctrl+B` or `F5`): the bundled sidecar runs the real compiler and
-  writes `.qchat/build/view.json`, `manifest.json` and a `.qxpkg`.
-  Builds time out after 120 seconds and can be cancelled.
-- Simulator: the Service Runtime runs in Node, the View Runtime in a same-origin
-  iframe. It navigates declared routes, switches host theme, toggles declared
-  permissions and shows console output. The Inspector has WXML, Data, Storage,
-  API and Render tabs over the live `SampleHost`.
-- Packages panel lists `.qchat/build/*.qxpkg`. Packages are unsigned (ADR 042);
-  the store serves archives built by the server's build worker.
-- Cloud panel signs in to `/api/v1` through Rust, uploads a deterministic source
-  ZIP, queues builds, downloads built packages, publishes releases to
-  `stable|beta|canary|dev`, rolls back, and shows a dev-channel deep link with a
-  QR code. Refresh secrets stay in the OS credential store; access tokens never
-  reach the WebView.
+- Build (`Ctrl+B` or `F5`): the bundled sidecar runs `wcc`/`wcsc`, stages Base
+  Library 2.25.3 and writes `.qchat/build/bundle/`, `manifest.json` and
+  `<appId>-<version>.zip`. Builds time out after 120 seconds and can be
+  cancelled.
+- Packages panel lists the built `.zip` bundles. Bundles are unsigned (ADR 042);
+  the server verifies the manifest and SHA-256 before storing one.
+- Cloud panel signs in to `/api/v1` through Rust, builds locally, uploads the
+  bundle with `PUT /projects/:id/bundle`, downloads stored bundles, publishes
+  releases to `stable|beta|canary|dev`, rolls back, and shows a dev-channel deep
+  link with a QR code. Refresh secrets stay in the OS credential store; access
+  tokens never reach the WebView.
 - Command palette (`Ctrl+K`), resizable panes, output/problems tabs, settings
   and project settings dialogs.
 - Frameless window with a studio-themed title bar, custom window controls and
@@ -102,12 +96,12 @@ server records it.
   repository documents (`docs/compatibility.md`, `docs/ARCHITECTURE.md`,
   `docs/DEPLOYMENT.md`) compiled straight from the repo, searchable and offline.
 
-## Simulator boundaries
+## Runtime verification
 
-The Simulator is **not** device evidence. It runs a desktop WebView and Node,
-not Android/iOS WebView, Flutter, the OS keyboard, safe areas or device network
-policy. Its results are `UNVERIFIED` for any "runs on a device" claim; device
-preview requires the dev channel and a real phone.
+Studio does not emulate a Mini Program. The only way to watch one run is to
+publish the bundle to the `dev` channel and open the deep link on a phone, where
+`WechatRuntimeHost` runs it in the real Android WebView or iOS WKWebView. Studio
+results (build output, local diagnostics) are not device evidence.
 
 ## Settings
 
@@ -161,7 +155,7 @@ same way if a branded header is wanted.
 | `pnpm --filter @qchat/miniapp-ide build`           | Typecheck and build the web bundle                     |
 | `pnpm --filter @qchat/miniapp-ide tauri build`     | Native installers in `src-tauri/target/release/bundle` |
 | `pnpm --filter @qchat/miniapp-ide bundle:windows`  | NSIS `.exe` + MSI installers (Windows only)            |
-| `pnpm --filter @qchat/miniapp-ide prepare:sidecar` | Bundle the build/simulator/source sidecars             |
+| `pnpm --filter @qchat/miniapp-ide prepare:sidecar` | Bundle the build sidecar                            |
 | `python scripts/generate-icons.py <png>`           | Regenerate every app/installer icon from one PNG       |
 
 Windows builds produce both an NSIS `setup.exe` and an MSI package. macOS builds
@@ -170,45 +164,39 @@ tools.
 
 ## CI
 
-`.github/workflows/miniapp-ide.yml` typechecks and builds the frontend, verifies
-the bundled sidecars, runs the source-archive probe, and builds installers on
-Windows, macOS and Ubuntu. It bundles Node, so the runners do not need a
-preinstalled Node for the packaged app. Artifacts are named
-`qchat-miniapp-studio-<os>-<sha>` and kept for 14 days. The Windows artifact
-contains both the NSIS installer and the MSI package. Unsigned macOS and Windows
-builds trigger the usual Gatekeeper/SmartScreen warnings; signing is not
-configured.
+`.github/workflows/miniapp-ide.yml` typechecks and builds the frontend, packs and
+probes the bundled build sidecar, and builds installers on Windows, macOS and
+Ubuntu. It bundles Node, so the runners do not need a preinstalled Node for the
+packaged app. Artifacts are named `qchat-miniapp-studio-<os>-<sha>` and kept for
+14 days. The Windows artifact contains both the NSIS installer and the MSI
+package. Unsigned macOS and Windows builds trigger the usual
+Gatekeeper/SmartScreen warnings; signing is not configured.
 
 ## Layout
 
 ```
 apps/miniapp-ide/
-  sidecar/build.ts      compiler sidecar: view.json, manifest.json, .qxpkg
-  sidecar/simulate.ts   Service Runtime + WXML compiler, JSON-line stdio
-  sidecar/source.ts     deterministic source ZIP for /api/v1 uploads
+  sidecar/build.ts      build sidecar: wcc/wcsc → bundle/, manifest.json, <appId>-<version>.zip
   src/                  React UI, store, Rust bridge, i18n and Monaco setup
   src/assets/fonts/     Bundled Be Vietnam Pro woff2 subsets
   src-tauri/            Rust commands, capabilities, icons and config
   scripts/prepare-sidecar.mjs
-  scripts/prepare-simulator.mjs
   scripts/generate-icons.py
 ```
 
-`src-tauri/src/lib.rs` exposes `detect_node`, `build_project`,
-`create_source_archive`, the Simulator commands, the `/api/v1` commands, tree and
-file CRUD, artifact listing, and `file_stamps` / `tree_signature` for the disk
-watcher. Only the dialog, opener, core path and core window permissions are
-granted.
+`src-tauri/src/lib.rs` exposes `detect_node`, `build_project`, the `/api/v1`
+commands, tree and file CRUD, artifact listing, and `file_stamps` /
+`tree_signature` for the disk watcher. Only the dialog, opener, core path and
+core window permissions are granted.
 
 ## Verification status
 
 - `pnpm --filter @qchat/miniapp-ide typecheck`, `build:web` and the sidecar
-  probes run in the workflow above.
-- `cargo check`, `tauri dev` and installer builds are **unverified on machines
-  without a Rust toolchain**; they run only in the workflow or on a
-  Rust-equipped host.
-- Desktop click-through of the Simulator, cloud releases, rollback and QR is
-  unverified without a running desktop shell.
+  probe run in the workflow above.
+- `cargo check`, `tauri dev` and installer builds run only in the workflow or on
+  a Rust-equipped host.
+- A build needs WeChat DevTools installed; CI does not run the sidecar against
+  real `wcc`/`wcsc` binaries.
 - A live backend upload/review/release run and mobile device execution of a
-  packaged app remain unverified; device evidence is `BLOCKED` until a phone is
-  available.
+  published bundle remain unverified; device evidence is `BLOCKED` until a phone
+  runs it.

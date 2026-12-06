@@ -1,2 +1,0 @@
-<view class="report">{{status}}</view>
-<view wx:for="{{results}}" wx:key="name">{{item.name}} {{item.status}}</view>

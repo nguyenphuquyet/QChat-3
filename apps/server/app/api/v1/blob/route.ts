@@ -1,14 +1,15 @@
 import {
-  readArtifact,
+  readPublishedObject,
   verifyBlobToken,
 } from "../../../../src/services/miniapp-storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/// Compiled `.qxpkg` artifacts are served only through the short-lived HMAC
-/// link returned by `/api/v1`; the signature covers the storage key and its
-/// expiry, so the internal key cannot be rewritten and the link stops working.
+/// Published bundles (`bundles/<appId>/<buildId>/<sha256>.zip`) are served only
+/// through the short-lived HMAC link returned by `/api/v1`; the signature covers
+/// the storage key and its expiry, so the internal key cannot be rewritten and
+/// the link stops working.
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const key = url.searchParams.get("key") ?? "";
@@ -17,13 +18,13 @@ export async function GET(request: Request) {
   if (!verifyBlobToken(key, exp, sig))
     return new Response(null, { status: 403 });
   try {
-    const bytes = await readArtifact(key);
+    const bytes = await readPublishedObject(key);
     return new Response(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Length": String(bytes.length),
         "Cache-Control": "private, max-age=60",
-        "Content-Disposition": 'attachment; filename="miniapp.qxpkg"',
+        "Content-Disposition": 'attachment; filename="miniapp.zip"',
         "X-Content-Type-Options": "nosniff",
       },
     });

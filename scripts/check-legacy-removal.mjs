@@ -117,11 +117,6 @@ const ALLOW = [
     reason: "the delete-only key pattern removes objects that removed builds left behind",
   },
   {
-    path: "packages/miniapp-service-runtime/src/index.ts",
-    tokens: ["qapp"],
-    reason: "a comment states that no new-runtime module imports the legacy QApp code",
-  },
-  {
     path: "tests/v1-projects.test.ts",
     tokens: [".japp"],
     reason: "the test asserts that a legacy package path is rejected as an unsafe source path",

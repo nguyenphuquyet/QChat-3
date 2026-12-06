@@ -1,6 +1,0 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  padding: 32rpx;
-}

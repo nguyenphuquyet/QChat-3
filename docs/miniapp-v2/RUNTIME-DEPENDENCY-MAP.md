@@ -136,7 +136,7 @@ fake runtime.
 
 ---
 
-## 7. Android host mapping (Slice 3 — written, not built)
+## 7. Android host mapping (Slice 3; CI-built in Slice 5)
 
 The runtime dependency moves from the DevTools install to the repository:
 
@@ -168,13 +168,13 @@ APK.
 | Native API contract | `WechatRuntimeBridge.kt` | `getABTestConfig`, `getSystemInfo`, `getNetworkType`, storage, navigation. |
 | Navigation contract | `WechatRuntimeBridge.kt` | Host page stack; `onAppRoute` + `onAppRouteDone`; `navigatorLock` clear. |
 
-Status: the mapping is implemented in source, but **no Android SDK build or
-device run has happened** (log §9.6). This section is a dependency map, not an
-execution claim.
+Status: the mapping compiles, passes the Kotlin unit suite and ships in the release
+APK on `ubuntu-latest` (run 47619850083); no physical device run has happened,
+so this section remains a dependency map, not a device-execution claim.
 
 ---
 
-## 8. iOS host mapping (Slice 4 — written, not built)
+## 8. iOS host mapping (Slice 4; CI-built in Slice 5)
 
 The same vendored runtime is served to a `JSContext` and a `WKWebView` instead of
 two WebViews. SwiftPM cannot reference resources outside the target directory, so
@@ -207,6 +207,7 @@ iOS resources (a test asserts their absence).
 | Navigation contract | `WechatRuntimeBridge.swift` | Host page stack; `onAppRoute` + `onAppRouteDone`; `navigatorLock` clear. |
 | Bundle / runtime URL scheme | `WechatRuntimeSchemeHandler.swift`, `WechatRuntimeAssets.swift` | `qchat-wechat://host|runtime|bundle/…`; no `file://`; path canonicalised under the version dir. |
 
-Status: the mapping is implemented in source, but **no macOS/Swift build or
-device run has happened** (log §10.6). This section is a dependency map, not an
-execution claim.
+Status: the mapping compiles and passes XCTest in `xcodebuild` on `macos-latest`,
+and the release app links the local Swift package (runs 47619850097 and
+47620628519); no physical device run has happened, so this section remains a
+dependency map, not a device-execution claim.

@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { errorMessage } from "./utils";
 
 export async function runAction(
-  action: () => Promise<void>,
+  action: () => Promise<unknown>,
   success?: string,
 ): Promise<boolean> {
   try {

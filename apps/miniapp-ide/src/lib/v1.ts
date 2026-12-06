@@ -9,13 +9,14 @@
  *
  * The endpoints here are the ones Studio needs to bind a folder, ship a build,
  * publish it to a channel and hand the phone a dev-channel preview link:
- * developer session, apps, projects, source upload, builds, the signed package
+ * developer session, apps, projects, bundle upload, builds, the signed package
  * download, versions and releases. Telemetry and admin stay on the web
  * Developer Center (ADR 035).
  */
 
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./api";
+import type { BundlePublish } from "../types";
 
 /** The account label persisted by the IDE. Never contains a token. */
 export interface StudioAccount {
@@ -187,13 +188,6 @@ export interface PublishReleaseInput {
   note?: string;
 }
 
-export interface SourceArchive {
-  path: string;
-  bytes: number;
-  sha256: string;
-  files: number;
-}
-
 export interface DownloadResult {
   path: string;
   bytes: number;
@@ -301,18 +295,18 @@ async function request<T>(
   return unwrap<T>(result);
 }
 
-async function uploadSource(
+async function uploadBundle(
   server: string,
   projectId: string,
-  archivePath: string,
-): Promise<DeveloperProject> {
+  bundlePath: string,
+): Promise<BundlePublish> {
   requireDesktop();
-  const result = await invoke<unknown>("v1_upload_source", {
+  const result = await invoke<unknown>("v1_upload_bundle", {
     server,
     projectId,
-    archivePath,
+    bundlePath,
   });
-  return unwrap<DeveloperProject>(result);
+  return unwrap<BundlePublish>(result);
 }
 
 async function download(
@@ -387,19 +381,6 @@ export async function listBuilds(
     `/api/v1/projects/${encodeURIComponent(projectId)}/builds`,
   );
   return result.items;
-}
-
-export async function createBuild(
-  server: string,
-  projectId: string,
-  version: string,
-): Promise<DeveloperBuild> {
-  return request<DeveloperBuild>(
-    server,
-    "POST",
-    `/api/v1/projects/${encodeURIComponent(projectId)}/builds`,
-    { version },
-  );
 }
 
 export async function getBuild(
@@ -521,14 +502,13 @@ export const v1 = {
   restore,
   logout,
   request,
-  uploadSource,
+  uploadBundle,
   download,
   listApps,
   listProjects,
   createProject,
   getProject,
   listBuilds,
-  createBuild,
   getBuild,
   getBuildPackage,
   listVersions,

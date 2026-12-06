@@ -30,6 +30,8 @@ process.env.WEB_ORIGIN = "https://qchat.example";
 const NOW = "2026-11-29T00:00:00.000Z";
 
 const PKG: StorePackageView = {
+  format: "qchat-miniapp-bundle",
+  baseLibVersion: "2.25.3",
   minRuntimeVersion: "1.4.0",
   entry: "pages/index",
   pages: ["pages/index", "pages/about"],
@@ -133,6 +135,8 @@ function memoryStore() {
         version: target.version,
         cohort,
         package: {
+          format: target.format,
+          baseLibVersion: target.baseLibVersion,
           minRuntimeVersion: target.minRuntimeVersion,
           entry: target.entry,
           pages: target.pages,
@@ -163,6 +167,8 @@ function memoryStore() {
         sha256: target.sha256,
         bytes: target.bytes,
         package: {
+          format: target.format,
+          baseLibVersion: target.baseLibVersion,
           minRuntimeVersion: target.minRuntimeVersion,
           entry: target.entry,
           pages: target.pages,

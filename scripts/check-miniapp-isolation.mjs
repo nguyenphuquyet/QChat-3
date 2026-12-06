@@ -12,14 +12,8 @@ import { join, relative, sep } from "node:path";
 const ROOT = process.cwd();
 const ROOTS = [
   "packages/miniapp-contracts",
-  "packages/miniapp-service-runtime",
-  "packages/miniapp-view-runtime",
-  "packages/miniapp-view-web",
-  "packages/miniapp-compiler",
-  "packages/miniapp-test-harness",
+  "packages/miniapp-wechat-runtime",
   "packages/miniapp-examples-v2",
-  "packages/qchat_miniapp_webview",
-  "packages/qchat_miniapp_quickjs",
   "apps/mobile/lib/features/miniapps_host",
   "apps/server/src/modules/v1",
 ];

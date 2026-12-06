@@ -9,7 +9,6 @@ import {
   FolderOpen,
   Hammer,
   Package,
-  Play,
   RefreshCw,
   TriangleAlert,
 } from "lucide-react";
@@ -85,8 +84,6 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
   const buildProject = useStudio((state) => state.buildProject);
   const refreshArtifacts = useStudio((state) => state.refreshArtifacts);
   const setSidebarTab = useStudio((state) => state.setSidebarTab);
-  const previewOpen = useStudio((state) => state.previewOpen);
-  const setPreviewOpen = useStudio((state) => state.setPreviewOpen);
   const { t, language } = useI18n();
 
   const ready = Boolean(project && node?.ready);
@@ -166,13 +163,6 @@ export function BuildSidebar({ onSettings }: { onSettings: () => void }) {
                   disabled={!ready || running}
                 >
                   <Hammer size={11} /> {t("build.buildPackage")}
-                </button>
-                <button
-                  className={cn("btn h-7 px-2 text-[10.5px]", previewOpen ? "btn-secondary" : "btn-ghost")}
-                  onClick={() => setPreviewOpen(!previewOpen)}
-                  title={t("build.simulatorTitle")}
-                >
-                  <Play size={10} />
                 </button>
               </div>
             </div>

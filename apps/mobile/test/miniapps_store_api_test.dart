@@ -89,7 +89,7 @@ Map<String, dynamic> _downloadJson() => {
   'bytes': 2048,
   'package': _packageJson(),
   'download': {
-    'url': 'https://s3.example/signed/hello.qxpkg?x=1',
+    'url': 'https://s3.example/signed/hello.zip?x=1',
     'expiresAt': '2026-11-30T00:05:00.000Z',
   },
 };

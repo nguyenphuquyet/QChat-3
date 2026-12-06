@@ -19,7 +19,7 @@ use tauri::State;
 const KEYRING_SERVICE: &str = "qchat-miniapp-studio";
 const DEVICE_NAME: &str = "QChat Mini App Studio";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_SOURCE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_BUNDLE_BYTES: u64 = 48 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct V1State {
@@ -481,11 +481,11 @@ pub async fn v1_request(
 }
 
 #[tauri::command]
-pub async fn v1_upload_source(
+pub async fn v1_upload_bundle(
     state: State<'_, V1State>,
     server: String,
     project_id: String,
-    archive_path: String,
+    bundle_path: String,
 ) -> Result<Value, V1Error> {
     let server = normalize_server(&server)?;
     if !project_id
@@ -494,25 +494,25 @@ pub async fn v1_upload_source(
     {
         return Err(V1Error::new("INVALID_PROJECT", "Project id is invalid.", 0));
     }
-    let path = Path::new(&archive_path);
+    let path = Path::new(&bundle_path);
     let metadata = fs::metadata(path).map_err(|error| {
         V1Error::new(
-            "SOURCE_ARCHIVE_MISSING",
-            format!("Cannot read the source archive: {error}"),
+            "BUNDLE_ARCHIVE_MISSING",
+            format!("Cannot read the bundle archive: {error}"),
             0,
         )
     })?;
-    if metadata.len() > MAX_SOURCE_BYTES {
+    if metadata.len() > MAX_BUNDLE_BYTES {
         return Err(V1Error::new(
-            "SOURCE_TOO_LARGE",
-            "The source archive is larger than 8 MB.",
+            "BUNDLE_TOO_LARGE",
+            "The bundle archive is larger than 48 MB.",
             0,
         ));
     }
     let bytes = fs::read(path).map_err(|error| {
         V1Error::new(
-            "SOURCE_ARCHIVE_MISSING",
-            format!("Cannot read the source archive: {error}"),
+            "BUNDLE_ARCHIVE_MISSING",
+            format!("Cannot read the bundle archive: {error}"),
             0,
         )
     })?;
@@ -521,7 +521,7 @@ pub async fn v1_upload_source(
     loop {
         let token = access_token(&state, &client, &server).await?;
         let response = client
-            .put(format!("{server}/api/v1/projects/{project_id}/source"))
+            .put(format!("{server}/api/v1/projects/{project_id}/bundle"))
             .bearer_auth(&token)
             .header(reqwest::header::CONTENT_TYPE, "application/zip")
             .body(bytes.clone())

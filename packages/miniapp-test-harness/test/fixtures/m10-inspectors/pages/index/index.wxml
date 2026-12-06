@@ -1,4 +1,0 @@
-<view class="page">
-  <text class="copied">{{copied}}</text>
-  <button class="copy" bindtap="onCopy">Copy</button>
-</view>
