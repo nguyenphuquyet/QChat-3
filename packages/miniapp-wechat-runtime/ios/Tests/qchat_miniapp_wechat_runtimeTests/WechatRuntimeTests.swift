@@ -220,6 +220,23 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(WechatBundle.normalizeBackground(42), "#FFFFFF")
     }
 
+    func testFindsTheTabRoutesFromTheTabBar() {
+        // Only these pages are kept alive by `switchTab`; every other route
+        // loads a new document.
+        let tabBar: [String: Any] = [
+            "list": [
+                ["pagePath": "pages/home/index"],
+                ["pagePath": "/pages/category/index.html"],
+                ["pagePath": ""]
+            ]
+        ]
+        XCTAssertEqual(
+            WechatBundle.tabRoutes(tabBar),
+            ["pages/home/index", "pages/category/index"]
+        )
+        XCTAssertEqual(WechatBundle.tabRoutes(nil), [])
+    }
+
     func testStampsTheSourceWebviewIdOnAViewSync() {
         // `WAWebview.js` publishes `{enableNTrans:false}` with no id because
         // native transport is off. WAService registers a message-channel client

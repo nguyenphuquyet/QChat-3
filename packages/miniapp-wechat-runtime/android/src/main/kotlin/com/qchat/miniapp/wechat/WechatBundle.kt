@@ -72,6 +72,12 @@ internal data class WechatBundle(
         get() = normalizeBackground(window.optString("backgroundColor"))
 
     /**
+     * Tab pages are the only pages WeChat keeps alive across navigation: a
+     * `switchTab` back to one runs `onShow` instead of reloading the document.
+     */
+    fun isTabPage(route: String): Boolean = tabRoutes(tabBar).contains(route)
+
+    /**
      * The `__wxConfig` both realms read at boot. The service host in
      * `src/service-host.ts` writes the same shape; the fields the official
      * libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are
@@ -141,6 +147,23 @@ internal data class WechatBundle(
         const val WXML = "app.wxml.js"
         const val WXSS_COMM = "wxss.comm.js"
         const val APP_WXSS = "app.wxss.js"
+
+        /**
+         * The routes declared in `tabBar.list[].pagePath`, normalised like any
+         * other route (no leading `/`, no `.html`).
+         */
+        fun tabRoutes(tabBar: JSONObject?): Set<String> {
+            val list = tabBar?.optJSONArray("list") ?: return emptySet()
+            val routes = HashSet<String>()
+            for (index in 0 until list.length()) {
+                val item = list.optJSONObject(index) ?: continue
+                var path = item.optString("pagePath").trim()
+                if (path.startsWith("/")) path = path.substring(1)
+                if (path.endsWith(".html")) path = path.dropLast(5)
+                if (path.isNotEmpty()) routes.add(path)
+            }
+            return routes
+        }
 
         /**
          * Normalise a WeChat colour literal (`#RGB` / `#RRGGBB`) to `#RRGGBB`.

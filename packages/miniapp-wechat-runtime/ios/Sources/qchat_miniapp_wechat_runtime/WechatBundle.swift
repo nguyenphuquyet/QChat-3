@@ -83,6 +83,27 @@ struct WechatBundle {
         WechatBundle.normalizeBackground(window["backgroundColor"])
     }
 
+    /// Tab pages are the only pages WeChat keeps alive across navigation: a
+    /// `switchTab` back to one runs `onShow` instead of reloading the document.
+    func isTabPage(_ route: String) -> Bool {
+        WechatBundle.tabRoutes(tabBar).contains(route)
+    }
+
+    /// The routes declared in `tabBar.list[].pagePath`, normalised like any
+    /// other route (no leading `/`, no `.html`).
+    static func tabRoutes(_ tabBar: [String: Any]?) -> Set<String> {
+        guard let list = tabBar?["list"] as? [[String: Any]] else { return [] }
+        var routes = Set<String>()
+        for item in list {
+            guard var path = item["pagePath"] as? String else { continue }
+            path = path.trimmingCharacters(in: .whitespacesAndNewlines)
+            if path.hasPrefix("/") { path.removeFirst() }
+            if path.hasSuffix(".html") { path.removeLast(5) }
+            if !path.isEmpty { routes.insert(path) }
+        }
+        return routes
+    }
+
     /// Normalise a WeChat colour literal (`#RGB` / `#RRGGBB`) to `#RRGGBB`.
     /// Anything else falls back to white, WeChat's default page colour.
     static func normalizeBackground(_ value: Any?) -> String {

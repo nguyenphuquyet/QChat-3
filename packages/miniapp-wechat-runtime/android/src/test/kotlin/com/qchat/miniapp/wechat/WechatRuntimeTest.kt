@@ -1,6 +1,7 @@
 package com.qchat.miniapp.wechat
 
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -219,6 +220,33 @@ class WechatRuntimeTest {
         assertEquals("#FFFFFF", WechatBundle.normalizeBackground("#ff"))
         assertEquals("#FFFFFF", WechatBundle.normalizeBackground("#GGGGGG"))
         assertEquals("#FFFFFF", WechatBundle.normalizeBackground(null))
+    }
+
+    @Test
+    fun `finds the tab routes from the tab bar`() {
+        // Only these pages are kept alive by `switchTab`; every other route
+        // loads a new document.
+        val tabBar = JSONObject().put(
+            "list",
+            JSONArray()
+                .put(JSONObject().put("pagePath", "pages/home/index"))
+                .put(JSONObject().put("pagePath", "/pages/category/index.html"))
+                .put(JSONObject().put("pagePath", "")),
+        )
+        assertEquals(
+            setOf("pages/home/index", "pages/category/index"),
+            WechatBundle.tabRoutes(tabBar),
+        )
+        assertEquals(emptySet<String>(), WechatBundle.tabRoutes(null))
+    }
+
+    @Test
+    fun `recognises the page-data events that can paint a frame`() {
+        assertTrue(WechatViewHost.isPaintTrigger("appDataChange"))
+        assertTrue(WechatViewHost.isPaintTrigger("custom_event_vdSyncBatch"))
+        assertTrue(WechatViewHost.isPaintTrigger("vdSync"))
+        assertFalse(WechatViewHost.isPaintTrigger("jsbridge:ACK"))
+        assertFalse(WechatViewHost.isPaintTrigger("onAppRoute"))
     }
 
     @Test

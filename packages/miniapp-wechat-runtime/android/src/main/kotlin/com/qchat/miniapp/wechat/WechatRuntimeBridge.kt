@@ -56,6 +56,22 @@ internal class WechatRuntimeBridge(
     // pages. Iteration is weakly consistent, which is what the relay wants.
     private val views = java.util.concurrent.ConcurrentHashMap<Int, WechatViewHost>()
     private val stack = ArrayList<PageEntry>()
+
+    /**
+     * Tab pages stay alive after `switchTab`, exactly like WeChat: their
+     * WebView, DOM, scroll position and page instance survive, and switching
+     * back is a z-order change plus `onShow`, not a reload. Guarded by the
+     * [stack] monitor.
+     */
+    private val tabRouteIds = HashMap<String, Int>()
+
+    /**
+     * Views covering a page that is still loading. They are raised above it
+     * and only dismissed (faded out) once the successor paints its first
+     * frame, so the screen never shows a blank layer. Main thread only.
+     */
+    private val held = ArrayList<HeldView>()
+    private var heldToken = 0
     private var nextWebviewId = 2
     private var service: WechatServiceHost? = null
     private var launched = false
@@ -81,10 +97,17 @@ internal class WechatRuntimeBridge(
     fun dispose() {
         if (disposed) return
         disposed = true
-        synchronized(stack) { stack.clear() }
+        synchronized(stack) {
+            stack.clear()
+            tabRouteIds.clear()
+        }
         runOnMain {
             for (view in views.values) view.dispose()
             views.clear()
+            val pending = held.toList()
+            held.clear()
+            heldToken++
+            for (item in pending) item.view.dispose()
         }
         service?.dispose()
         service = null
@@ -134,7 +157,10 @@ internal class WechatRuntimeBridge(
         if (disposed || launched) return
         launched = true
         val entry = PageEntry(bundle.entryPage, 1, JSONObject())
-        synchronized(stack) { stack.add(entry) }
+        synchronized(stack) {
+            stack.add(entry)
+            if (bundle.isTabPage(entry.route)) tabRouteIds[entry.route] = entry.webviewId
+        }
         openPage(entry, "appLaunch")
     }
 
@@ -152,6 +178,17 @@ internal class WechatRuntimeBridge(
                 stack.firstOrNull { it.webviewId == webviewId }?.route
             } ?: return
             listener.onPageReady(route, webviewId)
+        }
+
+        override fun onPainted(webviewId: Int) {
+            runOnMain {
+                val top = synchronized(stack) { stack.lastOrNull()?.webviewId }
+                // Only the page on top of the stack may dismiss the frame it
+                // replaced.
+                if (top == webviewId && held.isNotEmpty()) {
+                    dismissHeld(heldToken)
+                }
+            }
         }
 
         override fun onInvoke(
@@ -229,6 +266,13 @@ internal class WechatRuntimeBridge(
             views[entry.webviewId] = view
             view.boot()
             container?.let { view.attach(it) }
+            // The incoming page is the newest child; the held frame has to stay
+            // above it until the new one paints.
+            raiseHeld()
+        } else {
+            // Returning to a page that is still alive (`navigateBack`): the
+            // document is already there, it only has to be visible again.
+            viewFor(entry.webviewId)?.show(container)
         }
         deliverRoute(entry, openType)
         listener.onNavigation(entry.route, entry.webviewId)
@@ -264,21 +308,6 @@ internal class WechatRuntimeBridge(
             for (entry in removed) {
                 views.remove(entry.webviewId)?.dispose()
             }
-        }
-    }
-
-    private fun closeAllViews() {
-        val entries = synchronized(stack) {
-            val copy = stack.toList()
-            stack.clear()
-            copy
-        }
-        runOnMain {
-            for (entry in entries) {
-                views.remove(entry.webviewId)?.dispose()
-            }
-            for (view in views.values) view.dispose()
-            views.clear()
         }
     }
 
@@ -523,13 +552,189 @@ internal class WechatRuntimeBridge(
             )
         }
         val (route, query) = parsed
-        closeAllViews()
-        val id = nextWebviewId++
-        val entry = PageEntry(route, id, query)
-        synchronized(stack) { stack.add(entry) }
-        main.post { openPage(entry, type) }
+        if (type == "switchTab") return switchTab(route, query)
+
+        val outgoing = ArrayList<WechatViewHost>()
+        val outgoingIds = ArrayList<Int>()
+        val entry = synchronized(stack) {
+            // `redirectTo` / `reLaunch` replace the document, so the pages they
+            // close are gone for good and drop out of the tab cache.
+            for ((id, view) in views) {
+                outgoingIds.add(id)
+                outgoing.add(view)
+            }
+            views.clear()
+            stack.clear()
+            tabRouteIds.clear()
+            val created = PageEntry(route, nextWebviewId++, query)
+            stack.add(created)
+            created
+        }
+        main.post {
+            if (!disposed) {
+                holdOutgoing(outgoing, outgoingIds)
+                openPage(entry, type)
+            }
+        }
         return JSONObject().put("errMsg", "$type:ok")
     }
+
+    /**
+     * `switchTab`: bring a cached tab back, or load it for the first time.
+     *
+     * WeChat keeps every tab page alive. Reusing its webviewId means the
+     * service finds the existing page instance and runs `onHide`/`onShow`
+     * instead of `onLoad`, so the tab keeps its scroll position and data and
+     * appears instantly. Only the first visit to a tab loads a document; that
+     * one is covered by the outgoing frame until it paints.
+     */
+    private fun switchTab(route: String, query: JSONObject): JSONObject {
+        val outgoing = ArrayList<WechatViewHost>()
+        val outgoingIds = ArrayList<Int>()
+        var entry: PageEntry? = null
+        var reuse = false
+        synchronized(stack) {
+            if (disposed) {
+                return JSONObject().put("errMsg", "switchTab:fail host is disposed")
+            }
+            for (page in stack) {
+                val view = views[page.webviewId] ?: continue
+                outgoing.add(view)
+                outgoingIds.add(page.webviewId)
+            }
+            stack.clear()
+            val cached = tabRouteIds[route]
+            if (cached != null && views[cached] != null) {
+                entry = PageEntry(route, cached, query)
+                reuse = true
+            } else {
+                val id = nextWebviewId++
+                tabRouteIds[route] = id
+                entry = PageEntry(route, id, query)
+            }
+            stack.add(entry!!)
+        }
+        val target = entry ?: return JSONObject().put("errMsg", "switchTab:fail")
+        main.post {
+            if (!disposed) {
+                if (reuse) {
+                    showTab(target, outgoing, outgoingIds)
+                } else {
+                    holdOutgoing(outgoing, outgoingIds)
+                    openPage(target, "switchTab")
+                }
+            }
+        }
+        return JSONObject().put("errMsg", "switchTab:ok")
+    }
+
+    /**
+     * Main thread only. Re-show a cached tab page. There is nothing to fade: the
+     * document is already rendered, and the service only has to run `onShow`.
+     */
+    private fun showTab(
+        entry: PageEntry,
+        others: List<WechatViewHost>,
+        otherIds: List<Int>,
+    ) {
+        if (!isTop(entry.webviewId)) return
+        finishHeld()
+        // `switchTab` closes every non-tab page above the entry.
+        for (index in others.indices) {
+            if (!isCached(otherIds[index])) {
+                dropView(otherIds[index], others[index])
+            }
+        }
+        val cached = synchronized(stack) { HashMap(tabRouteIds) }
+        for (id in cached.values) {
+            if (id != entry.webviewId) viewFor(id)?.hide()
+        }
+        viewFor(entry.webviewId)?.show(container)
+        deliverRoute(entry, "switchTab")
+        listener.onNavigation(entry.route, entry.webviewId)
+    }
+
+    /** Main thread only. Raise the outgoing frames above a page that loads. */
+    private fun holdOutgoing(outgoing: List<WechatViewHost>, ids: List<Int>) {
+        // A previous transition is covered by the frames held now.
+        finishHeld()
+
+        val parent = container
+        if (parent == null || outgoing.isEmpty()) {
+            for (index in outgoing.indices) dropView(ids[index], outgoing[index])
+            return
+        }
+
+        val token = ++heldToken
+        for (index in outgoing.indices) {
+            val view = outgoing[index]
+            view.hold(parent)
+            held.add(HeldView(view, ids[index]))
+        }
+        // If the successor never paints (a broken page, a lost route), the old
+        // frame must not stay forever: fade it out after a short grace period.
+        main.postDelayed({ dismissHeld(token) }, HOLD_FALLBACK_MS)
+    }
+
+    /** Main thread only. Drop whatever is held without animating. */
+    private fun finishHeld() {
+        val items = held.toList()
+        held.clear()
+        for (item in items) {
+            if (isCached(item.webviewId) && viewFor(item.webviewId) === item.view) {
+                item.view.hide()
+            } else {
+                dropView(item.webviewId, item.view)
+            }
+        }
+    }
+
+    /**
+     * Main thread only. Cross-fade the held frames out, revealing the page that
+     * painted underneath. Cached tab pages are parked (their DOM and state
+     * survive); everything else is disposed.
+     */
+    private fun dismissHeld(token: Int) {
+        if (token != heldToken) return
+        val items = held.toList()
+        held.clear()
+        for (item in items) {
+            item.view.fadeOut {
+                if (isCached(item.webviewId) &&
+                    viewFor(item.webviewId) === item.view
+                ) {
+                    item.view.hide()
+                } else {
+                    dropView(item.webviewId, item.view)
+                }
+            }
+        }
+    }
+
+    /** Main thread only. Raised after the incoming page attaches. */
+    private fun raiseHeld() {
+        val parent = container ?: return
+        for (item in held) item.view.hold(parent)
+    }
+
+    private fun viewFor(webviewId: Int): WechatViewHost? = views[webviewId]
+
+    private fun isCached(webviewId: Int): Boolean =
+        synchronized(stack) { tabRouteIds.values.contains(webviewId) }
+
+    private fun isTop(webviewId: Int): Boolean =
+        synchronized(stack) { stack.lastOrNull()?.webviewId == webviewId }
+
+    /** Main thread only. Forget a view and tear it down. */
+    private fun dropView(webviewId: Int, view: WechatViewHost) {
+        if (views[webviewId] === view) views.remove(webviewId)
+        view.dispose()
+    }
+
+    private data class HeldView(
+        val view: WechatViewHost,
+        val webviewId: Int,
+    )
 
     private fun parseRouteUrl(raw: String): Pair<String, JSONObject>? {
         var url = raw.trim()
@@ -570,6 +775,12 @@ internal class WechatRuntimeBridge(
 
     internal companion object {
         const val ACK_DELAY_MS = 10L
+
+        /**
+         * How long a held tab frame may cover the incoming page when the new
+         * view never reports `painted`.
+         */
+        const val HOLD_FALLBACK_MS = 2_500L
 
         /**
          * The service-side `jsbridge:SYNC` for a view that published its own.
