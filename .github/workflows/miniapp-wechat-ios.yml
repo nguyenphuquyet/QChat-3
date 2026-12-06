@@ -1,0 +1,323 @@
+name: Mini App WeChat runtime (iOS)
+
+# Compiles and tests the iOS half of the official-WeChat-runtime tier on a macOS
+# runner:
+#   1. the Swift package in packages/miniapp-wechat-runtime/ios, with
+#      `xcodebuild` rather than `swift build`, because the sources import UIKit
+#      and WebKit (a macOS `swift build` would target the Mac host and fail);
+#   2. the CocoaPods spec, which the app itself does not use (the app is
+#      SwiftPM-only and has no ios/Podfile) but which is shipped for pod
+#      consumers;
+#   3. the Flutter simulator app, which links the local Swift package, then
+#      asserts the four vendored runtime files are in the built Runner.app
+#      byte-identical to runtime/2.25.3 and that wcc.exe / wcsc.exe are absent.
+#
+# The workflow is written, not proven: see
+# docs/miniapp-v2/IMPLEMENTATION-LOG.md section 11. No result is claimed until
+# GitHub Actions has actually run it on this branch.
+
+on:
+  push:
+    # Same branch scope as flutter.yml. The release branch is verified with
+    # workflow_dispatch, so pushing this workflow to release/v1.0.6 does not
+    # start a run that the log cannot report on.
+    branches: [main, 'feat/**']
+    paths:
+      - 'packages/miniapp-wechat-runtime/**'
+      - 'apps/mobile/ios/**'
+      - 'apps/mobile/pubspec.yaml'
+      - 'apps/mobile/pubspec.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/miniapp-wechat-ios.yml'
+  pull_request:
+    paths:
+      - 'packages/miniapp-wechat-runtime/**'
+      - 'apps/mobile/ios/**'
+      - 'apps/mobile/pubspec.yaml'
+      - 'apps/mobile/pubspec.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/miniapp-wechat-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: miniapp-wechat-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  swift-package:
+    name: Swift package build, XCTest and podspec
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: packages/miniapp-wechat-runtime/ios
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          swift --version || true
+
+      - name: Detect the package schemes
+        id: detect
+        run: |
+          set -euo pipefail
+          xcodebuild -list -json > "$RUNNER_TEMP/wechat-spm-list.json"
+          python3 - "$RUNNER_TEMP/wechat-spm-list.json" "$GITHUB_ENV" <<'PY'
+          import json
+          import sys
+
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          container = data.get("package") or data.get("project") or data.get("workspace") or {}
+          schemes = container.get("schemes") or []
+          package_name = "qchat-miniapp-wechat-runtime"
+
+          if not schemes:
+              sys.exit("xcodebuild -list returned no schemes for the package")
+
+          if package_name in schemes:
+              build_scheme = package_name
+          else:
+              candidates = [s for s in schemes if not s.lower().endswith("tests")]
+              build_scheme = candidates[0] if candidates else schemes[0]
+
+          # SwiftPM generates one scheme per product; for a single-product
+          # package that scheme also runs the test targets (the `swift test`
+          # equivalent). A dedicated *Tests scheme is only a fallback.
+          test_schemes = [s for s in schemes if s.lower().endswith("tests")]
+          if package_name in schemes:
+              test_scheme = package_name
+          elif test_schemes:
+              test_scheme = test_schemes[0]
+          else:
+              test_scheme = build_scheme
+
+          print("schemes: " + ", ".join(schemes))
+          print(f"build scheme: {build_scheme}")
+          print(f"test scheme : {test_scheme}")
+          with open(sys.argv[2], "a", encoding="utf-8") as env:
+              env.write(f"WECHAT_SPM_SCHEME={build_scheme}\n")
+              env.write(f"WECHAT_SPM_TEST_SCHEME={test_scheme}\n")
+          PY
+
+      - name: Pick an available iOS simulator
+        id: simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/wechat-simulators.json"
+          python3 - "$RUNNER_TEMP/wechat-simulators.json" "$GITHUB_ENV" <<'PY'
+          import json
+          import sys
+
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          chosen = None
+          for runtime, devices in sorted(data.get("devices", {}).items()):
+              if "iOS" not in runtime:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable", True) and device.get("name", "").startswith("iPhone"):
+                      chosen = device
+                      break
+              if chosen:
+                  break
+
+          if not chosen:
+              sys.exit("no available iPhone simulator found on this runner")
+
+          print(f"simulator: {chosen['name']} ({chosen['udid']})")
+          with open(sys.argv[2], "a", encoding="utf-8") as env:
+              env.write(f"WECHAT_SIMULATOR_UDID={chosen['udid']}\n")
+          PY
+
+      - name: Build the Swift package for the iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -scheme "$WECHAT_SPM_SCHEME" \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/wechat-spm-derived" \
+            build 2>&1 | tee "$RUNNER_TEMP/wechat-spm-build.log"
+
+      - name: Run the package XCTest suite in the simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -scheme "$WECHAT_SPM_TEST_SCHEME" \
+            -destination "platform=iOS Simulator,id=$WECHAT_SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/wechat-spm-derived" \
+            test 2>&1 | tee "$RUNNER_TEMP/wechat-spm-test.log"
+
+      - name: Lint the podspec
+        # `pod lib lint` (not `pod install`) because the app is SwiftPM-only and
+        # contains no Podfile. It compiles the sources again through CocoaPods,
+        # which is what validates the globs and the resource list.
+        run: |
+          set -euo pipefail
+          if ! command -v pod >/dev/null 2>&1; then
+            gem install cocoapods --no-document
+            export PATH="$(ruby -e 'print Gem.bindir'):$PATH"
+          fi
+          pod --version
+          pod lib lint qchat_miniapp_wechat_runtime.podspec \
+            --allow-warnings \
+            --platforms=ios \
+            2>&1 | tee "$RUNNER_TEMP/wechat-pod-lint.log"
+
+      - name: Upload Swift, XCTest and podspec logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qchat-wechat-ios-swift-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/wechat-spm-build.log
+            ${{ runner.temp }}/wechat-spm-test.log
+            ${{ runner.temp }}/wechat-pod-lint.log
+            ${{ runner.temp }}/wechat-spm-list.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  ios-app:
+    name: Flutter simulator app with the linked Swift package
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      API_URL: ${{ vars.API_URL || 'https://chat.nguyenphuquyet.online/api' }}
+      REALTIME_URL: ${{ vars.REALTIME_URL || 'https://chat.nguyenphuquyet.online' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Patch ONNX Runtime Extensions download URL
+        run: bash tool/patch_onnxruntime_spm.sh
+
+      - name: Build the simulator app
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/wechat-ios-simulator.log"
+          # Same one-retry policy as flutter.yml: `macos-latest` intermittently
+          # fails an unsigned build in builtin-RegisterExecutionPolicyException
+          # for plugin resource bundles (STATUS.md section 22.34).
+          for attempt in 1 2; do
+            echo "::group::Simulator build, attempt $attempt"
+            if flutter build ios --simulator --debug --no-codesign \
+              --dart-define="API_URL=$API_URL" \
+              --dart-define="REALTIME_URL=$REALTIME_URL" \
+              2>&1 | tee "$LOG"; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" = "2" ]; then
+              exit 1
+            fi
+            echo "::warning title=Simulator build::attempt $attempt failed; retrying once"
+          done
+
+      - name: Verify the app bundle carries the runtime and no desktop compiler
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+
+          app = pathlib.Path("build/ios/iphonesimulator/Runner.app")
+          canonical = pathlib.Path(
+              "../../packages/miniapp-wechat-runtime/runtime/2.25.3"
+          )
+          required = [
+              "WAService.js",
+              "WAWebview.js",
+              "WAVersion.json",
+              "runtime-manifest.json",
+          ]
+
+          if not app.is_dir():
+              sys.exit(f"app bundle not found: {app}")
+
+          files = [p for p in app.rglob("*") if p.is_file()]
+          errors = []
+          seen = {name: [] for name in required}
+
+          for path in files:
+              parts = path.parts
+              if (
+                  len(parts) >= 3
+                  and parts[-2] == "2.25.3"
+                  and parts[-3] == "WechatRuntime"
+                  and path.name in seen
+              ):
+                  seen[path.name].append(path)
+
+          for name in required:
+              copies = seen[name]
+              if not copies:
+                  errors.append(f"missing from Runner.app: WechatRuntime/2.25.3/{name}")
+                  continue
+              expected = hashlib.sha256((canonical / name).read_bytes()).hexdigest()
+              for copy in copies:
+                  actual = hashlib.sha256(copy.read_bytes()).hexdigest()
+                  if actual != expected:
+                      errors.append(f"{copy} SHA-256 {actual} != {expected}")
+
+          for path in files:
+              if path.name.lower() in ("wcc.exe", "wcsc.exe"):
+                  errors.append(f"desktop compiler packaged: {path}")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+
+          print("Runner.app runtime assets verified:", ", ".join(required))
+          for name in required:
+              print(f"  {name}: {len(seen[name])} copy/copies")
+          PY
+
+      - name: Package the simulator app with permissions preserved
+        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphonesimulator/Runner.app build/ios/qchat-wechat-ios-simulator.zip
+
+      - name: Upload the simulator app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qchat-wechat-ios-simulator-${{ github.sha }}
+          path: apps/mobile/build/ios/qchat-wechat-ios-simulator.zip
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload the simulator build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qchat-wechat-ios-app-logs-${{ github.sha }}
+          path: ${{ runner.temp }}/wechat-ios-simulator.log
+          if-no-files-found: warn
+          retention-days: 14

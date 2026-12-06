@@ -845,3 +845,202 @@ not been opened by Xcode.
   Flutter shell does not display it yet.
 - **Real native APIs.** Same scope as Android: only the probes the framework
   needs; no network/media/file/socket natives, no NTrans.
+
+## 11. Slice 5 - GitHub Actions CI for both native hosts
+
+Slice 5 adds two workflows that build and test the official-runtime tier on
+GitHub-hosted runners. The vendored Base Library, the Android Kotlin host, the
+iOS Swift host and the existing independent runtime are unchanged.
+
+**Status: written, not run.** These workflows have never executed on GitHub
+Actions, so they are not evidence that the Kotlin or Swift host builds, that the
+APK contains the runtime, or that the simulator app links the Swift package. The
+compatibility matrix keeps both CI rows `WRITTEN_NOT_RUN` until a real run URL
+exists.
+
+### 11.1 Files
+
+| File                                                   | Runner  | What it does                                                              |
+| ------------------------------------------------------ | ------- | ------------------------------------------------------------------------- |
+| `.github/workflows/miniapp-wechat-android.yml`         | Linux   | TypeScript checks/tests, Kotlin unit tests, debug APK + APK asset checks    |
+| `.github/workflows/miniapp-wechat-ios.yml`             | macOS   | Swift package build + XCTest, podspec lint, simulator app + bundle checks |
+
+Triggers (both workflows): `workflow_dispatch`, `push` to `main` or `feat/**`,
+and `pull_request`, when the changed paths match the workflow itself or the code
+it builds:
+
+- Android: `packages/miniapp-wechat-runtime/**`, `apps/mobile/android/**`,
+  `apps/mobile/pubspec.yaml`, `apps/mobile/pubspec.lock`, `package.json`,
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`.
+- iOS: `packages/miniapp-wechat-runtime/**`, `apps/mobile/ios/**`,
+  `apps/mobile/pubspec.yaml`, `apps/mobile/pubspec.lock`, `package.json`,
+  `pnpm-lock.yaml`.
+
+Both use `permissions: contents: read` and a `concurrency` group keyed by
+`github.ref`, matching `flutter.yml` and `server.yml`. Release branches
+(`release/v1.0.6` included) are verified with `workflow_dispatch`; the push
+filter deliberately excludes them so that pushing these workflow files does not
+start a run whose result this log cannot cite.
+
+### 11.2 Android workflow
+
+Two jobs on `ubuntu-latest`:
+
+1. `node` - pnpm 10.11.0 and Node 24 (same versions as `server.yml`), then
+   `pnpm install --frozen-lockfile`,
+   `pnpm --filter @qchat/miniapp-wechat-runtime typecheck` and
+   `pnpm --filter @qchat/miniapp-wechat-runtime test`.
+   On Linux, `findToolchain()` finds no DevTools `wcc.exe`/`wcsc.exe`, so the
+   compile-dependent tests register as skipped (`test(..., { skip }, ...)`),
+   not as failures. The rest still run: `runtime/2.25.3` bytes and SHA-256,
+   repo runtime resolution, the iOS resource parity test and the view-host
+   protocol contract.
+2. `android` - JDK 17 (temurin), `android-actions/setup-android` with
+   `platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358` and
+   `cmake;3.22.1` (matching Flutter 3.47.7's `compileSdkVersion`/`ndkVersion`),
+   Flutter 3.47.7, and Gradle caching.
+
+   Steps, in order:
+
+   - `flutter pub get --enforce-lockfile`.
+   - `flutter build apk --debug` with the same `API_URL`/`REALTIME_URL`
+     `--dart-define` defaults as `flutter.yml`.
+   - A Python check of `build/app/outputs/flutter-apk/app-debug.apk`: the four
+     files (`WAService.js`, `WAWebview.js`, `WAVersion.json`,
+     `runtime-manifest.json`) must exist at
+     `assets/qchat-wechat-runtime/2.25.3/`, each byte-identical (SHA-256) to
+     `packages/miniapp-wechat-runtime/runtime/2.25.3/`, and no entry may be
+     named `wcc.exe` or `wcsc.exe` (case-insensitive).
+   - `./gradlew :miniapp_wechat_runtime:testDebugUnitTest
+     :miniapp_wechat_runtime:assembleDebug --no-daemon --stacktrace`.
+   - Upload the APK and the Gradle test reports (both `if: always()`).
+
+   The APK build deliberately runs first. `apps/mobile/android` does not track
+   `gradlew`, `gradlew.bat` or `gradle/wrapper/gradle-wrapper.jar` (they are in
+   its `.gitignore`), and `settings.gradle.kts` reads `flutter.sdk` from
+   `local.properties`. `flutter build apk` calls
+   `GradleUtils.injectGradleWrapperIfNeeded` and `updateLocalProperties`, so the
+   wrapper and `local.properties` exist before the explicit `./gradlew` call.
+   Running `./gradlew` first would fail on a fresh checkout.
+
+### 11.3 iOS workflow
+
+Two jobs on `macos-latest`, both selecting the latest stable Xcode with
+`maxim-lobanov/setup-xcode@v1`:
+
+1. `swift-package` (working directory `packages/miniapp-wechat-runtime/ios`):
+   - `xcodebuild -list -json` detects the available schemes. The workflow uses
+     the `qchat-miniapp-wechat-runtime` product scheme for both build and test:
+     SwiftPM generates one scheme per product, and for this single-product
+     package it includes the test target (the `swift test` equivalent). A
+     `*Tests` scheme is only a fallback when the product scheme is absent.
+   - `xcrun simctl list devices available --json` picks the first available
+     iPhone simulator; the UDID is passed to `xcodebuild test` as a concrete
+     destination.
+   - `xcodebuild build -scheme <build> -destination 'generic/platform=iOS
+     Simulator'`.
+   - `xcodebuild test -scheme <test> -destination 'platform=iOS
+     Simulator,id=<udid>'`.
+     The package is built with `xcodebuild` rather than `swift build`/`swift
+     test` because the sources import `UIKit` and `WebKit`; a plain SwiftPM build
+     compiles for the macOS host, where those modules do not exist.
+   - `pod lib lint qchat_miniapp_wechat_runtime.podspec --allow-warnings
+     --platforms=ios`, installing CocoaPods first only if `pod` is missing.
+     `pod lib lint` rather than `pod install` because the app is SwiftPM-only and
+     has no `ios/Podfile`. The lint validates the spec, compiles the Swift
+     sources and checks the four resource files exist. The podspec's
+     `swift_version` is `5.0` (the language mode used for the CocoaPods build);
+     `Package.swift` keeps `swift-tools-version: 5.9`.
+   - Upload the build, test, lint logs and the scheme list (`if: always()`).
+
+2. `ios-app` (working directory `apps/mobile`):
+   - Flutter 3.47.7, `flutter pub get --enforce-lockfile`, and
+     `bash tool/patch_onnxruntime_spm.sh` (the same ONNX Runtime Extensions URL
+     patch `flutter.yml` needs).
+   - `flutter build ios --simulator --debug --no-codesign`, with the same
+     one-retry policy as `flutter.yml` for the intermittent
+     `builtin-RegisterExecutionPolicyException` failure.
+   - A Python check of `build/ios/iphonesimulator/Runner.app`: it searches the
+     whole bundle for `WechatRuntime/2.25.3/<name>` (the SwiftPM resource bundle
+     name is not assumed), requires one copy of each of the four files, verifies
+     every copy's SHA-256 against `runtime/2.25.3`, and fails on any
+     `wcc.exe`/`wcsc.exe`.
+   - `ditto` zips `Runner.app` with resource forks/permissions preserved, then
+     uploads the zip and the build log (`if: always()`).
+
+The podspec lint does not exercise the pod's runtime resource lookup. The pod is
+a secondary packaging path for CocoaPods consumers; the QChat app links the
+local Swift package and never loads the pod. Passing lint is not evidence that a
+pod consumer can boot the runtime.
+
+### 11.4 What a passing run would prove
+
+Android: the TypeScript package passes on Linux; the Kotlin host compiles and
+its JVM tests pass under AGP 9.1.0/Kotlin 2.4.0/Gradle 9.3.1; the debug APK
+builds with the vendored 2.25.3 runtime staged under `assets/qchat-wechat-runtime`
+and ships no desktop compiler. It would **not** prove the runtime boots on a
+device.
+
+iOS: the Swift host compiles for the iOS Simulator SDK, the XCTest contract
+suite passes, the CocoaPods spec lints, the Flutter app links the local Swift
+package, and the built `Runner.app` carries byte-identical runtime resources
+with no desktop compiler. It would **not** prove either base library boots in
+`JSContext`/`WKWebView`; that needs a device or simulator run of the host
+itself, which no slice has done yet.
+
+### 11.5 Local validation performed
+
+No runner was available, so only the workflow files themselves were checked:
+
+```
+python -c "yaml.safe_load(...)" on both workflows        -> parsed
+bash -n on every `run:` block (Git Bash)                  -> no syntax errors
+python -m py_compile on every embedded Python heredoc     -> no syntax errors
+```
+
+The two bundle verifiers were also executed against synthetic layouts built from
+the real `runtime/2.25.3` bytes:
+
+- a fake APK with the four assets at the expected prefix passed; adding a
+  `wcc.exe` asset failed with `desktop compiler packaged`;
+- a fake `Runner.app` with `.../WechatRuntime/2.25.3/<name>` passed; adding a
+  `wcsc.exe` anywhere in the bundle failed.
+
+The package checks still pass with the environment override removed:
+
+```
+pnpm --filter @qchat/miniapp-wechat-runtime typecheck   (clean)
+pnpm --filter @qchat/miniapp-wechat-runtime test        tests 27 / pass 27 /
+                                                        fail 0 / skipped 0
+```
+
+### 11.6 Not run, and why
+
+- As of this commit there is no GitHub Actions run, so there is no run URL, no
+  artifact and no runner log. `WRITTEN_NOT_RUN` is the honest label. The push
+  filter excludes `release/v1.0.6`, so pushing these files does not start one;
+  use `workflow_dispatch` when a run is wanted.
+- This machine is Windows: no Android SDK, no Gradle wrapper, no macOS, Xcode,
+  `xcodebuild` or `pod`. The Kotlin compile, the APK, the Swift compile, the
+  XCTest suite, `pod lib lint` and the simulator app were not executed here.
+- Workflow correctness against real runners is therefore unproven. The first
+  run may surface a Kotlin/Swift compile error or a runner toolchain difference;
+  that would be a finding, not a surprise, and the workflow is the tool that
+  reports it.
+
+### 11.7 How to trigger and inspect
+
+- Automatic: push to `main`/`feat/**` or open a pull request touching the paths
+  in 11.1.
+- Manual: Actions -> "Mini App WeChat runtime (Android)" or "Mini App WeChat
+  runtime (iOS)" -> Run workflow -> branch `release/v1.0.6`.
+- CLI:
+  `gh workflow run miniapp-wechat-android.yml --ref release/v1.0.6`,
+  `gh workflow run miniapp-wechat-ios.yml --ref release/v1.0.6`,
+  `gh run list --workflow=miniapp-wechat-android.yml`.
+- Artifacts: `qchat-wechat-android-debug-<sha>`,
+  `qchat-wechat-android-reports-<sha>`, `qchat-wechat-ios-swift-<sha>`,
+  `qchat-wechat-ios-simulator-<sha>`, `qchat-wechat-ios-app-logs-<sha>`.
+
+Only after such a run can the matrix rows move from `WRITTEN_NOT_RUN` to a
+proven label, and the log must cite the run URL and the job result.

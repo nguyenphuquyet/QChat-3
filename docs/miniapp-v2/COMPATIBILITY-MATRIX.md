@@ -89,6 +89,8 @@ The matrix describes the **official-runtime tier**
 | Xcode app wiring (local Swift package)          | `WRITTEN_NOT_RUN`       | `XCLocalSwiftPackageReference` + product dependency + frameworks build file; project not opened in Xcode (log §10.5). |
 | XCTest suite (`WechatRuntimeTests.swift`)       | `WRITTEN_NOT_RUN`       | Pure contracts only; `swift test`/`xcodebuild test` impossible here (log §10.6). |
 | Device host (iOS) execution                     | `NOT_STARTED`           | Swift host written but no macOS build or device run.  |
+| Android CI workflow (`miniapp-wechat-android.yml`) | `WRITTEN_NOT_RUN`      | TypeScript checks, Kotlin tests and debug APK; YAML/shell/Python syntax-checked locally, never executed on Actions (log §11.5). |
+| iOS CI workflow (`miniapp-wechat-ios.yml`)         | `WRITTEN_NOT_RUN`      | Swift build/XCTest, podspec lint and simulator app; YAML/shell/Python syntax-checked locally, never executed on Actions (log §11.5). |
 
 ---
 
@@ -111,3 +113,7 @@ The matrix describes the **official-runtime tier**
   blocker is recorded in the implementation log §10.6. The JavaScriptCore DOM
   shim and the `WKWebView` page shell have never executed against the real 2.25.3
   base libraries.
+- The CI workflows are **written, not run**. No GitHub Actions run exists for
+  `miniapp-wechat-android.yml` or `miniapp-wechat-ios.yml`, so no runner log,
+  artifact or green check is evidence. Only YAML/shell/Python syntax and the two
+  bundle verifiers were checked locally (log §11.5).

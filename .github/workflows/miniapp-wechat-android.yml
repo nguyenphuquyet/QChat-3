@@ -1,0 +1,212 @@
+name: Mini App WeChat runtime (Android)
+
+# Builds the official-WeChat-runtime tier on a Linux runner:
+#   1. the TypeScript package (vendored 2.25.3 checksums + protocol tests; the
+#      wcc/wcsc compilers are Windows .exe files, so compiler-dependent tests
+#      skip cleanly on Linux instead of failing);
+#   2. the Kotlin host unit tests and library assembly;
+#   3. the Flutter debug APK, then asserts the four vendored runtime files are in
+#      the APK assets, byte-identical to runtime/2.25.3, and that wcc.exe /
+#      wcsc.exe are not packaged.
+#
+# The workflow is written, not proven: see
+# docs/miniapp-v2/IMPLEMENTATION-LOG.md section 11. No result is claimed until
+# GitHub Actions has actually run it on this branch.
+
+on:
+  push:
+    # Same branch scope as flutter.yml. The release branch is verified with
+    # workflow_dispatch, so pushing this workflow to release/v1.0.6 does not
+    # start a run that the log cannot report on.
+    branches: [main, 'feat/**']
+    paths:
+      - 'packages/miniapp-wechat-runtime/**'
+      - 'apps/mobile/android/**'
+      - 'apps/mobile/pubspec.yaml'
+      - 'apps/mobile/pubspec.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/miniapp-wechat-android.yml'
+  pull_request:
+    paths:
+      - 'packages/miniapp-wechat-runtime/**'
+      - 'apps/mobile/android/**'
+      - 'apps/mobile/pubspec.yaml'
+      - 'apps/mobile/pubspec.lock'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/miniapp-wechat-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: miniapp-wechat-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '10.11.0'
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  node:
+    name: TypeScript checks and runtime checksums
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck the runtime package
+        run: pnpm --filter @qchat/miniapp-wechat-runtime typecheck
+
+      - name: Test the runtime package
+        # On Linux findToolchain() returns null (no DevTools .exe files), so the
+        # compile-dependent tests are reported as skipped and every pure test
+        # still runs: runtime-manifest bytes/SHA-256, repo runtime resolution,
+        # the iOS resource parity check and the view-host protocol contract.
+        run: pnpm --filter @qchat/miniapp-wechat-runtime test
+
+  android:
+    name: Kotlin host tests and debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      API_URL: ${{ vars.API_URL || 'https://chat.nguyenphuquyet.online/api' }}
+      REALTIME_URL: ${{ vars.REALTIME_URL || 'https://chat.nguyenphuquyet.online' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;28.2.13676358
+            cmake;3.22.1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Enable Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build the debug APK
+        run: |
+          set -o pipefail
+          flutter build apk --debug \
+            --dart-define="API_URL=$API_URL" \
+            --dart-define="REALTIME_URL=$REALTIME_URL" \
+            2>&1 | tee "$RUNNER_TEMP/apk-build.log"
+
+      - name: Verify the APK carries the vendored runtime and no desktop compiler
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+          import zipfile
+
+          apk = pathlib.Path("build/app/outputs/flutter-apk/app-debug.apk")
+          prefix = "assets/qchat-wechat-runtime/2.25.3/"
+          required = [
+              "WAService.js",
+              "WAWebview.js",
+              "WAVersion.json",
+              "runtime-manifest.json",
+          ]
+          canonical = pathlib.Path(
+              "../../packages/miniapp-wechat-runtime/runtime/2.25.3"
+          )
+
+          if not apk.is_file():
+              sys.exit(f"APK not found: {apk}")
+
+          errors = []
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+              for name in required:
+                  entry = prefix + name
+                  if entry not in names:
+                      errors.append(f"missing from APK: {entry}")
+                      continue
+                  expected = hashlib.sha256(
+                      (canonical / name).read_bytes()
+                  ).hexdigest()
+                  actual = hashlib.sha256(archive.read(entry)).hexdigest()
+                  if actual != expected:
+                      errors.append(f"{entry} SHA-256 {actual} != {expected}")
+
+              for name in names:
+                  base = name.rsplit("/", 1)[-1].lower()
+                  if base in ("wcc.exe", "wcsc.exe"):
+                      errors.append(f"desktop compiler packaged: {name}")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print("APK runtime assets verified:", ", ".join(required))
+          PY
+
+      # `flutter build apk` injects the Gradle wrapper that is gitignored, so the
+      # wrapper and android/local.properties exist by the time these run.
+      - name: Kotlin host unit tests and library assembly
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew \
+            :miniapp_wechat_runtime:testDebugUnitTest \
+            :miniapp_wechat_runtime:assembleDebug \
+            --no-daemon --stacktrace
+
+      - name: Upload the debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qchat-wechat-android-debug-${{ github.sha }}
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Gradle test reports and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qchat-wechat-android-reports-${{ github.sha }}
+          path: |
+            apps/mobile/build/miniapp_wechat_runtime/reports/tests/**
+            apps/mobile/build/miniapp_wechat_runtime/test-results/**
+            ${{ runner.temp }}/apk-build.log
+          if-no-files-found: warn
+          retention-days: 14
