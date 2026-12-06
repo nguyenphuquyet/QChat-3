@@ -441,7 +441,7 @@ internal class WechatRuntimeBridge(
         val id = resources.getIdentifier("status_bar_height", "dimen", "android")
         val pixels = if (id > 0) resources.getDimensionPixelSize(id) else 0
         val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
-        return pixels / density
+        return pixels / density.toDouble()
     }
 
     // ---- host-owned navigation ---------------------------------------------

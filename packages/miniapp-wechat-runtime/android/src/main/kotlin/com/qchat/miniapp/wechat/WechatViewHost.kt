@@ -159,7 +159,9 @@ internal class WechatViewHost(
                     // host document, i.e. to the asset-loader origin root.
                     // Serve those from the bundle root before the prefixed
                     // handlers, matching the DevTools package root.
-                    rootAssets.handle(url.path)?.let { return it }
+                    url.path?.let { path ->
+                        rootAssets.handle(path)?.let { return it }
+                    }
                     return loader.shouldInterceptRequest(url) ?: notFound()
                 }
                 if (url.scheme == "data" || url.scheme == "about" || url.scheme == "blob") {
