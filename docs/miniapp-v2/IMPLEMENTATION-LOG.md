@@ -1165,6 +1165,10 @@ CI for the cutover at commit `2822c2d` is green:
 - Server tests + Docker image: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632184147
 - Mini App Studio installers: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632187996
 
+The packaged-runtime fix at `2e88d9b` re-ran Studio (all three installers green)
+and logs `wechat runtime 2.25.3` from `src-tauri/resources/wechat-runtime`:
+https://github.com/nguyenphuquyet/QChat-3/actions/runs/47636282404
+
 ### 12.7 Remaining gap
 
 No physical Android or iPhone has booted a Mini Program through
