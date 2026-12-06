@@ -103,12 +103,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
-            ndk;28.2.13676358
-            cmake;3.22.1
+          # One line, space separated. setup-android splits this input on spaces
+          # and hands each entry to `sdkmanager` separately, so a YAML block
+          # scalar (newlines) is passed through as a single invalid package id.
+          packages: >-
+            platform-tools platforms;android-36 build-tools;36.0.0
+            ndk;28.2.13676358 cmake;3.22.1
 
       - uses: subosito/flutter-action@v2
         with:
@@ -205,8 +205,8 @@ jobs:
         with:
           name: qchat-wechat-android-reports-${{ github.sha }}
           path: |
-            apps/mobile/build/miniapp_wechat_runtime/reports/tests/**
-            apps/mobile/build/miniapp_wechat_runtime/test-results/**
+            packages/miniapp-wechat-runtime/android/build/reports/tests/**
+            packages/miniapp-wechat-runtime/android/build/test-results/**
             ${{ runner.temp }}/apk-build.log
           if-no-files-found: warn
           retention-days: 14
