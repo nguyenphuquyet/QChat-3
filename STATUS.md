@@ -6243,3 +6243,54 @@ stopped existing in Slice 6 and would otherwise crash-loop.
   media and admin.
 - `UNVERIFIED`: a real bundle upload. It needs a developer session and a Studio
   build, and the smoke test creates no developer account.
+
+### 22.43 The iPhone white page and the hub's store failure - 2026-12-06
+
+After the Slice 6 iPhone build the owner reported two failures: a Mini Program
+opened to a white page under the QChat capsule, and the hub refresh ended with
+`PACKAGE_MANIFEST_INVALID` while recents and utilities still showed `Novel` and
+`API TEST`.
+
+The hub failure was a read-side bug in `prisma-store.ts`, not corrupt data
+across the catalogue. Three `PUBLISHED` apps (`apitest.quyet`,
+`coffeego.quyet`, `qchat.demo`) still had a `stable` release whose
+`MiniAppPackage.manifest` is the retired `qxpkg` format. `list()` called
+`packageView()` for every visible row and threw on the first one, so one old row
+took down the whole listing; the phone then showed its saved catalogue. A
+legacy stable release is now projected as hidden, exactly like a suspended app:
+omitted from the listing, `APP_NOT_FOUND` on detail and download. A current
+`qchat-miniapp-bundle` with a bad field still fails loudly.
+`tests/v1-store.test.ts` covers both the surviving listing and the hidden
+detail/download, and ADR 031 §5 records the exception.
+
+The white page had two causes on both platforms:
+
+- The service answers `onAppRoute` before the page document exists. The native
+  bridge delivered `COMPONENT_DEF` / `appDataChange` with `evaluateJavascript`
+  against the previous document, where `__qchatDeliver` does not exist, so the
+  first frame's publishes were silently dropped. `WechatViewHost` now queues
+  deliveries natively until `didFinish` (iOS) / `onPageFinished` (Android) and
+  flushes them in order; the JS `buffered` queue only starts after the page
+  exists and could not catch this race.
+- `onReady` was emitted immediately after `start()` returned, so Dart removed
+  the starting card before any page could have loaded. Both hosts forward
+  `onPageReady(route:webviewId:)` from the page document, and the platform views
+  emit `onReady` only then. `_MiniAppSessionScreen` arms a 25-second watchdog,
+  keeps the last 40 host log lines, and reports `LAUNCH_TIMEOUT` with the last
+  eight instead of showing a white screen forever.
+
+The server hotfix is deployed as `qchat-backend:20261206-88acb32` at
+`/opt/qchat` (checkout `88acb32`); the previous `20261206-b000731` image is the
+rollback. `GET /api/health` returns `{"ok":true}` and the store route answers
+`401 UNAUTHORIZED` without a session. A read-only run of `prismaStoreStore.list()`
+inside the container returns only `novel.quyet` 1.0.1, and `detail()` for
+`apitest.quyet`, `coffeego.quyet` and `qchat.demo` is `APP_NOT_FOUND`.
+`UNVERIFIED`: the owner's physical iPhone has not yet run the new IPA, so the
+native queue and the watchdog are covered by CI builds and the host contracts,
+not by a successful on-device first frame.
+
+CI at `88acb32`: Flutter run 47646023348 is green (analyze/test, web, APK, debug
+APK + WebView-host test, iOS simulator, unsigned iOS IPA) and Server run
+47646026964 is green. Artifacts: `qchat-ios-unsigned-88acb32…` (33.4 MiB),
+`qchat-ios-simulator-…` (114.7 MiB), `qchat-android-…` (98.5 MiB),
+`qchat-android-debug-…` (172.5 MiB), `qchat-web-…` (20.6 MiB).

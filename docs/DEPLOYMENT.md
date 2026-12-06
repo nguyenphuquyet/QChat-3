@@ -283,6 +283,18 @@ Backups taken first: `/opt/qchat/backups/qchat-20261206-102935-pre-b000731.dump`
 without a body; a real upload still needs a developer session and a Studio
 build.
 
+Later on 2026-12-06 the checkout moved to `88acb32` and the stack to
+`qchat-backend:20261206-88acb32`. This is the store hotfix: a `stable` release
+whose package is still `qxpkg` is hidden instead of making
+`GET /api/v1/store/apps` answer `PACKAGE_MANIFEST_INVALID` for every user. The
+image was built on the VPS from `88acb32`; `.env` pins that tag and
+`qchat-backend:20261206-b000731` is the rollback. No migration ran. `curl
+http://172.17.0.1:3210/api/health` returns `{"ok":true}`, the server container is
+healthy, and the store route answers `401 UNAUTHORIZED` without a session. A
+read-only `prismaStoreStore.list()` inside the container returns only
+`novel.quyet` 1.0.1; the legacy `apitest.quyet`, `coffeego.quyet` and
+`qchat.demo` releases are `APP_NOT_FOUND`.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
