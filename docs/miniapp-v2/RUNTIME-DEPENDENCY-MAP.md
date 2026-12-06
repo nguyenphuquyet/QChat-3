@@ -169,7 +169,7 @@ APK.
 | Navigation contract | `WechatRuntimeBridge.kt` | Host page stack; `onAppRoute` + `onAppRouteDone`; `navigatorLock` clear. |
 
 Status: the mapping compiles, passes the Kotlin unit suite and ships in the release
-APK on `ubuntu-latest` (run 47619850083); no physical device run has happened,
+APK on `ubuntu-latest` (run 47633202413); no physical device run has happened,
 so this section remains a dependency map, not a device-execution claim.
 
 ---
@@ -208,6 +208,6 @@ iOS resources (a test asserts their absence).
 | Bundle / runtime URL scheme | `WechatRuntimeSchemeHandler.swift`, `WechatRuntimeAssets.swift` | `qchat-wechat://host|runtime|bundle/…`; no `file://`; path canonicalised under the version dir. |
 
 Status: the mapping compiles and passes XCTest in `xcodebuild` on `macos-latest`,
-and the release app links the local Swift package (runs 47619850097 and
-47620628519); no physical device run has happened, so this section remains a
-dependency map, not a device-execution claim.
+and the release app links the local Swift package (run 47632137140); no physical
+device run has happened, so this section remains a dependency map, not a
+device-execution claim.

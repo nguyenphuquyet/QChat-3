@@ -76,22 +76,22 @@ The matrix describes the **official-runtime tier**
 | Host-owned page stack + route events| `VERIFIED_WITH_ADAPTER` | `navigateTo`/`Back`/`redirect`/`reLaunch`/`switchTab` deliver `onAppRoute`/`onAppRouteDone` (log §8.4). |
 | Shared bundle manifest (Base Library + digests) | `VERIFIED_STANDALONE` | `manifest.json`/`app-config.json`/`app-service.js` with SHA-256 (log §8.1). |
 | Vendored 2.25.3 runtime + checksum verification | `VERIFIED_IN_QCHAT`     | `runtime/2.25.3/`; bytes/SHA-256 verified by 4 new tests with the env override unset (log §9.1–9.3). |
-| Android service host (`WechatServiceHost.kt`)   | `VERIFIED_IN_CI`        | Compiled and exercised by `:miniapp_wechat_runtime:testDebugUnitTest` on the Android runner (run 47619850083). |
-| Android view host (`WechatViewHost.kt`)         | `VERIFIED_IN_CI`        | Visible WebView, `WeixinJSBridge`, id stamping and page-init compiled into the release APK (run 47619850083). |
-| Android relay / dispatcher / page stack         | `VERIFIED_IN_CI`        | SYNC/ACK, publish routing, native APIs and route events pass the Kotlin unit suite (run 47619850083). |
-| Gradle runtime asset packaging                  | `VERIFIED_IN_CI`        | The release APK contains the four runtime assets and the installed bundle prefix; the CI step asserts bytes/SHA-256 (run 47619850083). |
+| Android service host (`WechatServiceHost.kt`)   | `VERIFIED_IN_CI`        | Compiled and exercised by `:miniapp_wechat_runtime:testDebugUnitTest` on the Android runner (run 47633202413). |
+| Android view host (`WechatViewHost.kt`)         | `VERIFIED_IN_CI`        | Visible WebView, `WeixinJSBridge`, id stamping and page-init compiled into the release APK (run 47633202413). |
+| Android relay / dispatcher / page stack         | `VERIFIED_IN_CI`        | SYNC/ACK, publish routing, native APIs and route events pass the Kotlin unit suite (run 47633202413). |
+| Gradle runtime asset packaging                  | `VERIFIED_IN_CI`        | The release APK contains the four runtime assets and the installed bundle prefix; the CI step asserts bytes/SHA-256 (run 47633202413). |
 | Device host (Android) execution                 | `NOT_STARTED`           | The host builds and passes JVM tests, but no physical Android device has run a Mini Program yet. |
 | iOS packaged runtime parity (SwiftPM resources) | `VERIFIED_IN_QCHAT`     | `test/ios-runtime.test.ts` hashes every file in `ios/…/Resources/WechatRuntime/2.25.3` against `runtime/2.25.3`; bytes/SHA-256 match, no `wcc.exe`/`wcsc.exe` copied (log §10.2). |
-| iOS service host (`WechatServiceHost.swift`)    | `VERIFIED_IN_CI`        | `JSContext` + `JSExport` + native timer/DOM shim compiled by `xcodebuild build` on the macOS runner (run 47619850097). |
-| iOS view host (`WechatViewHost.swift`)          | `VERIFIED_IN_CI`        | `WKWebView` + `WKScriptMessageHandler` + page-init compiled into `Runner.app` (run 47619850097). |
-| iOS scheme handler / relay / dispatcher         | `VERIFIED_IN_CI`        | `WKURLSchemeHandler`, SYNC/ACK, publish routing, native APIs and page stack pass the Swift test target (run 47619850097). |
-| iOS storage (`WechatStorage.swift`)             | `VERIFIED_IN_CI`        | Namespaced `UserDefaults` JSON round-trip passes XCTest on the macOS runner (run 47619850097). |
-| Swift Package Manager resource packaging        | `VERIFIED_IN_CI`        | `Package.swift` declares `.copy("Resources/WechatRuntime")`; the CI step hashes the resources inside the built app (run 47619850097). |
-| Xcode app wiring (local Swift package)          | `VERIFIED_IN_CI`        | `XCLocalSwiftPackageReference` + product dependency + frameworks build file resolve in `xcodebuild` (run 47619850097). |
-| XCTest suite (`WechatRuntimeTests.swift`)       | `VERIFIED_IN_CI`        | Pure contracts run through `xcodebuild test` on the macOS runner (run 47619850097). |
+| iOS service host (`WechatServiceHost.swift`)    | `VERIFIED_IN_CI`        | `JSContext` + `JSExport` + native timer/DOM shim compiled by `xcodebuild build` on the macOS runner (run 47632137140). |
+| iOS view host (`WechatViewHost.swift`)          | `VERIFIED_IN_CI`        | `WKWebView` + `WKScriptMessageHandler` + page-init compiled into `Runner.app` (run 47632137140). |
+| iOS scheme handler / relay / dispatcher         | `VERIFIED_IN_CI`        | `WKURLSchemeHandler`, SYNC/ACK, publish routing, native APIs and page stack pass the Swift test target (run 47632137140). |
+| iOS storage (`WechatStorage.swift`)             | `VERIFIED_IN_CI`        | Namespaced `UserDefaults` JSON round-trip passes XCTest on the macOS runner (run 47632137140). |
+| Swift Package Manager resource packaging        | `VERIFIED_IN_CI`        | `Package.swift` declares `.copy("Resources/WechatRuntime")`; the CI step hashes the resources inside the built app (run 47632137140). |
+| Xcode app wiring (local Swift package)          | `VERIFIED_IN_CI`        | `XCLocalSwiftPackageReference` + product dependency + frameworks build file resolve in `xcodebuild` (run 47632137140). |
+| XCTest suite (`WechatRuntimeTests.swift`)       | `VERIFIED_IN_CI`        | Pure contracts run through `xcodebuild test` on the macOS runner (run 47632137140). |
 | Device host (iOS) execution                     | `NOT_STARTED`           | The host builds and passes XCTest, but no physical iPhone has run a Mini Program yet. |
-| Android CI workflow (`miniapp-wechat-android.yml`) | `VERIFIED_IN_CI`      | Release APK run: https://github.com/Quyet-Guic/QChat/actions/runs/47619850083 (commit `96f305d`). |
-| iOS CI workflow (`miniapp-wechat-ios.yml`)         | `VERIFIED_IN_CI`      | Release app run: https://github.com/Quyet-Guic/QChat/actions/runs/47619850097; unsigned IPA run: https://github.com/Quyet-Guic/QChat/actions/runs/47620628519 (commit `96f305d`). |
+| Android CI workflow (`miniapp-wechat-android.yml`) | `VERIFIED_IN_CI`      | Release APK run: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47633202413 (commit `2822c2d`). |
+| iOS CI workflow (`miniapp-wechat-ios.yml`)         | `VERIFIED_IN_CI`      | Release app + XCTest + unsigned IPA run: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137140 (commit `2822c2d`). |
 
 ---
 
@@ -114,7 +114,6 @@ The matrix describes the **official-runtime tier**
   unsigned IPA assembly pass on `macos-latest`; no physical iPhone has booted a
   Mini Program yet, so device execution stays `NOT_STARTED`.
 - The CI workflows have runner logs and artifacts:
-  Android https://github.com/Quyet-Guic/QChat/actions/runs/47619850083,
-  iOS https://github.com/Quyet-Guic/QChat/actions/runs/47619850097 and the
-  unsigned IPA https://github.com/Quyet-Guic/QChat/actions/runs/47620628519
-  (commit `96f305d`).
+  Android https://github.com/nguyenphuquyet/QChat-3/actions/runs/47633202413,
+  iOS https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137140 (release
+  app, XCTest and the unsigned IPA), on commit `2822c2d`.

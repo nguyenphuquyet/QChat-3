@@ -67,9 +67,9 @@ contract. None alters Mini Program source or payload contents.
 | D-03 | View-host protocol (`src/view-host-protocol.ts`)                         | 2    | Produces A-02/A-03 instructions for a view shell.                                                                            |
 | D-04 | Bundle packager (`src/bundle.ts`)                                       | 2    | Emits manifest/`app-config`/artifacts with Base Library + toolchain SHA-256.                                                 |
 | D-05 | App-service builder (`src/app-service.ts`)                              | 2    | Assembles the official boot sequence (A-09) shared by the host and the server bundle.                                        |
-| D-06 | Android host (`packages/miniapp-wechat-runtime/android`)                  | 2    | Kotlin `WechatServiceHost`/`WechatViewHost`/`WechatRuntimeBridge`; compiled and unit-tested in CI (run 47619850083).        |
+| D-06 | Android host (`packages/miniapp-wechat-runtime/android`)                  | 2    | Kotlin `WechatServiceHost`/`WechatViewHost`/`WechatRuntimeBridge`; compiled and unit-tested in CI (run 47633202413).        |
 | D-07 | Runtime resolver + checksum verifier (`src/toolchain.ts`)                | 2    | Resolves the vendored 2.25.3 runtime and verifies the manifest before use.                                                  |
-| D-08 | iOS host (`packages/miniapp-wechat-runtime/ios`)                         | 2    | Swift `JSContext`/`WKWebView` host mirroring D-06; compiled and XCTested in CI (run 47619850097).                           |
+| D-08 | iOS host (`packages/miniapp-wechat-runtime/ios`)                         | 2    | Swift `JSContext`/`WKWebView` host mirroring D-06; compiled and XCTested in CI (run 47632137140).                           |
 | I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deleted in Slice 6**, not reused by this tier.                                                |
 
 The official-runtime tier is a **new package**. The independent runtime it was

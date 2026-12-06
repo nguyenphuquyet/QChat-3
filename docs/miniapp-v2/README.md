@@ -63,7 +63,7 @@ compile-dependent tests skip rather than fail.
 
 ## Continuous integration
 
-Two workflows cover the native hosts. Both have green runs at commit `96f305d`:
+Two workflows cover the native hosts. Both have green runs at commit `2822c2d`:
 
 | Workflow | Runner | Checks |
 | --- | --- | --- |
@@ -71,9 +71,9 @@ Two workflows cover the native hosts. Both have green runs at commit `96f305d`:
 | [`miniapp-wechat-ios.yml`](../../.github/workflows/miniapp-wechat-ios.yml) | `macos-latest` | Swift package build + XCTest via `xcodebuild`, `pod lib lint`, Flutter device-only release app, `Runner.app` runtime bytes/SHA-256, no `wcc.exe`/`wcsc.exe`, and an unsigned IPA |
 
 Green runs: Android
-https://github.com/Quyet-Guic/QChat/actions/runs/47619850083, iOS
-https://github.com/Quyet-Guic/QChat/actions/runs/47619850097, unsigned IPA
-https://github.com/Quyet-Guic/QChat/actions/runs/47620628519.
+https://github.com/nguyenphuquyet/QChat-3/actions/runs/47633202413; iOS
+https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137140 (release app,
+XCTest and the unsigned IPA).
 
 Both run on `workflow_dispatch`, and on pushes to `main`/`feat/**` or pull
 requests that touch `packages/miniapp-wechat-runtime/**` plus the matching app

@@ -1032,6 +1032,13 @@ pnpm --filter @qchat/miniapp-wechat-runtime test        tests 27 / pass 27 /
 
 ### 11.6 Not run, and why
 
+> **Superseded for both native workflows.** Slice 6 ran them on GitHub-hosted
+> runners at commit `2822c2d`: Android
+> https://github.com/nguyenphuquyet/QChat-3/actions/runs/47633202413, iOS
+> https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137140. The first
+> attempts did surface a real Swift compile error (`createArgsCodec` optionality
+> under Flutter 3.47), which was fixed; see §12.6.
+
 - As of this commit there is no GitHub Actions run, so there is no run URL, no
   artifact and no runner log. `WRITTEN_NOT_RUN` is the honest label. The push
   filter excludes `release/v1.0.6`, so pushing these files does not start one;
@@ -1140,11 +1147,13 @@ pnpm --filter @qchat/miniapp-ide typecheck clean
 flutter analyze / flutter test            see the mobile section of the PR
 ```
 
-CI for the Slice 5 cutover at commit `96f305d` is green:
+CI for the cutover at commit `2822c2d` is green:
 
-- Android release APK: https://github.com/Quyet-Guic/QChat/actions/runs/47619850083
-- iOS release app: https://github.com/Quyet-Guic/QChat/actions/runs/47619850097
-- iOS unsigned IPA: https://github.com/Quyet-Guic/QChat/actions/runs/47620628519
+- Android release APK: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47633202413
+- iOS release app + XCTest + unsigned IPA: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137140
+- Flutter app (analyze, tests, release + debug APK, WebView host): https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632137077
+- Server tests + Docker image: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632184147
+- Mini App Studio installers: https://github.com/nguyenphuquyet/QChat-3/actions/runs/47632187996
 
 ### 12.7 Remaining gap
 
