@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import type { WechatBaseLibrary } from "./toolchain.js";
-import { readAppRoutes, scanProject } from "./compiler.js";
+import { readAppRoutes, scanProject, normalizeTabBar } from "./compiler.js";
 import { buildAppServiceSource } from "./app-service.js";
 
 /**
@@ -354,6 +354,41 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
       case "getSystemInfoAsync":
         return { errMsg: `${api}:ok`, ...systemInfo() };
 
+      case "getWindowInfo": {
+        const info = systemInfo();
+        const statusBar = Number(info.statusBarHeight ?? 0);
+        return {
+          errMsg: "getWindowInfo:ok",
+          pixelRatio: info.pixelRatio,
+          screenWidth: info.screenWidth,
+          screenHeight: info.screenHeight,
+          windowWidth: info.windowWidth,
+          windowHeight: info.windowHeight,
+          statusBarHeight: statusBar,
+          screenTop: statusBar,
+          safeArea: info.safeArea,
+        };
+      }
+
+      case "getMenuButtonBoundingClientRect": {
+        const info = systemInfo();
+        const width = Number(info.windowWidth ?? 390);
+        const statusBar = Number(info.statusBarHeight ?? 20);
+        const capsuleWidth = 94;
+        const capsuleHeight = 32;
+        const top = statusBar + 6;
+        const right = width - 7;
+        return {
+          errMsg: "getMenuButtonBoundingClientRect:ok",
+          width: capsuleWidth,
+          height: capsuleHeight,
+          top,
+          right,
+          bottom: top + capsuleHeight,
+          left: right - capsuleWidth,
+        };
+      }
+
       case "getNetworkType":
         return {
           errMsg: "getNetworkType:ok",
@@ -677,6 +712,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
   const appJsonPath = path.join(appRoot, "app.json");
   const appJson = JSON.parse(fs.readFileSync(appJsonPath, "utf8")) as {
     window?: Record<string, unknown>;
+    tabBar?: Record<string, unknown>;
   };
   const windowConfig = appJson.window ?? {
     navigationBarTitleText: "Mini Program",
@@ -692,7 +728,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     pages: routes,
     page: pageConfig,
     global: { window: windowConfig },
-    tabBar: null,
+    tabBar: normalizeTabBar(appJson.tabBar),
     subPackages: [],
     plugins: {},
     accountInfo: { appId: "wx0000000000000000", envVersion: "develop" },

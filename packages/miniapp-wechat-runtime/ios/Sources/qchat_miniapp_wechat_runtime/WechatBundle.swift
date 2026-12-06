@@ -30,6 +30,7 @@ struct WechatBundle {
     let pages: [String]
     let components: [String]
     let window: [String: Any]
+    let tabBar: [String: Any]?
 
     func file(_ name: String) -> URL {
         rootDir.appendingPathComponent(name)
@@ -57,6 +58,23 @@ struct WechatBundle {
         FileManager.default.fileExists(atPath: file(Self.appWxss).path)
     }
 
+    func hasWxml(_ route: String) -> Bool {
+        FileManager.default.fileExists(atPath: file("\(route).wxml").path)
+    }
+
+    /// The page/component JSON the compiled bundle carries.
+    ///
+    /// `WAWebview.js` reads `__wxAppCode__["<route>.json"].usingComponents`
+    /// before it can instantiate a custom component, so the host has to publish
+    /// the real document instead of an empty map.
+    func appCodeJson(_ route: String) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: file("\(route).json")),
+              let object = try? JSONSerialization.jsonObject(with: data) else {
+            return nil
+        }
+        return object as? [String: Any]
+    }
+
     func title() -> String {
         (window["navigationBarTitleText"] as? String) ?? "Mini Program"
     }
@@ -78,7 +96,7 @@ struct WechatBundle {
             "pages": pages,
             "page": pageConfig,
             "global": ["window": window],
-            "tabBar": NSNull(),
+            "tabBar": tabBar ?? NSNull(),
             "subPackages": [Any](),
             "plugins": [String: Any](),
             "accountInfo": [
@@ -188,6 +206,7 @@ struct WechatBundle {
         }
 
         let window = readWindow(rootDir: rootDir)
+        let tabBar = readTabBar(rootDir: rootDir)
         let bundle = WechatBundle(
             rootDir: rootDir,
             appId: appId,
@@ -195,7 +214,8 @@ struct WechatBundle {
             entryPage: entry,
             pages: pages,
             components: components,
-            window: window
+            window: window,
+            tabBar: tabBar
         )
         _ = try bundle.requireFile(appService)
         _ = try bundle.requireFile(wxml)
@@ -203,10 +223,7 @@ struct WechatBundle {
     }
 
     private static func readWindow(rootDir: URL) -> [String: Any] {
-        let appConfigFile = rootDir.appendingPathComponent(appConfig)
-        if let data = try? Data(contentsOf: appConfigFile),
-           let object = try? JSONSerialization.jsonObject(with: data),
-           let json = object as? [String: Any],
+        if let json = readAppConfig(rootDir: rootDir),
            let window = json["window"] as? [String: Any] {
             return window
         }
@@ -214,6 +231,22 @@ struct WechatBundle {
             "navigationBarTitleText": "Mini Program",
             "navigationStyle": "default"
         ]
+    }
+
+    /// `tabBar.custom: true` is what makes `WAWebview.js` inject the
+    /// `custom-tab-bar/index` component. A null here hides the bottom bar even
+    /// though the bundle compiled it.
+    private static func readTabBar(rootDir: URL) -> [String: Any]? {
+        readAppConfig(rootDir: rootDir)?["tabBar"] as? [String: Any]
+    }
+
+    private static func readAppConfig(rootDir: URL) -> [String: Any]? {
+        let appConfigFile = rootDir.appendingPathComponent(appConfig)
+        guard let data = try? Data(contentsOf: appConfigFile),
+              let object = try? JSONSerialization.jsonObject(with: data) else {
+            return nil
+        }
+        return object as? [String: Any]
     }
 
     private static func isRoute(_ route: String) -> Bool {

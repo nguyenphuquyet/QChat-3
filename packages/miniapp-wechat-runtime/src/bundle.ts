@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { WechatBaseLibrary, WechatToolchain } from "./toolchain.js";
-import { compileApp, type CompiledApp } from "./compiler.js";
+import { compileApp, normalizeTabBar, type CompiledApp } from "./compiler.js";
 import { buildAppServiceSource } from "./app-service.js";
 import {
+  BUNDLE_EXTENSIONS,
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
   parseBundleManifest,
@@ -70,6 +71,79 @@ function artifactPath(outDir: string, file: string): string {
   return path.relative(outDir, file).replace(/\\/g, "/");
 }
 
+/**
+ * Files the bundle copies verbatim so a Mini Program's `image`, `cover-image`
+ * and `icon` sources keep working on the phone.
+ *
+ * The DevTools build copies these into the package as-is; without them an
+ * absolute `/images/tab-home.svg` 404s and the custom tab bar renders empty.
+ * Source code and templates (`.js`, `.json`, `.wxml`, `.wxss`, `.wxs`) are
+ * excluded: they are compiled into the bundle artifacts instead.
+ */
+const STATIC_ASSET_EXTENSIONS = new Set(
+  [...BUNDLE_EXTENSIONS].filter(
+    (extension) =>
+      !["js", "mjs", "json", "wxml", "wxss", "wxs"].includes(extension),
+  ),
+);
+
+function copyStaticAssets(appRoot: string, outDir: string): string[] {
+  const copied: string[] = [];
+  const generated = path.resolve(outDir);
+
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      const resolved = path.resolve(full);
+      if (resolved === generated || resolved.startsWith(generated + path.sep)) {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const extension = path.extname(entry.name).slice(1).toLowerCase();
+      if (!STATIC_ASSET_EXTENSIONS.has(extension)) continue;
+      const target = path.join(outDir, artifactPath(appRoot, full));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(full, target);
+      copied.push(target);
+    }
+  };
+
+  walk(appRoot);
+  return copied;
+}
+
+/**
+ * Copy the page/component `.json` documents the view runtime reads from
+ * `__wxAppCode__["<route>.json"]`.
+ *
+ * `WAWebview.js` resolves a page or component's `usingComponents` map from that
+ * entry before it can instantiate `<nav-bar>` or the custom tab bar. The host
+ * used to synthesise `{usingComponents:{}}`, so every custom component was
+ * silently dropped even though its WXML/WXSS had been compiled.
+ */
+function copyCodeJson(
+  appRoot: string,
+  outDir: string,
+  ids: string[],
+): string[] {
+  const copied: string[] = [];
+  for (const id of ids) {
+    const source = path.join(appRoot, `${id}.json`);
+    if (!fs.existsSync(source)) continue;
+    const target = path.join(outDir, `${id}.json`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+    copied.push(target);
+  }
+  return copied;
+}
+
 export function packageBundle(options: PackageBundleOptions): BundleResult {
   const appRoot = path.resolve(options.appRoot);
   const outDir = path.resolve(
@@ -105,6 +179,7 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
     components: compiled.components,
     usingComponents: appJson.usingComponents ?? {},
     window: appJson.window ?? {},
+    tabBar: normalizeTabBar(appJson.tabBar),
     subPackages: appJson.subPackages ?? appJson.subpackages ?? [],
     baseLibrary: {
       version: options.baseLibrary.version ?? null,
@@ -113,6 +188,12 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
   };
   const appConfigFile = path.join(outDir, "app-config.json");
   fs.writeFileSync(appConfigFile, JSON.stringify(appConfig, null, 2));
+
+  const codeJsonFiles = copyCodeJson(appRoot, outDir, [
+    ...compiled.routes,
+    ...compiled.components,
+  ]);
+  const staticAssetFiles = copyStaticAssets(appRoot, outDir);
 
   const artifacts: Record<string, FileDigest> = {};
   const artifactFiles = [
@@ -123,6 +204,8 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
       ? [compiled.wxss.commFile, ...Object.values(compiled.wxss.pageFiles)]
       : []),
     ...(compiled.wxss?.appWxssFile ? [compiled.wxss.appWxssFile] : []),
+    ...codeJsonFiles,
+    ...staticAssetFiles,
   ];
   for (const file of new Set(artifactFiles)) {
     artifacts[artifactPath(outDir, file)] = digestFile(file);

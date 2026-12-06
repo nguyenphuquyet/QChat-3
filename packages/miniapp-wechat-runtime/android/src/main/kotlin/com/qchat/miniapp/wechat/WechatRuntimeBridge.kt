@@ -274,6 +274,10 @@ internal class WechatRuntimeBridge(
         return when (api) {
             "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api)
 
+            "getWindowInfo" -> windowInfo()
+
+            "getMenuButtonBoundingClientRect" -> menuButtonRect()
+
             "getNetworkType" -> JSONObject()
                 .put("errMsg", "getNetworkType:ok")
                 .put("networkType", "wifi")
@@ -348,6 +352,7 @@ internal class WechatRuntimeBridge(
         val density = if (metrics.density > 0f) metrics.density else 1f
         val width = metrics.widthPixels / density
         val height = metrics.heightPixels / density
+        val statusBar = statusBarHeight()
         val system = "Android " + Build.VERSION.RELEASE
         return JSONObject()
             .put("errMsg", "$api:ok")
@@ -358,7 +363,7 @@ internal class WechatRuntimeBridge(
             .put("screenHeight", height)
             .put("windowWidth", width)
             .put("windowHeight", height)
-            .put("statusBarHeight", 0)
+            .put("statusBarHeight", statusBar)
             .put("language", "zh_CN")
             .put("version", "8.0.0")
             .put("system", system)
@@ -370,13 +375,73 @@ internal class WechatRuntimeBridge(
             .put(
                 "safeArea",
                 JSONObject()
-                    .put("top", 0)
+                    .put("top", statusBar)
                     .put("left", 0)
                     .put("right", width)
                     .put("bottom", height)
                     .put("width", width)
-                    .put("height", height),
+                    .put("height", height - statusBar),
             )
+    }
+
+    /**
+     * `wx.getWindowInfo()`. A Mini Program reads `statusBarHeight` here to place
+     * its custom navigation bar below the status bar; reporting 0 puts the bar
+     * under the clock on every device.
+     */
+    private fun windowInfo(): JSONObject {
+        val metrics = context.resources.displayMetrics
+        val density = if (metrics.density > 0f) metrics.density else 1f
+        val width = metrics.widthPixels / density
+        val height = metrics.heightPixels / density
+        val statusBar = statusBarHeight()
+        return JSONObject()
+            .put("errMsg", "getWindowInfo:ok")
+            .put("pixelRatio", density)
+            .put("screenWidth", width)
+            .put("screenHeight", height)
+            .put("windowWidth", width)
+            .put("windowHeight", height)
+            .put("statusBarHeight", statusBar)
+            .put("screenTop", statusBar)
+            .put(
+                "safeArea",
+                JSONObject()
+                    .put("top", statusBar)
+                    .put("left", 0)
+                    .put("right", width)
+                    .put("bottom", height)
+                    .put("width", width)
+                    .put("height", height - statusBar),
+            )
+    }
+
+    /** `wx.getMenuButtonBoundingClientRect()`: the QChat capsule, 94x32. */
+    private fun menuButtonRect(): JSONObject {
+        val metrics = context.resources.displayMetrics
+        val density = if (metrics.density > 0f) metrics.density else 1f
+        val width = metrics.widthPixels / density
+        val statusBar = statusBarHeight()
+        val capsuleWidth = 94.0
+        val capsuleHeight = 32.0
+        val top = statusBar + 6
+        val right = width - 7
+        return JSONObject()
+            .put("errMsg", "getMenuButtonBoundingClientRect:ok")
+            .put("width", capsuleWidth)
+            .put("height", capsuleHeight)
+            .put("top", top)
+            .put("right", right)
+            .put("bottom", top + capsuleHeight)
+            .put("left", right - capsuleWidth)
+    }
+
+    private fun statusBarHeight(): Double {
+        val resources = context.resources
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val pixels = if (id > 0) resources.getDimensionPixelSize(id) else 0
+        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        return pixels / density
     }
 
     // ---- host-owned navigation ---------------------------------------------

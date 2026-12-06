@@ -26,6 +26,7 @@ internal data class WechatBundle(
     val pages: List<String>,
     val components: List<String>,
     val window: JSONObject,
+    val tabBar: JSONObject?,
 ) {
     fun file(name: String): File = File(rootDir, name)
 
@@ -40,6 +41,25 @@ internal data class WechatBundle(
     fun hasWxss(route: String): Boolean = file("$route.wxss.js").isFile
 
     fun hasAppWxss(): Boolean = file("app.wxss.js").isFile
+
+    fun hasWxml(route: String): Boolean = file("$route.wxml").isFile
+
+    /**
+     * The page/component JSON the compiled bundle carries.
+     *
+     * `WAWebview.js` reads `__wxAppCode__["<route>.json"].usingComponents`
+     * before it can instantiate a custom component, so the host has to publish
+     * the real document instead of an empty map.
+     */
+    fun appCodeJson(route: String): JSONObject? {
+        val json = file("$route.json")
+        if (!json.isFile) return null
+        return try {
+            JSONObject(json.readText())
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun title(): String =
         window.optString("navigationBarTitleText", "Mini Program")
@@ -63,7 +83,7 @@ internal data class WechatBundle(
         config.put("pages", JSONArray(pages))
         config.put("page", pageConfig)
         config.put("global", JSONObject().put("window", window))
-        config.put("tabBar", JSONObject.NULL)
+        config.put("tabBar", tabBar ?: JSONObject.NULL)
         config.put("subPackages", JSONArray())
         config.put("plugins", JSONObject())
         config.put(
@@ -188,19 +208,30 @@ internal data class WechatBundle(
             }
 
             val appConfig = File(rootDir, APP_CONFIG)
-            val window = if (appConfig.isFile) {
+            val appConfigJson = if (appConfig.isFile) {
                 try {
-                    JSONObject(appConfig.readText()).optJSONObject("window")
+                    JSONObject(appConfig.readText())
                 } catch (_: Exception) {
                     null
                 }
             } else {
                 null
-            } ?: JSONObject()
+            }
+            val window = appConfigJson?.optJSONObject("window") ?: JSONObject()
                 .put("navigationBarTitleText", "Mini Program")
                 .put("navigationStyle", "default")
+            val tabBar = appConfigJson?.optJSONObject("tabBar")
 
-            val bundle = WechatBundle(rootDir, appId, version, entry, pages, components, window)
+            val bundle = WechatBundle(
+                rootDir,
+                appId,
+                version,
+                entry,
+                pages,
+                components,
+                window,
+                tabBar,
+            )
             bundle.requireFile(APP_SERVICE)
             bundle.requireFile(WXML)
             return bundle

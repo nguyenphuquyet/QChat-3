@@ -75,10 +75,13 @@ test("compiles WXML/WXSS with the installed toolchain", { skip }, () => {
     assert.ok(compiled.wxss, "wxss compiled");
     assert.match(compiled.wxss!.version, /^v0\.4me/);
     assert.ok(fs.existsSync(compiled.wxss!.commFile));
-    assert.match(
-      fs.readFileSync(compiled.wxss!.commFile, "utf8"),
-      /setCssToHead/,
-    );
+    const commSource = fs.readFileSync(compiled.wxss!.commFile, "utf8");
+    assert.match(commSource, /setCssToHead/);
+    // `app.wxss` is compiled as wcsc's trailing import, so the global rules
+    // (font, CSS variables, reset) are applied when `wxss.comm.js` loads.
+    // Without this the page falls back to the browser's serif default.
+    assert.match(commSource, /#fafafa/);
+    assert.match(commSource, /path:"\.\/app\.wxss"/);
 
     const pageFile = compiled.wxss!.pageFiles[ROUTE];
     assert.ok(pageFile, "per-page wxss artifact exists");
@@ -91,10 +94,10 @@ test("compiles WXML/WXSS with the installed toolchain", { skip }, () => {
     );
 
     assert.ok(compiled.wxss!.appWxssFile, "app wxss artifact exists");
-    assert.match(
-      fs.readFileSync(compiled.wxss!.appWxssFile!, "utf8"),
-      /setCssToHead/,
-    );
+    const appSource = fs.readFileSync(compiled.wxss!.appWxssFile!, "utf8");
+    assert.match(appSource, /setCssToHead/);
+    assert.match(appSource, /#fafafa/);
+    assert.match(appSource, /__wxAppCode__\["app\.wxss"\]/);
   } finally {
     app.cleanup();
   }

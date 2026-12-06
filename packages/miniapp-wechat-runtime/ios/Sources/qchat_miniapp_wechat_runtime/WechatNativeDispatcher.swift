@@ -39,6 +39,12 @@ final class WechatNativeDispatcher {
         case "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync":
             return systemInfo(api)
 
+        case "getWindowInfo":
+            return windowInfo()
+
+        case "getMenuButtonBoundingClientRect":
+            return menuButtonRect()
+
         case "getNetworkType":
             return [
                 "errMsg": "getNetworkType:ok",
@@ -117,17 +123,11 @@ final class WechatNativeDispatcher {
     }
 
     private func systemInfo(_ api: String) -> [String: Any] {
-        let metrics: (width: Double, height: Double, scale: Double) = onMain {
-            let screen = UIScreen.main
-            return (
-                width: Double(screen.bounds.width),
-                height: Double(screen.bounds.height),
-                scale: Double(max(screen.scale, 1))
-            )
-        }
+        let metrics = windowMetrics()
         let width = metrics.width
         let height = metrics.height
         let density = metrics.scale
+        let statusBar = metrics.top
 
         return [
             "errMsg": "\(api):ok",
@@ -138,7 +138,7 @@ final class WechatNativeDispatcher {
             "screenHeight": height,
             "windowWidth": width,
             "windowHeight": height,
-            "statusBarHeight": 0,
+            "statusBarHeight": statusBar,
             "language": Locale.preferredLanguages.first ?? "zh-Hans",
             "version": "8.0.0",
             "system": "iOS " + onMain { UIDevice.current.systemVersion },
@@ -148,14 +148,88 @@ final class WechatNativeDispatcher {
             "benchmarkLevel": 1,
             "deviceOrientation": "portrait",
             "safeArea": [
-                "top": 0,
+                "top": statusBar,
                 "left": 0,
                 "right": width,
-                "bottom": height,
+                "bottom": height - metrics.bottom,
                 "width": width,
-                "height": height
+                "height": height - statusBar - metrics.bottom
             ] as [String: Any]
         ]
+    }
+
+    /// `wx.getWindowInfo()`. A Mini Program reads `statusBarHeight` here to
+    /// place its custom navigation bar below the notch; reporting 0 (or a
+    /// generic 20) puts the bar under the status bar on every modern iPhone.
+    private func windowInfo() -> [String: Any] {
+        let metrics = windowMetrics()
+        return [
+            "errMsg": "getWindowInfo:ok",
+            "pixelRatio": metrics.scale,
+            "screenWidth": metrics.width,
+            "screenHeight": metrics.height,
+            "windowWidth": metrics.width,
+            "windowHeight": metrics.height,
+            "statusBarHeight": metrics.top,
+            "screenTop": metrics.top,
+            "safeArea": [
+                "top": metrics.top,
+                "left": 0,
+                "right": metrics.width,
+                "bottom": metrics.height - metrics.bottom,
+                "width": metrics.width,
+                "height": metrics.height - metrics.top - metrics.bottom
+            ] as [String: Any]
+        ]
+    }
+
+    /// `wx.getMenuButtonBoundingClientRect()`. The capsule is the QChat control
+    /// (94x32, inset 7 from the right) centred in a 44 pt header, which is six
+    /// points below the status bar.
+    private func menuButtonRect() -> [String: Any] {
+        let metrics = windowMetrics()
+        let width = 94.0
+        let height = 32.0
+        let top = metrics.top + 6
+        let right = metrics.width - 7
+        return [
+            "errMsg": "getMenuButtonBoundingClientRect:ok",
+            "width": width,
+            "height": height,
+            "top": top,
+            "right": right,
+            "bottom": top + height,
+            "left": right - width
+        ]
+    }
+
+    private func windowMetrics() -> (
+        width: Double,
+        height: Double,
+        scale: Double,
+        top: Double,
+        bottom: Double
+    ) {
+        onMain {
+            let screen = UIScreen.main
+            var top: CGFloat = 20
+            var bottom: CGFloat = 0
+            let scene = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first
+            if let window = scene?.windows.first(where: { $0.isKeyWindow })
+                ?? scene?.windows.first {
+                top = max(window.safeAreaInsets.top, top)
+                bottom = window.safeAreaInsets.bottom
+            }
+            return (
+                width: Double(screen.bounds.width),
+                height: Double(screen.bounds.height),
+                scale: Double(max(screen.scale, 1)),
+                top: Double(top),
+                bottom: Double(bottom)
+            )
+        }
     }
 
     private static func delta(_ value: Any?) -> Int {

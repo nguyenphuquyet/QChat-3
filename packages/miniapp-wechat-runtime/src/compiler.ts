@@ -130,6 +130,7 @@ interface AppJson {
   componentGenerics?: unknown;
   subPackages?: Array<{ root?: string; pages?: string[] }>;
   subpackages?: Array<{ root?: string; pages?: string[] }>;
+  tabBar?: unknown;
 }
 
 function readJsonFile(file: string): Record<string, unknown> | null {
@@ -148,6 +149,35 @@ function asStringMap(value: unknown): Record<string, string> {
     if (typeof entry === "string") out[key] = entry;
   }
   return out;
+}
+
+/**
+ * Copy `app.json.tabBar` into `__wxConfig` with the page paths in the form the
+ * view runtime compares against.
+ *
+ * `WAWebview.js` decides whether a page belongs to the tab bar with
+ * `tabBar.list.map(item => item.pagePath).indexOf(route + ".html")`. DevTools
+ * appends `.html` while compiling the config; a source `pages/home/index` would
+ * never match, so the runtime would destroy the custom tab bar on every page.
+ */
+export function normalizeTabBar(
+  tabBar: unknown,
+): Record<string, unknown> | null {
+  if (!tabBar || typeof tabBar !== "object" || Array.isArray(tabBar)) {
+    return null;
+  }
+  const config = { ...(tabBar as Record<string, unknown>) };
+  if (Array.isArray(config.list)) {
+    config.list = config.list.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const entry = { ...(item as Record<string, unknown>) };
+      if (typeof entry.pagePath === "string") {
+        entry.pagePath = `${entry.pagePath.replace(/\.html$/i, "")}.html`;
+      }
+      return entry;
+    });
+  }
+  return config;
 }
 
 /** Read page routes from app.json, including subpackages. */
@@ -224,8 +254,10 @@ export function scanProject(
   const wxs: string[] = [];
   const wxsSet = new Set<string>();
 
+  const appJson =
+    readJsonFile(path.join(resolvedRoot, "app.json")) ?? ({} as AppJson);
   const queue: Array<{ file: string; json: Record<string, unknown> }> = [
-    { file: "app.json", json: readJsonFile(path.join(resolvedRoot, "app.json")) ?? {} },
+    { file: "app.json", json: appJson as Record<string, unknown> },
   ];
   for (const route of resolvedRoutes) {
     queue.push({
@@ -233,6 +265,32 @@ export function scanProject(
       json:
         readJsonFile(path.join(resolvedRoot, `${route}.json`)) ?? {},
     });
+  }
+
+  // A `tabBar.custom: true` app renders `custom-tab-bar/index` by convention
+  // instead of the native tab bar. It is not referenced from any
+  // `usingComponents` map, so the DevTools package walk has to add it
+  // explicitly; otherwise neither its markup nor its stylesheet reaches the
+  // bundle and the tab bar is missing on the device.
+  const tabBar = appJson.tabBar;
+  if (
+    tabBar &&
+    typeof tabBar === "object" &&
+    !Array.isArray(tabBar) &&
+    (tabBar as Record<string, unknown>).custom === true
+  ) {
+    const id = "custom-tab-bar/index";
+    if (
+      fs.existsSync(path.join(resolvedRoot, `${id}.wxml`)) &&
+      !componentSet.has(id)
+    ) {
+      componentSet.add(id);
+      components.push(id);
+      queue.push({
+        file: `${id}.json`,
+        json: readJsonFile(path.join(resolvedRoot, `${id}.json`)) ?? {},
+      });
+    }
   }
 
   while (queue.length > 0) {
@@ -417,23 +475,40 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
   const wxssFiles = allFiles.filter((file) =>
     fs.existsSync(path.join(appRoot, `${file}.wxss`)),
   );
-  const appWxssRel = options.appWxss ?? "app.wxss";
+  const appWxssRel = (options.appWxss ?? "app.wxss")
+    .replace(/\\/g, "/")
+    .replace(/^\.?\//, "");
+  const appWxssEntry = `./${appWxssRel}`;
   const hasAppWxss = fs.existsSync(path.join(appRoot, appWxssRel));
 
   let wxss: CompiledWxss | null = null;
-  if (wxssFiles.length > 0) {
+  if (wxssFiles.length > 0 || hasAppWxss) {
     const bomStripped: string[] = [];
     for (const file of wxssFiles) {
       if (stripBom(path.join(appRoot, `${file}.wxss`))) bomStripped.push(file);
     }
+    if (hasAppWxss && stripBom(path.join(appRoot, appWxssRel))) {
+      bomStripped.push(appWxssRel);
+    }
 
-    // DevTools increments `pageCount` for every page/component that has a
-    // stylesheet, so `-pc` must match the file count or component CSS is lost.
+    // Mirror the DevTools build (`getWxssCompileConfig` +
+    // `compileUseWCSC`): page stylesheets first, then component stylesheets,
+    // then `app.wxss` as the last *import*. `wcsc` appends the imported
+    // `app.wxss` to `comm`, which invokes it eagerly, so the global sheet is
+    // applied by `wxss.comm.js` in every page frame. Passing `app.wxss` as a
+    // root instead emits a separate, never-invoked `app.wxss` key.
+    //
+    // `-pc` must equal the number of root stylesheets: files beyond it are
+    // treated as imports and get no key.
+    const rootWxss = wxssFiles.map((file) => `./${file}.wxss`);
+    const pageCount =
+      rootWxss.length > 0 ? rootWxss.length : hasAppWxss ? 1 : 0;
     const wxssArgs = [
       "-db",
       "-pc",
-      String(wxssFiles.length),
-      ...wxssFiles.map((file) => `${file}.wxss`),
+      String(pageCount),
+      ...rootWxss,
+      ...(hasAppWxss ? [appWxssEntry] : []),
     ];
     const stdout = run(options.toolchain.wcsc, wxssArgs, appRoot).toString(
       "utf8",
@@ -446,7 +521,10 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
     const pageFiles: Record<string, string> = {};
     for (const file of wxssFiles) {
       const key = `${file}.wxss`;
-      const code = unescapeWxssLiteral(pairs[key] ?? "");
+      // `wcsc` keys output by the literal argument, which is `./`-prefixed.
+      const code = unescapeWxssLiteral(
+        pairs[`./${key}`] ?? pairs[key] ?? "",
+      );
       if (!code) continue;
       const artifact = path.join(outDir, `${file}.wxss.js`);
       fs.mkdirSync(path.dirname(artifact), { recursive: true });
@@ -460,9 +538,29 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
     }
 
     let appWxssFile: string | null = null;
-    if (hasAppWxss && pairs["./app.wxss"]) {
-      appWxssFile = path.join(outDir, "app.wxss.js");
-      fs.writeFileSync(appWxssFile, unescapeWxssLiteral(pairs["./app.wxss"]!));
+    if (hasAppWxss) {
+      // An imported `app.wxss` lives under `./app.wxss`; a root one (only when
+      // the app has no page/component stylesheet) lives under `app.wxss` and
+      // `./app.wxss` is the empty placeholder the DevTools always emit.
+      const appIsRoot = Boolean(pairs[appWxssRel]);
+      const code = unescapeWxssLiteral(
+        pairs[appWxssRel] ?? pairs[`./${appWxssRel}`] ?? "",
+      );
+      if (code) {
+        appWxssFile = path.join(outDir, "app.wxss.js");
+        fs.writeFileSync(
+          appWxssFile,
+          `// generated by @qchat/miniapp-wechat-runtime from the official wcsc.exe\n` +
+            `window.__wxAppCode__ = window.__wxAppCode__ || {};\n` +
+            `__wxAppCode__[${JSON.stringify(appWxssRel)}] = (\n${code}\n);\n` +
+            // Imported app styles are already invoked by `wxss.comm.js`; only
+            // the root form needs an explicit call, or global styles would be
+            // registered but never applied.
+            (appIsRoot
+              ? `__wxAppCode__[${JSON.stringify(appWxssRel)}]();\n`
+              : ""),
+        );
+      }
     }
 
     wxss = {

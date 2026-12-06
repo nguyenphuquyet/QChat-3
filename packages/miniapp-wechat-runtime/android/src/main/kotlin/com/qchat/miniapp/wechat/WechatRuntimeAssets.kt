@@ -109,7 +109,7 @@ internal class WechatRuntimePathHandler(
  */
 internal class WechatBundlePathHandler(
     private val rootDir: File,
-    private val versionPrefix: String,
+    private val versionPrefix: String?,
 ) : WebViewAssetLoader.PathHandler {
     override fun handle(path: String): WebResourceResponse? {
         val relative = relativeToVersion(path) ?: return notFound()
@@ -124,6 +124,7 @@ internal class WechatBundlePathHandler(
 
     private fun relativeToVersion(path: String): String? {
         val clean = path.removePrefix("/")
+        if (versionPrefix == null) return relativePath(clean)
         if (!clean.startsWith(versionPrefix)) return null
         return relativePath(clean.substring(versionPrefix.length))
     }

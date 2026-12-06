@@ -18,6 +18,8 @@ export interface ViewShellConfigOptions {
   platform?: "ios" | "android";
   sdkVersion?: string;
   navigationBarTitleText?: string;
+  /** `app.json.tabBar`; `custom: true` makes the runtime mount the tab bar. */
+  tabBar?: unknown;
 }
 
 export interface ViewShellGlobals {
@@ -80,7 +82,7 @@ export function createViewShellConfig(
     pages: options.routes,
     page: pageConfig,
     global: { window: windowConfig },
-    tabBar: null,
+    tabBar: options.tabBar ?? null,
     subPackages: [],
     plugins: {},
     accountInfo: {

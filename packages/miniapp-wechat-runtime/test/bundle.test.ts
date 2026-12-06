@@ -7,8 +7,9 @@ import {
   packageBundle,
   readBundleManifest,
   createServiceHost,
+  writeBundleArchive,
 } from "../src/index.js";
-import { createComponentApp } from "./fixtures.js";
+import { createComponentApp, createTabBarApp } from "./fixtures.js";
 import { baseLibrary, openEntryPage, skip, toolchain, waitFor } from "./helpers.js";
 
 const PAGE = "pages/index/index";
@@ -35,6 +36,8 @@ test(
         "wxss.comm.js",
         `${PAGE}.wxss.js`,
         `${COMPONENT}.wxss.js`,
+        `${PAGE}.json`,
+        `${COMPONENT}.json`,
       ]) {
         assert.ok(
           fs.existsSync(path.join(result.outDir, file)),
@@ -66,6 +69,8 @@ test(
         "wxss.comm.js",
         `${PAGE}.wxss.js`,
         `${COMPONENT}.wxss.js`,
+        `${PAGE}.json`,
+        `${COMPONENT}.json`,
       ]) {
         assert.match(manifest.artifacts[file]!.sha256, /^[0-9a-f]{64}$/);
       }
@@ -78,10 +83,16 @@ test(
 
       const appConfig = JSON.parse(
         fs.readFileSync(path.join(result.outDir, "app-config.json"), "utf8"),
-      ) as { entryPagePath: string; pages: string[]; components: string[] };
+      ) as {
+        entryPagePath: string;
+        pages: string[];
+        components: string[];
+        tabBar: unknown;
+      };
       assert.equal(appConfig.entryPagePath, PAGE);
       assert.deepEqual(appConfig.pages, [PAGE]);
       assert.deepEqual(appConfig.components, [COMPONENT]);
+      assert.equal(appConfig.tabBar, null);
 
       // The manifest digest matches the bytes on disk.
       const digest = createHash("sha256")
@@ -114,6 +125,63 @@ test(
       }, /not a qchat-miniapp-bundle manifest/);
     } finally {
       hostRef.current?.dispose();
+      app.cleanup();
+    }
+  },
+);
+
+test(
+  "packages the custom tab bar and its image assets",
+  { skip },
+  () => {
+    const app = createTabBarApp();
+    try {
+      const result = packageBundle({
+        toolchain: toolchain!,
+        baseLibrary: baseLibrary!,
+        appRoot: app.root,
+      });
+
+      // `tabBar.custom: true` is a convention, not a `usingComponents` entry:
+      // the compiler has to add `custom-tab-bar/index` itself.
+      assert.deepEqual(result.manifest.components, ["custom-tab-bar/index"]);
+      assert.ok(
+        fs.existsSync(
+          path.join(result.outDir, "custom-tab-bar/index.wxss.js"),
+        ),
+        "custom tab bar stylesheet compiled",
+      );
+      assert.ok(
+        fs.existsSync(path.join(result.outDir, "custom-tab-bar/index.json")),
+        "custom tab bar JSON copied for __wxAppCode__",
+      );
+
+      // WXML `/images/...` is resolved against the package root on the phone.
+      assert.ok(
+        fs.existsSync(path.join(result.outDir, "images/tab-home.svg")),
+        "static image copied into the bundle",
+      );
+      assert.match(
+        result.manifest.artifacts["images/tab-home.svg"]!.sha256,
+        /^[0-9a-f]{64}$/,
+      );
+
+      const appConfig = JSON.parse(
+        fs.readFileSync(path.join(result.outDir, "app-config.json"), "utf8"),
+      ) as { tabBar?: { custom?: boolean } };
+      assert.equal(appConfig.tabBar?.custom, true);
+
+      const pageJson = JSON.parse(
+        fs.readFileSync(
+          path.join(result.outDir, "pages/home/index.json"),
+          "utf8",
+        ),
+      ) as Record<string, unknown>;
+      assert.deepEqual(pageJson, { usingComponents: {} });
+
+      const archive = writeBundleArchive(result.outDir);
+      assert.ok(archive.files >= 8);
+    } finally {
       app.cleanup();
     }
   },

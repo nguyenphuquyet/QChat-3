@@ -109,6 +109,10 @@ internal class WechatViewHost(
         view.isHorizontalScrollBarEnabled = false
         view.isVerticalScrollBarEnabled = false
 
+        val rootAssets = WechatBundlePathHandler(
+            rootDir = bundle.rootDir,
+            versionPrefix = null,
+        )
         val loader = WebViewAssetLoader.Builder()
             .setDomain(WechatRuntimeAssets.DOMAIN)
             .addPathHandler(
@@ -151,6 +155,11 @@ internal class WechatViewHost(
                 if (url.scheme == WechatRuntimeAssets.SCHEME &&
                     url.host == WechatRuntimeAssets.DOMAIN
                 ) {
+                    // A WXML `src="/images/tab-home.svg"` resolves against the
+                    // host document, i.e. to the asset-loader origin root.
+                    // Serve those from the bundle root before the prefixed
+                    // handlers, matching the DevTools package root.
+                    rootAssets.handle(url.path)?.let { return it }
                     return loader.shouldInterceptRequest(url) ?: notFound()
                 }
                 if (url.scheme == "data" || url.scheme == "about" || url.scheme == "blob") {
@@ -282,25 +291,41 @@ internal class WechatViewHost(
         val wxssKey = "$route.wxss"
         val hasPageWxss = bundle.hasWxss(route)
         val hasAppWxss = bundle.hasAppWxss()
+        val appCodeIds = bundle.pages + bundle.components
 
         val webviewUrl = WechatRuntimeAssets.runtimeUrl(WechatRuntimeFiles.WEBVIEW)
         val wxmlUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.WXML)
         val commUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.WXSS_COMM)
         val appWxssUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.APP_WXSS)
-        val pageWxssUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, "$route.wxss.js")
 
         val scripts = StringBuilder()
         scripts.append("<script src=\"$wxmlUrl\"></script>")
         if (hasPageWxss || hasAppWxss) {
             scripts.append("<script src=\"$commUrl\"></script>")
             if (hasAppWxss) scripts.append("<script src=\"$appWxssUrl\"></script>")
-            if (hasPageWxss) scripts.append("<script src=\"$pageWxssUrl\"></script>")
+        }
+        // Component stylesheets are looked up lazily as
+        // `__wxAppCode__["<is>.wxss"]`, so each compiled file has to be loaded
+        // up front or custom components render unstyled.
+        for (id in appCodeIds) {
+            if (!bundle.hasWxss(id)) continue
+            val url = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, "$id.wxss.js")
+            scripts.append("<script src=\"$url\"></script>")
         }
         scripts.append(
             "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};",
         )
-        scripts.append("window.__wxAppCode__[${WechatJson.quote(wxmlKey)}]=window.\$gwx(${WechatJson.quote(wxmlKey)});")
-        scripts.append("window.__wxAppCode__[${WechatJson.quote("$route.json")}]={usingComponents:{},componentGenerics:{}};")
+        for (id in appCodeIds) {
+            if (!bundle.hasWxml(id)) continue
+            val key = "$id.wxml"
+            scripts.append(
+                "window.__wxAppCode__[${WechatJson.quote(key)}]=" +
+                    "window.\$gwx(${WechatJson.quote("./$key")});",
+            )
+            val json = bundle.appCodeJson(id)?.let { WechatJson.scriptJson(it) }
+                ?: "{usingComponents:{},componentGenerics:{}}"
+            scripts.append("window.__wxAppCode__[${WechatJson.quote("$id.json")}]=$json;")
+        }
         scripts.append("}catch(e){console.error('qchat view wxml',e);}})();</script>")
         scripts.append("<script src=\"$webviewUrl\"></script>")
         scripts.append("<script>").append(pageInit(wxssKey, wxmlKey, hasPageWxss)).append("</script>")

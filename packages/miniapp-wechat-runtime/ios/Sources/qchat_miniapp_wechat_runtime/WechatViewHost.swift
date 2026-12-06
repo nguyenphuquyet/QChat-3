@@ -219,6 +219,7 @@ final class WechatViewHost: NSObject {
         let wxssKey = "\(route).wxss"
         let hasPageWxss = bundle.hasWxss(route)
         let hasAppWxss = bundle.hasAppWxss()
+        let appCodeIds = bundle.pages + bundle.components
 
         let webviewURL = WechatRuntimeAssets.runtimeURL(WechatRuntimeAssets.viewFile)?.absoluteString ?? ""
         let wxmlURL = WechatRuntimeAssets.appURL(
@@ -236,11 +237,6 @@ final class WechatViewHost: NSObject {
             version: bundle.version,
             relative: WechatBundle.appWxss
         )?.absoluteString ?? ""
-        let pageWxssURL = WechatRuntimeAssets.appURL(
-            appId: bundle.appId,
-            version: bundle.version,
-            relative: "\(route).wxss.js"
-        )?.absoluteString ?? ""
 
         var scripts = "<script src=\"\(wxmlURL)\"></script>"
         if hasPageWxss || hasAppWxss {
@@ -248,17 +244,33 @@ final class WechatViewHost: NSObject {
             if hasAppWxss {
                 scripts += "<script src=\"\(appWxssURL)\"></script>"
             }
-            if hasPageWxss {
-                scripts += "<script src=\"\(pageWxssURL)\"></script>"
-            }
         }
-        scripts += (
-            "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};" +
-            "window.__wxAppCode__[\(WechatJson.quote(wxmlKey))]=window.$gwx(\(WechatJson.quote(wxmlKey)));" +
-            "window.__wxAppCode__[\(WechatJson.quote("\(route).json"))]=" +
-            "{usingComponents:{},componentGenerics:{}};}catch(e){" +
-            "console.error('qchat view wxml',e);}})();</script>"
-        )
+        // Component stylesheets are not referenced by the page document: the
+        // runtime looks each one up lazily as `__wxAppCode__["<is>.wxss"]` when
+        // it instantiates the component. Loading only the entry page's sheet
+        // left every custom component unstyled.
+        for id in appCodeIds where bundle.hasWxss(id) {
+            guard let url = WechatRuntimeAssets.appURL(
+                appId: bundle.appId,
+                version: bundle.version,
+                relative: "\(id).wxss.js"
+            )?.absoluteString else { continue }
+            scripts += "<script src=\"\(url)\"></script>"
+        }
+        // Publish the page/component JSON and WXML maps exactly as the DevTools
+        // page frame does. `__wxAppCode__["<route>.json"].usingComponents` is
+        // what tells `WAWebview.js` to instantiate `<nav-bar>`; a synthesised
+        // empty map silently drops every custom component.
+        scripts += "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};"
+        for id in appCodeIds where bundle.hasWxml(id) {
+            let key = "\(id).wxml"
+            scripts += "window.__wxAppCode__[\(WechatJson.quote(key))]=" +
+                "window.$gwx(\(WechatJson.quote("./\(key)")));"
+            let json = bundle.appCodeJson(id).map { WechatJson.scriptJson($0) }
+                ?? "{usingComponents:{},componentGenerics:{}}"
+            scripts += "window.__wxAppCode__[\(WechatJson.quote("\(id).json"))]=\(json);"
+        }
+        scripts += "}catch(e){console.error('qchat view wxml',e);}})();</script>"
         scripts += "<script src=\"\(webviewURL)\"></script>"
         scripts += "<script>\(pageInit(wxssKey: wxssKey, wxmlKey: wxmlKey, hasPageWxss: hasPageWxss))</script>"
 

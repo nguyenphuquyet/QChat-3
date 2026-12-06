@@ -38,7 +38,10 @@ export function createProbeApp(): ProbeApp {
       "",
     ].join("\n"),
   );
-  fs.writeFileSync(path.join(root, "app.wxss"), ".app { display: block; }\n");
+  fs.writeFileSync(
+    path.join(root, "app.wxss"),
+    ".app { display: block; }\npage { background: #fafafa; }\n",
+  );
   fs.writeFileSync(
     path.join(pageDir, "index.wxml"),
     [
@@ -236,9 +239,62 @@ export function createComponentApp(): ProbeApp {
   };
 }
 
+/** A `tabBar.custom: true` app with an image asset, like `hoa-novel`. */
+export function createTabBarApp(): ProbeApp {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-tabbar-"));
+  const page = "pages/home/index";
+  const tabBar = "custom-tab-bar/index";
+
+  write(
+    root,
+    "app.json",
+    JSON.stringify({
+      pages: [page],
+      window: { navigationStyle: "custom" },
+      tabBar: {
+        custom: true,
+        color: "#C4A3B3",
+        selectedColor: "#FF4D88",
+        list: [{ pagePath: page, text: "Home" }],
+      },
+    }),
+  );
+  write(root, "app.js", "App({});");
+  write(root, "app.wxss", "page { background: #fff5f9; }\n");
+  write(root, `${page}.json`, JSON.stringify({ usingComponents: {} }));
+  write(root, `${page}.js`, "Page({});");
+  write(root, `${page}.wxml`, '<view class="home">home</view>');
+  write(root, `${page}.wxss`, ".home { color: red; }\n");
+
+  write(
+    root,
+    `${tabBar}.json`,
+    JSON.stringify({ component: true }),
+  );
+  write(
+    root,
+    `${tabBar}.js`,
+    "Component({ data: { selected: 0 } });",
+  );
+  write(
+    root,
+    `${tabBar}.wxml`,
+    '<view class="bar"><image src="/images/tab-home.svg" /></view>',
+  );
+  write(root, `${tabBar}.wxss`, ".bar { display: flex; }\n");
+  write(root, "images/tab-home.svg", '<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+  return {
+    root,
+    routes: [page],
+    cleanup() {
+      fs.rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
 /** A page that calls into a `.wxs` module from its template. */
-export function createWxsApp(): ProbeApp {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-wxs-"));
+export function createWxsApp(): ProbeApp {  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-wxs-"));
   const page = "pages/index/index";
 
   write(
