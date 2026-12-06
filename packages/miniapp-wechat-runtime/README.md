@@ -211,6 +211,24 @@ the app.
 > verified. Do not treat the Swift host as proven until a macOS build and device
 > run are recorded.
 
+## Continuous integration
+
+Two GitHub Actions workflows build and test the native hosts:
+
+- `.github/workflows/miniapp-wechat-android.yml` (`ubuntu-latest`): TypeScript
+  typecheck/tests (compiler tests skip on Linux), Kotlin unit tests and library
+  assembly, debug APK, APK asset bytes/SHA-256 and no `wcc.exe`/`wcsc.exe`.
+- `.github/workflows/miniapp-wechat-ios.yml` (`macos-latest`): Swift package
+  build + XCTest via `xcodebuild`, `pod lib lint`, Flutter simulator app,
+  `Runner.app` runtime bytes/SHA-256 and no `wcc.exe`/`wcsc.exe`.
+
+They are documented in
+[`docs/miniapp-v2/IMPLEMENTATION-LOG.md`](../../docs/miniapp-v2/IMPLEMENTATION-LOG.md)
+section 11. Do not treat either host as proven until a run URL and job result are
+recorded there. GitHub registers `workflow_dispatch` only for workflows present
+on the default branch, so until this work is merged a run is started by pushing
+a `feat/**` branch (the push trigger) rather than by `gh workflow run --ref`.
+
 ## Known gaps
 
 - Real network / media / socket / file natives are not wired; they are answered
