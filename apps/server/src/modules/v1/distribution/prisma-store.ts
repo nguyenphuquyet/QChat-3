@@ -10,8 +10,14 @@
  * package's dependency-free validators: the Next Turbopack build cannot resolve
  * the `.js` specifiers inside `manifest.ts` (the same constraint ADR 024
  * records), and trusting the stored JSON without a check would let corrupt data
- * reach a permission prompt. A bad field is `PACKAGE_MANIFEST_INVALID`, never a
- * silently skipped app.
+ * reach a permission prompt. A bad field in a current `qchat-miniapp-bundle` is
+ * `PACKAGE_MANIFEST_INVALID`, never a silently skipped app.
+ *
+ * The one exception is a stable release that still points at a package for the
+ * pre-Slice-6 runtime (`qxpkg` / `qchat-view-bundle`). Those bytes cannot be
+ * installed by any shipped client, so the app is projected as hidden — omitted
+ * from the listing, `APP_NOT_FOUND` on detail and download — instead of taking
+ * the whole catalogue down with it.
  */
 
 import { validateDeclaredPermissions } from "../../../../../../packages/miniapp-contracts/src/permissions";
@@ -106,6 +112,18 @@ function invalid(): never {
   throw new ApiError(500, "PACKAGE_MANIFEST_INVALID");
 }
 
+/**
+ * A stable release published before the Slice 6 cutover still points at a
+ * package for the retired runtime (`qxpkg` / `qchat-view-bundle`). No shipped
+ * client can install those bytes, so the store treats the app as hidden — the
+ * same projection as a suspended app — instead of advertising a download that
+ * cannot launch. A current `qchat-miniapp-bundle` with a bad field still fails
+ * loudly in {@link packageView}.
+ */
+function isLegacyManifest(manifest: unknown): boolean {
+  return isRecord(manifest) && manifest.format !== BUNDLE_FORMAT;
+}
+
 function packageView(
   manifest: unknown,
   requestedPermissions: unknown,
@@ -160,6 +178,9 @@ async function load(appId: string) {
   });
   const detail = row as DetailRow | null;
   if (!detail || detail.channelReleases.length === 0) notFound();
+  if (isLegacyManifest(detail.channelReleases[0].version.package.manifest)) {
+    notFound();
+  }
   return detail;
 }
 
@@ -205,13 +226,19 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
         console.warn(`[store] listing query took ${elapsed}ms`);
       }
 
-      return rows.map((row): StoreAppView => {
+      const apps: StoreAppView[] = [];
+      for (const row of rows) {
         const release = row.channelReleases[0];
+        // A legacy row has no stable release the current runtime can install.
+        // Hide it from the listing instead of failing every other app.
+        if (!release || isLegacyManifest(release.version.package.manifest)) {
+          continue;
+        }
         const pkg = packageView(
           release.version.package.manifest,
           row.requestedPermissions,
         );
-        return {
+        apps.push({
           appId: row.appId,
           name: row.name,
           description: row.description,
@@ -222,8 +249,9 @@ export function prismaStoreStore(location: StoreLocationResolver): StoreStore {
           minRuntimeVersion: pkg.minRuntimeVersion,
           permissions: pkg.permissions,
           updatedAt: row.updatedAt.toISOString(),
-        };
-      });
+        });
+      }
+      return apps;
     },
 
     async detail(appId, userId) {

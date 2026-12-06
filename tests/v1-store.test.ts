@@ -59,6 +59,9 @@ type App = {
   previous: Package | null;
   rolloutPercent: number;
   corrupt?: boolean;
+  /// A stable release whose package predates the Slice 6 cutover. Hidden like a
+  /// suspended app, while `corrupt` is a current bundle that fails validation.
+  legacy?: boolean;
 };
 
 function memoryStore() {
@@ -94,7 +97,7 @@ function memoryStore() {
   };
 
   const visible = (app: App) =>
-    app.status === "PUBLISHED" && app.current !== null;
+    app.status === "PUBLISHED" && app.current !== null && !app.legacy;
 
   const store: StoreStore = {
     async list(): Promise<StoreAppView[]> {
@@ -402,6 +405,32 @@ test("a corrupt manifest fails loudly", async () => {
   const response = await route(get("/api/v1/store/apps/acme.corrupt"));
   assert.equal(response.status, 500);
   assert.equal((await response.json()).error.code, "PACKAGE_MANIFEST_INVALID");
+});
+
+test("a legacy pre-cutover release is hidden, never fatal", async () => {
+  const { route, add } = setup();
+  add();
+  add({ appId: "acme.legacy", name: "Legacy", legacy: true });
+
+  // The listing must still answer for the apps the current runtime can
+  // install, instead of failing the whole catalogue on one old package.
+  const list = await route(get("/api/v1/store/apps"));
+  assert.equal(list.status, 200);
+  const items = (await list.json()).data.items;
+  assert.deepEqual(
+    items.map((item: { appId: string }) => item.appId),
+    ["acme.notes"],
+  );
+
+  // Hidden means indistinguishable from unknown, exactly like a suspended app.
+  for (const path of [
+    "/api/v1/store/apps/acme.legacy",
+    "/api/v1/store/apps/acme.legacy/download",
+  ]) {
+    const response = await route(get(path));
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error.code, "APP_NOT_FOUND");
+  }
 });
 
 test("the store needs a QChat session and a valid app id", async () => {

@@ -91,6 +91,15 @@ A field that does not validate is `500 PACKAGE_MANIFEST_INVALID`, including in
 the listing. Skipping the app would hide corrupt data, and the bytes are
 immutable, so corruption must be visible.
 
+The single exception is a release that predates the Slice 6 cutover: a `stable`
+row whose package is still `qxpkg` / `qchat-view-bundle`. No shipped client can
+install those bytes, so the store projects the app as hidden — omitted from the
+listing, `APP_NOT_FOUND` on detail and download — the same way it treats a
+suspended app. The alternative, failing the whole catalogue because one old row
+survived the migration, was a production outage: the Mini Programs hub answered
+`PACKAGE_MANIFEST_INVALID` for every user. A current `qchat-miniapp-bundle` with
+a bad field still fails loudly; only the retired format is hidden.
+
 ### 6. Codes
 
 `APP_NOT_FOUND` (404, hidden or unknown), `PACKAGE_MANIFEST_INVALID` (500),
@@ -109,10 +118,11 @@ immutable, so corruption must be visible.
 
 ## Tests
 
-`tests/v1-store.test.ts` — 7 tests: listing shape, detail with compatibility
+`tests/v1-store.test.ts` — 8 tests: listing shape, detail with compatibility
 and permissions, signed download and location call, both rollout cohorts,
 hidden/unknown apps as `APP_NOT_FOUND`, a corrupt manifest as
-`PACKAGE_MANIFEST_INVALID`, and session/app-id validation.
+`PACKAGE_MANIFEST_INVALID`, a legacy pre-cutover release hidden without breaking
+the listing, and session/app-id validation.
 
 The Prisma store needs PostgreSQL; the tests use an in-memory store that applies
 the same cohort rule. The database check remains `BLOCKED` on production access.
