@@ -862,8 +862,8 @@ exists.
 
 | File                                                   | Runner  | What it does                                                              |
 | ------------------------------------------------------ | ------- | ------------------------------------------------------------------------- |
-| `.github/workflows/miniapp-wechat-android.yml`         | Linux   | TypeScript checks/tests, Kotlin unit tests, debug APK + APK asset checks    |
-| `.github/workflows/miniapp-wechat-ios.yml`             | macOS   | Swift package build + XCTest, podspec lint, simulator app + bundle checks |
+| `.github/workflows/miniapp-wechat-android.yml`         | Linux   | TypeScript checks/tests, Kotlin unit tests, release APK + APK asset checks |
+| `.github/workflows/miniapp-wechat-ios.yml`             | macOS   | Swift package build + XCTest, podspec lint, unsigned release app + bundle checks |
 
 Triggers (both workflows): `workflow_dispatch`, `push` to `main` or `feat/**`,
 and `pull_request`, when the changed paths match the workflow itself or the code
@@ -896,23 +896,31 @@ Two jobs on `ubuntu-latest`:
    repo runtime resolution, the iOS resource parity test and the view-host
    protocol contract.
 2. `android` - JDK 17 (temurin), `android-actions/setup-android` with
-   `platforms;android-36`, `build-tools;36.0.0`, `ndk;28.2.13676358` and
-   `cmake;3.22.1` (matching Flutter 3.47.7's `compileSdkVersion`/`ndkVersion`),
+   `platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358
+   cmake;3.22.1` (matching Flutter 3.47.7's `compileSdkVersion`/`ndkVersion`),
    Flutter 3.47.7, and Gradle caching.
+
+   The package list must stay on **one line**: `setup-android` splits its
+   `packages` input on spaces and calls `sdkmanager` once per entry, so a YAML
+   block scalar hands the whole list over as a single invalid package id and the
+   step fails in seconds (this happened on run 47618223692; see 11.6).
 
    Steps, in order:
 
    - `flutter pub get --enforce-lockfile`.
-   - `flutter build apk --debug` with the same `API_URL`/`REALTIME_URL`
-     `--dart-define` defaults as `flutter.yml`.
-   - A Python check of `build/app/outputs/flutter-apk/app-debug.apk`: the four
+   - `flutter build apk --release` with the same `API_URL`/`REALTIME_URL`
+     `--dart-define` defaults as `flutter.yml`. Release rather than debug, so the
+     job exercises R8, the AOT snapshot and the release variant of every module;
+     the app's release `signingConfig` is the debug key (see
+     `apps/mobile/android/app/build.gradle.kts`), so no keystore is needed.
+   - A Python check of `build/app/outputs/flutter-apk/app-release.apk`: the four
      files (`WAService.js`, `WAWebview.js`, `WAVersion.json`,
      `runtime-manifest.json`) must exist at
      `assets/qchat-wechat-runtime/2.25.3/`, each byte-identical (SHA-256) to
      `packages/miniapp-wechat-runtime/runtime/2.25.3/`, and no entry may be
      named `wcc.exe` or `wcsc.exe` (case-insensitive).
    - `./gradlew :miniapp_wechat_runtime:testDebugUnitTest
-     :miniapp_wechat_runtime:assembleDebug --no-daemon --stacktrace`.
+     :miniapp_wechat_runtime:assembleRelease --no-daemon --stacktrace`.
    - Upload the APK and the Gradle test reports (both `if: always()`).
 
    The APK build deliberately runs first. `apps/mobile/android` does not track
@@ -957,16 +965,24 @@ Two jobs on `macos-latest`, both selecting the latest stable Xcode with
    - Flutter 3.47.7, `flutter pub get --enforce-lockfile`, and
      `bash tool/patch_onnxruntime_spm.sh` (the same ONNX Runtime Extensions URL
      patch `flutter.yml` needs).
-   - `flutter build ios --simulator --debug --no-codesign`, with the same
-     one-retry policy as `flutter.yml` for the intermittent
-     `builtin-RegisterExecutionPolicyException` failure.
-   - A Python check of `build/ios/iphonesimulator/Runner.app`: it searches the
+   - `flutter build ios --release --no-codesign`, with the same one-retry policy
+     as `flutter.yml` for the intermittent
+     `builtin-RegisterExecutionPolicyException` failure. Release mode is
+     device-only on iOS (Flutter supports no release build for the simulator),
+     so this is an arm64 `iphoneos` build; `--no-codesign` keeps the runner free
+     of certificates and provisioning profiles. The job proves the release build
+     compiles, links and bundles — not that an App Store signature exists.
+   - A Python check of `build/ios/iphoneos/Runner.app`: it searches the
      whole bundle for `WechatRuntime/2.25.3/<name>` (the SwiftPM resource bundle
      name is not assumed), requires one copy of each of the four files, verifies
      every copy's SHA-256 against `runtime/2.25.3`, and fails on any
      `wcc.exe`/`wcsc.exe`.
-   - `ditto` zips `Runner.app` with resource forks/permissions preserved, then
-     uploads the zip and the build log (`if: always()`).
+   - The bundle is packed into an **unsigned IPA**: `Runner.app` is copied into
+     `Payload/` and that directory is zipped with `ditto` into
+     `build/ios/ipa/qchat-wechat-ios-release-unsigned.ipa`. `flutter build ipa`
+     is not used because it archives and exports with a signing identity and an
+     export method; this job has neither. The upload is the IPA plus the build
+     log (`if: always()`).
 
 The podspec lint does not exercise the pod's runtime resource lookup. The pod is
 a secondary packaging path for CocoaPods consumers; the QChat app links the
@@ -976,17 +992,17 @@ pod consumer can boot the runtime.
 ### 11.4 What a passing run would prove
 
 Android: the TypeScript package passes on Linux; the Kotlin host compiles and
-its JVM tests pass under AGP 9.1.0/Kotlin 2.4.0/Gradle 9.3.1; the debug APK
-builds with the vendored 2.25.3 runtime staged under `assets/qchat-wechat-runtime`
-and ships no desktop compiler. It would **not** prove the runtime boots on a
-device.
+its JVM tests pass under AGP 9.1.0/Kotlin 2.4.0/Gradle 9.3.1; the **release**
+APK builds (R8 + AOT) with the vendored 2.25.3 runtime staged under
+`assets/qchat-wechat-runtime` and ships no desktop compiler. It would **not**
+prove the runtime boots on a device.
 
 iOS: the Swift host compiles for the iOS Simulator SDK, the XCTest contract
 suite passes, the CocoaPods spec lints, the Flutter app links the local Swift
-package, and the built `Runner.app` carries byte-identical runtime resources
-with no desktop compiler. It would **not** prove either base library boots in
-`JSContext`/`WKWebView`; that needs a device or simulator run of the host
-itself, which no slice has done yet.
+package, and an **unsigned arm64 release** `Runner.app` carries byte-identical
+runtime resources with no desktop compiler. It would **not** prove either base
+library boots in `JSContext`/`WKWebView`; that needs a device or simulator run of
+the host itself, which no slice has done yet.
 
 ### 11.5 Local validation performed
 
@@ -1038,9 +1054,10 @@ pnpm --filter @qchat/miniapp-wechat-runtime test        tests 27 / pass 27 /
   `gh workflow run miniapp-wechat-android.yml --ref release/v1.0.6`,
   `gh workflow run miniapp-wechat-ios.yml --ref release/v1.0.6`,
   `gh run list --workflow=miniapp-wechat-android.yml`.
-- Artifacts: `qchat-wechat-android-debug-<sha>`,
+- Artifacts: `qchat-wechat-android-release-<sha>`,
   `qchat-wechat-android-reports-<sha>`, `qchat-wechat-ios-swift-<sha>`,
-  `qchat-wechat-ios-simulator-<sha>`, `qchat-wechat-ios-app-logs-<sha>`.
+  `qchat-wechat-ios-release-unsigned-<sha>` (the unsigned IPA),
+  `qchat-wechat-ios-app-logs-<sha>`.
 
 Only after such a run can the matrix rows move from `WRITTEN_NOT_RUN` to a
 proven label, and the log must cite the run URL and the job result.

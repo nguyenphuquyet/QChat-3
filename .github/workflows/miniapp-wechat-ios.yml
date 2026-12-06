@@ -12,7 +12,7 @@ name: Mini App WeChat runtime (iOS)
 #      is built for the device with `--no-codesign` (no provisioning profile, no
 #      signing identity, no simulator), then asserts the four vendored runtime
 #      files are in the built Runner.app byte-identical to runtime/2.25.3 and
-#      that wcc.exe / wcsc.exe are absent.
+#      that wcc.exe / wcsc.exe are absent, and packs it into an unsigned .ipa.
 #
 # The workflow is written, not proven: see
 # docs/miniapp-v2/IMPLEMENTATION-LOG.md section 11. No result is claimed until
@@ -308,15 +308,29 @@ jobs:
               print(f"  {name}: {len(seen[name])} copy/copies")
           PY
 
-      - name: Package the unsigned release app with permissions preserved
-        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app build/ios/qchat-wechat-ios-release-unsigned.zip
+      - name: Package an unsigned IPA
+        run: |
+          set -euo pipefail
+          # An IPA is a zip whose root holds `Payload/Runner.app`. `flutter build
+          # ipa` would archive with a signing identity and an export method, which
+          # this job deliberately does not have, so the bundle built with
+          # --no-codesign is packed by hand. `ditto` keeps resource forks,
+          # symlinks and permissions intact.
+          IPA_DIR="build/ios/ipa"
+          IPA="$IPA_DIR/qchat-wechat-ios-release-unsigned.ipa"
+          rm -rf "$IPA_DIR"
+          mkdir -p "$IPA_DIR/Payload"
+          ditto "build/ios/iphoneos/Runner.app" "$IPA_DIR/Payload/Runner.app"
+          ditto -c -k --sequesterRsrc --keepParent "$IPA_DIR/Payload" "$IPA"
+          unzip -l "$IPA" | sed -n '1,20p'
+          ls -lh "$IPA"
 
-      - name: Upload the unsigned release app
+      - name: Upload the unsigned IPA
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qchat-wechat-ios-release-unsigned-${{ github.sha }}
-          path: apps/mobile/build/ios/qchat-wechat-ios-release-unsigned.zip
+          path: apps/mobile/build/ios/ipa/qchat-wechat-ios-release-unsigned.ipa
           if-no-files-found: warn
           retention-days: 14
 
