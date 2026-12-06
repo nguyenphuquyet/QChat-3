@@ -148,3 +148,34 @@ to the webview, to the platform container that shows between two views, and to
 the generated document's `html,body`. The normalisation is a pure function with
 XCTest and Kotlin JVM coverage.
 
+## Amendment 2026-12-06 (4): tab pages are documents that stay alive
+
+WeChat's tab bar is not a navigation that rebuilds a page. `switchTab` to a tab
+that was already visited keeps its webview: the framework runs the page
+instance's `onHide` and then `onShow`, and the document, the DOM, the scroll
+position and the data survive. The pinned 2.25.3 `WAService.js` does exactly that
+when it receives a second `onAppRoute` for a webview id it already knows; a probe
+against the 1.0.3 bundle logs `pages/home/index: onHide have been invoked` then
+`onShow have been invoked`, with no `onLoad`. A host that allocates a new webview
+id per `switchTab` forces a full document reload on every tap, which is not
+parity and reads on a device as "the app reloads the WebView".
+
+So the native host owns a tab cache: `tabBar.list[].pagePath` (normalised; the
+compiled `app-config.json` stores `<route>.html`) maps to the webview id that
+first rendered it. A `switchTab` to a cached route reuses that id and only
+changes z-order (`show`/`hide`); the service runs `onHide`/`onShow`. Pages opened
+with `navigateTo` are not cached: `switchTab` closes them, as WeChat does, and
+`navigateBack` still disposes the pages it pops. `redirectTo` and `reLaunch`
+replace the document, so they clear the cache.
+
+The first visit to a tab cannot avoid a document load. Parity for the first frame
+(amendment 3) is extended to parity for the transition: the outgoing tab's last
+frame is held above the incoming view and cross-faded out (180 ms) when the new
+page reports that it painted real content. The paint signal cannot be
+`didFinish`/`onPageFinished`, because an empty document already paints its
+background; both hosts look for `document.body` children after a `vdSync` /
+`vdSyncBatch` / `appDataChange` delivery, wait two animation frames, then post
+`{kind:'painted'}` (iOS message handler) or `qchatWechatView.painted()` (Android
+JS interface). A 2.5 s fallback dismisses the held frame if the successor never
+paints, so a broken page cannot leave a stale tab on screen forever.
+

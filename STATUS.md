@@ -6438,3 +6438,50 @@ Verification on `d4c78f4`:
 The IPA's `Runner` binary contains `normalizeBackground`, and `classes.dex` grew
 by 824 bytes, so the artifacts are not stale. Native-only again; the published
 bundle is unchanged. `UNVERIFIED`: no device has run `d4c78f4`.
+
+### 22.47 Tab pages now stay alive, the way WeChat's do - 2026-12-06
+
+`switchTab` still reloaded the WebView. WeChat does not: a tab keeps its
+webview, DOM, scroll position and page instance, and `switchTab` back to it runs
+`onHide`/`onShow`. A probe against the pinned 2.25.3 `WAService.js` and the
+published 1.0.3 bundle confirmed it: re-delivering `onAppRoute` for an already
+known webview id logs `pages/home/index: onHide have been invoked` then
+`onShow have been invoked`, with no `onLoad`. The host allocated a new id per
+tap, so it forced the reload the owner saw.
+
+Fix in `9007c6f`:
+
+- Both bridges keep a `tabRouteIds` map from `tabBar.list[].pagePath` to the
+  webview that first rendered it (`tabRoutes` also strips the `.html` the
+  compiled `app-config.json` stores). `switchTab` reuses that id, shows the
+  cached view and hides the other cached tabs; the service runs
+  `onHide`/`onShow`, so a visited tab returns instantly with its data and
+  scroll. `navigateTo` pages are not cached, `switchTab` closes them, and
+  `redirectTo`/`reLaunch` clear the cache because they replace the document.
+- The first visit to a tab still loads a document. The outgoing frame is held
+  above the incoming view and cross-faded out over 180 ms once the new page
+  reports its first painted content frame; a 2.5 s fallback drops it if the
+  successor never paints. The paint probe waits for `document.body` children
+  after a `vdSync`/`vdSyncBatch`/`appDataChange` delivery and then two animation
+  frames (`didFinish` alone is too early: an empty document already paints).
+- `navigateBack` re-shows an already-open view instead of assuming it is
+  visible.
+
+Verification on `9007c6f`:
+
+- iOS run 47672982206 green: XCTest (`testFindsTheTabRoutesFromTheTabBar`),
+  podspec, unsigned IPA `qchat-wechat-ios-release-unsigned-9007c6f...`
+  35,114,433 B,
+  SHA-256 `99d21449855c807e74bde037d9aedfb3dfa748627b73a248b094daff0220b98b`.
+- Android run 47672986422 green: Kotlin JVM tests (tab routes + paint
+  triggers) + release APK `app-release.apk` 220,315,225 B,
+  SHA-256 `99f901c7810fa015fe6b3309077c821c69a5825a24ba9cccfa8c73942c8961d4`.
+- `pnpm typecheck` clean, package tests 36/36, root tests 235/235.
+
+The IPA's `Runner` binary contains `holdOutgoing`, `dismissHeld`, `showTab`,
+`isPaintTrigger` and `tabRoutes`; `classes.dex` contains the new `painted` JS
+interface method (`qchatWechatView.painted()`), none of which exist before this
+commit, so the artifacts are not stale. Native-only; the published bundle is
+unchanged. `UNVERIFIED`: no device has run `9007c6f`; the preserved scroll and
+the cross-fade are reasoned from the runtime probe, not yet observed on a
+phone.

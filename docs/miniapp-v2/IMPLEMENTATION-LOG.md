@@ -1153,6 +1153,17 @@ path the only one end to end.
   `html,body`. Without it a `switchTab`/`redirectTo`/`reLaunch` page flashed the
   WebView's default white for one document load before the target content
   appeared.
+- Tab pages stay alive, the way WeChat's do. Both bridges remember the webview id
+  of every `tabBar.list[].pagePath` and reuse it on `switchTab`; the service then
+  runs `onHide`/`onShow` for the existing page instance instead of `onLoad`, so
+  returning to a tab keeps its DOM, scroll position and data and is a z-order
+  change. `navigateTo` pages are still disposed when `switchTab` closes them, and
+  `redirectTo`/`reLaunch` clear the cache because they replace the document. The
+  first visit to a tab still loads a document: the outgoing frame is held above
+  it and cross-faded out over 180 ms once the new page reports its first painted
+  content frame (body children plus two `requestAnimationFrame`s after a
+  `vdSync`/`vdSyncBatch`/`appDataChange`, with a 2.5 s fallback).
+  `tabRoutes(tabBar)` is a pure function with XCTest and Kotlin JVM coverage.
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
 
@@ -1213,6 +1224,9 @@ device-execution rows at `NOT_STARTED`.
 
 Both earlier 2026-12-06 native fixes are in the device build: component
 registration from `$gwx` (`cb866f9`, redesigned in `04cc130`) and the
-view→service SYNC forward (`ba7aeff`). The owner's retest of tab switching,
-detail and reader on both platforms is the outstanding evidence; bundle 1.0.3
-needs no republication.
+view→service SYNC forward (`ba7aeff`). Tab pages now stay alive
+(`9007c6f`): `switchTab` reuses a visited tab's webview and only changes
+z-order, a first visit is covered by the outgoing frame until the new page
+paints, and `navigateBack` re-shows an open view. The owner's retest of tab
+switching, detail and reader on both platforms is the outstanding evidence;
+bundle 1.0.3 needs no republication.
