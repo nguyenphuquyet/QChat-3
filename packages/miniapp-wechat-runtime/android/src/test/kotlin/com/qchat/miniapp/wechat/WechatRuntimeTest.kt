@@ -93,22 +93,33 @@ class WechatRuntimeTest {
             // `usingComponents` and dropped every custom component.
             assertFalse(File(root, "pages/index/index.wxml").exists())
             val registration = WechatViewHost.registrationScript(bundle)
-            assertTrue(registration.contains("\$gwx(\"./pages/index/index.wxml\")"), registration)
+            // Quote through the same helper the host uses: `JSONObject.quote`
+            // escapes `/` as `\/`, which is the same string literal to
+            // JavaScript.
+            val wxmlKey = "pages/index/index.wxml"
             assertTrue(
-                registration.contains("__wxAppCode__[\"pages/index/index.wxml\"]"),
                 registration,
+                registration.contains("\$gwx(${WechatJson.quote("./$wxmlKey")})"),
             )
             assertTrue(
-                registration.contains("__wxAppCode__[\"components/card/card.wxml\"]"),
                 registration,
+                registration.contains("__wxAppCode__[${WechatJson.quote(wxmlKey)}]"),
             )
             assertTrue(
-                registration.contains("__wxAppCode__[\"pages/index/index.json\"]="),
                 registration,
+                registration.contains(
+                    "__wxAppCode__[${WechatJson.quote("components/card/card.wxml")}]",
+                ),
             )
             assertTrue(
-                registration.contains("\"card\":\"/components/card/card\""),
                 registration,
+                registration.contains(
+                    "__wxAppCode__[${WechatJson.quote("pages/index/index.json")}]=",
+                ),
+            )
+            assertTrue(
+                registration,
+                registration.contains(WechatJson.quote("/components/card/card")),
             )
         } finally {
             root.deleteRecursively()

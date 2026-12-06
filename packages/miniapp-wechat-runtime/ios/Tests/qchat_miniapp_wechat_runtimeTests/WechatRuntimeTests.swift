@@ -114,23 +114,32 @@ final class WechatRuntimeTests: XCTestCase {
             )
         )
         let registration = WechatViewHost.registrationScript(bundle: bundle)
+        // Quote through the same helper the host uses: it escapes `/` as `\/`,
+        // which is the same string literal to JavaScript.
         XCTAssertTrue(
-            registration.contains("$gwx(\"./pages/index/index.wxml\")"),
+            registration.contains("$gwx(\(WechatJson.quote("./pages/index/index.wxml")))"),
             registration
         )
         XCTAssertTrue(
-            registration.contains("__wxAppCode__[\"pages/index/index.wxml\"]"),
+            registration.contains("__wxAppCode__[\(WechatJson.quote("pages/index/index.wxml"))]"),
             registration
         )
         XCTAssertTrue(
-            registration.contains("__wxAppCode__[\"components/card/card.wxml\"]"),
+            registration.contains(
+                "__wxAppCode__[\(WechatJson.quote("components/card/card.wxml"))]"
+            ),
             registration
         )
         XCTAssertTrue(
-            registration.contains("__wxAppCode__[\"pages/index/index.json\"]="),
+            registration.contains(
+                "__wxAppCode__[\(WechatJson.quote("pages/index/index.json"))]="
+            ),
             registration
         )
-        XCTAssertTrue(registration.contains("\"card\":\"/components/card/card\""), registration)
+        XCTAssertTrue(
+            registration.contains(WechatJson.quote("/components/card/card")),
+            registration
+        )
     }
 
     func testRefusesTheOtherRuntimeFormat() throws {
