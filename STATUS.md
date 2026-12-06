@@ -6406,3 +6406,35 @@ Verification on `ba7aeff`:
 Native-only again: bundle 1.0.3 needs no republish. `UNVERIFIED`: no device has
 run the `ba7aeff` binary yet; the owner's retest is what confirms tabs, detail
 and reader.
+
+### 22.46 The white tab flash: the host never painted `window.backgroundColor` - 2026-12-06
+
+With the SYNC fix the tabs rendered, but switching still showed a full-screen
+white layer before the target page appeared. The custom tab bar calls
+`wx.switchTab`; the host disposes the current `WechatViewHost` and creates a new
+one, so for one document load the screen shows whatever is behind the new
+WebView. It was white: the iOS `WKWebView` was `isOpaque = false` over the
+platform view's white surface, Android's `WebView` is white by default, and
+neither host applied `window.backgroundColor` - `#FFF5F9` in the novel app,
+matching the `body` background its compiled `app.wxss` sets.
+
+Fix in `d4c78f4`: both `WechatBundle`s normalise `window.backgroundColor`
+(`#RGB`, `#RRGGBB`, white when absent or malformed). The view hosts paint it on
+the WebView, the platform container uses it for the gap between a closed tab and
+its successor, and the generated document sets it on `html,body` so even the
+frames before the compiled WXSS runs match the finished page. XCTest and Kotlin
+JVM tests pin the normalisation.
+
+Verification on `d4c78f4`:
+
+- iOS run 47668080774 green: Swift build + XCTest + podspec, unsigned IPA
+  `qchat-wechat-ios-release-unsigned-d4c78f4...` 35,099,716 B,
+  SHA-256 `f678e0dd6d1ced5bed12ce252d4d3b5bb546495dfa4299b6c8e162afc6da3601`.
+- Android run 47668084413 green: Kotlin JVM tests + release APK
+  `app-release.apk` 220,315,225 B,
+  SHA-256 `accb91591ef75d6c70fb4ee905944d73d959e181853766521da38e8e3f420075`.
+- `pnpm typecheck` clean, package tests 36/36.
+
+The IPA's `Runner` binary contains `normalizeBackground`, and `classes.dex` grew
+by 824 bytes, so the artifacts are not stale. Native-only again; the published
+bundle is unchanged. `UNVERIFIED`: no device has run `d4c78f4`.

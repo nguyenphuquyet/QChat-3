@@ -1147,6 +1147,12 @@ path the only one end to end.
   native `onReady` handshake had registered webview 1. `syncPayload` has XCTest
   and Kotlin JVM coverage, and `navigation.test.ts` pins "no publish before the
   SYNC, then the ACK/onAppRoute/vdSync/vdSyncBatch flush".
+- Each page paints `window.backgroundColor` from its first frame. Both hosts
+  normalise `#RGB`/`#RRGGBB` (white when absent or malformed) and apply it to
+  the WebView, to the platform container and to the generated document's
+  `html,body`. Without it a `switchTab`/`redirectTo`/`reLaunch` page flashed the
+  WebView's default white for one document load before the target content
+  appeared.
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
 
@@ -1205,7 +1211,8 @@ asset bytes; it does not prove runtime behaviour on a device or the host bridge
 under a real keyboard, safe area or network policy. The matrix keeps the two
 device-execution rows at `NOT_STARTED`.
 
-Both 2026-12-06 native fixes are in the device build: component registration from
-`$gwx` (`cb866f9`, redesigned in `04cc130`) and the view→service SYNC forward
-(`ba7aeff`). The owner's retest of tab switching, detail and reader on both
-platforms is the outstanding evidence; bundle 1.0.3 needs no republication.
+Both earlier 2026-12-06 native fixes are in the device build: component
+registration from `$gwx` (`cb866f9`, redesigned in `04cc130`) and the
+view→service SYNC forward (`ba7aeff`). The owner's retest of tab switching,
+detail and reader on both platforms is the outstanding evidence; bundle 1.0.3
+needs no republication.

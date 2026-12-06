@@ -133,3 +133,18 @@ ordering: no publish may reach a new webview before its SYNC, and the
 `jsbridge:ACK` / `onAppRoute` / `invokeWebviewMethod` / `vdSync` / `vdSyncBatch`
 flush must follow it.
 
+## Amendment 2026-12-06 (3): the first frame is part of parity
+
+A route must show the Mini Program's own background from its first frame. The
+platform default is not parity: an iOS `WKWebView` left transparent shows the
+host view's white, and an Android `WebView` is white until the document paints.
+Because `switchTab`/`redirectTo`/`reLaunch` replace the webview, that default was
+a full-screen white layer for one document load on every tab change.
+
+`window.backgroundColor` (default `#FFFFFF`) is the colour WeChat paints behind
+a page before its WXSS runs; the compiled `app.wxss` then sets the same colour on
+the page element. Both hosts normalise the value (`#RGB`/`#RRGGBB`) and apply it
+to the webview, to the platform container that shows between two views, and to
+the generated document's `html,body`. The normalisation is a pure function with
+XCTest and Kotlin JVM coverage.
+
