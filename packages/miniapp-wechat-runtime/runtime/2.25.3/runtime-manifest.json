@@ -1,0 +1,29 @@
+{
+  "format": "qchat-wechat-runtime",
+  "formatVersion": 1,
+  "name": "WeChat Base Library",
+  "version": "2.25.3",
+  "updateTime": "2022.8.17 12:46:00",
+  "source": "Extracted unmodified from 2.25.3.wxvpkg shipped in the installed WeChat DevTools",
+  "license": "Proprietary WeChat Base Library artifact, redistributed unmodified for QChat compatibility testing; not open source.",
+  "files": [
+    {
+      "name": "WAService.js",
+      "role": "service",
+      "bytes": 3154103,
+      "sha256": "b9c07069004b5556663beea304383e1d257177ef7a8a60b7d92d4200b4add600"
+    },
+    {
+      "name": "WAWebview.js",
+      "role": "webview",
+      "bytes": 2407284,
+      "sha256": "0d6b77eb94e4c5e955eec8fa7dcb15d773b786d24ef1a3016a99359086b0f3eb"
+    },
+    {
+      "name": "WAVersion.json",
+      "role": "version",
+      "bytes": 1561,
+      "sha256": "f79ffaf26eac084ba760cbf55b164e2a3931b25e72ad75b9227f9de97a0cbb77"
+    }
+  ]
+}

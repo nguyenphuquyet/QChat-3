@@ -26,10 +26,15 @@ Proven with the installed toolchain and Base Library **2.25.3**:
   API payloads (system/network/storage/navigation).
 - Official `WAWebview.js` renders real DOM, applies compiled WXSS, and handles a
   tap end to end (`count=0` → `count=1`).
+- The 2.25.3 runtime is vendored in the repo with a byte/SHA-256 manifest, and
+  the package tests pass **without** `QCHAT_WECHAT_BASE_LIBRARY` (23 tests).
+- An Android Kotlin host (`WechatServiceHost` + `WechatViewHost` +
+  `WechatRuntimeBridge`) and Gradle asset packaging are **written**, but there is
+  no Android SDK on this machine, so they are not built or device-verified.
 
-Not yet done: real network/media/file natives, view-side component instantiation,
-subpackage split compile, NTrans, newer Base Library, and Android/iOS device
-execution. See the matrix.
+Not yet done: Android/iOS build and device execution, Flutter launcher wiring,
+real network/media/file natives, view-side component instantiation, subpackage
+split compile, and NTrans. See the matrix (`WRITTEN_NOT_RUN` rows).
 
 ## Package
 
@@ -38,9 +43,12 @@ The code lives in [`packages/miniapp-wechat-runtime`](../../packages/miniapp-wec
 ## Reproduce
 
 ```powershell
-# DevTools binaries are auto-discovered; point at an extracted Base Library:
-$env:QCHAT_WECHAT_BASE_LIBRARY = "<path-to-extracted-2.25.3>"
+# DevTools binaries are auto-discovered. The Base Library now comes from the
+# repo: packages/miniapp-wechat-runtime/runtime/2.25.3.
+pnpm --filter @qchat/miniapp-wechat-runtime typecheck
 pnpm --filter @qchat/miniapp-wechat-runtime test
 ```
 
-If the toolchain or Base Library is absent, the tests skip rather than fail.
+`QCHAT_WECHAT_BASE_LIBRARY` is optional and only needed to point at a different
+extracted Base Library. If the DevTools compiler binaries are absent, the
+compile-dependent tests skip rather than fail.

@@ -1,0 +1,482 @@
+package com.qchat.miniapp.wechat
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLDecoder
+
+/**
+ * The native relay between the headless service WebView and the visible page
+ * WebViews.
+ *
+ * It owns the same three pieces the WeChat native layer owns:
+ *
+ * 1. the handshake (`custom_event_jsbridge:SYNC` → `custom_event_jsbridge:ACK`
+ *    for the service, `jsbridge:SYNC` → `jsbridge:ACK` for each view);
+ * 2. publish routing (`COMPONENT_DEF`, `vdSync`, `vdSyncBatch`, `appDataChange`,
+ *    …), stamping view→service events with the source webview id;
+ * 3. the native API dispatcher (`getABTestConfig`, `getSystemInfo`,
+ *    `getNetworkType`, storage) and the host-owned page stack
+ *    (`navigateTo` / `navigateBack` / `redirectTo` / `reLaunch` / `switchTab`),
+ *    including `onAppRoute` / `onAppRouteDone`.
+ *
+ * The dispatcher mirrors `dispatchApi` in `src/service-host.ts`, so a bundle that
+ * runs in the Node host produces the same framework payloads on device.
+ */
+internal class WechatRuntimeBridge(
+    private val context: Context,
+    private val bundle: WechatBundle,
+    private val assets: WechatRuntimeAssets,
+    private val listener: Listener,
+    private val container: ViewGroup?,
+) {
+    interface Listener {
+        fun onLog(line: String)
+        fun onError(code: String, message: String)
+        fun onNavigation(route: String, webviewId: Int)
+    }
+
+    private data class PageEntry(
+        val route: String,
+        val webviewId: Int,
+        val query: JSONObject,
+    )
+
+    private val main = Handler(Looper.getMainLooper())
+    private val storage = WechatStorage(context, bundle.appId)
+    // The service and view JavaScript interfaces call in on different threads;
+    // a concurrent map keeps relay reads safe while the main thread opens/closes
+    // pages. Iteration is weakly consistent, which is what the relay wants.
+    private val views = java.util.concurrent.ConcurrentHashMap<Int, WechatViewHost>()
+    private val stack = ArrayList<PageEntry>()
+    private var nextWebviewId = 2
+    private var service: WechatServiceHost? = null
+    private var launched = false
+    private var disposed = false
+
+    fun start() {
+        if (disposed) return
+        val host = WechatServiceHost(context, bundle, assets, serviceListener)
+        service = host
+        host.boot()
+    }
+
+    fun getPageStack(): List<Pair<String, Int>> = synchronized(stack) {
+        stack.map { it.route to it.webviewId }
+    }
+
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        synchronized(stack) { stack.clear() }
+        runOnMain {
+            for (view in views.values) view.dispose()
+            views.clear()
+        }
+        service?.dispose()
+        service = null
+    }
+
+    // ---- service side -------------------------------------------------------
+
+    private val serviceListener = object : WechatServiceHost.Listener {
+        override fun onReady() {
+            if (disposed) return
+            // The native logic thread opens the transport; the service answers
+            // with `custom_event_jsbridge:ACK` through publishHandler.
+            service?.deliver(
+                "custom_event_jsbridge:SYNC",
+                JSONObject().put("id", 1).put("enableNTrans", false),
+                listOf(1),
+            )
+        }
+
+        override fun onInvoke(api: String, argsJson: String, callbackId: String): String =
+            dispatch(api, argsJson, null).toString()
+
+        override fun onPublish(event: String, payload: Any?, webviewIds: List<Int>) {
+            handleServicePublish(event, payload, webviewIds)
+        }
+
+        override fun onLog(line: String) = listener.onLog(line)
+
+        override fun onError(code: String, message: String) =
+            listener.onError(code, message)
+    }
+
+    private fun handleServicePublish(event: String, payload: Any?, webviewIds: List<Int>) {
+        if (disposed) return
+        val name = event.removePrefix("custom_event_")
+        if (name == "jsbridge:ACK") {
+            runOnMain { launchEntryPage() }
+            return
+        }
+        val targets = if (webviewIds.isEmpty()) views.keys.toList() else webviewIds
+        for (id in targets) {
+            views[id]?.deliver(event, payload)
+        }
+    }
+
+    private fun launchEntryPage() {
+        if (disposed || launched) return
+        launched = true
+        val entry = PageEntry(bundle.entryPage, 1, JSONObject())
+        synchronized(stack) { stack.add(entry) }
+        openPage(entry, "appLaunch")
+    }
+
+    // ---- view side ----------------------------------------------------------
+
+    private val viewListener = object : WechatViewHost.Listener {
+        override fun onCreated(webviewId: Int, view: android.webkit.WebView) {
+            // The view attaches itself in boot(); this hook exists so a future
+            // platform view can hand the WebView to Flutter.
+        }
+
+        override fun onReady(webviewId: Int) {
+            listener.onLog("view $webviewId ready")
+        }
+
+        override fun onInvoke(
+            webviewId: Int,
+            api: String,
+            argsJson: String,
+            callbackId: String,
+        ) {
+            val view = views[webviewId]
+            val result = dispatch(api, argsJson, view)
+            view?.invokeCallback(callbackId, result)
+        }
+
+        override fun onPublish(
+            webviewId: Int,
+            event: String,
+            payload: Any?,
+            webviewIds: List<Int>,
+        ) {
+            if (disposed) return
+            if (event == "jsbridge:SYNC" || event == "custom_event_jsbridge:SYNC") {
+                // Let WAWebview finish its post-boot registerEvent pass before the
+                // ACK, exactly like the verified page-frame shell.
+                main.postDelayed({
+                    if (!disposed) {
+                        views[webviewId]?.deliver(
+                            "jsbridge:ACK",
+                            JSONObject().put("enableNTrans", false),
+                        )
+                    }
+                }, ACK_DELAY_MS)
+                return
+            }
+            val name = if (event.startsWith("custom_event_")) {
+                event
+            } else {
+                "custom_event_$event"
+            }
+            val ids = if (webviewIds.isEmpty()) listOf(webviewId) else webviewIds
+            service?.deliver(name, payload, ids)
+        }
+
+        override fun onLog(line: String) = listener.onLog(line)
+
+        override fun onError(code: String, message: String) =
+            listener.onError(code, message)
+    }
+
+    private fun openPage(entry: PageEntry, openType: String) {
+        if (disposed) return
+        if (!views.containsKey(entry.webviewId)) {
+            val view = WechatViewHost(
+                context = context,
+                bundle = bundle,
+                assets = assets,
+                webviewId = entry.webviewId,
+                route = entry.route,
+                firstPage = entry.webviewId == 1,
+                listener = viewListener,
+            )
+            views[entry.webviewId] = view
+            view.boot()
+            container?.let { view.attach(it) }
+        }
+        deliverRoute(entry, openType)
+        listener.onNavigation(entry.route, entry.webviewId)
+    }
+
+    private fun deliverRoute(entry: PageEntry, openType: String) {
+        val payload = JSONObject()
+            .put("path", entry.route)
+            .put("webviewId", entry.webviewId)
+            .put("viewId", "p${entry.webviewId}")
+            .put("query", entry.query)
+            .put("openType", openType)
+            .put("renderer", "webview")
+            .put("resizing", false)
+            .put(
+                "page",
+                JSONObject().put("window", bundle.window),
+            )
+        val done = JSONObject(payload.toString())
+            .put("frameset", JSONObject().put("webviewId", entry.webviewId))
+        service?.deliver("onAppRoute", payload)
+        service?.deliver("onAppRouteDone", done)
+    }
+
+    private fun closeViewsAbove(index: Int) {
+        val removed = synchronized(stack) {
+            if (index + 1 >= stack.size) return
+            val tail = stack.subList(index + 1, stack.size).toList()
+            stack.subList(index + 1, stack.size).clear()
+            tail
+        }
+        runOnMain {
+            for (entry in removed) {
+                views.remove(entry.webviewId)?.dispose()
+            }
+        }
+    }
+
+    private fun closeAllViews() {
+        val entries = synchronized(stack) {
+            val copy = stack.toList()
+            stack.clear()
+            copy
+        }
+        runOnMain {
+            for (entry in entries) {
+                views.remove(entry.webviewId)?.dispose()
+            }
+            for (view in views.values) view.dispose()
+            views.clear()
+        }
+    }
+
+    // ---- native API dispatcher ---------------------------------------------
+
+    private fun dispatch(
+        api: String,
+        argsJson: String,
+        view: WechatViewHost?,
+    ): JSONObject {
+        val args = WechatJson.parseObject(argsJson) ?: JSONObject()
+        val key = args.optString("key")
+        return when (api) {
+            "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api)
+
+            "getNetworkType" -> JSONObject()
+                .put("errMsg", "getNetworkType:ok")
+                .put("networkType", "wifi")
+                .put("data", JSONObject().put("networkType", "wifi"))
+
+            "getABTestConfig" -> JSONObject()
+                .put("errMsg", "getABTestConfig:ok")
+                .put("testConfig", "0")
+                .put("data", JSONObject().put("testConfig", "0"))
+
+            "setStorage", "setStorageAsync", "setStorageSync" -> storage.set(
+                api,
+                key,
+                args.opt("data"),
+                args.optString("dataType").ifEmpty { null },
+            )
+
+            "getStorage", "getStorageAsync", "getStorageSync" -> storage.get(api, key)
+
+            "getStorageInfo", "getStorageInfoSync" -> storage.info()
+
+            "removeStorage", "removeStorageSync" -> storage.remove(api, key)
+
+            "clearStorage", "clearStorageSync" -> storage.clear(api)
+
+            "getAppConfig" -> JSONObject()
+                .put("errMsg", "getAppConfig:ok")
+                .put("data", "[]")
+
+            "operateWXData" -> JSONObject()
+                .put("errMsg", "operateWXData:ok")
+                .put(
+                    "data",
+                    JSONObject().put("data", "{}").put("err_no", 0),
+                )
+
+            "stat", "statSync" -> JSONObject()
+                .put("errMsg", "$api:ok")
+                .put(
+                    "stats",
+                    JSONObject()
+                        .put("mode", 0)
+                        .put("size", 0)
+                        .put("lastAccessedTime", 0)
+                        .put("lastModifiedTime", 0)
+                        .put("isDirectory", false)
+                        .put("isFile", true),
+                )
+
+            "access", "accessSync" -> JSONObject().put("errMsg", "$api:ok")
+
+            "getPermissionBytes" -> JSONObject()
+                .put("errMsg", "getPermissionBytes:ok")
+                .put("data", JSONArray())
+
+            "navigateTo" -> navigateTo(args.optString("url"))
+
+            "navigateBack" -> navigateBack(args.opt("delta"))
+
+            "redirectTo" -> routeReplace(args.optString("url"), "redirectTo")
+
+            "reLaunch" -> routeReplace(args.optString("url"), "reLaunch")
+
+            "switchTab" -> routeReplace(args.optString("url"), "switchTab")
+
+            else -> JSONObject().put("errMsg", "$api:ok")
+        }
+    }
+
+    private fun systemInfo(api: String): JSONObject {
+        val metrics = context.resources.displayMetrics
+        val density = if (metrics.density > 0f) metrics.density else 1f
+        val width = metrics.widthPixels / density
+        val height = metrics.heightPixels / density
+        val system = "Android " + Build.VERSION.RELEASE
+        return JSONObject()
+            .put("errMsg", "$api:ok")
+            .put("brand", Build.BRAND)
+            .put("model", Build.MODEL)
+            .put("pixelRatio", density)
+            .put("screenWidth", width)
+            .put("screenHeight", height)
+            .put("windowWidth", width)
+            .put("windowHeight", height)
+            .put("statusBarHeight", 0)
+            .put("language", "zh_CN")
+            .put("version", "8.0.0")
+            .put("system", system)
+            .put("platform", "android")
+            .put("fontSizeSetting", 16)
+            .put("SDKVersion", WechatRuntimeManifest.VERSION)
+            .put("benchmarkLevel", 1)
+            .put("deviceOrientation", "portrait")
+            .put(
+                "safeArea",
+                JSONObject()
+                    .put("top", 0)
+                    .put("left", 0)
+                    .put("right", width)
+                    .put("bottom", height)
+                    .put("width", width)
+                    .put("height", height),
+            )
+    }
+
+    // ---- host-owned navigation ---------------------------------------------
+
+    @Synchronized
+    private fun navigateTo(url: String): JSONObject {
+        val parsed = parseRouteUrl(url)
+        if (parsed == null || !bundle.pages.contains(parsed.first)) {
+            return JSONObject().put(
+                "errMsg",
+                "navigateTo:fail page \"${parsed?.first ?: url}\" is not found",
+            )
+        }
+        val (route, query) = parsed
+        val id = nextWebviewId++
+        val entry = PageEntry(route, id, query)
+        synchronized(stack) { stack.add(entry) }
+        main.post { openPage(entry, "navigateTo") }
+        return JSONObject().put("errMsg", "navigateTo:ok")
+    }
+
+    @Synchronized
+    private fun navigateBack(rawDelta: Any?): JSONObject {
+        val delta = when (rawDelta) {
+            is Number -> rawDelta.toInt().coerceAtLeast(1)
+            is String -> rawDelta.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            else -> 1
+        }
+        val target = synchronized(stack) {
+            if (stack.size <= 1) return JSONObject().put(
+                "errMsg",
+                "navigateBack:fail cannot navigate back at first page.",
+            )
+            val index = (stack.size - 1 - delta).coerceAtLeast(0)
+            stack[index]
+        }
+        val targetIndex = synchronized(stack) { stack.indexOf(target) }
+        if (targetIndex < 0) {
+            return JSONObject().put(
+                "errMsg",
+                "navigateBack:fail cannot navigate back at first page.",
+            )
+        }
+        closeViewsAbove(targetIndex)
+        main.post { if (!disposed) openPage(target, "navigateBack") }
+        return JSONObject().put("errMsg", "navigateBack:ok")
+    }
+
+    @Synchronized
+    private fun routeReplace(
+        url: String,
+        type: String,
+    ): JSONObject {
+        val parsed = parseRouteUrl(url)
+        if (parsed == null || !bundle.pages.contains(parsed.first)) {
+            return JSONObject().put(
+                "errMsg",
+                "$type:fail page \"${parsed?.first ?: url}\" is not found",
+            )
+        }
+        val (route, query) = parsed
+        closeAllViews()
+        val id = nextWebviewId++
+        val entry = PageEntry(route, id, query)
+        synchronized(stack) { stack.add(entry) }
+        main.post { openPage(entry, type) }
+        return JSONObject().put("errMsg", "$type:ok")
+    }
+
+    private fun parseRouteUrl(raw: String): Pair<String, JSONObject>? {
+        var url = raw.trim()
+        if (url.isEmpty()) return null
+        if (url.startsWith("/")) url = url.substring(1)
+        val queryIndex = url.indexOf('?')
+        var route = if (queryIndex >= 0) url.substring(0, queryIndex) else url
+        route = route.trim()
+            .removePrefix("./")
+            .removeSuffix(".html")
+        if (route.isEmpty()) return null
+        val query = JSONObject()
+        if (queryIndex >= 0) {
+            for (pair in url.substring(queryIndex + 1).split("&")) {
+                if (pair.isEmpty()) continue
+                val equals = pair.indexOf('=')
+                val key = if (equals >= 0) pair.substring(0, equals) else pair
+                val value = if (equals >= 0) pair.substring(equals + 1) else ""
+                query.put(decode(key), decode(value))
+            }
+        }
+        return route to query
+    }
+
+    private fun decode(value: String): String = try {
+        URLDecoder.decode(value, Charsets.UTF_8.name())
+    } catch (_: Exception) {
+        value
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            main.post(block)
+        }
+    }
+
+    private companion object {
+        const val ACK_DELAY_MS = 10L
+    }
+}

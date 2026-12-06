@@ -1,0 +1,441 @@
+package com.qchat.miniapp.wechat
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
+
+/**
+ * One visible page WebView (`webviewId >= 1`).
+ *
+ * The host supplies what WeChat's page-frame webview supplies:
+ *
+ * - `window.useGlobalJSBridge = true` and a `WeixinJSBridge` object;
+ * - `__webviewId__`, `__pageFrameStartTime__`, `__wxAppCode__`, `__wxConfig`;
+ * - the compiled WXML/WXSS before `WAWebview.js`;
+ * - the page-init snippet (`<route>.wxss()` → `$gwx` → `generateFuncReady`).
+ *
+ * It never renders components itself: `WAWebview.js` builds the tree from the
+ * service's `COMPONENT_DEF` / `vdSync` stream.
+ *
+ * Every view→service publish is stamped with this webview id, and all inbound
+ * publishes are buffered until the base library's `jsbridge:SYNC` has been
+ * answered with `jsbridge:ACK`.
+ */
+internal class WechatViewHost(
+    private val context: Context,
+    private val bundle: WechatBundle,
+    private val assets: WechatRuntimeAssets,
+    val webviewId: Int,
+    private val route: String,
+    private val firstPage: Boolean,
+    private val listener: Listener,
+) {
+    interface Listener {
+        fun onCreated(webviewId: Int, view: WebView)
+        fun onReady(webviewId: Int)
+        fun onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
+        fun onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: List<Int>)
+        fun onLog(line: String)
+        fun onError(code: String, message: String)
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var webView: WebView? = null
+    private var container: ViewGroup? = null
+    private var started = false
+    private var readyNotified = false
+    private var disposed = false
+
+    fun boot() {
+        if (disposed) return
+        runOnMain {
+            if (disposed || started) return@runOnMain
+            started = true
+            bootOnMain()
+        }
+    }
+
+    fun attach(parent: ViewGroup) {
+        container = parent
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            if (view.parent == null) parent.addView(view)
+        }
+    }
+
+    fun detach() {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun bootOnMain() {
+        val view = WebView(context)
+        val settings = view.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = false
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.allowFileAccessFromFileURLs = false
+        settings.allowUniversalAccessFromFileURLs = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        settings.javaScriptCanOpenWindowsAutomatically = false
+        settings.setSupportMultipleWindows(false)
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
+        settings.displayZoomControls = false
+        settings.mediaPlaybackRequiresUserGesture = true
+        settings.textZoom = 100
+        settings.safeBrowsingEnabled = true
+        view.isHorizontalScrollBarEnabled = false
+        view.isVerticalScrollBarEnabled = false
+
+        val loader = WebViewAssetLoader.Builder()
+            .setDomain(WechatRuntimeAssets.DOMAIN)
+            .addPathHandler(
+                WechatRuntimeAssets.RUNTIME_PREFIX,
+                WechatRuntimePathHandler(assets),
+            )
+            .addPathHandler(
+                WechatRuntimeAssets.APP_PREFIX,
+                WechatBundlePathHandler(
+                    rootDir = bundle.rootDir,
+                    versionPrefix = "${bundle.appId}/${bundle.version}/",
+                ),
+            )
+            .addPathHandler(
+                WechatRuntimeAssets.HOST_PREFIX,
+                WechatHostPageHandler { name ->
+                    if (name == VIEW_PAGE) viewHtml() else null
+                },
+            )
+            .build()
+
+        view.addJavascriptInterface(NativeViewBridge(), VIEW_BRIDGE)
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (!disposed) {
+                    listener.onLog(
+                        "view[$webviewId]: " + message.message() +
+                            " (" + message.sourceId() + ":" + message.lineNumber() + ")",
+                    )
+                }
+                return true
+            }
+        }
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                val url = request.url
+                if (url.scheme == WechatRuntimeAssets.SCHEME &&
+                    url.host == WechatRuntimeAssets.DOMAIN
+                ) {
+                    return loader.shouldInterceptRequest(url) ?: notFound()
+                }
+                if (url.scheme == "data" || url.scheme == "about" || url.scheme == "blob") {
+                    return null
+                }
+                return notFound()
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (disposed || readyNotified) return
+                if (!url.endsWith(VIEW_PAGE)) return
+                readyNotified = true
+                listener.onReady(webviewId)
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError,
+            ) {
+                if (!disposed) {
+                    listener.onError(
+                        "view-load",
+                        "View $webviewId failed to load ${request.url}: ${error.description}",
+                    )
+                }
+            }
+        }
+
+        webView = view
+        container?.let { parent ->
+            if (view.parent == null) parent.addView(view)
+        }
+        listener.onCreated(webviewId, view)
+        view.loadUrl(WechatRuntimeAssets.hostUrl(VIEW_PAGE))
+    }
+
+    /** Deliver a service publish to this page. */
+    fun deliver(event: String, payload: Any?) {
+        if (disposed) return
+        val script = "(function(){try{var f=window.__qchatDeliver;" +
+            "if(typeof f==='function')f(${WechatJson.quote(event)}," +
+            "${WechatJson.quote(WechatJson.scriptJson(payload))});}catch(e){console.error(e);}})()"
+        runOnMain {
+            webView?.evaluateJavascript(script, null)
+        }
+    }
+
+    /** Resolve a view→native `WeixinJSBridge.invoke` callback. */
+    fun invokeCallback(callbackId: String, result: Any?) {
+        if (disposed || callbackId.isEmpty()) return
+        val script = "(function(){try{window.WeixinJSBridge.invokeCallbackHandler(" +
+            "${WechatJson.quote(callbackId)},${WechatJson.scriptJson(result)});}catch(e){console.error(e);}})()"
+        runOnMain {
+            webView?.evaluateJavascript(script, null)
+        }
+    }
+
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        runOnMain {
+            webView?.let { view ->
+                try {
+                    view.removeJavascriptInterface(VIEW_BRIDGE)
+                } catch (_: Exception) {
+                    // Not attached yet.
+                }
+                try {
+                    view.stopLoading()
+                } catch (_: Exception) {
+                    // Ignore.
+                }
+                try {
+                    (view.parent as? ViewGroup)?.removeView(view)
+                } catch (_: Exception) {
+                    // Ignore.
+                }
+                try {
+                    view.webChromeClient = null
+                    view.webViewClient = WebViewClient()
+                } catch (_: Exception) {
+                    // Ignore.
+                }
+                try {
+                    view.destroy()
+                } catch (_: Exception) {
+                    // Ignore.
+                }
+            }
+            webView = null
+        }
+    }
+
+    private fun viewHtml(): String {
+        val config = bundle.wxConfig(platform = "android")
+        config.put("isFirstPage", firstPage)
+        val metrics = context.resources.displayMetrics
+        val density = if (metrics.density > 0f) metrics.density else 1f
+        config.getJSONObject("system")
+            .put("pixelRatio", metrics.density.toInt().coerceAtLeast(1))
+            .put("windowWidth", metrics.widthPixels / density)
+            .put("windowHeight", metrics.heightPixels / density)
+
+        val wxmlKey = "./$route.wxml"
+        val wxssKey = "$route.wxss"
+        val hasPageWxss = bundle.hasWxss(route)
+        val hasAppWxss = bundle.hasAppWxss()
+
+        val webviewUrl = WechatRuntimeAssets.runtimeUrl(WechatRuntimeFiles.WEBVIEW)
+        val wxmlUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.WXML)
+        val commUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.WXSS_COMM)
+        val appWxssUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, WechatBundle.APP_WXSS)
+        val pageWxssUrl = WechatRuntimeAssets.appUrl(bundle.appId, bundle.version, "$route.wxss.js")
+
+        val scripts = StringBuilder()
+        scripts.append("<script src=\"$wxmlUrl\"></script>")
+        if (hasPageWxss || hasAppWxss) {
+            scripts.append("<script src=\"$commUrl\"></script>")
+            if (hasAppWxss) scripts.append("<script src=\"$appWxssUrl\"></script>")
+            if (hasPageWxss) scripts.append("<script src=\"$pageWxssUrl\"></script>")
+        }
+        scripts.append(
+            "<script>(function(){try{window.__wxAppCode__=window.__wxAppCode__||{};",
+        )
+        scripts.append("window.__wxAppCode__[${WechatJson.quote(wxmlKey)}]=window.\$gwx(${WechatJson.quote(wxmlKey)});")
+        scripts.append("window.__wxAppCode__[${WechatJson.quote("$route.json")}]={usingComponents:{},componentGenerics:{}};")
+        scripts.append("}catch(e){console.error('qchat view wxml',e);}})();</script>")
+        scripts.append("<script src=\"$webviewUrl\"></script>")
+        scripts.append("<script>").append(pageInit(wxssKey, wxmlKey, hasPageWxss)).append("</script>")
+
+        return """
+            <!doctype html>
+            <html>
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+            <style>html,body{margin:0;padding:0;touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
+            <script>
+            window.useGlobalJSBridge = true;
+            window.__webviewId__ = $webviewId;
+            window.__pageFrameStartTime__ = Date.now();
+            window.__wxAppCode__ = window.__wxAppCode__ || {};
+            window.__wxConfig = ${WechatJson.scriptJson(config)};
+            window.__wxConfig.onReady = function (callback) { setTimeout(callback, 0); };
+            (function () {
+              var native = window.qchatWechatView;
+              var subs = {};
+              var ons = {};
+              var callbacks = {};
+              var sequence = 0;
+              var accepting = false;
+              var buffered = [];
+              function add(map, name, callback) {
+                if (!map[name]) map[name] = [];
+                map[name].push(callback);
+              }
+              function notify(map, name, data) {
+                var list = map[name];
+                if (!list) return;
+                for (var i = 0; i < list.length; i++) {
+                  try { list[i](data); } catch (error) { console.error('qchat view handler', name, error); }
+                }
+              }
+              function deliverEvent(eventName, data) {
+                if (eventName === 'jsbridge:ACK') {
+                  notify(subs, 'jsbridge:ACK', data);
+                  notify(ons, 'jsbridge:ACK', data);
+                  accepting = true;
+                  var pending = buffered.splice(0);
+                  for (var i = 0; i < pending.length; i++) {
+                    deliverEvent(pending[i][0], pending[i][1]);
+                  }
+                  return;
+                }
+                var name = eventName.indexOf('custom_event_') === 0 ? eventName.slice(13) : eventName;
+                notify(subs, name, data);
+                notify(ons, name, data);
+              }
+              var bridge = {
+                __isStub: false,
+                invoke: function (api, args, callback) {
+                  var id = '';
+                  if (typeof callback === 'function') {
+                    id = 'cb' + (++sequence);
+                    callbacks[id] = callback;
+                  }
+                  native.invoke(
+                    String(api),
+                    JSON.stringify(args === undefined ? null : args),
+                    id
+                  );
+                },
+                publish: function (eventName, envelope, webviewIds) {
+                  native.publish(
+                    String(eventName),
+                    JSON.stringify(envelope === undefined ? null : envelope),
+                    JSON.stringify(webviewIds || [])
+                  );
+                },
+                subscribe: function (name, callback) { add(subs, name, callback); },
+                addEventListener: function (name, callback) { add(subs, name, callback); },
+                removeEventListener: function () {},
+                on: function (api, callback) { add(ons, api, callback); },
+                subscribeHandler: function (eventName, data) { deliverEvent(eventName, data); },
+                invokeCallbackHandler: function (id, result) {
+                  var callback = callbacks[id];
+                  if (!callback) return;
+                  delete callbacks[id];
+                  try { callback(result); } catch (error) { console.error(error); }
+                }
+              };
+              window.WeixinJSBridge = bridge;
+              window.__qchatDeliver = function (eventName, payloadJson) {
+                var data = payloadJson ? JSON.parse(payloadJson) : undefined;
+                if (accepting || eventName === 'jsbridge:ACK') {
+                  deliverEvent(eventName, data);
+                } else {
+                  buffered.push([eventName, data]);
+                }
+              };
+            })();
+            </script>
+            $scripts
+            </head>
+            <body></body>
+            </html>
+        """.trimIndent()
+    }
+
+    private fun pageInit(wxssKey: String, wxmlKey: String, hasPageWxss: Boolean): String {
+        val wxss = if (hasPageWxss) {
+            "try{var wxss=window.__wxAppCode__&&window.__wxAppCode__[" +
+                WechatJson.quote(wxssKey) + "];if(typeof wxss==='function')wxss();}" +
+                "catch(e){console.error('qchat page wxss',e);}"
+        } else {
+            ""
+        }
+        return "(function(){$wxss" +
+            "var generateFunc;try{generateFunc=window.\$gwx(${WechatJson.quote(wxmlKey)});}" +
+            "catch(e){console.error('qchat page gwx',e);return;}" +
+            "if(typeof window.__wxAppCodeReadyCallback__==='function'){" +
+            "window.__wxAppCodeReadyCallback__(generateFunc);}else{" +
+            "document.dispatchEvent(new CustomEvent('generateFuncReady',{detail:{generateFunc:generateFunc,pageId:0}}));}" +
+            "})();"
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            main.post(block)
+        }
+    }
+
+    private inner class NativeViewBridge {
+        @JavascriptInterface
+        fun invoke(api: String, argsJson: String, callbackId: String) {
+            if (!disposed) listener.onInvoke(webviewId, api, argsJson, callbackId)
+        }
+
+        @JavascriptInterface
+        fun publish(event: String, payloadJson: String, webviewIdsJson: String) {
+            if (disposed) return
+            listener.onPublish(
+                webviewId,
+                event,
+                WechatJson.parseValue(payloadJson),
+                WechatJson.parseIds(WechatJson.parseValue(webviewIdsJson)),
+            )
+        }
+
+        @JavascriptInterface
+        fun log(message: String) {
+            if (!disposed) listener.onLog("view[$webviewId] console: $message")
+        }
+    }
+
+    private companion object {
+        const val VIEW_PAGE = "view.html"
+        const val VIEW_BRIDGE = "qchatWechatView"
+
+        fun notFound(): WebResourceResponse = WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            404,
+            "Not Found",
+            mapOf("Cache-Control" to "no-store"),
+            ByteArrayInputStream(ByteArray(0)),
+        )
+    }
+}

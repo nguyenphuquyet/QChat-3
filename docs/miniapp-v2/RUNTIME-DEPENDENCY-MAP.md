@@ -133,3 +133,41 @@ routes and stamps ids, mirroring what the native page-frame layer does.
 Host shims are intentionally minimal and each maps to a root cause recorded in
 `IMPLEMENTATION-LOG.md`. No shim modifies Mini Program source or substitutes a
 fake runtime.
+
+---
+
+## 7. Android host mapping (Slice 3 — written, not built)
+
+The runtime dependency moves from the DevTools install to the repository:
+
+```
+packages/miniapp-wechat-runtime/runtime/2.25.3/
+  WAService.js  (3,154,103 B)   ← runtime dependency
+  WAWebview.js  (2,407,284 B)   ← runtime dependency
+  WAVersion.json (1,561 B)      ← metadata
+  runtime-manifest.json         ← bytes + SHA-256
+        │
+        │  Gradle Sync task
+        ▼
+assets/qchat-wechat-runtime/2.25.3/…
+        │
+        ▼
+WebViewAssetLoader  https://appassets.androidplatform.net/wechat-runtime/…
+```
+
+`wcc.exe` / `wcsc.exe` stay build-time-only; they are never packaged into the
+APK.
+
+| Official dependency | Android host file | Host obligation |
+| ------------------- | ----------------- | --------------- |
+| `WAService.js` | `WechatServiceHost.kt` | Headless `WebView`; `__wxConfig` (`renderer:"webview"`, `clientDebug:true`, `wmpfDirectInvokeJs:true`); `WeixinJSCore.invokeHandler`/`publishHandler`. |
+| `WAWebview.js` | `WechatViewHost.kt` | Visible `WebView`; `useGlobalJSBridge`; `WeixinJSBridge`; `__webviewId__`; WXML → comm WXSS → app/page WXSS → `WAWebview.js` → page-init. |
+| `WAVersion.json` + manifest | `WechatRuntimeManifest.kt`, `WechatBundle.kt` | Verify SHA-256/size and `SDKVersion`; build `__wxConfig`. |
+| `WeixinJSCore` transport | `WechatRuntimeBridge.kt` | `custom_event_jsbridge:SYNC` → ACK; service publish routing. |
+| `WeixinJSBridge` transport | `WechatRuntimeBridge.kt` | `jsbridge:SYNC` → ACK; buffer inbound until ACK; stamp view→service ids. |
+| Native API contract | `WechatRuntimeBridge.kt` | `getABTestConfig`, `getSystemInfo`, `getNetworkType`, storage, navigation. |
+| Navigation contract | `WechatRuntimeBridge.kt` | Host page stack; `onAppRoute` + `onAppRouteDone`; `navigatorLock` clear. |
+
+Status: the mapping is implemented in source, but **no Android SDK build or
+device run has happened** (log §9.6). This section is a dependency map, not an
+execution claim.

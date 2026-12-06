@@ -25,6 +25,9 @@ cited result in a captured run.
 | R-06 | DevTools compiler contract                      | installed `asar`                | 1    | Read real `compileUtils.js` / `pageframeCompile` / `pageInitSourceCompile` to reproduce invocations | log §1, §2                                             |
 | R-07 | `tools.js:wrapCodeByEval` / WXML `ToStringCode` | installed `asar`                | 1    | Source of the unescape table reproduced at build time                                               | log §2.2                                               |
 | R-08 | `WAVersion.json`                                | 2.25.3                          | 1    | Base Library `version`/`updateTime` read for the bundle manifest                                    | `version:2.25.3`, `updateTime:2022.8.17 12:46:00`      |
+| R-09 | `WAService.js` (vendored)                       | 2.25.3                          | 1    | Copied unmodified to `runtime/2.25.3/`; resolved automatically by `resolveBaseLibrary()`            | 3,154,103 B; SHA-256 `b9c070…d600`; repo tests pass with env unset |
+| R-10 | `WAWebview.js` (vendored)                       | 2.25.3                          | 1    | Copied unmodified to `runtime/2.25.3/`                                                               | 2,407,284 B; SHA-256 `0d6b77…f3eb`                     |
+| R-11 | `WAVersion.json` (vendored)                     | 2.25.3                          | 1    | Copied unmodified to `runtime/2.25.3/`; version/updateTime checks                                        | 1,561 B; SHA-256 `f79ffa…bb77`                         |
 
 ## 2. Adapters (tier 2)
 
@@ -45,6 +48,10 @@ contract. None alters Mini Program source or payload contents.
 | A-10 | `wcc -cc` component map (`<n><sep>./f.wxml<sep><k><sep>tags`)            | DevTools `getWxmlCompileConfig`    | Component tag resolution + per-component WXSS                       |
 | A-11 | `wcc -ds` + WXS paths alongside WXML                                     | DevTools WXS compile call          | WXS modules dropped without `-ds`                                   |
 | A-12 | Host-owned page stack + `onAppRoute`/`onAppRouteDone`                    | Native navigation + `navigatorLock`| `navigateTo`/`Back` stuck without route delivery / lock clear       |
+| A-13 | Android `WeixinJSCore` wrapper over `@JavascriptInterface`              | `WeixinJSCore.invokeHandler/publishHandler` | Interface methods return strings; the base library expects values |
+| A-14 | Android `WeixinJSBridge` wrapper + inbound buffer                        | View `jsbridge:SYNC`/`ACK`         | Events sent before ACK are dropped by the base library              |
+| A-15 | Android host page stack (push/pop + route events)                       | Same navigation contract as A-12   | A native page frame is required; `onAppRouteDone` clears the lock   |
+| A-16 | Android asset loading through `WebViewAssetLoader`                      | Page-frame file origin             | No `file://`; runtime and bundle served from one https origin      |
 
 ## 3. Derived / independent (tier 3–4)
 
@@ -55,6 +62,8 @@ contract. None alters Mini Program source or payload contents.
 | D-03 | View-host protocol (`src/view-host-protocol.ts`)                         | 2    | Produces A-02/A-03 instructions for a view shell.                                                                            |
 | D-04 | Bundle packager (`src/bundle.ts`)                                       | 2    | Emits manifest/`app-config`/artifacts with Base Library + toolchain SHA-256.                                                 |
 | D-05 | App-service builder (`src/app-service.ts`)                              | 2    | Assembles the official boot sequence (A-09) shared by the host and the server bundle.                                        |
+| D-06 | Android host (`packages/miniapp-wechat-runtime/android`)                  | 2    | Kotlin `WechatServiceHost`/`WechatViewHost`/`WechatRuntimeBridge`; **written, not compiled or run** (log §9.6).             |
+| D-07 | Runtime resolver + checksum verifier (`src/toolchain.ts`)                | 2    | Resolves the vendored 2.25.3 runtime and verifies the manifest before use.                                                  |
 | I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deliberately not** reused by this tier. Its M0–M11 status is tracked separately in `STATUS.md`. |
 
 The official-runtime tier is a **new package**. It does not extend or force the
@@ -83,5 +92,8 @@ independent runtime into the WeChat execution model; the two coexist.
   compress/expand implementation; currently disabled.
 - **Newer Base Library.** Only 2.25.3 is installed. Newer APIs require a newer
   `.wxvpkg`.
-- **Device hosts.** Android/iOS execution is not yet wired; the lab is Node +
-  Chromium.
+- **Device hosts.** The Android Kotlin host is written, but this machine has no
+  Android SDK, so it has not been compiled or run; iOS is not started. The
+  reusable artifact is still the vendored 2.25.3 runtime, not the host code.
+- **Artifact redistribution.** The vendored Base Library is WeChat-proprietary
+  and is redistributed unmodified for compatibility testing, not as open source.

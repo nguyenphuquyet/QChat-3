@@ -1,0 +1,138 @@
+package com.qchat.miniapp.wechat
+
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+
+/**
+ * Pure JVM checks for the pieces that do not need a WebView.
+ *
+ * These are the contracts the on-device host relies on: the runtime-type probe
+ * must not confuse the official tier with the existing `qchat-view-bundle`, and
+ * the vendored runtime must verify byte-for-byte.
+ */
+class WechatRuntimeTest {
+    @Test
+    fun `detects only the official runtime manifest`() {
+        val root = Files.createTempDirectory("wechat-bundle").toFile()
+        try {
+            File(root, "manifest.json").writeText(
+                """{"format":"qchat-view-bundle","formatVersion":1}""",
+            )
+            assertFalse(WechatBundle.detects(root))
+
+            File(root, "manifest.json").writeText(
+                """{"format":"qchat-miniapp-bundle","formatVersion":1,"pages":["pages/index/index"]}""",
+            )
+            assertTrue(WechatBundle.detects(root))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reads the bundle and keeps the entry page`() {
+        val root = Files.createTempDirectory("wechat-bundle").toFile()
+        try {
+            File(root, "manifest.json").writeText(
+                """
+                {
+                  "format": "qchat-miniapp-bundle",
+                  "formatVersion": 1,
+                  "entryPage": "pages/second/second",
+                  "pages": ["pages/index/index", "pages/second/second"],
+                  "components": ["components/card/card"]
+                }
+                """.trimIndent(),
+            )
+            File(root, "app-config.json").writeText(
+                """{"window":{"navigationBarTitleText":"Hello"}}""",
+            )
+            File(root, "app-service.js").writeText("/* service */")
+            File(root, "app.wxml.js").writeText("/* wxml */")
+
+            val bundle = WechatBundle.read(root, "com.example.hello", "1.0.0")
+            assertEquals("pages/second/second", bundle.entryPage)
+            assertEquals(2, bundle.pages.size)
+            assertEquals("Hello", bundle.title())
+            assertEquals("webview", bundle.wxConfig().optString("renderer"))
+            assertTrue(bundle.wxConfig().optBoolean("clientDebug"))
+            assertTrue(bundle.wxConfig().optBoolean("wmpfDirectInvokeJs"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `refuses the other runtime format`() {
+        val root = Files.createTempDirectory("wechat-bundle").toFile()
+        try {
+            File(root, "manifest.json").writeText(
+                """{"format":"qchat-view-bundle","formatVersion":1,"pages":["pages/index/index"]}""",
+            )
+            File(root, "app-service.js").writeText("/* service */")
+            File(root, "app.wxml.js").writeText("/* wxml */")
+            try {
+                WechatBundle.read(root, "com.example.hello", "1.0.0")
+                fail("a view bundle must not boot the official runtime")
+            } catch (error: WechatBundleException) {
+                assertEquals("bundle-runtime-type", error.code)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `verifies a runtime manifest by size and sha256`() {
+        val bytes = "hello".toByteArray()
+        val sha = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val manifest = WechatRuntimeManifest.read(
+            """
+            {
+              "format": "qchat-wechat-runtime",
+              "version": "2.25.3",
+              "files": [
+                {"name":"WAService.js","role":"service","bytes":${bytes.size},"sha256":"$sha"}
+              ]
+            }
+            """.trimIndent(),
+        )
+        assertNotNull(manifest)
+
+        val ok = WechatRuntimeManifest.verify(manifest!!) { name ->
+            if (name == "WAService.js") ByteArrayInputStream(bytes) else null
+        }
+        assertTrue(ok.ok)
+
+        val sizeMismatch = WechatRuntimeManifest.verify(manifest) {
+            ByteArrayInputStream("hi".toByteArray())
+        }
+        assertFalse(sizeMismatch.ok)
+        assertEquals("runtime-file-size", sizeMismatch.code)
+
+        val digestMismatch = WechatRuntimeManifest.verify(manifest) {
+            ByteArrayInputStream("HELLO".toByteArray())
+        }
+        assertFalse(digestMismatch.ok)
+        assertEquals("runtime-file-sha256", digestMismatch.code)
+    }
+
+    @Test
+    fun `normalises webview ids and drops zero`() {
+        assertEquals(listOf(3, 4), WechatJson.parseIds(JSONArray().put(3).put(0).put(4)))
+        assertEquals(listOf(7), WechatJson.parseIds(7))
+        assertEquals(emptyList<Int>(), WechatJson.parseIds(0))
+        assertEquals(listOf(2), WechatJson.parseIds("[2]"))
+    }
+}

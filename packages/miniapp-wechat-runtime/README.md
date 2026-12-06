@@ -12,12 +12,17 @@ the official tier never inherits assumptions from the reimplementation.
 
 ## Requirements
 
-- The WeChat DevTools install with `wcc.exe` / `wcsc.exe`. Discovery order:
-  explicit path → `QCHAT_WECHAT_DEVTOOLS` → the default install root.
-- An extracted Base Library containing `WAService.js` and `WAWebview.js`.
-  Point at it with `QCHAT_WECHAT_BASE_LIBRARY` (or pass it explicitly).
+- The WeChat DevTools install with `wcc.exe` / `wcsc.exe` (build time only).
+  Discovery order: explicit path → `QCHAT_WECHAT_DEVTOOLS` → the default install
+  root.
+- The Base Library is **vendored** at `runtime/2.25.3/` with
+  `runtime-manifest.json`. `resolveBaseLibrary()` uses it automatically; set
+  `QCHAT_WECHAT_BASE_LIBRARY` only to point at a different extracted Base
+  Library.
 
-When either is missing, tests skip instead of failing.
+When the compiler binaries are missing, compile-dependent tests skip instead of
+failing. A corrupt vendored runtime fails loudly instead of booting different
+bytes.
 
 ## Modules
 
@@ -25,6 +30,11 @@ When either is missing, tests skip instead of failing.
 import {
   findToolchain,
   findBaseLibrary,
+  resolveBaseLibrary,
+  repoRuntimeDir,
+  readRuntimeManifest,
+  verifyRuntimeManifest,
+  sha256File,
   compileApp,
   packageBundle,
   readBundleManifest,
@@ -34,6 +44,20 @@ import {
   stampViewPublish,
 } from "@qchat/miniapp-wechat-runtime";
 ```
+
+### Runtime assets (2.25.3)
+
+```ts
+import { repoRuntimeDir, verifyRuntimeManifest } from "@qchat/miniapp-wechat-runtime";
+
+const dir = repoRuntimeDir();          // packages/.../runtime/2.25.3
+const check = verifyRuntimeManifest(dir);
+if (!check.ok) throw new Error(check.message); // presence + bytes + SHA-256
+```
+
+The vendored files are the unmodified `WAService.js`, `WAWebview.js` and
+`WAVersion.json` extracted from the installed DevTools' `2.25.3.wxvpkg`.
+`runtime-manifest.json` records their byte sizes and SHA-256.
 
 ### Compile
 
@@ -128,6 +152,27 @@ The page-init script is mandatory: it applies the compiled WXSS, resolves
 `$gwx("./<route>.wxml")` and fires `generateFuncReady`. Without it the page
 stays blank.
 
+### Android host (written, not yet built)
+
+`android/` is a self-contained Gradle library (`com.qchat.miniapp.wechat`) that
+boots the same vendored runtime on Android:
+
+- `WechatServiceHost` — headless WebView, `WeixinJSCore` over
+  `@JavascriptInterface`;
+- `WechatViewHost` — visible WebView, `WeixinJSBridge`, id stamping, page-init;
+- `WechatRuntimeBridge` — SYNC/ACK, publish relay, native API dispatcher and
+  host-owned page stack;
+- `WechatBundle` / `WechatRuntimeAssets` / `WechatRuntimeManifest` — runtime-type
+  detection, `WebViewAssetLoader` serving, SHA-256 verification.
+
+Gradle stages only `WAService.js`, `WAWebview.js`, `WAVersion.json` and
+`runtime-manifest.json` into assets; `wcc.exe`/`wcsc.exe` are never packaged.
+
+> **Verification status:** this machine has no Android SDK, NDK, Gradle wrapper
+> JAR or device, so the module has not been compiled or run. See
+> `docs/miniapp-v2/IMPLEMENTATION-LOG.md` §9.6. Do not treat the Kotlin host as
+> proven until a real build and device run are recorded.
+
 ## Known gaps
 
 - Real network / media / socket / file natives are not wired; they are answered
@@ -137,7 +182,8 @@ stays blank.
 - Subpackage split compile (`--subpackage`/`-ll`) is not exercised.
 - `enableNTrans` is off; the compressed stream needs its native codec.
 - Only Base Library 2.25.3 is exercised.
-- Android/iOS device execution is not wired yet (lab is Node + Chromium).
+- Android/iOS device execution is not verified; the Android host is written but
+  unbuilt, and the Flutter launcher is not wired to it yet.
 
 See `docs/miniapp-v2/` for the evidence, compatibility matrix, dependency map
 and reuse registry.

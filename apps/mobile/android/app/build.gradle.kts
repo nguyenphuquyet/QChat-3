@@ -58,6 +58,11 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
+    // Official WeChat runtime tier (vendored Base Library 2.25.3). It is
+    // referenced by the launcher only for `qchat-miniapp-bundle` packages; the
+    // existing QuickJS/WebView packages keep their own module.
+    implementation(project(":miniapp_wechat_runtime"))
 }
 
 flutter {

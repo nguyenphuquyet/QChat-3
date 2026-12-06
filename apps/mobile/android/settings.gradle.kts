@@ -27,3 +27,10 @@ plugins {
 }
 
 include(":app")
+
+// The official WeChat Base Library runtime host. It is a separate library from
+// the existing QuickJS/WebView tier and is only used for packages whose
+// manifest declares the `qchat-miniapp-bundle` runtime type.
+include(":miniapp_wechat_runtime")
+project(":miniapp_wechat_runtime").projectDir =
+    file("../../../packages/miniapp-wechat-runtime/android")

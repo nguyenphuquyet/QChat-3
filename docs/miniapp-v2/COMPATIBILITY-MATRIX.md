@@ -9,6 +9,7 @@ deliberately narrow:
 | `VERIFIED_WITH_ADAPTER` | Proven with a real WeChat artifact plus a small, documented host shim (transport/ID stamping). |
 | `VERIFIED_IN_QCHAT`     | Proven running through the QChat package boundary.                                             |
 | `ADAPTED`               | Real artifact runs, but a contract had to be translated (documented below).                    |
+| `WRITTEN_NOT_RUN`       | Source exists, but it was not built or executed in an environment with the required SDK.       |
 | `NOT_STARTED`           | No working evidence yet.                                                                       |
 
 The matrix describes the **official-runtime tier**
@@ -73,7 +74,12 @@ The matrix describes the **official-runtime tier**
 | API-shaped native invoke results    | `VERIFIED_WITH_ADAPTER` | System/network/storage/`operateWXData`/`stat` shapes (log §8.3). |
 | Host-owned page stack + route events| `VERIFIED_WITH_ADAPTER` | `navigateTo`/`Back`/`redirect`/`reLaunch`/`switchTab` deliver `onAppRoute`/`onAppRouteDone` (log §8.4). |
 | Shared bundle manifest (Base Library + digests) | `VERIFIED_STANDALONE` | `manifest.json`/`app-config.json`/`app-service.js` with SHA-256 (log §8.1). |
-| Device host (Android/iOS) execution | `NOT_STARTED`           | Lab is Node + Chromium only.                         |
+| Vendored 2.25.3 runtime + checksum verification | `VERIFIED_IN_QCHAT`     | `runtime/2.25.3/`; bytes/SHA-256 verified by 4 new tests with the env override unset (log §9.1–9.3). |
+| Android service host (`WechatServiceHost.kt`)   | `WRITTEN_NOT_RUN`       | Headless WebView + `WeixinJSCore`; Android SDK absent, so not compiled (log §9.6). |
+| Android view host (`WechatViewHost.kt`)         | `WRITTEN_NOT_RUN`       | Visible WebView, `WeixinJSBridge`, id stamping, page-init; not compiled (log §9.6). |
+| Android relay / dispatcher / page stack         | `WRITTEN_NOT_RUN`       | SYNC/ACK, publish routing, native APIs, `onAppRoute`/`onAppRouteDone`; not run (log §9.4). |
+| Gradle runtime asset packaging                  | `WRITTEN_NOT_RUN`       | `Sync` task + `preBuild` dependency; asset merge not observed (log §9.5). |
+| Device host (Android) execution                 | `NOT_STARTED`           | Kotlin host written but no SDK build or device run.  |
 
 ---
 
@@ -87,3 +93,6 @@ The matrix describes the **official-runtime tier**
   log.
 - "Official reuse" is claimed only where an unmodified WeChat artifact executed
   and produced the cited result.
+- The Android host is **written, not proven**. No `assembleDebug`, module compile
+  or device run happened here; `WRITTEN_NOT_RUN` rows are not evidence of a
+  working Android host. The blocker is recorded in the implementation log §9.6.

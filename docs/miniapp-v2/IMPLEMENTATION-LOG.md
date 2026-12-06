@@ -472,3 +472,188 @@ packages a runnable bundle with a Base Library manifest
   `wcc --subpackage`/`-ll` split mode is not exercised.
 - **NTrans.** Still `enableNTrans:false`; needs the native codec.
 - **Device hosts.** Still Node `vm` + Chromium, not Android/iOS.
+
+---
+
+## 9. Slice 3 — vendored Base Library and the Android host
+
+Slice 3 moves the 2.25.3 artifacts into the repository and adds the Kotlin host
+that boots them on Android. The existing QuickJS/WebView tier is untouched: the
+new host is selected only when a bundle's `manifest.json` declares
+`format: "qchat-miniapp-bundle"`.
+
+### 9.1 Vendored runtime artifacts (unmodified)
+
+Source: the Base Library extracted from the installed DevTools
+(`js\vendor\2.25.3.wxvpkg`). The three files were copied byte-for-byte into:
+
+```
+packages/miniapp-wechat-runtime/runtime/2.25.3/
+  WAService.js
+  WAWebview.js
+  WAVersion.json
+  runtime-manifest.json
+```
+
+| File             | Bytes     | SHA-256                                                            |
+| ---------------- | --------- | ------------------------------------------------------------------ |
+| `WAService.js`   | 3,154,103 | `b9c07069004b5556663beea304383e1d257177ef7a8a60b7d92d4200b4add600` |
+| `WAWebview.js`   | 2,407,284 | `0d6b77eb94e4c5e955eec8fa7dcb15d773b786d24ef1a3016a99359086b0f3eb` |
+| `WAVersion.json` | 1,561     | `f79ffaf26eac084ba760cbf55b164e2a3931b25e72ad75b9227f9de97a0cbb77` |
+
+`WAVersion.json` reports `version: "2.25.3"` and
+`updateTime: "2022.8.17 12:46:00"`. `runtime-manifest.json` records the same
+bytes and digests, plus `format: "qchat-wechat-runtime"`, so the files can be
+verified after a checkout, not just trusted.
+
+**ADR 005 note.** ADR 005 pins **3.18.1** as the *behaviour reference* for the
+independent runtime; it is not the artifact that ships. The official tier boots
+the only Base Library `.wxvpkg` that is actually installed here, **2.25.3**.
+Changing the vendored artifact is a new ADR because it changes what is executed,
+not merely what is compared against.
+
+### 9.2 Resolution and checksum verification
+
+`src/toolchain.ts` now exports:
+
+- `repoRuntimeDir(version?)` and `PINNED_BASE_LIBRARY_VERSION` (`"2.25.3"`);
+- `readRuntimeManifest(dir)` / `parseRuntimeManifest(value)`;
+- `sha256File(file)`;
+- `verifyRuntimeManifest(dir, manifest?)`, which checks presence, byte size and
+  SHA-256 for every manifest entry and returns a typed result instead of a
+  boolean;
+- `resolveBaseLibrary(explicitDir?)`, whose order is **explicit → 
+  `QCHAT_WECHAT_BASE_LIBRARY` → repo `runtime/2.25.3` → legacy
+  `vendor/wechat-base`**. Only the repo runtime is checksum-verified; a mismatch
+  throws instead of silently booting different bytes.
+
+`findBaseLibrary()` delegates to `resolveBaseLibrary()`, so existing callers did
+not change.
+
+### 9.3 Repo test evidence (23 tests, no environment variable)
+
+Run from the repository root with `QCHAT_WECHAT_BASE_LIBRARY` **unset**:
+
+```powershell
+Remove-Item Env:QCHAT_WECHAT_BASE_LIBRARY -ErrorAction SilentlyContinue
+pnpm --filter @qchat/miniapp-wechat-runtime typecheck
+pnpm --filter @qchat/miniapp-wechat-runtime test
+```
+
+`tsc -p tsconfig.json --noEmit` completed with no output (clean). The test run
+reported:
+
+```
+tests 23
+pass 23
+fail 0
+skipped 0
+duration_ms 3502.4147
+```
+
+The four new tests are:
+
+```
+repo-packaged Base Library 2.25.3 declares every artifact
+verifyRuntimeManifest accepts the vendored runtime
+verifyRuntimeManifest rejects a size mismatch
+resolveBaseLibrary finds the repo runtime without an env override
+```
+
+The other 19 tests are the Slice 1–2 suite; they now resolve the repo runtime
+automatically instead of skipping without the env override.
+
+### 9.4 Android host architecture
+
+The module is a plain Android library at
+`packages/miniapp-wechat-runtime/android/`, namespace
+`com.qchat.miniapp.wechat`. It is included from
+`apps/mobile/android/settings.gradle.kts` and depended on by `:app`.
+
+| File                        | Role                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WechatRuntimeHost.kt`      | Public entry point; runtime-type probe (`detects`), verifies assets and bundle, owns the bridge.                                                    |
+| `WechatServiceHost.kt`      | Headless `WebView`; loads `WAService.js` + `app-service.js`; supplies `__wxConfig` and a `WeixinJSCore` wrapper over `@JavascriptInterface`.       |
+| `WechatViewHost.kt`         | Visible `WebView` per page; supplies `useGlobalJSBridge`, `WeixinJSBridge`, `__webviewId__`, `__wxAppCode__`, WXML/WXSS order and the page-init snippet. |
+| `WechatRuntimeBridge.kt`    | Handshake, service↔view relay, id stamping, native dispatcher (`getABTestConfig`, `getSystemInfo`, `getNetworkType`, storage) and the page stack.  |
+| `WechatStorage.kt`          | Per-app `SharedPreferences` storage with `{data, dataType}` values and `getStorageInfo` sizing.                                                    |
+| `WechatBundle.kt`           | Reads `qchat-miniapp-bundle` manifests, validates routes, builds `__wxConfig`; `detects()` distinguishes it from `qchat-view-bundle`.              |
+| `WechatRuntimeAssets.kt`    | Serves the runtime and installed bundle from `https://appassets.androidplatform.net/...` through `WebViewAssetLoader`; no `file://`.               |
+| `WechatRuntimeManifest.kt`  | SHA-256/size verification of the packaged runtime before boot.                                                                                     |
+| `WechatJson.kt`             | JSON encode/decode at the `@JavascriptInterface` boundary; `webviewIds` normalisation.                                                             |
+
+The handshake and routing mirror the verified lab contracts:
+
+- Service: native delivers `custom_event_jsbridge:SYNC
+  {id:1, enableNTrans:false}`; the service answers with
+  `custom_event_jsbridge:ACK`.
+- View: `WAWebview.js` publishes `jsbridge:SYNC`; the host answers
+  `jsbridge:ACK {enableNTrans:false}`; inbound events are buffered until then.
+- View→service publishes are prefixed with `custom_event_` when the base library
+  did not already do so, and are stamped with the source `webviewId`.
+- `navigateTo` / `navigateBack` / `redirectTo` / `reLaunch` / `switchTab` are
+  host-owned: the host pushes or pops the stack, creates/disposes page WebViews,
+  then delivers `onAppRoute` and `onAppRouteDone`. `navigateBack` at the first
+  page returns `navigateBack:fail cannot navigate back at first page.`
+
+`@JavascriptInterface` is used on purpose in this tier. ADR 011 forbids it for
+the existing view host because that host parses untrusted package content with
+the shipped WebView; here it is the mechanism the official runtime expects
+(`WeixinJSCore`, `WeixinJSBridge`). The interface exposes only the four
+handlers, never a file or reflection surface.
+
+### 9.5 Gradle asset packaging
+
+`android/build.gradle.kts` registers a `Sync` task:
+
+```
+runtime/2.25.3/WAService.js
+runtime/2.25.3/WAWebview.js
+runtime/2.25.3/WAVersion.json
+runtime/2.25.3/runtime-manifest.json
+        ↓  syncWechatRuntimeAssets
+build/generated/wechatRuntimeAssets/qchat-wechat-runtime/2.25.3/...
+        ↓  Android assets
+assets/qchat-wechat-runtime/2.25.3/...
+```
+
+Only those four files are copied. `wcc.exe` and `wcsc.exe` remain desktop build
+tools and are never packaged. `preBuild` depends on the sync task, and the task
+fails with a clear message if a file is missing.
+
+### 9.6 Android build evidence — BLOCKED, not claimed
+
+The Kotlin module has **not been compiled** in this environment. The evidence is:
+
+```
+flutter doctor
+  [X] Android toolchain - develop for Android devices
+      X Unable to locate Android SDK.
+
+$env:ANDROID_HOME      -> (empty)
+$env:ANDROID_SDK_ROOT  -> (empty)
+
+apps/mobile/android/gradlew              -> missing
+apps/mobile/android/gradlew.bat          -> missing
+apps/mobile/android/gradle/wrapper/gradle-wrapper.jar -> missing
+apps/mobile/android/local.properties     -> missing
+```
+
+Java 25 and Flutter 3.47.6 are installed; the Android SDK, NDK, wrapper JAR and
+device are not. `./gradlew assembleDebug` (or any module compile task) could not
+be run, so no claim is made that the module compiles or that assets merge. The
+JVM tests under `android/src/test/` are written but likewise unrun. This section
+will be replaced with real command output once an SDK and device are available.
+
+### 9.7 Remaining gaps after Slice 3
+
+- **Flutter wiring.** `WechatRuntimeHost` is not a `PlatformView` yet; the
+  launcher still opens the existing runtime. Selecting the runtime type from
+  `manifest.json` and hosting the view container is the next slice.
+- **Device verification.** No Android build, no asset-merge check, no device run.
+- **Real native APIs.** Network/media/file/socket remain out of scope; only the
+  probes the framework needs are answered.
+- **Custom-component page JSON.** The view registers
+  `__wxAppCode__["<route>.json"]` with empty `usingComponents`; nested component
+  JSON is not yet packaged per page.
+- **NTrans.** Still disabled (`enableNTrans:false`).
