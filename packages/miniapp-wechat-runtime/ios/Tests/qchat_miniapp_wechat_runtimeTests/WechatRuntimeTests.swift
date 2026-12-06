@@ -207,6 +207,30 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(WechatJson.parseIds("nope"), [])
     }
 
+    func testStampsTheSourceWebviewIdOnAViewSync() {
+        // `WAWebview.js` publishes `{enableNTrans:false}` with no id because
+        // native transport is off. WAService registers a message-channel client
+        // from this payload and only then flushes the publishes it queued for
+        // that webview, so the host has to stamp the source id. Without it a
+        // page created after launch (`switchTab`, `navigateTo`, `redirectTo`,
+        // `reLaunch`) receives nothing and stays blank.
+        let payload: [String: Any] = ["enableNTrans": false]
+        let sync = WechatRuntimeBridge.syncPayload(payload, webviewId: 2)
+        XCTAssertEqual(sync["id"] as? Int, 2)
+        XCTAssertEqual(sync["enableNTrans"] as? Bool, false)
+
+        // An explicit client id wins, and a non-object payload still carries
+        // the source id.
+        XCTAssertEqual(
+            WechatRuntimeBridge.syncPayload(["id": 7], webviewId: 2)["id"] as? Int,
+            7
+        )
+        XCTAssertEqual(
+            WechatRuntimeBridge.syncPayload(nil, webviewId: 4)["id"] as? Int,
+            4
+        )
+    }
+
     func testRejectsPathEscapes() {
         XCTAssertNil(WechatRuntimeAssets.decodeRelativePath("../manifest.json"))
         XCTAssertNil(WechatRuntimeAssets.decodeRelativePath("pages/%2e%2e/app.js"))

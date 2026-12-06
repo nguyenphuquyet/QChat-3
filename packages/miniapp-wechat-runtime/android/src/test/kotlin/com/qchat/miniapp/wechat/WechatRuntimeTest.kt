@@ -184,6 +184,31 @@ class WechatRuntimeTest {
     }
 
     @Test
+    fun `stamps the source webview id on a view sync`() {
+        // `WAWebview.js` publishes `{enableNTrans:false}` with no id because
+        // native transport is off. WAService registers a message-channel client
+        // from this payload and only then flushes the publishes it queued for
+        // that webview, so the host has to stamp the source id. Without it a
+        // page created after launch (`switchTab`, `navigateTo`, `redirectTo`,
+        // `reLaunch`) receives nothing and stays blank.
+        val sync = WechatRuntimeBridge.syncPayload(
+            org.json.JSONObject().put("enableNTrans", false),
+            2,
+        )
+        assertEquals(2, sync.getInt("id"))
+        assertFalse(sync.getBoolean("enableNTrans"))
+
+        // An explicit client id wins, and a non-object payload still carries
+        // the source id.
+        assertEquals(
+            7,
+            WechatRuntimeBridge.syncPayload(org.json.JSONObject().put("id", 7), 2)
+                .getInt("id"),
+        )
+        assertEquals(4, WechatRuntimeBridge.syncPayload(null, 4).getInt("id"))
+    }
+
+    @Test
     fun `normalises webview ids and drops zero`() {
         assertEquals(listOf(3, 4), WechatJson.parseIds(JSONArray().put(3).put(0).put(4)))
         assertEquals(listOf(7), WechatJson.parseIds(7))

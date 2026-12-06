@@ -167,6 +167,20 @@ internal class WechatRuntimeBridge(
         ) {
             if (disposed) return
             if (event == "jsbridge:SYNC" || event == "custom_event_jsbridge:SYNC") {
+                // Register this webview with the service message channel.
+                // WAService keys every outbound publish by client id and
+                // flushes a client's queue only from its `jsbridge:SYNC`
+                // subscription (`addClient`). The entry page works because
+                // `onReady()` sends that SYNC, but a view created after launch
+                // (`navigateTo`, `switchTab`, `redirectTo`, `reLaunch`) used to
+                // be answered locally and never registered: every
+                // `appDataChange`/`vdSyncBatch` for it stayed queued and the
+                // page stayed blank.
+                service?.deliver(
+                    "custom_event_jsbridge:SYNC",
+                    syncPayload(payload, webviewId),
+                    listOf(webviewId),
+                )
                 // Let WAWebview finish its post-boot registerEvent pass before the
                 // ACK, exactly like the verified page-frame shell.
                 main.postDelayed({
@@ -548,7 +562,23 @@ internal class WechatRuntimeBridge(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val ACK_DELAY_MS = 10L
+
+        /**
+         * The service-side `jsbridge:SYNC` for a view that published its own.
+         *
+         * `WAWebview.js` sends `{enableNTrans, id, extra}`, and with native
+         * transport off `id` is `undefined`. WAService treats the second
+         * argument of `subscribeHandler` as the client id when the payload has
+         * none, but both native hosts pass an id list there, so the host stamps
+         * the source webview id into the payload exactly like the entry
+         * handshake in `onReady` does.
+         */
+        internal fun syncPayload(payload: Any?, webviewId: Int): JSONObject {
+            val sync = if (payload is JSONObject) JSONObject(payload.toString()) else JSONObject()
+            if (!sync.has("id") || sync.isNull("id")) sync.put("id", webviewId)
+            return sync
+        }
     }
 }

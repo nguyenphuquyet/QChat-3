@@ -309,6 +309,22 @@ final class WechatRuntimeBridge: NSObject {
             .replacingOccurrences(of: "+", with: " ")
             .removingPercentEncoding ?? value
     }
+
+    /// The service-side `jsbridge:SYNC` for a view that published its own.
+    ///
+    /// `WAWebview.js` sends `{enableNTrans, id, extra}`, and with native
+    /// transport off `id` is `undefined`. WAService treats the *second*
+    /// argument of `subscribeHandler` as the client id when the payload has
+    /// none, but both native hosts pass an id array there, so the host stamps
+    /// the source webview id into the payload exactly like the entry handshake
+    /// in `onReady()` does.
+    static func syncPayload(_ payload: Any?, webviewId: Int) -> [String: Any] {
+        var sync = payload as? [String: Any] ?? [:]
+        if sync["id"] == nil || sync["id"] is NSNull {
+            sync["id"] = webviewId
+        }
+        return sync
+    }
 }
 
 // MARK: - WechatServiceHost.Listener
@@ -383,6 +399,19 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
         guard !isDisposed else { return }
 
         if event == "jsbridge:SYNC" || event == "custom_event_jsbridge:SYNC" {
+            // Register this webview with the service message channel. WAService
+            // keys every outbound publish by client id and flushes a client's
+            // queue only from its `jsbridge:SYNC` subscription (`addClient`).
+            // The entry page works because `onReady()` sends that SYNC, but a
+            // view created after launch (`navigateTo`, `switchTab`,
+            // `redirectTo`, `reLaunch`) used to be answered locally and never
+            // registered: every `appDataChange`/`vdSyncBatch` for it stayed
+            // queued and the page stayed blank.
+            service?.deliver(
+                event: "custom_event_jsbridge:SYNC",
+                payload: Self.syncPayload(payload, webviewId: webviewId),
+                webviewIds: [webviewId]
+            )
             // Let WAWebview finish its post-boot registerEvent pass before the
             // ACK, exactly like the verified page-frame shell.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in
