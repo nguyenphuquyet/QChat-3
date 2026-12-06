@@ -11,8 +11,10 @@
     ".": "./src/index.ts",
     "./toolchain": "./src/toolchain.ts",
     "./compiler": "./src/compiler.ts",
+    "./app-service": "./src/app-service.ts",
     "./service-host": "./src/service-host.ts",
-    "./view-host-protocol": "./src/view-host-protocol.ts"
+    "./view-host-protocol": "./src/view-host-protocol.ts",
+    "./bundle": "./src/bundle.ts"
   },
   "scripts": {
     "test": "tsx --test test/*.test.ts",

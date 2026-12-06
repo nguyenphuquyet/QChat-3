@@ -237,18 +237,20 @@ separate on purpose: feasibility was proven there before any repo integration.
 
 ---
 
-## 6. Known host gaps (next integration items)
+## 6. Known host gaps (Slice 1 snapshot)
 
-These are observed failures, recorded so they are not mistaken for working:
+These were the observed failures after Vertical Slice 1, recorded so they were
+not mistaken for working. The native API result shape and in-memory storage were
+resolved in Slice 2 (§8); the remaining items are still open.
 
-- **API result shape.** `hostBridge.invoke` currently answers every API with
+- **API result shape.** `hostBridge.invoke` answered every API with
   `{ errMsg }`. Base Library APIs that destructure `{ data }` from the native
   result throw
   `MiniProgramError: Cannot destructure property 'data' of 'r' as it is undefined`
-  (`WAService.js:1:1153924`). Fixing this means the native host must return
-  API-shaped payloads, not just an `errMsg`.
+  (`WAService.js:1:1153924`). **Resolved in §8.3** with API-shaped payloads.
 - **Native capabilities.** No real network, storage or media implementations are
-  wired yet; only the framework bootstrap probes are answered.
+  wired yet; Slice 2 adds an in-memory storage implementation and the
+  `getNetworkType` probe, but no real network or media (§8.8).
 - **Wire compression.** `enableNTrans` is set to `false` to keep the lab stream
   inspectable. Enabling NTrans needs the matching native codec.
 
@@ -297,3 +299,176 @@ The service test asserts the real lifecycle (`BASE_OK`, `PAGE_ONLOAD`,
 `PAGE_ONSHOW`) and a `vdSyncBatch` containing op `21` whose component `is`
 equals the entry route. When the toolchain or Base Library is absent the tests
 skip instead of failing.
+
+---
+
+## 8. Vertical Slice 2 — bundle, dispatcher, multi-page / components / WXS
+
+Slice 1 proved one page could compile, boot and render. Slice 2 turns that into
+something an IDE and a server can share: a compiled **bundle**, a native
+**dispatcher** with WeChat-shaped payloads, and real multi-page / custom
+component / WXS execution driven by the official runtime.
+
+Every claim below was produced by the package test suite (19 tests) against the
+installed `wcc.exe` / `wcsc.exe` and the unmodified Base Library **2.25.3**
+(`WAVersion.json`: `version: "2.25.3"`, `updateTime: "2022.8.17 12:46:00"`).
+
+### 8.1 Bundle packager (`src/bundle.ts`)
+
+`packageBundle()` compiles the project with the real binaries and writes a
+directory a server can evaluate without the source tree:
+
+| File               | Content                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `manifest.json`    | Format id/version, entry page, pages, components, WXS, Base Library + toolchain digests.         |
+| `app-config.json`  | `entryPagePath`, pages, components, app-level `usingComponents`, `window`, subpackages, BL version. |
+| `app-service.js`   | The official app-service source (§8.2): globals, `$gwx`, all user modules, app.js, per-route require. |
+| `app.wxml.js`      | One compiled WXML bundle (`$gwx`) holding every page and component.                              |
+| `wxss.comm.js`     | Shared WXSS runtime (`setCssToHead`, …).                                                         |
+| `<file>.wxss.js`   | Per-page/component compiled stylesheet, assigned to `__wxAppCode__["<file>.wxss"]`.              |
+
+`manifest.json` records SHA-256 + byte length for `WAService.js`,
+`WAWebview.js`, `wcc.exe`, `wcsc.exe` and every emitted artifact, so a server can
+detect a Base Library or toolchain mismatch instead of running a different
+runtime than the IDE. `readBundleManifest()` validates the format id/version.
+
+Default output is `<appRoot>/.qchat-bundle`; that directory is excluded from the
+module scan so re-packaging never folds generated JS back into the bundle.
+
+### 8.2 App-service boot (`src/app-service.ts`)
+
+The boot source follows the installed DevTools contract (read from
+`getappservice.js` / `getwxappcode.js`):
+
+1. initialise `__wxAppData`, `__wxRoute`, `__wxRouteBegin`, `__wxAppCode__`,
+   `__WXML_GLOBAL__`, `__wxAppCurrentFile__`, `Component`/`Behavior`/`definePlugin`
+   placeholders;
+2. evaluate the compiled WXML bundle (defines `$gwx`);
+3. `define()` **every** user `.js` module;
+4. `require("app.js")`;
+5. for every page **and** component: assign its JSON and `$gwx` render entry,
+   then set `__wxRoute` / `__wxRouteBegin` / `__wxAppCurrentFile__` and
+   `require` its `.js`.
+
+**Root cause of the multi-page failure:** without step 5's per-route `require`,
+only the first page's `Page()` ever runs. The second page compiles and registers
+its WXML but its user methods do not exist, so a `navigateBack` handler on page 2
+is silently missing. Replicating the DevTools per-route require fixed it; the
+navigation test calls `getCurrentPages()[1].back()` and observes the real
+`SECOND_ONUNLOAD` → `FIRST_ONSHOW` lifecycle.
+
+### 8.3 Native invoke dispatcher (`src/service-host.ts`)
+
+`invokeHandler` now returns WeChat-shaped result objects instead of `{errMsg}`.
+The shapes were read from `WAService.js` (e.g. `getSystemInfo` needs
+`model`/`platform`/`system`/`safeArea`; storage needs `{data, dataType}`;
+`operateWXData` needs `data.err_no`/`data.data`; `getAppConfig` needs a JSON
+string in `data`). Diary of what is answered:
+
+| API family                    | Result shape                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `getSystemInfo[Sync/Async]`   | `{errMsg, model, platform, SDKVersion, screen/window sizes, safeArea, …}`    |
+| `getNetworkType`              | `{errMsg, networkType, data:{networkType}}`                                  |
+| `getABTestConfig`             | `{errMsg, testConfig, data:{testConfig}}`                                    |
+| `set/get/remove/clearStorage` | `{errMsg}` / `{errMsg, data, dataType}` / `{errMsg, keys, currentSize, limitSize}` |
+| `getAppConfig`                | `{errMsg, data:"[]"}` (the library `JSON.parse`s `data`)                      |
+| `operateWXData`               | `{errMsg, data:{data:"{}", err_no:0}}`                                        |
+| `statSync` / `accessSync`     | `{errMsg, stats:{…}}` / `{errMsg}`                                            |
+| `getPermissionBytes`          | `{errMsg, data:[]}`                                                           |
+
+The base library's own `v(returnValue, callbackId)` resolves the user callbacks
+from these returns, so no manual `invokeCallbackHandler` is needed. Storage is an
+in-memory `Map` with a `dataType` tag; the sync wrappers (`wx.setStorageSync`,
+`wx.getStorageSync`, `wx.getStorageInfoSync`, `wx.getSystemInfoSync`) all round-trip
+through it in the dispatcher test. `wx.getStorageSync` of a missing key returns
+`""`, matching WeChat, because the library maps the `data not found` result.
+
+Every call is recorded in `host.bridgeCalls` with the exact value returned to the
+library, which is what the tests assert on.
+
+### 8.4 Navigation and the host page stack
+
+The host owns the page stack and auto-delivers the route events the native layer
+would, so app code never talks to the stack directly:
+
+- `navigateTo({url})` — parses `?query`, allocates a new `webviewId`, pushes,
+  returns `{errMsg:"navigateTo:ok"}`, then schedules
+  `onAppRoute` + `onAppRouteDone` (`openType:"navigateTo"`).
+- `navigateBack({delta})` — refuses at the first page with
+  `navigateBack:fail cannot navigate back at first page.`; otherwise truncates
+  and re-delivers the target route with `openType:"navigateBack"`.
+- `redirectTo` / `reLaunch` / `switchTab` — replace the stack and re-deliver.
+
+`onAppRouteDone` is what clears the library's `navigatorLock`, so the next
+navigation is accepted. Observed bridge args match WeChat:
+`{url:"pages/second/second.html?x=1", singlePageData:{}}` and
+`{delta:1, singlePageData:{}}`.
+
+### 8.5 Custom components (`usingComponents`)
+
+`scanProject()` follows `usingComponents` from `app.json` and every page/component
+JSON transitively, exactly like `getCustomComponentsConfig`. Components are
+compiled in the same `wcc`/`wcsc` pass as pages:
+
+- WXML: component files are passed to `wcc` alongside pages; the `-cc` config is
+  built as `<count><sep>./<file>.wxml<sep><tagCount><sep><tags…>`, the format the
+  installed DevTools use.
+- WXSS: `wcsc -pc N` uses `N` = number of page **and** component stylesheets.
+  Getting `N` wrong silently drops component CSS, so the count is derived from the
+  same discovered file list.
+- Boot: each component's JSON/WXML are assigned and its `.js` required (§8.2).
+
+The component test asserts the `-cc` string, that the component stylesheet is
+emitted with its CSS, that `$gwx('./components/my-comp/my-comp.wxml')` returns a
+render function producing `<wx-my-comp n=7>`, that the component JSON is
+registered as `component:true`, and that its definition appears in the
+`vdSyncBatch` as op-`21` `is:"wx-my-comp"`.
+
+### 8.6 WXS
+
+WXS modules are discovered from `<wxs src="…">` attributes and from transitive
+`require("./x.wxs")`. They are compiled by passing `-ds` to `wcc` and the WXS
+paths alongside the WXML paths. The WXS test asserts `-ds` is present, the entry
+is `./utils.wxs`, and the compiled template evaluates `u.add(1,2) → 3` and
+`u.greet("wxs") → "hi wxs"` at render time in a bare `vm`.
+
+### 8.7 Repo test evidence (19 tests)
+
+`pnpm --filter @qchat/miniapp-wechat-runtime test` with the local toolchain and
+Base Library:
+
+```
+unescapes the JS string-literal escapes wcsc emits
+keeps a backslash that is not part of an escape
+parses wcsc key=value stdout
+compiles WXML/WXSS with the installed toolchain
+strips a UTF-8 BOM that wcsc rejects
+compiles multiple pages in one wcc/wcsc pass
+official service boots and drives the page through COMPONENT_DEF/vdSync
+service host rejects a missing app.json
+view shell config carries the renderer and webview identity
+view shell rejects webview id 0
+page-init script applies wxss, resolves $gwx and fires generateFuncReady
+page-init script can skip the stylesheet step
+view publishes are stamped with the source webview id
+explicit webview ids win over the shell id
+navigateTo/navigateBack drives the real multi-page stack
+compiles a custom component and registers it in the app-service
+compiles WXS with -ds and evaluates it from the WXML template
+native invoke dispatcher returns WeChat-shaped payloads and storage
+packages a runnable bundle with a Base Library manifest
+```
+
+### 8.8 Remaining gaps after Slice 2
+
+- **Real network / media / file natives.** Storage, system/network probes and
+  navigation are wired; `request`/`downloadFile`/media/socket are still answered
+  generically and are not claimed to work.
+- **View-side component instantiation.** The service emits the component
+  definition; the shipped view shell has not yet been extended to instantiate a
+  nested component's DOM in a browser. The component is proven at compile +
+  service level here, not in a rendered Chromium view.
+- **Subpackages.** `readAppRoutes()` understands `subPackages`, but
+  `wcc --subpackage`/`-ll` split mode is not exercised.
+- **NTrans.** Still `enableNTrans:false`; needs the native codec.
+- **Device hosts.** Still Node `vm` + Chromium, not Android/iOS.

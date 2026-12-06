@@ -26,6 +26,8 @@ import {
   findToolchain,
   findBaseLibrary,
   compileApp,
+  packageBundle,
+  readBundleManifest,
   createServiceHost,
   createViewShellConfig,
   buildPageInitScript,
@@ -43,11 +45,36 @@ const compiled = compileApp({ toolchain, appRoot: "./my-miniprogram" });
 // compiled.wxml.file   -> app.wxml.js   (one $gwx bundle, all ./<route>.wxml entries)
 // compiled.wxss.commFile -> wxss.comm.js (defines setCssToHead)
 // compiled.wxss.pageFiles[route] -> <route>.wxss.js
+// compiled.components  -> local custom components discovered via usingComponents
+// compiled.wxs         -> .wxs modules referenced by pages/components
 ```
 
 `compileApp` reproduces the DevTools invocations exactly, strips UTF-8 BOMs that
-`wcsc` rejects, and performs the same string-literal unescape DevTools does with
-`eval`, emitting inspectable JavaScript instead.
+`wcsc` rejects, compiles components (`-cc`) and WXS (`-ds`) in the same pass, and
+performs the same string-literal unescape DevTools does with `eval`, emitting
+inspectable JavaScript instead.
+
+### Bundle (IDE ↔ server)
+
+```ts
+const bundle = packageBundle({ toolchain, baseLibrary, appRoot });
+// bundle.outDir/manifest.json    -> Base Library + toolchain + artifact digests
+// bundle.outDir/app-config.json  -> entryPagePath, pages, components, window
+// bundle.appServiceFile          -> app-service.js (official boot sequence)
+
+const manifest = readBundleManifest(bundle.outDir); // validates format + version
+
+// The server can evaluate a packaged bundle directly:
+const host = createServiceHost({
+  baseLibrary: baseLibrary!,
+  appRoot,
+  appServiceFile: bundle.appServiceFile,
+});
+```
+
+The bundle is plain files, not a serialized runtime, so the IDE and the server
+evaluate the same artifacts. `manifest.json` records SHA-256 for `WAService.js`,
+`WAWebview.js`, `wcc.exe`, `wcsc.exe` and every emitted file.
 
 ### App service (logic thread)
 
@@ -68,8 +95,14 @@ host.onPublish((entry) => {
   // custom_event_vdSync / custom_event_vdSyncBatch / …
 });
 
+host.getPageStack(); // host-owned stack, kept in sync with navigateTo/navigateBack
 host.dispose(); // clear the base library's timers
 ```
+
+`invokeHandler` answers the framework with WeChat-shaped payloads
+(`getSystemInfo`, `getNetworkType`, storage, `operateWXData`, `stat`, …), and the
+host owns the page stack, delivering `onAppRoute`/`onAppRouteDone` for
+`navigateTo`/`navigateBack`/`redirectTo`/`reLaunch`/`switchTab`.
 
 ### View shell contract
 
@@ -97,8 +130,11 @@ stays blank.
 
 ## Known gaps
 
-- Native API results are `{ errMsg }` only; APIs that expect `{ data }` raise
-  `MiniProgramError`. The host must return API-shaped payloads.
+- Real network / media / socket / file natives are not wired; they are answered
+  generically and not claimed to work.
+- View-side custom-component DOM instantiation is not yet in the browser view
+  shell (the service emits the definition).
+- Subpackage split compile (`--subpackage`/`-ll`) is not exercised.
 - `enableNTrans` is off; the compressed stream needs its native codec.
 - Only Base Library 2.25.3 is exercised.
 - Android/iOS device execution is not wired yet (lab is Node + Chromium).

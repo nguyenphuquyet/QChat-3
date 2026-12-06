@@ -6,7 +6,7 @@ import type { WechatToolchain } from "./toolchain.js";
 /**
  * Compile a Mini Program with the *installed* WeChat DevTools binaries.
  *
- * - WXML: `wcc.exe -d --split <sep> -cc {} ./<route>.wxml ... -gn $gwx`
+ * - WXML: `wcc.exe -d --split <sep> [-ds] -cc <config> ./<file>.wxml ... ./<file>.wxs -gn $gwx`
  * - WXSS: `wcsc.exe -db -pc <n> <route>.wxss ...`
  *
  * The argument shapes mirror the DevTools sources
@@ -38,25 +38,41 @@ export interface CompiledWxml {
   args: string[];
   /** Entry keys embedded in `$gwx`, in `./`-prefixed form. */
   entries: string[];
+  /** `.wxs` files passed to `wcc`, in `./`-prefixed form. */
+  wxsEntries: string[];
+  /** Component map passed to `wcc -cc`. */
+  config: string;
 }
 
 export interface CompiledWxss {
   commFile: string;
   appWxssFile: string | null;
-  /** Per-route artifact file. */
+  /** Per-route/per-component artifact file. */
   pageFiles: Record<string, string>;
   stdoutBytes: number;
   version: string;
-  /** Routes whose source `.wxss` had a UTF-8 BOM stripped before compiling. */
+  /** Files whose source `.wxss` had a UTF-8 BOM stripped before compiling. */
   bomStripped: string[];
   args: string[];
 }
 
 export interface CompiledApp {
+  /** Page routes (never components). */
   routes: string[];
+  /** Local custom components discovered through `usingComponents`. */
+  components: string[];
+  /** `.wxs` modules referenced by pages/components. */
+  wxs: string[];
   outDir: string;
   wxml: CompiledWxml;
   wxss: CompiledWxss | null;
+}
+
+/** Files discovered in a Mini Program project. */
+export interface ProjectScan {
+  routes: string[];
+  components: string[];
+  wxs: string[];
 }
 
 /** Undo the JS string-literal escaping `wcsc` applies to its emitted source. */
@@ -108,15 +124,37 @@ export function parseWcscOutput(stdout: string): Record<string, string> {
   return pairs;
 }
 
+interface AppJson {
+  pages?: string[];
+  usingComponents?: unknown;
+  componentGenerics?: unknown;
+  subPackages?: Array<{ root?: string; pages?: string[] }>;
+  subpackages?: Array<{ root?: string; pages?: string[] }>;
+}
+
+function readJsonFile(file: string): Record<string, unknown> | null {
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function asStringMap(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === "string") out[key] = entry;
+  }
+  return out;
+}
+
 /** Read page routes from app.json, including subpackages. */
 export function readAppRoutes(appRoot: string): string[] {
   const appJsonPath = path.join(appRoot, "app.json");
   const raw = fs.readFileSync(appJsonPath, "utf8");
-  const json = JSON.parse(raw) as {
-    pages?: string[];
-    subPackages?: Array<{ root?: string; pages?: string[] }>;
-    subpackages?: Array<{ root?: string; pages?: string[] }>;
-  };
+  const json = JSON.parse(raw) as AppJson;
 
   const routes = [...(json.pages ?? [])];
   for (const sub of json.subPackages ?? json.subpackages ?? []) {
@@ -125,7 +163,171 @@ export function readAppRoutes(appRoot: string): string[] {
       routes.push(root ? `${root}/${page}` : page);
     }
   }
-  return routes;
+  return routes.map((route) => route.replace(/^\.?\//, ""));
+}
+
+function normalizeProjectPath(file: string): string {
+  return path.posix
+    .normalize(file.replace(/\\/g, "/"))
+    .replace(/^\.\//, "")
+    .replace(/^\/+/, "");
+}
+
+/** Resolve a component/stylesheet path the way the compiler does. */
+function resolveProjectPath(fromFile: string, spec: string): string {
+  const clean = spec.replace(/\\/g, "/").trim();
+  if (clean.startsWith("/")) return normalizeProjectPath(clean);
+  return normalizeProjectPath(
+    path.posix.join(path.posix.dirname(fromFile), clean),
+  );
+}
+
+function stripSourceExtension(file: string): string {
+  return file.replace(/\.(?:wxml|wxss|js|json)$/i, "");
+}
+
+function addWxs(
+  appRoot: string,
+  spec: string,
+  wxs: string[],
+  seen: Set<string>,
+): void {
+  let id = stripSourceExtension(normalizeProjectPath(spec));
+  if (!id) return;
+  if (!/\.wxs$/i.test(id)) id += ".wxs";
+  id = id.replace(/\.wxs$/i, "");
+  if (!id || seen.has(id)) return;
+  if (!fs.existsSync(path.join(appRoot, `${id}.wxs`))) return;
+  seen.add(id);
+  wxs.push(id);
+}
+
+/**
+ * Discover local custom components and `.wxs` modules.
+ *
+ * Components are followed through every `usingComponents` map (app-level plus
+ * each page/component), exactly like the DevTools' `getCustomComponentsConfig`.
+ * WXS modules are found from `<wxs src="...">` attributes and from transitive
+ * `require("./x.wxs")` calls.
+ */
+export function scanProject(
+  appRoot: string,
+  routes?: string[],
+): ProjectScan {
+  const resolvedRoot = path.resolve(appRoot);
+  const resolvedRoutes = (routes ?? readAppRoutes(resolvedRoot)).map((r) =>
+    r.replace(/^\.?\//, ""),
+  );
+
+  const components: string[] = [];
+  const componentSet = new Set<string>();
+  const wxs: string[] = [];
+  const wxsSet = new Set<string>();
+
+  const queue: Array<{ file: string; json: Record<string, unknown> }> = [
+    { file: "app.json", json: readJsonFile(path.join(resolvedRoot, "app.json")) ?? {} },
+  ];
+  for (const route of resolvedRoutes) {
+    queue.push({
+      file: `${route}.json`,
+      json:
+        readJsonFile(path.join(resolvedRoot, `${route}.json`)) ?? {},
+    });
+  }
+
+  while (queue.length > 0) {
+    const { file, json } = queue.shift()!;
+    for (const spec of Object.values(asStringMap(json.usingComponents))) {
+      if (!spec || spec.startsWith("plugin://") || spec.startsWith("plugin-private://")) {
+        continue;
+      }
+      const id = stripSourceExtension(
+        resolveProjectPath(file, spec),
+      );
+      if (!id || componentSet.has(id)) continue;
+      if (!fs.existsSync(path.join(resolvedRoot, `${id}.wxml`))) continue;
+      componentSet.add(id);
+      components.push(id);
+      queue.push({
+        file: `${id}.json`,
+        json: readJsonFile(path.join(resolvedRoot, `${id}.json`)) ?? {},
+      });
+    }
+  }
+
+  const wxmlFiles = [...resolvedRoutes, ...components];
+  for (const id of wxmlFiles) {
+    const wxmlFile = path.join(resolvedRoot, `${id}.wxml`);
+    if (!fs.existsSync(wxmlFile)) continue;
+    const source = fs.readFileSync(wxmlFile, "utf8");
+    const pattern = /<wxs\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(source)) !== null) {
+      const spec = (match[1] ?? match[2] ?? "").trim();
+      if (!spec) continue;
+      addWxs(
+        resolvedRoot,
+        resolveProjectPath(`${id}.wxml`, spec),
+        wxs,
+        wxsSet,
+      );
+    }
+  }
+
+  // WXS modules may require other WXS modules.
+  for (let index = 0; index < wxs.length; index++) {
+    const id = wxs[index]!;
+    const wxsFile = path.join(resolvedRoot, `${id}.wxs`);
+    if (!fs.existsSync(wxsFile)) continue;
+    const source = fs.readFileSync(wxsFile, "utf8");
+    const pattern =
+      /require\s*\(\s*(?:"([^"]+\.wxs)"|'([^']+\.wxs)')\s*\)/g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(source)) !== null) {
+      const spec = match[1] ?? match[2] ?? "";
+      if (!spec) continue;
+      addWxs(
+        resolvedRoot,
+        resolveProjectPath(`${id}.wxs`, spec),
+        wxs,
+        wxsSet,
+      );
+    }
+  }
+
+  return { routes: resolvedRoutes, components, wxs };
+}
+
+/**
+ * Build the `wcc -cc` component map:
+ *
+ *   <fileCount><sep>./<file>.wxml<sep><tagCount><sep><tag>...
+ *
+ * Mirrors DevTools' `getWxmlCompileConfig`.
+ */
+export function buildWxmlComponentConfig(
+  appRoot: string,
+  files: string[],
+  split: string,
+): string {
+  const entries: Array<{ file: string; keys: string[] }> = [];
+  for (const file of files) {
+    const json =
+      readJsonFile(path.join(appRoot, `${file}.json`)) ?? {};
+    const tags = {
+      ...asStringMap(json.usingComponents),
+      ...asStringMap(json.componentGenerics),
+    };
+    const keys = Object.keys(tags);
+    if (keys.length === 0) continue;
+    entries.push({ file, keys });
+  }
+
+  const parts: string[] = [String(entries.length)];
+  for (const entry of entries) {
+    parts.push(`./${entry.file}.wxml`, String(entry.keys.length), ...entry.keys);
+  }
+  return parts.join(split);
 }
 
 function run(binary: string, args: string[], cwd: string): Buffer {
@@ -155,7 +357,7 @@ function stripBom(file: string): boolean {
 }
 
 /**
- * Compile every WXML file in one `wcc` call (so a single `$gwx` knows all
+ * Compile every WXML/WXS file in one `wcc` call (so a single `$gwx` knows all
  * entries) and every WXSS file in one `wcsc` call (so `comm` is shared).
  */
 export function compileApp(options: CompileAppOptions): CompiledApp {
@@ -163,28 +365,37 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
   const outDir = path.resolve(options.outDir ?? appRoot);
   fs.mkdirSync(outDir, { recursive: true });
 
-  const routes = (options.routes ?? readAppRoutes(appRoot)).map((r) =>
-    r.replace(/^\.?\//, ""),
-  );
+  const scan = scanProject(appRoot, options.routes);
+  const routes = scan.routes;
   if (routes.length === 0) throw new Error(`no pages declared for ${appRoot}`);
 
-  const wxmlRoutes = routes.filter((route) =>
+  const routeWxml = routes.filter((route) =>
     fs.existsSync(path.join(appRoot, `${route}.wxml`)),
   );
-  if (wxmlRoutes.length === 0) {
+  if (routeWxml.length === 0) {
     throw new Error(
       `none of the declared pages have a .wxml source under ${appRoot}`,
     );
   }
 
+  const allFiles = [...routes, ...scan.components];
+  const wxmlFiles = allFiles.filter((file) =>
+    fs.existsSync(path.join(appRoot, `${file}.wxml`)),
+  );
+
   const split = options.split ?? `>_<${Date.now() % 10_000}`;
+  const config = buildWxmlComponentConfig(appRoot, allFiles, split);
+  const wxsEntries = scan.wxs.map((file) => `./${file}.wxs`);
+
   const wxmlArgs = [
+    ...(wxsEntries.length > 0 ? ["-ds"] : []),
     "-d",
     "--split",
     split,
     "-cc",
-    "{}",
-    ...wxmlRoutes.map((route) => `./${route}.wxml`),
+    config,
+    ...wxmlFiles.map((file) => `./${file}.wxml`),
+    ...wxsEntries,
     "-gn",
     "$gwx",
   ];
@@ -198,28 +409,31 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
     file: wxmlFile,
     bytes: Buffer.byteLength(wxmlOut, "utf8"),
     args: wxmlArgs,
-    entries: wxmlRoutes.map((route) => `./${route}.wxml`),
+    entries: wxmlFiles.map((file) => `./${file}.wxml`),
+    wxsEntries,
+    config,
   };
 
-  const wxssRoutes = routes.filter((route) =>
-    fs.existsSync(path.join(appRoot, `${route}.wxss`)),
+  const wxssFiles = allFiles.filter((file) =>
+    fs.existsSync(path.join(appRoot, `${file}.wxss`)),
   );
   const appWxssRel = options.appWxss ?? "app.wxss";
   const hasAppWxss = fs.existsSync(path.join(appRoot, appWxssRel));
 
   let wxss: CompiledWxss | null = null;
-  if (wxssRoutes.length > 0) {
+  if (wxssFiles.length > 0) {
     const bomStripped: string[] = [];
-    for (const route of wxssRoutes) {
-      if (stripBom(path.join(appRoot, `${route}.wxss`)))
-        bomStripped.push(route);
+    for (const file of wxssFiles) {
+      if (stripBom(path.join(appRoot, `${file}.wxss`))) bomStripped.push(file);
     }
 
+    // DevTools increments `pageCount` for every page/component that has a
+    // stylesheet, so `-pc` must match the file count or component CSS is lost.
     const wxssArgs = [
       "-db",
       "-pc",
-      String(wxssRoutes.length),
-      ...wxssRoutes.map((route) => `${route}.wxss`),
+      String(wxssFiles.length),
+      ...wxssFiles.map((file) => `${file}.wxss`),
     ];
     const stdout = run(options.toolchain.wcsc, wxssArgs, appRoot).toString(
       "utf8",
@@ -230,19 +444,19 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
     fs.writeFileSync(commFile, unescapeWxssLiteral(pairs.comm ?? ""));
 
     const pageFiles: Record<string, string> = {};
-    for (const route of wxssRoutes) {
-      const key = `${route}.wxss`;
+    for (const file of wxssFiles) {
+      const key = `${file}.wxss`;
       const code = unescapeWxssLiteral(pairs[key] ?? "");
       if (!code) continue;
-      const file = path.join(outDir, `${route}.wxss.js`);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const artifact = path.join(outDir, `${file}.wxss.js`);
+      fs.mkdirSync(path.dirname(artifact), { recursive: true });
       fs.writeFileSync(
-        file,
+        artifact,
         `// generated by @qchat/miniapp-wechat-runtime from the official wcsc.exe\n` +
           `window.__wxAppCode__ = window.__wxAppCode__ || {};\n` +
           `__wxAppCode__[${JSON.stringify(key)}] = (\n${code}\n);\n`,
       );
-      pageFiles[route] = file;
+      pageFiles[file] = artifact;
     }
 
     let appWxssFile: string | null = null;
@@ -262,5 +476,12 @@ export function compileApp(options: CompileAppOptions): CompiledApp {
     };
   }
 
-  return { routes, outDir, wxml, wxss };
+  return {
+    routes,
+    components: scan.components,
+    wxs: scan.wxs,
+    outDir,
+    wxml,
+    wxss,
+  };
 }

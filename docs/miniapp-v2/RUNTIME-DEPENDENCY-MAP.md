@@ -61,13 +61,18 @@ D:\WX DEV TOOL\wechat-devtools-win\
 
 | Output            | Producer (official)             | Inputs                           | Host obligations                                                                                                                         |
 | ----------------- | ------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `app.wxml.js`     | `wcc.exe`                       | `./<route>.wxml` for every route | Pass `./`-prefixed paths; keep `-gn $gwx`; load before `WAWebview.js`. One bundle holds all entries, so one `$gwx` resolves every route. |
-| `wxss.comm.js`    | `wcsc.exe` (key `comm`)         | all page `.wxss`                 | Strip UTF-8 BOM first; unescape string-literal; load once per compile.                                                                   |
+| `app.wxml.js`     | `wcc.exe`                       | `./<route>.wxml` + component WXML + `.wxs` | Pass `./`-prefixed paths; `-ds` when WXS present; `-cc` component map; keep `-gn $gwx`. One bundle holds all entries. |
+| `wxss.comm.js`    | `wcsc.exe` (key `comm`)         | all page/component `.wxss`       | Strip UTF-8 BOM first; unescape string-literal; load once per compile. `-pc N` must equal the stylesheet count.                          |
 | `<route>.wxss.js` | `wcsc.exe` (key `<route>.wxss`) | `<route>.wxss`                   | Assign to `__wxAppCode__["<route>.wxss"]`; call **before** `$gwx`.                                                                       |
 | `app.wxss.js`     | `wcsc.exe` (key `./app.wxss`)   | `app.wxss`                       | Execute through the shared runtime (`setCssToHead([],…)()`).                                                                             |
+| `app-service.js`  | `app-service.ts` (assembles official source) | compiled WXML + every user `.js` | Evaluate **after** `WAService.js`: globals → `$gwx` bundle → `define` all modules → `require("app.js")` → per page/component JSON+WXML+`require`. |
+| `manifest.json`   | `bundle.ts`                     | Base Library + toolchain + artifacts | Records Base Library/toolchain/artifact SHA-256 + bytes so a server detects a runtime mismatch.                                       |
+| `app-config.json` | `bundle.ts`                     | `app.json` + scan               | `entryPagePath`, pages, components, app `usingComponents`, `window`, subpackages, Base Library version.                                  |
 
 Nothing in this stage is reimplemented. The only transformation is the
-string-literal unescape that replaces DevTools' runtime `eval`.
+string-literal unescape that replaces DevTools' runtime `eval`. The bundle is
+plain files (not a serialized runtime), so the IDE and the server evaluate the
+same artifacts.
 
 ---
 
@@ -98,8 +103,9 @@ supplies the browser + transport surfaces the native layer would supply.
 | Transport                          | `WAService.js` (`WeixinJSCore`) | `invokeHandler`/`publishHandler` wired to the relay.                                                         |
 | First SYNC                         | `WAService.js`                  | Host delivers `custom_event_jsbridge:SYNC {id:1, enableNTrans:false}`.                                       |
 | Route / page open                  | `WAService.js`                  | Host delivers `onAppRoute { path, webviewId, viewId, … }`.                                                   |
-| App/page JS modules                | App's own `.js`                 | Host injects `App()`, `Page()`, `Component()` globals and module source.                                     |
-| API results                        | `WAService.js`                  | Host must answer with API-shaped payloads (`{data:…}`, `{errMsg:…}`) — **not yet done**.                     |
+| App/page JS modules                | App's own `.js`                 | Host `define()`s every module, then `require`s `app.js` **and every page/component** (per-route registration). |
+| API results                        | `WAService.js`                  | Host answers with API-shaped payloads (`{data:…}`, `{errMsg:…}`, storage `{data,dataType}`, `operateWXData` `data.err_no`). |
+| Navigation / page stack            | `WAService.js`                  | Host owns the stack and delivers `onAppRoute` + `onAppRouteDone` for navigate/back/redirect/reLaunch/switchTab.          |
 
 ---
 

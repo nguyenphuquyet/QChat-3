@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import fs, { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +24,10 @@ export interface WechatBaseLibrary {
   dir: string;
   service: string;
   webview: string;
+  /** Base Library version read from `WAVersion.json` when present. */
+  version?: string;
+  /** Base Library build time read from `WAVersion.json` when present. */
+  updateTime?: string;
 }
 
 /** Default install root observed on this machine. Overridable per call or env. */
@@ -102,8 +106,34 @@ export function findBaseLibrary(
     const service = path.join(dir, "WAService.js");
     const webview = path.join(dir, "WAWebview.js");
     if (existsSync(service) && existsSync(webview)) {
-      return { dir, service, webview };
+      const metadata = readBaseLibraryVersion(dir);
+      return { dir, service, webview, ...metadata };
     }
   }
   return null;
+}
+
+/**
+ * Read the Base Library build metadata the DevTools derive from
+ * `WAVersion.json` (also embedded as `r.version`/`r.updateTime` in
+ * `WAService.js`). Missing or malformed metadata is not fatal.
+ */
+function readBaseLibraryVersion(
+  dir: string,
+): { version?: string; updateTime?: string } {
+  const file = path.join(dir, "WAVersion.json");
+  if (!existsSync(file)) return {};
+  try {
+    const json = JSON.parse(fs.readFileSync(file, "utf8")) as {
+      version?: unknown;
+      updateTime?: unknown;
+    };
+    return {
+      version: typeof json.version === "string" ? json.version : undefined,
+      updateTime:
+        typeof json.updateTime === "string" ? json.updateTime : undefined,
+    };
+  } catch {
+    return {};
+  }
 }

@@ -26,8 +26,10 @@ The matrix describes the **official-runtime tier**
 | `$gwx` entry-key ABI (`./` form)                 | `VERIFIED_STANDALONE` | Only `./pages/index/index.wxml` returns a function; other forms return `undefined`.            |
 | Page stylesheet rewritor (`setCssToHead` result) | `VERIFIED_STANDALONE` | Calling it installs compiled CSS in a `<style>`.                                               |
 | Multi-page compile (one `wcc`/`wcsc` pass)       | `VERIFIED_STANDALONE` | Two-page fixture: both `./<route>.wxml` entries resolve; both per-page WXSS artifacts emitted. |
-| Subpackage compile (`--subpackage`/`-ll`)        | `NOT_STARTED`         | Flag is wired in DevTools but not exercised here.                                              |
-| WXS, custom components, generics                 | `NOT_STARTED`         | Compiled output exists in Base Library; not yet exercised by a fixture.                        |
+| Subpackage compile (`--subpackage`/`-ll`)        | `NOT_STARTED`         | `readAppRoutes` understands `subPackages`; split compile not exercised.                        |
+| Custom components (`usingComponents`, `-cc`)     | `VERIFIED_STANDALONE` | Component JSON/WXML compiled in one pass; `-cc` map + component WXSS emitted (log §8.5).       |
+| WXS (`-ds` + WXS paths alongside WXML)           | `VERIFIED_STANDALONE` | `u.add(1,2)→3` and `u.greet("wxs")` evaluate at render time (log §8.6).                        |
+| Component generics                               | `NOT_STARTED`         | `componentGenerics` keys are passed to `-cc`, but no generic fixture yet.                      |
 
 ## 2. App-service runtime
 
@@ -39,8 +41,12 @@ The matrix describes the **official-runtime tier**
 | Webview id ≥ 1 required                                     | `VERIFIED_WITH_ADAPTER` | `id: 0` throws `e.forEach is not a function`.                                   |
 | Route → `COMPONENT_DEF` / `vdSyncBatch`                     | `VERIFIED_WITH_ADAPTER` | Op 21 plus create-node ops observed.                                            |
 | `PAGE_ONLOAD` / `PAGE_ONSHOW`                               | `VERIFIED_WITH_ADAPTER` | Emitted after `onAppRoute`.                                                     |
-| Real API result shapes (`{data:…}`)                         | `NOT_STARTED`           | Current stub returns `{errMsg}`; causes `MiniProgramError` destructure failure. |
-| Network / storage / media natives                           | `NOT_STARTED`           | Not wired.                                                                      |
+| Multi-page `navigateTo` / `navigateBack`                     | `VERIFIED_WITH_ADAPTER` | Real page stack: forward pushes, back unloads + reshows (log §8.4).            |
+| Per-route/component `require` at boot                       | `VERIFIED_WITH_ADAPTER` | DevTools boot order; without it page 2 methods never register (log §8.2).      |
+| Real API result shapes (`{data:…}`, `{errMsg:…}`)           | `VERIFIED_WITH_ADAPTER` | System/network/AB/storage/`operateWXData`/`stat` payloads (log §8.3).          |
+| In-memory storage (`set/get/remove/clear/Info`)             | `VERIFIED_WITH_ADAPTER` | `dataType` round-trip; missing key → `data not found`/`""` (log §8.3).         |
+| Network probe (`getNetworkType`)                            | `VERIFIED_WITH_ADAPTER` | Returns `{networkType:"wifi", data:{networkType}}`.                            |
+| Real network / media / socket / file natives               | `NOT_STARTED`           | Answered generically only; not claimed to work (log §8.8).                      |
 | NTrans compressed stream                                    | `NOT_STARTED`           | Disabled (`enableNTrans:false`) in the lab.                                     |
 
 ## 3. View runtime
@@ -56,7 +62,7 @@ The matrix describes the **official-runtime tier**
 | View→service id stamping required                        | `VERIFIED_WITH_ADAPTER` | Empty `webviewIds` are dropped by the service.                    |
 | `setData` patch back into DOM                            | `VERIFIED_WITH_ADAPTER` | `count=0` → `count=1` via `custom_event_vdSync`.                  |
 | Scroll, animation, canvas, map, video components         | `NOT_STARTED`           | Not exercised.                                                    |
-| Custom component instantiation in view                   | `NOT_STARTED`           | Not exercised.                                                    |
+| Custom component instantiation in view                   | `NOT_STARTED`           | Service emits the definition; browser view shell not yet extended (log §8.8). |
 
 ## 4. Host / native boundary
 
@@ -64,7 +70,9 @@ The matrix describes the **official-runtime tier**
 | ----------------------------------- | ----------------------- | ---------------------------------------------------- |
 | Service↔view publish relay          | `VERIFIED_WITH_ADAPTER` | `tools/bridge-server.js` implements both directions. |
 | Webview id ownership by native host | `VERIFIED_WITH_ADAPTER` | Host supplies numeric id; service→view ids `[1]`.    |
-| API-shaped native invoke results    | `NOT_STARTED`           | Only `{errMsg}` today.                               |
+| API-shaped native invoke results    | `VERIFIED_WITH_ADAPTER` | System/network/storage/`operateWXData`/`stat` shapes (log §8.3). |
+| Host-owned page stack + route events| `VERIFIED_WITH_ADAPTER` | `navigateTo`/`Back`/`redirect`/`reLaunch`/`switchTab` deliver `onAppRoute`/`onAppRouteDone` (log §8.4). |
+| Shared bundle manifest (Base Library + digests) | `VERIFIED_STANDALONE` | `manifest.json`/`app-config.json`/`app-service.js` with SHA-256 (log §8.1). |
 | Device host (Android/iOS) execution | `NOT_STARTED`           | Lab is Node + Chromium only.                         |
 
 ---

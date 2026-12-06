@@ -17,14 +17,19 @@ Library, instead of a reimplementation.
 
 Proven with the installed toolchain and Base Library **2.25.3**:
 
-- `wcc.exe` / `wcsc.exe` compile WXML and WXSS (single and multi-page).
-- Official `WAService.js` boots, runs the lifecycle, and emits
-  `COMPONENT_DEF` / `vdSyncBatch`.
+- `wcc.exe` / `wcsc.exe` compile WXML and WXSS (single and multi-page, custom
+  components via `-cc`, WXS via `-ds`).
+- `packageBundle()` emits a shared `manifest.json` / `app-config.json` /
+  `app-service.js` bundle with Base Library and toolchain SHA-256 digests.
+- Official `WAService.js` boots, runs the lifecycle, drives a real multi-page
+  `navigateTo`/`navigateBack` stack, and answers the framework with WeChat-shaped
+  API payloads (system/network/storage/navigation).
 - Official `WAWebview.js` renders real DOM, applies compiled WXSS, and handles a
   tap end to end (`count=0` → `count=1`).
 
-Not yet done: API-shaped native results, NTrans, newer Base Library, and
-Android/iOS device execution. See the matrix.
+Not yet done: real network/media/file natives, view-side component instantiation,
+subpackage split compile, NTrans, newer Base Library, and Android/iOS device
+execution. See the matrix.
 
 ## Package
 

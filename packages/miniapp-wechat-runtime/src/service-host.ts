@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import type { WechatBaseLibrary } from "./toolchain.js";
-import { readAppRoutes } from "./compiler.js";
+import { readAppRoutes, scanProject } from "./compiler.js";
+import { buildAppServiceSource } from "./app-service.js";
 
 /**
  * Host for the official WeChat app-service runtime (`WAService.js`).
@@ -15,9 +16,9 @@ import { readAppRoutes } from "./compiler.js";
  * - the `App` / `Page` / `Component` module environment (through the base
  *   library's own `define`/`require`)
  *
- * It does not fake Mini Program API success for the app; the framework's own
- * bootstrap probes are answered with benign values and the real base library
- * drives the app.
+ * It does not fake Mini Program API success for the app: the framework's own
+ * bootstrap probes are answered with the same payload shapes the native layer
+ * returns, and the real base library drives the app.
  */
 
 export type WebviewIds = number | number[];
@@ -32,6 +33,24 @@ export interface BridgeCall {
   api: string;
   args: unknown;
   callbackId: unknown;
+  /** Value returned to the base library (the native sync/async result). */
+  result?: unknown;
+}
+
+export interface PageStackEntry {
+  route: string;
+  webviewId: number;
+  query: Record<string, string>;
+}
+
+export interface NavigationEntry {
+  type: "navigateTo" | "navigateBack" | "redirectTo" | "reLaunch" | "switchTab";
+  route?: string;
+  url?: string;
+  query?: Record<string, string>;
+  delta?: number;
+  webviewId?: number;
+  ok: boolean;
 }
 
 export interface ServiceHostOptions {
@@ -40,10 +59,19 @@ export interface ServiceHostOptions {
   appRoot: string;
   /** Compiled combined WXML bundle. Defaults to `<appRoot>/app.wxml.js`. */
   wxmlFile?: string;
+  /**
+   * Prebuilt app-service source (from `packageBundle`). When set, the host
+   * evaluates this file instead of assembling one from the source tree.
+   */
+  appServiceFile?: string;
   /** Routes to register. Defaults to the pages declared in app.json. */
   routes?: string[];
+  /** Components to register. Defaults to the scan of `usingComponents`. */
+  components?: string[];
   /** Route the service opens first. Defaults to the first route. */
   entryRoute?: string;
+  /** First webview id. Defaults to 1 (`0` is dropped by the service). */
+  webviewId?: number;
   /** Overrides merged into the generated `__wxConfig`. */
   wxConfig?: Record<string, unknown>;
   platform?: "ios" | "android";
@@ -56,13 +84,14 @@ export interface ServiceHost {
   readonly logs: string[];
   readonly bridgeCalls: BridgeCall[];
   readonly publishSink: PublishEntry[];
+  readonly navigation: NavigationEntry[];
   readonly nativeCore: {
     invokeHandler(
       api: string,
       args: unknown,
       callbackId?: unknown,
       opts?: unknown,
-    ): void;
+    ): unknown;
     publishHandler(
       event: string,
       payload: unknown,
@@ -72,6 +101,10 @@ export interface ServiceHost {
     clearTimerHandler: () => void;
   };
   boot(): void;
+  /** Evaluate a script in the service realm (used by tests and diagnostics). */
+  evaluate(script: string, filename?: string): unknown;
+  /** The page stack the native layer is currently showing. */
+  getPageStack(): PageStackEntry[];
   deliver(
     eventName: string,
     payload: unknown,
@@ -127,25 +160,85 @@ function createElement(): StubElement {
   };
 }
 
-function wrapModule(name: string, code: string): string {
-  return `define(${JSON.stringify(name)}, function(require, module, exports){ ${code}\n});`;
+function normalizeRoute(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^\.?\//, "")
+    .replace(/\.html$/i, "");
 }
+
+function parseRouteUrl(raw: string): {
+  route: string;
+  query: Record<string, string>;
+} {
+  let url = raw.trim();
+  if (url.startsWith("/")) url = url.slice(1);
+  const qIndex = url.indexOf("?");
+  const route = normalizeRoute(qIndex >= 0 ? url.slice(0, qIndex) : url);
+  const query: Record<string, string> = {};
+  if (qIndex >= 0) {
+    for (const pair of url.slice(qIndex + 1).split("&")) {
+      if (!pair) continue;
+      const eq = pair.indexOf("=");
+      const key = eq >= 0 ? pair.slice(0, eq) : pair;
+      const value = eq >= 0 ? pair.slice(eq + 1) : "";
+      try {
+        query[decodeURIComponent(key)] = decodeURIComponent(value);
+      } catch {
+        query[key] = value;
+      }
+    }
+  }
+  return { route, query };
+}
+
+const DEFAULT_SYSTEM_INFO = {
+  brand: "iPhone",
+  model: "iPhone",
+  pixelRatio: 3,
+  screenWidth: 390,
+  screenHeight: 844,
+  windowWidth: 390,
+  windowHeight: 844,
+  statusBarHeight: 47,
+  language: "zh_CN",
+  version: "8.0.0",
+  system: "iOS 16.0",
+  platform: "ios",
+  fontSizeSetting: 16,
+  SDKVersion: "2.25.3",
+  benchmarkLevel: 1,
+  deviceOrientation: "portrait",
+  safeArea: { top: 47, left: 0, right: 390, bottom: 810, width: 390, height: 763 },
+};
 
 export function createServiceHost(options: ServiceHostOptions): ServiceHost {
   const appRoot = path.resolve(options.appRoot);
-  const routes = options.routes ?? readAppRoutes(appRoot);
+  const routes = (options.routes ?? readAppRoutes(appRoot)).map((r) =>
+    r.replace(/^\.?\//, ""),
+  );
   if (routes.length === 0) throw new Error(`no pages declared for ${appRoot}`);
+  const components =
+    options.components ?? scanProject(appRoot, routes).components;
   const entryRoute = options.entryRoute ?? routes[0]!;
   const wxmlFile = options.wxmlFile ?? path.join(appRoot, "app.wxml.js");
   const platform = options.platform ?? "ios";
+  const firstWebviewId = options.webviewId ?? 1;
+  if (!Number.isInteger(firstWebviewId) || firstWebviewId < 1) {
+    throw new Error("webviewId must be an integer >= 1");
+  }
 
   const logs: string[] = [];
   const systemLogs: string[] = [];
   const publishSink: PublishEntry[] = [];
   const bridgeCalls: BridgeCall[] = [];
+  const navigation: NavigationEntry[] = [];
   const publishListeners: Array<(entry: PublishEntry) => void> = [];
   const logListeners: Array<(line: string) => void> = [];
   let sandboxRef: Record<string, unknown> | null = null;
+
+  const pageStack: PageStackEntry[] = [];
+  let nextWebviewId = firstWebviewId + 1;
 
   const record = (...parts: unknown[]): void => {
     const line = parts
@@ -172,9 +265,293 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     }
   };
 
+  const nativeStorage = new Map<
+    string,
+    { data: unknown; dataType?: string }
+  >();
+  const localStorageData = new Map<string, string>();
+
+  function systemInfo(): Record<string, unknown> {
+    return {
+      ...DEFAULT_SYSTEM_INFO,
+      platform,
+      system: platform === "ios" ? "iOS 16.0" : "Android 13",
+    };
+  }
+
+  function storageResult(api: string, key: string): Record<string, unknown> {
+    const entry = nativeStorage.get(key);
+    if (!entry) return { errMsg: `${api}:fail data not found` };
+    return {
+      errMsg: `${api}:ok`,
+      data: entry.data,
+      dataType: entry.dataType,
+    };
+  }
+
+  function storageInfoResult(): Record<string, unknown> {
+    let size = 0;
+    for (const [key, entry] of nativeStorage) {
+      size += Buffer.byteLength(key, "utf8");
+      try {
+        size += Buffer.byteLength(JSON.stringify(entry), "utf8");
+      } catch {
+        size += 1;
+      }
+    }
+    return {
+      errMsg: "getStorageInfo:ok",
+      keys: [...nativeStorage.keys()],
+      currentSize: size,
+      limitSize: 10240,
+    };
+  }
+
+  function routePayload(
+    route: string,
+    webviewId: number,
+    query: Record<string, string>,
+    openType: string,
+  ): Record<string, unknown> {
+    return {
+      path: route,
+      webviewId,
+      viewId: `p${webviewId}`,
+      query,
+      openType,
+      renderer: "webview",
+      resizing: false,
+      page: { window: windowConfig },
+    };
+  }
+
+  function scheduleRoute(
+    route: string,
+    webviewId: number,
+    query: Record<string, string>,
+    openType: string,
+  ): void {
+    const payload = routePayload(route, webviewId, query, openType);
+    sandboxSetImmediate(() => {
+      deliver("onAppRoute", payload);
+      deliver("onAppRouteDone", {
+        ...payload,
+        frameset: { webviewId },
+      });
+    });
+  }
+
+  function dispatchApi(api: string, args: unknown): Record<string, unknown> {
+    const rawArgs =
+      args && typeof args === "object"
+        ? (args as Record<string, unknown>)
+        : {};
+    const key = typeof rawArgs.key === "string" ? rawArgs.key : String(rawArgs.key ?? "");
+
+    switch (api) {
+      case "getSystemInfo":
+      case "getSystemInfoSync":
+      case "getSystemInfoAsync":
+        return { errMsg: `${api}:ok`, ...systemInfo() };
+
+      case "getNetworkType":
+        return {
+          errMsg: "getNetworkType:ok",
+          networkType: "wifi",
+          data: { networkType: "wifi" },
+        };
+
+      case "getABTestConfig":
+        return {
+          errMsg: "getABTestConfig:ok",
+          testConfig: "0",
+          data: { testConfig: "0" },
+        };
+
+      case "setStorage":
+      case "setStorageAsync":
+      case "setStorageSync":
+        nativeStorage.set(key, {
+          data: rawArgs.data,
+          dataType:
+            typeof rawArgs.dataType === "string" ? rawArgs.dataType : undefined,
+        });
+        return { errMsg: `${api}:ok` };
+
+      case "getStorage":
+      case "getStorageAsync":
+      case "getStorageSync":
+        return storageResult(api, key);
+
+      case "getStorageInfo":
+      case "getStorageInfoSync":
+        return storageInfoResult();
+
+      case "removeStorage":
+      case "removeStorageSync":
+        nativeStorage.delete(key);
+        return { errMsg: `${api}:ok` };
+
+      case "clearStorage":
+      case "clearStorageSync":
+        nativeStorage.clear();
+        return { errMsg: `${api}:ok` };
+
+      case "getAppConfig":
+        // The library parses `data` as JSON (see `onAppConfig`).
+        return { errMsg: "getAppConfig:ok", data: "[]" };
+
+      case "operateWXData":
+        return {
+          errMsg: "operateWXData:ok",
+          data: { data: "{}", err_no: 0 },
+        };
+
+      case "stat":
+      case "statSync":
+        return {
+          errMsg: `${api}:ok`,
+          stats: {
+            mode: 0,
+            size: 0,
+            lastAccessedTime: 0,
+            lastModifiedTime: 0,
+            isDirectory: false,
+            isFile: true,
+          },
+        };
+
+      case "access":
+      case "accessSync":
+        return { errMsg: `${api}:ok` };
+
+      case "getPermissionBytes":
+        return { errMsg: "getPermissionBytes:ok", data: [] };
+
+      case "navigateTo":
+        return navigateTo(String(rawArgs.url ?? ""));
+
+      case "navigateBack":
+        return navigateBack(rawArgs.delta);
+
+      case "redirectTo":
+        return routeReplace(String(rawArgs.url ?? ""), "redirectTo");
+
+      case "reLaunch":
+        return routeReplace(String(rawArgs.url ?? ""), "reLaunch");
+
+      case "switchTab":
+        return routeReplace(String(rawArgs.url ?? ""), "switchTab");
+
+      default:
+        return { errMsg: `${api}:ok` };
+    }
+  }
+
+  function navigateTo(url: string): Record<string, unknown> {
+    const { route, query } = parseRouteUrl(url);
+    if (!routes.includes(route)) {
+      navigation.push({ type: "navigateTo", route, url, ok: false });
+      return { errMsg: `navigateTo:fail page "${route}" is not found` };
+    }
+    const webviewId = nextWebviewId++;
+    pageStack.push({ route, webviewId, query });
+    navigation.push({ type: "navigateTo", route, url, query, webviewId, ok: true });
+    scheduleRoute(route, webviewId, query, "navigateTo");
+    return { errMsg: "navigateTo:ok" };
+  }
+
+  function navigateBack(rawDelta: unknown): Record<string, unknown> {
+    const delta = Math.max(
+      1,
+      Number.isFinite(Number(rawDelta)) ? Math.trunc(Number(rawDelta)) : 1,
+    );
+    if (pageStack.length <= 1) {
+      navigation.push({ type: "navigateBack", delta, ok: false });
+      return { errMsg: "navigateBack:fail cannot navigate back at first page." };
+    }
+    const targetIndex = Math.max(0, pageStack.length - 1 - delta);
+    const target = pageStack[targetIndex]!;
+    pageStack.length = targetIndex + 1;
+    navigation.push({
+      type: "navigateBack",
+      route: target.route,
+      query: target.query,
+      delta,
+      webviewId: target.webviewId,
+      ok: true,
+    });
+    scheduleRoute(target.route, target.webviewId, target.query, "navigateBack");
+    return { errMsg: "navigateBack:ok" };
+  }
+
+  function routeReplace(
+    url: string,
+    type: "redirectTo" | "reLaunch" | "switchTab",
+  ): Record<string, unknown> {
+    const { route, query } = parseRouteUrl(url);
+    if (!routes.includes(route)) {
+      navigation.push({ type, route, url, ok: false });
+      return { errMsg: `${type}:fail page "${route}" is not found` };
+    }
+    const webviewId = nextWebviewId++;
+    pageStack.length = 0;
+    pageStack.push({ route, webviewId, query });
+    navigation.push({ type, route, url, query, webviewId, ok: true });
+    scheduleRoute(route, webviewId, query, type);
+    return { errMsg: `${type}:ok` };
+  }
+
+  function trackRoute(payload: unknown): void {
+    if (!payload || typeof payload !== "object") return;
+    const entry = payload as Record<string, unknown>;
+    const route = normalizeRoute(String(entry.path ?? ""));
+    if (!route) return;
+    const webviewId =
+      typeof entry.webviewId === "number" && entry.webviewId >= 1
+        ? entry.webviewId
+        : firstWebviewId;
+    nextWebviewId = Math.max(nextWebviewId, webviewId + 1);
+    const query =
+      entry.query && typeof entry.query === "object"
+        ? (entry.query as Record<string, string>)
+        : {};
+    const openType =
+      typeof entry.openType === "string" ? entry.openType : "appLaunch";
+
+    if (openType === "navigateBack") {
+      let index = -1;
+      for (let i = pageStack.length - 1; i >= 0; i--) {
+        if (pageStack[i]!.route === route) {
+          index = i;
+          break;
+        }
+      }
+      if (index >= 0) {
+        pageStack.length = index + 1;
+        pageStack[index] = { route, webviewId, query };
+      } else if (pageStack.length > 1) {
+        pageStack.pop();
+        pageStack[pageStack.length - 1] = { route, webviewId, query };
+      } else {
+        pageStack[0] = { route, webviewId, query };
+      }
+      return;
+    }
+
+    if (openType === "navigateTo") {
+      if (!pageStack.some((page) => page.webviewId === webviewId)) {
+        pageStack.push({ route, webviewId, query });
+      }
+      return;
+    }
+
+    pageStack.length = 0;
+    pageStack.push({ route, webviewId, query });
+  }
+
   const nativeCore: ServiceHost["nativeCore"] = {
     invokeHandler(api, args, callbackId) {
-      bridgeCalls.push({ api, args, callbackId });
       if (api === "systemLog") {
         systemLogs.push("RAW " + JSON.stringify(args).slice(0, 500));
         const dataArray =
@@ -194,45 +571,9 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
         }
       }
 
-      const result: Record<string, unknown> = { errMsg: `${api}:ok` };
-      if (api === "getSystemInfo" || api === "getSystemInfoSync") {
-        Object.assign(result, {
-          model: "iPhone",
-          pixelRatio: 3,
-          windowWidth: 390,
-          windowHeight: 844,
-          screenWidth: 390,
-          screenHeight: 844,
-          language: "zh_CN",
-          version: "8.0.0",
-          system: "iOS 16.0",
-          platform,
-          SDKVersion: "2.25.3",
-          fontSizeSetting: 16,
-          statusBarHeight: 47,
-          safeArea: { top: 47, bottom: 810 },
-        });
-      }
-      if (api === "getNetworkType") {
-        Object.assign(result, { networkType: "wifi" });
-      }
-
-      if (callbackId != null && sandboxRef) {
-        const bridge = sandboxRef.WeixinJSBridge as
-          | { invokeCallbackHandler?: (id: unknown, res: unknown) => void }
-          | undefined;
-        if (bridge && typeof bridge.invokeCallbackHandler === "function") {
-          setImmediate(() => {
-            try {
-              bridge.invokeCallbackHandler!(callbackId, result);
-            } catch (error) {
-              record(
-                `invokeCallbackHandler failed for ${api}: ${String(error)}`,
-              );
-            }
-          });
-        }
-      }
+      const result = dispatchApi(api, args);
+      bridgeCalls.push({ api, args, callbackId, result });
+      return result;
     },
     publishHandler(event, payload, webviewIds) {
       record("PUBLISH " + event + " ids=" + JSON.stringify(webviewIds));
@@ -272,8 +613,6 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     onLine: true,
     connection: { effectiveType: "4g" },
   };
-
-  const storage = new Map<string, string>();
 
   // Track every timer the base library schedules so `dispose()` can stop the
   // host process from being kept alive after a test or an unload.
@@ -358,6 +697,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     plugins: {},
     accountInfo: { appId: "wx0000000000000000", envVersion: "develop" },
     appLaunchInfo: { path: entryRoute, scene: 1001, query: {} },
+    entryPagePath: entryRoute,
     debug: true,
     clientDebug: true,
     wmpfDirectInvokeJs: true,
@@ -424,10 +764,12 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
       host: "servicewechat.com",
     },
     localStorage: {
-      getItem: (key: string) => (storage.has(key) ? storage.get(key)! : null),
-      setItem: (key: string, value: string) => storage.set(key, String(value)),
-      removeItem: (key: string) => storage.delete(key),
-      clear: () => storage.clear(),
+      getItem: (key: string) =>
+        localStorageData.has(key) ? localStorageData.get(key)! : null,
+      setItem: (key: string, value: string) =>
+        localStorageData.set(key, String(value)),
+      removeItem: (key: string) => localStorageData.delete(key),
+      clear: () => localStorageData.clear(),
     },
     screen: {
       width: 390,
@@ -474,58 +816,6 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
   const context = vm.createContext(sandbox);
   sandboxRef = sandbox;
 
-  function buildAppServiceSource(): string {
-    const wxmlSource = fs.readFileSync(wxmlFile, "utf8");
-    const appSource = fs.readFileSync(path.join(appRoot, "app.js"), "utf8");
-
-    const parts: string[] = [
-      "var __wxAppData = __wxAppData || {};",
-      "var __wxRoute = __wxRoute || '';",
-      "var __wxRouteBegin = __wxRouteBegin || '';",
-      "var __wxAppCode__ = __wxAppCode__ || {};",
-      "var global = global || {};",
-      "var __WXML_GLOBAL__ = __WXML_GLOBAL__ || {};",
-      "var __wxAppCurrentFile__ = __wxAppCurrentFile__ || '';",
-      wxmlSource,
-      wrapModule("app.js", appSource),
-    ];
-
-    for (const route of routes) {
-      const pageJs = path.join(appRoot, `${route}.js`);
-      if (fs.existsSync(pageJs)) {
-        parts.push(wrapModule(`${route}.js`, fs.readFileSync(pageJs, "utf8")));
-      }
-    }
-
-    parts.push('require("app.js");');
-
-    for (const route of routes) {
-      const jsonPath = path.join(appRoot, `${route}.json`);
-      const json = fs.existsSync(jsonPath)
-        ? (JSON.parse(fs.readFileSync(jsonPath, "utf8")) as Record<
-            string,
-            unknown
-          >)
-        : { usingComponents: {} };
-      parts.push(
-        `__wxAppCode__[${JSON.stringify(`${route}.json`)}] = ${JSON.stringify(json)};`,
-      );
-    }
-
-    for (const route of routes) {
-      parts.push(
-        `__wxAppCode__[${JSON.stringify(`${route}.wxml`)}] = $gwx(${JSON.stringify(`./${route}.wxml`)});`,
-      );
-    }
-
-    parts.push(`__wxRoute = ${JSON.stringify(entryRoute)};`);
-    parts.push("__wxRouteBegin = true;");
-    parts.push(`__wxAppCurrentFile__ = ${JSON.stringify(`${entryRoute}.js`)};`);
-    parts.push(`require(${JSON.stringify(`${entryRoute}.js`)});`);
-
-    return parts.join("\n");
-  }
-
   function boot(): void {
     let baseSource = fs.readFileSync(options.baseLibrary.service, "utf8");
     if (options.transformSource)
@@ -537,11 +827,26 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     record(
       `BASE_OK typeof App=${typeof sandbox.App} typeof Page=${typeof sandbox.Page}`,
     );
-    vm.runInContext(buildAppServiceSource(), context, {
+    const source = options.appServiceFile
+      ? fs.readFileSync(options.appServiceFile, "utf8")
+      : buildAppServiceSource({
+          appRoot,
+          wxmlFile,
+          routes,
+          components,
+        });
+    vm.runInContext(source, context, {
       filename: "app-service.js",
       timeout: 30_000,
     });
     record("APPSERVICE_OK");
+  }
+
+  function evaluate(script: string, filename?: string): unknown {
+    return vm.runInContext(script, context, {
+      filename: filename ?? "evaluate.js",
+      timeout: 30_000,
+    });
   }
 
   function deliver(
@@ -549,6 +854,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     payload: unknown,
     webviewIds?: WebviewIds,
   ): boolean {
+    if (eventName === "onAppRoute") trackRoute(payload);
     const bridge = sandbox.WeixinJSBridge as
       | {
           subscribeHandler?: (
@@ -587,8 +893,13 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     logs,
     bridgeCalls,
     publishSink,
+    navigation,
     nativeCore,
     boot,
+    evaluate,
+    getPageStack() {
+      return pageStack.map((entry) => ({ ...entry, query: { ...entry.query } }));
+    },
     deliver,
     deliverViewPublish,
     onPublish(callback) {

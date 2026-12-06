@@ -24,6 +24,7 @@ cited result in a captured run.
 | R-05 | `.wxvpkg` extraction                            | 2.25.3                          | 1    | Base Library unpacked from installed `js\vendor\2.25.3.wxvpkg`                                      | 43 files; sizes in log §1                              |
 | R-06 | DevTools compiler contract                      | installed `asar`                | 1    | Read real `compileUtils.js` / `pageframeCompile` / `pageInitSourceCompile` to reproduce invocations | log §1, §2                                             |
 | R-07 | `tools.js:wrapCodeByEval` / WXML `ToStringCode` | installed `asar`                | 1    | Source of the unescape table reproduced at build time                                               | log §2.2                                               |
+| R-08 | `WAVersion.json`                                | 2.25.3                          | 1    | Base Library `version`/`updateTime` read for the bundle manifest                                    | `version:2.25.3`, `updateTime:2022.8.17 12:46:00`      |
 
 ## 2. Adapters (tier 2)
 
@@ -39,6 +40,11 @@ contract. None alters Mini Program source or payload contents.
 | A-05 | WXSS compile-time unescape                                               | DevTools `eval(\`<value>\`)`       | Replace runtime `eval` with inspectable output (identical semantics) |
 | A-06 | `__wxConfig` (`clientDebug`, `wmpfDirectInvokeJs`, `renderer:"webview"`) | Service config boot                | Needed for the webview-renderer lifecycle                            |
 | A-07 | Transport relay (publish routing)                                        | `WeixinJSCore` ↔ `WeixinJSBridge`  | Connects the two official runtimes                                   |
+| A-08 | Native invoke dispatcher (API result shapes)                             | `WeixinJSCore.invokeHandler` return | `{data:…}` destructure failures; storage/navigations shapes         |
+| A-09 | Per-route/component `require` at boot                                    | DevTools `getwxappcode.js` order   | Second page's methods never registered without it                   |
+| A-10 | `wcc -cc` component map (`<n><sep>./f.wxml<sep><k><sep>tags`)            | DevTools `getWxmlCompileConfig`    | Component tag resolution + per-component WXSS                       |
+| A-11 | `wcc -ds` + WXS paths alongside WXML                                     | DevTools WXS compile call          | WXS modules dropped without `-ds`                                   |
+| A-12 | Host-owned page stack + `onAppRoute`/`onAppRouteDone`                    | Native navigation + `navigatorLock`| `navigateTo`/`Back` stuck without route delivery / lock clear       |
 
 ## 3. Derived / independent (tier 3–4)
 
@@ -47,6 +53,8 @@ contract. None alters Mini Program source or payload contents.
 | D-01 | Repo compiler module (`packages/miniapp-wechat-runtime/src/compiler.ts`) | 2    | Wraps R-01/R-02 and reproduces R-07 unescape.                                                                                |
 | D-02 | Service host (`src/service-host.ts`)                                     | 2    | Boots R-04 with A-01/A-06.                                                                                                   |
 | D-03 | View-host protocol (`src/view-host-protocol.ts`)                         | 2    | Produces A-02/A-03 instructions for a view shell.                                                                            |
+| D-04 | Bundle packager (`src/bundle.ts`)                                       | 2    | Emits manifest/`app-config`/artifacts with Base Library + toolchain SHA-256.                                                 |
+| D-05 | App-service builder (`src/app-service.ts`)                              | 2    | Assembles the official boot sequence (A-09) shared by the host and the server bundle.                                        |
 | I-01 | Pre-existing independent V8.7 runtime (`packages/miniapp-*`)             | 4    | Original reimplementation; **deliberately not** reused by this tier. Its M0–M11 status is tracked separately in `STATUS.md`. |
 
 The official-runtime tier is a **new package**. It does not extend or force the
@@ -66,9 +74,11 @@ independent runtime into the WeChat execution model; the two coexist.
 
 ## 5. Open reuse questions
 
-- **API result shapes.** The native host must return API-shaped payloads
-  (`{data:…}`). Today `{errMsg}`-only triggers `MiniProgramError`. Reusing the
-  real native API layer is the next tier-1 question.
+- **Real native API layer.** Slice 2 supplies WeChat-shaped result objects for
+  the framework's probes (system/network/storage/navigation). The real native
+  network/media/file layer (and NTrans codec) is still the next tier-1 question.
+- **View-side component instantiation.** The service emits the component
+  definition; the browser view shell must still instantiate nested component DOM.
 - **NTrans codec.** Enabling `enableNTrans` requires the matching native
   compress/expand implementation; currently disabled.
 - **Newer Base Library.** Only 2.25.3 is installed. Newer APIs require a newer

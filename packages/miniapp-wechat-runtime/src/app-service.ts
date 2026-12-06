@@ -1,0 +1,158 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * Assemble the official app-service bundle the native logic layer evaluates
+ * after `WAService.js`.
+ *
+ * The sequence is the one the installed DevTools use
+ * (`modules/fullcompiler/appservice/getappservice.js` +
+ * `getwxappcode.js`):
+ *
+ * 1. initialise the `__wx*` globals,
+ * 2. evaluate the compiled WXML bundle (defines `$gwx`),
+ * 3. `define()` every user JS module,
+ * 4. `require("app.js")`,
+ * 5. for every page *and* component: assign JSON/WXML, set
+ *    `__wxRoute`/`__wxRouteBegin`/`__wxAppCurrentFile__`, then `require` its JS.
+ *
+ * Step 5 is load-bearing: without the per-route require a second page's user
+ * methods are never registered, so `navigateBack` callbacks and page handlers
+ * silently do not exist.
+ */
+
+export interface AppServiceBundleOptions {
+  appRoot: string;
+  /** Compiled combined WXML bundle (`$gwx`). Defaults to `<appRoot>/app.wxml.js`. */
+  wxmlFile?: string;
+  /** Page routes, already project-relative. */
+  routes: string[];
+  /** Custom components, already project-relative. */
+  components: string[];
+  /** Directories that must not be scanned for user modules (bundle output). */
+  excludeDirs?: string[];
+}
+
+function wrapModule(name: string, code: string): string {
+  return `define(${JSON.stringify(name)}, function(require, module, exports){ ${code}\n});`;
+}
+
+/** Artifacts emitted by this package that must never be treated as source. */
+function isGeneratedArtifact(rel: string): boolean {
+  return (
+    /\.wxss\.js$/i.test(rel) ||
+    /\.wxml\.js$/i.test(rel) ||
+    /\.js\.map$/i.test(rel) ||
+    rel === "app-service.js" ||
+    rel === "wxss.comm.js"
+  );
+}
+
+/**
+ * Every user `.js` module in the package, relative and posix-normalized.
+ * Matches the DevTools package file walk: all JS is defined before any
+ * `require`, so a page/component can import utilities in any order.
+ */
+export function collectAppServiceModules(
+  appRoot: string,
+  excludeDirs: string[] = [],
+): string[] {
+  const excluded = new Set(
+    excludeDirs.map((dir) => path.resolve(appRoot, dir)),
+  );
+  const out: string[] = [];
+  const walk = (dirRel: string): void => {
+    const dirAbs = path.join(appRoot, dirRel);
+    if (excluded.has(path.resolve(dirAbs))) return;
+    for (const entry of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+      if (
+        entry.name === "node_modules" ||
+        entry.name === ".git" ||
+        entry.name === ".DS_Store"
+      ) {
+        continue;
+      }
+      const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(rel);
+      } else if (entry.isFile() && /\.js$/i.test(entry.name)) {
+        if (!isGeneratedArtifact(rel)) out.push(rel);
+      }
+    }
+  };
+  walk("");
+  return out;
+}
+
+function readJson(file: string): Record<string, unknown> | null {
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function buildAppServiceSource(
+  options: AppServiceBundleOptions,
+): string {
+  const appRoot = path.resolve(options.appRoot);
+  const wxmlFile = options.wxmlFile ?? path.join(appRoot, "app.wxml.js");
+  const wxmlSource = fs.readFileSync(wxmlFile, "utf8");
+  const jsFiles = collectAppServiceModules(appRoot, options.excludeDirs);
+  const jsSet = new Set(jsFiles);
+
+  const parts: string[] = [
+    "var __wxAppData = __wxAppData || {};",
+    "var __wxRoute = __wxRoute || '';",
+    "var __wxRouteBegin = __wxRouteBegin || '';",
+    "var __wxAppCode__ = __wxAppCode__ || {};",
+    "var global = global || {};",
+    "var __WXML_GLOBAL__ = __WXML_GLOBAL__ || {};",
+    "var __wxAppCurrentFile__ = __wxAppCurrentFile__ || '';",
+    "var Component = Component || function(){};",
+    "var Behavior = Behavior || function(){};",
+    "var definePlugin = definePlugin || function(){};",
+    "var requirePlugin = requirePlugin || function(){};",
+    "var __vd_version_info__ = __vd_version_info__ || {};",
+    wxmlSource,
+  ];
+
+  for (const file of jsFiles) {
+    parts.push(
+      wrapModule(file, fs.readFileSync(path.join(appRoot, file), "utf8")),
+    );
+  }
+
+  if (jsSet.has("app.js")) {
+    parts.push(
+      'try { require("app.js"); } catch (error) { console.error("[app.js] require failed", error); throw error; }',
+    );
+  }
+
+  for (const file of [...options.routes, ...options.components]) {
+    const json = readJson(path.join(appRoot, `${file}.json`)) ?? {
+      usingComponents: {},
+    };
+    parts.push(
+      `__wxAppCode__[${JSON.stringify(`${file}.json`)}] = ${JSON.stringify(json)};`,
+    );
+    const wxmlKey = `${file}.wxml`;
+    if (fs.existsSync(path.join(appRoot, wxmlKey))) {
+      parts.push(
+        `__wxAppCode__[${JSON.stringify(wxmlKey)}] = $gwx(${JSON.stringify(`./${wxmlKey}`)});`,
+      );
+    }
+    const jsKey = `${file}.js`;
+    if (jsSet.has(jsKey)) {
+      parts.push(`__wxRoute = ${JSON.stringify(file)};`);
+      parts.push("__wxRouteBegin = true;");
+      parts.push(`__wxAppCurrentFile__ = ${JSON.stringify(jsKey)};`);
+      parts.push(
+        `try { require(${JSON.stringify(jsKey)}); } catch (error) { console.error(${JSON.stringify(`[${file}] require failed`)}, error); throw error; }`,
+      );
+    }
+  }
+
+  return parts.join("\n");
+}
