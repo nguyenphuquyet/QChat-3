@@ -174,36 +174,29 @@ the retired system. The current platform does not read them; keep them until the
 production Mini App export (register row 54) is resolved, because the owner's
 decision may still need the original bytes.
 
-### Build worker (`/api/v1`)
+### Bundle upload (`/api/v1`)
 
-M9 added the build worker; the prune job is a cron entry point. Neither is in the
-Next.js request path, and the API never compiles (ADR 027). Packages are
-unsigned (ADR 042), so there is no signing service and no key material:
+`PUT /api/v1/projects/:id/bundle` is the only publish path. Studio builds the
+ZIP locally with the WeChat toolchain, uploads it, and the server validates the
+`qchat-miniapp-bundle` manifest and SHA-256 digests before writing the build,
+package and version rows in the same request. There is no compile worker, no
+Redis build queue and no signing service; packages are unsigned (ADR 042).
 
 | Process | Command | Purpose |
 |---|---|---|
-| Server | `pnpm --filter @qchat/server start` | `/api/v1` routes, store, analytics ingest, package and source downloads |
-| Worker | `pnpm --filter @qchat/server worker` | claims build ids from Redis, compiles in a child process, stores `.qxpkg` |
+| Server | `pnpm --filter @qchat/server start` | `/api/v1` routes, store, upload ingestion, analytics ingest, package and source downloads |
 | Prune | `pnpm --filter @qchat/server telemetry:prune` | daily cron that deletes analytics and crash rows past their window |
 
-`infra/compose.vps.yaml` runs `worker` as a service beside `server` and
-`realtime`, so `up -d` starts it and a redeploy restarts it. `prune` is
-a one-shot service under the `tools` profile: `up -d` never starts it, and the
-host crontab runs it once a day. The worker image installs
-`@qchat/miniapp-compiler` with its `@qchat/miniapp-contracts` and
-`@qchat/miniapp-view-runtime` links; without those manifests in the install
-layer the worker exits with `MODULE_NOT_FOUND`.
+`infra/compose.vps.yaml` runs `server` and `realtime`; `up -d` starts them and a
+redeploy restarts them. `prune` is a one-shot service under the `tools` profile:
+`up -d` never starts it, and the host crontab runs it once a day. The server
+image installs `@qchat/miniapp-contracts` and `@qchat/miniapp-wechat-runtime`;
+without those workspace manifests in the install layer the image fails with
+`MODULE_NOT_FOUND`.
 
-Worker environment (set by the compose service):
-
-```
-REDIS_URL=redis://redis:6379
-MINIAPP_BUILD_TIMEOUT_MS=120000          # optional
-```
-
-Artifacts live under `artifacts/<appId>/<buildId>/<sha256>.qxpkg` in the same
-bucket or `MINIAPP_STORAGE_DIR` as media and source archives, so the existing
-backup steps cover them. Without the worker, `/api/v1` builds stay `QUEUED`.
+Artifacts live under `artifacts/<appId>/<buildId>/<sha256>.zip` in the same
+bucket or `MINIAPP_STORAGE_DIR` as media, so the existing backup steps cover
+them.
 
 ### Upgrade to the M11 shape
 
@@ -220,9 +213,8 @@ alone:
    client, cron or script that still calls it must be removed. The mobile store,
    the Developer Center at `/developer` and the console at `/admin` use
    `/api/v1` only.
-4. Keep the worker and prune job running: builds stay `QUEUED` without the
-   worker, and analytics/crash rows grow without the prune job. `worker` starts
-   with `up -d`; `prune` runs from the host crontab.
+4. Keep the prune job running: analytics/crash rows grow without it. `prune`
+   runs from the host crontab.
 5. Rollback: restore the pre-upgrade database backup and the previous image
    together. An image-only rollback would run code that expects the dropped
    columns.

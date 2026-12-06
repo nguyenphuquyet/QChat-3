@@ -103,24 +103,6 @@ services:
       redis: { condition: service_healthy }
     restart: unless-stopped
 
-  # ADR 027: compiles one claimed build at a time. It reads untrusted archives
-  # and stores the archive it built; packages are unsigned (ADR 042), so there is
-  # no signing service and no key material. Without the worker `/api/v1` builds
-  # stay QUEUED.
-  worker:
-    <<: *backend
-    command: pnpm --filter @qchat/server worker
-    environment:
-      NODE_OPTIONS: --max-old-space-size=320
-      REDIS_URL: redis://redis:6379
-      MINIAPP_BUILD_TIMEOUT_MS: "120000"
-      MINIAPP_STORAGE_DIR: /var/lib/qchat/miniapps
-    volumes: ["miniapps:/var/lib/qchat/miniapps"]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
-    restart: unless-stopped
-
   # ADR 033: a cron entry point, not a daemon. `profiles: [tools]` keeps it out
   # of `up -d`; the host crontab runs `run --rm prune` once a day.
   prune:
