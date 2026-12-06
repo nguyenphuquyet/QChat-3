@@ -67,6 +67,7 @@ class WechatRuntimeTest {
             File(root, "pages/index/index.json").writeText(
                 """{"usingComponents":{"card":"/components/card/card"}}""",
             )
+            File(root, "pages/index/index.wxml").writeText("""<view class="page"/>""")
 
             val bundle = WechatBundle.read(root, "com.example.hello", "1.0.0")
             assertEquals("pages/second/second", bundle.entryPage)

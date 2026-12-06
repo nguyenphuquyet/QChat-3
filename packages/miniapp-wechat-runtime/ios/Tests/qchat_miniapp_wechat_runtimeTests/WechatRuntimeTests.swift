@@ -78,6 +78,10 @@ final class WechatRuntimeTests: XCTestCase {
             #"{"usingComponents":{"card":"/components/card/card"}}"#,
             to: root.appendingPathComponent("pages/index/index.json")
         )
+        try write(
+            "<view class=\"page\"/>",
+            to: root.appendingPathComponent("pages/index/index.wxml")
+        )
 
         let bundle = try WechatBundle.read(
             rootDir: root,
