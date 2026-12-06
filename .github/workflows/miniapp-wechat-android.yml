@@ -5,8 +5,8 @@ name: Mini App WeChat runtime (Android)
 #      wcc/wcsc compilers are Windows .exe files, so compiler-dependent tests
 #      skip cleanly on Linux instead of failing);
 #   2. the Kotlin host unit tests and library assembly;
-#   3. the Flutter debug APK, then asserts the four vendored runtime files are in
-#      the APK assets, byte-identical to runtime/2.25.3, and that wcc.exe /
+#   3. the Flutter release APK, then asserts the four vendored runtime files are
+#      in the APK assets, byte-identical to runtime/2.25.3, and that wcc.exe /
 #      wcsc.exe are not packaged.
 #
 # The workflow is written, not proven: see
@@ -83,7 +83,7 @@ jobs:
         run: pnpm --filter @qchat/miniapp-wechat-runtime test
 
   android:
-    name: Kotlin host tests and debug APK
+    name: Kotlin host tests and release APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -123,10 +123,10 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
-      - name: Build the debug APK
+      - name: Build the release APK
         run: |
           set -o pipefail
-          flutter build apk --debug \
+          flutter build apk --release \
             --dart-define="API_URL=$API_URL" \
             --dart-define="REALTIME_URL=$REALTIME_URL" \
             2>&1 | tee "$RUNNER_TEMP/apk-build.log"
@@ -139,7 +139,7 @@ jobs:
           import sys
           import zipfile
 
-          apk = pathlib.Path("build/app/outputs/flutter-apk/app-debug.apk")
+          apk = pathlib.Path("build/app/outputs/flutter-apk/app-release.apk")
           prefix = "assets/qchat-wechat-runtime/2.25.3/"
           required = [
               "WAService.js",
@@ -187,15 +187,15 @@ jobs:
         run: |
           ./gradlew \
             :miniapp_wechat_runtime:testDebugUnitTest \
-            :miniapp_wechat_runtime:assembleDebug \
+            :miniapp_wechat_runtime:assembleRelease \
             --no-daemon --stacktrace
 
-      - name: Upload the debug APK
+      - name: Upload the release APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qchat-wechat-android-debug-${{ github.sha }}
-          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          name: qchat-wechat-android-release-${{ github.sha }}
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: warn
           retention-days: 14
 

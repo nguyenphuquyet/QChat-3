@@ -8,9 +8,11 @@ name: Mini App WeChat runtime (iOS)
 #   2. the CocoaPods spec, which the app itself does not use (the app is
 #      SwiftPM-only and has no ios/Podfile) but which is shipped for pod
 #      consumers;
-#   3. the Flutter simulator app, which links the local Swift package, then
-#      asserts the four vendored runtime files are in the built Runner.app
-#      byte-identical to runtime/2.25.3 and that wcc.exe / wcsc.exe are absent.
+#   3. the Flutter app in release mode, which links the local Swift package and
+#      is built for the device with `--no-codesign` (no provisioning profile, no
+#      signing identity, no simulator), then asserts the four vendored runtime
+#      files are in the built Runner.app byte-identical to runtime/2.25.3 and
+#      that wcc.exe / wcsc.exe are absent.
 #
 # The workflow is written, not proven: see
 # docs/miniapp-v2/IMPLEMENTATION-LOG.md section 11. No result is claimed until
@@ -191,7 +193,7 @@ jobs:
           retention-days: 14
 
   ios-app:
-    name: Flutter simulator app with the linked Swift package
+    name: Flutter release app (unsigned) with the linked Swift package
     runs-on: macos-latest
     timeout-minutes: 60
     defaults:
@@ -219,16 +221,21 @@ jobs:
       - name: Patch ONNX Runtime Extensions download URL
         run: bash tool/patch_onnxruntime_spm.sh
 
-      - name: Build the simulator app
+      - name: Build the unsigned release app
         run: |
           set -o pipefail
-          LOG="$RUNNER_TEMP/wechat-ios-simulator.log"
+          LOG="$RUNNER_TEMP/wechat-ios-release.log"
+          # Release mode is device-only on iOS (Flutter does not support release
+          # for the simulator), so this is an arm64 `iphoneos` build.
+          # `--no-codesign` keeps the runner free of certificates and profiles:
+          # the job proves the release build compiles, links and bundles, not
+          # that an App Store signature exists.
           # Same one-retry policy as flutter.yml: `macos-latest` intermittently
           # fails an unsigned build in builtin-RegisterExecutionPolicyException
           # for plugin resource bundles (STATUS.md section 22.34).
           for attempt in 1 2; do
-            echo "::group::Simulator build, attempt $attempt"
-            if flutter build ios --simulator --debug --no-codesign \
+            echo "::group::Release build, attempt $attempt"
+            if flutter build ios --release --no-codesign \
               --dart-define="API_URL=$API_URL" \
               --dart-define="REALTIME_URL=$REALTIME_URL" \
               2>&1 | tee "$LOG"; then
@@ -239,7 +246,7 @@ jobs:
             if [ "$attempt" = "2" ]; then
               exit 1
             fi
-            echo "::warning title=Simulator build::attempt $attempt failed; retrying once"
+            echo "::warning title=Release build::attempt $attempt failed; retrying once"
           done
 
       - name: Verify the app bundle carries the runtime and no desktop compiler
@@ -249,7 +256,7 @@ jobs:
           import pathlib
           import sys
 
-          app = pathlib.Path("build/ios/iphonesimulator/Runner.app")
+          app = pathlib.Path("build/ios/iphoneos/Runner.app")
           canonical = pathlib.Path(
               "../../packages/miniapp-wechat-runtime/runtime/2.25.3"
           )
@@ -301,23 +308,23 @@ jobs:
               print(f"  {name}: {len(seen[name])} copy/copies")
           PY
 
-      - name: Package the simulator app with permissions preserved
-        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphonesimulator/Runner.app build/ios/qchat-wechat-ios-simulator.zip
+      - name: Package the unsigned release app with permissions preserved
+        run: ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app build/ios/qchat-wechat-ios-release-unsigned.zip
 
-      - name: Upload the simulator app
+      - name: Upload the unsigned release app
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qchat-wechat-ios-simulator-${{ github.sha }}
-          path: apps/mobile/build/ios/qchat-wechat-ios-simulator.zip
+          name: qchat-wechat-ios-release-unsigned-${{ github.sha }}
+          path: apps/mobile/build/ios/qchat-wechat-ios-release-unsigned.zip
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload the simulator build log
+      - name: Upload the release build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qchat-wechat-ios-app-logs-${{ github.sha }}
-          path: ${{ runner.temp }}/wechat-ios-simulator.log
+          path: ${{ runner.temp }}/wechat-ios-release.log
           if-no-files-found: warn
           retention-days: 14
