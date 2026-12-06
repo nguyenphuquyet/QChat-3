@@ -1,0 +1,5 @@
+# Vendored WeChat Base Library artifacts are byte-pinned: runtime-manifest.json
+# records their exact size and SHA-256, and both the TypeScript resolver and the
+# Android host refuse to boot on a mismatch. Git must never apply line-ending
+# conversion to them, or a fresh checkout would silently differ from the hashes.
+packages/miniapp-wechat-runtime/runtime/** -text
