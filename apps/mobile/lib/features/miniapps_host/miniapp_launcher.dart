@@ -45,6 +45,7 @@ class InstalledMiniApp {
     required this.entry,
     required this.versionDir,
     this.packageSha256 = '',
+    this.backgroundColor = '#FFFFFF',
   });
 
   final String appId;
@@ -59,6 +60,11 @@ class InstalledMiniApp {
 
   /// The store digest recorded by the installer, for telemetry identity.
   final String packageSha256;
+
+  /// `window.backgroundColor` from the bundle's `app-config.json`, normalised
+  /// to `#RRGGBB`. The starting card uses it so opening an app never flashes
+  /// the platform white before the native host paints its first page.
+  final String backgroundColor;
 }
 
 /// Read a verified installed bundle from disk.
@@ -115,6 +121,9 @@ Future<InstalledMiniApp> readInstalledMiniApp({
   }
   final name = manifest['name'];
 
+  final appConfig = await _readJson(p.join(versionDir, 'app-config.json'));
+  final window = appConfig?['window'];
+
   return InstalledMiniApp(
     appId: appId,
     version: version,
@@ -124,7 +133,37 @@ Future<InstalledMiniApp> readInstalledMiniApp({
     packageSha256: marker['packageSha256'] is String
         ? marker['packageSha256'] as String
         : '',
+    backgroundColor: _pageBackground(window),
   );
+}
+
+/// `window.backgroundColor` in the same `#RGB` / `#RRGGBB` shape the native
+/// hosts accept, or white when the bundle does not declare a usable value.
+String _pageBackground(Object? window) {
+  if (window is! Map) return '#FFFFFF';
+  final value = window['backgroundColor'];
+  if (value is! String) return '#FFFFFF';
+  var digits = value.trim();
+  if (!digits.startsWith('#')) return '#FFFFFF';
+  digits = digits.substring(1);
+  if (digits.length != 3 && digits.length != 6) return '#FFFFFF';
+  if (!RegExp(r'^[0-9a-fA-F]+$').hasMatch(digits)) return '#FFFFFF';
+  if (digits.length == 3) {
+    digits = digits.split('').map((char) => '$char$char').join();
+  }
+  return '#${digits.toUpperCase()}';
+}
+
+/// A normalised `#RRGGBB` page background as a Flutter colour.
+///
+/// The starting card sits over the native view while the entry page loads; the
+/// Mini Program's own background is what WeChat shows there, not the platform
+/// white. `null` keeps the theme surface when the value is malformed.
+Color? _sessionBackground(String hex) {
+  if (hex.length != 7 || !hex.startsWith('#')) return null;
+  final value = int.tryParse(hex.substring(1), radix: 16);
+  if (value == null) return null;
+  return Color(0xFF000000 | value);
 }
 
 Future<Map<String, Object?>?> _readJson(String path) async {
@@ -391,10 +430,12 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       started: _started,
       errorCode: _errorCode,
       errorMessage: _errorMessage,
+      background: _sessionBackground(widget.installed.backgroundColor),
       child: WechatRuntimeView(
         appId: widget.installed.appId,
         version: widget.installed.version,
         versionDir: widget.installed.versionDir,
+        backgroundColor: widget.installed.backgroundColor,
         onReady: _onReady,
         onError: _onError,
         onLog: _onLog,

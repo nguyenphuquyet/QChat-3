@@ -25,6 +25,7 @@ class WechatRuntimeView extends StatefulWidget {
     required this.appId,
     required this.version,
     required this.versionDir,
+    this.backgroundColor = '#FFFFFF',
     this.onReady,
     this.onError,
     this.onLog,
@@ -36,6 +37,11 @@ class WechatRuntimeView extends StatefulWidget {
 
   /// `<Application Support>/miniapps/apps/<appId>/versions/<version>`.
   final String versionDir;
+
+  /// The Mini Program's `window.backgroundColor` as a normalised
+  /// `#RRGGBB`. The native container is painted with it so the load shows
+  /// the app's own colour instead of white.
+  final String backgroundColor;
 
   /// The service host booted and the entry page is up.
   final VoidCallback? onReady;
@@ -82,6 +88,7 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
     'appId': widget.appId,
     'version': widget.version,
     'versionDir': widget.versionDir,
+    'backgroundColor': widget.backgroundColor,
   };
 
   void _onCreated(int id) {

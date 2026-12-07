@@ -21,10 +21,6 @@ final class WechatViewHost: NSObject {
     protocol Listener: AnyObject {
         func onCreated(webviewId: Int, view: WKWebView)
         func onReady(webviewId: Int)
-        /// The page rendered its first frame of real content (not just its
-        /// background). A view retired by `switchTab`/`redirectTo`/`reLaunch`
-        /// stays on screen until its successor reports this.
-        func onPainted(webviewId: Int)
         func onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         func onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: [Int])
         func onLog(line: String)
@@ -47,8 +43,12 @@ final class WechatViewHost: NSObject {
     private var pendingDeliveries: [(event: String, payload: Any?)] = []
     private var readyNotified = false
     private var disposed = false
-    private var paintProbeStarted = false
-    private var painted = false
+    /// A fresh page is invisible until its document has loaded. The platform
+    /// container is painted with the Mini Program's `window.backgroundColor`,
+    /// so the load shows that colour instead of the WebView's white first
+    /// frame (`WKWebView` clears to white before the first commit even with a
+    /// background colour). Revealing is a plain alpha change: no animation.
+    private var revealed = false
     private var metrics: (scale: CGFloat, width: CGFloat, height: CGFloat) = (3, 390, 844)
 
     init(
@@ -97,22 +97,6 @@ final class WechatViewHost: NSObject {
         }
     }
 
-    /// Keep this page's last frame on screen above `parent`'s newer subviews
-    /// while its successor loads.
-    ///
-    /// `switchTab` / `redirectTo` / `reLaunch` create a fresh document, so the
-    /// new `WKWebView` is blank for one load. WeChat keeps the outgoing tab's
-    /// frame until the incoming one paints; this reproduces that: the retired
-    /// view is raised above the new one and stops taking touches, and the
-    /// bridge disposes it once the successor reports `onPainted`.
-    func hold(in parent: UIView) {
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else { return }
-            view.isUserInteractionEnabled = false
-            parent.bringSubviewToFront(view)
-        }
-    }
-
     /// Bring a cached tab page back: restore its last frame, let it take touches
     /// again, and put it above the other tab views. Its document, DOM and scroll
     /// position were never torn down.
@@ -120,7 +104,9 @@ final class WechatViewHost: NSObject {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
             view.isHidden = false
-            view.alpha = 1
+            // A tab whose first document is still loading keeps showing the
+            // container background until `didFinish` reveals it.
+            view.alpha = self.revealed ? 1 : 0
             view.isUserInteractionEnabled = true
             parent?.bringSubviewToFront(view)
         }
@@ -137,29 +123,15 @@ final class WechatViewHost: NSObject {
         }
     }
 
-    /// Cross-fade this frame out over the page that painted underneath.
-    func fadeOut(duration: TimeInterval = 0.18, completion: @escaping () -> Void) {
+    /// Show a freshly loaded page. `didFinish` is the first moment the document
+    /// and its inline `html,body` background exist, so revealing there cannot
+    /// flash white; until then the platform container (same colour) is what the
+    /// user sees. No animation: this is a plain alpha change.
+    private func reveal() {
         runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else {
-                completion()
-                return
-            }
-            UIView.animate(
-                withDuration: duration,
-                delay: 0,
-                options: [.curveEaseOut, .beginFromCurrentState]
-            ) {
-                view.alpha = 0
-            } completion: { _ in
-                completion()
-            }
-        }
-    }
-
-    /// Cross-fade a replaced frame out, then tear the view down.
-    func fadeOutAndDispose(duration: TimeInterval = 0.18) {
-        fadeOut(duration: duration) { [weak self] in
-            self?.dispose()
+            guard let self, !self.disposed, !self.revealed else { return }
+            self.revealed = true
+            self.webView?.alpha = 1
         }
     }
 
@@ -187,43 +159,6 @@ final class WechatViewHost: NSObject {
             "f(\(WechatJson.quote(event)),\(WechatJson.quote(WechatJson.scriptJson(payload))));" +
             "}catch(e){console.error(e);}})()"
         webView?.evaluateJavaScript(script, completionHandler: nil)
-        if Self.isPaintTrigger(event) {
-            startPaintProbe()
-        }
-    }
-
-    /// Events that carry page data: the view cannot paint real content before
-    /// one of them arrives, so they are the moment to look for the first frame.
-    private static func isPaintTrigger(_ event: String) -> Bool {
-        var name = event
-        if name.hasPrefix("custom_event_") {
-            name.removeFirst("custom_event_".count)
-        }
-        return name == "vdSyncBatch" || name == "appDataChange" || name == "vdSync"
-    }
-
-    /// Watch for the first frame that actually contains page content.
-    ///
-    /// A `WKWebView` reports `didFinish` before `WAWebview.js` has built the
-    /// page tree, and an empty document still "paints" its background. The
-    /// probe waits until `document.body` has children (the runtime's
-    /// `<wx-*>` tree) and then two animation frames, which is when the frame is
-    /// on screen. Retired views are only dismissed after this, so the outgoing
-    /// tab stays visible instead of a blank layer.
-    private func startPaintProbe() {
-        guard !paintProbeStarted, !painted, !disposed, let view = webView else {
-            return
-        }
-        paintProbeStarted = true
-        let handler = WechatJson.quote(Self.messageHandler)
-        let script = "(function(){var tries=0;function report(){try{" +
-            "window.webkit.messageHandlers[\(handler)].postMessage({kind:'painted'});" +
-            "}catch(e){}}function check(){var body=document.body;" +
-            "if(body&&body.children&&body.children.length>0){" +
-            "if(window.requestAnimationFrame){requestAnimationFrame(function(){" +
-            "requestAnimationFrame(report);});}else{setTimeout(report,16);}return;}" +
-            "if(++tries<40){setTimeout(check,50);}}check();})()"
-        view.evaluateJavaScript(script, completionHandler: nil)
     }
 
     /// Resolve a view->native `WeixinJSBridge.invoke` callback.
@@ -291,10 +226,26 @@ final class WechatViewHost: NSObject {
         // frame. A transparent WebView showed the container's white while a
         // freshly created `switchTab`/`navigateTo` page loaded, which read as a
         // full-screen white flash before the content appeared.
+        //
+        // `backgroundColor` alone is not enough on iOS: while a navigation
+        // starts and the new document has not committed a frame, WKWebView
+        // paints `underPageBackgroundColor`, which defaults to white in light
+        // mode no matter what `backgroundColor` says. That is the pure white
+        // full-screen flash seen when opening a detail page or the first visit
+        // to a tab. It must be the Mini Program's own background.
         let background = Self.pageColor(bundle.pageBackground)
         view.isOpaque = true
         view.backgroundColor = background
         view.scrollView.backgroundColor = background
+        view.underPageBackgroundColor = background
+        // Stay invisible until the document is live, so the container shows
+        // through with the Mini Program's own colour instead of the white
+        // first frame. `didFinish` reveals it; the fallback only exists for a
+        // page that never gets there (a load error).
+        view.alpha = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.reveal()
+        }
         webView = view
 
         if let container = self.container {
@@ -606,11 +557,6 @@ extension WechatViewHost: WKScriptMessageHandler {
         case "log":
             listener?.onLog(line: "view[\(webviewId)]: \(body["message"] as? String ?? "")")
 
-        case "painted":
-            guard !painted else { return }
-            painted = true
-            listener?.onPainted(webviewId: webviewId)
-
         default:
             break
         }
@@ -635,6 +581,10 @@ extension WechatViewHost: WKNavigationDelegate {
         guard !disposed, !readyNotified else { return }
         guard webView.url?.path.hasSuffix(Self.pageName) == true else { return }
         readyNotified = true
+
+        // The document and its inline html/body background exist now. Reveal
+        // before flushing: the page is the Mini Program's colour, not white.
+        reveal()
 
         // The document and its bootstrap scripts are now live: flush everything
         // the service published while the page was loading, in arrival order.

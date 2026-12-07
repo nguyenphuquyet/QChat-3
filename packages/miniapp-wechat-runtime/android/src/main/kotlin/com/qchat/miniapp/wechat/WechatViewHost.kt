@@ -47,13 +47,6 @@ internal class WechatViewHost(
     interface Listener {
         fun onCreated(webviewId: Int, view: WebView)
         fun onReady(webviewId: Int)
-
-        /**
-         * The page rendered its first frame of real content (not just its
-         * background). A view retired by `switchTab`/`redirectTo`/`reLaunch`
-         * stays on screen until its successor reports this.
-         */
-        fun onPainted(webviewId: Int)
         fun onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         fun onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: List<Int>)
         fun onLog(line: String)
@@ -68,8 +61,16 @@ internal class WechatViewHost(
     private val pendingDeliveries = mutableListOf<Pair<String, Any?>>()
     private var readyNotified = false
     private var disposed = false
-    private var paintProbeStarted = false
-    private var painted = false
+
+    /**
+     * A fresh page is invisible until its document has loaded. The platform
+     * container is painted with the Mini Program's `window.backgroundColor`, so
+     * the load shows that colour instead of the WebView's white first frame
+     * (a hardware-accelerated WebView clears to white before its first draw
+     * even when a background colour is set). Revealing is a plain alpha change:
+     * no animation.
+     */
+    private var revealed = false
 
     fun boot() {
         if (disposed) return
@@ -96,25 +97,6 @@ internal class WechatViewHost(
     }
 
     /**
-     * Keep this page's last frame on screen above [parent]'s newer children
-     * while its successor loads.
-     *
-     * `switchTab` / `redirectTo` / `reLaunch` create a fresh document, so the
-     * new WebView is blank for one load. WeChat keeps the outgoing tab's frame
-     * until the incoming one paints; this reproduces that: the retired view is
-     * raised above the new one and swallows touches, and the bridge disposes it
-     * once the successor reports [Listener.onPainted].
-     */
-    fun hold(parent: ViewGroup) {
-        runOnMain {
-            val view = webView ?: return@runOnMain
-            if (view.parent == null) parent.addView(view)
-            view.setOnTouchListener { _, _ -> true }
-            parent.bringChildToFront(view)
-        }
-    }
-
-    /**
      * Bring a cached tab page back: restore its last frame, let it take touches
      * again, and put it above the other tab views. Its document, DOM and scroll
      * position were never torn down.
@@ -123,7 +105,9 @@ internal class WechatViewHost(
         runOnMain {
             val view = webView ?: return@runOnMain
             view.visibility = android.view.View.VISIBLE
-            view.alpha = 1f
+            // A tab whose first document is still loading keeps showing the
+            // container background until `onPageFinished` reveals it.
+            view.alpha = if (revealed) 1f else 0f
             view.setOnTouchListener(null)
             if (parent != null && view.parent === parent) {
                 parent.bringChildToFront(view)
@@ -144,25 +128,18 @@ internal class WechatViewHost(
         }
     }
 
-    /** Cross-fade this frame out over the page that painted underneath. */
-    fun fadeOut(durationMs: Long = 180L, completion: () -> Unit) {
+    /**
+     * Show a freshly loaded page. `onPageFinished` is the first moment the
+     * document and its inline `html,body` background exist, so revealing there
+     * cannot flash white; until then the platform container (same colour) is
+     * what the user sees. No animation: this is a plain alpha change.
+     */
+    private fun reveal() {
         runOnMain {
-            val view = webView
-            if (view == null) {
-                completion()
-                return@runOnMain
-            }
-            view.animate()
-                .alpha(0f)
-                .setDuration(durationMs)
-                .withEndAction { completion() }
-                .start()
+            if (disposed || revealed) return@runOnMain
+            revealed = true
+            webView?.alpha = 1f
         }
-    }
-
-    /** Cross-fade a replaced frame out, then tear the view down. */
-    fun fadeOutAndDispose(durationMs: Long = 180L) {
-        fadeOut(durationMs) { dispose() }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -173,6 +150,12 @@ internal class WechatViewHost(
         // white flash while a freshly created `switchTab`/`navigateTo` page
         // loaded (and on launch, before the entry page rendered).
         view.setBackgroundColor(pageColor(bundle.pageBackground))
+        // A hardware-accelerated WebView still clears its surface to white
+        // before the first draw, whatever colour the view has. Stay transparent
+        // so the platform container (painted with the Mini Program's background)
+        // is what shows during the load; `onPageFinished` reveals the page.
+        view.alpha = 0f
+        main.postDelayed({ reveal() }, REVEAL_FALLBACK_MS)
         val settings = view.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -259,6 +242,11 @@ internal class WechatViewHost(
                 if (!url.endsWith(VIEW_PAGE)) return
                 readyNotified = true
 
+                // The document and its inline html/body background exist now.
+                // Reveal before flushing: the page is the Mini Program's
+                // colour, not white.
+                reveal()
+
                 // The document and its bootstrap scripts are now live: flush
                 // everything the service published while the page was loading,
                 // in arrival order. Sending earlier ran `evaluateJavascript`
@@ -314,31 +302,6 @@ internal class WechatViewHost(
             "if(typeof f==='function')f(${WechatJson.quote(event)}," +
             "${WechatJson.quote(WechatJson.scriptJson(payload))});}catch(e){console.error(e);}})()"
         webView?.evaluateJavascript(script, null)
-        if (isPaintTrigger(event)) startPaintProbe()
-    }
-
-    /**
-     * Watch for the first frame that actually contains page content.
-     *
-     * `onPageFinished` fires before `WAWebview.js` has built the page tree, and
-     * an empty document still "paints" its background. The probe waits until
-     * `document.body` has children (the runtime's `<wx-*>` tree) and then two
-     * animation frames, which is when the frame is on screen. Retired views are
-     * only dismissed after this, so the outgoing tab stays visible instead of a
-     * blank layer.
-     */
-    private fun startPaintProbe() {
-        if (paintProbeStarted || painted || disposed) return
-        val view = webView ?: return
-        paintProbeStarted = true
-        val script = "(function(){var tries=0;function report(){try{" +
-            "window.qchatWechatView.painted();}catch(e){}}" +
-            "function check(){var body=document.body;" +
-            "if(body&&body.children&&body.children.length>0){" +
-            "if(window.requestAnimationFrame){requestAnimationFrame(function(){" +
-            "requestAnimationFrame(report);});}else{setTimeout(report,16);}return;}" +
-            "if(++tries<40){setTimeout(check,50);}}check();})()"
-        view.evaluateJavascript(script, null)
     }
 
     /** Resolve a view→native `WeixinJSBridge.invoke` callback. */
@@ -572,16 +535,6 @@ internal class WechatViewHost(
         fun log(message: String) {
             if (!disposed) listener.onLog("view[$webviewId] console: $message")
         }
-
-        /**
-         * The page posted its first frame that contains real content. Runs on
-         * the JavaScript bridge thread; the bridge marshals it to the main
-         * thread before touching views.
-         */
-        @JavascriptInterface
-        fun painted() {
-            if (!disposed) listener.onPainted(webviewId)
-        }
     }
 
     internal companion object {
@@ -589,14 +542,11 @@ internal class WechatViewHost(
         const val VIEW_BRIDGE = "qchatWechatView"
 
         /**
-         * Events that carry page data: the view cannot paint real content
-         * before one of them arrives, so they are the moment to look for the
-         * first frame.
+         * Reveal a page that never reached `onPageFinished` (a load error) so a
+         * failed document cannot leave an invisible, untouchable view on top of
+         * the stack. Five seconds matches the iOS host.
          */
-        fun isPaintTrigger(event: String): Boolean {
-            val name = event.removePrefix("custom_event_")
-            return name == "vdSyncBatch" || name == "appDataChange" || name == "vdSync"
-        }
+        const val REVEAL_FALLBACK_MS = 5_000L
 
         /** A normalised `#RGB` / `#RRGGBB` literal to an ARGB colour. */
         fun pageColor(hex: String): Int {

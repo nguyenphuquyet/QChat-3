@@ -6485,3 +6485,90 @@ commit, so the artifacts are not stale. Native-only; the published bundle is
 unchanged. `UNVERIFIED`: no device has run `9007c6f`; the preserved scroll and
 the cross-fade are reasoned from the runtime probe, not yet observed on a
 phone.
+
+### 22.48 The tab switch plays no transition effect - 2026-12-07
+
+`9007c6f` kept tabs alive but still covered a tab's first visit with the
+outgoing tab's last frame and cross-faded it out once the new page painted. The
+owner asked for that effect to go. Tabs stay alive; the effect does not.
+
+Fix in `bf53a65`:
+
+- Both bridges lose the held-frame machinery (`held`, `heldToken`,
+  `holdOutgoing`, `finishHeld`, `dismissHeld`, `raiseHeld`, `holdFallback`). The
+  pages no longer on screen are handled by one `retire(...)`: cached tab pages
+  are parked with `hide()`, every other page is disposed. `redirectTo`/`reLaunch`
+  dispose their outgoing pages directly and keep clearing the tab cache.
+- Both view hosts lose what only the fade used: `hold()`, `fadeOut()`,
+  `fadeOutAndDispose()`, the frame token, and the paint probe with its JavaScript
+  hooks (`{kind:'painted'}` on iOS, `qchatWechatView.painted()` on Android).
+  `onPainted` leaves the listener, and the Kotlin `isPaintTrigger` test goes with
+  the function. `show()`/`hide()` still park and restore a cached tab.
+- A first visit therefore attaches the page at once; the Mini Program's own
+  `window.backgroundColor` (`d4c78f4`) is what the user sees while the document
+  builds. A visited tab is still an instant z-order change plus `onHide`/`onShow`,
+  with its DOM, scroll position and data intact.
+
+The intermediate `365587d` made a re-shown tab win the race against its fading
+predecessor (frame token plus animation cancel). That race only existed because
+of the fade, so `bf53a65` removes both the fade and the token.
+
+Verification on `bf53a65`:
+
+- iOS run 47761019294 green: XCTest, podspec, unsigned IPA
+  `qchat-wechat-ios-release-unsigned-bf53a65...` 35,107,493 B, SHA-256
+  `d73ab6805c745925f23486dd802c3cfe91a1ac367b572fa51eecdede6fa64533`.
+  `Payload/Runner.app/Runner` (39,513,472 B) contains `showTab`, `retire` and
+  `tabRoutes`, and no longer contains `holdOutgoing`, `dismissHeld`, `fadeOut`,
+  `frameToken`, `isPaintTrigger` or `painted`.
+- Android run 47761024985 green: Kotlin JVM tests and release APK
+  `app-release.apk` 220,315,225 B, SHA-256
+  `49223de9ee55cc7cece4edc308a3b1291b623dade6d09df18cdc3c91bf0e89e0`.
+  Its `classes.dex` no longer contains the `qchatWechatView.painted` probe
+  string that the `9007c6f` APK still carries.
+- `pnpm typecheck` clean, package tests 36/36.
+
+Native-only; the published bundle is unchanged. `UNVERIFIED`: no device has run
+`bf53a65`.
+
+### 22.49 The first frame is the page background, not white - 2026-12-07
+
+`bf53a65` removed the transition, but the owner still saw a pure white
+full-screen layer when opening a detail page or a tab that had not been visited.
+Three layers were white and none was the Mini Program's:
+
+- iOS: `WKWebView` paints `underPageBackgroundColor` while a navigation starts
+  and no document frame has committed, and that colour defaults to white in
+  light mode no matter what `backgroundColor` says. `b9be7b5` sets it to the
+  normalised `window.backgroundColor` (`#FFF5F9` for `novel.quyet`).
+- Both WebViews still cleared their own surface to white before the first draw:
+  an Android hardware-accelerated `WebView` does it whatever colour is set, and
+  on iOS the first commit could still expose the white under-page layer. Both
+  hosts now create the page at `alpha 0` and reveal it at `didFinish` /
+  `onPageFinished` - a plain alpha change, no animation, with a 5 s fallback for
+  a page that never finishes loading. Until then the platform container shows.
+- The container was white: the Flutter platform view set `.white` /
+  `Color.WHITE` at creation, and the runtime bridge only repainted it from
+  `window.backgroundColor` on `start`, one main-loop hop later. Dart now reads
+  `window.backgroundColor` from the installed `app-config.json` (the same
+  normalisation as the native hosts), passes it through the view creation
+  params, and both factories paint the container with it before the first
+  frame. The bridge repaint stays as the authority for later sessions.
+- Flutter: the starting card in `MiniAppHostScreen` used the theme surface,
+  which is white in light mode, until the native host reported the entry page.
+  The launcher passes the same normalised colour to the card. A missing or
+  unreadable config falls back to white, which is the native default.
+
+Opening a Mini Program now starts on its own background, and a `navigateTo` or
+first `switchTab` shows that background until the page renders. A visited tab is
+still an instant z-order change. A page that fails to load is revealed by the
+fallback instead of staying invisible on top of the stack.
+
+Verification on `b9be7b5`:
+
+- `flutter analyze` clean; `miniapp_launcher_test.dart` and
+  `miniapp_host_screen_test.dart` 13/13.
+- iOS run 47794755103 (6m17s XCTest, 3m53s app) and Android run 47794762301
+  (7m48s) green (hash placeholders).
+- Native-only apart from the Dart launcher read; bundle 1.0.3 unchanged.
+  `UNVERIFIED`: no device has run `b9be7b5` or the follow-up alpha gating.

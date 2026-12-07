@@ -44,7 +44,12 @@ private class WechatRuntimePlatformView(
     private val args: Map<*, *>,
 ) : PlatformView {
     private val container = FrameLayout(context).apply {
-        setBackgroundColor(Color.WHITE)
+        // A fresh page stays invisible until its document loads, so this
+        // container is what the user sees while a tab or a detail page builds.
+        // WeChat shows the Mini Program's own `window.backgroundColor` there,
+        // never the platform white. Dart sends the normalised value from
+        // `app-config.json`.
+        setBackgroundColor(pageBackgroundColor(args["backgroundColor"] as? String))
     }
     private val channel = MethodChannel(messenger, "qchat/miniapp/wechat/$viewId")
     private val main = Handler(Looper.getMainLooper())
@@ -116,5 +121,29 @@ private class WechatRuntimePlatformView(
     override fun dispose() {
         stop()
         channel.setMethodCallHandler(null)
+    }
+}
+
+/**
+ * A normalised `#RGB` / `#RRGGBB` literal to an opaque colour, white when the
+ * value is absent or malformed. Mirrors the runtime's `WechatViewHost.pageColor`
+ * so the platform container and the page agree on the Mini Program's own
+ * background.
+ */
+private fun pageBackgroundColor(hex: String?): Int {
+    if (hex == null) return Color.WHITE
+    var digits = hex.trim()
+    if (!digits.startsWith("#")) return Color.WHITE
+    digits = digits.substring(1)
+    if (digits.length == 3) {
+        digits = digits.map { "$it$it" }.joinToString("")
+    }
+    if (digits.length != 6 || !digits.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
+        return Color.WHITE
+    }
+    return try {
+        Color.parseColor("#$digits")
+    } catch (_: IllegalArgumentException) {
+        Color.WHITE
     }
 }
