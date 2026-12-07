@@ -12,6 +12,7 @@ import 'app/providers.dart';
 import 'core/network/connection_banner.dart';
 import 'core/design_system/components.dart';
 import 'core/design_system/reference_widgets.dart';
+import 'core/localization/strings.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/chats/home_screen.dart';
 import 'features/chats/chat_screen.dart';
@@ -297,13 +298,20 @@ class _QChatAppState extends ConsumerState<QChatApp>
             glassHeader: false,
             leading: QChatIconButton(
               'back',
-              label: 'Back',
+              label: tr(c, 'back'),
               onTap: () => c.pop(),
             ),
-            child: const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'QChat 1.1.0\n\nIndependent messaging software. Messages are stored on your QChat server. This release does not provide end-to-end encryption.\n\nMedia, camera and microphone access require your explicit permission.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('QChat 1.1.0'),
+                  const SizedBox(height: 16),
+                  Text(tr(c, 'aboutIntro')),
+                  const SizedBox(height: 16),
+                  Text(tr(c, 'aboutDevelopedBy')),
+                ],
               ),
             ),
           ),

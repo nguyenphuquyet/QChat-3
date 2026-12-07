@@ -799,6 +799,16 @@ const translations = <String, List<String>>{
     '离线 · 消息将自动重试',
   ],
   'about': ['About QChat', 'Về QChat', '关于 QChat'],
+  'aboutIntro': [
+    'QChat is independent messaging software. Messages are stored on your QChat server. This release does not provide end-to-end encryption.\n\nMedia, camera and microphone access require your explicit permission.',
+    'QChat là ứng dụng nhắn tin độc lập. Tin nhắn được lưu trên máy chủ QChat của bạn. Phiên bản này chưa hỗ trợ mã hóa đầu cuối.\n\nQuyền truy cập ảnh, camera và micrô cần được bạn cho phép rõ ràng.',
+    'QChat 是一款独立的即时通讯软件。消息存储在你的 QChat 服务器上。此版本不提供端到端加密。\n\n访问媒体、相机和麦克风需要你的明确授权。',
+  ],
+  'aboutDevelopedBy': [
+    'Developed by Nguyễn Phú Quyết',
+    'Phát triển bởi Nguyễn Phú Quyết',
+    '由 Nguyễn Phú Quyết 开发',
+  ],
   'call': ['Voice call', 'Gọi thoại', '语音通话'],
   'videoCall': ['Video call', 'Gọi video', '视频通话'],
   'endCall': ['End call', 'Kết thúc', '挂断'],
