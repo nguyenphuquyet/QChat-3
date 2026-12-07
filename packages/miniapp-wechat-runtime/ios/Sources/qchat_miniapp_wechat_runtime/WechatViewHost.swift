@@ -22,8 +22,8 @@ final class WechatViewHost: NSObject {
         func onCreated(webviewId: Int, view: WKWebView)
         func onReady(webviewId: Int)
         /// The page rendered its first frame of real content (not just its
-        /// background). A view retired by `switchTab`/`redirectTo`/`reLaunch`
-        /// stays on screen until its successor reports this.
+        /// background). The bridge clears the host loading it raised for this
+        /// page when this arrives.
         func onPainted(webviewId: Int)
         func onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         func onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: [Int])
@@ -97,38 +97,12 @@ final class WechatViewHost: NSObject {
         }
     }
 
-    /// Keep this page's last frame on screen above `parent`'s newer subviews
-    /// while its successor loads.
-    ///
-    /// `switchTab` / `redirectTo` / `reLaunch` create a fresh document, so the
-    /// new `WKWebView` is blank for one load. WeChat keeps the outgoing tab's
-    /// frame until the incoming one paints; this reproduces that: the retired
-    /// view is raised above the new one and stops taking touches, and the
-    /// bridge disposes it once the successor reports `onPainted`.
-    func hold(in parent: UIView) {
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else { return }
-            view.isUserInteractionEnabled = false
-            parent.bringSubviewToFront(view)
-        }
-    }
-
-    /// Bumped every time this view is shown or parked directly.
-    ///
-    /// A cross-fade that was started before such a change must not finish: the
-    /// user can `switchTab` back to a tab that is still fading out, and the
-    /// stale completion would hide the page that just became visible again,
-    /// leaving the container's background on screen with nothing drawn on it.
-    private var frameToken = 0
-
     /// Bring a cached tab page back: restore its last frame, let it take touches
     /// again, and put it above the other tab views. Its document, DOM and scroll
     /// position were never torn down.
     func show(in parent: UIView?) {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
-            self.frameToken += 1
-            view.layer.removeAllAnimations()
             view.isHidden = false
             view.alpha = 1
             view.isUserInteractionEnabled = true
@@ -141,40 +115,9 @@ final class WechatViewHost: NSObject {
     func hide() {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
-            self.frameToken += 1
-            view.layer.removeAllAnimations()
             view.isUserInteractionEnabled = false
             view.alpha = 0
             view.isHidden = true
-        }
-    }
-
-    /// Cross-fade this frame out over the page that painted underneath.
-    func fadeOut(duration: TimeInterval = 0.18, completion: @escaping () -> Void) {
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else {
-                completion()
-                return
-            }
-            let token = self.frameToken
-            UIView.animate(
-                withDuration: duration,
-                delay: 0,
-                options: [.curveEaseOut, .beginFromCurrentState]
-            ) {
-                view.alpha = 0
-            } completion: { _ in
-                // A `show`/`hide` during the fade supersedes it.
-                guard self.frameToken == token else { return }
-                completion()
-            }
-        }
-    }
-
-    /// Cross-fade a replaced frame out, then tear the view down.
-    func fadeOutAndDispose(duration: TimeInterval = 0.18) {
-        fadeOut(duration: duration) { [weak self] in
-            self?.dispose()
         }
     }
 

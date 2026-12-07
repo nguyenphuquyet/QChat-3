@@ -95,6 +95,18 @@ private class WechatRuntimePlatformView(
                     "onReady",
                     mapOf("route" to route, "webviewId" to webviewId),
                 )
+
+            override fun onPageLoading(route: String, webviewId: Int) =
+                emit(
+                    "onLoading",
+                    mapOf("route" to route, "webviewId" to webviewId),
+                )
+
+            override fun onPagePainted(route: String, webviewId: Int) =
+                emit(
+                    "onPainted",
+                    mapOf("route" to route, "webviewId" to webviewId),
+                )
         })
         // `start()` only boots the service; Dart hears `onReady` when the entry
         // page document has loaded. Reporting earlier turned every slow first

@@ -10,6 +10,7 @@ Future<void> _pumpHost(
   WidgetTester tester, {
   VoidCallback? onAbout,
   bool started = false,
+  bool busy = false,
   String? errorCode,
   String? errorMessage,
 }) async {
@@ -25,6 +26,7 @@ Future<void> _pumpHost(
         ),
         onAbout: onAbout,
         started: started,
+        busy: busy,
         errorCode: errorCode,
         errorMessage: errorMessage,
         child: const SizedBox.expand(),
@@ -76,6 +78,24 @@ void main() {
     expect(find.text('Hello'), findsNothing);
     expect(find.byKey(const Key('miniAppsStartingDot')), findsNothing);
     expect(find.byType(QChatCapsule), findsOneWidget);
+  });
+
+  testWidgets('a page opening after launch shows the host loading', (
+    tester,
+  ) async {
+    await _pumpHost(tester, started: true, busy: true);
+
+    // The host's standard spinner, not the starting card's orbit dot.
+    expect(find.byType(QChatLoading), findsOneWidget);
+    expect(find.byKey(const Key('miniAppsStartingDot')), findsNothing);
+    expect(find.text('Hello'), findsNothing);
+    expect(find.byType(QChatCapsule), findsOneWidget);
+  });
+
+  testWidgets('the loading gives way to the painted page', (tester) async {
+    await _pumpHost(tester, started: true);
+
+    expect(find.byType(QChatLoading), findsNothing);
   });
 
   testWidgets('the capsule menu reaches the about page', (tester) async {

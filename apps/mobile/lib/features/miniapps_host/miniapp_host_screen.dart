@@ -23,6 +23,7 @@ class MiniAppHostScreen extends StatelessWidget {
     this.icon,
     this.onAbout,
     this.started = true,
+    this.busy = false,
     this.errorCode,
     this.errorMessage,
     this.background,
@@ -42,6 +43,13 @@ class MiniAppHostScreen extends StatelessWidget {
 
   /// True once the native host has booted the entry page.
   final bool started;
+
+  /// True while a page the native host is opening loads its first frame.
+  ///
+  /// The host's own loading covers the gap instead of a cross-fade: the entry
+  /// page keeps [_StartingView] until [started], so this only shows for a
+  /// `switchTab` first visit, a `redirectTo`, a `reLaunch` or a `navigateTo`.
+  final bool busy;
 
   /// A startup failure reported by the native host, if any.
   final String? errorCode;
@@ -98,7 +106,11 @@ class MiniAppHostScreen extends StatelessWidget {
                 title: title,
                 background: surface,
                 icon: icon,
-              ),
+              )
+            else if (busy)
+              // The host's standard loading, not a bespoke animation: a page
+              // opened after launch covers the container until it paints.
+              ColoredBox(color: surface, child: const QChatLoading()),
             Positioned(
               top: topInset + 6,
               right: 12,

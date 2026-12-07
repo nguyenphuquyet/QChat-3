@@ -156,4 +156,12 @@ extension WechatRuntimePlatformView: WechatRuntimeHost.Listener {
   func onPageReady(route: String, webviewId: Int) {
     emit("onReady", ["route": route, "webviewId": webviewId])
   }
+
+  func onPageLoading(route: String, webviewId: Int) {
+    emit("onLoading", ["route": route, "webviewId": webviewId])
+  }
+
+  func onPagePainted(route: String, webviewId: Int) {
+    emit("onPainted", ["route": route, "webviewId": webviewId])
+  }
 }

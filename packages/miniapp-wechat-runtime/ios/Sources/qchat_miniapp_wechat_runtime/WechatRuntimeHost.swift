@@ -27,6 +27,11 @@ public final class WechatRuntimeHost {
         /// The page document finished loading. The entry page's first call is
         /// the signal a launcher should use instead of "start() returned".
         func onPageReady(route: String, webviewId: Int)
+        /// A fresh document started loading. The host should draw its own
+        /// loading until `onPagePainted` arrives.
+        func onPageLoading(route: String, webviewId: Int)
+        /// The loading page painted its first frame of real content.
+        func onPagePainted(route: String, webviewId: Int)
     }
 
     private let bundleRoot: URL
@@ -117,5 +122,13 @@ extension WechatRuntimeHost: WechatRuntimeBridge.Listener {
 
     func onPageReady(route: String, webviewId: Int) {
         listener?.onPageReady(route: route, webviewId: webviewId)
+    }
+
+    func onPageLoading(route: String, webviewId: Int) {
+        listener?.onPageLoading(route: route, webviewId: webviewId)
+    }
+
+    func onPagePainted(route: String, webviewId: Int) {
+        listener?.onPagePainted(route: route, webviewId: webviewId)
     }
 }

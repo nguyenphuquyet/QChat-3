@@ -29,6 +29,7 @@ class WechatRuntimeView extends StatefulWidget {
     this.onError,
     this.onLog,
     this.onNavigation,
+    this.onBusy,
   });
 
   final String appId;
@@ -46,6 +47,13 @@ class WechatRuntimeView extends StatefulWidget {
 
   /// The host navigated to [route] in [webviewId].
   final void Function(String route, int webviewId)? onNavigation;
+
+  /// A page started loading (`true`) and painted its first frame (`false`).
+  ///
+  /// A tab switch to a tab that was never opened, and every `redirectTo` /
+  /// `reLaunch` / `navigateTo`, loads a fresh document. The host draws its own
+  /// loading over the native view for that window instead of a cross-fade.
+  final void Function(bool loading)? onBusy;
 
   @override
   State<WechatRuntimeView> createState() => _WechatRuntimeViewState();
@@ -134,6 +142,12 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
             args['webviewId'] is int ? args['webviewId'] as int : 1,
           );
         }
+        break;
+      case 'onLoading':
+        widget.onBusy?.call(true);
+        break;
+      case 'onPainted':
+        widget.onBusy?.call(false);
         break;
     }
   }

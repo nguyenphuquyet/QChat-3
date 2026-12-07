@@ -42,6 +42,15 @@ class WechatRuntimeHost(
          * the signal a launcher should use instead of "start() returned true".
          */
         fun onPageReady(route: String, webviewId: Int)
+
+        /**
+         * A fresh document started loading. The host should draw its own
+         * loading until [onPagePainted] arrives.
+         */
+        fun onPageLoading(route: String, webviewId: Int)
+
+        /** The loading page painted its first frame of real content. */
+        fun onPagePainted(route: String, webviewId: Int)
     }
 
     private val appContext = context.applicationContext
@@ -83,6 +92,12 @@ class WechatRuntimeHost(
 
             override fun onPageReady(route: String, webviewId: Int) =
                 listener.onPageReady(route, webviewId)
+
+            override fun onPageLoading(route: String, webviewId: Int) =
+                listener.onPageLoading(route, webviewId)
+
+            override fun onPagePainted(route: String, webviewId: Int) =
+                listener.onPagePainted(route, webviewId)
         }
         val created = WechatRuntimeBridge(
             context = appContext,

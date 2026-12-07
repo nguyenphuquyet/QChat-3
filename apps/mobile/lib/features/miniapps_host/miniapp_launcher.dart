@@ -294,6 +294,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
 
   bool _started = false;
   bool _launched = false;
+  bool _busy = false;
   String? _errorCode;
   String? _errorMessage;
 
@@ -343,6 +344,12 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
     );
   }
 
+  void _onBusy(bool loading) {
+    if (!mounted || _errorCode != null) return;
+    if (_busy == loading) return;
+    setState(() => _busy = loading);
+  }
+
   void _onLog(String line) {
     final text = line.trim();
     if (text.isEmpty) return;
@@ -389,6 +396,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
       ),
       onAbout: widget.onAbout,
       started: _started,
+      busy: _busy,
       errorCode: _errorCode,
       errorMessage: _errorMessage,
       child: WechatRuntimeView(
@@ -398,6 +406,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         onReady: _onReady,
         onError: _onError,
         onLog: _onLog,
+        onBusy: _onBusy,
       ),
     );
   }

@@ -50,8 +50,8 @@ internal class WechatViewHost(
 
         /**
          * The page rendered its first frame of real content (not just its
-         * background). A view retired by `switchTab`/`redirectTo`/`reLaunch`
-         * stays on screen until its successor reports this.
+         * background). The bridge clears the host loading it raised for this
+         * page when this arrives.
          */
         fun onPainted(webviewId: Int)
         fun onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
@@ -96,34 +96,6 @@ internal class WechatViewHost(
     }
 
     /**
-     * Keep this page's last frame on screen above [parent]'s newer children
-     * while its successor loads.
-     *
-     * `switchTab` / `redirectTo` / `reLaunch` create a fresh document, so the
-     * new WebView is blank for one load. WeChat keeps the outgoing tab's frame
-     * until the incoming one paints; this reproduces that: the retired view is
-     * raised above the new one and swallows touches, and the bridge disposes it
-     * once the successor reports [Listener.onPainted].
-     */
-    fun hold(parent: ViewGroup) {
-        runOnMain {
-            val view = webView ?: return@runOnMain
-            if (view.parent == null) parent.addView(view)
-            view.setOnTouchListener { _, _ -> true }
-            parent.bringChildToFront(view)
-        }
-    }
-
-    /**
-     * Bumped every time this view is shown or parked directly.
-     *
-     * A cross-fade started before that must not finish: the user can
-     * `switchTab` back to a tab that is still fading out, and the stale end
-     * action would hide the page that just became visible again.
-     */
-    private var frameToken = 0
-
-    /**
      * Bring a cached tab page back: restore its last frame, let it take touches
      * again, and put it above the other tab views. Its document, DOM and scroll
      * position were never torn down.
@@ -131,8 +103,6 @@ internal class WechatViewHost(
     fun show(parent: ViewGroup?) {
         runOnMain {
             val view = webView ?: return@runOnMain
-            frameToken += 1
-            view.animate().cancel()
             view.visibility = android.view.View.VISIBLE
             view.alpha = 1f
             view.setOnTouchListener(null)
@@ -149,37 +119,10 @@ internal class WechatViewHost(
     fun hide() {
         runOnMain {
             val view = webView ?: return@runOnMain
-            frameToken += 1
-            view.animate().cancel()
             view.setOnTouchListener { _, _ -> true }
             view.alpha = 0f
             view.visibility = android.view.View.INVISIBLE
         }
-    }
-
-    /** Cross-fade this frame out over the page that painted underneath. */
-    fun fadeOut(durationMs: Long = 180L, completion: () -> Unit) {
-        runOnMain {
-            val view = webView
-            if (view == null) {
-                completion()
-                return@runOnMain
-            }
-            val token = frameToken
-            view.animate()
-                .alpha(0f)
-                .setDuration(durationMs)
-                .withEndAction {
-                    // A show/hide during the fade supersedes it.
-                    if (frameToken == token) completion()
-                }
-                .start()
-        }
-    }
-
-    /** Cross-fade a replaced frame out, then tear the view down. */
-    fun fadeOutAndDispose(durationMs: Long = 180L) {
-        fadeOut(durationMs) { dispose() }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
