@@ -181,8 +181,9 @@ loading if the successor never paints, so a broken page cannot leave a spinner o
 screen forever. There is no cross-fade; the loading is `QChatLoading(label: …)`,
 the design system's WeChat HUD, not a bespoke animation. A page pushed by
 `navigateTo` does not get the loading: it slides in from the right over 300 ms
-while the page underneath steps 30% to the left, and `navigateBack` slides the
-popped page off to the right before disposing it. The loading therefore marks a
+while the page underneath steps 30% to the left, and `navigateBack` reverses the
+pair — the target returns from 30% off the left while the popped page slides
+off to the right before it is disposed. The loading therefore marks a
 replacement page, the slide marks a push, which is the distinction WeChat's own
 runtime draws.
 

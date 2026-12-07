@@ -1259,12 +1259,13 @@ spinner and `加载中` over the page the user was on.
   spinner over a page that is already rendered.
 - A page pushed by `navigateTo` shows no loading: it slides in from the right
   edge over 300 ms (ease-out), and the page underneath steps 30% to the left as
-  it arrives, the way a Cupertino push reads. `navigateBack` first re-shows the
-  target, then raises the popped page above it and slides it off to the right
-  before disposing it. The motion lives in the native view hosts (`slideIn`,
-  `parallax`, `slideOut`, `raise`), so the loading is reserved for the pages
-  that replace the document. `show` resets the transform, so a page that was
-  left shifted comes back at rest.
+  it arrives, the way a Cupertino push reads. `navigateBack` reverses the same
+  pair: the target comes back from the left 30% to rest while the popped page is
+  raised above it and slides off to the right, then is disposed. The motion
+  lives in the native view hosts (`slideIn`, `parallax`, `slideBack`,
+  `slideOut`, `raise`), so the loading is reserved for the pages that replace
+  the document. `show` resets the transform, so a page that was left shifted
+  comes back at rest.
 - The entry page raises nothing: `MiniAppHostScreen` keeps its starting card
   (icon, name, orbit dot) until the host reports ready, and only draws the
   loading for pages opened after launch.

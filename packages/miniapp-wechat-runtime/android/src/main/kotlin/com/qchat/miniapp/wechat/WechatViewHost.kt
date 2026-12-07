@@ -147,9 +147,26 @@ internal class WechatViewHost(
     }
 
     /**
+     * Come back from the left while the page above slides out (a pop). The push
+     * left this page at -30%; it returns to rest in step with the leaving page.
+     */
+    fun slideBack(durationMs: Long = 300L) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            view.animate().cancel()
+            view.translationX = -pageWidth(view) * 0.3f
+            view.animate()
+                .translationX(0f)
+                .setDuration(durationMs)
+                .setInterpolator(DecelerateInterpolator(1.4f))
+                .start()
+        }
+    }
+
+    /**
      * Slide this page out to the right (a pop) and run [completion] once it is
-     * gone. The page underneath is already in place, so the pair reads as the
-     * pushed page leaving.
+     * gone. The page underneath returns from the left in step with it, so the
+     * pair reads as the pushed page leaving.
      */
     fun slideOut(durationMs: Long = 300L, completion: () -> Unit) {
         runOnMain {

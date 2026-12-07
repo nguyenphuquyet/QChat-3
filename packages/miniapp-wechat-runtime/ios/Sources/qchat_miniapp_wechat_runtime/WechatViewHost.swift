@@ -158,8 +158,29 @@ final class WechatViewHost: NSObject {
         }
     }
 
+    /// Come back from the left while the page above slides out (a pop). The
+    /// push left this page at -30%; it returns to rest in step with the page
+    /// that is leaving.
+    func slideBack(duration: TimeInterval = 0.3) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.layer.removeAllAnimations()
+            view.transform = CGAffineTransform(
+                translationX: -self.pageWidth(view) * 0.3,
+                y: 0
+            )
+            UIView.animate(
+                withDuration: duration,
+                delay: 0,
+                options: [.curveEaseOut]
+            ) {
+                view.transform = .identity
+            }
+        }
+    }
+
     /// Slide this page out to the right (a pop) and run `completion` once it is
-    /// gone. The page underneath is already in place.
+    /// gone. The page underneath returns from the left in step with it.
     func slideOut(duration: TimeInterval = 0.3, completion: @escaping () -> Void) {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else {

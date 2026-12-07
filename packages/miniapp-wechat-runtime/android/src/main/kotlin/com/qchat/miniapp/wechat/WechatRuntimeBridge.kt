@@ -590,6 +590,9 @@ internal class WechatRuntimeBridge(
                 return@post
             }
             openPage(target, "navigateBack")
+            // The target comes back from the left while the popped page
+            // leaves to the right.
+            viewFor(target.webviewId)?.slideBack(SLIDE_MS)
             val parent = container
             for (view in popped) {
                 if (parent == null) {

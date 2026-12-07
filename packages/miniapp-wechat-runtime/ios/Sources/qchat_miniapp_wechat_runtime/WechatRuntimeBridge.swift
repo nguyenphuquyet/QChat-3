@@ -759,6 +759,11 @@ extension WechatRuntimeBridge: WechatNavigationHandling {
                 return
             }
             self.openPage(target, openType: "navigateBack")
+            // The target comes back from the left while the popped page
+            // leaves to the right.
+            self.viewFor(target.webviewId)?.slideBack(
+                duration: Self.slideDuration
+            )
             guard let container = self.container else {
                 for view in popped {
                     view.dispose()
