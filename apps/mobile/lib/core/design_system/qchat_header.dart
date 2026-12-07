@@ -187,8 +187,8 @@ class QChatHeader extends StatelessWidget {
 }
 
 /// Width of the capsule, matching the mini program control the screenshots
-/// come from.
-const double kQChatCapsuleWidth = 94;
+/// come from: 87 pt on a 375 pt wide screen, 8 pt from the right edge.
+const double kQChatCapsuleWidth = 87;
 
 /// Height of the capsule. A 44 pt header centres it with 6 pt above and below.
 const double kQChatCapsuleHeight = 32;
@@ -359,11 +359,11 @@ class _Dots extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _dot(4.2),
-      const SizedBox(width: 2.4),
-      _dot(6.4),
-      const SizedBox(width: 2.4),
-      _dot(4.2),
+      _dot(3.8),
+      const SizedBox(width: 2.6),
+      _dot(6.5),
+      const SizedBox(width: 2.6),
+      _dot(3.8),
     ],
   );
 
@@ -383,11 +383,11 @@ class _Ring extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 17.8,
-    height: 17.8,
+    width: 17.2,
+    height: 17.2,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      border: Border.all(color: color, width: 1.9),
+      border: Border.all(color: color, width: 1.8),
     ),
     alignment: Alignment.center,
     child: Container(

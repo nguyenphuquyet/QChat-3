@@ -56,7 +56,8 @@ here instead of being inferred from the widget file.
    `PageRouteBuilder` (`fullscreenDialog: true`, `miniAppSessionRouteName`,
    320 ms in / 260 ms out, `Offset(0, 1)` → zero, `easeOutCubic`). It covers the
    status bar and the hub, and there is no title bar: the only host control is
-   `QChatCapsule` at `top: padding.top + 6, right: 12`.
+   `QChatCapsule` at `top: padding.top + 6, right: 8`, 87×32 pt, the size and
+   margin the reference WeChat screenshot shows.
 5. **The capsule is the whole session menu.** `···` opens a `qchatSheet` with
    *About this mini program* (`miniAppsAbout`, only when the caller supplied
    `onAbout`) and *Close mini program* (`miniAppsClose`); `◎` closes the route.

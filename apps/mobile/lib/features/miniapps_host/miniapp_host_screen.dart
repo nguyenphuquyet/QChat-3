@@ -117,7 +117,7 @@ class MiniAppHostScreen extends StatelessWidget {
               ),
             Positioned(
               top: topInset + 6,
-              right: 12,
+              right: 8,
               child: QChatCapsule(
                 menuLabel: tr(context, 'miniAppsMoreActions'),
                 closeLabel: tr(context, 'miniAppsClose'),
