@@ -1261,8 +1261,14 @@ spinner and `加载中` over the page the user was on.
   edge over 300 ms (ease-out), and the page underneath steps 30% to the left as
   it arrives, the way a Cupertino push reads. `navigateBack` reverses the same
   pair: the target comes back from the left 30% to rest while the popped page is
-  raised above it and slides off to the right, then is disposed. The motion
-  lives in the native view hosts (`slideIn`, `parallax`, `slideBack`,
+  raised above it and slides off to the right, then is disposed. The same pair
+  is interactive: a horizontal drag that starts in the 24 dp left edge follows
+  the finger (`WechatPageContainer` on Android, a
+  `UIScreenEdgePanGestureRecognizer` on iOS), and on release the pop completes
+  past 35% of the width or a 1.5-widths/second fling, otherwise both pages
+  settle back. Completing the drag runs the same stack pop and route delivery as
+  `wx.navigateBack`, so `onUnload`/`onShow` still fire. The motion lives in the
+  native view hosts (`slideIn`, `parallax`, `slideBack`, `dragTo`, `settleTo`,
   `slideOut`, `raise`), so the loading is reserved for the pages that replace
   the document. `show` resets the transform, so a page that was left shifted
   comes back at rest.

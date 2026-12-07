@@ -99,6 +99,7 @@ internal class WechatRuntimeBridge(
 
     fun start() {
         if (disposed) return
+        (container as? WechatPageContainer)?.edgeBackListener = edgeBack
         val background = WechatViewHost.pageColor(bundle.pageBackground)
         runOnMain {
             // Keep the gap between a tab being replaced and its successor's
@@ -128,10 +129,121 @@ internal class WechatRuntimeBridge(
             views.clear()
             loadingId = 0
             loadingToken += 1
+            (container as? WechatPageContainer)?.edgeBackListener = null
+            dragTop = null
+            dragBelow = null
         }
         service?.dispose()
         service = null
     }
+
+    // ---- interactive edge back ----------------------------------------------
+
+    /**
+     * The two pages the current drag moves, and the finger's travel. Main
+     * thread only; cleared when the finger lifts or the host is disposed.
+     */
+    private var dragTop: WechatViewHost? = null
+    private var dragBelow: WechatViewHost? = null
+    private var dragWidth = 0f
+    private var dragDx = 0f
+
+    private val edgeBack = object : WechatPageContainer.EdgeBackListener {
+        override fun canGoBack(): Boolean =
+            !disposed && synchronized(stack) { stack.size > 1 }
+
+        override fun onEdgeDragStart() {
+            val parent = container ?: return
+            val width = parent.width.toFloat()
+            if (disposed || width <= 0f) return
+            val pages = synchronized(stack) {
+                if (stack.size < 2) null else stack[stack.size - 2] to stack.last()
+            } ?: return
+            val below = viewFor(pages.first.webviewId) ?: return
+            val top = viewFor(pages.second.webviewId) ?: return
+            dragTop = top
+            dragBelow = below
+            dragWidth = width
+            dragDx = 0f
+            // The page under the push may be parked (a cached tab); bringing it
+            // back is exactly what the drag reveals.
+            below.show(parent)
+            top.raise(parent)
+            below.dragTo(-width * EDGE_PARALLAX)
+            top.dragTo(0f)
+        }
+
+        override fun onEdgeDrag(dx: Float) {
+            val top = dragTop ?: return
+            val below = dragBelow ?: return
+            val width = dragWidth
+            if (width <= 0f) return
+            val x = dx.coerceIn(0f, width)
+            dragDx = x
+            top.dragTo(x)
+            below.dragTo(-width * EDGE_PARALLAX + width * EDGE_PARALLAX * (x / width))
+        }
+
+        override fun onEdgeDragRelease(dx: Float, velocityX: Float) {
+            val width = dragWidth
+            if (width <= 0f) return
+            val x = dx.coerceIn(0f, width)
+            val commit = x > width * EDGE_COMMIT_FRACTION ||
+                velocityX > width * EDGE_FLING_FRACTION
+            if (commit) commitEdgeBack() else cancelEdgeBack()
+        }
+
+        override fun onEdgeDragCancel() {
+            cancelEdgeBack()
+        }
+    }
+
+    /** Finish the drag as a pop: the top leaves, the target returns to rest. */
+    private fun commitEdgeBack() {
+        val below = dragBelow
+        val width = dragWidth
+        val parent = container
+        val dx = dragDx
+        dragTop = null
+        dragBelow = null
+        if (below == null || width <= 0f || parent == null) return
+        val index = synchronized(stack) {
+            if (stack.size < 2) -1 else stack.size - 2
+        }
+        if (index < 0) return
+        val target = synchronized(stack) { stack[index] }
+        val popped = takeViewsAbove(index)
+        val duration = settleDuration((width - dx) / width)
+        openPage(target, "navigateBack")
+        // `show` resets the target; put it back where the finger left it, then
+        // let both pages finish together.
+        viewFor(target.webviewId)?.let { view ->
+            view.dragTo(
+                -width * EDGE_PARALLAX + width * EDGE_PARALLAX * (dx / width),
+            )
+            view.settleTo(0f, duration)
+        }
+        for (view in popped) {
+            view.raise(parent)
+            view.settleTo(width, duration) { view.dispose() }
+        }
+    }
+
+    /** The drag did not pass the threshold: both pages go back to rest. */
+    private fun cancelEdgeBack() {
+        val top = dragTop
+        val below = dragBelow
+        val width = dragWidth
+        dragTop = null
+        dragBelow = null
+        if (top == null || below == null || width <= 0f) return
+        val duration = settleDuration(dragDx / width)
+        top.settleTo(0f, duration)
+        below.settleTo(-width * EDGE_PARALLAX, duration)
+    }
+
+    private fun settleDuration(fraction: Float): Long =
+        (SLIDE_MS * fraction.coerceIn(0f, 1f)).toLong().coerceAtLeast(80L)
 
     // ---- service side -------------------------------------------------------
 
@@ -877,6 +989,15 @@ internal class WechatRuntimeBridge(
 
         /** How long the Cupertino-style push/pop slide runs. */
         const val SLIDE_MS = 300L
+
+        /** How far the page under a push steps left, matching the push motion. */
+        const val EDGE_PARALLAX = 0.3f
+
+        /** A drag past this fraction of the width completes the pop. */
+        const val EDGE_COMMIT_FRACTION = 0.35f
+
+        /** Or a fling faster than this many widths per second. */
+        const val EDGE_FLING_FRACTION = 1.5f
 
         /**
          * How long the host loading may cover a page that never reports

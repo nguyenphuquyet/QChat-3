@@ -119,6 +119,41 @@ final class WechatViewHost: NSObject {
         }
     }
 
+    /// Main thread only. Move the page with the finger, without animating.
+    func dragTo(_ translationX: CGFloat) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.layer.removeAllAnimations()
+            view.transform = CGAffineTransform(translationX: translationX, y: 0)
+        }
+    }
+
+    /// Main thread only. Finish a drag from wherever the finger left the page.
+    func settleTo(
+        _ translationX: CGFloat,
+        duration: TimeInterval,
+        completion: (() -> Void)? = nil
+    ) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else {
+                completion?()
+                return
+            }
+            UIView.animate(
+                withDuration: duration,
+                delay: 0,
+                options: [.curveEaseOut]
+            ) {
+                view.transform = CGAffineTransform(
+                    translationX: translationX,
+                    y: 0
+                )
+            } completion: { _ in
+                completion?()
+            }
+        }
+    }
+
     /// Slide this page in from the right edge, the way a push does.
     func slideIn(duration: TimeInterval = 0.3) {
         runOnMain { [weak self] in

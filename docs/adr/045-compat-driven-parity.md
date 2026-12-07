@@ -183,7 +183,9 @@ the design system's WeChat HUD, not a bespoke animation. A page pushed by
 `navigateTo` does not get the loading: it slides in from the right over 300 ms
 while the page underneath steps 30% to the left, and `navigateBack` reverses the
 pair — the target returns from 30% off the left while the popped page slides
-off to the right before it is disposed. The loading therefore marks a
-replacement page, the slide marks a push, which is the distinction WeChat's own
-runtime draws.
+off to the right before it is disposed. The same motion is interactive: a drag
+from the left edge follows the finger and either completes the pop or settles
+back, and it runs the same stack pop and route delivery as `wx.navigateBack`. The
+loading therefore marks a replacement page, the slide marks a push, which is the
+distinction WeChat's own runtime draws.
 

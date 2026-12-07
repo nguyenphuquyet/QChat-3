@@ -68,6 +68,14 @@ final class WechatRuntimeBridge: NSObject {
     private var nextWebviewId = 2
     private var launched = false
     private var disposed = false
+    /// The interactive edge-back gesture, installed on the page container.
+    private var edgeBackGesture: UIScreenEdgePanGestureRecognizer?
+    /// The two pages the current drag moves, and the finger's travel. Main
+    /// thread only; cleared when the finger lifts or the host is disposed.
+    private var dragTop: WechatViewHost?
+    private var dragBelow: WechatViewHost?
+    private var dragWidth: CGFloat = 0
+    private var dragDx: CGFloat = 0
 
     init(
         bundle: WechatBundle,
@@ -97,6 +105,7 @@ final class WechatRuntimeBridge: NSObject {
             self.container?.backgroundColor = WechatViewHost.pageColor(
                 self.bundle.pageBackground
             )
+            self.installEdgeBackGesture()
         }
 
         let host = WechatServiceHost(bundle: bundle, assets: assets, listener: self)
@@ -144,6 +153,12 @@ final class WechatRuntimeBridge: NSObject {
             self.retiring.removeAll()
             self.loadingId = 0
             self.loadingToken += 1
+            if let gesture = self.edgeBackGesture {
+                self.container?.removeGestureRecognizer(gesture)
+            }
+            self.edgeBackGesture = nil
+            self.dragTop = nil
+            self.dragBelow = nil
         }
         host?.dispose()
     }
@@ -510,6 +525,141 @@ final class WechatRuntimeBridge: NSObject {
         return belowId.flatMap { viewFor($0) }
     }
 
+    // MARK: - Interactive edge back
+
+    /// Install the left-edge drag on the container. The bridge moves the two
+    /// page views and decides whether the pop completes, so the gesture and
+    /// the programmatic `navigateBack` share one stack.
+    private func installEdgeBackGesture() {
+        guard edgeBackGesture == nil, let container else { return }
+        let gesture = UIScreenEdgePanGestureRecognizer(
+            target: self,
+            action: #selector(handleEdgeBack(_:))
+        )
+        gesture.edges = .left
+        gesture.delegate = self
+        container.addGestureRecognizer(gesture)
+        edgeBackGesture = gesture
+    }
+
+    @objc private func handleEdgeBack(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard let container else { return }
+        let width = container.bounds.width
+        guard width > 0 else { return }
+        switch gesture.state {
+        case .began:
+            beginEdgeBack(width: width)
+        case .changed:
+            dragEdgeBack(dx: gesture.translation(in: container).x, width: width)
+        case .ended:
+            endEdgeBack(
+                dx: gesture.translation(in: container).x,
+                velocityX: gesture.velocity(in: container).x,
+                width: width
+            )
+        case .cancelled, .failed:
+            cancelEdgeBack()
+        default:
+            break
+        }
+    }
+
+    private func beginEdgeBack(width: CGFloat) {
+        lock.lock()
+        let pages: (below: PageEntry, top: PageEntry)?
+        if stack.count >= 2 {
+            pages = (stack[stack.count - 2], stack[stack.count - 1])
+        } else {
+            pages = nil
+        }
+        lock.unlock()
+        guard let pages,
+              let container,
+              let below = viewFor(pages.below.webviewId),
+              let top = viewFor(pages.top.webviewId)
+        else { return }
+        dragTop = top
+        dragBelow = below
+        dragWidth = width
+        dragDx = 0
+        // The page under the push may be parked (a cached tab); bringing it
+        // back is exactly what the drag reveals.
+        below.show(in: container)
+        top.raise(in: container)
+        below.dragTo(-width * Self.parallax)
+        top.dragTo(0)
+    }
+
+    private func dragEdgeBack(dx: CGFloat, width: CGFloat) {
+        guard let top = dragTop, let below = dragBelow else { return }
+        let x = min(max(dx, 0), width)
+        dragDx = x
+        top.dragTo(x)
+        below.dragTo(-width * Self.parallax + width * Self.parallax * (x / width))
+    }
+
+    private func endEdgeBack(dx: CGFloat, velocityX: CGFloat, width: CGFloat) {
+        let x = min(max(dx, 0), width)
+        if x > width * Self.commitFraction || velocityX > width * Self.flingFraction {
+            commitEdgeBack()
+        } else {
+            cancelEdgeBack()
+        }
+    }
+
+    /// Finish the drag as a pop: the top leaves, the target returns to rest.
+    private func commitEdgeBack() {
+        let width = dragWidth
+        let dx = dragDx
+        guard dragTop != nil, let below = dragBelow,
+              width > 0, let container
+        else {
+            dragTop = nil
+            dragBelow = nil
+            return
+        }
+        dragTop = nil
+        dragBelow = nil
+
+        lock.lock()
+        let index = stack.count - 2
+        let target = index >= 0 ? stack[index] : nil
+        lock.unlock()
+        guard index >= 0, let target else { return }
+
+        let popped = takeViewsAbove(index)
+        let duration = settleDuration(fraction: (width - dx) / width)
+        openPage(target, openType: "navigateBack")
+        // `show` resets the target; put it back where the finger left it, then
+        // let both pages finish together.
+        below.dragTo(-width * Self.parallax + width * Self.parallax * (dx / width))
+        below.settleTo(0, duration: duration)
+        for view in popped {
+            view.raise(in: container)
+            view.settleTo(width, duration: duration) {
+                view.dispose()
+            }
+        }
+    }
+
+    /// The drag did not pass the threshold: both pages go back to rest.
+    private func cancelEdgeBack() {
+        let top = dragTop
+        let below = dragBelow
+        let width = dragWidth
+        dragTop = nil
+        dragBelow = nil
+        guard let top, let below, width > 0 else { return }
+        let duration = settleDuration(fraction: dragDx / width)
+        top.settleTo(0, duration: duration)
+        below.settleTo(-width * Self.parallax, duration: duration)
+    }
+
+    private func settleDuration(fraction: CGFloat) -> TimeInterval {
+        let clamped = min(max(fraction, 0), 1)
+        return max(Self.slideDuration * TimeInterval(clamped), 0.08)
+    }
+
     // MARK: - URL parsing
 
     private func parseRouteURL(
@@ -568,6 +718,15 @@ final class WechatRuntimeBridge: NSObject {
 
     /// How long the Cupertino-style push/pop slide runs.
     static let slideDuration: TimeInterval = 0.3
+
+    /// How far the page under a push steps left, matching the push motion.
+    static let parallax: CGFloat = 0.3
+
+    /// A drag past this fraction of the width completes the pop.
+    static let commitFraction: CGFloat = 0.35
+
+    /// Or a fling faster than this many widths per second.
+    static let flingFraction: CGFloat = 1.5
 
     /// The service-side `jsbridge:SYNC` for a view that published its own.
     ///
@@ -817,5 +976,20 @@ extension WechatRuntimeBridge: WechatNavigationHandling {
             self.openPage(entry, openType: type)
         }
         return ["errMsg": "\(type):ok"]
+    }
+}
+
+// MARK: - Edge back gesture
+
+extension WechatRuntimeBridge: UIGestureRecognizerDelegate {
+    /// Never begin the drag unless there is a page above the entry page.
+    func gestureRecognizerShouldBegin(
+        _ gestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        guard gestureRecognizer === edgeBackGesture else { return true }
+        lock.lock()
+        let canGoBack = !disposed && stack.count > 1
+        lock.unlock()
+        return canGoBack
     }
 }

@@ -1,10 +1,10 @@
 /// The Flutter side of the official WeChat runtime platform view (Slice 6).
 ///
 /// The Mini Program itself is drawn by a native view: on Android a
-/// [FrameLayout] of `WebView`s driven by `WechatRuntimeHost`, on iOS a [UIView]
-/// of `WKWebView`s driven by the same host in Swift. Dart only creates the view,
-/// starts it, and receives lifecycle callbacks. No Mini App JavaScript runs in
-/// Dart.
+/// `WechatPageContainer` (a [FrameLayout]) of `WebView`s driven by
+/// `WechatRuntimeHost`, on iOS a [UIView] of `WKWebView`s driven by the same
+/// host in Swift. Dart only creates the view, starts it, and receives lifecycle
+/// callbacks. No Mini App JavaScript runs in Dart.
 library;
 
 import 'dart:io';

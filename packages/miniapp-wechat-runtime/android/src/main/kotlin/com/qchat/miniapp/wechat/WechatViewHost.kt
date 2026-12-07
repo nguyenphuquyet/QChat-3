@@ -194,6 +194,41 @@ internal class WechatViewHost(
         }
     }
 
+    /** Main thread only. Move the page with the finger, without animating. */
+    fun dragTo(translationX: Float) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            view.animate().cancel()
+            view.translationX = translationX
+        }
+    }
+
+    /**
+     * Main thread only. Finish a drag from wherever the finger left the page:
+     * [completion] runs at the end, and a page with no WebView completes at
+     * once.
+     */
+    fun settleTo(
+        translationX: Float,
+        durationMs: Long,
+        completion: (() -> Unit)? = null,
+    ) {
+        runOnMain {
+            val view = webView
+            if (view == null) {
+                completion?.invoke()
+                return@runOnMain
+            }
+            view.animate().cancel()
+            val animator = view.animate()
+                .translationX(translationX)
+                .setDuration(durationMs)
+                .setInterpolator(DecelerateInterpolator(1.4f))
+            if (completion != null) animator.withEndAction { completion() }
+            animator.start()
+        }
+    }
+
     private fun pageWidth(view: WebView): Float =
         view.resources.displayMetrics.widthPixels.toFloat()
 

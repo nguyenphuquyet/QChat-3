@@ -5,7 +5,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.FrameLayout
+import com.qchat.miniapp.wechat.WechatPageContainer
 import com.qchat.miniapp.wechat.WechatRuntimeHost
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -43,7 +43,7 @@ private class WechatRuntimePlatformView(
     viewId: Int,
     private val args: Map<*, *>,
 ) : PlatformView {
-    private val container = FrameLayout(context).apply {
+    private val container = WechatPageContainer(context).apply {
         setBackgroundColor(Color.WHITE)
     }
     private val channel = MethodChannel(messenger, "qchat/miniapp/wechat/$viewId")
