@@ -936,6 +936,7 @@ const translations = <String, List<String>>{
     'Đang tải chương trình nhỏ…',
     '正在加载小程序…',
   ],
+  'miniAppsPageLoading': ['Loading', 'Đang tải', '加载中'],
   'miniAppsDownloading': ['Downloading package…', 'Đang tải gói…', '正在下载安装包…'],
   'miniAppsVerifying': ['Verifying package…', 'Đang kiểm tra gói…', '正在校验安装包…'],
   'miniAppsUnavailable': [

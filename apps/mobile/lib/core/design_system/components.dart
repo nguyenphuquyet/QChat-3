@@ -1059,21 +1059,21 @@ class QChatLoading extends StatelessWidget {
         // grows the tile instead of running out of it.
         : Container(
             constraints: const BoxConstraints(
-              minWidth: 160,
+              minWidth: 135,
               maxWidth: 232,
-              minHeight: 150,
+              minHeight: 135,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             decoration: BoxDecoration(
-              color: const Color(0xff3c3a3b),
-              borderRadius: BorderRadius.circular(10),
+              color: const Color(0xff4c4c4c),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const _QChatSpinner(size: 36, color: QChatColors.white),
-                const SizedBox(height: 14),
+                const _QChatSpinner(size: 40, color: QChatColors.white),
+                const SizedBox(height: 13),
                 Text(
                   label!,
                   textAlign: TextAlign.center,
@@ -1081,7 +1081,7 @@ class QChatLoading extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: QChatColors.white,
-                    fontSize: 15,
+                    fontSize: 16,
                     height: 1.3,
                   ),
                 ),

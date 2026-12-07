@@ -108,9 +108,13 @@ class MiniAppHostScreen extends StatelessWidget {
                 icon: icon,
               )
             else if (busy)
-              // The host's standard loading, not a bespoke animation: a page
-              // opened after launch covers the container until it paints.
-              ColoredBox(color: surface, child: const QChatLoading()),
+              // WeChat's HUD over the page that is still on screen: a dark
+              // rounded tile with the spinner and its label, from the design
+              // system (QChatLoading), not a bespoke animation. The tile takes
+              // the touches while the next page loads.
+              AbsorbPointer(
+                child: QChatLoading(label: tr(context, 'miniAppsPageLoading')),
+              ),
             Positioned(
               top: topInset + 6,
               right: 12,

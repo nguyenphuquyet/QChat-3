@@ -83,6 +83,15 @@ internal class WechatRuntimeBridge(
      */
     private var loadingId = 0
     private var loadingToken = 0
+
+    /**
+     * The pages a transition replaced, kept on screen under the host loading.
+     * WeChat leaves the page the user was on visible while the next one boots,
+     * with the loading tile over it, so the frame under the tile is real
+     * content and not an empty layer. They are parked or disposed once the
+     * incoming page paints. Main thread only.
+     */
+    private val retiring = ArrayList<Retiring>()
     private var nextWebviewId = 2
     private var service: WechatServiceHost? = null
     private var launched = false
@@ -113,6 +122,8 @@ internal class WechatRuntimeBridge(
             tabRouteIds.clear()
         }
         runOnMain {
+            for (item in retiring) item.view.dispose()
+            retiring.clear()
             for (view in views.values) view.dispose()
             views.clear()
             loadingId = 0
@@ -277,6 +288,10 @@ internal class WechatRuntimeBridge(
             if (openType != OPEN_TYPE_LAUNCH) beginLoading(entry)
             view.boot()
             container?.let { view.attach(it) }
+            // Whatever the transition replaced keeps its frame above the new
+            // view until that one paints, so the loading tile sits over real
+            // content instead of an empty layer.
+            raiseRetiring()
         } else {
             // Returning to a page that is still alive (`navigateBack`): the
             // document is already there, it only has to be visible again.
@@ -647,6 +662,9 @@ internal class WechatRuntimeBridge(
         otherIds: List<Int>,
     ) {
         if (!isTop(entry.webviewId)) return
+        // A cached tab is already rendered, so a transition still loading is
+        // over: settle its frame and clear its loading before showing this one.
+        cancelLoading(entry.route, entry.webviewId)
         // `switchTab` closes every non-tab page above the entry.
         for (index in others.indices) {
             if (!isCached(otherIds[index])) {
@@ -658,20 +676,51 @@ internal class WechatRuntimeBridge(
             if (id != entry.webviewId) viewFor(id)?.hide()
         }
         viewFor(entry.webviewId)?.show(container)
-        cancelLoading(entry.route, entry.webviewId)
         deliverRoute(entry, "switchTab")
         listener.onNavigation(entry.route, entry.webviewId)
     }
 
     /**
-     * Main thread only. Retire the pages a transition replaces: cached tabs are
-     * parked (their DOM and state survive), everything else is disposed.
+     * Main thread only. Retire the pages a transition replaces. They keep their
+     * last frame on screen (touches blocked) until the incoming page paints, so
+     * the host loading floats over the page the user was on. Then a cached tab
+     * is parked, with its DOM and state intact, and everything else is
+     * disposed.
      */
     private fun retireOutgoing(outgoing: List<WechatViewHost>, ids: List<Int>) {
+        finishRetiring()
+        val parent = container
+        if (parent == null) {
+            for (index in outgoing.indices) dropView(ids[index], outgoing[index])
+            return
+        }
         for (index in outgoing.indices) {
-            val id = ids[index]
             val view = outgoing[index]
-            if (isCached(id) && viewFor(id) === view) view.hide() else dropView(id, view)
+            view.hold(parent)
+            retiring.add(Retiring(view, ids[index]))
+        }
+    }
+
+    /** Main thread only. Keep the retired frames above the view that replaced them. */
+    private fun raiseRetiring() {
+        val parent = container ?: return
+        for (item in retiring) item.view.hold(parent)
+    }
+
+    /**
+     * Main thread only. The loading is over: park every retired tab page and
+     * dispose the pages the transition closed.
+     */
+    private fun finishRetiring() {
+        if (retiring.isEmpty()) return
+        val items = retiring.toList()
+        retiring.clear()
+        for (item in items) {
+            if (isCached(item.webviewId) && viewFor(item.webviewId) === item.view) {
+                item.view.hide()
+            } else {
+                dropView(item.webviewId, item.view)
+            }
         }
     }
 
@@ -695,6 +744,7 @@ internal class WechatRuntimeBridge(
     private fun endLoading(webviewId: Int) {
         if (loadingId != webviewId) return
         loadingId = 0
+        finishRetiring()
         val route = synchronized(stack) {
             stack.firstOrNull { it.webviewId == webviewId }?.route
         } ?: ""
@@ -710,6 +760,7 @@ internal class WechatRuntimeBridge(
         if (loadingId == 0) return
         loadingId = 0
         loadingToken += 1
+        finishRetiring()
         listener.onPagePainted(route, webviewId)
     }
 
@@ -726,6 +777,12 @@ internal class WechatRuntimeBridge(
         if (views[webviewId] === view) views.remove(webviewId)
         view.dispose()
     }
+
+    /** A page kept on screen under the host loading until its successor paints. */
+    private data class Retiring(
+        val view: WechatViewHost,
+        val webviewId: Int,
+    )
 
     private fun parseRouteUrl(raw: String): Pair<String, JSONObject>? {
         var url = raw.trim()

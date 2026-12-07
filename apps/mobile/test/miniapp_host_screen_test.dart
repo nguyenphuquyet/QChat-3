@@ -29,7 +29,7 @@ Future<void> _pumpHost(
         busy: busy,
         errorCode: errorCode,
         errorMessage: errorMessage,
-        child: const SizedBox.expand(),
+        child: const SizedBox.expand(key: Key('miniAppNativeView')),
       ),
     ),
   );
@@ -85,8 +85,12 @@ void main() {
   ) async {
     await _pumpHost(tester, started: true, busy: true);
 
-    // The host's standard spinner, not the starting card's orbit dot.
+    // WeChat's HUD: the host's standard loading in a dark tile with its label,
+    // floating over the page that is still on screen, not the starting card's
+    // orbit dot and not a bespoke animation.
     expect(find.byType(QChatLoading), findsOneWidget);
+    expect(find.text('Loading'), findsOneWidget);
+    expect(find.byKey(const Key('miniAppNativeView')), findsOneWidget);
     expect(find.byKey(const Key('miniAppsStartingDot')), findsNothing);
     expect(find.text('Hello'), findsNothing);
     expect(find.byType(QChatCapsule), findsOneWidget);

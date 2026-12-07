@@ -96,6 +96,21 @@ internal class WechatViewHost(
     }
 
     /**
+     * Keep this page's last frame on screen under the host loading while its
+     * successor loads: it stays visible, stops taking touches, and sits above
+     * the view that replaced it. The bridge parks or disposes it once the new
+     * page paints.
+     */
+    fun hold(parent: ViewGroup) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            if (view.parent == null) parent.addView(view)
+            view.setOnTouchListener { _, _ -> true }
+            parent.bringChildToFront(view)
+        }
+    }
+
+    /**
      * Bring a cached tab page back: restore its last frame, let it take touches
      * again, and put it above the other tab views. Its document, DOM and scroll
      * position were never torn down.

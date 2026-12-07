@@ -170,14 +170,14 @@ replace the document, so they clear the cache.
 
 The first visit to a tab cannot avoid a document load. Parity for the first frame
 (amendment 3) is extended to parity for the transition: the pages a `switchTab` /
-`redirectTo` / `reLaunch` replaces are retired at once, and the host draws its own
-loading over the native view until the new page reports that it painted real
+`redirectTo` / `reLaunch` replaces keep their last frame on screen, and the host
+draws its own loading over them until the new page reports that it painted real
 content. The paint signal cannot be `didFinish`/`onPageFinished`, because an empty
 document already paints its background; both hosts look for `document.body`
 children after a `vdSync` / `vdSyncBatch` / `appDataChange` delivery, wait two
 animation frames, then post `{kind:'painted'}` (iOS message handler) or
 `qchatWechatView.painted()` (Android JS interface). A 2.5 s fallback clears the
 loading if the successor never paints, so a broken page cannot leave a spinner on
-screen forever. There is no cross-fade and no held outgoing frame; the loading is
-`QChatLoading`, the design system's spinner, not a bespoke animation.
+screen forever. There is no cross-fade; the loading is `QChatLoading(label: …)`,
+the design system's WeChat HUD, not a bespoke animation.
 

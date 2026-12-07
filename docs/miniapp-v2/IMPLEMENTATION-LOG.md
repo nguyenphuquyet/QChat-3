@@ -1160,12 +1160,13 @@ path the only one end to end.
   returning to a tab keeps its DOM, scroll position and data and is a z-order
   change. `navigateTo` pages are still disposed when `switchTab` closes them, and
   `redirectTo`/`reLaunch` clear the cache because they replace the document. The
-  first visit to a tab still loads a document: the outgoing pages are retired
-  at once and the host draws its own loading (`QChatLoading`, the design
-  system's spinner) over the native view until the new page reports its first
-  painted content frame (body children plus two `requestAnimationFrame`s after a
+  first visit to a tab still loads a document: the pages it replaces keep their
+  last frame on screen while the host draws its own loading (`QChatLoading`, the
+  design system's WeChat-HUD tile) over the native view, and they are parked or
+  disposed once the new page reports its first painted content frame (body
+  children plus two `requestAnimationFrame`s after a
   `vdSync`/`vdSyncBatch`/`appDataChange`, with a 2.5 s fallback). There is no
-  cross-fade and no held outgoing frame.
+  cross-fade.
   `tabRoutes(tabBar)` is a pure function with XCTest and Kotlin JVM coverage.
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
@@ -1237,28 +1238,35 @@ needs no republication.
 ## 13. Tab transitions: the host loading replaces the cross-fade
 
 The owner asked for the tab transition's fade to be replaced by the host's own
-loading. The cross-fade held the outgoing tab's last frame above the incoming
-view for 180 ms; it is gone, and so is the frame it held.
+loading, then sent WeChat's own screenshot of it: a dark rounded tile with the
+spinner and `加载中` over the page the user was on.
 
-- Both bridges retire the pages a transition replaces immediately
-  (`retireOutgoing`): a cached tab is parked (`hide`, DOM and state intact) and
+- Both bridges retire the pages a transition replaces (`retireOutgoing`), but not
+  by hiding them at once: each one keeps its last frame on screen, above the
+  view that replaced it and with touches blocked, until that view paints. The
+  page under the loading is therefore real content, exactly like the
+  screenshot. Then a cached tab is parked (`hide`, DOM and state intact) and
   every other page is disposed. `switchTab` on a cached tab is still a z-order
   change plus `onHide`/`onShow`, with nothing to show.
 - A fresh document (`switchTab` first visit, `navigateTo`, `redirectTo`,
   `reLaunch`) raises the host loading: `onPageLoading` travels up the new
   `WechatRuntimeHost.Listener` and the platform-view channel (`onLoading`), and
-  the page's first painted frame clears it (`onPagePainted` / `onPainted`). A
-  2.5 s fallback clears it if the page never reports a frame.
+  the page's first painted frame settles the frames and clears it
+  (`onPagePainted` / `onPainted`). A 2.5 s fallback does the same if the page
+  never reports a frame.
 - A page that comes back from the stack (a cached tab, `navigateBack`) clears a
   loading that was still in flight, so a fast double-tap never leaves the
   spinner over a page that is already rendered.
 - The entry page raises nothing: `MiniAppHostScreen` keeps its starting card
   (icon, name, orbit dot) until the host reports ready, and only draws the
   loading for pages opened after launch.
-- Dart draws `QChatLoading` (the design system's spinner) over the native view
-  with the page's background behind it. No new loading widget and no custom
-  animation: the condition was that the loading must not be a bespoke one.
-- Both view hosts drop `hold`, `fadeOut`, `fadeOutAndDispose` and the frame
-  token; `show`/`hide` keep parking a cached tab. The paint probe and its JS
-  hooks stay — they are now the signal that clears the loading. No change to the
+- Dart draws `QChatLoading(label: …)`, the design system's WeChat HUD: a 135 pt
+  tile at `#4c4c4c`, radius 8, a 40 pt spinner and the label at 16 pt, measured
+  against the owner's screenshot. `AbsorbPointer` makes it swallow taps while
+  the page loads. No new loading widget and no custom animation: the condition
+  was that the loading must not be a bespoke one.
+- Both view hosts drop `fadeOut`, `fadeOutAndDispose` and the frame token;
+  `hold` comes back without an animation (visible, touches blocked, raised),
+  and `show`/`hide` keep parking a cached tab. The paint probe and its JS hooks
+  stay — they are now the signal that settles the loading. No change to the
   vendored `WAService.js` / `WAWebview.js` / `WAVersion.json`.

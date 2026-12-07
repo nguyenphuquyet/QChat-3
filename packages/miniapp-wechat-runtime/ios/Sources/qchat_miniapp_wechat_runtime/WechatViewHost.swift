@@ -97,6 +97,18 @@ final class WechatViewHost: NSObject {
         }
     }
 
+    /// Keep this page's last frame on screen under the host loading while its
+    /// successor loads: it stays visible, stops taking touches, and sits above
+    /// the view that replaced it. The bridge parks or disposes it once the new
+    /// page paints.
+    func hold(in parent: UIView) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.isUserInteractionEnabled = false
+            parent.bringSubviewToFront(view)
+        }
+    }
+
     /// Bring a cached tab page back: restore its last frame, let it take touches
     /// again, and put it above the other tab views. Its document, DOM and scroll
     /// position were never torn down.

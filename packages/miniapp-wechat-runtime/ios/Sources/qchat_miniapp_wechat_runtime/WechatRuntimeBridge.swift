@@ -59,6 +59,12 @@ final class WechatRuntimeBridge: NSObject {
     /// never an unexplained blank layer. Main thread only.
     private var loadingId = 0
     private var loadingToken = 0
+    /// The pages a transition replaced, kept on screen under the host loading.
+    /// WeChat leaves the page the user was on visible while the next one boots,
+    /// with the loading tile over it, so the frame under the tile is real
+    /// content and not an empty layer. They are parked or disposed once the
+    /// incoming page paints. Main thread only.
+    private var retiring: [(view: WechatViewHost, webviewId: Int)] = []
     private var nextWebviewId = 2
     private var launched = false
     private var disposed = false
@@ -132,6 +138,10 @@ final class WechatRuntimeBridge: NSObject {
                 view.dispose()
             }
             guard let self else { return }
+            for item in self.retiring {
+                item.view.dispose()
+            }
+            self.retiring.removeAll()
             self.loadingId = 0
             self.loadingToken += 1
         }
@@ -244,6 +254,10 @@ final class WechatRuntimeBridge: NSObject {
             if openType != Self.openTypeLaunch {
                 beginLoading(entry)
             }
+            // Whatever the transition replaced keeps its frame above the new
+            // view until that one paints, so the loading tile sits over real
+            // content instead of an empty layer.
+            raiseRetiring()
         } else {
             // Returning to a page that is still alive (`navigateBack`): the
             // document is already there, it only has to be visible again.
@@ -326,6 +340,9 @@ final class WechatRuntimeBridge: NSObject {
         otherIds: [Int]
     ) {
         guard isTop(entry.webviewId) else { return }
+        // A cached tab is already rendered, so a transition still loading is
+        // over: settle its frame and clear its loading before showing this one.
+        cancelLoading(route: entry.route, webviewId: entry.webviewId)
         // `switchTab` closes every non-tab page above the entry.
         for (index, view) in others.enumerated() where !isCached(otherIds[index]) {
             dropView(otherIds[index], view)
@@ -338,20 +355,49 @@ final class WechatRuntimeBridge: NSObject {
             viewFor(id)?.hide()
         }
         target?.show(in: container)
-        cancelLoading(route: entry.route, webviewId: entry.webviewId)
         deliverRoute(entry, openType: "switchTab")
         listener?.onNavigation(route: entry.route, webviewId: entry.webviewId)
     }
 
-    /// Main thread only. Retire the pages a transition replaces: cached tabs
-    /// are parked (their DOM and state survive), everything else is disposed.
+    /// Main thread only. Retire the pages a transition replaces. They keep
+    /// their last frame on screen (touches blocked) until the incoming page
+    /// paints, so the host loading floats over the page the user was on. Then a
+    /// cached tab is parked, with its DOM and state intact, and everything else
+    /// is disposed.
     private func retireOutgoing(_ outgoing: [WechatViewHost], ids: [Int]) {
+        finishRetiring()
+        guard let container = self.container else {
+            for (index, view) in outgoing.enumerated() {
+                dropView(ids[index], view)
+            }
+            return
+        }
         for (index, view) in outgoing.enumerated() {
-            let id = ids[index]
-            if isCached(id), viewFor(id) === view {
-                view.hide()
+            view.hold(in: container)
+            retiring.append((view: view, webviewId: ids[index]))
+        }
+    }
+
+    /// Main thread only. Keep the retired frames above the view that replaced
+    /// them.
+    private func raiseRetiring() {
+        guard let container = self.container else { return }
+        for item in retiring {
+            item.view.hold(in: container)
+        }
+    }
+
+    /// Main thread only. The loading is over: park every retired tab page and
+    /// dispose the pages the transition closed.
+    private func finishRetiring() {
+        guard !retiring.isEmpty else { return }
+        let items = retiring
+        retiring.removeAll()
+        for item in items {
+            if isCached(item.webviewId), viewFor(item.webviewId) === item.view {
+                item.view.hide()
             } else {
-                dropView(id, view)
+                dropView(item.webviewId, item.view)
             }
         }
     }
@@ -376,6 +422,7 @@ final class WechatRuntimeBridge: NSObject {
     private func endLoading(_ webviewId: Int) {
         guard loadingId == webviewId else { return }
         loadingId = 0
+        finishRetiring()
         lock.lock()
         let route = stack.first(where: { $0.webviewId == webviewId })?.route ?? ""
         lock.unlock()
@@ -389,6 +436,7 @@ final class WechatRuntimeBridge: NSObject {
         guard loadingId != 0 else { return }
         loadingId = 0
         loadingToken += 1
+        finishRetiring()
         listener?.onPagePainted(route: route, webviewId: webviewId)
     }
 
