@@ -241,15 +241,6 @@ class WechatRuntimeTest {
     }
 
     @Test
-    fun `recognises the page-data events that can paint a frame`() {
-        assertTrue(WechatViewHost.isPaintTrigger("appDataChange"))
-        assertTrue(WechatViewHost.isPaintTrigger("custom_event_vdSyncBatch"))
-        assertTrue(WechatViewHost.isPaintTrigger("vdSync"))
-        assertFalse(WechatViewHost.isPaintTrigger("jsbridge:ACK"))
-        assertFalse(WechatViewHost.isPaintTrigger("onAppRoute"))
-    }
-
-    @Test
     fun `normalises webview ids and drops zero`() {
         assertEquals(listOf(3, 4), WechatJson.parseIds(JSONArray().put(3).put(0).put(4)))
         assertEquals(listOf(7), WechatJson.parseIds(7))

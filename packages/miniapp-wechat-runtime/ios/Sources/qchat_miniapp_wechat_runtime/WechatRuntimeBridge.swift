@@ -47,19 +47,9 @@ final class WechatRuntimeBridge: NSObject {
     /// WebView, DOM, scroll position and page instance survive, and switching
     /// back is a z-order change plus `onShow`, not a reload.
     private var tabRouteIds: [String: Int] = [:]
-    /// Views covering a page that is still loading. They are raised above it
-    /// and only dismissed (faded out) once the successor paints its first
-    /// frame, so the screen never shows a blank layer. Main thread only.
-    private var held: [Held] = []
-    private var heldToken = 0
     private var nextWebviewId = 2
     private var launched = false
     private var disposed = false
-
-    private struct Held {
-        let view: WechatViewHost
-        let webviewId: Int
-    }
 
     init(
         bundle: WechatBundle,
@@ -125,16 +115,9 @@ final class WechatRuntimeBridge: NSObject {
         service = nil
         lock.unlock()
 
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.main.async {
             for view in remaining {
                 view.dispose()
-            }
-            guard let self else { return }
-            let held = self.held
-            self.held.removeAll()
-            self.heldToken += 1
-            for item in held {
-                item.view.dispose()
             }
         }
         host?.dispose()
@@ -240,9 +223,6 @@ final class WechatRuntimeBridge: NSObject {
             if let container = self.container {
                 view.attach(to: container)
             }
-            // The incoming page is the newest subview; the held frame has to
-            // stay above it until the new one paints.
-            raiseHeld()
         } else {
             // Returning to a page that is still alive (`navigateBack`): the
             // document is already there, it only has to be visible again.
@@ -276,8 +256,10 @@ final class WechatRuntimeBridge: NSObject {
     /// WeChat keeps every tab page alive. Reusing its webviewId means the
     /// service finds the existing page instance and runs `onHide`/`onShow`
     /// instead of `onLoad`, so the tab keeps its scroll position and data and
-    /// appears instantly. Only the first visit to a tab loads a document; that
-    /// one is covered by the outgoing frame until it paints.
+    /// appears instantly. Only the first visit to a tab loads a document, and
+    /// it appears with no transition effect: the screen paints the Mini
+    /// Program's own `window.backgroundColor` while the document builds, never
+    /// the platform surface and never a stale frame of the previous tab.
     private func switchTab(route: String, query: [String: String]) -> [String: Any] {
         lock.lock()
         if disposed {
@@ -308,23 +290,22 @@ final class WechatRuntimeBridge: NSObject {
             if reuse {
                 self.showTab(entry, others: outgoing, otherIds: outgoingIds)
             } else {
-                self.holdOutgoing(outgoing, ids: outgoingIds)
+                self.retire(outgoing, ids: outgoingIds)
                 self.openPage(entry, openType: "switchTab")
             }
         }
         return ["errMsg": "switchTab:ok"]
     }
 
-    /// Main thread only. Re-show a cached tab page. There is nothing to fade:
-    /// the document is already rendered, and the service only has to run
-    /// `onShow`.
+    /// Main thread only. Re-show a cached tab page. There is nothing to
+    /// animate: the document is already rendered, and the service only has to
+    /// run `onShow`.
     private func showTab(
         _ entry: PageEntry,
         others: [WechatViewHost],
         otherIds: [Int]
     ) {
         guard isTop(entry.webviewId) else { return }
-        finishHeld()
         // `switchTab` closes every non-tab page above the entry.
         for (index, view) in others.enumerated() where !isCached(otherIds[index]) {
             dropView(otherIds[index], view)
@@ -341,76 +322,16 @@ final class WechatRuntimeBridge: NSObject {
         listener?.onNavigation(route: entry.route, webviewId: entry.webviewId)
     }
 
-    /// Main thread only. Raise the outgoing frames above a page that is still
-    /// loading.
-    private func holdOutgoing(_ outgoing: [WechatViewHost], ids: [Int]) {
-        // A previous transition is covered by the frames held now.
-        finishHeld()
-
-        guard let container = self.container, !outgoing.isEmpty else {
-            for (index, view) in outgoing.enumerated() {
+    /// Main thread only. Pages that are no longer on screen: cached tab pages
+    /// are parked (their DOM and state survive the next `switchTab`), every
+    /// other page is torn down.
+    private func retire(_ outgoing: [WechatViewHost], ids: [Int]) {
+        for (index, view) in outgoing.enumerated() {
+            if isCached(ids[index]), viewFor(ids[index]) === view {
+                view.hide()
+            } else {
                 dropView(ids[index], view)
             }
-            return
-        }
-
-        heldToken += 1
-        let token = heldToken
-        for (index, view) in outgoing.enumerated() {
-            view.hold(in: container)
-            held.append(Held(view: view, webviewId: ids[index]))
-        }
-        // If the successor never paints (a broken page, a lost route), the old
-        // frame must not stay forever: fade it out after a short grace period.
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdFallback) {
-            [weak self] in
-            self?.dismissHeld(token)
-        }
-    }
-
-    /// Main thread only. Drop whatever is held without animating (a newer
-    /// transition covers it).
-    private func finishHeld() {
-        let items = held
-        held.removeAll()
-        for item in items {
-            if isCached(item.webviewId), viewFor(item.webviewId) === item.view {
-                item.view.hide()
-            } else {
-                dropView(item.webviewId, item.view)
-            }
-        }
-    }
-
-    /// Main thread only. Cross-fade the held frames out, revealing the page
-    /// that painted underneath. Cached tab pages are parked (their DOM and
-    /// state survive); everything else is disposed.
-    private func dismissHeld(_ token: Int) {
-        guard token == heldToken else { return }
-        let items = held
-        held.removeAll()
-        for item in items {
-            item.view.fadeOut { [weak self] in
-                guard let self else {
-                    item.view.dispose()
-                    return
-                }
-                if self.isCached(item.webviewId),
-                   self.viewFor(item.webviewId) === item.view {
-                    item.view.hide()
-                } else {
-                    self.dropView(item.webviewId, item.view)
-                }
-            }
-        }
-    }
-
-    /// Main thread only. Raised after the incoming page attaches so the held
-    /// frame keeps covering it.
-    private func raiseHeld() {
-        guard let container = self.container, !held.isEmpty else { return }
-        for item in held {
-            item.view.hold(in: container)
         }
     }
 
@@ -512,10 +433,6 @@ final class WechatRuntimeBridge: NSObject {
             .removingPercentEncoding ?? value
     }
 
-    /// How long a held tab frame may cover the incoming page when the new view
-    /// never reports `onPainted`.
-    static let holdFallback: TimeInterval = 2.5
-
     /// The service-side `jsbridge:SYNC` for a view that published its own.
     ///
     /// `WAWebview.js` sends `{enableNTrans, id, extra}`, and with native
@@ -581,21 +498,6 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
         lock.unlock()
         guard let route else { return }
         listener?.onPageReady(route: route, webviewId: webviewId)
-    }
-
-    func onPainted(webviewId: Int) {
-        guard Thread.isMainThread else {
-            DispatchQueue.main.async { [weak self] in
-                self?.onPainted(webviewId: webviewId)
-            }
-            return
-        }
-        lock.lock()
-        let top = stack.last?.webviewId
-        lock.unlock()
-        // Only the page on top of the stack may dismiss the frame it replaced.
-        guard top == webviewId, !held.isEmpty else { return }
-        dismissHeld(heldToken)
     }
 
     func onInvoke(
@@ -722,7 +624,6 @@ extension WechatRuntimeBridge: WechatNavigationHandling {
         // `redirectTo` / `reLaunch` replace the document, so the pages they
         // close are gone for good and drop out of the tab cache.
         let outgoing = Array(views.values)
-        let outgoingIds = Array(views.keys)
         views.removeAll()
         stack.removeAll()
         tabRouteIds.removeAll()
@@ -734,7 +635,9 @@ extension WechatRuntimeBridge: WechatNavigationHandling {
 
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.isDisposed else { return }
-            self.holdOutgoing(outgoing, ids: outgoingIds)
+            for view in outgoing {
+                view.dispose()
+            }
             self.openPage(entry, openType: type)
         }
         return ["errMsg": "\(type):ok"]

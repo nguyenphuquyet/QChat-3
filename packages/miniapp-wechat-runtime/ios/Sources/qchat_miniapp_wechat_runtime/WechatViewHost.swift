@@ -21,10 +21,6 @@ final class WechatViewHost: NSObject {
     protocol Listener: AnyObject {
         func onCreated(webviewId: Int, view: WKWebView)
         func onReady(webviewId: Int)
-        /// The page rendered its first frame of real content (not just its
-        /// background). A view retired by `switchTab`/`redirectTo`/`reLaunch`
-        /// stays on screen until its successor reports this.
-        func onPainted(webviewId: Int)
         func onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         func onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: [Int])
         func onLog(line: String)
@@ -47,8 +43,6 @@ final class WechatViewHost: NSObject {
     private var pendingDeliveries: [(event: String, payload: Any?)] = []
     private var readyNotified = false
     private var disposed = false
-    private var paintProbeStarted = false
-    private var painted = false
     private var metrics: (scale: CGFloat, width: CGFloat, height: CGFloat) = (3, 390, 844)
 
     init(
@@ -97,38 +91,12 @@ final class WechatViewHost: NSObject {
         }
     }
 
-    /// Keep this page's last frame on screen above `parent`'s newer subviews
-    /// while its successor loads.
-    ///
-    /// `switchTab` / `redirectTo` / `reLaunch` create a fresh document, so the
-    /// new `WKWebView` is blank for one load. WeChat keeps the outgoing tab's
-    /// frame until the incoming one paints; this reproduces that: the retired
-    /// view is raised above the new one and stops taking touches, and the
-    /// bridge disposes it once the successor reports `onPainted`.
-    func hold(in parent: UIView) {
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else { return }
-            view.isUserInteractionEnabled = false
-            parent.bringSubviewToFront(view)
-        }
-    }
-
-    /// Bumped every time this view is shown or parked directly.
-    ///
-    /// A cross-fade that was started before such a change must not finish: the
-    /// user can `switchTab` back to a tab that is still fading out, and the
-    /// stale completion would hide the page that just became visible again,
-    /// leaving the container's background on screen with nothing drawn on it.
-    private var frameToken = 0
-
     /// Bring a cached tab page back: restore its last frame, let it take touches
     /// again, and put it above the other tab views. Its document, DOM and scroll
     /// position were never torn down.
     func show(in parent: UIView?) {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
-            self.frameToken += 1
-            view.layer.removeAllAnimations()
             view.isHidden = false
             view.alpha = 1
             view.isUserInteractionEnabled = true
@@ -141,40 +109,9 @@ final class WechatViewHost: NSObject {
     func hide() {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
-            self.frameToken += 1
-            view.layer.removeAllAnimations()
             view.isUserInteractionEnabled = false
             view.alpha = 0
             view.isHidden = true
-        }
-    }
-
-    /// Cross-fade this frame out over the page that painted underneath.
-    func fadeOut(duration: TimeInterval = 0.18, completion: @escaping () -> Void) {
-        runOnMain { [weak self] in
-            guard let self, !self.disposed, let view = self.webView else {
-                completion()
-                return
-            }
-            let token = self.frameToken
-            UIView.animate(
-                withDuration: duration,
-                delay: 0,
-                options: [.curveEaseOut, .beginFromCurrentState]
-            ) {
-                view.alpha = 0
-            } completion: { _ in
-                // A `show`/`hide` during the fade supersedes it.
-                guard self.frameToken == token else { return }
-                completion()
-            }
-        }
-    }
-
-    /// Cross-fade a replaced frame out, then tear the view down.
-    func fadeOutAndDispose(duration: TimeInterval = 0.18) {
-        fadeOut(duration: duration) { [weak self] in
-            self?.dispose()
         }
     }
 
@@ -202,43 +139,6 @@ final class WechatViewHost: NSObject {
             "f(\(WechatJson.quote(event)),\(WechatJson.quote(WechatJson.scriptJson(payload))));" +
             "}catch(e){console.error(e);}})()"
         webView?.evaluateJavaScript(script, completionHandler: nil)
-        if Self.isPaintTrigger(event) {
-            startPaintProbe()
-        }
-    }
-
-    /// Events that carry page data: the view cannot paint real content before
-    /// one of them arrives, so they are the moment to look for the first frame.
-    private static func isPaintTrigger(_ event: String) -> Bool {
-        var name = event
-        if name.hasPrefix("custom_event_") {
-            name.removeFirst("custom_event_".count)
-        }
-        return name == "vdSyncBatch" || name == "appDataChange" || name == "vdSync"
-    }
-
-    /// Watch for the first frame that actually contains page content.
-    ///
-    /// A `WKWebView` reports `didFinish` before `WAWebview.js` has built the
-    /// page tree, and an empty document still "paints" its background. The
-    /// probe waits until `document.body` has children (the runtime's
-    /// `<wx-*>` tree) and then two animation frames, which is when the frame is
-    /// on screen. Retired views are only dismissed after this, so the outgoing
-    /// tab stays visible instead of a blank layer.
-    private func startPaintProbe() {
-        guard !paintProbeStarted, !painted, !disposed, let view = webView else {
-            return
-        }
-        paintProbeStarted = true
-        let handler = WechatJson.quote(Self.messageHandler)
-        let script = "(function(){var tries=0;function report(){try{" +
-            "window.webkit.messageHandlers[\(handler)].postMessage({kind:'painted'});" +
-            "}catch(e){}}function check(){var body=document.body;" +
-            "if(body&&body.children&&body.children.length>0){" +
-            "if(window.requestAnimationFrame){requestAnimationFrame(function(){" +
-            "requestAnimationFrame(report);});}else{setTimeout(report,16);}return;}" +
-            "if(++tries<40){setTimeout(check,50);}}check();})()"
-        view.evaluateJavaScript(script, completionHandler: nil)
     }
 
     /// Resolve a view->native `WeixinJSBridge.invoke` callback.
@@ -620,11 +520,6 @@ extension WechatViewHost: WKScriptMessageHandler {
 
         case "log":
             listener?.onLog(line: "view[\(webviewId)]: \(body["message"] as? String ?? "")")
-
-        case "painted":
-            guard !painted else { return }
-            painted = true
-            listener?.onPainted(webviewId: webviewId)
 
         default:
             break
