@@ -113,12 +113,22 @@ final class WechatViewHost: NSObject {
         }
     }
 
+    /// Bumped every time this view is shown or parked directly.
+    ///
+    /// A cross-fade that was started before such a change must not finish: the
+    /// user can `switchTab` back to a tab that is still fading out, and the
+    /// stale completion would hide the page that just became visible again,
+    /// leaving the container's background on screen with nothing drawn on it.
+    private var frameToken = 0
+
     /// Bring a cached tab page back: restore its last frame, let it take touches
     /// again, and put it above the other tab views. Its document, DOM and scroll
     /// position were never torn down.
     func show(in parent: UIView?) {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
+            self.frameToken += 1
+            view.layer.removeAllAnimations()
             view.isHidden = false
             view.alpha = 1
             view.isUserInteractionEnabled = true
@@ -131,6 +141,8 @@ final class WechatViewHost: NSObject {
     func hide() {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
+            self.frameToken += 1
+            view.layer.removeAllAnimations()
             view.isUserInteractionEnabled = false
             view.alpha = 0
             view.isHidden = true
@@ -144,6 +156,7 @@ final class WechatViewHost: NSObject {
                 completion()
                 return
             }
+            let token = self.frameToken
             UIView.animate(
                 withDuration: duration,
                 delay: 0,
@@ -151,6 +164,8 @@ final class WechatViewHost: NSObject {
             ) {
                 view.alpha = 0
             } completion: { _ in
+                // A `show`/`hide` during the fade supersedes it.
+                guard self.frameToken == token else { return }
                 completion()
             }
         }

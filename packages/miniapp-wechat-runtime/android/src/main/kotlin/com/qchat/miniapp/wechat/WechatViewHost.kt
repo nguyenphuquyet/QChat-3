@@ -115,6 +115,15 @@ internal class WechatViewHost(
     }
 
     /**
+     * Bumped every time this view is shown or parked directly.
+     *
+     * A cross-fade started before that must not finish: the user can
+     * `switchTab` back to a tab that is still fading out, and the stale end
+     * action would hide the page that just became visible again.
+     */
+    private var frameToken = 0
+
+    /**
      * Bring a cached tab page back: restore its last frame, let it take touches
      * again, and put it above the other tab views. Its document, DOM and scroll
      * position were never torn down.
@@ -122,6 +131,8 @@ internal class WechatViewHost(
     fun show(parent: ViewGroup?) {
         runOnMain {
             val view = webView ?: return@runOnMain
+            frameToken += 1
+            view.animate().cancel()
             view.visibility = android.view.View.VISIBLE
             view.alpha = 1f
             view.setOnTouchListener(null)
@@ -138,6 +149,8 @@ internal class WechatViewHost(
     fun hide() {
         runOnMain {
             val view = webView ?: return@runOnMain
+            frameToken += 1
+            view.animate().cancel()
             view.setOnTouchListener { _, _ -> true }
             view.alpha = 0f
             view.visibility = android.view.View.INVISIBLE
@@ -152,10 +165,14 @@ internal class WechatViewHost(
                 completion()
                 return@runOnMain
             }
+            val token = frameToken
             view.animate()
                 .alpha(0f)
                 .setDuration(durationMs)
-                .withEndAction { completion() }
+                .withEndAction {
+                    // A show/hide during the fade supersedes it.
+                    if (frameToken == token) completion()
+                }
                 .start()
         }
     }
