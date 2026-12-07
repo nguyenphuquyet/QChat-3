@@ -15,6 +15,7 @@ Future<String> _install(
   bool marker = true,
   bool manifest = true,
   String format = 'qchat-miniapp-bundle',
+  String? backgroundColor = '#fff5f9',
 }) async {
   final versionDir = p.join(
     root.path,
@@ -54,6 +55,14 @@ Future<String> _install(
   }
   await File(p.join(versionDir, 'app-service.js')).writeAsString('App({})');
   await File(p.join(versionDir, 'app.wxml.js')).writeAsString('{}');
+  if (backgroundColor != null) {
+    await File(p.join(versionDir, 'app-config.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'pages': <String>['pages/index/index', 'pages/second/index'],
+        'window': <String, Object?>{'backgroundColor': backgroundColor},
+      }),
+    );
+  }
   return versionDir;
 }
 
@@ -80,6 +89,18 @@ void main() {
     expect(installed.name, 'Hello');
     expect(installed.versionDir, versionDir);
     expect(installed.packageSha256, 'b' * 64);
+    expect(installed.backgroundColor, '#FFF5F9');
+  });
+
+  test('falls back to white when the bundle declares no background', () async {
+    final versionDir = await _install(root, backgroundColor: null);
+    final installed = await readInstalledMiniApp(
+      versionDir: versionDir,
+      appId: 'com.example.hello',
+      version: '1.0.0',
+    );
+
+    expect(installed.backgroundColor, '#FFFFFF');
   });
 
   test('refuses a directory without an install marker', () async {

@@ -206,10 +206,18 @@ final class WechatViewHost: NSObject {
         // frame. A transparent WebView showed the container's white while a
         // freshly created `switchTab`/`navigateTo` page loaded, which read as a
         // full-screen white flash before the content appeared.
+        //
+        // `backgroundColor` alone is not enough on iOS: while a navigation
+        // starts and the new document has not committed a frame, WKWebView
+        // paints `underPageBackgroundColor`, which defaults to white in light
+        // mode no matter what `backgroundColor` says. That is the pure white
+        // full-screen flash seen when opening a detail page or the first visit
+        // to a tab. It must be the Mini Program's own background.
         let background = Self.pageColor(bundle.pageBackground)
         view.isOpaque = true
         view.backgroundColor = background
         view.scrollView.backgroundColor = background
+        view.underPageBackgroundColor = background
         webView = view
 
         if let container = self.container {
