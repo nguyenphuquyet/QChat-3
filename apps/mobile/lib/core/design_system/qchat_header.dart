@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/widgets.dart';
 
@@ -194,14 +193,13 @@ const double kQChatCapsuleWidth = 94;
 /// Height of the capsule. A 44 pt header centres it with 6 pt above and below.
 const double kQChatCapsuleHeight = 32;
 
-/// The mini program control: one frosted pill with a menu on the left and a
-/// close on the right, separated by a hairline.
+/// The mini program control: one pill with a menu on the left and a close on
+/// the right, separated by a hairline.
 ///
-/// The pill is not a solid block: it is a translucent tint over a blur of
-/// whatever sits behind it, so the page shows through the way it does in the
-/// reference screenshots. The two halves are independent buttons, so the pill
-/// is one visual object with two tap targets, always vertically centred on the
-/// header bar.
+/// The pill is not a solid block: it is a plain translucent tint, so whatever
+/// sits behind it stays visible and sharp instead of being frosted. The two
+/// halves are independent buttons, so the pill is one visual object with two tap
+/// targets, always vertically centred on the header bar.
 class QChatCapsule extends StatelessWidget {
   const QChatCapsule({
     super.key,
@@ -226,7 +224,7 @@ class QChatCapsule extends StatelessWidget {
   final Color? color;
 
   /// Pill tint. Defaults to a translucent theme surface (white in light mode,
-  /// dark grey in dark mode) over a blur of the content behind it.
+  /// dark grey in dark mode) that the content behind shows through.
   final Color? background;
 
   final double width;
@@ -239,8 +237,8 @@ class QChatCapsule extends StatelessWidget {
     final pill =
         background ??
         (dark
-            ? const Color(0xff2a2a2a).withValues(alpha: .62)
-            : QChatColors.white.withValues(alpha: .68));
+            ? const Color(0xff2a2a2a).withValues(alpha: .58)
+            : QChatColors.white.withValues(alpha: .72));
     final hairline = dark
         ? QChatColors.white.withValues(alpha: .14)
         : QChatColors.black.withValues(alpha: .06);
@@ -251,8 +249,8 @@ class QChatCapsule extends StatelessWidget {
         ? QChatColors.white.withValues(alpha: .1)
         : QChatColors.black.withValues(alpha: .05);
     final radius = BorderRadius.circular(height / 2);
-    // The shadow and the blur live on different widgets: the blur has to be
-    // clipped to the pill, and clipping the shadow would cut it off.
+    // The shadow lives on the outer container: clipping the pill to its radius
+    // would cut the shadow off if they shared a widget.
     return Container(
       width: width,
       height: height,
@@ -268,35 +266,32 @@ class QChatCapsule extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: pill,
-              borderRadius: radius,
-              border: Border.all(color: hairline, width: .5),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _CapsuleHalf(
-                    label: menuLabel,
-                    onTap: onMenu,
-                    overlay: overlay,
-                    child: _Dots(color: glyph),
-                  ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: pill,
+            borderRadius: radius,
+            border: Border.all(color: hairline, width: .5),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _CapsuleHalf(
+                  label: menuLabel,
+                  onTap: onMenu,
+                  overlay: overlay,
+                  child: _Dots(color: glyph),
                 ),
-                Container(width: .5, height: height * .56, color: divider),
-                Expanded(
-                  child: _CapsuleHalf(
-                    label: closeLabel,
-                    onTap: onClose,
-                    overlay: overlay,
-                    child: _Ring(color: glyph),
-                  ),
+              ),
+              Container(width: .5, height: height * .64, color: divider),
+              Expanded(
+                child: _CapsuleHalf(
+                  label: closeLabel,
+                  onTap: onClose,
+                  overlay: overlay,
+                  child: _Ring(color: glyph),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -353,7 +348,8 @@ class _CapsuleHalfState extends State<_CapsuleHalf> {
   }
 }
 
-/// The three dots of the menu half.
+/// The three dots of the menu half: small, large, small, as the reference
+/// capsule draws them.
 class _Dots extends StatelessWidget {
   const _Dots({required this.color});
 
@@ -363,19 +359,23 @@ class _Dots extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      for (var index = 0; index < 3; index++) ...[
-        if (index > 0) const SizedBox(width: 4.8),
-        Container(
-          width: 5,
-          height: 5,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-      ],
+      _dot(4.2),
+      const SizedBox(width: 2.4),
+      _dot(6.4),
+      const SizedBox(width: 2.4),
+      _dot(4.2),
     ],
+  );
+
+  Widget _dot(double size) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
   );
 }
 
-/// The circle-and-dot of the close half.
+/// The circle-and-dot of the close half: a thick ring around a small disc, at
+/// the proportions of the reference capsule.
 class _Ring extends StatelessWidget {
   const _Ring({required this.color});
 
@@ -383,16 +383,16 @@ class _Ring extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 18,
-    height: 18,
+    width: 17.8,
+    height: 17.8,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       border: Border.all(color: color, width: 1.9),
     ),
     alignment: Alignment.center,
     child: Container(
-      width: 7,
-      height: 7,
+      width: 6.2,
+      height: 6.2,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     ),
   );

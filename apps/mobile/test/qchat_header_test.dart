@@ -55,7 +55,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the pill is a translucent frosted surface', (tester) async {
+    testWidgets('the pill is a plain translucent surface, not a blur', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         qchatHarness(
           const Center(child: QChatCapsule(menuLabel: 'More', closeLabel: 'Close')),
@@ -66,7 +68,7 @@ void main() {
           of: find.byType(QChatCapsule),
           matching: find.byType(BackdropFilter),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       final fill = tester
           .widgetList<DecoratedBox>(
@@ -80,7 +82,7 @@ void main() {
           .map((decoration) => decoration.color)
           .whereType<Color>()
           .firstWhere((color) => color.a < 1);
-      // The page behind the capsule has to show through it.
+      // The page behind the capsule has to show through it, unfrosted.
       expect(fill.a, greaterThan(.3));
       expect(fill.a, lessThan(1));
     });
