@@ -60,6 +60,25 @@ final class WechatRuntimeViewFactory: NSObject, FlutterPlatformViewFactory {
   }
 }
 
+/// `#RGB` / `#RRGGBB` to a colour, white when the value is absent or malformed.
+private func pageBackgroundColor(_ hex: Any?) -> UIColor {
+  guard let raw = hex as? String else { return .white }
+  var digits = raw.trimmingCharacters(in: .whitespaces).uppercased()
+  guard digits.hasPrefix("#") else { return .white }
+  digits.removeFirst()
+  if digits.count == 3 {
+    digits = digits.map { "\($0)\($0)" }.joined()
+  }
+  guard digits.count == 6, digits.allSatisfy({ $0.isHexDigit }),
+        let value = UInt32(digits, radix: 16) else { return .white }
+  return UIColor(
+    red: CGFloat((value >> 16) & 0xFF) / 255,
+    green: CGFloat((value >> 8) & 0xFF) / 255,
+    blue: CGFloat(value & 0xFF) / 255,
+    alpha: 1
+  )
+}
+
 private final class WechatRuntimePlatformView: NSObject, FlutterPlatformView {
   private let container: UIView
   private let channel: FlutterMethodChannel
@@ -79,7 +98,11 @@ private final class WechatRuntimePlatformView: NSObject, FlutterPlatformView {
       binaryMessenger: messenger
     )
     super.init()
-    container.backgroundColor = .white
+    // A fresh page stays invisible until its document loads, so the container
+    // is what the user sees while a tab or a detail page builds. WeChat shows
+    // the Mini Program's own `window.backgroundColor` there, never the platform
+    // white. Dart sends the normalised value from `app-config.json`.
+    container.backgroundColor = pageBackgroundColor(args["backgroundColor"])
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(nil)

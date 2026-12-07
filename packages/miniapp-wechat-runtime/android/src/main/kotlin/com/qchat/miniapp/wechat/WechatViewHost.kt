@@ -62,6 +62,16 @@ internal class WechatViewHost(
     private var readyNotified = false
     private var disposed = false
 
+    /**
+     * A fresh page is invisible until its document has loaded. The platform
+     * container is painted with the Mini Program's `window.backgroundColor`, so
+     * the load shows that colour instead of the WebView's white first frame
+     * (a hardware-accelerated WebView clears to white before its first draw
+     * even when a background colour is set). Revealing is a plain alpha change:
+     * no animation.
+     */
+    private var revealed = false
+
     fun boot() {
         if (disposed) return
         runOnMain {
@@ -95,7 +105,9 @@ internal class WechatViewHost(
         runOnMain {
             val view = webView ?: return@runOnMain
             view.visibility = android.view.View.VISIBLE
-            view.alpha = 1f
+            // A tab whose first document is still loading keeps showing the
+            // container background until `onPageFinished` reveals it.
+            view.alpha = if (revealed) 1f else 0f
             view.setOnTouchListener(null)
             if (parent != null && view.parent === parent) {
                 parent.bringChildToFront(view)
@@ -116,6 +128,20 @@ internal class WechatViewHost(
         }
     }
 
+    /**
+     * Show a freshly loaded page. `onPageFinished` is the first moment the
+     * document and its inline `html,body` background exist, so revealing there
+     * cannot flash white; until then the platform container (same colour) is
+     * what the user sees. No animation: this is a plain alpha change.
+     */
+    private fun reveal() {
+        runOnMain {
+            if (disposed || revealed) return@runOnMain
+            revealed = true
+            webView?.alpha = 1f
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private fun bootOnMain() {
         val view = WebView(context)
@@ -124,6 +150,12 @@ internal class WechatViewHost(
         // white flash while a freshly created `switchTab`/`navigateTo` page
         // loaded (and on launch, before the entry page rendered).
         view.setBackgroundColor(pageColor(bundle.pageBackground))
+        // A hardware-accelerated WebView still clears its surface to white
+        // before the first draw, whatever colour the view has. Stay transparent
+        // so the platform container (painted with the Mini Program's background)
+        // is what shows during the load; `onPageFinished` reveals the page.
+        view.alpha = 0f
+        main.postDelayed({ reveal() }, REVEAL_FALLBACK_MS)
         val settings = view.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -209,6 +241,11 @@ internal class WechatViewHost(
                 if (disposed || readyNotified) return
                 if (!url.endsWith(VIEW_PAGE)) return
                 readyNotified = true
+
+                // The document and its inline html/body background exist now.
+                // Reveal before flushing: the page is the Mini Program's
+                // colour, not white.
+                reveal()
 
                 // The document and its bootstrap scripts are now live: flush
                 // everything the service published while the page was loading,
@@ -503,6 +540,13 @@ internal class WechatViewHost(
     internal companion object {
         const val VIEW_PAGE = "view.html"
         const val VIEW_BRIDGE = "qchatWechatView"
+
+        /**
+         * Reveal a page that never reached `onPageFinished` (a load error) so a
+         * failed document cannot leave an invisible, untouchable view on top of
+         * the stack. Five seconds matches the iOS host.
+         */
+        const val REVEAL_FALLBACK_MS = 5_000L
 
         /** A normalised `#RGB` / `#RRGGBB` literal to an ARGB colour. */
         fun pageColor(hex: String): Int {

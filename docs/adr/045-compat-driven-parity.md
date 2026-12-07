@@ -168,14 +168,39 @@ with `navigateTo` are not cached: `switchTab` closes them, as WeChat does, and
 `navigateBack` still disposes the pages it pops. `redirectTo` and `reLaunch`
 replace the document, so they clear the cache.
 
-The first visit to a tab cannot avoid a document load. Parity for the first frame
-(amendment 3) is extended to parity for the transition: the outgoing tab's last
-frame is held above the incoming view and cross-faded out (180 ms) when the new
-page reports that it painted real content. The paint signal cannot be
-`didFinish`/`onPageFinished`, because an empty document already paints its
-background; both hosts look for `document.body` children after a `vdSync` /
-`vdSyncBatch` / `appDataChange` delivery, wait two animation frames, then post
-`{kind:'painted'}` (iOS message handler) or `qchatWechatView.painted()` (Android
-JS interface). A 2.5 s fallback dismisses the held frame if the successor never
-paints, so a broken page cannot leave a stale tab on screen forever.
+The first visit to a tab cannot avoid a document load. There is no transition
+effect, by owner decision: the page is attached at once, and the Mini Program's
+own `window.backgroundColor` (amendment 3) covers the load, so a tab switch
+never shows the platform surface and never replays the previous tab. The tab
+cache only needs `show`/`hide`: parked tabs keep their document, and no frame is
+held, faded or probed while a page builds.
+
+## Amendment 2026-12-07 (5): the under-page colour is the page background too
+
+Amendment 3 gave the `WKWebView` the Mini Program's background, but iOS still
+painted a pure white layer over it while a new page loaded: `WKWebView` paints
+`underPageBackgroundColor` (white by default in light mode) until the incoming
+document commits a frame, and `backgroundColor` does not replace it. Both the
+`navigateTo` detail page and the first `switchTab` of a tab therefore flashed
+white on a pink Mini Program. The host now sets `underPageBackgroundColor` to
+the same normalised `window.backgroundColor`.
+
+The WebView's own first draw was the second white layer: a hardware-accelerated
+Android `WebView` clears to white before any paint, and the iOS under-page layer
+could still show through until a frame committed. Both hosts therefore create a
+page at `alpha 0` and reveal it at `onPageFinished` / `didFinish`, a plain alpha
+change with a 5-second fallback for a load that never finishes. The platform
+container behind it is what the user sees meanwhile, and that container must
+also be the page background: Dart reads `window.backgroundColor` from the
+installed `app-config.json`, sends it in the platform-view creation params, and
+both factories paint the container before the first frame instead of white. The
+runtime bridge keeps repainting the container on `start`.
+
+The Flutter starting card had the mirror problem: until the native host reported
+the entry page it drew the QChat theme surface, white in light mode. The launcher
+reads `window.backgroundColor` from the installed `app-config.json` and hands it
+to `MiniAppHostScreen`, so the tap shows the Mini Program's own background on
+both the native views and the card. Reading a config value is not runtime work;
+the normalisation is the same `#RGB`/`#RRGGBB` rule as the native hosts, with a
+widget test for the installed-bundle read.
 

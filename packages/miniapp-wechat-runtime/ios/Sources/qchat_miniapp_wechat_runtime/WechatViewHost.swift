@@ -43,6 +43,12 @@ final class WechatViewHost: NSObject {
     private var pendingDeliveries: [(event: String, payload: Any?)] = []
     private var readyNotified = false
     private var disposed = false
+    /// A fresh page is invisible until its document has loaded. The platform
+    /// container is painted with the Mini Program's `window.backgroundColor`,
+    /// so the load shows that colour instead of the WebView's white first
+    /// frame (`WKWebView` clears to white before the first commit even with a
+    /// background colour). Revealing is a plain alpha change: no animation.
+    private var revealed = false
     private var metrics: (scale: CGFloat, width: CGFloat, height: CGFloat) = (3, 390, 844)
 
     init(
@@ -98,7 +104,9 @@ final class WechatViewHost: NSObject {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
             view.isHidden = false
-            view.alpha = 1
+            // A tab whose first document is still loading keeps showing the
+            // container background until `didFinish` reveals it.
+            view.alpha = self.revealed ? 1 : 0
             view.isUserInteractionEnabled = true
             parent?.bringSubviewToFront(view)
         }
@@ -112,6 +120,18 @@ final class WechatViewHost: NSObject {
             view.isUserInteractionEnabled = false
             view.alpha = 0
             view.isHidden = true
+        }
+    }
+
+    /// Show a freshly loaded page. `didFinish` is the first moment the document
+    /// and its inline `html,body` background exist, so revealing there cannot
+    /// flash white; until then the platform container (same colour) is what the
+    /// user sees. No animation: this is a plain alpha change.
+    private func reveal() {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, !self.revealed else { return }
+            self.revealed = true
+            self.webView?.alpha = 1
         }
     }
 
@@ -218,6 +238,14 @@ final class WechatViewHost: NSObject {
         view.backgroundColor = background
         view.scrollView.backgroundColor = background
         view.underPageBackgroundColor = background
+        // Stay invisible until the document is live, so the container shows
+        // through with the Mini Program's own colour instead of the white
+        // first frame. `didFinish` reveals it; the fallback only exists for a
+        // page that never gets there (a load error).
+        view.alpha = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.reveal()
+        }
         webView = view
 
         if let container = self.container {
@@ -553,6 +581,10 @@ extension WechatViewHost: WKNavigationDelegate {
         guard !disposed, !readyNotified else { return }
         guard webView.url?.path.hasSuffix(Self.pageName) == true else { return }
         readyNotified = true
+
+        // The document and its inline html/body background exist now. Reveal
+        // before flushing: the page is the Mini Program's colour, not white.
+        reveal()
 
         // The document and its bootstrap scripts are now live: flush everything
         // the service published while the page was loading, in arrival order.

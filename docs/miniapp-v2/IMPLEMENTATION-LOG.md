@@ -1159,11 +1159,17 @@ path the only one end to end.
   returning to a tab keeps its DOM, scroll position and data and is a z-order
   change. `navigateTo` pages are still disposed when `switchTab` closes them, and
   `redirectTo`/`reLaunch` clear the cache because they replace the document. The
-  first visit to a tab still loads a document: the outgoing frame is held above
-  it and cross-faded out over 180 ms once the new page reports its first painted
-  content frame (body children plus two `requestAnimationFrame`s after a
-  `vdSync`/`vdSyncBatch`/`appDataChange`, with a 2.5 s fallback).
-  `tabRoutes(tabBar)` is a pure function with XCTest and Kotlin JVM coverage.
+  first visit to a tab still loads a document, but the switch plays no
+  transition effect: the page is attached at once and the Mini Program's own
+  `window.backgroundColor` covers the load, with no held frame, fade or paint
+  probe (owner decision, `bf53a65`). `tabRoutes(tabBar)` is a pure function with
+  XCTest and Kotlin JVM coverage. A `navigateTo` page and a tab's first visit
+  show that background from the tap, not white: iOS also sets the WebView's
+  `underPageBackgroundColor`, both hosts reveal a new page only after its
+  document loads (the WebView itself clears to white before that), the platform
+  container is painted from the same config value passed in the view creation
+  params, and the Flutter starting card reads `window.backgroundColor` from the
+  installed `app-config.json` (`b9be7b5`).
 - The old QuickJS/WebView host packages and their assets, fixtures and tests are
   deleted. `pubspec.yaml` no longer references them.
 
@@ -1226,7 +1232,11 @@ Both earlier 2026-12-06 native fixes are in the device build: component
 registration from `$gwx` (`cb866f9`, redesigned in `04cc130`) and the
 view→service SYNC forward (`ba7aeff`). Tab pages now stay alive
 (`9007c6f`): `switchTab` reuses a visited tab's webview and only changes
-z-order, a first visit is covered by the outgoing frame until the new page
-paints, and `navigateBack` re-shows an open view. The owner's retest of tab
-switching, detail and reader on both platforms is the outstanding evidence;
-bundle 1.0.3 needs no republication.
+z-order, and `navigateBack` re-shows an open view. The first visit to a tab
+loads a document with no transition effect (`bf53a65`, owner decision): the
+page background covers the load instead of a held frame, and `b9be7b5` makes
+that background reach the iOS under-page colour, the platform container painted
+at view creation and the Flutter starting card, so a detail page or an unvisited
+tab never flashes white. The owner's retest
+of tab switching, detail and reader on both platforms is the outstanding
+evidence; bundle 1.0.3 needs no republication.

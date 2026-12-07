@@ -435,6 +435,7 @@ class _MiniAppSessionScreenState extends State<_MiniAppSessionScreen> {
         appId: widget.installed.appId,
         version: widget.installed.version,
         versionDir: widget.installed.versionDir,
+        backgroundColor: widget.installed.backgroundColor,
         onReady: _onReady,
         onError: _onError,
         onLog: _onLog,
