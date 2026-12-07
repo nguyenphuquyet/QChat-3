@@ -249,15 +249,22 @@ final class WechatRuntimeBridge: NSObject {
                 view.attach(to: container)
             }
             // The entry page is covered by the host's starting card until it
-            // reports ready, so only the pages opened after launch raise the
-            // host loading.
-            if openType != Self.openTypeLaunch {
+            // reports ready, and a push slides, so only the pages that replace
+            // the document raise the host loading.
+            if openType != Self.openTypeLaunch, openType != Self.openTypeNavigate {
                 beginLoading(entry)
             }
             // Whatever the transition replaced keeps its frame above the new
             // view until that one paints, so the loading tile sits over real
             // content instead of an empty layer.
             raiseRetiring()
+            if openType == Self.openTypeNavigate {
+                // A pushed page slides in from the right, the way Cupertino
+                // does: the host loading is for replacement pages (a tab's
+                // first visit, `redirectTo`, `reLaunch`), not for a push.
+                view.slideIn(duration: Self.slideDuration)
+                viewBelow(entry.webviewId)?.parallax(duration: Self.slideDuration)
+            }
         } else {
             // Returning to a page that is still alive (`navigateBack`): the
             // document is already there, it only has to be visible again.
@@ -471,25 +478,36 @@ final class WechatRuntimeBridge: NSObject {
         view.dispose()
     }
 
-    private func closeViewsAbove(_ index: Int) {
-        var removed: [WechatViewHost] = []
+    /// Pop the pages above `index` out of the stack and hand their views back,
+    /// so the caller can slide them off before disposing them.
+    private func takeViewsAbove(_ index: Int) -> [WechatViewHost] {
+        var popped: [WechatViewHost] = []
         lock.lock()
         if index + 1 < stack.count {
             let tail = Array(stack[(index + 1)...])
             stack.removeSubrange((index + 1)...)
             for entry in tail {
                 if let view = views.removeValue(forKey: entry.webviewId) {
-                    removed.append(view)
+                    popped.append(view)
                 }
             }
         }
         lock.unlock()
+        return popped
+    }
 
-        DispatchQueue.main.async {
-            for view in removed {
-                view.dispose()
-            }
+    /// The page directly under `webviewId` in the stack.
+    private func viewBelow(_ webviewId: Int) -> WechatViewHost? {
+        lock.lock()
+        let belowId: Int?
+        if let position = stack.firstIndex(where: { $0.webviewId == webviewId }),
+           position > 0 {
+            belowId = stack[position - 1].webviewId
+        } else {
+            belowId = nil
         }
+        lock.unlock()
+        return belowId.flatMap { viewFor($0) }
     }
 
     // MARK: - URL parsing
@@ -544,6 +562,12 @@ final class WechatRuntimeBridge: NSObject {
 
     /// The `openType` of the entry page, which the starting card covers.
     static let openTypeLaunch = "appLaunch"
+
+    /// `navigateTo` pushes a page: it slides in, it does not show loading.
+    static let openTypeNavigate = "navigateTo"
+
+    /// How long the Cupertino-style push/pop slide runs.
+    static let slideDuration: TimeInterval = 0.3
 
     /// The service-side `jsbridge:SYNC` for a view that published its own.
     ///
@@ -726,9 +750,29 @@ extension WechatRuntimeBridge: WechatNavigationHandling {
         let target = stack[index]
         lock.unlock()
 
-        closeViewsAbove(index)
+        let popped = takeViewsAbove(index)
         DispatchQueue.main.async { [weak self] in
-            self?.openPage(target, openType: "navigateBack")
+            guard let self, !self.isDisposed else {
+                for view in popped {
+                    view.dispose()
+                }
+                return
+            }
+            self.openPage(target, openType: "navigateBack")
+            guard let container = self.container else {
+                for view in popped {
+                    view.dispose()
+                }
+                return
+            }
+            for view in popped {
+                // The popped page slides off to the right, revealing the page
+                // underneath the way a pop does.
+                view.raise(in: container)
+                view.slideOut(duration: Self.slideDuration) {
+                    view.dispose()
+                }
+            }
         }
         return ["errMsg": "navigateBack:ok"]
     }

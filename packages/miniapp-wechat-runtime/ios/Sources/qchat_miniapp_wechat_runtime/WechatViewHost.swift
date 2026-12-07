@@ -105,8 +105,91 @@ final class WechatViewHost: NSObject {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
             view.isUserInteractionEnabled = false
+            view.layer.removeAllAnimations()
+            view.transform = .identity
             parent.bringSubviewToFront(view)
         }
+    }
+
+    /// Put this page above the others while it animates out.
+    func raise(in parent: UIView) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            parent.bringSubviewToFront(view)
+        }
+    }
+
+    /// Slide this page in from the right edge, the way a push does.
+    func slideIn(duration: TimeInterval = 0.3) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            view.isHidden = false
+            view.alpha = 1
+            view.layer.removeAllAnimations()
+            view.transform = CGAffineTransform(
+                translationX: self.pageWidth(view),
+                y: 0
+            )
+            UIView.animate(
+                withDuration: duration,
+                delay: 0,
+                options: [.curveEaseOut]
+            ) {
+                view.transform = .identity
+            }
+        }
+    }
+
+    /// Step this page to the left while the page above slides in. iOS pushes
+    /// both pages; this is the same parallax, so the pair reads as one motion.
+    func parallax(duration: TimeInterval = 0.3) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else { return }
+            UIView.animate(
+                withDuration: duration,
+                delay: 0,
+                options: [.curveEaseOut]
+            ) {
+                view.transform = CGAffineTransform(
+                    translationX: -self.pageWidth(view) * 0.3,
+                    y: 0
+                )
+            }
+        }
+    }
+
+    /// Slide this page out to the right (a pop) and run `completion` once it is
+    /// gone. The page underneath is already in place.
+    func slideOut(duration: TimeInterval = 0.3, completion: @escaping () -> Void) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed, let view = self.webView else {
+                completion()
+                return
+            }
+            view.layer.removeAllAnimations()
+            view.transform = .identity
+            UIView.animate(
+                withDuration: duration,
+                delay: 0,
+                options: [.curveEaseIn]
+            ) {
+                view.transform = CGAffineTransform(
+                    translationX: self.pageWidth(view),
+                    y: 0
+                )
+            } completion: { _ in
+                completion()
+            }
+        }
+    }
+
+    private func pageWidth(_ view: UIView) -> CGFloat {
+        let width = [
+            container?.bounds.width ?? 0,
+            view.bounds.width,
+            UIScreen.main.bounds.width,
+        ].max() ?? 1
+        return max(width, 1)
     }
 
     /// Bring a cached tab page back: restore its last frame, let it take touches
@@ -115,6 +198,8 @@ final class WechatViewHost: NSObject {
     func show(in parent: UIView?) {
         runOnMain { [weak self] in
             guard let self, !self.disposed, let view = self.webView else { return }
+            view.layer.removeAllAnimations()
+            view.transform = .identity
             view.isHidden = false
             view.alpha = 1
             view.isUserInteractionEnabled = true

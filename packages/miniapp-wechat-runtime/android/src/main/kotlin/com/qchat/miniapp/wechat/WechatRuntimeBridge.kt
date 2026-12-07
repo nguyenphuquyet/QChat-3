@@ -285,13 +285,22 @@ internal class WechatRuntimeBridge(
             // The entry page is covered by the host's starting card until it
             // reports ready, so only the pages opened after launch raise the
             // host loading.
-            if (openType != OPEN_TYPE_LAUNCH) beginLoading(entry)
+            if (openType != OPEN_TYPE_LAUNCH && openType != OPEN_TYPE_NAVIGATE) {
+                beginLoading(entry)
+            }
             view.boot()
             container?.let { view.attach(it) }
             // Whatever the transition replaced keeps its frame above the new
             // view until that one paints, so the loading tile sits over real
             // content instead of an empty layer.
             raiseRetiring()
+            if (openType == OPEN_TYPE_NAVIGATE) {
+                // A pushed page slides in from the right, the way Cupertino
+                // does: the host loading is for replacement pages (a tab's
+                // first visit, `redirectTo`, `reLaunch`), not for a push.
+                view.slideIn(SLIDE_MS)
+                viewBelow(entry.webviewId)?.parallax(SLIDE_MS)
+            }
         } else {
             // Returning to a page that is still alive (`navigateBack`): the
             // document is already there, it only has to be visible again.
@@ -321,18 +330,34 @@ internal class WechatRuntimeBridge(
         service?.deliver("onAppRouteDone", done, listOf(entry.webviewId))
     }
 
-    private fun closeViewsAbove(index: Int) {
+    /**
+     * Pop the pages above [index] out of the stack and hand their views back,
+     * so the caller can slide them off before disposing them.
+     */
+    private fun takeViewsAbove(index: Int): List<WechatViewHost> {
         val removed = synchronized(stack) {
-            if (index + 1 >= stack.size) return
-            val tail = stack.subList(index + 1, stack.size).toList()
-            stack.subList(index + 1, stack.size).clear()
-            tail
-        }
-        runOnMain {
-            for (entry in removed) {
-                views.remove(entry.webviewId)?.dispose()
+            if (index + 1 >= stack.size) {
+                emptyList()
+            } else {
+                val tail = stack.subList(index + 1, stack.size).toList()
+                stack.subList(index + 1, stack.size).clear()
+                tail
             }
         }
+        val popped = ArrayList<WechatViewHost>()
+        for (entry in removed) {
+            views.remove(entry.webviewId)?.let { popped.add(it) }
+        }
+        return popped
+    }
+
+    /** Main thread only. The page directly under [webviewId] in the stack. */
+    private fun viewBelow(webviewId: Int): WechatViewHost? {
+        val below = synchronized(stack) {
+            val index = stack.indexOfFirst { it.webviewId == webviewId }
+            if (index > 0) stack[index - 1].webviewId else -1
+        }
+        return if (below < 0) null else views[below]
     }
 
     // ---- native API dispatcher ---------------------------------------------
@@ -558,8 +583,25 @@ internal class WechatRuntimeBridge(
                 "navigateBack:fail cannot navigate back at first page.",
             )
         }
-        closeViewsAbove(targetIndex)
-        main.post { if (!disposed) openPage(target, "navigateBack") }
+        val popped = takeViewsAbove(targetIndex)
+        main.post {
+            if (disposed) {
+                for (view in popped) view.dispose()
+                return@post
+            }
+            openPage(target, "navigateBack")
+            val parent = container
+            for (view in popped) {
+                if (parent == null) {
+                    view.dispose()
+                } else {
+                    // The popped page slides off to the right, revealing
+                    // the page underneath the way a pop does.
+                    view.raise(parent)
+                    view.slideOut(SLIDE_MS) { view.dispose() }
+                }
+            }
+        }
         return JSONObject().put("errMsg", "navigateBack:ok")
     }
 
@@ -826,6 +868,12 @@ internal class WechatRuntimeBridge(
 
         /** The `openType` of the entry page, which the starting card covers. */
         const val OPEN_TYPE_LAUNCH = "appLaunch"
+
+        /** `navigateTo` pushes a page: it slides in, it does not show loading. */
+        const val OPEN_TYPE_NAVIGATE = "navigateTo"
+
+        /** How long the Cupertino-style push/pop slide runs. */
+        const val SLIDE_MS = 300L
 
         /**
          * How long the host loading may cover a page that never reports

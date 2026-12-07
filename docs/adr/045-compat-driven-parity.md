@@ -179,5 +179,10 @@ animation frames, then post `{kind:'painted'}` (iOS message handler) or
 `qchatWechatView.painted()` (Android JS interface). A 2.5 s fallback clears the
 loading if the successor never paints, so a broken page cannot leave a spinner on
 screen forever. There is no cross-fade; the loading is `QChatLoading(label: …)`,
-the design system's WeChat HUD, not a bespoke animation.
+the design system's WeChat HUD, not a bespoke animation. A page pushed by
+`navigateTo` does not get the loading: it slides in from the right over 300 ms
+while the page underneath steps 30% to the left, and `navigateBack` slides the
+popped page off to the right before disposing it. The loading therefore marks a
+replacement page, the slide marks a push, which is the distinction WeChat's own
+runtime draws.
 

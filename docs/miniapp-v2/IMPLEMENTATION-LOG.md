@@ -1248,8 +1248,8 @@ spinner and `加载中` over the page the user was on.
   screenshot. Then a cached tab is parked (`hide`, DOM and state intact) and
   every other page is disposed. `switchTab` on a cached tab is still a z-order
   change plus `onHide`/`onShow`, with nothing to show.
-- A fresh document (`switchTab` first visit, `navigateTo`, `redirectTo`,
-  `reLaunch`) raises the host loading: `onPageLoading` travels up the new
+- A fresh document (`switchTab` first visit, `redirectTo`, `reLaunch`) raises
+  the host loading: `onPageLoading` travels up the new
   `WechatRuntimeHost.Listener` and the platform-view channel (`onLoading`), and
   the page's first painted frame settles the frames and clears it
   (`onPagePainted` / `onPainted`). A 2.5 s fallback does the same if the page
@@ -1257,6 +1257,14 @@ spinner and `加载中` over the page the user was on.
 - A page that comes back from the stack (a cached tab, `navigateBack`) clears a
   loading that was still in flight, so a fast double-tap never leaves the
   spinner over a page that is already rendered.
+- A page pushed by `navigateTo` shows no loading: it slides in from the right
+  edge over 300 ms (ease-out), and the page underneath steps 30% to the left as
+  it arrives, the way a Cupertino push reads. `navigateBack` first re-shows the
+  target, then raises the popped page above it and slides it off to the right
+  before disposing it. The motion lives in the native view hosts (`slideIn`,
+  `parallax`, `slideOut`, `raise`), so the loading is reserved for the pages
+  that replace the document. `show` resets the transform, so a page that was
+  left shifted comes back at rest.
 - The entry page raises nothing: `MiniAppHostScreen` keeps its starting card
   (icon, name, orbit dot) until the host reports ready, and only draws the
   loading for pages opened after launch.

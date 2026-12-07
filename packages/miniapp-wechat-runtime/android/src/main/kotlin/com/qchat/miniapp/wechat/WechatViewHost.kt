@@ -5,6 +5,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -105,10 +107,78 @@ internal class WechatViewHost(
         runOnMain {
             val view = webView ?: return@runOnMain
             if (view.parent == null) parent.addView(view)
+            view.animate().cancel()
+            view.translationX = 0f
             view.setOnTouchListener { _, _ -> true }
             parent.bringChildToFront(view)
         }
     }
+
+    /** Slide this page in from the right edge, the way a push does. */
+    fun slideIn(durationMs: Long = 300L) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            view.animate().cancel()
+            view.visibility = android.view.View.VISIBLE
+            view.alpha = 1f
+            view.translationX = pageWidth(view)
+            view.animate()
+                .translationX(0f)
+                .setDuration(durationMs)
+                .setInterpolator(DecelerateInterpolator(1.4f))
+                .start()
+        }
+    }
+
+    /**
+     * Step this page to the left while the page above slides in. iOS pushes
+     * both pages; this is the same parallax, so the pair reads as one motion.
+     */
+    fun parallax(durationMs: Long = 300L) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            view.animate().cancel()
+            view.animate()
+                .translationX(-pageWidth(view) * 0.3f)
+                .setDuration(durationMs)
+                .setInterpolator(DecelerateInterpolator(1.4f))
+                .start()
+        }
+    }
+
+    /**
+     * Slide this page out to the right (a pop) and run [completion] once it is
+     * gone. The page underneath is already in place, so the pair reads as the
+     * pushed page leaving.
+     */
+    fun slideOut(durationMs: Long = 300L, completion: () -> Unit) {
+        runOnMain {
+            val view = webView
+            if (view == null) {
+                completion()
+                return@runOnMain
+            }
+            view.animate().cancel()
+            view.translationX = 0f
+            view.animate()
+                .translationX(pageWidth(view))
+                .setDuration(durationMs)
+                .setInterpolator(AccelerateInterpolator(1.4f))
+                .withEndAction { completion() }
+                .start()
+        }
+    }
+
+    /** Put this page above the others while it animates out. */
+    fun raise(parent: ViewGroup) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            parent.bringChildToFront(view)
+        }
+    }
+
+    private fun pageWidth(view: WebView): Float =
+        view.resources.displayMetrics.widthPixels.toFloat()
 
     /**
      * Bring a cached tab page back: restore its last frame, let it take touches
@@ -118,6 +188,8 @@ internal class WechatViewHost(
     fun show(parent: ViewGroup?) {
         runOnMain {
             val view = webView ?: return@runOnMain
+            view.animate().cancel()
+            view.translationX = 0f
             view.visibility = android.view.View.VISIBLE
             view.alpha = 1f
             view.setOnTouchListener(null)
