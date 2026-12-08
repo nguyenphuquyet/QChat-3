@@ -62,7 +62,7 @@ final class WechatMediaPicker: NSObject {
         presenter: UIViewController,
         complete: @escaping ([String: Any]) -> Void
     ) {
-        let begin = { [weak self] in
+        let begin: () -> Void = { [weak self] in
             self?.begin(request: request, presenter: presenter, complete: complete)
         }
         if Thread.isMainThread {
