@@ -16,6 +16,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 /**
@@ -58,9 +59,33 @@ internal class WechatViewHost(
         fun onPainted(webviewId: Int)
         fun onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         fun onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: List<Int>)
+
+        /**
+         * A native keyboard event (`onKeyboardValueChange`,
+         * `onKeyboardHeightChange`) for the service layer. It is delivered raw
+         * with this page's scalar webview id, which is the route `bindinput`
+         * listens on.
+         */
+        fun onKeyboardEvent(webviewId: Int, event: String, payload: JSONObject)
+
         fun onLog(line: String)
         fun onError(code: String, message: String)
     }
+
+    private val inputController = WechatInputController(
+        context = context,
+        webviewId = webviewId,
+        webViewProvider = { webView },
+        dispatcher = object : WechatInputController.Dispatcher {
+            override fun sendKeyboardEvent(event: String, payload: JSONObject) {
+                if (!disposed) listener.onKeyboardEvent(webviewId, event, payload)
+            }
+
+            override fun deliverToView(event: String, payload: Any?) {
+                deliver(event, payload)
+            }
+        },
+    )
 
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
@@ -87,11 +112,13 @@ internal class WechatViewHost(
         runOnMain {
             val view = webView ?: return@runOnMain
             if (view.parent == null) parent.addView(view)
+            inputController.onAttached(parent)
         }
     }
 
     fun detach() {
         runOnMain {
+            inputController.onPageHidden()
             val view = webView ?: return@runOnMain
             (view.parent as? ViewGroup)?.removeView(view)
         }
@@ -105,6 +132,7 @@ internal class WechatViewHost(
      */
     fun hold(parent: ViewGroup) {
         runOnMain {
+            inputController.onPageCovered()
             val view = webView ?: return@runOnMain
             if (view.parent == null) parent.addView(view)
             view.animate().cancel()
@@ -170,6 +198,7 @@ internal class WechatViewHost(
      */
     fun slideOut(durationMs: Long = 300L, completion: () -> Unit) {
         runOnMain {
+            inputController.onPageCovered()
             val view = webView
             if (view == null) {
                 completion()
@@ -257,6 +286,7 @@ internal class WechatViewHost(
      */
     fun hide() {
         runOnMain {
+            inputController.onPageHidden()
             val view = webView ?: return@runOnMain
             view.setOnTouchListener { _, _ -> true }
             view.alpha = 0f
@@ -440,6 +470,13 @@ internal class WechatViewHost(
         view.evaluateJavascript(script, null)
     }
 
+    /**
+     * Answer an `<input>` / `<textarea>` native API. Returns null for APIs the
+     * overlay does not own, so the bridge can keep its generic fallback.
+     */
+    fun handleInput(api: String, args: JSONObject): JSONObject? =
+        if (INPUT_APIS.contains(api)) inputController.handle(api, args) else null
+
     /** Resolve a view→native `WeixinJSBridge.invoke` callback. */
     fun invokeCallback(callbackId: String, result: Any?) {
         if (disposed || callbackId.isEmpty()) return
@@ -454,6 +491,7 @@ internal class WechatViewHost(
         if (disposed) return
         disposed = true
         runOnMain {
+            inputController.dispose()
             pendingDeliveries.clear()
             webView?.let { view ->
                 try {
@@ -686,6 +724,21 @@ internal class WechatViewHost(
     internal companion object {
         const val VIEW_PAGE = "view.html"
         const val VIEW_BRIDGE = "qchatWechatView"
+
+        /** The APIs the native input overlay owns. */
+        val INPUT_APIS = setOf(
+            "insertInput",
+            "updateInput",
+            "removeInput",
+            "showKeyboard",
+            "hideKeyboard",
+            "getSelectedTextRange",
+            "setKeyboardValue",
+            "insertTextArea",
+            "updateTextArea",
+            "removeTextArea",
+            "focusInput",
+        )
 
         /**
          * Events that carry page data: the view cannot paint real content

@@ -29,7 +29,14 @@ final class WechatNativeDispatcher {
         self.navigation = navigation
     }
 
-    func dispatch(api: String, argsJson: String?) -> [String: Any] {
+    /// Answer one bridge call.
+    ///
+    /// A `nil` result means "pending": the base library keeps the caller's
+    /// callback and the answer arrives later through
+    /// `WechatServiceHost.invokeCallback` (service side) or
+    /// `WechatViewHost.invokeCallback` (view side). The media pickers are the
+    /// only APIs that answer asynchronously; everything else answers here.
+    func dispatch(api: String, argsJson: String?) -> [String: Any]? {
         let args = WechatJson.parseObject(argsJson) ?? [:]
         let key = args["key"] as? String ?? ""
         let data = args["data"] is NSNull ? nil : args["data"]

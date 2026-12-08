@@ -40,7 +40,17 @@ internal class WechatServiceHost(
 ) {
     interface Listener {
         fun onReady()
-        fun onInvoke(api: String, argsJson: String, callbackId: String): String
+
+        /**
+         * Answer one `WeixinJSCore.invokeHandler` call.
+         *
+         * A non-null string is parsed by the base library and resolves the
+         * caller's callback immediately. Null means the answer will arrive
+         * later through [invokeCallback]; the library keeps the callback
+         * pending because its own `v()` ignores `undefined`.
+         */
+        fun onInvoke(api: String, argsJson: String, callbackId: String): String?
+
         fun onPublish(event: String, payload: Any?, webviewIds: List<Int>)
         fun onLog(line: String)
         fun onError(code: String, message: String)
@@ -170,15 +180,69 @@ internal class WechatServiceHost(
      */
     fun deliver(event: String, payload: Any?, webviewIds: List<Int>) {
         if (disposed) return
+        deliverWithIds(event, payload, webviewIds.joinToString(",", "[", "]"))
+    }
+
+    /**
+     * Deliver one event to a single client id.
+     *
+     * The keyboard route (`Me.n` in `WAService.js`) reads the third
+     * `subscribeHandler` argument as a scalar, unlike the publish route that
+     * takes an id list. Passing `1` rather than `[1]` is what makes
+     * `onKeyboardValueChange` reach `bindinput` and `onKeyboardHeightChange`
+     * reach `bindkeyboardheightchange`.
+     */
+    fun deliverScalar(event: String, payload: Any?, webviewId: Int) {
+        if (disposed) return
+        deliverWithIds(event, payload, webviewId.toString())
+    }
+
+    private fun deliverWithIds(event: String, payload: Any?, idsLiteral: String) {
         val eventLiteral = WechatJson.quote(event)
         val payloadLiteral = WechatJson.quote(WechatJson.scriptJson(payload))
-        val idsLiteral = WechatJson.quote(webviewIds.joinToString(",", "[", "]"))
+        val ids = WechatJson.quote(idsLiteral)
         val script = "(function(){var t=0;function a(){" +
             "try{if(window.__qchatServiceDeliver&&window.__qchatServiceDeliver(" +
-            "$eventLiteral,$payloadLiteral,$idsLiteral))return;}catch(e){}" +
+            "$eventLiteral,$payloadLiteral,$ids))return;}catch(e){}" +
             "if(++t<80)setTimeout(a,50);}a();})()"
         runOnMain {
             webView?.evaluateJavascript(script, null)
+        }
+    }
+
+    /**
+     * Resolve a pending `invokeHandler` call.
+     *
+     * `invokeHandler` is synchronous, so an async API (the media pickers) only
+     * returns the "pending" signal there and answers later here. The base
+     * library keeps the user callback in `o` and its service transport exposes
+     * `WeixinJSBridge.invokeCallbackHandler(id, result)`, which removes and
+     * calls it. The script retries for ~2 s because the transport is built
+     * asynchronously after the base library's first tick.
+     */
+    fun invokeCallback(callbackId: String, result: Any?) {
+        if (disposed || callbackId.isEmpty()) return
+        val script = "(function(){try{var b=window.WeixinJSBridge;" +
+            "if(b&&typeof b.invokeCallbackHandler==='function'){" +
+            "b.invokeCallbackHandler(${WechatJson.quote(callbackId)}," +
+            "${WechatJson.scriptJson(result)});return true;}" +
+            "return false;}catch(e){console.error(e);return false;}})()"
+        invokeCallbackRetry(script, 0)
+    }
+
+    private fun invokeCallbackRetry(script: String, attempt: Int) {
+        if (disposed) return
+        runOnMain {
+            if (disposed) return@runOnMain
+            val view = webView ?: return@runOnMain
+            view.evaluateJavascript(script) { value ->
+                if (value != "true" && attempt < INVOKE_CALLBACK_RETRIES) {
+                    main.postDelayed(
+                        { invokeCallbackRetry(script, attempt + 1) },
+                        INVOKE_CALLBACK_DELAY_MS,
+                    )
+                }
+            }
         }
     }
 
@@ -290,7 +354,7 @@ internal class WechatServiceHost(
 
     private inner class NativeServiceBridge {
         @JavascriptInterface
-        fun invokeHandler(api: String, argsJson: String, callbackId: String): String =
+        fun invokeHandler(api: String, argsJson: String, callbackId: String): String? =
             listener.onInvoke(api, argsJson, callbackId)
 
         @JavascriptInterface
@@ -312,6 +376,10 @@ internal class WechatServiceHost(
     private companion object {
         const val SERVICE_PAGE = "service.html"
         const val SERVICE_BRIDGE = "qchatWechatService"
+
+        /** 40 x 50 ms: long enough for a slow first boot, short enough to give up. */
+        const val INVOKE_CALLBACK_RETRIES = 39
+        const val INVOKE_CALLBACK_DELAY_MS = 50L
 
         fun notFound(): WebResourceResponse = WebResourceResponse(
             "text/plain",

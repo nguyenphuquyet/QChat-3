@@ -20,7 +20,15 @@ import JavaScriptCore
 final class WechatServiceHost {
     protocol Listener: AnyObject {
         func onReady()
-        func onInvoke(api: String, argsJson: String, callbackId: String) -> String
+
+        /// Answer one `WeixinJSCore.invokeHandler` call.
+        ///
+        /// A non-nil string is parsed by the base library and resolves the
+        /// caller's callback immediately. `nil` means the answer will arrive
+        /// later through `invokeCallback`; the library keeps the callback
+        /// pending because its own `v()` ignores `undefined`.
+        func onInvoke(api: String, argsJson: String, callbackId: String) -> String?
+
         func onPublish(event: String, payload: Any?, webviewIds: [Int])
         func onLog(line: String)
         func onError(code: String, message: String)
@@ -242,16 +250,48 @@ final class WechatServiceHost {
         }
     }
 
+    /// Resolve a pending `invokeHandler` call.
+    ///
+    /// `invokeHandler` is synchronous, so an async API (the media pickers)
+    /// returns the "pending" signal there and answers later here. The base
+    /// library keeps the user callback in `o` and its service transport
+    /// exposes `WeixinJSBridge.invokeCallbackHandler(id, result)`, which
+    /// removes and calls it. The script retries briefly because the transport
+    /// is built asynchronously after the base library's first tick.
+    func invokeCallback(callbackId: String, result: Any?) {
+        guard !callbackId.isEmpty else { return }
+        let script = "(function(){try{var b=window.WeixinJSBridge;" +
+            "if(b&&typeof b.invokeCallbackHandler==='function'){" +
+            "b.invokeCallbackHandler(\(WechatJson.quote(callbackId))," +
+            "\(WechatJson.scriptJson(result)));return true;}" +
+            "return false;}catch(e){return false;}})()"
+        queue.async { [weak self] in
+            self?.invokeCallbackRetry(script, attempt: 0)
+        }
+    }
+
+    private func invokeCallbackRetry(_ script: String, attempt: Int) {
+        guard !disposed, let context else { return }
+        context.exception = nil
+        if context.evaluateScript(script)?.toBool() == true {
+            return
+        }
+        guard attempt < 39 else { return }
+        queue.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.invokeCallbackRetry(script, attempt: attempt + 1)
+        }
+    }
+
     fileprivate func handleInvoke(
         api: String,
         argsJson: String,
         callbackId: String
-    ) -> String {
+    ) -> String? {
         listener?.onInvoke(
             api: api,
             argsJson: argsJson,
             callbackId: callbackId
-        ) ?? "{\"errMsg\":\"invokeHandler:fail\"}"
+        )
     }
 
     fileprivate func handlePublish(_ event: String, payloadJson: String, idsJson: String) {
@@ -511,7 +551,7 @@ final class WechatServiceHost {
 }
 
 @objc protocol WechatServiceNativeExport: JSExport {
-    func invokeHandler(_ api: String, _ argsJson: String, _ callbackId: String) -> String
+    func invokeHandler(_ api: String, _ argsJson: String, _ callbackId: String) -> String?
     func publishHandler(_ event: String, _ payloadJson: String, _ webviewIdsJson: String)
     func log(_ message: String)
 }
@@ -523,9 +563,8 @@ private final class ServiceNativeBridge: NSObject, WechatServiceNativeExport {
         self.host = host
     }
 
-    func invokeHandler(_ api: String, _ argsJson: String, _ callbackId: String) -> String {
+    func invokeHandler(_ api: String, _ argsJson: String, _ callbackId: String) -> String? {
         host?.handleInvoke(api: api, argsJson: argsJson, callbackId: callbackId)
-            ?? "{\"errMsg\":\"invokeHandler:fail\"}"
     }
 
     func publishHandler(_ event: String, _ payloadJson: String, _ webviewIdsJson: String) {

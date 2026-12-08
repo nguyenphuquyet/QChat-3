@@ -259,8 +259,8 @@ internal class WechatRuntimeBridge(
             )
         }
 
-        override fun onInvoke(api: String, argsJson: String, callbackId: String): String =
-            dispatch(api, argsJson, null).toString()
+        override fun onInvoke(api: String, argsJson: String, callbackId: String): String? =
+            dispatch(api, argsJson, null, callbackId)?.toString()
 
         override fun onPublish(event: String, payload: Any?, webviewIds: List<Int>) {
             handleServicePublish(event, payload, webviewIds)
@@ -328,8 +328,17 @@ internal class WechatRuntimeBridge(
             callbackId: String,
         ) {
             val view = views[webviewId]
-            val result = dispatch(api, argsJson, view)
-            view?.invokeCallback(callbackId, result)
+            val result = dispatch(api, argsJson, view, callbackId)
+            if (result != null) view?.invokeCallback(callbackId, result)
+        }
+
+        override fun onKeyboardEvent(
+            webviewId: Int,
+            event: String,
+            payload: JSONObject,
+        ) {
+            if (disposed) return
+            service?.deliverScalar(event, payload, webviewId)
         }
 
         override fun onPublish(
@@ -474,13 +483,33 @@ internal class WechatRuntimeBridge(
 
     // ---- native API dispatcher ---------------------------------------------
 
+    /**
+     * Answer one bridge call.
+     *
+     * A null result means "pending": the base library keeps the caller's
+     * callback, and the answer arrives later through
+     * [WechatServiceHost.invokeCallback] (service side) or
+     * [WechatViewHost.invokeCallback] (view side). The media pickers are the
+     * only APIs that answer asynchronously; everything else answers here.
+     */
     private fun dispatch(
         api: String,
         argsJson: String,
         view: WechatViewHost?,
-    ): JSONObject {
+        callbackId: String,
+    ): JSONObject? {
         val args = WechatJson.parseObject(argsJson) ?: JSONObject()
         val key = args.optString("key")
+
+        // `<input>` / `<textarea>` are edited in the native overlay, not the
+        // page DOM. A view-side call targets that page; a service-side call
+        // (identity input, `setKeyboardValue`) targets the page on top.
+        val inputView = view ?: topView()
+        inputView?.handleInput(api, args)?.let { return it }
+        if (api == "getSelectedTextRange" && inputView == null) {
+            return JSONObject().put("errMsg", "getSelectedTextRange:fail no focused input")
+        }
+
         return when (api) {
             "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api)
 
@@ -922,6 +951,12 @@ internal class WechatRuntimeBridge(
     }
 
     private fun viewFor(webviewId: Int): WechatViewHost? = views[webviewId]
+
+    /** The page on top of the stack, i.e. the one the keyboard belongs to. */
+    private fun topView(): WechatViewHost? {
+        val id = synchronized(stack) { stack.lastOrNull()?.webviewId ?: 0 }
+        return if (id == 0) null else views[id]
+    }
 
     private fun isCached(webviewId: Int): Boolean =
         synchronized(stack) { tabRouteIds.values.contains(webviewId) }

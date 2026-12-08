@@ -757,8 +757,11 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         )
     }
 
-    func onInvoke(api: String, argsJson: String, callbackId: String) -> String {
-        WechatJson.scriptJson(dispatcher.dispatch(api: api, argsJson: argsJson))
+    func onInvoke(api: String, argsJson: String, callbackId: String) -> String? {
+        guard let result = dispatcher.dispatch(api: api, argsJson: argsJson) else {
+            return nil
+        }
+        return WechatJson.scriptJson(result)
     }
 
     func onPublish(event: String, payload: Any?, webviewIds: [Int]) {
@@ -818,6 +821,7 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
         callbackId: String
     ) {
         let result = dispatcher.dispatch(api: api, argsJson: argsJson)
+        guard let result else { return }
         lock.lock()
         let view = views[webviewId]
         lock.unlock()
