@@ -105,6 +105,17 @@ internal class WechatRuntimeBridge(
     }
 
     /**
+     * `wx.createInnerAudioContext`, the background player, the recorder and the
+     * legacy voice APIs. The players and the recorder are real platform media
+     * objects; their state changes are published as `onAudioStateChange`,
+     * `onBackgroundAudioStateChange`, `onRecorderStateChange` and
+     * `onVoicePlayEnd`.
+     */
+    private val audio = WechatAudio(context, bundle.appId, permissions) { event, payload ->
+        service?.deliver(event, payload, emptyList())
+    }
+
+    /**
      * Camera operations waiting for the page's WebRTC component to answer.
      *
      * `createCameraContext().takePhoto()` reaches native as an `operateCamera`
@@ -211,6 +222,7 @@ internal class WechatRuntimeBridge(
         files.dispose()
         device.dispose()
         location.dispose()
+        audio.dispose()
     }
 
     // ---- interactive edge back ----------------------------------------------
@@ -635,6 +647,17 @@ internal class WechatRuntimeBridge(
             // update stream and the system map. These APIs ask the embedder for
             // `scope.userLocation` first and answer asynchronously afterwards.
             in WechatLocation.APIS -> location.handle(api, args) { result ->
+                if (view != null) {
+                    view.invokeCallback(callbackId, result)
+                } else {
+                    service?.invokeCallback(callbackId, result)
+                }
+            }
+
+            // Real audio: inner audio contexts, the background player, the
+            // recorder and the legacy voice APIs. The recorder asks for the
+            // microphone through the embedder before it opens the device.
+            in WechatAudio.APIS -> audio.handle(api, args) { result ->
                 if (view != null) {
                     view.invokeCallback(callbackId, result)
                 } else {

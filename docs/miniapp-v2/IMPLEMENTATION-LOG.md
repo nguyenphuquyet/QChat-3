@@ -1780,3 +1780,58 @@ The Android library manifest declares `ACCESS_FINE_LOCATION` and
 `CoreLocation`. `wx.chooseLocation` and `wx.choosePoi` are still
 `fail not supported`: a real place picker is a map UI, and this log will record
 it when that screen lands.
+
+## 23. Real audio: `InnerAudioContext`, the background player and the recorder
+
+Audio was the last client-owned block that still answered with a no-op. The Base
+Library serialises the player and recorder calls and waits for the native client
+to drive the platform media stack; the page WebView cannot. `WechatAudio.kt` /
+`WechatAudio.swift` now answer them with the real platform players and
+recorders:
+
+- **Inner audio.** `createAudioInstance` allocates one real player
+  (`MediaPlayer` on Android, `AVPlayer` on iOS) and returns its `audioId`.
+  `setAudioState` applies `src`, `startTime`, `volume`, `autoplay`, `loop`,
+  `playbackRate` and `paused`; `getAudioState` reads the live position,
+  duration and buffered range from the player; `operateAudio` performs
+  `play` / `pause` / `stop` / `seek`; `destroyAudioInstance` releases it. State
+  transitions are published as `onAudioStateChange` with `audioId`, `state`
+  (`waiting`, `canplay`, `play`, `pause`, `stop`, `seeking`, `seeked`, `ended`,
+  `error`), `currentTime`, `duration` and `buffered`. A broken `src` reports
+  `error` through the same event and answers the invoke normally; only a real
+  transport/decoder failure becomes `errCode`.
+- **Background audio.** `setBackgroundAudioState`, `getBackgroundAudioState`
+  and `operateBackgroundAudio` drive a second player; the legacy
+  `playBackgroundAudio` pair (`operateMusicPlayer`, `getMusicPlayerState`) uses
+  the same one and reports the legacy `status` (`0` idle, `1` paused, `2`
+  playing) with seconds. State transitions publish
+  `onBackgroundAudioStateChange`. On iOS the background player switches the
+  `AVAudioSession` to the `playback` category, and `UIBackgroundModes` now
+  declares `audio`, so playback continues while the app is backgrounded. On
+  Android the players take a `PARTIAL_WAKE_LOCK` (the manifest declares
+  `WAKE_LOCK`).
+- **Recorder.** `operateRecorder` records real files: AAC (`.m4a`) and AMR
+  (`.amr`) through `MediaRecorder` on Android and AAC (`.m4a`) through
+  `AVAudioRecorder` on iOS; WAV and PCM through a 16-bit `AudioRecord` capture
+  with a patched WAV header on Android, and WAV through `AVAudioRecorder` on
+  iOS. Formats a platform cannot encode answer `fail format not supported`
+  instead of producing an empty file. `start` / `pause` / `resume` / `stop`
+  publish `onRecorderStateChange`, and `stop` answers the invoke with the real
+  `tempFilePath` (under `wxfile://tmp`), `duration` and `fileSize`.
+- **Legacy voice.** `wx.startRecord` / `wx.stopRecord` use the same recorder;
+  `startRecord` answers only when the recording stops, with the `tempFilePath`,
+  `duration` and `fileSize`, which is WeChat's shape. `wx.playVoice`,
+  `wx.pauseVoice` and `wx.stopVoice` drive a dedicated voice player and publish
+  `onVoicePlayEnd` when a clip finishes.
+
+Recording asks the embedder for the microphone before it opens the device, so
+QChat's allow sheet and then the operating-system prompt run first; a refusal
+answers `fail auth deny`. The iOS inner player uses the `ambient` category so
+`obeyMuteSwitch` keeps the ring switch meaningful, while recording uses
+`playAndRecord`.
+
+Known gaps, recorded on purpose: there is no Android foreground service, so a
+background player can still be reclaimed by the system under memory pressure;
+there is no frame callback (the Base Library's `.onFrame` is best-effort); and
+`mp3` recording is not produced on any platform (it is a decoder-only format for
+both platform stacks).

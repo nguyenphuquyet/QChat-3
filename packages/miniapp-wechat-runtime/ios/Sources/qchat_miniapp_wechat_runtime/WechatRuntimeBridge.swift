@@ -82,6 +82,22 @@ final class WechatRuntimeBridge: NSObject {
         host?.deliver(event: event, payload: payload, webviewIds: [])
     }
 
+    /// Real audio: every `InnerAudioContext`, the background player, the
+    /// recorder and the legacy voice APIs. Playback and recording state changes
+    /// publish `onAudioStateChange`, `onBackgroundAudioStateChange`,
+    /// `onRecorderStateChange` and `onVoicePlayEnd` through the service channel.
+    /// Recording asks `permissions` for the microphone before opening the device.
+    private lazy var audio = WechatAudio(
+        appId: bundle.appId,
+        permission: permissions
+    ) { [weak self] event, payload in
+        guard let self else { return }
+        self.lock.lock()
+        let host = self.service
+        self.lock.unlock()
+        host?.deliver(event: event, payload: payload, webviewIds: [])
+    }
+
     /// `wx.request` / `wx.uploadFile` / `wx.downloadFile` never touch a DOM:
     /// the service realm invokes `create...Task` and waits for a
     /// `on...TaskStateChange` publish. This owns those real `URLSession` tasks
@@ -242,6 +258,7 @@ final class WechatRuntimeBridge: NSObject {
         dispatcher.dispose()
         device.dispose()
         location.dispose()
+        audio.dispose()
     }
 
     private var isDisposed: Bool {
@@ -891,6 +908,12 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         // `scope.userLocation` first and answer asynchronously afterwards.
         if WechatLocation.apis.contains(api) {
             return .answered(location.handle(api: api, args: args, complete: complete))
+        }
+        // Real audio: inner audio contexts, the background player, the recorder
+        // and the legacy voice APIs. Recording asks the embedder for the
+        // microphone before it opens the device.
+        if WechatAudio.apis.contains(api) {
+            return .answered(audio.handle(api: api, args: args, complete: complete))
         }
         switch api {
         case "operateCamera":

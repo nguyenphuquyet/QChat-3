@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- The background audio player keeps the CPU awake while the phone is
+         locked, like WeChat's background music player. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- `wx.getLocation`, `wx.getFuzzyLocation` and the continuous
          `wx.startLocationUpdate` read the real device. The precise fix needs

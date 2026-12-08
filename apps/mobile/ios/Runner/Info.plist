@@ -69,6 +69,10 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<!-- The Mini Program background music player keeps playing while the
+		     app is backgrounded, like WeChat's `wx.getBackgroundAudioManager`;
+		     `WechatAudio` activates the `playback` audio session for it. -->
+		<string>audio</string>
 	</array>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<true/>
