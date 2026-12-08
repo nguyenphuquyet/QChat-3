@@ -33,6 +33,7 @@ internal class WechatRuntimeBridge(
     private val assets: WechatRuntimeAssets,
     private val listener: Listener,
     private val container: ViewGroup?,
+    private val permissions: WechatPermissionHandler? = null,
 ) {
     interface Listener {
         fun onLog(line: String)
@@ -66,6 +67,34 @@ internal class WechatRuntimeBridge(
     // pages. Iteration is weakly consistent, which is what the relay wants.
     private val views = java.util.concurrent.ConcurrentHashMap<Int, WechatViewHost>()
     private val stack = ArrayList<PageEntry>()
+
+    /**
+     * Camera operations waiting for the page's WebRTC component to answer.
+     *
+     * `createCameraContext().takePhoto()` reaches native as an `operateCamera`
+     * invoke. The page owns the stream (a `<video>` fed by `getUserMedia`), so
+     * the bridge forwards the operation to that page and keeps the caller's
+     * `invokeHandler` callback id here until the page publishes
+     * `onOperateCameraCallback`.
+     *
+     * The real-device runtime does not allocate a `cid`: only the DevTools
+     * branch (`W.gm`) does. The operation and its answer both carry the
+     * component's `cameraId`, so operations are queued per camera and answered
+     * in order.
+     */
+    private data class PendingCameraOperation(
+        val callbackId: String,
+        val type: String,
+    )
+
+    private val cameraOperations =
+        java.util.concurrent.ConcurrentHashMap<
+            String,
+            java.util.concurrent.ConcurrentLinkedQueue<PendingCameraOperation>
+        >()
+
+    /** The page that currently owns each inserted `<camera>`. */
+    private val cameraPages = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     /**
      * Tab pages stay alive after `switchTab`, exactly like WeChat: their
@@ -128,6 +157,8 @@ internal class WechatRuntimeBridge(
             retiring.clear()
             for (view in views.values) view.dispose()
             views.clear()
+            cameraPages.clear()
+            cameraOperations.clear()
             loadingId = 0
             loadingToken += 1
             (container as? WechatPageContainer)?.edgeBackListener = null
@@ -333,15 +364,6 @@ internal class WechatRuntimeBridge(
             if (result != null) view?.invokeCallback(callbackId, result)
         }
 
-        override fun onKeyboardEvent(
-            webviewId: Int,
-            event: String,
-            payload: JSONObject,
-        ) {
-            if (disposed) return
-            service?.deliverScalar(event, payload, webviewId)
-        }
-
         override fun onPublish(
             webviewId: Int,
             event: String,
@@ -381,6 +403,18 @@ internal class WechatRuntimeBridge(
             } else {
                 "custom_event_$event"
             }
+            if (event == "cameraInserted") {
+                val cameraId = (payload as? JSONObject)
+                    ?.opt("cameraId")?.toString().orEmpty()
+                if (cameraId.isNotEmpty()) cameraPages[cameraId] = webviewId
+            } else if (event == "cameraRemoved") {
+                val cameraId = (payload as? JSONObject)
+                    ?.opt("cameraId")?.toString().orEmpty()
+                if (cameraId.isNotEmpty()) cameraPages.remove(cameraId)
+            }
+            if (name == "custom_event_onOperateCameraCallback") {
+                answerCameraOperation(payload)
+            }
             val ids = if (webviewIds.isEmpty()) listOf(webviewId) else webviewIds
             service?.deliver(name, payload, ids)
         }
@@ -402,6 +436,7 @@ internal class WechatRuntimeBridge(
                 route = entry.route,
                 firstPage = entry.webviewId == 1,
                 listener = viewListener,
+                permissions = permissions,
             )
             views[entry.webviewId] = view
             // The entry page is covered by the host's starting card until it
@@ -502,14 +537,9 @@ internal class WechatRuntimeBridge(
         val args = WechatJson.parseObject(argsJson) ?: JSONObject()
         val key = args.optString("key")
 
-        // `<input>` / `<textarea>` are edited in the native overlay, not the
-        // page DOM. A view-side call targets that page; a service-side call
-        // (identity input, `setKeyboardValue`) targets the page on top.
-        val inputView = view ?: topView()
-        inputView?.handleInput(api, args)?.let { return it }
-        if (api == "getSelectedTextRange" && inputView == null) {
-            return JSONObject().put("errMsg", "getSelectedTextRange:fail no focused input")
-        }
+        // `<input>` / `<textarea>` are real DOM controls in the page: the web
+        // component set handles them entirely inside the WebView, so no native
+        // input API reaches this dispatcher.
 
         return when (api) {
             "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api)
@@ -569,6 +599,24 @@ internal class WechatRuntimeBridge(
 
             "access", "accessSync" -> JSONObject().put("errMsg", "$api:ok")
 
+            // `<camera>` runs on `getUserMedia` inside the page. The camera
+            // context's operations are forwarded to that page and answered
+            // from its `onOperateCameraCallback` publish, so `takePhoto` and
+            // the recorder produce real files instead of an immediate `ok`.
+            "operateCamera" -> operateCamera(args, callbackId)
+
+            "base64ToTempFilePath" -> base64ToTempFilePath(args)
+
+            // WeChat's permission sheet for a Mini Program scope. The camera
+            // and microphone scopes go through the embedder's dialog; the
+            // WebView asks for the operating-system permission when the page
+            // actually opens the device.
+            "authorize" -> authorize(args, callbackId)
+
+            "getSetting" -> JSONObject()
+                .put("errMsg", "getSetting:ok")
+                .put("authSetting", JSONObject())
+
             "getPermissionBytes" -> JSONObject()
                 .put("errMsg", "getPermissionBytes:ok")
                 .put("data", JSONArray())
@@ -604,6 +652,212 @@ internal class WechatRuntimeBridge(
 
             else -> JSONObject().put("errMsg", "$api:ok")
         }
+    }
+
+    // ---- camera -------------------------------------------------------------
+
+    /**
+     * Forward a `wx.createCameraContext()` operation to the page that owns the
+     * stream.
+     *
+     * The page's `<camera>` component is the one holding the `getUserMedia`
+     * track, so `takePhoto`/`startRecord`/`stopRecord` are executed there and
+     * answered through `onOperateCameraCallback`. Returning null keeps the
+     * caller's `invokeHandler` callback pending until that publish arrives.
+     */
+    private fun operateCamera(args: JSONObject, callbackId: String): JSONObject? {
+        val type = args.optString("type")
+        val cameraId = args.opt("cameraId")?.toString().orEmpty()
+        if (cameraId.isEmpty()) {
+            return JSONObject().put("errMsg", "operateCamera:fail no camera")
+        }
+        // Prefer the page that published `cameraInserted` for this id; a page
+        // covered by a `navigateTo` still owns its camera context. Fall back to
+        // the visible page for an operation that raced the insert event.
+        val target = cameraPages[cameraId]?.let { views[it] } ?: topView()
+            ?: return JSONObject().put("errMsg", "operateCamera:fail no camera")
+        when (type) {
+            "takePhoto", "startRecord", "stopRecord" -> {
+                cameraOperations
+                    .computeIfAbsent(cameraId) {
+                        java.util.concurrent.ConcurrentLinkedQueue<PendingCameraOperation>()
+                    }
+                    .add(PendingCameraOperation(callbackId = callbackId, type = type))
+                target.deliver("operateCamera", args)
+                return null
+            }
+            "listenFrameChange", "closeFrameChange" ->
+                // The web target streams frames inside the page and cannot put
+                // an ImageBitmap across the JSON bridge. Say so instead of
+                // answering `ok` while never calling the listener.
+                return JSONObject().put("errMsg", "operateCamera:fail not supported")
+
+            else -> {
+                target.deliver("operateCamera", args)
+                return JSONObject().put("errMsg", "operateCamera:ok")
+            }
+        }
+    }
+
+    /**
+     * Resolve a forwarded camera operation from the page's publish.
+     *
+     * The runtime's completion funnel (`Z` in `WAService.js`) is called with the
+     * invoke name — `operateCamera` — and only routes the answer to `success`
+     * when `errMsg` starts with `operateCamera:ok`. The operation's own name
+     * (`takePhoto:ok`, ...) is the DevTools path, which does not go through that
+     * funnel, so it must not be used here.
+     */
+    private fun answerCameraOperation(payload: Any?) {
+        val data = payload as? JSONObject ?: return
+        val cameraId = data.opt("cameraId")?.toString().orEmpty()
+        val queue = cameraOperations[cameraId] ?: return
+        val operation = queue.poll() ?: return
+        if (queue.isEmpty()) cameraOperations.remove(cameraId, queue)
+        val result = JSONObject()
+        when (operation.type) {
+            "startRecord" -> result.put("errMsg", "operateCamera:ok")
+
+            "takePhoto" -> {
+                val image = decodeBase64(data.optString("imageData"))
+                val path = image?.let { writeTempFile(it, "jpg") }
+                if (image == null || path == null) {
+                    result.put("errMsg", "operateCamera:fail encode failed")
+                } else {
+                    result.put("errMsg", "operateCamera:ok")
+                    result.put("tempImagePath", path)
+                    imageSize(image)?.let { (width, height) ->
+                        result.put("width", width).put("height", height)
+                    }
+                }
+            }
+
+            "stopRecord" -> {
+                val video = decodeBase64(data.optString("videoData"))
+                val videoPath = video?.let { writeTempFile(it, videoExtension(it)) }
+                val thumb = decodeBase64(data.optString("imageData"))
+                    ?.let { writeTempFile(it, "jpg") }
+                if (videoPath == null) {
+                    result.put("errMsg", "operateCamera:fail encode failed")
+                } else {
+                    result.put("errMsg", "operateCamera:ok")
+                    result.put("tempVideoPath", videoPath)
+                    if (thumb != null) result.put("tempThumbPath", thumb)
+                }
+            }
+
+            else -> result.put("errMsg", "operateCamera:ok")
+        }
+        service?.invokeCallback(operation.callbackId, result)
+    }
+
+    /**
+     * `base64ToTempFilePath`: what the runtime calls after a web camera capture
+     * to turn the data URL body into a real temp file. It is also a public API
+     * on the web target, so both paths share this implementation.
+     */
+    private fun base64ToTempFilePath(args: JSONObject): JSONObject {
+        val bytes = decodeBase64(args.optString("base64Data"))
+        val fileType = args.optString("fileType").ifEmpty { "jpg" }
+        val path = bytes?.let { writeTempFile(it, fileExtension(fileType)) }
+        return if (path == null) {
+            JSONObject().put("errMsg", "base64ToTempFilePath:fail invalid base64")
+        } else {
+            JSONObject()
+                .put("errMsg", "base64ToTempFilePath:ok")
+                .put("tempFilePath", path)
+        }
+    }
+
+    /**
+     * `wx.authorize` for the two scopes this host can actually grant. Every
+     * other scope is answered `ok` — the base library keeps them for APIs the
+     * host does not implement, and refusing here would break unrelated flows.
+     */
+    private fun authorize(args: JSONObject, callbackId: String): JSONObject? {
+        val permission = when (args.optString("scope")) {
+            "scope.camera" -> WechatPermissionHandler.CAMERA
+            "scope.record" -> WechatPermissionHandler.MICROPHONE
+            else -> null
+        } ?: return JSONObject().put("errMsg", "authorize:ok")
+        val handler = permissions
+            ?: return JSONObject().put("errMsg", "authorize:fail no permission handler")
+        handler.request(permission) { granted ->
+            service?.invokeCallback(
+                callbackId,
+                if (granted) {
+                    JSONObject().put("errMsg", "authorize:ok")
+                } else {
+                    JSONObject().put("errMsg", "authorize:fail auth deny")
+                },
+            )
+        }
+        return null
+    }
+
+    private fun decodeBase64(data: String): ByteArray? {
+        if (data.isEmpty()) return null
+        // The web camera posts a full data URL for some captures and the bare
+        // body for others; both reach the same temp file.
+        val body = if (data.startsWith("data:")) {
+            val comma = data.indexOf(',')
+            if (comma < 0) return null else data.substring(comma + 1)
+        } else {
+            data
+        }
+        if (body.isEmpty()) return null
+        return try {
+            android.util.Base64.decode(body, android.util.Base64.DEFAULT)
+                .takeIf { it.isNotEmpty() }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** Write bytes under the temp prefix and return the page-origin URL. */
+    private fun writeTempFile(bytes: ByteArray, extension: String): String {
+        val name = "camera-${java.util.UUID.randomUUID()}.$extension"
+        val dir = WechatRuntimeAssets.tempDir(context)
+        java.io.File(dir, name).writeBytes(bytes)
+        return WechatRuntimeAssets.tempUrl(name)
+    }
+
+    private fun imageSize(bytes: ByteArray): Pair<Int, Int>? {
+        val options = android.graphics.BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        return if (options.outWidth > 0) options.outWidth to options.outHeight else null
+    }
+
+    /**
+     * `stopRecord` hands back the recorder's mime result, not its name: WebM on
+     * Chromium, MP4 on WebKit. The temp file's extension drives the MIME type
+     * the page's asset loader serves, so sniff the EBML magic instead of
+     * assuming one container.
+     */
+    private fun videoExtension(bytes: ByteArray): String =
+        if (bytes.size >= 4 &&
+            bytes[0] == 0x1A.toByte() &&
+            bytes[1] == 0x45.toByte() &&
+            bytes[2] == 0xDF.toByte() &&
+            bytes[3] == 0xA3.toByte()
+        ) {
+            "webm"
+        } else {
+            "mp4"
+        }
+
+    private fun fileExtension(fileType: String): String = when (fileType) {
+        "jpg", "jpeg" -> "jpg"
+        "png" -> "png"
+        "webm" -> "webm"
+        "mp4" -> "mp4"
+        "wav" -> "wav"
+        "mp3" -> "mp3"
+        "json" -> "json"
+        "txt" -> "txt"
+        else -> fileType.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "bin" }
     }
 
     private fun systemInfo(api: String): JSONObject {
@@ -987,6 +1241,7 @@ internal class WechatRuntimeBridge(
     /** Main thread only. Forget a view and tear it down. */
     private fun dropView(webviewId: Int, view: WechatViewHost) {
         if (views[webviewId] === view) views.remove(webviewId)
+        cameraPages.entries.removeIf { it.value == webviewId }
         view.dispose()
     }
 

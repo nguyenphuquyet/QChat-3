@@ -155,6 +155,31 @@ final class WechatRuntimeAssets {
         return directory
     }
 
+    /// Write bytes under [tempPrefix] and return their page-origin URL.
+    ///
+    /// `takePhoto`, `stopRecord` and `base64ToTempFilePath` all end here: the
+    /// page reads the file back through `<image>`, `<video>` or `wx.getFileSystemManager`,
+    /// so it must be reachable on the document's own origin.
+    static func writeTempFile(_ data: Data, fileExtension ext: String) -> URL? {
+        guard !data.isEmpty else { return nil }
+        let suffix = sanitizedExtension(ext)
+        let name = "camera-\(UUID().uuidString).\(suffix)"
+        let file = tempDirectory().appendingPathComponent(name)
+        do {
+            try data.write(to: file, options: .atomic)
+        } catch {
+            return nil
+        }
+        return tempURL(name)
+    }
+
+    /// Keep an extension from a caller-supplied file type inside the temp
+    /// directory: letters and digits only, or `bin` for anything else.
+    static func sanitizedExtension(_ ext: String) -> String {
+        let cleaned = ext.lowercased().filter { $0.isLetter || $0.isNumber }
+        return cleaned.isEmpty ? "bin" : cleaned
+    }
+
     private static func url(host: String, path: String) -> URL? {
         var components = URLComponents()
         components.scheme = scheme

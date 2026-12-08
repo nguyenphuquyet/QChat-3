@@ -122,7 +122,10 @@ struct WechatBundle {
     /// `src/service-host.ts` writes the same shape; the fields the official
     /// libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are
     /// explicit so the webview path is selected.
-    func wxConfig(platform: String = "ios") -> [String: Any] {
+    func wxConfig(
+        platform: String = "ios",
+        systemPlatform: String? = nil
+    ) -> [String: Any] {
         var pageConfig: [String: Any] = [:]
         for route in pages {
             pageConfig["\(route).html"] = ["window": window]
@@ -164,7 +167,7 @@ struct WechatBundle {
                 "pixelRatio": 3,
                 "windowWidth": 390,
                 "windowHeight": 844,
-                "platform": platform
+                "platform": systemPlatform ?? platform
             ] as [String: Any],
             "theme": ["theme": "light"],
             "window": window

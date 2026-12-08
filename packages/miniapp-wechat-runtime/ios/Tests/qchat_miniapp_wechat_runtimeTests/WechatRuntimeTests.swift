@@ -95,6 +95,15 @@ final class WechatRuntimeTests: XCTestCase {
         XCTAssertEqual(config["platform"] as? String, "ios")
         XCTAssertEqual(config["SDKVersion"] as? String, "2.25.3")
 
+        // The view realm runs the web target while the page still reports the
+        // real operating system, exactly like WeChat on a phone.
+        let viewConfig = bundle.wxConfig(platform: "devtools", systemPlatform: "ios")
+        XCTAssertEqual(viewConfig["platform"] as? String, "devtools")
+        XCTAssertEqual(
+            (viewConfig["system"] as? [String: Any])?["platform"] as? String,
+            "ios"
+        )
+
         // `tabBar` has to reach the view runtime or the custom tab bar is never
         // mounted, and the real page JSON carries `usingComponents`.
         XCTAssertEqual(bundle.tabBar?["custom"] as? Bool, true)

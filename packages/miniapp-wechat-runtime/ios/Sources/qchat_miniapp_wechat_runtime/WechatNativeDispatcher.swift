@@ -122,6 +122,40 @@ final class WechatNativeDispatcher {
         case "getPermissionBytes":
             return ["errMsg": "getPermissionBytes:ok", "data": []]
 
+        case "getSetting":
+            // The scopes this host can grant are asked again through
+            // `authorize` and the page permission sheet, so the setting map is
+            // empty: reporting a stale grant would let the runtime skip the
+            // prompt after the user revoked it in system settings.
+            return [
+                "errMsg": "getSetting:ok",
+                "authSetting": [String: Any]()
+            ]
+
+        // The runtime turns a web capture's data URL body into a real temp
+        // file. It is also a public API on the web target, so both paths share
+        // this implementation.
+        case "base64ToTempFilePath":
+            let base64 = args["base64Data"] as? String ?? ""
+            let fileType = args["fileType"] as? String ?? "jpg"
+            let encoded = Self.stripDataURLPrefix(base64)
+            guard let bytes = Data(
+                base64Encoded: encoded,
+                options: .ignoreUnknownCharacters
+            ), !bytes.isEmpty else {
+                return ["errMsg": "base64ToTempFilePath:fail invalid base64"]
+            }
+            guard let url = WechatRuntimeAssets.writeTempFile(
+                bytes,
+                fileExtension: fileType
+            ) else {
+                return ["errMsg": "base64ToTempFilePath:fail write failed"]
+            }
+            return [
+                "errMsg": "base64ToTempFilePath:ok",
+                "tempFilePath": url.absoluteString
+            ]
+
         // The media APIs answer asynchronously: the base library keeps the
         // callback, a system picker runs, and the result resolves the pending
         // call through `complete`.
@@ -271,6 +305,14 @@ final class WechatNativeDispatcher {
                 bottom: Double(bottom)
             )
         }
+    }
+
+    /// Accept both a bare base64 body and a full `data:<mime>;base64,` URL.
+    static func stripDataURLPrefix(_ text: String) -> String {
+        guard text.hasPrefix("data:"), let comma = text.firstIndex(of: ",") else {
+            return text
+        }
+        return String(text[text.index(after: comma)...])
     }
 
     private static func delta(_ value: Any?) -> Int {

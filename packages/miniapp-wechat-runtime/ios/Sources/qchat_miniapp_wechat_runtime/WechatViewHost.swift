@@ -38,6 +38,10 @@ final class WechatViewHost: NSObject {
     private let route: String
     private let firstPage: Bool
     private weak var listener: Listener?
+    /// The embedder's allow/deny sheet and operating-system authorization. The
+    /// page's `<camera>` opens the device through WebKit, so the view's
+    /// `WKUIDelegate` asks this before the stream starts.
+    private let permissions: WechatPermissionHandler?
 
     private var webView: WKWebView?
     private var schemeHandler: WechatRuntimeSchemeHandler?
@@ -57,7 +61,8 @@ final class WechatViewHost: NSObject {
         webviewId: Int,
         route: String,
         firstPage: Bool,
-        listener: Listener
+        listener: Listener,
+        permissions: WechatPermissionHandler? = nil
     ) {
         self.bundle = bundle
         self.assets = assets
@@ -65,6 +70,7 @@ final class WechatViewHost: NSObject {
         self.route = route
         self.firstPage = firstPage
         self.listener = listener
+        self.permissions = permissions
         super.init()
     }
 
@@ -393,9 +399,17 @@ final class WechatViewHost: NSObject {
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.suppressesIncrementalRendering = false
+        // `<camera>` is a real `<video>` playing a `getUserMedia` stream, and
+        // `<video>` itself must be able to start from `autoplay` or from a
+        // scripted `play()`. The default user-gesture gate left the preview
+        // black because the play happened after the tap had been consumed.
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.allowsAirPlayForMediaPlayback = false
 
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
+        view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         // WeChat paints `window.backgroundColor` behind the page from the first
@@ -433,7 +447,15 @@ final class WechatViewHost: NSObject {
     // MARK: - Host page
 
     private func html() -> String {
-        var config = bundle.wxConfig(platform: "ios")
+        // The view realm runs the base library's web target (`devtools`), which
+        // renders `<input>`, `<textarea>` and `<camera>` as real DOM/WebRTC
+        // elements inside the page. `system.platform` stays the real device so
+        // the page still sees Android/iOS, exactly like WeChat; only the
+        // renderer branch switches.
+        var config = bundle.wxConfig(
+            platform: Self.viewPlatform,
+            systemPlatform: Self.systemPlatform
+        )
         config["isFirstPage"] = firstPage
         var system = config["system"] as? [String: Any] ?? [:]
         system["pixelRatio"] = Double(metrics.scale)
@@ -496,6 +518,23 @@ final class WechatViewHost: NSObject {
         <style>html,body{margin:0;padding:0;background:\(bundle.pageBackground);touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
         <script>
         window.useGlobalJSBridge = true;
+        // The web target's `<camera>` calls the callback-style
+        // `navigator.getUserMedia`, which WebKit only exposes as
+        // `navigator.mediaDevices.getUserMedia`. The official IDE installs the
+        // same alias in its page preload; without it the camera component
+        // reports "开发者工具暂不支持 Camera 组件".
+        (function () {
+          if (typeof navigator.getUserMedia === 'function') { return; }
+          var media = navigator.mediaDevices;
+          if (!media || typeof media.getUserMedia !== 'function') { return; }
+          var getUserMedia = function (constraints, success, failure) {
+            media.getUserMedia(constraints).then(success).catch(failure);
+          };
+          navigator.getUserMedia = getUserMedia;
+          if (typeof navigator.webkitGetUserMedia !== 'function') {
+            navigator.webkitGetUserMedia = getUserMedia;
+          }
+        })();
         window.__webviewId__ = \(webviewId);
         window.__pageFrameStartTime__ = Date.now();
         window.__wxAppCode__ = window.__wxAppCode__ || {};
@@ -654,6 +693,10 @@ final class WechatViewHost: NSObject {
 
     private static let pageName = "view.html"
     private static let messageHandler = "qchatWechatView"
+    /// The renderer branch: the web target.
+    private static let viewPlatform = "devtools"
+    /// The real operating system the page reports through `system.platform`.
+    private static let systemPlatform = "ios"
 
     /// `#RGB` / `#RRGGBB` (already normalised) to a colour.
     static func pageColor(_ hex: String) -> UIColor {
@@ -781,5 +824,60 @@ extension WechatViewHost: WKNavigationDelegate {
             code: "view-load",
             message: "View \(webviewId) failed to load: \(error.localizedDescription)"
         )
+    }
+}
+
+// MARK: - WKUIDelegate
+
+extension WechatViewHost: WKUIDelegate {
+    /// WebKit's media-capture prompt for the page's `<camera>` / recorder.
+    ///
+    /// Every requested resource is resolved before the stream is granted,
+    /// because a partial grant would leave the camera silent (a `<camera>` with
+    /// `audio` gets both tracks in one request). The embedder shows WeChat's
+    /// allow sheet and asks for the operating-system permission; the decision
+    /// travels back once, on the main thread.
+    @available(iOS 15.0, *)
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        let camera = type == .camera || type == .cameraAndMicrophone
+        let microphone = type == .microphone || type == .cameraAndMicrophone
+        let required = (camera ? 1 : 0) + (microphone ? 1 : 0)
+        guard required > 0 else {
+            decisionHandler(.deny)
+            return
+        }
+        guard let handler = permissions else {
+            listener?.onLog(
+                line: "view[\(webviewId)]: no permission handler; media capture denied"
+            )
+            decisionHandler(.deny)
+            return
+        }
+
+        // Permission providers may answer on any thread; serialise the counter
+        // and the final decision on the main thread so the handler runs exactly
+        // once.
+        var remaining = required
+        var granted = true
+        let settle: (Bool) -> Void = { allowed in
+            DispatchQueue.main.async {
+                if !allowed { granted = false }
+                remaining -= 1
+                guard remaining <= 0 else { return }
+                decisionHandler(granted ? .grant : .deny)
+            }
+        }
+        if camera {
+            handler.request(permission: WechatPermission.camera, completion: settle)
+        }
+        if microphone {
+            handler.request(permission: WechatPermission.microphone, completion: settle)
+        }
     }
 }

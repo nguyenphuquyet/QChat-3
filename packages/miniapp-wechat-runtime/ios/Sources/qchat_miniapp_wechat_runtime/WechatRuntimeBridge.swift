@@ -1,6 +1,16 @@
 import Foundation
+import ImageIO
 import UIKit
 import WebKit
+
+/// Whether one of the host-owned APIs answered before the generic dispatcher.
+///
+/// `.answered(nil)` is a handled asynchronous API: the caller's callback stays
+/// pending until the page (camera) or the permission sheet answers it.
+private enum HostApiResult {
+    case notHandled
+    case answered([String: Any]?)
+}
 
 /// The native relay between the service `JSContext` and the page `WKWebView`s.
 ///
@@ -39,6 +49,7 @@ final class WechatRuntimeBridge: NSObject {
     private weak var listener: Listener?
     private weak var container: UIView?
     private let storage: WechatStorage
+    private let permissions: WechatPermissionHandler?
     private let lock = NSRecursiveLock()
     private lazy var dispatcher = WechatNativeDispatcher(
         bundle: bundle,
@@ -50,6 +61,26 @@ final class WechatRuntimeBridge: NSObject {
     private var service: WechatServiceHost?
     private var views: [Int: WechatViewHost] = [:]
     private var stack: [PageEntry] = []
+
+    /// Camera operations waiting for the page's WebRTC component to answer.
+    ///
+    /// `createCameraContext().takePhoto()` reaches native as an `operateCamera`
+    /// invoke. The page owns the stream (a `<video>` fed by `getUserMedia`), so
+    /// the bridge forwards the operation to that page and keeps the caller's
+    /// callback id here until the page publishes `onOperateCameraCallback`.
+    ///
+    /// The real-device runtime does not allocate a `cid`: only the DevTools
+    /// branch (`W.gm`) does. The operation and its answer both carry the
+    /// component's `cameraId`, so operations are queued per camera and answered
+    /// in order.
+    private struct PendingCameraOperation {
+        let type: String
+        let complete: ([String: Any]) -> Void
+    }
+
+    private var cameraOperations: [String: [PendingCameraOperation]] = [:]
+    /// The page that currently owns each inserted `<camera>`.
+    private var cameraPages: [String: Int] = [:]
     /// Tab pages stay alive after `switchTab`, exactly like WeChat: their
     /// WebView, DOM, scroll position and page instance survive, and switching
     /// back is a z-order change plus `onShow`, not a reload.
@@ -82,13 +113,15 @@ final class WechatRuntimeBridge: NSObject {
         bundle: WechatBundle,
         assets: WechatRuntimeAssets,
         listener: Listener,
-        container: UIView?
+        container: UIView?,
+        permissions: WechatPermissionHandler? = nil
     ) {
         self.bundle = bundle
         self.assets = assets
         self.listener = listener
         self.container = container
         self.storage = WechatStorage(appId: bundle.appId)
+        self.permissions = permissions
         super.init()
     }
 
@@ -140,6 +173,8 @@ final class WechatRuntimeBridge: NSObject {
         views.removeAll()
         stack.removeAll()
         tabRouteIds.removeAll()
+        cameraOperations.removeAll()
+        cameraPages.removeAll()
         let host = service
         service = nil
         lock.unlock()
@@ -266,7 +301,8 @@ final class WechatRuntimeBridge: NSObject {
                 webviewId: entry.webviewId,
                 route: entry.route,
                 firstPage: entry.webviewId == 1,
-                listener: self
+                listener: self,
+                permissions: permissions
             )
             lock.lock()
             if disposed {
@@ -507,6 +543,7 @@ final class WechatRuntimeBridge: NSObject {
         if views[webviewId] === view {
             views.removeValue(forKey: webviewId)
         }
+        cameraPages = cameraPages.filter { $0.value != webviewId }
         lock.unlock()
         view.dispose()
     }
@@ -776,11 +813,248 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
     }
 
     func onInvoke(api: String, argsJson: String, callbackId: String) -> String? {
-        let result = dispatcher.dispatch(api: api, argsJson: argsJson) { [weak self] result in
+        let complete: ([String: Any]) -> Void = { [weak self] result in
             self?.service?.invokeCallback(callbackId: callbackId, result: result)
         }
-        guard let result else { return nil }
-        return WechatJson.scriptJson(result)
+        switch handleHostApi(api: api, argsJson: argsJson, complete: complete) {
+        case let .answered(result):
+            guard let result else { return nil }
+            return WechatJson.scriptJson(result)
+
+        case .notHandled:
+            let result = dispatcher.dispatch(
+                api: api,
+                argsJson: argsJson,
+                complete: complete
+            )
+            guard let result else { return nil }
+            return WechatJson.scriptJson(result)
+        }
+    }
+
+    // MARK: - Host-owned APIs (camera, permission)
+
+    /// APIs the relay answers itself because they need the page views or the
+    /// embedder, which the generic dispatcher does not own.
+    private func handleHostApi(
+        api: String,
+        argsJson: String,
+        complete: @escaping ([String: Any]) -> Void
+    ) -> HostApiResult {
+        let args = WechatJson.parseObject(argsJson) ?? [:]
+        switch api {
+        case "operateCamera":
+            return .answered(operateCamera(args: args, complete: complete))
+        case "authorize":
+            return .answered(authorize(args: args, complete: complete))
+        default:
+            return .notHandled
+        }
+    }
+
+    /// Forward a `wx.createCameraContext()` operation to the page that owns the
+    /// stream.
+    ///
+    /// The page's `<camera>` component is the one holding the `getUserMedia`
+    /// track, so `takePhoto`/`startRecord`/`stopRecord` are executed there and
+    /// answered through `onOperateCameraCallback`. Returning nil keeps the
+    /// caller's callback pending until that publish arrives.
+    private func operateCamera(
+        args: [String: Any],
+        complete: @escaping ([String: Any]) -> Void
+    ) -> [String: Any]? {
+        let type = args["type"] as? String ?? ""
+        let cameraId = Self.cameraIdString(args["cameraId"])
+        guard !cameraId.isEmpty else {
+            return ["errMsg": "operateCamera:fail no camera"]
+        }
+        if type == "listenFrameChange" || type == "closeFrameChange" {
+            // The web target streams frames inside the page and cannot put an
+            // ImageBitmap across the JSON bridge. Say so instead of answering
+            // `ok` while never calling the listener.
+            return ["errMsg": "operateCamera:fail not supported"]
+        }
+
+        lock.lock()
+        // Prefer the page that published `cameraInserted` for this id; a page
+        // covered by a `navigateTo` still owns its camera context. Fall back to
+        // the visible page for an operation that raced the insert event.
+        let targetId = cameraPages[cameraId] ?? stack.last?.webviewId
+        let target = targetId.flatMap { views[$0] }
+        if target != nil,
+           type == "takePhoto" || type == "startRecord" || type == "stopRecord" {
+            cameraOperations[cameraId, default: []].append(
+                PendingCameraOperation(type: type, complete: complete)
+            )
+        }
+        lock.unlock()
+
+        guard let target else {
+            return ["errMsg": "operateCamera:fail no camera"]
+        }
+        target.deliver(event: "operateCamera", payload: args)
+        switch type {
+        case "takePhoto", "startRecord", "stopRecord":
+            return nil
+        default:
+            return ["errMsg": "operateCamera:ok"]
+        }
+    }
+
+    /// Resolve a forwarded camera operation from the page's publish.
+    ///
+    /// The runtime's completion funnel (`Z` in `WAService.js`) is called with
+    /// the invoke name — `operateCamera` — and only routes the answer to
+    /// `success` when `errMsg` starts with `operateCamera:ok`. The operation's
+    /// own name (`takePhoto:ok`, ...) is the DevTools path, which does not go
+    /// through that funnel, so it must not be used here.
+    private func answerCameraOperation(_ payload: Any?) {
+        guard let data = payload as? [String: Any] else { return }
+        let cameraId = Self.cameraIdString(data["cameraId"])
+        guard !cameraId.isEmpty else { return }
+
+        lock.lock()
+        guard var queue = cameraOperations[cameraId], !queue.isEmpty else {
+            lock.unlock()
+            return
+        }
+        let operation = queue.removeFirst()
+        if queue.isEmpty {
+            cameraOperations.removeValue(forKey: cameraId)
+        } else {
+            cameraOperations[cameraId] = queue
+        }
+        lock.unlock()
+
+        let result: [String: Any]
+        switch operation.type {
+        case "startRecord":
+            result = ["errMsg": "operateCamera:ok"]
+
+        case "takePhoto":
+            let image = Self.decodeBase64(data["imageData"] as? String)
+            let url = image.flatMap {
+                WechatRuntimeAssets.writeTempFile($0, fileExtension: "jpg")
+            }
+            if let image, let url {
+                var answer: [String: Any] = [
+                    "errMsg": "operateCamera:ok",
+                    "tempImagePath": url.absoluteString
+                ]
+                if let size = Self.imageSize(image) {
+                    answer["width"] = size.width
+                    answer["height"] = size.height
+                }
+                result = answer
+            } else {
+                result = ["errMsg": "operateCamera:fail encode failed"]
+            }
+
+        case "stopRecord":
+            let video = Self.decodeBase64(data["videoData"] as? String)
+            let videoURL = video.flatMap {
+                WechatRuntimeAssets.writeTempFile(
+                    $0,
+                    fileExtension: Self.videoExtension($0)
+                )
+            }
+            let thumb = Self.decodeBase64(data["imageData"] as? String)
+            let thumbURL = thumb.flatMap {
+                WechatRuntimeAssets.writeTempFile($0, fileExtension: "jpg")
+            }
+            if let videoURL {
+                var answer: [String: Any] = [
+                    "errMsg": "operateCamera:ok",
+                    "tempVideoPath": videoURL.absoluteString
+                ]
+                if let thumbURL {
+                    answer["tempThumbPath"] = thumbURL.absoluteString
+                }
+                result = answer
+            } else {
+                result = ["errMsg": "operateCamera:fail encode failed"]
+            }
+
+        default:
+            result = ["errMsg": "operateCamera:ok"]
+        }
+        operation.complete(result)
+    }
+
+    /// `wx.authorize` for the two scopes this host can actually grant. Every
+    /// other scope is answered `ok` — the base library keeps them for APIs the
+    /// host does not implement, and refusing here would break unrelated flows.
+    private func authorize(
+        args: [String: Any],
+        complete: @escaping ([String: Any]) -> Void
+    ) -> [String: Any]? {
+        let permission: String
+        switch args["scope"] as? String ?? "" {
+        case "scope.camera":
+            permission = WechatPermission.camera
+        case "scope.record":
+            permission = WechatPermission.microphone
+        default:
+            return ["errMsg": "authorize:ok"]
+        }
+        guard let permissions else {
+            return ["errMsg": "authorize:fail no permission handler"]
+        }
+        permissions.request(permission: permission) { granted in
+            complete([
+                "errMsg": granted ? "authorize:ok" : "authorize:fail auth deny"
+            ])
+        }
+        return nil
+    }
+
+    // MARK: - Camera helpers
+
+    private static func cameraIdString(_ value: Any?) -> String {
+        switch value {
+        case let text as String:
+            return text
+        case let number as NSNumber:
+            return number.stringValue
+        default:
+            return ""
+        }
+    }
+
+    /// Accept both a bare base64 body and a full `data:<mime>;base64,` URL.
+    private static func decodeBase64(_ text: String?) -> Data? {
+        guard var text, !text.isEmpty else { return nil }
+        if text.hasPrefix("data:"), let comma = text.firstIndex(of: ",") {
+            text = String(text[text.index(after: comma)...])
+        }
+        guard let data = Data(base64Encoded: text, options: .ignoreUnknownCharacters),
+              !data.isEmpty else {
+            return nil
+        }
+        return data
+    }
+
+    private static func imageSize(_ data: Data) -> (width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                as? [String: Any],
+              let width = properties[kCGImagePropertyPixelWidth as String] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight as String] as? NSNumber,
+              width.intValue > 0, height.intValue > 0 else {
+            return nil
+        }
+        return (width.intValue, height.intValue)
+    }
+
+    /// `stopRecord` hands back the recorder's mime result, not its name: WebM on
+    /// Chromium, MP4 on WebKit. The temp file's extension drives the MIME type
+    /// the page's scheme handler serves, so sniff the EBML magic instead of
+    /// assuming one container.
+    private static func videoExtension(_ data: Data) -> String {
+        let magic: [UInt8] = [0x1A, 0x45, 0xDF, 0xA3]
+        guard data.count >= magic.count else { return "mp4" }
+        let head = Array(data.prefix(magic.count))
+        return head == magic ? "webm" : "mp4"
     }
 
     func onPublish(event: String, payload: Any?, webviewIds: [Int]) {
@@ -839,18 +1113,25 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
         argsJson: String,
         callbackId: String
     ) {
-        let result = dispatcher.dispatch(api: api, argsJson: argsJson) { [weak self] result in
+        let complete: ([String: Any]) -> Void = { [weak self] result in
             guard let self else { return }
-            self.lock.lock()
-            let view = self.views[webviewId]
-            self.lock.unlock()
-            view?.invokeCallback(callbackId, result: result)
+            self.viewFor(webviewId)?.invokeCallback(callbackId, result: result)
         }
-        guard let result else { return }
-        lock.lock()
-        let view = views[webviewId]
-        lock.unlock()
-        view?.invokeCallback(callbackId, result: result)
+        switch handleHostApi(api: api, argsJson: argsJson, complete: complete) {
+        case let .answered(result):
+            if let result {
+                viewFor(webviewId)?.invokeCallback(callbackId, result: result)
+            }
+        case .notHandled:
+            let result = dispatcher.dispatch(
+                api: api,
+                argsJson: argsJson,
+                complete: complete
+            )
+            if let result {
+                viewFor(webviewId)?.invokeCallback(callbackId, result: result)
+            }
+        }
     }
 
     func onPublish(
@@ -861,6 +1142,26 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
     ) {
         guard !isDisposed else { return }
 
+        let baseName = event.hasPrefix("custom_event_")
+            ? String(event.dropFirst("custom_event_".count))
+            : event
+        if baseName == "cameraInserted" {
+            let cameraId = Self.cameraIdString((payload as? [String: Any])?["cameraId"])
+            if !cameraId.isEmpty {
+                lock.lock()
+                cameraPages[cameraId] = webviewId
+                lock.unlock()
+            }
+        } else if baseName == "cameraRemoved" {
+            let cameraId = Self.cameraIdString((payload as? [String: Any])?["cameraId"])
+            if !cameraId.isEmpty {
+                lock.lock()
+                cameraPages.removeValue(forKey: cameraId)
+                lock.unlock()
+            }
+        } else if baseName == "onOperateCameraCallback" {
+            answerCameraOperation(payload)
+        }
         if event == "jsbridge:SYNC" || event == "custom_event_jsbridge:SYNC" {
             // Register this webview with the service message channel. WAService
             // keys every outbound publish by client id and flushes a client's

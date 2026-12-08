@@ -83,7 +83,10 @@ internal data class WechatBundle(
      * libraries branch on (`renderer`, `clientDebug`, `wmpfDirectInvokeJs`) are
      * explicit so the webview path is selected.
      */
-    fun wxConfig(platform: String = "android"): JSONObject {
+    fun wxConfig(
+        platform: String = "android",
+        systemPlatform: String = platform,
+    ): JSONObject {
         val pageConfig = JSONObject()
         for (route in pages) {
             pageConfig.put("$route.html", JSONObject().put("window", window))
@@ -131,7 +134,7 @@ internal data class WechatBundle(
                 .put("pixelRatio", 3)
                 .put("windowWidth", 390)
                 .put("windowHeight", 844)
-                .put("platform", platform),
+                .put("platform", systemPlatform),
         )
         config.put("theme", JSONObject().put("theme", "light"))
         config.put("window", window)

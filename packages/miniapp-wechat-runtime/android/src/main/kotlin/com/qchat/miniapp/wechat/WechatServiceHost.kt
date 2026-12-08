@@ -178,23 +178,15 @@ internal class WechatServiceHost(
      * Deliver a service event. The script retries for ~4 s because the base
      * library builds `WeixinJSBridge` asynchronously after its first tick.
      */
+    /**
+     * Deliver one event to the service.
+     *
+     * `webviewIds` is the publish route's id list. The base library's message
+     * transport keys each client's queue by those ids.
+     */
     fun deliver(event: String, payload: Any?, webviewIds: List<Int>) {
         if (disposed) return
         deliverWithIds(event, payload, webviewIds.joinToString(",", "[", "]"))
-    }
-
-    /**
-     * Deliver one event to a single client id.
-     *
-     * The keyboard route (`Me.n` in `WAService.js`) reads the third
-     * `subscribeHandler` argument as a scalar, unlike the publish route that
-     * takes an id list. Passing `1` rather than `[1]` is what makes
-     * `onKeyboardValueChange` reach `bindinput` and `onKeyboardHeightChange`
-     * reach `bindkeyboardheightchange`.
-     */
-    fun deliverScalar(event: String, payload: Any?, webviewId: Int) {
-        if (disposed) return
-        deliverWithIds(event, payload, webviewId.toString())
     }
 
     private fun deliverWithIds(event: String, payload: Any?, idsLiteral: String) {

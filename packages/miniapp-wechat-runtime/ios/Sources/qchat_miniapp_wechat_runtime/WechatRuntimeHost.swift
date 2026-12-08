@@ -37,13 +37,20 @@ public final class WechatRuntimeHost {
     private let bundleRoot: URL
     private let appId: String
     private let version: String
+    private let permissions: WechatPermissionHandler?
     private weak var listener: Listener?
     private var bridge: WechatRuntimeBridge?
 
-    public init(bundleRoot: URL, appId: String, version: String) {
+    public init(
+        bundleRoot: URL,
+        appId: String,
+        version: String,
+        permissions: WechatPermissionHandler? = nil
+    ) {
         self.bundleRoot = bundleRoot
         self.appId = appId
         self.version = version
+        self.permissions = permissions
     }
 
     /// Runtime-type probe used by the launcher before choosing a host. Never
@@ -89,7 +96,8 @@ public final class WechatRuntimeHost {
             bundle: bundle,
             assets: assets,
             listener: self,
-            container: container
+            container: container,
+            permissions: permissions
         )
         bridge = created
         created.start()

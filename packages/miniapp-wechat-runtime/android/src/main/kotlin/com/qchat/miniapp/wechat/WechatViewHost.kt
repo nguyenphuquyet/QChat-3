@@ -9,6 +9,7 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -32,6 +33,18 @@ import java.io.ByteArrayInputStream
  * It never renders components itself: `WAWebview.js` builds the tree from the
  * service's `COMPONENT_DEF` / `vdSync` stream.
  *
+ * The page runs the base library's **web** component set: `__wxConfig.platform`
+ * is `"devtools"` while `system.platform` stays the real device platform. That
+ * is what the official runtime's own web/IDE target uses, and it is the only
+ * mode where every component is a real browser implementation instead of a
+ * native `<embed>` placeholder:
+ *
+ * - `<input>` / `<textarea>` are real DOM controls, so the operating system's
+ *   keyboard, IME, selection handles and autofill work;
+ * - `<camera>` is a `<video>` fed by `getUserMedia` and `takePhoto` is a canvas
+ *   capture;
+ * - `<video>`, `<canvas>` and the rest stay in the document.
+ *
  * Every view→service publish is stamped with this webview id, and all inbound
  * publishes are buffered until the base library's `jsbridge:SYNC` has been
  * answered with `jsbridge:ACK`. Deliveries that arrive before `onPageFinished`
@@ -46,6 +59,7 @@ internal class WechatViewHost(
     private val route: String,
     private val firstPage: Boolean,
     private val listener: Listener,
+    private val permissions: WechatPermissionHandler? = null,
 ) {
     interface Listener {
         fun onCreated(webviewId: Int, view: WebView)
@@ -60,32 +74,9 @@ internal class WechatViewHost(
         fun onInvoke(webviewId: Int, api: String, argsJson: String, callbackId: String)
         fun onPublish(webviewId: Int, event: String, payload: Any?, webviewIds: List<Int>)
 
-        /**
-         * A native keyboard event (`onKeyboardValueChange`,
-         * `onKeyboardHeightChange`) for the service layer. It is delivered raw
-         * with this page's scalar webview id, which is the route `bindinput`
-         * listens on.
-         */
-        fun onKeyboardEvent(webviewId: Int, event: String, payload: JSONObject)
-
         fun onLog(line: String)
         fun onError(code: String, message: String)
     }
-
-    private val inputController = WechatInputController(
-        context = context,
-        webviewId = webviewId,
-        webViewProvider = { webView },
-        dispatcher = object : WechatInputController.Dispatcher {
-            override fun sendKeyboardEvent(event: String, payload: JSONObject) {
-                if (!disposed) listener.onKeyboardEvent(webviewId, event, payload)
-            }
-
-            override fun deliverToView(event: String, payload: Any?) {
-                deliver(event, payload)
-            }
-        },
-    )
 
     private val main = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
@@ -112,13 +103,11 @@ internal class WechatViewHost(
         runOnMain {
             val view = webView ?: return@runOnMain
             if (view.parent == null) parent.addView(view)
-            inputController.onAttached(parent)
         }
     }
 
     fun detach() {
         runOnMain {
-            inputController.onPageHidden()
             val view = webView ?: return@runOnMain
             (view.parent as? ViewGroup)?.removeView(view)
         }
@@ -132,7 +121,6 @@ internal class WechatViewHost(
      */
     fun hold(parent: ViewGroup) {
         runOnMain {
-            inputController.onPageCovered()
             val view = webView ?: return@runOnMain
             if (view.parent == null) parent.addView(view)
             view.animate().cancel()
@@ -198,7 +186,6 @@ internal class WechatViewHost(
      */
     fun slideOut(durationMs: Long = 300L, completion: () -> Unit) {
         runOnMain {
-            inputController.onPageCovered()
             val view = webView
             if (view == null) {
                 completion()
@@ -286,7 +273,6 @@ internal class WechatViewHost(
      */
     fun hide() {
         runOnMain {
-            inputController.onPageHidden()
             val view = webView ?: return@runOnMain
             view.setOnTouchListener { _, _ -> true }
             view.alpha = 0f
@@ -316,7 +302,11 @@ internal class WechatViewHost(
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
-        settings.mediaPlaybackRequiresUserGesture = true
+        // `<camera>` is a real `<video>` playing a `getUserMedia` stream, and
+        // `<video>` itself must be able to start from `autoplay` or from a
+        // scripted `play()`. The default user-gesture gate left the preview
+        // black because the play happened after the tap had been consumed.
+        settings.mediaPlaybackRequiresUserGesture = false
         settings.textZoom = 100
         settings.safeBrowsingEnabled = true
         view.isHorizontalScrollBarEnabled = false
@@ -361,6 +351,47 @@ internal class WechatViewHost(
                     )
                 }
                 return true
+            }
+
+            /**
+             * `getUserMedia` from the page's `<camera>` / camera context.
+             *
+             * The permission dialog is the embedder's: WeChat shows an
+             * allow/deny sheet for the Mini Program before the system prompt.
+             * Every requested resource is resolved before the request is
+             * granted, because a partial grant would leave the camera stream
+             * silent on the audio track.
+             */
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val picture = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                val sound = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                if (!picture && !sound) {
+                    request.deny()
+                    return
+                }
+                val handler = permissions
+                if (handler == null) {
+                    listener.onLog(
+                        "view[$webviewId]: no permission handler; camera denied",
+                    )
+                    request.deny()
+                    return
+                }
+                val remaining = java.util.concurrent.atomic.AtomicInteger(
+                    (if (picture) 1 else 0) + (if (sound) 1 else 0),
+                )
+                val granted = java.util.concurrent.atomic.AtomicBoolean(true)
+                val settle: (Boolean) -> Unit = { allowed ->
+                    if (!allowed) granted.set(false)
+                    if (remaining.decrementAndGet() == 0) {
+                        runOnMain {
+                            if (disposed) return@runOnMain
+                            if (granted.get()) request.grant(request.resources) else request.deny()
+                        }
+                    }
+                }
+                if (picture) handler.request(WechatPermissionHandler.CAMERA, settle)
+                if (sound) handler.request(WechatPermissionHandler.MICROPHONE, settle)
             }
         }
         view.webViewClient = object : WebViewClient() {
@@ -474,13 +505,6 @@ internal class WechatViewHost(
         view.evaluateJavascript(script, null)
     }
 
-    /**
-     * Answer an `<input>` / `<textarea>` native API. Returns null for APIs the
-     * overlay does not own, so the bridge can keep its generic fallback.
-     */
-    fun handleInput(api: String, args: JSONObject): JSONObject? =
-        if (INPUT_APIS.contains(api)) inputController.handle(api, args) else null
-
     /** Resolve a view→native `WeixinJSBridge.invoke` callback. */
     fun invokeCallback(callbackId: String, result: Any?) {
         if (disposed || callbackId.isEmpty()) return
@@ -495,7 +519,6 @@ internal class WechatViewHost(
         if (disposed) return
         disposed = true
         runOnMain {
-            inputController.dispose()
             pendingDeliveries.clear()
             webView?.let { view ->
                 try {
@@ -530,7 +553,14 @@ internal class WechatViewHost(
     }
 
     private fun viewHtml(): String {
-        val config = bundle.wxConfig(platform = "android")
+        // The page runs the base library's web target. `system.platform` stays
+        // the real device platform so `getSystemInfo`-style values read by the
+        // page runtime are not "devtools"; only the component selection (input,
+        // textarea, camera, video) follows the web target.
+        val config = bundle.wxConfig(
+            platform = VIEW_PLATFORM,
+            systemPlatform = SYSTEM_PLATFORM,
+        )
         config.put("isFirstPage", firstPage)
         val metrics = context.resources.displayMetrics
         val density = if (metrics.density > 0f) metrics.density else 1f
@@ -577,6 +607,29 @@ internal class WechatViewHost(
             <style>html,body{margin:0;padding:0;background:${bundle.pageBackground};touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
             <script>
             window.useGlobalJSBridge = true;
+            // The web target's `<camera>` calls the callback-style
+            // `navigator.getUserMedia`, which Chromium only exposes as
+            // `navigator.mediaDevices.getUserMedia`. The official IDE installs
+            // the same alias in its page preload; without it the camera
+            // component reports "开发者工具暂不支持 Camera 组件".
+            (function () {
+              if (typeof navigator.getUserMedia === 'function') return;
+              var media = navigator.mediaDevices;
+              if (media && typeof media.getUserMedia === 'function') {
+                navigator.getUserMedia = function (constraints, success, failure) {
+                  media.getUserMedia(constraints).then(success, failure);
+                };
+                return;
+              }
+              var legacy = navigator.webkitGetUserMedia ||
+                navigator.mozGetUserMedia ||
+                navigator.msGetUserMedia;
+              if (legacy) {
+                navigator.getUserMedia = function (constraints, success, failure) {
+                  legacy.call(navigator, constraints, success, failure);
+                };
+              }
+            })();
             window.__webviewId__ = $webviewId;
             window.__pageFrameStartTime__ = Date.now();
             window.__wxAppCode__ = window.__wxAppCode__ || {};
@@ -729,20 +782,17 @@ internal class WechatViewHost(
         const val VIEW_PAGE = "view.html"
         const val VIEW_BRIDGE = "qchatWechatView"
 
-        /** The APIs the native input overlay owns. */
-        val INPUT_APIS = setOf(
-            "insertInput",
-            "updateInput",
-            "removeInput",
-            "showKeyboard",
-            "hideKeyboard",
-            "getSelectedTextRange",
-            "setKeyboardValue",
-            "insertTextArea",
-            "updateTextArea",
-            "removeTextArea",
-            "focusInput",
-        )
+        /**
+         * The platform the base library reports inside the page. The view
+         * runtime reads it once, at module load, through `wx.getPlatform()`,
+         * and every component registry, `<input>`/`<textarea>`, `<camera>`,
+         * `<video>`/`<canvas>` and the navigation chrome picks its
+         * implementation from it. `devtools` is the browser component set.
+         */
+        const val VIEW_PLATFORM = "devtools"
+
+        /** What the page sees as the device it is running on. */
+        const val SYSTEM_PLATFORM = "android"
 
         /**
          * Events that carry page data: the view cannot paint real content

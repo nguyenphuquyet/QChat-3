@@ -31,6 +31,7 @@ class WechatRuntimeHost(
     private val bundleRoot: File,
     private val appId: String,
     private val version: String,
+    private val permissions: WechatPermissionHandler? = null,
 ) {
     interface Listener {
         fun onLog(line: String)
@@ -105,6 +106,7 @@ class WechatRuntimeHost(
             assets = assets,
             listener = runtimeListener,
             container = container,
+            permissions = permissions,
         )
         bridge = created
         created.start()
