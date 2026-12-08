@@ -329,6 +329,99 @@ internal class WechatServiceHost(
             })();
             </script>
             <script src="$serviceUrl"></script>
+            <script>
+            // `read`/`readSync` hand the caller's ArrayBuffer to the native
+            // layer through shared memory, so the base library's success
+            // handler does not copy a `data` field (`readSync` even wraps the
+            // caller's own buffer: `{bytesRead, arrayBuffer}`). The JSON bridge
+            // cannot write into a JS ArrayBuffer, so this shim asks a private
+            // native method for the bytes and copies them into the buffer the
+            // caller already owns. It runs before the Mini Program's code.
+            (function () {
+              var installed = false;
+              function decodeBase64(text) {
+                try {
+                  var binary = window.atob(text || '');
+                  var bytes = new Uint8Array(binary.length);
+                  for (var i = 0; i < binary.length; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                  }
+                  return bytes;
+                } catch (error) {
+                  return new Uint8Array(0);
+                }
+              }
+              function fill(args) {
+                var target = args && args.arrayBuffer;
+                if (!target || typeof target.byteLength !== 'number') return null;
+                if (Object.prototype.toString.call(target) !== '[object ArrayBuffer]') return null;
+                var core = window.WeixinJSCore;
+                if (!core || typeof core.invokeHandler !== 'function') return null;
+                var raw;
+                try {
+                  // `WeixinJSCore.invokeHandler` serialises `args` itself, so the
+                  // object is passed as-is.
+                  raw = core.invokeHandler(
+                    'qchatFsRead',
+                    {
+                      fd: String(args.fd),
+                      position: typeof args.position === 'number' ? args.position : null,
+                      length: typeof args.length === 'number' ? args.length : 0,
+                      offset: typeof args.offset === 'number' ? args.offset : 0
+                    },
+                    ''
+                  );
+                } catch (error) {
+                  return null;
+                }
+                if (!raw || raw.errMsg !== 'qchatFsRead:ok') return null;
+                var bytes = decodeBase64(raw.base64);
+                var offset = Number(args.offset) || 0;
+                var room = Math.max(0, target.byteLength - offset);
+                var count = Math.min(Number(raw.bytesRead) || 0, bytes.length, room);
+                if (count > 0) {
+                  new Uint8Array(target, offset, count).set(bytes.subarray(0, count));
+                }
+                return { bytesRead: count, arrayBuffer: target };
+              }
+              function install() {
+                if (installed) return true;
+                var api = window.wx;
+                if (!api || typeof api.getFileSystemManager !== 'function') return false;
+                var manager;
+                try {
+                  manager = api.getFileSystemManager();
+                } catch (error) {
+                  return false;
+                }
+                if (!manager) return false;
+                installed = true;
+                var readSync = manager.readSync;
+                manager.readSync = function (args) {
+                  var done = fill(args);
+                  if (done) return done;
+                  return readSync.apply(this, arguments);
+                };
+                var read = manager.read;
+                manager.read = function (args) {
+                  var done = fill(args);
+                  if (done) {
+                    if (args && typeof args.success === 'function') args.success(done);
+                    if (args && typeof args.complete === 'function') args.complete(done);
+                    return;
+                  }
+                  return read.apply(this, arguments);
+                };
+                return true;
+              }
+              if (!install()) {
+                var tries = 0;
+                var timer = setInterval(function () {
+                  if (install() || ++tries > 200) clearInterval(timer);
+                }, 10);
+              }
+            })();
+            </script>
             <script src="$appServiceUrl"></script>
             </head>
             <body></body>

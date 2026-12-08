@@ -18,6 +18,14 @@ final class WechatRuntimeAssets {
     /// `https://appassets.androidplatform.net/wechat-tmp/` paths.
     static let tempPrefix = "wechat-tmp/"
 
+    /// The Mini Program's own sandbox (`wxfile://usr`), served on the page
+    /// origin so a WXML `<image src="wxfile://usr/...">` can be rewritten to a
+    /// URL WebKit loads through the page scheme handler.
+    static let userPrefix = "wechat-user/"
+
+    static var tempPagePrefix: String { "\(scheme)://\(hostHost)/\(tempPrefix)" }
+    static var userPagePrefix: String { "\(scheme)://\(hostHost)/\(userPrefix)" }
+
     static let serviceFile = "WAService.js"
     static let viewFile = "WAWebview.js"
     static let versionFile = "WAVersion.json"

@@ -395,6 +395,13 @@ final class WechatViewHost: NSObject {
             schemeHandler,
             forURLScheme: WechatRuntimeAssets.scheme
         )
+        // `wxfile://usr/...` / `wxfile://tmp/...` are the URLs the Base
+        // Library gives components; serving them through the same handler keeps
+        // images and media on a real URL instead of a blocked unknown scheme.
+        configuration.setURLSchemeHandler(
+            schemeHandler,
+            forURLScheme: "wxfile"
+        )
         configuration.userContentController.add(self, name: Self.messageHandler)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
@@ -509,6 +516,7 @@ final class WechatViewHost: NSObject {
         scripts += "<script src=\"\(webviewURL)\"></script>"
         scripts += "<script>\(pageInit(wxssKey: wxssKey, wxmlKey: wxmlKey, hasPageWxss: hasPageWxss))</script>"
 
+        let fileBase = "\(WechatRuntimeAssets.scheme)://\(WechatRuntimeAssets.hostHost)/"
         return """
         <!doctype html>
         <html>
@@ -518,6 +526,63 @@ final class WechatViewHost: NSObject {
         <style>html,body{margin:0;padding:0;background:\(bundle.pageBackground);touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
         <script>
         window.useGlobalJSBridge = true;
+        // `WAWebview.js` rewrites a local source to the historical
+        // `http://wxfile.open.weixin.qq.com/...` alias before loading it into an
+        // `Image`/`<video>`. iOS cannot intercept that http host, so map the
+        // alias back onto the page origin, where the scheme handler serves the
+        // sandbox. Detached `new Image()` objects never reach a DOM observer, so
+        // the `src` setter itself is wrapped.
+        (function () {
+          var source = 'http://wxfile.open.weixin.qq.com';
+          var user = '\(fileBase)\(WechatRuntimeAssets.userPrefix)';
+          var temp = '\(fileBase)\(WechatRuntimeAssets.tempPrefix)';
+          function rewrite(value) {
+            if (typeof value !== 'string' || value.indexOf(source) !== 0) { return value; }
+            if (value === source + '/usr') { return user; }
+            if (value.indexOf(source + '/usr/') === 0) {
+              return user + value.slice((source + '/usr/').length);
+            }
+            if (value === source + '/tmp') { return temp; }
+            if (value.indexOf(source + '/tmp/') === 0) {
+              return temp + value.slice((source + '/tmp/').length);
+            }
+            return value;
+          }
+          window.__qchatFileURL = rewrite;
+          function patchSrc(proto) {
+            if (!proto) { return; }
+            var descriptor = Object.getOwnPropertyDescriptor(proto, 'src');
+            if (!descriptor || typeof descriptor.set !== 'function'
+                || typeof descriptor.get !== 'function') { return; }
+            try {
+              Object.defineProperty(proto, 'src', {
+                configurable: true,
+                enumerable: descriptor.enumerable,
+                get: descriptor.get,
+                set: function (value) { descriptor.set.call(this, rewrite(value)); }
+              });
+            } catch (error) {}
+          }
+          patchSrc(window.HTMLImageElement && HTMLImageElement.prototype);
+          patchSrc(window.HTMLMediaElement && HTMLMediaElement.prototype);
+          patchSrc(window.HTMLSourceElement && HTMLSourceElement.prototype);
+          if (Element.prototype.setAttribute) {
+            var setAttribute = Element.prototype.setAttribute;
+            Element.prototype.setAttribute = function (name, value) {
+              var key = String(name).toLowerCase();
+              if (key === 'src' || key === 'poster' || key === 'href') {
+                value = rewrite(value);
+              } else if (key === 'style' && typeof value === 'string'
+                  && value.indexOf(source) >= 0) {
+                value = value.split(source + '/usr/').join(user)
+                  .split(source + '/tmp/').join(temp)
+                  .split(source + '/usr').join(user)
+                  .split(source + '/tmp').join(temp);
+              }
+              return setAttribute.call(this, name, value);
+            };
+          }
+        })();
         // The web target's `<camera>` calls the callback-style
         // `navigator.getUserMedia`, which WebKit only exposes as
         // `navigator.mediaDevices.getUserMedia`. The official IDE installs the

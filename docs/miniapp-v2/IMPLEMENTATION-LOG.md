@@ -1542,3 +1542,103 @@ Known limits:
 
 CI compiles both hosts; the request/upload/download flows themselves still need
 a device run against a local server.
+
+## 19. Real file system: `wx.getFileSystemManager()` and `wx.saveFile`
+
+The file system used to be fake: `stat`/`access` answered `ok` with an empty
+`stats`, every other manager call fell through to the generic `"$api:ok"`
+fallback, and no path existed on disk. Apps that wrote a config file, cached an
+asset or listed a directory either crashed on the missing answer or silently
+lost the data.
+
+Both hosts now own a real per-app sandbox:
+
+```
+Android:  <filesDir>/wechat-fs/<appId>/usr/       -> wxfile://usr  (USER_DATA_PATH)
+          <filesDir>/wechat-fs/<appId>/usr/saved/  -> wx.saveFile destinations
+          <cacheDir>/wechat-tmp/                   -> wxfile://tmp  (shared with media)
+iOS:      <Application Support>/wechat-fs/<appId>/usr/  -> wxfile://usr
+          <Application Support>/wechat-fs/<appId>/usr/saved/
+          <caches>/wechat-tmp/                     -> wxfile://tmp
+```
+
+`__wxConfig.env.USER_DATA_PATH` is `wxfile://usr` on both hosts, so the Base
+Library's own `miniprogramLog/` and `__plugins__/` directories resolve through
+the same manager it hands to the app.
+
+The Base Library keeps the whole API surface, the parameter validation and the
+permission rules in JavaScript; it calls one native invoke per operation, and
+`Z()` reads the `errMsg` prefix to decide success. `WechatFileSystem.kt` /
+`WechatFileSystem.swift` therefore answer exactly those invokes:
+
+- `readFile(Sync)`, `writeFile(Sync)`, `appendFile` / `fs_appendFile(Sync)`,
+  `mkdir(Sync)`, `rmdir(Sync)`, `readdir(Sync)`, `access(Sync)`,
+  `unlink(Sync)`, `stat(Sync)`, `copyFile` / `fs_copyFile(Sync)`, `rename` /
+  `fs_rename(Sync)`, `getFileInfo`.
+- `saveFile(Sync)`, `getSavedFileList`, `getSavedFileInfo`, `removeSavedFile`
+  (only files inside `usr/saved/` can be listed or removed).
+- Descriptors: `open(Sync)`, `close(Sync)`, `fstat(Sync)`, `truncate(Sync)`,
+  `ftruncate(Sync)`, `read(Sync)`, `write(Sync)`. Open flags `r r+ w w+ a a+
+  wx wx+ ax ax+ as as+` are parsed; `w` truncates, `a` seeks to the end and `x`
+  fails on an existing file.
+
+Reply shapes match what `WAService.js` reads:
+
+- `openSync` returns the descriptor as a **string** (`fd`), and every descriptor
+  call accepts that same string.
+- `stat`/`fstat` put `mode`, `size`, `lastAccessedTime`, `lastModifiedTime`,
+  `isDirectory`, `isFile` at the top level of the reply.
+- `readdirSync` uses the `files` key; `saveFile*` uses `savedFilePath`;
+  `getSavedFileList` uses `fileList` (`filePath`, `createTime`, `size`).
+- Every failure starts with `<api>:fail` (missing file, directory, invalid fd,
+  invalid flag, permission denied), so the app gets a real error instead of a
+  fake success.
+
+`read`/`readSync` were the one call the JSON bridge could not express. The Base
+Library hands the caller's `ArrayBuffer` to native code and assumes native wrote
+into it through shared memory: the success handler for `readSync` returns
+`{bytesRead, arrayBuffer}` without copying anything. A JSON reply cannot write
+into a JS `ArrayBuffer`, so the service host installs a tiny shim between
+`WAService.js` and `app-service.js`: it calls a private native method,
+`qchatFsRead`, which answers `{bytesRead, base64}`; the shim decodes the bytes
+(JavaScriptCore has no `atob`, so it carries a small decoder) and copies them
+into the typed array the caller already owns. Both the async and the sync
+wrappers are replaced; a call without an `arrayBuffer` falls through to the
+stock implementation.
+
+Paths:
+
+- `wxfile://usr/...` and `wxfile://tmp/...` are mapped into the sandbox.
+- Page-origin temp URLs (`https://appassets.androidplatform.net/wechat-tmp/...`,
+  `qchat-wechat://host/wechat-tmp/...`) are accepted as temp paths, so a picked
+  or downloaded file can be saved/read with no translation call.
+- `http://wxfile.open.weixin.qq.com/usr|tmp/...`, the alias `WAWebview.js`
+  rewrites local image sources to, resolves to the same files.
+- Every path is percent-decoded and canonicalised, and `..`, absolute paths,
+  backslashes and NUL are rejected after resolving symlinks, so no call can
+  leave the app's sandbox.
+
+Serving files to the page:
+
+- Android: `shouldInterceptRequest` answers `wxfile://` and the
+  `wxfile.open.weixin.qq.com` alias from
+  `WechatFileSystem.resolveForServing`; `https://…/wechat-user/` and
+  `https://…/wechat-tmp/` go through the asset loader's path handlers.
+- iOS: the view `WKWebView` registers the `wxfile` scheme on the same
+  `WechatRuntimeSchemeHandler` that serves the runtime, and the page script
+  rewrites the http alias to `qchat-wechat://host/wechat-user/…` (or
+  `…/wechat-tmp/…`) because WebKit cannot intercept the http host. The `src`
+  setter, `HTMLSourceElement` and `Element.setAttribute` are wrapped so a
+  detached `new Image()` is rewritten too.
+
+`dispose()` closes every descriptor the app left open, on both hosts.
+
+Known limits of this pass:
+
+- `readCompressedFile(Sync)` (`deflate`/`br`), `unzip` and `openDocument` are
+  not implemented yet; they will answer `fail not supported` in the "no fake
+  ok" pass instead of pretending.
+- `getFileInfo` computes MD5/SHA-1 in streaming form; other (`sha256`, `br`)
+  digest/compression names fail.
+- Saved-file `createTime` comes from the file system (modification time on
+  Android, creation/modification on iOS), not from an app-level index.

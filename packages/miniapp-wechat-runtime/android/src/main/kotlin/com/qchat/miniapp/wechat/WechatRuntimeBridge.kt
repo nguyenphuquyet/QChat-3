@@ -62,6 +62,13 @@ internal class WechatRuntimeBridge(
 
     private val main = Handler(Looper.getMainLooper())
     private val storage = WechatStorage(context, bundle.appId)
+
+    /**
+     * The real sandbox behind `wx.getFileSystemManager()`. The base library
+     * keeps the API shape and parameter validation; each operation reaches this
+     * dispatcher as an individual invoke (`readFileSync`, `mkdirSync`, ...).
+     */
+    private val files = WechatFileSystem(context, bundle.appId)
     // The service and view JavaScript interfaces call in on different threads;
     // a concurrent map keeps relay reads safe while the main thread opens/closes
     // pages. Iteration is weakly consistent, which is what the relay wants.
@@ -181,6 +188,7 @@ internal class WechatRuntimeBridge(
         service?.dispose()
         service = null
         network.dispose()
+        files.dispose()
     }
 
     // ---- interactive edge back ----------------------------------------------
@@ -598,20 +606,10 @@ internal class WechatRuntimeBridge(
                     JSONObject().put("data", "{}").put("err_no", 0),
                 )
 
-            "stat", "statSync" -> JSONObject()
-                .put("errMsg", "$api:ok")
-                .put(
-                    "stats",
-                    JSONObject()
-                        .put("mode", 0)
-                        .put("size", 0)
-                        .put("lastAccessedTime", 0)
-                        .put("lastModifiedTime", 0)
-                        .put("isDirectory", false)
-                        .put("isFile", true),
-                )
-
-            "access", "accessSync" -> JSONObject().put("errMsg", "$api:ok")
+            // `wx.getFileSystemManager()` and the `wx.saveFile` family. The base
+            // library performs the parameter checks and permission rules, so
+            // every call that arrives here is a real sandbox operation.
+            in WechatFileSystem.APIS -> files.handle(api, args)
 
             // `<camera>` runs on `getUserMedia` inside the page. The camera
             // context's operations are forwarded to that page and answered

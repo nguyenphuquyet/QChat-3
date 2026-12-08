@@ -45,7 +45,22 @@ final class WechatRuntimeSchemeHandler: NSObject, WKURLSchemeHandler {
         activeTasks.insert(identifier)
         lock.unlock()
 
-        guard let url = urlSchemeTask.request.url, url.scheme == WechatRuntimeAssets.scheme else {
+        guard let url = urlSchemeTask.request.url else {
+            completeNotFound(urlSchemeTask, identifier: identifier)
+            return
+        }
+        // `wxfile://usr/...` is the path the Base Library hands to `<image>`,
+        // `<video>` and `<audio>`. Serving it from the page's scheme handler
+        // keeps those components on a real, seekable URL.
+        if url.scheme == "wxfile" {
+            guard let file = WechatFileSystem.resolveForServing(url, appId: appId) else {
+                completeNotFound(urlSchemeTask, identifier: identifier)
+                return
+            }
+            serveFile(urlSchemeTask, identifier: identifier, file: file)
+            return
+        }
+        guard url.scheme == WechatRuntimeAssets.scheme else {
             completeNotFound(urlSchemeTask, identifier: identifier)
             return
         }
@@ -55,16 +70,12 @@ final class WechatRuntimeSchemeHandler: NSObject, WKURLSchemeHandler {
             // Temp files picked by the media APIs live on the page's own
             // origin so `<image>`, `<video>` and page fetches treat them like
             // the Android `appassets.androidplatform.net/wechat-tmp/` paths.
-            let encodedPath = URLComponents(
-                url: url,
-                resolvingAgainstBaseURL: false
-            )?.percentEncodedPath ?? url.path
-            let encoded = encodedPath.hasPrefix("/")
-                ? String(encodedPath.dropFirst())
-                : encodedPath
-            if encoded.hasPrefix(WechatRuntimeAssets.tempPrefix) {
-                let name = String(encoded.dropFirst(WechatRuntimeAssets.tempPrefix.count))
-                guard let file = WechatRuntimeAssets.resolveTemp(name) else {
+            // `wechat-user/` is the same idea for `wxfile://usr` files that the
+            // Base Library hands to `<image>`/`<audio>`/`<video>`; both are
+            // decoded and kept inside their sandbox by the resolver.
+            if url.absoluteString.hasPrefix(WechatRuntimeAssets.tempPagePrefix)
+                || url.absoluteString.hasPrefix(WechatRuntimeAssets.userPagePrefix) {
+                guard let file = WechatFileSystem.resolveForServing(url, appId: appId) else {
                     completeNotFound(urlSchemeTask, identifier: identifier)
                     return
                 }

@@ -126,6 +126,10 @@ internal data class WechatBundle(
         config.put("SDKVersion", WechatRuntimeManifest.VERSION)
         config.put("clientVersion", 402653184)
         config.put("envVersion", "develop")
+        config.put(
+            "env",
+            JSONObject().put("USER_DATA_PATH", WechatFileSystem.USER_DATA_PATH),
+        )
         config.put("host", JSONObject().put("env", "WeChat"))
         config.put(
             "system",

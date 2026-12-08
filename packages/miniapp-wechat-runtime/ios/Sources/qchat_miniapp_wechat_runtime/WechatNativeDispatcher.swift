@@ -12,9 +12,9 @@ protocol WechatNavigationHandling: AnyObject {
 ///
 /// It mirrors `dispatchApi` in `src/service-host.ts` and
 /// `WechatRuntimeBridge.dispatch` on Android, so a bundle that runs in the Node
-/// host gets the same framework payloads on iOS. Only the probes the framework
-/// needs are answered; network/file/socket APIs are deliberately absent, while
-/// the media pickers are the asynchronous exception.
+/// host gets the same framework payloads on iOS. The framework probes and the
+/// real file system are answered here; network tasks live in the bridge and the
+/// media pickers are the asynchronous exception.
 final class WechatNativeDispatcher {
     private let bundle: WechatBundle
     private let storage: WechatStorage
@@ -22,6 +22,11 @@ final class WechatNativeDispatcher {
     /// Resolve the view controller that presents a system picker. Called on the
     /// main thread, because it reads the container's window.
     private let presenter: (() -> UIViewController?)?
+
+    /// The real sandbox behind `wx.getFileSystemManager()`. The base library
+    /// keeps the API shape and parameter validation; each operation reaches this
+    /// dispatcher as an individual invoke (`readFileSync`, `mkdirSync`, ...).
+    private lazy var files = WechatFileSystem(appId: bundle.appId)
 
     init(
         bundle: WechatBundle,
@@ -51,6 +56,13 @@ final class WechatNativeDispatcher {
         let key = args["key"] as? String ?? ""
         let data = args["data"] is NSNull ? nil : args["data"]
         let dataType = args["dataType"] as? String
+
+        // `wx.getFileSystemManager()` and the `wx.saveFile` family. The base
+        // library performs the parameter checks and permission rules, so every
+        // call that arrives here is a real sandbox operation.
+        if WechatFileSystem.apis.contains(api) {
+            return files.handle(api: api, args: args)
+        }
 
         switch api {
         case "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync":
@@ -102,22 +114,6 @@ final class WechatNativeDispatcher {
                     "err_no": 0
                 ] as [String: Any]
             ]
-
-        case "stat", "statSync":
-            return [
-                "errMsg": "\(api):ok",
-                "stats": [
-                    "mode": 0,
-                    "size": 0,
-                    "lastAccessedTime": 0,
-                    "lastModifiedTime": 0,
-                    "isDirectory": false,
-                    "isFile": true
-                ] as [String: Any]
-            ]
-
-        case "access", "accessSync":
-            return ["errMsg": "\(api):ok"]
 
         case "getPermissionBytes":
             return ["errMsg": "getPermissionBytes:ok", "data": []]
@@ -195,6 +191,11 @@ final class WechatNativeDispatcher {
         default:
             return ["errMsg": "\(api):ok"]
         }
+    }
+
+    /// Close any file descriptors the Mini Program left open.
+    func dispose() {
+        files.dispose()
     }
 
     private func systemInfo(_ api: String) -> [String: Any] {

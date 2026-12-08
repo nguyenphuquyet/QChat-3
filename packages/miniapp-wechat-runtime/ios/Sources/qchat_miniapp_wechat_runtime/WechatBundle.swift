@@ -161,6 +161,7 @@ struct WechatBundle {
             "SDKVersion": WechatRuntimeManifest.version,
             "clientVersion": 402653184,
             "envVersion": "develop",
+            "env": ["USER_DATA_PATH": WechatFileSystem.userDataPath],
             "host": ["env": "WeChat"],
             "system": [
                 "model": "iPhone",

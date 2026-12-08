@@ -214,6 +214,7 @@ final class WechatRuntimeBridge: NSObject {
         }
         host?.dispose()
         network.dispose()
+        dispatcher.dispose()
     }
 
     private var isDisposed: Bool {

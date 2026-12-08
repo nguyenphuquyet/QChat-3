@@ -331,7 +331,13 @@ internal class WechatViewHost(
             )
             .addPathHandler(
                 WechatRuntimeAssets.TEMP_PREFIX,
-                WechatTempPathHandler(WechatRuntimeAssets.tempDir(context)),
+                WechatSandboxPathHandler(WechatRuntimeAssets.tempDir(context)),
+            )
+            .addPathHandler(
+                WechatRuntimeAssets.USER_PREFIX,
+                WechatSandboxPathHandler(
+                    WechatFileSystem.userDirectory(context, bundle.appId),
+                ),
             )
             .addPathHandler(
                 WechatRuntimeAssets.HOST_PREFIX,
@@ -400,6 +406,21 @@ internal class WechatViewHost(
                 request: WebResourceRequest,
             ): WebResourceResponse? {
                 val url = request.url
+                // The Mini Program's own files are not on the asset-loader
+                // origin: `WAService.js` hands out `wxfile://usr/...`, and
+                // `WAWebview.js` rewrites image sources to the historical
+                // `http://wxfile.open.weixin.qq.com/usr/...` alias. Serve both
+                // straight from the sandbox.
+                if (url.scheme == "wxfile" ||
+                    (url.scheme == "http" && url.host == "wxfile.open.weixin.qq.com")
+                ) {
+                    val file = WechatFileSystem.resolveForServing(
+                        url.toString(),
+                        context,
+                        bundle.appId,
+                    ) ?: return notFound()
+                    return serveFileResponse(file) ?: notFound()
+                }
                 if (url.scheme == WechatRuntimeAssets.SCHEME &&
                     url.host == WechatRuntimeAssets.DOMAIN
                 ) {

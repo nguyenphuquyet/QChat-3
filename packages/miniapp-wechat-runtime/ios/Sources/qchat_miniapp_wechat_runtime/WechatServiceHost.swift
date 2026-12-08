@@ -137,6 +137,12 @@ final class WechatServiceHost {
         guard evaluate(serviceSource, url: sourceURL(WechatRuntimeAssets.serviceFile)) else {
             return
         }
+        // `wx` exists once `WAService.js` ran; the shim wraps its manager before
+        // the Mini Program's own code can reach it.
+        context.evaluateScript(
+            Self.fileSystemShim,
+            withSourceURL: sourceURL("qchat-fs-shim.js")
+        )
         guard evaluate(appServiceSource, url: sourceURL("app-service.js")) else {
             return
         }
@@ -547,6 +553,109 @@ final class WechatServiceHost {
       g.__wxConfig = g.__wxConfig || __wxConfig;
       g.__wxConfig.onReady = function (callback) { setTimeout(callback, 0); };
     }).call(this);
+    """#
+
+    /// `read`/`readSync` hand the caller's ArrayBuffer to the native layer
+    /// through shared memory, so the base library's success handler does not
+    /// copy a `data` field (`readSync` even wraps the caller's own buffer:
+    /// `{bytesRead, arrayBuffer}`). The JSON bridge cannot write into a JS
+    /// ArrayBuffer, so this shim asks a private native method for the bytes and
+    /// copies them into the buffer the caller already owns. It runs between
+    /// `WAService.js` and the Mini Program's code.
+    private static let fileSystemShim = #"""
+    (function (global) {
+      var installed = false;
+      var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+      function decodeBase64(text) {
+        var clean = String(text || '').replace(/[^A-Za-z0-9+/=]/g, '');
+        var bytes = new Uint8Array(Math.floor(clean.length * 3 / 4) + 3);
+        var buffer = 0;
+        var bits = 0;
+        var index = 0;
+        for (var i = 0; i < clean.length; i++) {
+          var character = clean.charAt(i);
+          if (character === '=') { break; }
+          var value = alphabet.indexOf(character);
+          if (value < 0) { continue; }
+          buffer = (buffer << 6) | value;
+          bits += 6;
+          if (bits >= 8) {
+            bits -= 8;
+            bytes[index++] = (buffer >> bits) & 0xff;
+          }
+        }
+        return bytes.subarray(0, index);
+      }
+      function fill(args) {
+        var target = args && args.arrayBuffer;
+        if (!target || typeof target.byteLength !== 'number') { return null; }
+        if (Object.prototype.toString.call(target) !== '[object ArrayBuffer]') { return null; }
+        var core = global.WeixinJSCore;
+        if (!core || typeof core.invokeHandler !== 'function') { return null; }
+        var raw;
+        try {
+          // `WeixinJSCore.invokeHandler` serialises `args` itself, so the
+          // object is passed as-is.
+          raw = core.invokeHandler(
+            'qchatFsRead',
+            {
+              fd: String(args.fd),
+              position: typeof args.position === 'number' ? args.position : null,
+              length: typeof args.length === 'number' ? args.length : 0,
+              offset: typeof args.offset === 'number' ? args.offset : 0
+            },
+            ''
+          );
+        } catch (error) {
+          return null;
+        }
+        if (!raw || raw.errMsg !== 'qchatFsRead:ok') { return null; }
+        var bytes = decodeBase64(raw.base64);
+        var offset = Number(args.offset) || 0;
+        var room = Math.max(0, target.byteLength - offset);
+        var count = Math.min(Number(raw.bytesRead) || 0, bytes.length, room);
+        if (count > 0) {
+          new Uint8Array(target, offset, count).set(bytes.subarray(0, count));
+        }
+        return { bytesRead: count, arrayBuffer: target };
+      }
+      function install() {
+        if (installed) { return true; }
+        var api = global.wx;
+        if (!api || typeof api.getFileSystemManager !== 'function') { return false; }
+        var manager;
+        try {
+          manager = api.getFileSystemManager();
+        } catch (error) {
+          return false;
+        }
+        if (!manager) { return false; }
+        var readSync = manager.readSync;
+        var read = manager.read;
+        manager.readSync = function (args) {
+          var done = fill(args);
+          if (done) { return done; }
+          return readSync.apply(this, arguments);
+        };
+        manager.read = function (args) {
+          var done = fill(args);
+          if (done) {
+            if (args && typeof args.success === 'function') { args.success(done); }
+            if (args && typeof args.complete === 'function') { args.complete(done); }
+            return;
+          }
+          return read.apply(this, arguments);
+        };
+        installed = manager.readSync !== readSync;
+        return installed;
+      }
+      if (!install()) {
+        var tries = 0;
+        var timer = setInterval(function () {
+          if (install() || ++tries > 200) { clearInterval(timer); }
+        }, 10);
+      }
+    }).call(this, this);
     """#
 }
 
