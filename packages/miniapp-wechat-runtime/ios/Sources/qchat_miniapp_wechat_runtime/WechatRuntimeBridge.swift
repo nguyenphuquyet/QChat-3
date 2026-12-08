@@ -777,7 +777,7 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
 
     func onInvoke(api: String, argsJson: String, callbackId: String) -> String? {
         let result = dispatcher.dispatch(api: api, argsJson: argsJson) { [weak self] result in
-            self?.service?.invokeCallback(callbackId, result: result)
+            self?.service?.invokeCallback(callbackId: callbackId, result: result)
         }
         guard let result else { return nil }
         return WechatJson.scriptJson(result)

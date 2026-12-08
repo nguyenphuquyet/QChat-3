@@ -357,10 +357,10 @@ final class WechatMediaPicker: NSObject {
             case "file": kindOK = mediaKind == "file"
             default: kindOK = true
             }
-            let extensionOK = request.extensions.isEmpty || request.extensions.contains {
-                let suffix = $0.hasPrefix(".") ? $0 : ".\($0)"
+            let extensionOK = request.extensions.isEmpty || request.extensions.contains(where: { ext in
+                let suffix = ext.hasPrefix(".") ? ext : ".\(ext)"
                 return item.name.lowercased().hasSuffix(suffix.lowercased())
-            }
+            })
             return kindOK && extensionOK
         }
     }
