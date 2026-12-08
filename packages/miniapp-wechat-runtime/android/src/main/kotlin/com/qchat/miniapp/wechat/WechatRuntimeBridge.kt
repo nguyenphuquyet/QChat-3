@@ -118,6 +118,7 @@ internal class WechatRuntimeBridge(
     fun dispose() {
         if (disposed) return
         disposed = true
+        WechatMediaPicker.cancelAll()
         synchronized(stack) {
             stack.clear()
             tabRouteIds.clear()
@@ -571,6 +572,25 @@ internal class WechatRuntimeBridge(
             "getPermissionBytes" -> JSONObject()
                 .put("errMsg", "getPermissionBytes:ok")
                 .put("data", JSONArray())
+
+            // The media APIs answer asynchronously: the base library keeps the
+            // callback, the system picker runs in a host-owned activity, and
+            // the result resolves the callback through `invokeCallback`.
+            "chooseImage", "chooseMedia", "chooseVideo", "chooseMessageFile" -> {
+                val request = WechatMediaPicker.fromArgs(api, args)
+                if (request == null) {
+                    JSONObject().put("errMsg", "$api:fail parameter error")
+                } else {
+                    WechatMediaPicker.request(context, request) { result ->
+                        if (view != null) {
+                            view.invokeCallback(callbackId, result)
+                        } else {
+                            service?.invokeCallback(callbackId, result)
+                        }
+                    }
+                    null
+                }
+            }
 
             "navigateTo" -> navigateTo(args.optString("url"))
 

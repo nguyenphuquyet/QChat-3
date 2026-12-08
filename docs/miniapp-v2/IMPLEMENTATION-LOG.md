@@ -1285,3 +1285,92 @@ spinner and `加载中` over the page the user was on.
   and `show`/`hide` keep parking a cached tab. The paint probe and its JS hooks
   stay — they are now the signal that settles the loading. No change to the
   vendored `WAService.js` / `WAWebview.js` / `WAVersion.json`.
+
+## 14. Motion input: a native field over the runtime's text
+
+The owner reported two symptoms on Android: `<input>` showed no placeholder
+until it was tapped, and typing did nothing. Both come from the split
+`WAWebview.js` 2.25.3 makes. The page frame owns the idle text only: it draws
+the value or placeholder into the wrapper's text nodes. A tap runs
+`showKeyboard`, and from then on a host editing surface is expected to hold the
+caret, paint the text and report every change. A WebView page has no such
+surface, so the DOM text was all there was.
+
+- Android adds `WechatInputOverlay`, a transparent single-line
+  `EditText`/`TextView` overlay in the page's container. While nothing is
+  focused the view is `GONE`, so the first tap reaches the page and the runtime
+  keeps rendering its own value/placeholder. `showKeyboard` makes the overlay
+  cover the rectangle from `getComputedStyle()`, focus it and consume touches
+  for caret moves; a blur, a page change or `hideKeyboard` removes it again.
+  `insertInput`/`updateInput` never inject a field into the page DOM.
+- The verified 2.25.3 contracts are followed literally. View-side `showKeyboard`
+  carries `viewId` and no `inputId`; the service assigns one and the native
+  field echoes it back. `<textarea>` owns its `inputId` and focuses with
+  `{inputId, cursor}`. `onKeyboardValueChange` carries
+  `{inputId, value, cursor, data, keyCode}`; `data` is the JSON text of
+  `formateEventTarget()`, which is also the text `bindinput` receives.
+- Keyboard service events are delivered raw (no `custom_event_` prefix) with a
+  scalar webview id: the runtime's `subscribeHandler` reads the third argument
+  as an id, not a list. View keyboard events (`onKeyboardShow`,
+  `onKeyboardConfirm`, `onKeyboardComplete`, `onKeyboardHeightChange`,
+  `onTextAreaHeightChange`) travel through `view.deliver`. `onPageCovered`,
+  `onPageHidden` and `hideNow` send `onKeyboardComplete`, which is what makes the
+  runtime restore the idle `showValue` text.
+- `WechatInputStyle` keeps the style contract pure (no Android types) so JVM
+  tests can pin it: `#RRGGBB`/`#RRGGBBAA`/`#RGB`/`#RGBA` with alpha last (the
+  order `_getHexColor` writes), the computed box, font size/weight, colour,
+  alignment, padding, cursor colour, `password`/`disabled`/`focus`,
+  `maxlength`, the textarea `auto-height`/`show-confirm-bar`/`confirm-type`/
+  `confirm-hold`/`cursor-spacing` keys and the partial `updateInput` merge.
+  `WechatInputStyleTest` covers the colours and the merge.
+- iOS still runs the page's own path; it has the async callback plumbing from
+  this change but no native overlay yet. Device verification of the Android
+  keyboard, IME composition and textarea height is still outstanding: CI proves
+  the module compiles and its tests pass, not how a real keyboard behaves.
+
+## 15. Media APIs: a proxy activity, a temp dir and a pending callback
+
+`chooseImage`, `chooseMedia`, `chooseVideo` and `chooseMessageFile` cannot answer
+inside the bridge call: the user first leaves the Mini Program for a system
+picker. The Android dispatcher therefore answers `null`, which the base library
+reads as "pending" and keeps the caller's callback. The answer arrives later:
+
+- `WechatMediaPicker` is a process-wide registry. A request launcher stores the
+  callback and starts `WechatMediaProxyActivity`, a transparent, non-exported
+  host-owned activity. On create it *takes* the request (a second take and a
+  recreated process both answer `cancel`), shows WeChat's
+  `拍摄`/`从相册选择` sheet when both sources are allowed, runs the picker and
+  finishes.
+- Only system surfaces are used, so no storage or camera permission is declared.
+  API 33+ images use `MediaStore.ACTION_PICK_IMAGES` with
+  `EXTRA_PICK_IMAGES_MAX` (falling back to `ACTION_OPEN_DOCUMENT`), video and
+  mixed/media-file picks use `ACTION_OPEN_DOCUMENT` with
+  `EXTRA_ALLOW_MULTIPLE`, and the camera uses `ACTION_IMAGE_CAPTURE` /
+  `ACTION_VIDEO_CAPTURE` with `EXTRA_OUTPUT` pointing at a `FileProvider` URI.
+  `resolveActivity` is not used (package visibility); a failed
+  `startActivityForResult` is caught and answered as `fail`.
+- Picked items are streamed into `cacheDir/wechat-tmp/` under generated names
+  plus the original extension. The result paths are ordinary https URLs on the
+  page's origin, `https://appassets.androidplatform.net/wechat-tmp/<name>`, so
+  `<image>`, `<video>` and the page's own fetches load them through the same
+  `WebViewAssetLoader` as the bundle. `WechatTempPathHandler` canonicalises the
+  path under the temp root before reading.
+- The result shapes follow the base library's expectations.
+  `chooseImage` returns `tempFilePaths` and `tempFiles[{path,size}]` (the SDK
+  filters on a numeric `size`); `chooseMedia` returns `type` plus
+  `tempFiles[{tempFilePath,size,fileType,duration,width,height}]`;
+  `chooseVideo` returns `tempFilePath`, `duration`, `size`, `width`, `height`;
+  `chooseMessageFile` returns `tempFiles[{path,name,size,type,time}]`.
+  Failures use `api:fail ...`, which the service routes to `fail`, and
+  `api:fail cancel` matches the runtime's cancel regex.
+- Limits mirror WeChat: 9 images, one video per `chooseMedia` call, 100
+  `chooseMessageFile` items, 1–60 s `maxDuration`, and a requested `extension`
+  list filters the returned files. A second pick while one is open is answered
+  with `cancel` instead of stacking a second activity; a picker that outlives
+  its runtime answers nobody because dispose clears the registry. A mixed
+  `chooseMedia` camera takes a photo: the system camera intent has no
+  photo/video switch, so video comes from the album.
+- iOS has the pending-callback plumbing; `PHPickerViewController`,
+  `UIImagePickerController` and `UIDocumentPickerViewController`, plus the same
+  temp-dir scheme-handler prefix, are the next slice. Device testing of both
+  platforms is still the missing evidence.

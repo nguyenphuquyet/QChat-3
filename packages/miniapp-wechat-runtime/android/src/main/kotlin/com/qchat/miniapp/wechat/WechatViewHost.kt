@@ -340,6 +340,10 @@ internal class WechatViewHost(
                 ),
             )
             .addPathHandler(
+                WechatRuntimeAssets.TEMP_PREFIX,
+                WechatTempPathHandler(WechatRuntimeAssets.tempDir(context)),
+            )
+            .addPathHandler(
                 WechatRuntimeAssets.HOST_PREFIX,
                 WechatHostPageHandler { name ->
                     if (name == VIEW_PAGE) viewHtml() else null

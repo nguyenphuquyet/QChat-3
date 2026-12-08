@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the camera output is shared, and only from the media temp dir. -->
+<paths>
+    <cache-path name="wechat-tmp" path="wechat-tmp/" />
+</paths>

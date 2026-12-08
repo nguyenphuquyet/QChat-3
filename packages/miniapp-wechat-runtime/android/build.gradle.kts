@@ -88,6 +88,11 @@ dependencies {
     // one https origin, so no file:// URL is ever loaded.
     implementation("androidx.webkit:webkit:1.14.0")
 
+    // FileProvider hands the camera app a writable URI for the shot, which is
+    // what lets `chooseImage` return the full-resolution image without any
+    // storage permission.
+    implementation("androidx.core:core:1.13.1")
+
     testImplementation("junit:junit:4.13.2")
     // android.jar's org.json stub throws in JVM tests; the real implementation is
     // on the test classpath only.
