@@ -200,7 +200,7 @@ class WechatMediaProxyActivity : Activity() {
         complete(result(current, chosen))
     }
 
-    /** A `*/*` picker can hand back a document; keep only what was asked for. */
+    /** A wildcard picker can hand back a document; keep only what was asked for. */
     private fun accepts(current: WechatMediaPicker.Request, item: Chosen): Boolean =
         when (current.mode) {
             WechatMediaPicker.Mode.IMAGE -> kindOf(item) == "image"

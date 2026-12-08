@@ -93,106 +93,105 @@ internal object WechatMediaPicker {
         active.set(null)
     }
 
-    companion object {
-        fun fromArgs(api: String, args: JSONObject): Request? = when (api) {
-            "chooseImage" -> Request(
+    fun fromArgs(api: String, args: JSONObject): Request? = when (api) {
+        "chooseImage" -> Request(
+            api = api,
+            mode = Mode.IMAGE,
+            count = clamp(args.optInt("count", 9), 1, 9),
+            album = sources(args).contains("album"),
+            camera = sources(args).contains("camera"),
+            maxDuration = 60,
+            fileType = "all",
+            extensions = emptyList(),
+        )
+
+        "chooseVideo" -> Request(
+            api = api,
+            mode = Mode.VIDEO,
+            count = 1,
+            album = sources(args).contains("album"),
+            camera = sources(args).contains("camera"),
+            maxDuration = args.optInt("maxDuration", 60).coerceIn(1, 60),
+            fileType = "all",
+            extensions = emptyList(),
+        )
+
+        "chooseMedia" -> {
+            val types = mediaTypes(args)
+            val hasImage = types.contains("image")
+            val hasVideo = types.contains("video")
+            Request(
                 api = api,
-                mode = Mode.IMAGE,
-                count = clamp(args.optInt("count", 9), 1, 9),
+                mode = when {
+                    hasImage && hasVideo -> Mode.MIX
+                    hasVideo -> Mode.VIDEO
+                    else -> Mode.IMAGE
+                },
+                // WeChat only allows one video per call.
+                count = if (hasVideo) 1 else clamp(args.optInt("count", 9), 1, 9),
                 album = sources(args).contains("album"),
                 camera = sources(args).contains("camera"),
-                maxDuration = 60,
+                maxDuration = args.optInt("maxDuration", 10).coerceIn(1, 60),
                 fileType = "all",
                 extensions = emptyList(),
             )
-
-            "chooseVideo" -> Request(
-                api = api,
-                mode = Mode.VIDEO,
-                count = 1,
-                album = sources(args).contains("album"),
-                camera = sources(args).contains("camera"),
-                maxDuration = args.optInt("maxDuration", 60).coerceIn(1, 60),
-                fileType = "all",
-                extensions = emptyList(),
-            )
-
-            "chooseMedia" -> {
-                val types = mediaTypes(args)
-                val hasImage = types.contains("image")
-                val hasVideo = types.contains("video")
-                Request(
-                    api = api,
-                    mode = when {
-                        hasImage && hasVideo -> Mode.MIX
-                        hasVideo -> Mode.VIDEO
-                        else -> Mode.IMAGE
-                    },
-                    // WeChat only allows one video per call.
-                    count = if (hasVideo) 1 else clamp(args.optInt("count", 9), 1, 9),
-                    album = sources(args).contains("album"),
-                    camera = sources(args).contains("camera"),
-                    maxDuration = args.optInt("maxDuration", 10).coerceIn(1, 60),
-                    fileType = "all",
-                    extensions = emptyList(),
-                )
-            }
-
-            "chooseMessageFile" -> Request(
-                api = api,
-                mode = Mode.FILE,
-                count = clamp(args.optInt("count", 100), 1, 100),
-                album = true,
-                camera = false,
-                maxDuration = 60,
-                fileType = args.optString("type", "all").ifEmpty { "all" },
-                extensions = stringList(args, "extension"),
-            )
-
-            else -> null
         }
 
-        fun failure(api: String, reason: String): JSONObject =
-            JSONObject().put("errMsg", "$api:fail $reason")
+        "chooseMessageFile" -> Request(
+            api = api,
+            mode = Mode.FILE,
+            count = clamp(args.optInt("count", 100), 1, 100),
+            album = true,
+            camera = false,
+            maxDuration = 60,
+            fileType = args.optString("type", "all").ifEmpty { "all" },
+            extensions = stringList(args, "extension"),
+        )
 
-        fun cancel(api: String): JSONObject =
-            JSONObject().put("errMsg", "$api:fail cancel")
+        else -> null
+    }
 
-        private fun sources(args: JSONObject): Set<String> {
-            val values = stringList(args, "sourceType")
-                .filter { it == "album" || it == "camera" }
-            return if (values.isEmpty()) setOf("album", "camera") else values.toSet()
-        }
+    fun failure(api: String, reason: String): JSONObject =
+        JSONObject().put("errMsg", "$api:fail $reason")
 
-        private fun mediaTypes(args: JSONObject): Set<String> {
-            val values = stringList(args, "mediaType").flatMap { type ->
-                when (type) {
-                    "image" -> listOf("image")
-                    "video" -> listOf("video")
-                    "mix" -> listOf("image", "video")
-                    else -> emptyList()
-                }
-            }.toSet()
-            return if (values.isEmpty()) setOf("image", "video") else values
-        }
+    fun cancel(api: String): JSONObject =
+        JSONObject().put("errMsg", "$api:fail cancel")
 
-        /** WeChat documents an array, but a bare string is common in the wild. */
-        private fun stringList(args: JSONObject, name: String): List<String> {
-            return when (val value = args.opt(name)) {
-                is org.json.JSONArray -> {
-                    val out = ArrayList<String>(value.length())
-                    for (index in 0 until value.length()) {
-                        value.optString(index).takeIf { it.isNotEmpty() }?.let(out::add)
-                    }
-                    out
-                }
+    private fun sources(args: JSONObject): Set<String> {
+        val values = stringList(args, "sourceType")
+            .filter { it == "album" || it == "camera" }
+        return if (values.isEmpty()) setOf("album", "camera") else values.toSet()
+    }
 
-                is String -> if (value.isEmpty()) emptyList() else listOf(value)
+    private fun mediaTypes(args: JSONObject): Set<String> {
+        val values = stringList(args, "mediaType").flatMap { type ->
+            when (type) {
+                "image" -> listOf("image")
+                "video" -> listOf("video")
+                "mix" -> listOf("image", "video")
                 else -> emptyList()
             }
-        }
-
-        private fun clamp(value: Int, min: Int, max: Int): Int =
-            if (value <= 0) max else value.coerceIn(min, max)
+        }.toSet()
+        return if (values.isEmpty()) setOf("image", "video") else values
     }
+
+    /** WeChat documents an array, but a bare string is common in the wild. */
+    private fun stringList(args: JSONObject, name: String): List<String> {
+        return when (val value = args.opt(name)) {
+            is org.json.JSONArray -> {
+                val out = ArrayList<String>(value.length())
+                for (index in 0 until value.length()) {
+                    value.optString(index).takeIf { it.isNotEmpty() }?.let(out::add)
+                }
+                out
+            }
+
+            is String -> if (value.isEmpty()) emptyList() else listOf(value)
+            else -> emptyList()
+        }
+    }
+
+    private fun clamp(value: Int, min: Int, max: Int): Int =
+        if (value <= 0) max else value.coerceIn(min, max)
+}
 }
