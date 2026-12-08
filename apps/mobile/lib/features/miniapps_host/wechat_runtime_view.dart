@@ -153,9 +153,9 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
         widget.onBusy?.call(false);
         break;
       case 'requestPermission':
-        // The native WebView asked for the camera or the microphone. WeChat's
-        // own allow sheet comes first; the native side requests the operating
-        // system permission only after this answer.
+        // The native runtime asked for the camera, the microphone or the
+        // location. WeChat's own allow sheet comes first; the native side
+        // requests the operating system permission only after this answer.
         return _requestPermission(call.arguments);
     }
     return null;
@@ -164,10 +164,13 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
   Future<bool> _requestPermission(Object? arguments) async {
     final permission = arguments is String ? arguments : '';
     if (!mounted) return false;
-    final camera = permission == 'camera';
     final message = tr(
       context,
-      camera ? 'miniAppsCameraRequest' : 'miniAppsMicrophoneRequest',
+      permission == 'camera'
+          ? 'miniAppsCameraRequest'
+          : permission == 'location'
+              ? 'miniAppsLocationRequest'
+              : 'miniAppsMicrophoneRequest',
     );
     final allowed = await showQChatDialog<bool>(
       context,

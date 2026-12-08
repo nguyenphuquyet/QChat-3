@@ -95,6 +95,16 @@ internal class WechatRuntimeBridge(
     }
 
     /**
+     * `wx.getLocation`, `wx.getFuzzyLocation`, the continuous
+     * `wx.startLocationUpdate` / `wx.stopLocationUpdate` and `wx.openLocation`.
+     * The one-shot fixes and the update stream publish `onLocationChange` /
+     * `onLocationChangeError` through the same service channel.
+     */
+    private val location = WechatLocation(context, permissions) { event, payload ->
+        service?.deliver(event, payload, emptyList())
+    }
+
+    /**
      * Camera operations waiting for the page's WebRTC component to answer.
      *
      * `createCameraContext().takePhoto()` reaches native as an `operateCamera`
@@ -200,6 +210,7 @@ internal class WechatRuntimeBridge(
         network.dispose()
         files.dispose()
         device.dispose()
+        location.dispose()
     }
 
     // ---- interactive edge back ----------------------------------------------
@@ -620,6 +631,17 @@ internal class WechatRuntimeBridge(
             // Vibration, clipboard, screen, battery and the live network state.
             in WechatDevice.APIS -> device.handle(api, args)
 
+            // Real location: a fresh fix, a fuzzy city pair, the continuous
+            // update stream and the system map. These APIs ask the embedder for
+            // `scope.userLocation` first and answer asynchronously afterwards.
+            in WechatLocation.APIS -> location.handle(api, args) { result ->
+                if (view != null) {
+                    view.invokeCallback(callbackId, result)
+                } else {
+                    service?.invokeCallback(callbackId, result)
+                }
+            }
+
             // `<camera>` runs on `getUserMedia` inside the page. The camera
             // context's operations are forwarded to that page and answered
             // from its `onOperateCameraCallback` publish, so `takePhoto` and
@@ -813,14 +835,16 @@ internal class WechatRuntimeBridge(
     }
 
     /**
-     * `wx.authorize` for the two scopes this host can actually grant. Every
-     * other scope is answered `ok` — the base library keeps them for APIs the
-     * host does not implement, and refusing here would break unrelated flows.
+     * `wx.authorize` for the scopes this host can actually grant: camera,
+     * microphone and location. Every other scope is answered `ok` — the base
+     * library keeps them for APIs the host does not implement, and refusing
+     * here would break unrelated flows.
      */
     private fun authorize(args: JSONObject, callbackId: String): JSONObject? {
         val permission = when (args.optString("scope")) {
             "scope.camera" -> WechatPermissionHandler.CAMERA
             "scope.record" -> WechatPermissionHandler.MICROPHONE
+            "scope.userLocation" -> WechatPermissionHandler.LOCATION
             else -> null
         } ?: return JSONObject().put("errMsg", "authorize:ok")
         val handler = permissions

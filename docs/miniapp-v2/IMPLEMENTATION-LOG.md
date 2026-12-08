@@ -1731,3 +1731,52 @@ known gaps are now visible to the app instead of silent:
 
 The implementation log will name each one when its real implementation lands.
 The dispatcher test asserts the shape with `invoke("unzip")`.
+
+## 22. Real location: `wx.getLocation`, the update stream and `wx.openLocation`
+
+Location was the next client-owned block still answered by a no-op. The Base
+Library serialises `getLocation`, `getFuzzyLocation`,
+`enableLocationUpdate` / `disableLocationUpdate` and `openLocation`, then waits
+for the native client to read the device; nothing in the page WebView can.
+`WechatLocation.kt` / `WechatLocation.swift` now do it with the platform
+location services:
+
+- `getLocation({type, altitude, isHighAccuracy, highAccuracyExpireTime})` takes
+  one fresh fix. It honours `highAccuracyExpireTime` as the request budget
+  (clamped to 3–30 seconds, 15 seconds otherwise) and reports `latitude`,
+  `longitude`, `speed`, `accuracy`, `altitude`, `verticalAccuracy` and
+  `horizontalAccuracy`. Android reads `LocationManager` (GPS when the precise
+  grant is held, the network provider otherwise) through
+  `LocationManagerCompat.getCurrentLocation`; iOS uses `CLLocationManager` and
+  `requestLocation()` with the matching `desiredAccuracy`.
+- `getFuzzyLocation` takes a network / kilometre-level fix and reports the
+  city-level `latitude` / `longitude` pair, which is all the Base Library's
+  schema reads.
+- `enableLocationUpdate` starts a one-second update stream published as
+  `onLocationChange` with the same seven fields; provider loss and refused
+  permission publish `onLocationChangeError({errCode})`. `disableLocationUpdate`
+  stops the stream. `dispose()` stops it too.
+- `openLocation({latitude, longitude, name, address})` opens the coordinates in
+  the installed map application (a `geo:` intent on Android, `MKMapItem` /
+  Apple Maps on iOS), falling back to the web map when no Android map app can
+  take the URI. The Base Library invokes this one fire-and-forget, so no
+  callback is expected.
+
+`type:"gcj02"` and `getFuzzyLocation` apply the standard WGS84 → GCJ02 shift
+(`WechatCoordinates`), because Android and iOS report WGS84 while WeChat's maps
+speak GCJ02; outside mainland China the datum is left untouched.
+
+Every call asks the embedder for `scope.userLocation` before touching the
+device. `WechatRuntimePermissionBridge` (Android) and
+`WechatRuntimePermissionBridge` (iOS) now map `"location"` to the QChat allow
+sheet and then the system prompt: Android requests `ACCESS_FINE_LOCATION` and
+`ACCESS_COARSE_LOCATION` together and accepts either grant, iOS asks
+`requestWhenInUseAuthorization`. `wx.authorize({scope:"scope.userLocation"})`
+uses the same path. A refusal answers `fail auth deny`, which is WeChat's own
+shape, and never a silent `ok`.
+
+The Android library manifest declares `ACCESS_FINE_LOCATION` and
+`ACCESS_COARSE_LOCATION`; the iOS package links `MapKit` next to
+`CoreLocation`. `wx.chooseLocation` and `wx.choosePoi` are still
+`fail not supported`: a real place picker is a map UI, and this log will record
+it when that screen lands.

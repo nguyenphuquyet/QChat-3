@@ -991,6 +991,11 @@ const translations = <String, List<String>>{
     'Chương trình nhỏ muốn sử dụng micro của bạn.',
     '该小程序请求使用你的麦克风。',
   ],
+  'miniAppsLocationRequest': [
+    'This mini program wants to use your location.',
+    'Chương trình nhỏ muốn sử dụng vị trí của bạn.',
+    '该小程序请求使用你的位置信息。',
+  ],
   'miniAppsPermissionDenied': [
     'Permission denied',
     'Quyền bị từ chối',

@@ -70,6 +70,18 @@ final class WechatRuntimeBridge: NSObject {
         host?.deliver(event: event, payload: payload, webviewIds: [])
     }
 
+    /// Real location: `wx.getLocation`, `wx.getFuzzyLocation`, the continuous
+    /// `wx.startLocationUpdate` / `wx.stopLocationUpdate` and `wx.openLocation`.
+    /// The one-shot fixes and the update stream publish `onLocationChange` /
+    /// `onLocationChangeError` through the same service channel.
+    private lazy var location = WechatLocation(permission: permissions) { [weak self] event, payload in
+        guard let self else { return }
+        self.lock.lock()
+        let host = self.service
+        self.lock.unlock()
+        host?.deliver(event: event, payload: payload, webviewIds: [])
+    }
+
     /// `wx.request` / `wx.uploadFile` / `wx.downloadFile` never touch a DOM:
     /// the service realm invokes `create...Task` and waits for a
     /// `on...TaskStateChange` publish. This owns those real `URLSession` tasks
@@ -229,6 +241,7 @@ final class WechatRuntimeBridge: NSObject {
         network.dispose()
         dispatcher.dispose()
         device.dispose()
+        location.dispose()
     }
 
     private var isDisposed: Bool {
@@ -873,6 +886,12 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         complete: @escaping ([String: Any]) -> Void
     ) -> HostApiResult {
         let args = WechatJson.parseObject(argsJson) ?? [:]
+        // Real location: a fresh fix, a fuzzy city pair, the continuous update
+        // stream and the system map. These APIs ask the embedder for
+        // `scope.userLocation` first and answer asynchronously afterwards.
+        if WechatLocation.apis.contains(api) {
+            return .answered(location.handle(api: api, args: args, complete: complete))
+        }
         switch api {
         case "operateCamera":
             return .answered(operateCamera(args: args, complete: complete))
@@ -1029,9 +1048,10 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         operation.complete(result)
     }
 
-    /// `wx.authorize` for the two scopes this host can actually grant. Every
-    /// other scope is answered `ok` — the base library keeps them for APIs the
-    /// host does not implement, and refusing here would break unrelated flows.
+    /// `wx.authorize` for the scopes this host can actually grant: camera,
+    /// microphone and location. Every other scope is answered `ok` — the base
+    /// library keeps them for APIs the host does not implement, and refusing
+    /// here would break unrelated flows.
     private func authorize(
         args: [String: Any],
         complete: @escaping ([String: Any]) -> Void
@@ -1042,6 +1062,8 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
             permission = WechatPermission.camera
         case "scope.record":
             permission = WechatPermission.microphone
+        case "scope.userLocation":
+            permission = WechatPermission.location
         default:
             return ["errMsg": "authorize:ok"]
         }

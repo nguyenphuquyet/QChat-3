@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreLocation
 import Flutter
 import UIKit
 import UserNotifications
@@ -174,13 +175,14 @@ extension WechatRuntimePlatformView: WechatRuntimeHost.Listener {
 /// The iOS half of the Mini Program permission flow.
 ///
 /// A page's `<camera>` (and `wx.authorize` for `scope.camera`/`scope.record`)
-/// reaches this class through `WechatPermissionHandler`. Two prompts run in
-/// order, like WeChat:
+/// reaches this class through `WechatPermissionHandler`. `wx.getLocation` and
+/// `wx.authorize` for `scope.userLocation` arrive the same way. Two prompts run
+/// in order, like WeChat:
 ///
 /// 1. QChat's own allow sheet, drawn in Dart, because WeChat asks the user for
 ///    the Mini Program before iOS asks for the app;
-/// 2. the iOS camera/microphone authorization, which is what actually lets
-///    WebKit's `getUserMedia` open the device.
+/// 2. the iOS camera/microphone/location authorization, which is what actually
+///    lets WebKit's `getUserMedia` open the device and Core Location read a fix.
 ///
 /// The WebView's media-capture decision waits for that answer, so a granted
 /// camera starts without the component having to retry.
@@ -194,6 +196,9 @@ final class WechatRuntimePermissionBridge: NSObject, WechatPermissionHandler {
   // is repeated, because it can be revoked from Settings at any time.
   private var granted = Set<String>()
   private var busy = false
+  // A Core Location authorization request must keep its manager alive until the
+  // delegate reports the user's answer.
+  private var locationAuthorization: LocationAuthorization?
 
   init(channel: FlutterMethodChannel) {
     self.channel = channel
@@ -233,6 +238,8 @@ final class WechatRuntimePermissionBridge: NSObject, WechatPermissionHandler {
       requestCamera(callback)
     case WechatPermission.microphone:
       requestMicrophone(callback)
+    case WechatPermission.location:
+      requestLocation(callback)
     default:
       finish(callback, granted: false)
     }
@@ -266,6 +273,61 @@ final class WechatRuntimePermissionBridge: NSObject, WechatPermissionHandler {
       }
     default:
       finish(callback, granted: false)
+    }
+  }
+
+  private func requestLocation(_ callback: @escaping (Bool) -> Void) {
+    guard CLLocationManager.locationServicesEnabled() else {
+      finish(callback, granted: false)
+      return
+    }
+    switch CLLocationManager().authorizationStatus {
+    case .authorizedWhenInUse, .authorizedAlways:
+      finish(callback, granted: true)
+    case .notDetermined:
+      let pending = LocationAuthorization { [weak self] allowed in
+        self?.locationAuthorization = nil
+        self?.finish(callback, granted: allowed)
+      }
+      locationAuthorization = pending
+      pending.request()
+    default:
+      finish(callback, granted: false)
+    }
+  }
+
+  /// One `requestWhenInUseAuthorization` prompt. Core Location reports the
+  /// answer through the delegate, so the manager has to stay alive until then.
+  private final class LocationAuthorization: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private let completion: (Bool) -> Void
+    private var finished = false
+
+    init(completion: @escaping (Bool) -> Void) {
+      self.completion = completion
+      super.init()
+      manager.delegate = self
+    }
+
+    func request() {
+      manager.requestWhenInUseAuthorization()
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+      guard !finished else { return }
+      switch manager.authorizationStatus {
+      case .authorizedWhenInUse, .authorizedAlways:
+        finish(true)
+      case .denied, .restricted:
+        finish(false)
+      default:
+        break
+      }
+    }
+
+    private func finish(_ allowed: Bool) {
+      finished = true
+      completion(allowed)
     }
   }
 

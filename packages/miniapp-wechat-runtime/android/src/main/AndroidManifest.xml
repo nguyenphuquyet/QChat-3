@@ -12,6 +12,14 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- `wx.getLocation`, `wx.getFuzzyLocation` and the continuous
+         `wx.startLocationUpdate` read the real device. The precise fix needs
+         ACCESS_FINE_LOCATION and the approximate fix needs
+         ACCESS_COARSE_LOCATION; the embedder asks for both and accepts either
+         grant, like WeChat does. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <!-- The media APIs need one host-owned activity: the page WebView cannot
          host `startActivityForResult`, so `chooseImage` / `chooseMedia` /
          `chooseVideo` / `chooseMessageFile` answer through this transparent

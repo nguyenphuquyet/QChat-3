@@ -81,18 +81,30 @@ class WechatRuntimePermissionBridge(
     }
 
     private fun requestSystemPermission(permission: String, callback: (Boolean) -> Unit) {
-        val name = when (permission) {
-            WechatPermissionHandler.CAMERA -> Manifest.permission.CAMERA
-            WechatPermissionHandler.MICROPHONE -> Manifest.permission.RECORD_AUDIO
+        val names = when (permission) {
+            WechatPermissionHandler.CAMERA -> arrayOf(Manifest.permission.CAMERA)
+            WechatPermissionHandler.MICROPHONE -> arrayOf(Manifest.permission.RECORD_AUDIO)
+            // WeChat asks for a precise fix, but a user who grants only the
+            // approximate location still gets a usable result, so a grant of
+            // either permission is enough.
+            WechatPermissionHandler.LOCATION -> arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            )
+
             else -> return finish(callback, false)
         }
-        if (activity.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED) {
+        if (names.any { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             finish(callback, true)
             return
         }
         val code = nextRequestCode.incrementAndGet()
-        pending[code] = { granted -> finish(callback, granted) }
-        activity.requestPermissions(arrayOf(name), code)
+        pending[code] = { results ->
+            // Android answers both location permissions in one result. One
+            // grant is enough, and camera/microphone requests only have one.
+            finish(callback, results.any { it == PackageManager.PERMISSION_GRANTED })
+        }
+        activity.requestPermissions(names, code)
     }
 
     private fun finish(callback: (Boolean) -> Unit, granted: Boolean) {
@@ -106,7 +118,7 @@ class WechatRuntimePermissionBridge(
         private const val FIRST_REQUEST_CODE = 0x5100
 
         private val nextRequestCode = AtomicInteger(FIRST_REQUEST_CODE)
-        private val pending = ConcurrentHashMap<Int, (Boolean) -> Unit>()
+        private val pending = ConcurrentHashMap<Int, (IntArray) -> Unit>()
 
         /**
          * Routes an operating-system permission result back to the Mini
@@ -115,10 +127,7 @@ class WechatRuntimePermissionBridge(
          */
         fun deliver(requestCode: Int, grantResults: IntArray): Boolean {
             val callback = pending.remove(requestCode) ?: return false
-            callback(
-                grantResults.isNotEmpty() &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED,
-            )
+            callback(grantResults)
             return true
         }
     }

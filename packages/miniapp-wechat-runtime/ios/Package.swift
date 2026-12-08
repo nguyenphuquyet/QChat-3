@@ -38,6 +38,7 @@ let package = Package(
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("CoreBluetooth"),
                 .linkedFramework("CoreLocation"),
+                .linkedFramework("MapKit"),
                 .linkedFramework("Network"),
                 .linkedFramework("UserNotifications")
             ]
