@@ -184,7 +184,7 @@ internal class WechatFileSystem(
     private fun readdir(api: String, args: JSONObject): JSONObject {
         val (_, file) = resolve(api, args.optString("dirPath")) ?: return fail(api, NO_FILE)
         if (!file.isDirectory) return fail(api, NO_FILE)
-        val names = file.list()?.sorted() ?: emptyArray()
+        val names = file.list()?.sorted().orEmpty()
         val files = JSONArray()
         for (name in names) files.put(name)
         return JSONObject().put("errMsg", "$api:ok").put("files", files)
