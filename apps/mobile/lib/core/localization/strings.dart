@@ -981,6 +981,16 @@ const translations = <String, List<String>>{
   ],
   'miniAppsAllow': ['Allow', 'Cho phép', '允许'],
   'miniAppsDeny': ['Not now', 'Để sau', '暂不允许'],
+  'miniAppsCameraRequest': [
+    'This mini program wants to use your camera.',
+    'Chương trình nhỏ muốn sử dụng camera của bạn.',
+    '该小程序请求使用你的摄像头。',
+  ],
+  'miniAppsMicrophoneRequest': [
+    'This mini program wants to use your microphone.',
+    'Chương trình nhỏ muốn sử dụng micro của bạn.',
+    '该小程序请求使用你的麦克风。',
+  ],
   'miniAppsPermissionDenied': [
     'Permission denied',
     'Quyền bị từ chối',

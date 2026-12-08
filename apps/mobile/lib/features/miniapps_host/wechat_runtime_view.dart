@@ -12,6 +12,9 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/design_system/dialogs.dart';
+import '../../core/localization/strings.dart';
+
 /// The view type both native factories register.
 const String wechatRuntimeViewType = 'qchat/miniapp/wechat';
 
@@ -113,7 +116,7 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
     }
   }
 
-  Future<void> _onCall(MethodCall call) async {
+  Future<Object?> _onCall(MethodCall call) async {
     switch (call.method) {
       case 'onReady':
         widget.onReady?.call();
@@ -149,7 +152,38 @@ class _WechatRuntimeViewState extends State<WechatRuntimeView> {
       case 'onPainted':
         widget.onBusy?.call(false);
         break;
+      case 'requestPermission':
+        // The native WebView asked for the camera or the microphone. WeChat's
+        // own allow sheet comes first; the native side requests the operating
+        // system permission only after this answer.
+        return _requestPermission(call.arguments);
     }
+    return null;
+  }
+
+  Future<bool> _requestPermission(Object? arguments) async {
+    final permission = arguments is String ? arguments : '';
+    if (!mounted) return false;
+    final camera = permission == 'camera';
+    final message = tr(
+      context,
+      camera ? 'miniAppsCameraRequest' : 'miniAppsMicrophoneRequest',
+    );
+    final allowed = await showQChatDialog<bool>(
+      context,
+      title: tr(context, 'miniAppsPermissionTitle'),
+      message: message,
+      barrierDismissible: false,
+      actions: [
+        QChatDialogAction(label: tr(context, 'miniAppsDeny'), result: false),
+        QChatDialogAction(
+          label: tr(context, 'miniAppsAllow'),
+          primary: true,
+          result: true,
+        ),
+      ],
+    );
+    return allowed ?? false;
   }
 
   @override

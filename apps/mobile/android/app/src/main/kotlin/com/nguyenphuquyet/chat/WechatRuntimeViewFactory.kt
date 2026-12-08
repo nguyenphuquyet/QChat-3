@@ -1,11 +1,13 @@
 package com.nguyenphuquyet.chat
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import com.qchat.miniapp.wechat.WechatPageContainer
+import com.qchat.miniapp.wechat.WechatPermissionHandler
 import com.qchat.miniapp.wechat.WechatRuntimeHost
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -24,6 +26,7 @@ import java.io.File
  */
 class WechatRuntimeViewFactory(
     private val messenger: BinaryMessenger,
+    private val activity: Activity? = null,
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(
         context: Context,
@@ -34,6 +37,7 @@ class WechatRuntimeViewFactory(
         messenger = messenger,
         viewId = viewId,
         args = args as? Map<*, *> ?: emptyMap<String, Any?>(),
+        activity = activity ?: (context as? Activity),
     )
 }
 
@@ -42,11 +46,14 @@ private class WechatRuntimePlatformView(
     messenger: BinaryMessenger,
     viewId: Int,
     private val args: Map<*, *>,
+    activity: Activity?,
 ) : PlatformView {
     private val container = WechatPageContainer(context).apply {
         setBackgroundColor(Color.WHITE)
     }
     private val channel = MethodChannel(messenger, "qchat/miniapp/wechat/$viewId")
+    private val permissions: WechatPermissionHandler? =
+        activity?.let { WechatRuntimePermissionBridge(it, channel) }
     private val main = Handler(Looper.getMainLooper())
     private var host: WechatRuntimeHost? = null
 
@@ -76,7 +83,13 @@ private class WechatRuntimePlatformView(
             return false
         }
 
-        val created = WechatRuntimeHost(context, File(versionDir), appId, version)
+        val created = WechatRuntimeHost(
+            context,
+            File(versionDir),
+            appId,
+            version,
+            permissions,
+        )
         host = created
         val ok = created.start(container, object : WechatRuntimeHost.Listener {
             override fun onLog(line: String) = emit("onLog", line)
