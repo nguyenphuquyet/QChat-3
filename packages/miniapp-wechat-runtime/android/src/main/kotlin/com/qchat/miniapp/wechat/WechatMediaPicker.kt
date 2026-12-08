@@ -194,4 +194,3 @@ internal object WechatMediaPicker {
     private fun clamp(value: Int, min: Int, max: Int): Int =
         if (value <= 0) max else value.coerceIn(min, max)
 }
-}
