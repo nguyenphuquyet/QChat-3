@@ -97,6 +97,22 @@ test(
       assert.equal(syncSystem.model, "iPhone");
       assert.equal(syncSystem.SDKVersion, "2.25.3");
 
+      // `getDeviceInfo` / `getWindowInfo` / `getAppBaseInfo` read a flat reply
+      // from `getSystemInfo({type})`, while `getSystemSetting` reads
+      // `reply[type]`.
+      const deviceInfo = host.evaluate("wx.getDeviceInfo()") as {
+        brand: string;
+      };
+      assert.equal(deviceInfo.brand, "iPhone");
+      const systemSetting = host.evaluate("wx.getSystemSetting()") as {
+        wifiEnabled: boolean;
+      };
+      assert.equal(systemSetting.wifiEnabled, true);
+      const windowInfo = host.evaluate("wx.getWindowInfo()") as {
+        screenWidth: number;
+      };
+      assert.equal(windowInfo.screenWidth, 390);
+
       host.evaluate(
         'globalThis.__net = null; wx.getNetworkType({ success(res) { globalThis.__net = res; } });',
       );

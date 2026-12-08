@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Device probes read the live system state: the network type and
+         `onNetworkStatusChange`, the radio/Wi-Fi switches behind
+         `getSystemSetting()`, and the vibrator used by `wx.vibrateShort`.
+         They are normal permissions except BLUETOOTH_CONNECT, which Android 12
+         gates behind a runtime grant; without it the probe reports `false`
+         instead of throwing. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- The media APIs need one host-owned activity: the page WebView cannot
          host `startActivityForResult`, so `chooseImage` / `chooseMedia` /
          `chooseVideo` / `chooseMessageFile` answer through this transparent

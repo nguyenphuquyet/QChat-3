@@ -86,6 +86,15 @@ internal class WechatRuntimeBridge(
     }
 
     /**
+     * The device APIs the client itself answers: vibration, clipboard, the
+     * screen, the battery and the live network state. They share the service
+     * publish channel so `onNetworkStatusChange` reaches `wx.onNetworkStatusChange`.
+     */
+    private val device = WechatDevice(context, container) { event, payload ->
+        service?.deliver(event, payload, emptyList())
+    }
+
+    /**
      * Camera operations waiting for the page's WebRTC component to answer.
      *
      * `createCameraContext().takePhoto()` reaches native as an `operateCamera`
@@ -158,6 +167,7 @@ internal class WechatRuntimeBridge(
         val host = WechatServiceHost(context, bundle, assets, serviceListener)
         service = host
         host.boot()
+        device.start()
     }
 
     fun getPageStack(): List<Pair<String, Int>> = synchronized(stack) {
@@ -189,6 +199,7 @@ internal class WechatRuntimeBridge(
         service = null
         network.dispose()
         files.dispose()
+        device.dispose()
     }
 
     // ---- interactive edge back ----------------------------------------------
@@ -564,16 +575,11 @@ internal class WechatRuntimeBridge(
         // input API reaches this dispatcher.
 
         return when (api) {
-            "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api)
+            "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync" -> systemInfo(api, args)
 
             "getWindowInfo" -> windowInfo()
 
             "getMenuButtonBoundingClientRect" -> menuButtonRect()
-
-            "getNetworkType" -> JSONObject()
-                .put("errMsg", "getNetworkType:ok")
-                .put("networkType", "wifi")
-                .put("data", JSONObject().put("networkType", "wifi"))
 
             "getABTestConfig" -> JSONObject()
                 .put("errMsg", "getABTestConfig:ok")
@@ -610,6 +616,9 @@ internal class WechatRuntimeBridge(
             // library performs the parameter checks and permission rules, so
             // every call that arrives here is a real sandbox operation.
             in WechatFileSystem.APIS -> files.handle(api, args)
+
+            // Vibration, clipboard, screen, battery and the live network state.
+            in WechatDevice.APIS -> device.handle(api, args)
 
             // `<camera>` runs on `getUserMedia` inside the page. The camera
             // context's operations are forwarded to that page and answered
@@ -888,14 +897,24 @@ internal class WechatRuntimeBridge(
         else -> fileType.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "bin" }
     }
 
-    private fun systemInfo(api: String): JSONObject {
+    /**
+     * `getSystemInfo` / `getSystemInfoSync` / `getSystemInfoAsync`.
+     *
+     * The Base Library's `wx.getDeviceInfo`, `wx.getWindowInfo`,
+     * `wx.getAppBaseInfo`, `wx.getSystemSetting` and `wx.getAppAuthorizeSetting`
+     * all funnel through this call. The first three pass a `type` that names a
+     * whole group and read the flat reply; the last two pass a single property
+     * name (`wifiEnabled`, `cameraAuthorized`, ...) and read `reply[type]`, so
+     * that shape has to be answered separately.
+     */
+    private fun systemInfo(api: String, args: JSONObject): JSONObject {
         val metrics = context.resources.displayMetrics
         val density = if (metrics.density > 0f) metrics.density else 1f
         val width = metrics.widthPixels / density
         val height = metrics.heightPixels / density
         val statusBar = statusBarHeight()
         val system = "Android " + Build.VERSION.RELEASE
-        return JSONObject()
+        val info = JSONObject()
             .put("errMsg", "$api:ok")
             .put("brand", Build.BRAND)
             .put("model", Build.MODEL)
@@ -905,6 +924,7 @@ internal class WechatRuntimeBridge(
             .put("windowWidth", width)
             .put("windowHeight", height)
             .put("statusBarHeight", statusBar)
+            .put("screenTop", statusBar)
             .put("language", "zh_CN")
             .put("version", "8.0.0")
             .put("system", system)
@@ -912,7 +932,26 @@ internal class WechatRuntimeBridge(
             .put("fontSizeSetting", 16)
             .put("SDKVersion", WechatRuntimeManifest.VERSION)
             .put("benchmarkLevel", 1)
-            .put("deviceOrientation", "portrait")
+            .put("theme", theme())
+            .put("abi", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
+            .put("deviceAbi", Build.SUPPORTED_ABIS.joinToString(","))
+            .put("cpuType", Build.SUPPORTED_ABIS.firstOrNull().orEmpty())
+            .put("memorySize", memorySizeMb())
+            .put("deviceOrientation", device.settingValue("deviceOrientation"))
+            .put("wifiEnabled", device.settingValue("wifiEnabled"))
+            .put("bluetoothEnabled", device.settingValue("bluetoothEnabled"))
+            .put("locationEnabled", device.settingValue("locationEnabled"))
+            .put("albumAuthorized", device.settingValue("albumAuthorized"))
+            .put("bluetoothAuthorized", device.settingValue("bluetoothAuthorized"))
+            .put("cameraAuthorized", device.settingValue("cameraAuthorized"))
+            .put("locationAuthorized", device.settingValue("locationAuthorized"))
+            .put("locationReducedAccuracy", device.settingValue("locationReducedAccuracy"))
+            .put("microphoneAuthorized", device.settingValue("microphoneAuthorized"))
+            .put("notificationAlertAuthorized", device.settingValue("notificationAlertAuthorized"))
+            .put("notificationAuthorized", device.settingValue("notificationAuthorized"))
+            .put("notificationBadgeAuthorized", device.settingValue("notificationBadgeAuthorized"))
+            .put("notificationSoundAuthorized", device.settingValue("notificationSoundAuthorized"))
+            .put("phoneCalendarAuthorized", device.settingValue("phoneCalendarAuthorized"))
             .put(
                 "safeArea",
                 JSONObject()
@@ -923,6 +962,36 @@ internal class WechatRuntimeBridge(
                     .put("width", width)
                     .put("height", height - statusBar),
             )
+        val type = args.optString("type")
+        val grouped = type.isEmpty() ||
+            type == "deviceInfo" ||
+            type == "windowInfo" ||
+            type == "appBaseInfo"
+        if (!grouped) {
+            // A single `getSystemSetting` / `getAppAuthorizeSetting` probe.
+            return JSONObject().put("errMsg", "$api:ok").put(type, device.settingValue(type))
+        }
+        return info
+    }
+
+    private fun theme(): String {
+        val mode = context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return if (mode == android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+            "dark"
+        } else {
+            "light"
+        }
+    }
+
+    private fun memorySizeMb(): Long = try {
+        val info = android.app.ActivityManager.MemoryInfo()
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE)
+            as? android.app.ActivityManager
+        manager?.getMemoryInfo(info)
+        info.totalMem / (1024 * 1024)
+    } catch (_: Exception) {
+        0L
     }
 
     /**

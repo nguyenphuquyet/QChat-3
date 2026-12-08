@@ -55,8 +55,20 @@ final class WechatRuntimeBridge: NSObject {
         bundle: bundle,
         storage: storage,
         navigation: self,
-        presenter: { [weak self] in self?.presenterViewController() }
+        presenter: { [weak self] in self?.presenterViewController() },
+        device: device
     )
+
+    /// Vibration, clipboard, screen, battery and the live network state. It
+    /// shares the service publish channel so `onNetworkStatusChange` reaches
+    /// `wx.onNetworkStatusChange`.
+    private lazy var device = WechatDevice { [weak self] event, payload in
+        guard let self else { return }
+        self.lock.lock()
+        let host = self.service
+        self.lock.unlock()
+        host?.deliver(event: event, payload: payload, webviewIds: [])
+    }
 
     /// `wx.request` / `wx.uploadFile` / `wx.downloadFile` never touch a DOM:
     /// the service realm invokes `create...Task` and waits for a
@@ -167,6 +179,7 @@ final class WechatRuntimeBridge: NSObject {
         service = host
         lock.unlock()
         host.boot()
+        device.start()
     }
 
     func getPageStack() -> [(route: String, webviewId: Int)] {
@@ -215,6 +228,7 @@ final class WechatRuntimeBridge: NSObject {
         host?.dispose()
         network.dispose()
         dispatcher.dispose()
+        device.dispose()
     }
 
     private var isDisposed: Bool {

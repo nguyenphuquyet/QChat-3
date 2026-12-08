@@ -28,16 +28,21 @@ final class WechatNativeDispatcher {
     /// dispatcher as an individual invoke (`readFileSync`, `mkdirSync`, ...).
     private lazy var files = WechatFileSystem(appId: bundle.appId)
 
+    /// Vibration, clipboard, screen, battery and the live network state.
+    private let device: WechatDevice
+
     init(
         bundle: WechatBundle,
         storage: WechatStorage,
         navigation: WechatNavigationHandling?,
-        presenter: (() -> UIViewController?)? = nil
+        presenter: (() -> UIViewController?)? = nil,
+        device: WechatDevice
     ) {
         self.bundle = bundle
         self.storage = storage
         self.navigation = navigation
         self.presenter = presenter
+        self.device = device
     }
 
     /// Answer one bridge call.
@@ -64,22 +69,20 @@ final class WechatNativeDispatcher {
             return files.handle(api: api, args: args)
         }
 
+        // Vibration, clipboard, screen, battery and the live network state.
+        if WechatDevice.apis.contains(api) {
+            return device.handle(api: api, args: args)
+        }
+
         switch api {
         case "getSystemInfo", "getSystemInfoSync", "getSystemInfoAsync":
-            return systemInfo(api)
+            return systemInfo(api, args: args)
 
         case "getWindowInfo":
             return windowInfo()
 
         case "getMenuButtonBoundingClientRect":
             return menuButtonRect()
-
-        case "getNetworkType":
-            return [
-                "errMsg": "getNetworkType:ok",
-                "networkType": "wifi",
-                "data": ["networkType": "wifi"]
-            ]
 
         case "getABTestConfig":
             return [
@@ -198,14 +201,21 @@ final class WechatNativeDispatcher {
         files.dispose()
     }
 
-    private func systemInfo(_ api: String) -> [String: Any] {
+    /// `getSystemInfo` / `getSystemInfoSync` / `getSystemInfoAsync`.
+    ///
+    /// `wx.getDeviceInfo`, `wx.getWindowInfo`, `wx.getAppBaseInfo`,
+    /// `wx.getSystemSetting` and `wx.getAppAuthorizeSetting` all funnel through
+    /// this call. The first three pass a `type` naming a whole group and read
+    /// the flat reply; the last two pass a single property name and read
+    /// `reply[type]`, so that shape is answered separately.
+    private func systemInfo(_ api: String, args: [String: Any]) -> [String: Any] {
         let metrics = windowMetrics()
         let width = metrics.width
         let height = metrics.height
         let density = metrics.scale
         let statusBar = metrics.top
 
-        return [
+        let info: [String: Any] = [
             "errMsg": "\(api):ok",
             "brand": "Apple",
             "model": onMain { UIDevice.current.model },
@@ -215,6 +225,7 @@ final class WechatNativeDispatcher {
             "windowWidth": width,
             "windowHeight": height,
             "statusBarHeight": statusBar,
+            "screenTop": statusBar,
             "language": Locale.preferredLanguages.first ?? "zh-Hans",
             "version": "8.0.0",
             "system": "iOS " + onMain { UIDevice.current.systemVersion },
@@ -222,7 +233,23 @@ final class WechatNativeDispatcher {
             "fontSizeSetting": 16,
             "SDKVersion": WechatRuntimeManifest.version,
             "benchmarkLevel": 1,
-            "deviceOrientation": "portrait",
+            "theme": theme(),
+            "memorySize": memorySizeMb(),
+            "deviceOrientation": device.settingValue("deviceOrientation"),
+            "wifiEnabled": device.settingValue("wifiEnabled"),
+            "bluetoothEnabled": device.settingValue("bluetoothEnabled"),
+            "locationEnabled": device.settingValue("locationEnabled"),
+            "albumAuthorized": device.settingValue("albumAuthorized"),
+            "bluetoothAuthorized": device.settingValue("bluetoothAuthorized"),
+            "cameraAuthorized": device.settingValue("cameraAuthorized"),
+            "locationAuthorized": device.settingValue("locationAuthorized"),
+            "locationReducedAccuracy": device.settingValue("locationReducedAccuracy"),
+            "microphoneAuthorized": device.settingValue("microphoneAuthorized"),
+            "notificationAlertAuthorized": device.settingValue("notificationAlertAuthorized"),
+            "notificationAuthorized": device.settingValue("notificationAuthorized"),
+            "notificationBadgeAuthorized": device.settingValue("notificationBadgeAuthorized"),
+            "notificationSoundAuthorized": device.settingValue("notificationSoundAuthorized"),
+            "phoneCalendarAuthorized": device.settingValue("phoneCalendarAuthorized"),
             "safeArea": [
                 "top": statusBar,
                 "left": 0,
@@ -232,6 +259,32 @@ final class WechatNativeDispatcher {
                 "height": height - statusBar - metrics.bottom
             ] as [String: Any]
         ]
+
+        let type = args["type"] as? String ?? ""
+        let grouped = type.isEmpty ||
+            type == "deviceInfo" ||
+            type == "windowInfo" ||
+            type == "appBaseInfo"
+        if !grouped {
+            // A single `getSystemSetting` / `getAppAuthorizeSetting` probe.
+            return ["errMsg": "\(api):ok", type: device.settingValue(type)]
+        }
+        return info
+    }
+
+    private func theme() -> String {
+        onMain {
+            let scene = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first
+            let style = scene?.windows.first?.traitCollection.userInterfaceStyle
+                ?? UITraitCollection.current.userInterfaceStyle
+            return style == .dark ? "dark" : "light"
+        }
+    }
+
+    private func memorySizeMb() -> Int {
+        Int(ProcessInfo.processInfo.physicalMemory / (1024 * 1024))
     }
 
     /// `wx.getWindowInfo()`. A Mini Program reads `statusBarHeight` here to

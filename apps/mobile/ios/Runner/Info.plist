@@ -8,6 +8,14 @@
     <string>Use your microphone for calls and voice messages you choose to send.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Select photos you choose to share in QChat.</string>
+    <!-- The Mini Program runtime reads the live location grant and the
+         Bluetooth radio state for `wx.getSystemSetting()` /
+         `wx.getAppAuthorizeSetting()`. iOS only shows its own alert when a Mini
+         Program asks for the permission, and it needs the strings here first. -->
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Let a Mini Program use your location while you have it open.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Let a Mini Program connect to nearby Bluetooth devices.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

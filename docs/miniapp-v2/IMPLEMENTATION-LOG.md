@@ -1642,3 +1642,63 @@ Known limits of this pass:
   digest/compression names fail.
 - Saved-file `createTime` comes from the file system (modification time on
   Android, creation/modification on iOS), not from an app-level index.
+
+## 20. Device APIs: vibration, clipboard, screen, battery, network and the
+##     `getSystemSetting()` probes
+
+The client-owned APIs used to answer `ok` without doing anything:
+`vibrateShort`, `setClipboardData` and the rest fell through the generic
+`"$api:ok"` fallback, `getNetworkType` was hard-coded to `"wifi"`, and the Base
+Library's `wx.getSystemSetting()` / `wx.getAppAuthorizeSetting()` getters (which
+issue `getSystemInfo({type: name})` and read `reply[name]`) received no key at
+all. A Mini Program that checked the camera grant, copied a share code or asked
+for the battery level got a lie.
+
+`WechatDevice.kt` / `WechatDevice.swift` now answer those invokes from the live
+platform state:
+
+- `vibrateShort` / `vibrateLong`: the `Vibrator` (Android) and
+  `AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)` (iOS).
+- `setClipboardData` / `getClipboardData`: `ClipboardManager` /
+  `UIPasteboard`.
+- `setKeepScreenOn`: `View.keepScreenOn` on the page container (Android) and
+  `UIApplication.shared.isIdleTimerDisabled` (iOS).
+- `getScreenBrightness` / `setScreenBrightness`: the system brightness divided
+  by 255, and the activity window's `screenBrightness` attribute, so no
+  `WRITE_SETTINGS` grant is needed (Android); `UIScreen.main.brightness` (iOS).
+- `getBatteryInfo` (the Base Library reuses the same invoke for
+  `getBatteryInfoSync` and rewrites the `errMsg`): `BatteryManager` with the
+  sticky `ACTION_BATTERY_CHANGED` broadcast as fallback (Android),
+  `UIDevice.batteryLevel` / `batteryState` with monitoring enabled (iOS).
+- `getNetworkType`: the active `ConnectivityManager` network (Wi-Fi, Ethernet,
+  cellular mapped to 2g/3g/4g/5g when the telephony layer is readable, `none`
+  when there is no network) and `NWPathMonitor` on iOS. The same monitors push
+  `onNetworkStatusChange` (`{isConnected, networkType}`) into the service
+  realm, which the Base Library routes to `wx.onNetworkStatusChange`.
+- `getSystemInfo({type: "wifiEnabled" | "bluetoothEnabled" | "locationEnabled" |
+  "deviceOrientation" | "cameraAuthorized" | "microphoneAuthorized" |
+  "albumAuthorized" | "locationAuthorized" | "locationReducedAccuracy" |
+  "bluetoothAuthorized" | "notificationAuthorized" |
+  "notificationAlertAuthorized" | "notificationBadgeAuthorized" |
+  "notificationSoundAuthorized" | "phoneCalendarAuthorized"})`: the value under
+  that type key, read from the permission APIs (`checkSelfPermission`,
+  `AVCaptureDevice.authorizationStatus`, `PHPhotoLibrary`,
+  `CLLocationManager`, `UNUserNotificationCenter`) and the radio managers.
+  `getDeviceInfo`, `getWindowInfo` and `getAppBaseInfo` keep receiving the flat
+  system-info object with the group's fields; the reply now also carries
+  `abi`/`deviceAbi`/`cpuType`/`memorySize`/`theme`/`screenTop` so those getters
+  have something to return.
+
+iOS cannot read the Wi-Fi or Bluetooth *radio switch* without entitlements or a
+system prompt, so `wifiEnabled` reports the current Wi-Fi path and
+`bluetoothEnabled` reports `false` until the host already holds the Bluetooth
+grant; the authorization status itself is always real.
+
+The Android library manifest now declares `VIBRATE`, `ACCESS_NETWORK_STATE`,
+`ACCESS_WIFI_STATE`, the legacy `BLUETOOTH` (maxSdk 30) and
+`BLUETOOTH_CONNECT`. The iOS package links `AudioToolbox`, `CoreBluetooth`,
+`CoreLocation`, `Network` and `UserNotifications` in both `Package.swift` and the
+podspec.
+
+`dispose()` unregisters the Android network callback and cancels the iOS
+`NWPathMonitor`, so a closed Mini Program never wakes the service host.

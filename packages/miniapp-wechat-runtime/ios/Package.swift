@@ -33,6 +33,13 @@ let package = Package(
             path: "Sources/qchat_miniapp_wechat_runtime",
             resources: [
                 .copy("Resources/WechatRuntime")
+            ],
+            linkerSettings: [
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("CoreBluetooth"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("Network"),
+                .linkedFramework("UserNotifications")
             ]
         ),
         .testTarget(

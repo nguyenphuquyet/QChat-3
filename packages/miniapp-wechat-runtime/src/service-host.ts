@@ -201,6 +201,7 @@ const DEFAULT_SYSTEM_INFO = {
   windowWidth: 390,
   windowHeight: 844,
   statusBarHeight: 47,
+  screenTop: 47,
   language: "zh_CN",
   version: "8.0.0",
   system: "iOS 16.0",
@@ -208,7 +209,23 @@ const DEFAULT_SYSTEM_INFO = {
   fontSizeSetting: 16,
   SDKVersion: "2.25.3",
   benchmarkLevel: 1,
+  theme: "light",
+  memorySize: 4096,
   deviceOrientation: "portrait",
+  wifiEnabled: true,
+  bluetoothEnabled: true,
+  locationEnabled: true,
+  albumAuthorized: true,
+  bluetoothAuthorized: true,
+  cameraAuthorized: true,
+  locationAuthorized: true,
+  locationReducedAccuracy: false,
+  microphoneAuthorized: true,
+  notificationAlertAuthorized: true,
+  notificationAuthorized: true,
+  notificationBadgeAuthorized: true,
+  notificationSoundAuthorized: true,
+  phoneCalendarAuthorized: false,
   safeArea: { top: 47, left: 0, right: 390, bottom: 810, width: 390, height: 763 },
 };
 
@@ -351,8 +368,23 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     switch (api) {
       case "getSystemInfo":
       case "getSystemInfoSync":
-      case "getSystemInfoAsync":
-        return { errMsg: `${api}:ok`, ...systemInfo() };
+      case "getSystemInfoAsync": {
+        const info = systemInfo();
+        const type =
+          typeof rawArgs.type === "string" ? rawArgs.type : "";
+        const grouped =
+          type === "" ||
+          type === "deviceInfo" ||
+          type === "windowInfo" ||
+          type === "appBaseInfo";
+        if (!grouped) {
+          // A single `getSystemSetting` / `getAppAuthorizeSetting` probe; the
+          // Base Library reads `reply[type]`.
+          const value = type in info ? info[type] : false;
+          return { errMsg: `${api}:ok`, [type]: value };
+        }
+        return { errMsg: `${api}:ok`, ...info };
+      }
 
       case "getWindowInfo": {
         const info = systemInfo();
