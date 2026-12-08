@@ -1286,47 +1286,36 @@ spinner and `加载中` over the page the user was on.
   stay — they are now the signal that settles the loading. No change to the
   vendored `WAService.js` / `WAWebview.js` / `WAVersion.json`.
 
-## 14. Motion input: a native field over the runtime's text
+## 14. Motion input: the page's real `<input>`/`<textarea>` (no native overlay)
 
 The owner reported two symptoms on Android: `<input>` showed no placeholder
-until it was tapped, and typing did nothing. Both come from the split
+until it was tapped, and typing did nothing. Both came from the split
 `WAWebview.js` 2.25.3 makes. The page frame owns the idle text only: it draws
 the value or placeholder into the wrapper's text nodes. A tap runs
 `showKeyboard`, and from then on a host editing surface is expected to hold the
 caret, paint the text and report every change. A WebView page has no such
 surface, so the DOM text was all there was.
 
-- Android adds `WechatInputOverlay`, a transparent single-line
-  `EditText`/`TextView` overlay in the page's container. While nothing is
-  focused the view is `GONE`, so the first tap reaches the page and the runtime
-  keeps rendering its own value/placeholder. `showKeyboard` makes the overlay
-  cover the rectangle from `getComputedStyle()`, focus it and consume touches
-  for caret moves; a blur, a page change or `hideKeyboard` removes it again.
-  `insertInput`/`updateInput` never inject a field into the page DOM.
-- The verified 2.25.3 contracts are followed literally. View-side `showKeyboard`
-  carries `viewId` and no `inputId`; the service assigns one and the native
-  field echoes it back. `<textarea>` owns its `inputId` and focuses with
-  `{inputId, cursor}`. `onKeyboardValueChange` carries
-  `{inputId, value, cursor, data, keyCode}`; `data` is the JSON text of
-  `formateEventTarget()`, which is also the text `bindinput` receives.
-- Keyboard service events are delivered raw (no `custom_event_` prefix) with a
-  scalar webview id: the runtime's `subscribeHandler` reads the third argument
-  as an id, not a list. View keyboard events (`onKeyboardShow`,
-  `onKeyboardConfirm`, `onKeyboardComplete`, `onKeyboardHeightChange`,
-  `onTextAreaHeightChange`) travel through `view.deliver`. `onPageCovered`,
-  `onPageHidden` and `hideNow` send `onKeyboardComplete`, which is what makes the
-  runtime restore the idle `showValue` text.
-- `WechatInputStyle` keeps the style contract pure (no Android types) so JVM
-  tests can pin it: `#RRGGBB`/`#RRGGBBAA`/`#RGB`/`#RGBA` with alpha last (the
-  order `_getHexColor` writes), the computed box, font size/weight, colour,
-  alignment, padding, cursor colour, `password`/`disabled`/`focus`,
-  `maxlength`, the textarea `auto-height`/`show-confirm-bar`/`confirm-type`/
-  `confirm-hold`/`cursor-spacing` keys and the partial `updateInput` merge.
-  `WechatInputStyleTest` covers the colours and the merge.
-- iOS still runs the page's own path; it has the async callback plumbing from
-  this change but no native overlay yet. Device verification of the Android
-  keyboard, IME composition and textarea height is still outstanding: CI proves
-  the module compiles and its tests pass, not how a real keyboard behaves.
+The overlay was removed. The view realm now runs the base library's **web
+target** (`__wxConfig.platform = "devtools"`, while `system.platform` stays the
+real `android`/`ios`), which renders `<input>`, `<textarea>` and `<camera>` as
+real DOM/WebRTC elements inside the page. WeChat on a phone uses the native
+components, but the web target is the only branch in the unmodified Base
+Library that draws these controls with the page's own DOM and `getUserMedia`.
+
+- No native editing surface exists any more: `WechatInputOverlay`,
+  `WechatInputStyle`, `WechatInputStyleTest` and the input APIs they served were
+  deleted. The page owns the field, its placeholder, focus, caret, selection
+  and composing text, so tapping and typing behave like any web page.
+- The service realm stays on the real platform (`platform = "android"/"ios"`),
+  so `W.gm`-dependent service behaviour and the native `operateCamera` branch
+  are unchanged.
+- Android uses the normal WebView text input and the platform keyboard; iOS uses
+  the `WKWebView` input and the system keyboard. The host no longer injects a
+  field, moves a caret or relays `showKeyboard`/`onKeyboardValueChange`.
+- Device verification of the keyboard, IME composition and textarea height is
+  still outstanding: CI proves the module compiles and its tests pass, not how a
+  real keyboard behaves.
 
 ## 15. Media APIs: a proxy activity, a temp dir and a pending callback
 
@@ -1420,3 +1409,59 @@ exactly like Android.
 - iOS device verification of the pickers, camera, video range requests and the
   Flutter hand-off is still outstanding. CI proves the package compiles for the
   simulator and its tests pass, not how a real photo library or camera behaves.
+
+## 17. Real page controls, live camera and permission sheets
+
+The runtime no longer simulates inputs or answers camera APIs with a hollow
+`ok`. Both platforms now boot the view realm as the Base Library's web target,
+so the page itself owns the DOM control and the WebRTC stream:
+
+- `__wxConfig.platform` is `devtools` in the page realm while
+  `system.platform` stays the real `android`/`ios`. The service realm keeps the
+  real platform. This selects `insertCamera4Tools()` in `WAWebview.js` — a real
+  `<video>` fed by `navigator.getUserMedia` — without changing service-side
+  `W.gm` branches.
+- `<input>`, `<textarea>` and `<camera>` are page elements. Android's native
+  input overlay and its tests were deleted; iOS never had one. The page shell
+  installs a `getUserMedia` alias because `WAWebview.js` calls the callback-style
+  `navigator.getUserMedia` while WebKit only exposes
+  `navigator.mediaDevices.getUserMedia`.
+- Android grants WebRTC through `WebChromeClient.onPermissionRequest`; iOS
+  grants it through `WKUIDelegate.webView(_:requestMediaCapturePermissionFor:…)`.
+  Both request every resource the page asked for (camera and/or microphone)
+  before answering, and both use an embedder permission handler.
+- The embedder prompt runs first, as WeChat's does: Dart draws a QChat allow
+  sheet on the per-view channel (`requestPermission`), then the platform asks
+  for the OS permission (Android runtime permission, iOS `AVCaptureDevice` /
+  `AVAudioSession`). A per-runtime grant cache avoids re-asking the QChat sheet;
+  the OS status is re-checked every time because Settings can revoke it.
+- `wx.authorize` for `scope.camera` / `scope.record` goes through the same
+  handler and answers `authorize:ok` or `authorize:fail auth deny`.
+  `wx.getSetting` returns `{authSetting:{}}`, so a runtime never trusts a stale
+  grant. Other scopes still answer `ok` so unrelated APIs keep working.
+- `createCameraContext()` operations are forwarded to the page that published
+  `cameraInserted`, queued per `cameraId` (the real-device runtime allocates no
+  `cid`), and answered from `onOperateCameraCallback`. `takePhoto` writes a JPEG
+  temp file and reports `tempImagePath`/`width`/`height`; `stopRecord` writes the
+  recorded video (WebM on Chromium, MP4 on WebKit, sniffed by EBML magic) plus a
+  JPEG thumb and reports `tempVideoPath`/`tempThumbPath`. `startRecord` answers
+  `operateCamera:ok`.
+- The answers use the `operateCamera:ok` / `operateCamera:fail` prefix, not
+  `takePhoto:ok`: `WAService.js` routes the invoke's callback through
+  `Z(result, "operateCamera", …)`, which only reads that prefix. The
+  `takePhoto:ok` shape belongs to the DevTools path and never reaches that funnel.
+- `listenFrameChange` / `closeFrameChange` answer
+  `operateCamera:fail not supported` instead of a fake `ok`: the web target
+  streams an `ImageBitmap` inside the page and cannot put it across the JSON
+  bridge.
+- `base64ToTempFilePath` is implemented on both hosts and writes under the same
+  page-origin temp prefix (`wechat-tmp/`). The scheme/asset loader already
+  serves images and range-requested videos from there.
+- Known limit: the web target's recorder is created with `audio:false`, so
+  `stopRecord` video is silent. Capturing audio would need a native camera
+  component, which is the code path this change deliberately removes.
+
+Device verification is still required: Android `MediaRecorder`/WebRTC and text
+input on a Flutter platform view, iOS `getUserMedia` on the custom scheme,
+`MediaRecorder` support, and both permission flows. CI proves compilation and the
+pure unit tests, not how a real camera or keyboard behaves.
