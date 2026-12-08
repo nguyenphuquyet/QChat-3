@@ -64,6 +64,17 @@
 	</array>
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<true/>
+	<!-- Mini Programs fetch their own backends with `wx.request`/`wx.downloadFile`
+	     and many of them still use plain http (a LAN dev server, a legacy API).
+	     WeChat allows cleartext for Mini Programs, so the runtime must too; this
+	     mirrors `android:usesCleartextTraffic="true"` on Android. It applies to
+	     the whole app, which is the deliberate tradeoff documented in
+	     `docs/miniapp-v2/IMPLEMENTATION-LOG.md` (§18). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

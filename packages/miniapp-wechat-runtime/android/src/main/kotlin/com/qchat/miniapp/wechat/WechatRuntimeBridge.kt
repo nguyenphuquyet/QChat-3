@@ -69,6 +69,16 @@ internal class WechatRuntimeBridge(
     private val stack = ArrayList<PageEntry>()
 
     /**
+     * `wx.request` / `wx.uploadFile` / `wx.downloadFile` never touch a DOM:
+     * the service realm invokes `create...Task` and waits for a
+     * `on...TaskStateChange` publish. The network layer owns those tasks and
+     * delivers their state back to the service WebView.
+     */
+    private val network = WechatNetwork(context) { event, payload ->
+        service?.deliver(event, payload, emptyList())
+    }
+
+    /**
      * Camera operations waiting for the page's WebRTC component to answer.
      *
      * `createCameraContext().takePhoto()` reaches native as an `operateCamera`
@@ -122,6 +132,9 @@ internal class WechatRuntimeBridge(
      */
     private val retiring = ArrayList<Retiring>()
     private var nextWebviewId = 2
+    // Written on the main thread; read by network worker threads publishing a
+    // task's state, so it must be volatile.
+    @Volatile
     private var service: WechatServiceHost? = null
     private var launched = false
     private var disposed = false
@@ -167,6 +180,7 @@ internal class WechatRuntimeBridge(
         }
         service?.dispose()
         service = null
+        network.dispose()
     }
 
     // ---- interactive edge back ----------------------------------------------
@@ -649,6 +663,22 @@ internal class WechatRuntimeBridge(
             "reLaunch" -> routeReplace(args.optString("url"), "reLaunch")
 
             "switchTab" -> routeReplace(args.optString("url"), "switchTab")
+
+            // Real network tasks. The create call answers with the task id the
+            // base library stores, and the completion/progress state arrives
+            // later as an `on...TaskStateChange` service event.
+            "createRequestTask", "createRequestTaskAsync",
+            "createCellularNetworkRequestTaskAsync" ->
+                network.create(WechatNetwork.Kind.REQUEST, api, args)
+
+            "createDownloadTask", "createDownloadTaskAsync" ->
+                network.create(WechatNetwork.Kind.DOWNLOAD, api, args)
+
+            "createUploadTask", "createUploadTaskAsync" ->
+                network.create(WechatNetwork.Kind.UPLOAD, api, args)
+
+            "operateRequestTask", "operateDownloadTask", "operateUploadTask" ->
+                network.operate(api, args)
 
             else -> JSONObject().put("errMsg", "$api:ok")
         }

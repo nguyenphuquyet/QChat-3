@@ -58,6 +58,21 @@ final class WechatRuntimeBridge: NSObject {
         presenter: { [weak self] in self?.presenterViewController() }
     )
 
+    /// `wx.request` / `wx.uploadFile` / `wx.downloadFile` never touch a DOM:
+    /// the service realm invokes `create...Task` and waits for a
+    /// `on...TaskStateChange` publish. This owns those real `URLSession` tasks
+    /// and delivers their state back to the service `JSContext`.
+    private lazy var network = WechatNetwork { [weak self] event, payload in
+        guard let self else { return }
+        // The URLSession delegate queue publishes off the main thread; take the
+        // service host under the bridge lock so a concurrent `dispose()` can
+        // never hand out a torn-down context.
+        self.lock.lock()
+        let host = self.service
+        self.lock.unlock()
+        host?.deliver(event: event, payload: payload, webviewIds: [])
+    }
+
     private var service: WechatServiceHost?
     private var views: [Int: WechatViewHost] = [:]
     private var stack: [PageEntry] = []
@@ -198,6 +213,7 @@ final class WechatRuntimeBridge: NSObject {
             self.dragBelow = nil
         }
         host?.dispose()
+        network.dispose()
     }
 
     private var isDisposed: Bool {
@@ -847,6 +863,23 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
             return .answered(operateCamera(args: args, complete: complete))
         case "authorize":
             return .answered(authorize(args: args, complete: complete))
+
+        // Real network tasks. The create call answers with the task id the base
+        // library stores, and the completion/progress state arrives later as an
+        // `on...TaskStateChange` service event.
+        case "createRequestTask", "createRequestTaskAsync",
+             "createCellularNetworkRequestTaskAsync":
+            return .answered(network.create(kind: .request, api: api, args: args))
+
+        case "createDownloadTask", "createDownloadTaskAsync":
+            return .answered(network.create(kind: .download, api: api, args: args))
+
+        case "createUploadTask", "createUploadTaskAsync":
+            return .answered(network.create(kind: .upload, api: api, args: args))
+
+        case "operateRequestTask", "operateDownloadTask", "operateUploadTask":
+            return .answered(network.operate(api: api, args: args))
+
         default:
             return .notHandled
         }

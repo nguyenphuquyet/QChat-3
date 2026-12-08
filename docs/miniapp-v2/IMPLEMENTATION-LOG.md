@@ -1465,3 +1465,80 @@ Device verification is still required: Android `MediaRecorder`/WebRTC and text
 input on a Flutter platform view, iOS `getUserMedia` on the custom scheme,
 `MediaRecorder` support, and both permission flows. CI proves compilation and the
 pure unit tests, not how a real camera or keyboard behaves.
+
+## 18. Real network: `wx.request`, `wx.downloadFile`, `wx.uploadFile`
+
+`wx.request` used to be a hole. The service realm has no DOM and no XHR, so the
+Base Library cannot perform a request itself: `wx.request` calls
+`createRequestTask` and waits for an `onRequestTaskStateChange` publish carrying
+the id it was given. The dispatcher's generic fallback answered
+`createRequestTask:ok` with no id, so the call resolved with an undefined task
+and never produced a result — the app appeared to hang rather than fail.
+
+Both hosts now own the tasks:
+
+- `WechatNetwork.kt` / `WechatNetwork.swift` answer
+  `createRequestTask` / `createRequestTaskAsync` /
+  `createCellularNetworkRequestTaskAsync`, `createDownloadTask(Async)` and
+  `createUploadTask(Async)` with `{errMsg:"create…Task:ok", …TaskId}` and then
+  run a real `HttpURLConnection` / `URLSession` task on a worker.
+- Completion publishes `onRequestTaskStateChange` /
+  `onDownloadTaskStateChange` / `onUploadTaskStateChange` to the service realm
+  with `state:"success" | "fail"`. The id key is `requestTaskId`,
+  `downloadTaskId` or `uploadTaskId`, exactly what `F()` in `WAService.js` reads.
+- The create reply's `errMsg` must start with `<api>:ok`: the runtime routes an
+  invoke answer through `Z(result, api, …)` and only then calls the caller's
+  `success`, which is where the base library stores the task id.
+- `data` arrives already serialised by the base library (`dataStr`); a GET has
+  its query string appended to the URL before native sees it. Headers arrive
+  normalised, with a `content-type` default. `timeout` is applied to the
+  connection (Android connect + read, iOS request interval).
+- `responseType:"arraybuffer"` is carried across the JSON bridge as
+  `__nativeBuffers__:[{key:"data",base64:"…"}]`. `WAService.js`'s `unpack`
+  restores the `ArrayBuffer` before the success handler runs, so nothing else
+  needs to know the transport is JSON.
+- Downloads stream to the per-app temp directory and report `tempFilePath`,
+  `dataLength`, `statusCode` and `header`. Uploads build a multipart body in a
+  temp file (never in the service heap), send `name`/`formData`, and report the
+  response body as `data`.
+- Progress publishes `state:"progressUpdate"` with `progress` plus
+  `totalBytesWritten`/`totalBytesExpectedToWrite` (download) or
+  `totalBytesSent`/`totalBytesExpectedToSend` (upload), throttled to ~150 ms.
+- `operate…Task` with `operationType:"abort"` disconnects/cancels and publishes
+  `state:"fail"` with `…:fail abort`; the operation itself still answers `ok`.
+- Any completed HTTP exchange is `success`, including 4xx/5xx — that is
+  WeChat's contract, and the app reads `statusCode`. Only transport errors,
+  timeouts and aborts become `fail`.
+
+Temp URLs stay page-origin
+(`https://appassets.androidplatform.net/wechat-tmp/<name>` on Android,
+`qchat-wechat://host/wechat-tmp/<name>` on iOS) rather than `wxfile://`, so a
+downloaded file can be shown by `<image>`/`<video>` and re-uploaded with no
+mapping layer. The file-system slice will add `wxfile://` and accept both forms
+in `uploadFile`.
+
+Cleartext HTTP is enabled for the whole app: `usesCleartextTraffic="true"` on
+Android and `NSAllowsArbitraryLoads` on iOS. WeChat permits it for Mini
+Programs, Mini Programs still ship HTTP backends and LAN dev servers, and the
+requests originate in native code, so there is no per-WebView switch to scope it
+to the runtime. This is a deliberate tradeoff, not an oversight; tightening it
+would need a per-host allowlist derived from the app's declared domains, which
+the runtime does not yet collect.
+
+Known limits:
+
+- No `enableChunked` / `onChunkReceived`: responses are buffered (requests) or
+  streamed to a file (downloads); `headersReceived` fires only at completion.
+- `downloadFile` ignores the caller's `filePath` and always writes a temp file.
+- Android's `HttpURLConnection` rejects `PATCH` (and `CONNECT`): such a request
+  fails with the platform's "invalid method" message instead of a fake `ok`.
+  iOS sends every `URLRequest` method unchanged.
+- The runtime's declared domain list (`__skipDomainCheck__`) is not enforced:
+  every host is reachable, like WeChat with "不校验合法域名" permanently on.
+- `ip`/`host` (httpDNS pinning), `enableHttp2`/`enableQuic` and `enableProfile`
+  timings are ignored; the platform stack decides the protocol.
+- `wx.connectSocket` is still absent from the native dispatcher and will answer
+  `fail not supported` in the "no fake ok" pass, not pretend to connect.
+
+CI compiles both hosts; the request/upload/download flows themselves still need
+a device run against a local server.
