@@ -43,7 +43,8 @@ final class WechatRuntimeBridge: NSObject {
     private lazy var dispatcher = WechatNativeDispatcher(
         bundle: bundle,
         storage: storage,
-        navigation: self
+        navigation: self,
+        presenter: { [weak self] in self?.presenterViewController() }
     )
 
     private var service: WechatServiceHost?
@@ -134,6 +135,7 @@ final class WechatRuntimeBridge: NSObject {
             return
         }
         disposed = true
+        WechatMediaPicker.shared.cancelAll()
         let remaining = Array(views.values)
         views.removeAll()
         stack.removeAll()
@@ -226,6 +228,22 @@ final class WechatRuntimeBridge: NSObject {
     }
 
     // MARK: - View side
+
+    /// The controller that presents a media picker: the window's top-most
+    /// modal, so a picker opens over a Runtime sheet when the page covered one.
+    /// Main thread only.
+    private func presenterViewController() -> UIViewController? {
+        let sceneWindow = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+        let window = container?.window ?? sceneWindow
+        var controller = window?.rootViewController
+        while let presented = controller?.presentedViewController {
+            controller = presented
+        }
+        return controller
+    }
 
     private func openPage(_ entry: PageEntry, openType: String) {
         guard Thread.isMainThread else {
@@ -758,9 +776,10 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
     }
 
     func onInvoke(api: String, argsJson: String, callbackId: String) -> String? {
-        guard let result = dispatcher.dispatch(api: api, argsJson: argsJson) else {
-            return nil
+        let result = dispatcher.dispatch(api: api, argsJson: argsJson) { [weak self] result in
+            self?.service?.invokeCallback(callbackId, result: result)
         }
+        guard let result else { return nil }
         return WechatJson.scriptJson(result)
     }
 
@@ -820,7 +839,13 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
         argsJson: String,
         callbackId: String
     ) {
-        let result = dispatcher.dispatch(api: api, argsJson: argsJson)
+        let result = dispatcher.dispatch(api: api, argsJson: argsJson) { [weak self] result in
+            guard let self else { return }
+            self.lock.lock()
+            let view = self.views[webviewId]
+            self.lock.unlock()
+            view?.invokeCallback(callbackId, result: result)
+        }
         guard let result else { return }
         lock.lock()
         let view = views[webviewId]

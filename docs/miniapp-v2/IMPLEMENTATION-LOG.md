@@ -1370,7 +1370,53 @@ reads as "pending" and keeps the caller's callback. The answer arrives later:
   its runtime answers nobody because dispose clears the registry. A mixed
   `chooseMedia` camera takes a photo: the system camera intent has no
   photo/video switch, so video comes from the album.
-- iOS has the pending-callback plumbing; `PHPickerViewController`,
-  `UIImagePickerController` and `UIDocumentPickerViewController`, plus the same
-  temp-dir scheme-handler prefix, are the next slice. Device testing of both
-  platforms is still the missing evidence.
+- iOS uses the same pending-callback plumbing plus `PHPickerViewController`,
+  `UIImagePickerController` and `UIDocumentPickerViewController`; section 16
+  describes that half. Device testing of both platforms is still the missing
+  evidence.
+
+## 16. Media APIs on iOS: out-of-process pickers and a streamed temp prefix
+
+The same four APIs are now wired on iOS. `WechatNativeDispatcher` no longer
+answers them synchronously: it returns `nil` (pending), and the bridge passes a
+`complete` closure that resolves the callback through the service or view host,
+exactly like Android.
+
+- `WechatMediaPicker` is a single main-thread coordinator. It uses
+  `PHPickerViewController` for the library (images, videos or both), with
+  `selectionLimit` set to the request's count and no photo-library permission;
+  `UIImagePickerController` for the camera (`videoMaximumDuration` for a video
+  request); and `UIDocumentPickerViewController(forOpeningContentTypes:asCopy:)`
+  for `chooseMessageFile`. `Info.plist` already carries the camera, microphone
+  and photo-library strings.
+- WeChat's source sheet (`拍摄` / `从相册选择`) is drawn with `UIAlertController`
+  when `sourceType` carries both values, anchored for iPad. A mixed
+  `chooseMedia` camera takes a photo; only a video-only request records video.
+- Every answer is copied into `caches/wechat-tmp/<uuid>.<ext>` and returned as
+  `qchat-wechat://host/wechat-tmp/<name>`. That host is the page's own origin,
+  so `<image>`, `<video>` and page fetches treat it like the Android
+  `https://appassets.androidplatform.net/wechat-tmp/` paths.
+  `WechatRuntimeAssets.decodeTempName` accepts only a flat file name (no
+  separator, leading dot, colon or traversal), and `resolveTemp` canonicalises
+  the file under the cache directory first.
+- The scheme handler streams the file instead of reading one `Data`: it honours
+  `Range` (`bytes=start-end`, `bytes=start-`, `bytes=-n`), answers `206` with
+  `Content-Range`, sends 256 KiB chunks from a serial queue with the main-thread
+  hop as backpressure, and drops every chunk once WebKit has stopped the task.
+  This is what lets a picked video seek without loading the whole recording.
+- Result shapes and limits match Android and the base library:
+  `chooseImage` returns `tempFilePaths` plus `tempFiles[{path,size}]`;
+  `chooseMedia` returns `type` and
+  `tempFiles[{tempFilePath,size,fileType,duration,width,height}]`;
+  `chooseVideo` returns `tempFilePath`, `duration`, `size`, `width`, `height`;
+  `chooseMessageFile` returns `tempFiles[{path,name,size,type,time}]` filtered by
+  `type` and the requested `extension` list. Metadata comes from ImageIO and
+  AVFoundation, and MIME types now cover HEIC/HEIF/AVIF, FLAC, M4V/3GP/MKV and
+  common documents.
+- One pick runs at a time; a second API call answers `${api}:fail cancel`, and
+  `WechatRuntimeBridge.dispose()` calls `cancelAll()` so a picker that outlives
+  its runtime answers nobody. The unit tests pin the argument defaults, clamps,
+  errMsg strings, temp-name decoding and the new MIME table.
+- iOS device verification of the pickers, camera, video range requests and the
+  Flutter hand-off is still outstanding. CI proves the package compiles for the
+  simulator and its tests pass, not how a real photo library or camera behaves.

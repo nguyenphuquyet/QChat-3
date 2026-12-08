@@ -35,5 +35,5 @@ Pod::Spec.new do |spec|
     "Sources/qchat_miniapp_wechat_runtime/Resources/WechatRuntime/2.25.3/WAVersion.json",
     "Sources/qchat_miniapp_wechat_runtime/Resources/WechatRuntime/2.25.3/runtime-manifest.json"
   ]
-  spec.frameworks = "CryptoKit", "JavaScriptCore", "UIKit", "WebKit"
+  spec.frameworks = "AVFoundation", "CryptoKit", "ImageIO", "JavaScriptCore", "Photos", "PhotosUI", "UIKit", "UniformTypeIdentifiers", "WebKit"
 end

@@ -12,6 +12,12 @@ final class WechatRuntimeAssets {
     static let appHost = "app"
     static let hostHost = "host"
 
+    /// Temp files picked by `chooseImage` and friends are served on the page's
+    /// own origin (`qchat-wechat://host/wechat-tmp/<name>`), so `<image>`,
+    /// `<video>` and the page's own fetches see them like the Android
+    /// `https://appassets.androidplatform.net/wechat-tmp/` paths.
+    static let tempPrefix = "wechat-tmp/"
+
     static let serviceFile = "WAService.js"
     static let viewFile = "WAWebview.js"
     static let versionFile = "WAVersion.json"
@@ -132,6 +138,23 @@ final class WechatRuntimeAssets {
         url(host: hostHost, path: page)
     }
 
+    /// The URL handed to a page for a picked temp file.
+    static func tempURL(_ name: String) -> URL? {
+        url(host: hostHost, path: tempPrefix + name)
+    }
+
+    /// The per-app cache directory behind [tempPrefix], created on first use.
+    static func tempDirectory() -> URL {
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let directory = base.appendingPathComponent("wechat-tmp", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        return directory
+    }
+
     private static func url(host: String, path: String) -> URL? {
         var components = URLComponents()
         components.scheme = scheme
@@ -186,6 +209,31 @@ final class WechatRuntimeAssets {
         return candidate
     }
 
+    /// Decode one name from the `wechat-tmp` prefix. Temp files are flat
+    /// generated names (`<uuid>.<ext>`), so a separator, a leading dot or a
+    /// traversal segment never belongs to a real pick and is rejected.
+    static func decodeTempName(_ path: String) -> String? {
+        guard let decoded = path.removingPercentEncoding, !decoded.isEmpty else {
+            return nil
+        }
+        if decoded.hasPrefix("/")
+            || decoded.hasPrefix(".")
+            || decoded.contains("/")
+            || decoded.contains("\\")
+            || decoded.contains("\u{0000}")
+            || decoded.contains(":") {
+            return nil
+        }
+        return decoded
+    }
+
+    /// Resolve a temp name under the app cache directory. The file must exist
+    /// and stay inside that directory; the caller only has the name.
+    static func resolveTemp(_ name: String) -> URL? {
+        guard let safe = decodeTempName(name) else { return nil }
+        return resolve(root: tempDirectory(), relative: safe)
+    }
+
     /// Compiled JS/JSON plus the package's drawable/media files. Source
     /// `.wxml`/`.wxss` are never served, matching the Android allowlist.
     private static let bundleExtensions: Set<String> = [
@@ -216,6 +264,9 @@ final class WechatRuntimeAssets {
         case "svg": return "image/svg+xml"
         case "bmp": return "image/bmp"
         case "ico": return "image/x-icon"
+        case "heic": return "image/heic"
+        case "heif": return "image/heif"
+        case "avif": return "image/avif"
         case "woff": return "font/woff"
         case "woff2": return "font/woff2"
         case "ttf": return "font/ttf"
@@ -225,9 +276,26 @@ final class WechatRuntimeAssets {
         case "m4a": return "audio/mp4"
         case "aac": return "audio/aac"
         case "ogg": return "audio/ogg"
+        case "flac": return "audio/flac"
         case "mp4": return "video/mp4"
+        case "m4v": return "video/mp4"
+        case "3gp": return "video/3gpp"
         case "webm": return "video/webm"
+        case "mkv": return "video/x-matroska"
         case "mov": return "video/quicktime"
+        case "pdf": return "application/pdf"
+        case "txt": return "text/plain"
+        case "csv": return "text/csv"
+        case "doc": return "application/msword"
+        case "docx":
+            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        case "xls": return "application/vnd.ms-excel"
+        case "xlsx":
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        case "ppt": return "application/vnd.ms-powerpoint"
+        case "pptx":
+            return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        case "zip": return "application/zip"
         default: return "application/octet-stream"
         }
     }

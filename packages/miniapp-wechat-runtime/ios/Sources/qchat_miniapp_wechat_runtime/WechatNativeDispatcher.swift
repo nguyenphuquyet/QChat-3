@@ -13,30 +13,40 @@ protocol WechatNavigationHandling: AnyObject {
 /// It mirrors `dispatchApi` in `src/service-host.ts` and
 /// `WechatRuntimeBridge.dispatch` on Android, so a bundle that runs in the Node
 /// host gets the same framework payloads on iOS. Only the probes the framework
-/// needs are answered; network/media/file/socket APIs are deliberately absent.
+/// needs are answered; network/file/socket APIs are deliberately absent, while
+/// the media pickers are the asynchronous exception.
 final class WechatNativeDispatcher {
     private let bundle: WechatBundle
     private let storage: WechatStorage
     private weak var navigation: WechatNavigationHandling?
+    /// Resolve the view controller that presents a system picker. Called on the
+    /// main thread, because it reads the container's window.
+    private let presenter: (() -> UIViewController?)?
 
     init(
         bundle: WechatBundle,
         storage: WechatStorage,
-        navigation: WechatNavigationHandling?
+        navigation: WechatNavigationHandling?,
+        presenter: (() -> UIViewController?)? = nil
     ) {
         self.bundle = bundle
         self.storage = storage
         self.navigation = navigation
+        self.presenter = presenter
     }
 
     /// Answer one bridge call.
     ///
     /// A `nil` result means "pending": the base library keeps the caller's
-    /// callback and the answer arrives later through
-    /// `WechatServiceHost.invokeCallback` (service side) or
+    /// callback and the answer arrives later through `complete`, which the
+    /// bridge routes to `WechatServiceHost.invokeCallback` (service side) or
     /// `WechatViewHost.invokeCallback` (view side). The media pickers are the
     /// only APIs that answer asynchronously; everything else answers here.
-    func dispatch(api: String, argsJson: String?) -> [String: Any]? {
+    func dispatch(
+        api: String,
+        argsJson: String?,
+        complete: (([String: Any]) -> Void)? = nil
+    ) -> [String: Any]? {
         let args = WechatJson.parseObject(argsJson) ?? [:]
         let key = args["key"] as? String ?? ""
         let data = args["data"] is NSNull ? nil : args["data"]
@@ -111,6 +121,30 @@ final class WechatNativeDispatcher {
 
         case "getPermissionBytes":
             return ["errMsg": "getPermissionBytes:ok", "data": []]
+
+        // The media APIs answer asynchronously: the base library keeps the
+        // callback, a system picker runs, and the result resolves the pending
+        // call through `complete`.
+        case "chooseImage", "chooseMedia", "chooseVideo", "chooseMessageFile":
+            guard let request = WechatMediaPicker.fromArgs(api: api, args: args) else {
+                return ["errMsg": "\(api):fail parameter error"]
+            }
+            guard let complete else {
+                return ["errMsg": "\(api):fail host callback unavailable"]
+            }
+            let controller = onMain { () -> UIViewController? in
+                guard let presenter = self.presenter else { return nil }
+                return presenter()
+            }
+            guard let controller else {
+                return ["errMsg": "\(api):fail no presenter"]
+            }
+            WechatMediaPicker.shared.pick(
+                request: request,
+                presenter: controller,
+                complete: complete
+            )
+            return nil
 
         case "navigateTo":
             return navigation?.navigateTo(url: args["url"] as? String ?? "")
