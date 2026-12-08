@@ -1702,3 +1702,32 @@ podspec.
 
 `dispose()` unregisters the Android network callback and cancels the iOS
 `NWPathMonitor`, so a closed Mini Program never wakes the service host.
+## 21. Unimplemented APIs fail instead of pretending to succeed
+
+Every dispatcher used to end with a catch-all that answered
+`{errMsg: "<api>:ok"}`. A Mini Program that called `wx.connectSocket`,
+`wx.openDocument`, `wx.unzip`, `wx.readCompressedFile` or any other API the
+runtime does not implement got a success callback and then waited forever for a
+result that would never arrive. Serving `ok` for a no-op is the same kind of lie
+as the fake file system and fake network this log already removed.
+
+The three dispatchers now answer `"<api>:fail not supported"`:
+
+- Android `WechatRuntimeBridge.dispatch` `else` branch;
+- iOS `WechatNativeDispatcher.dispatch` `default` case;
+- the Node `dispatchApi` `default` (tests and tooling).
+
+This is WeChat's own failure shape, so the Base Library routes it to the
+caller's `fail` callback, the promise rejects and `complete` still runs. The
+known gaps are now visible to the app instead of silent:
+
+- `wx.connectSocket` / `SocketTask` (no WebSocket transport yet);
+- `wx.openDocument`;
+- `wx.unzip` / `wx.unzipSync`, `wx.readCompressedFile` /
+  `wx.readCompressedFileSync`;
+- toasts, modals, action sheets and loading that reach the native dispatcher
+  instead of being drawn by the Base Library's own UI layer;
+- BLE, NFC, iBeacon, Wi-Fi and other hardware APIs outside the current scope.
+
+The implementation log will name each one when its real implementation lands.
+The dispatcher test asserts the shape with `invoke("unzip")`.

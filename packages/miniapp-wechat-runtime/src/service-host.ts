@@ -511,7 +511,13 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
         return routeReplace(String(rawArgs.url ?? ""), "switchTab");
 
       default:
-        return { errMsg: `${api}:ok` };
+        // Nothing else is implemented natively. Answering `ok` here used to
+        // make an unimplemented API look successful (`wx.connectSocket`,
+        // `wx.openDocument`, `wx.unzip`, ...), so the Mini Program believed it
+        // had opened a socket or unzipped a file when nothing happened. WeChat's
+        // own failure shape is `fail <reason>`, which the Base Library turns
+        // into the `fail` callback.
+        return { errMsg: `${api}:fail not supported` };
     }
   }
 

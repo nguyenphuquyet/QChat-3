@@ -82,6 +82,14 @@ test(
       assert.equal(wxData.data.err_no, 0);
       assert.equal(wxData.data.data, "{}");
 
+      // Unimplemented APIs must fail instead of pretending to succeed: a
+      // `wx.connectSocket` / `wx.unzip` caller has to see its `fail` callback.
+      const unsupported = invoke("unzip", {
+        zipFilePath: "wxfile://tmp/a.zip",
+        targetPath: "wxfile://usr",
+      });
+      assert.equal(unsupported.errMsg, "unzip:fail not supported");
+
       // Through the real base library: sync storage and system info.
       host.evaluate('wx.setStorageSync("num", 42)');
       assert.equal(host.evaluate('wx.getStorageSync("num")'), 42);

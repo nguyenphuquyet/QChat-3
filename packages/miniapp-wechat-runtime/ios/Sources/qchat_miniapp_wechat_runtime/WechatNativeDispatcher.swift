@@ -192,7 +192,13 @@ final class WechatNativeDispatcher {
                 ?? ["errMsg": "\(api):fail host navigation is unavailable"]
 
         default:
-            return ["errMsg": "\(api):ok"]
+            // Nothing else is implemented natively. Answering `ok` here used
+            // to make an unimplemented API look successful (`wx.connectSocket`,
+            // `wx.openDocument`, `wx.unzip`, ...), so the Mini Program believed
+            // it had opened a socket or unzipped a file when nothing happened.
+            // WeChat's own failure shape is `fail <reason>`; the Base Library
+            // turns it into the `fail` callback.
+            return ["errMsg": "\(api):fail not supported"]
         }
     }
 
