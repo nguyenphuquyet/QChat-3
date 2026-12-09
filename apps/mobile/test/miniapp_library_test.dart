@@ -218,7 +218,6 @@ void main() {
     await reopened.load();
     expect(reopened.recent.first.appId, 'qchat.puzzle');
     expect(reopened.favorites.single.appId, 'qchat.hello');
-    expect(reopened.settings.autoUpdate, isFalse);
   });
 
   test('mergeStore updates only known entries and reports updates', () async {
@@ -235,6 +234,29 @@ void main() {
     expect(entry.hasUpdate, isTrue);
     expect(library.updates.single.appId, 'qchat.hello');
     expect(library.entry('qchat.unknown'), isNull);
+  });
+
+  test('pruneMissing removes only apps the store says are gone', () async {
+    await library.recordInstall(await _install(root, 'qchat.hello', '1.0.0'));
+    await library.recordInstall(await _install(root, 'qchat.gone', '1.0.0'));
+
+    final asked = <String>[];
+    final removed = await library.pruneMissing(
+      [_storeApp('qchat.hello')],
+      isGone: (appId) async {
+        asked.add(appId);
+        return appId == 'qchat.gone';
+      },
+    );
+
+    expect(asked, ['qchat.gone']);
+    expect(removed, ['qchat.gone']);
+    expect(library.entry('qchat.gone'), isNull);
+    expect(
+      Directory(p.join(root.path, 'apps', 'qchat.gone')).existsSync(),
+      isFalse,
+    );
+    expect(library.entry('qchat.hello'), isNotNull);
   });
 
   test('uninstall removes the package directory and the entry', () async {
@@ -264,24 +286,30 @@ void main() {
     expect(Directory(library.versionDir('qchat.hello', '1.1.0')!).existsSync(), isTrue);
   });
 
-  test('setAutoUpdate persists and a disabled pass does nothing', () async {
-    await library.setAutoUpdate(true);
-    final reopened = MiniAppLibrary.at(root.path, clock: () => _now);
-    await reopened.load();
-    expect(reopened.settings.autoUpdate, isTrue);
+  test('auto-update runs on every pass and the index drops the old block', () async {
+    await library.recordInstall(await _install(root, 'qchat.hello', '1.0.0'));
+    await library.mergeStore([_storeApp('qchat.hello', version: '1.1.0')]);
 
-    await reopened.setAutoUpdate(false);
-    final installer = _FakeInstaller((_) async => throw StateError('not called'));
-    final report = await reopened.applyAutoUpdates(installer);
+    final installer = _FakeInstaller(
+      (_) async => _install(root, 'qchat.hello', '1.1.0'),
+    );
+    final report = await library.applyAutoUpdates(installer);
 
-    expect(report.isEmpty, isTrue);
-    expect(installer.calls, isEmpty);
+    expect(installer.calls, ['qchat.hello']);
+    expect(report.updated.single.installedVersion, '1.1.0');
+
+    // An index written before the toggle was removed still loads; the next
+    // write simply leaves its `settings` block out.
+    final index = jsonDecode(
+      await File(p.join(root.path, 'library.json')).readAsString(),
+    ) as Map<String, Object?>;
+    expect(index.containsKey('settings'), isFalse);
+    expect(library.entry('qchat.hello')!.installedVersion, '1.1.0');
   });
 
   test('auto-update installs a newer compatible version once', () async {
     await library.recordInstall(await _install(root, 'qchat.hello', '1.0.0'));
     await library.mergeStore([_storeApp('qchat.hello', version: '1.1.0')]);
-    await library.setAutoUpdate(true);
 
     final installer = _FakeInstaller(
       (_) async => _install(root, 'qchat.hello', '1.1.0'),
@@ -301,7 +329,6 @@ void main() {
       _storeApp('qchat.hello', version: '2.0.0', minRuntimeVersion: '99.0.0'),
       _storeApp('qchat.puzzle', name: 'Puzzle', version: '1.1.0'),
     ]);
-    await library.setAutoUpdate(true);
 
     final installer = _FakeInstaller(
       (_) async => throw const MiniAppInstallFailure('DOWNLOAD_FAILED'),

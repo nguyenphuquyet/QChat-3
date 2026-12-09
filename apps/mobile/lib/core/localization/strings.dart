@@ -1145,12 +1145,6 @@ const translations = <String, List<String>>{
     '浏览商店',
   ],
   'miniAppsSettings': ['Settings', 'Cài đặt', '设置'],
-  'miniAppsAutoUpdate': ['Update automatically', 'Tự động cập nhật', '自动更新'],
-  'miniAppsAutoUpdateNote': [
-    'Updates download when you open this screen, one pass per visit.',
-    'Bản cập nhật được tải khi bạn mở màn hình này, mỗi lần một lượt.',
-    '每次打开此页面时下载一轮更新。',
-  ],
   'miniAppsCache': ['Stored packages', 'Gói đã lưu', '已存储的安装包'],
   'miniAppsCacheNote': [
     'Clearing keeps the current version of every app and removes older copies.',
@@ -1188,6 +1182,11 @@ const translations = <String, List<String>>{
     'Automatic update failed',
     'Tự động cập nhật thất bại',
     '自动更新失败',
+  ],
+  'miniAppsRemovedFromStore': [
+    '{n} mini program(s) removed by the store were uninstalled.',
+    'Đã gỡ {n} chương trình nhỏ vì cửa hàng không còn cung cấp.',
+    '已卸载 {n} 个商店下架的小程序。',
   ],
   'miniAppsLibraryLoadFailed': [
     'The local library could not be read.',

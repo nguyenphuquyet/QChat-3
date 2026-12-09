@@ -303,6 +303,23 @@ class StoreApi {
     await _get('$prefix/store/apps/${Uri.encodeComponent(appId)}'),
   );
 
+  /// Whether the store says this app is gone.
+  ///
+  /// `true` only on `APP_NOT_FOUND` / `404`, the answer a deleted, suspended or
+  /// no-longer-installable app gets. A timeout, a server error or an unexpected
+  /// payload reads as `false`: a phone must not uninstall an app because the
+  /// network was down.
+  Future<bool> isGone(String appId) async {
+    try {
+      await detail(appId);
+      return false;
+    } on StoreFailure catch (error) {
+      return error.code == 'APP_NOT_FOUND' || error.statusCode == 404;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<StoreDownload> download(String appId) async => StoreDownload.fromJson(
     await _get('$prefix/store/apps/${Uri.encodeComponent(appId)}/download'),
   );

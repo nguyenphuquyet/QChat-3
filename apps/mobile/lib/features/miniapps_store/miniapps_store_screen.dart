@@ -187,6 +187,19 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       if (library != null) {
         try {
           await library.mergeStore(apps);
+          final removed = await library.pruneMissing(
+            apps,
+            isGone: _store.isGone,
+          );
+          if (removed.isNotEmpty && mounted) {
+            showQChatToast(
+              context,
+              tr(
+                context,
+                'miniAppsRemovedFromStore',
+              ).replaceAll('{n}', '${removed.length}'),
+            );
+          }
         } on Object {
           // Same rule: a local index write is not a store failure.
         }

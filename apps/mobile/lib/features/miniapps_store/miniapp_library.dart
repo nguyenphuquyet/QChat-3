@@ -238,20 +238,6 @@ String? _optionalString(Object? value) =>
 DateTime? _date(Object? value) =>
     value is String ? DateTime.tryParse(value)?.toUtc() : null;
 
-/// Global library settings; only auto-update exists today.
-class MiniAppLibrarySettings {
-  const MiniAppLibrarySettings({this.autoUpdate = false});
-
-  final bool autoUpdate;
-
-  MiniAppLibrarySettings copyWith({bool? autoUpdate}) =>
-      MiniAppLibrarySettings(autoUpdate: autoUpdate ?? this.autoUpdate);
-
-  Map<String, Object?> toJson() => <String, Object?>{
-    'autoUpdate': autoUpdate,
-  };
-}
-
 /// The result of one auto-update pass.
 class MiniAppAutoUpdateReport {
   MiniAppAutoUpdateReport();
@@ -297,14 +283,11 @@ class MiniAppLibrary {
   final int _autoUpdateLimit;
 
   final Map<String, MiniAppLibraryEntry> _apps = <String, MiniAppLibraryEntry>{};
-  MiniAppLibrarySettings _settings = const MiniAppLibrarySettings();
   Future<void>? _writes;
   bool _loaded = false;
   String? _rootDir;
 
   bool get isLoaded => _loaded;
-
-  MiniAppLibrarySettings get settings => _settings;
 
   /// Every entry, by name, with installed apps first.
   List<MiniAppLibraryEntry> get entries {
@@ -351,14 +334,12 @@ class MiniAppLibrary {
     if (decoded != null) {
       _apps
         ..clear()
-        ..addAll(decoded.$1);
-      _settings = decoded.$2;
+        ..addAll(decoded);
       await _dropMissingVersions();
     } else {
       _apps
         ..clear()
         ..addAll(await _scanInstalled());
-      _settings = const MiniAppLibrarySettings();
       await _save();
     }
     _loaded = true;
@@ -447,6 +428,29 @@ class MiniAppLibrary {
     if (changed) await _save();
   }
 
+  /// Remove apps the store no longer offers.
+  ///
+  /// The listing is capped and hides a suspended or uninstallable app, so an
+  /// app missing from [listed] is not proof on its own: [isGone] asks the store
+  /// about that one app, and only its explicit "gone" answer uninstalls. A
+  /// timeout or a server error keeps the app at its current version. Returns the
+  /// app ids removed.
+  Future<List<String>> pruneMissing(
+    Iterable<StoreApp> listed, {
+    required Future<bool> Function(String appId) isGone,
+  }) async {
+    await load();
+    final known = <String>{for (final app in listed) app.appId};
+    final removed = <String>[];
+    for (final appId in _apps.keys.toList()) {
+      if (known.contains(appId)) continue;
+      if (!await isGone(appId)) continue;
+      await uninstall(appId);
+      removed.add(appId);
+    }
+    return removed;
+  }
+
   /// Merge one detail response, for a screen that did not load the list.
   Future<void> mergeStoreDetail(StoreAppDetail detail) async {
     await load();
@@ -480,13 +484,6 @@ class MiniAppLibrary {
     final existing = _apps[appId];
     if (existing == null || existing.favorite == value) return;
     _apps[appId] = existing.copyWith(favorite: value);
-    await _save();
-  }
-
-  Future<void> setAutoUpdate(bool value) async {
-    await load();
-    if (_settings.autoUpdate == value) return;
-    _settings = _settings.copyWith(autoUpdate: value);
     await _save();
   }
 
@@ -535,7 +532,7 @@ class MiniAppLibrary {
     return freed;
   }
 
-  /// Update installed apps when the setting is on.
+  /// Update installed apps.
   ///
   /// One pass, bounded by `autoUpdateLimit`. An incompatible package or a failed
   /// download is recorded by code and left installed at its current version; the
@@ -545,7 +542,6 @@ class MiniAppLibrary {
   ) async {
     await load();
     final report = MiniAppAutoUpdateReport();
-    if (!_settings.autoUpdate) return report;
     var attempts = 0;
     for (final entry in updates) {
       if (attempts >= _autoUpdateLimit) {
@@ -575,8 +571,7 @@ class MiniAppLibrary {
     return report;
   }
 
-  Future<(Map<String, MiniAppLibraryEntry>, MiniAppLibrarySettings)?>
-  _readIndex(File file) async {
+  Future<Map<String, MiniAppLibraryEntry>?> _readIndex(File file) async {
     if (!await file.exists()) return null;
     try {
       final decoded = jsonDecode(await file.readAsString());
@@ -591,11 +586,9 @@ class MiniAppLibrary {
         if (entry == null) return null;
         apps[entry.appId] = entry;
       }
-      final rawSettings = decoded['settings'];
-      final autoUpdate =
-          rawSettings is Map<String, Object?> &&
-          rawSettings['autoUpdate'] == true;
-      return (apps, MiniAppLibrarySettings(autoUpdate: autoUpdate));
+      // Older indexes also carried a `settings` block; auto-update is always on
+      // now, so the block is ignored and no longer written.
+      return apps;
     } on Object {
       return null;
     }
@@ -713,7 +706,6 @@ class MiniAppLibrary {
     final text = jsonEncode(<String, Object?>{
       'format': miniAppLibraryFormat,
       'formatVersion': miniAppLibraryFormatVersion,
-      'settings': _settings.toJson(),
       'apps': [for (final entry in apps) entry.toJson()],
     });
     await temp.writeAsString(text, flush: true);

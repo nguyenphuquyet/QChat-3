@@ -36,23 +36,81 @@ class _FakeAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-StoreApi _emptyStore() {
-  final adapter = _FakeAdapter(
-    (_, _) => ResponseBody.fromString(
-      jsonEncode({
-        'data': {'items': <Object>[]},
-        'requestId': 'req-list',
-      }),
-      200,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
+StoreApi _storeFor(Iterable<String> listed) {
+  final ids = listed.toSet();
+  final adapter = _FakeAdapter((options, _) {
+    final prefix = '${StoreApi.prefix}/store/apps';
+    final path = options.path;
+    if (path.startsWith('$prefix/')) {
+      final appId = Uri.decodeComponent(path.substring(prefix.length + 1));
+      if (!ids.contains(appId)) {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'error': {'code': 'APP_NOT_FOUND'},
+          }),
+          404,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      }
+      return _json({'data': _detailJson(appId)});
+    }
+    return _json({
+      'data': {
+        'items': [for (final appId in ids) _appJson(appId)],
       },
-    ),
-  );
+    });
+  });
   final dio = Dio(BaseOptions(baseUrl: 'https://chat.example'));
   dio.httpClientAdapter = adapter;
   return StoreApi(dio);
 }
+
+ResponseBody _json(Map<String, Object?> body) => ResponseBody.fromString(
+  jsonEncode(body),
+  200,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+const String _publishedAt = '2026-11-30T00:00:00.000Z';
+
+Map<String, Object?> _appJson(String appId) => {
+  'appId': appId,
+  'name': appId,
+  'description': '',
+  'iconUrl': '',
+  'category': 'tools',
+  'developerName': 'QChat',
+  'version': '1.0.0',
+  'minRuntimeVersion': '1.0.0',
+  'permissions': <String>[],
+  'updatedAt': _publishedAt,
+};
+
+Map<String, Object?> _detailJson(String appId) => {
+  ..._appJson(appId),
+  'supportUrl': '',
+  'privacyUrl': '',
+  'release': {
+    'channel': 'stable',
+    'version': '1.0.0',
+    'previousVersion': null,
+    'rolloutPercent': 100,
+    'updatedAt': _publishedAt,
+  },
+  'version': '1.0.0',
+  'cohort': 'current',
+  'package': {
+    'minRuntimeVersion': '1.0.0',
+    'entry': 'pages/index/index',
+    'pages': <String>['pages/index/index'],
+    'permissions': <String>[],
+  },
+  'downloadPath': '/api/v1/store/apps/$appId/download',
+};
 
 MiniAppInstallResult _result(String appId, String version, {String? name}) =>
     MiniAppInstallResult(
@@ -80,11 +138,12 @@ Widget _harness(
   MiniAppInstallerFlow? installer,
   void Function(MiniAppLibraryEntry entry)? onOpen,
   VoidCallback? onBrowseStore,
+  Iterable<String>? listed,
 }) => ProviderScope(
   child: qchatHarness(
     MiniAppsLibraryScreen(
       library: library,
-      api: _emptyStore(),
+      api: _storeFor(listed ?? library.entries.map((entry) => entry.appId)),
       installer: installer,
       onOpen: onOpen,
       onBrowseStore: onBrowseStore,
@@ -206,7 +265,9 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('auto-update persists and runs one bounded pass', (tester) async {
+  testWidgets('auto-update runs on every refresh without a toggle', (
+    tester,
+  ) async {
     final library = FakeMiniAppLibrary(
       entries: [
         fakeLibraryEntry(
@@ -221,15 +282,31 @@ void main() {
     await tester.pumpWidget(_harness(library));
     await _settle(tester);
 
-    expect(library.settings.autoUpdate, isFalse);
-    expect(library.entry('qchat.hello')!.installedVersion, '1.0.0');
-
-    await tester.tap(find.byType(QChatSwitch));
-    await tester.pumpAndSettle();
-
-    expect(library.settings.autoUpdate, isTrue);
     expect(library.entry('qchat.hello')!.installedVersion, '1.1.0');
     expect(find.textContaining('Updated 1'), findsOneWidget);
+    // Updating is implicit, so the settings section has no switch.
+    expect(find.byType(QChatSwitch), findsNothing);
+  });
+
+  testWidgets('an app the store removed is uninstalled on refresh', (
+    tester,
+  ) async {
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(appId: 'qchat.hello', name: 'Hello'),
+        fakeLibraryEntry(appId: 'qchat.gone', name: 'Gone'),
+      ],
+    );
+
+    await tester.pumpWidget(_harness(library, listed: ['qchat.hello']));
+    await _settle(tester);
+
+    expect(library.entry('qchat.gone'), isNull);
+    expect(library.entry('qchat.hello'), isNotNull);
+    expect(find.text('Gone'), findsNothing);
+    expect(find.text('Hello'), findsWidgets);
+    expect(find.textContaining('removed by the store'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('an empty library offers the store', (tester) async {

@@ -50,15 +50,12 @@ MiniAppLibraryEntry fakeLibraryEntry({
 class FakeMiniAppLibrary extends MiniAppLibrary {
   FakeMiniAppLibrary({
     Iterable<MiniAppLibraryEntry> entries = const [],
-    bool autoUpdate = false,
     this.onAutoUpdate,
   }) : apps = <String, MiniAppLibraryEntry>{
          for (final entry in entries) entry.appId: entry,
-       },
-       _autoUpdate = autoUpdate;
+       };
 
   final Map<String, MiniAppLibraryEntry> apps;
-  bool _autoUpdate;
 
   /// Drives one auto-update pass. It receives the app id and returns the result
   /// the real installer would have produced; tests never download anything.
@@ -69,10 +66,6 @@ class FakeMiniAppLibrary extends MiniAppLibrary {
 
   @override
   bool get isLoaded => _loaded;
-
-  @override
-  MiniAppLibrarySettings get settings =>
-      MiniAppLibrarySettings(autoUpdate: _autoUpdate);
 
   @override
   List<MiniAppLibraryEntry> get entries {
@@ -115,6 +108,22 @@ class FakeMiniAppLibrary extends MiniAppLibrary {
 
   @override
   Future<void> mergeStore(Iterable<StoreApp> apps) async {}
+
+  @override
+  Future<List<String>> pruneMissing(
+    Iterable<StoreApp> listed, {
+    required Future<bool> Function(String appId) isGone,
+  }) async {
+    final known = <String>{for (final app in listed) app.appId};
+    final removed = <String>[];
+    for (final appId in apps.keys.toList()) {
+      if (known.contains(appId)) continue;
+      if (!await isGone(appId)) continue;
+      apps.remove(appId);
+      removed.add(appId);
+    }
+    return removed;
+  }
 
   @override
   Future<void> mergeStoreDetail(StoreAppDetail detail) async {}
@@ -166,9 +175,6 @@ class FakeMiniAppLibrary extends MiniAppLibrary {
   }
 
   @override
-  Future<void> setAutoUpdate(bool value) async => _autoUpdate = value;
-
-  @override
   Future<void> uninstall(String appId) async => apps.remove(appId);
 
   @override
@@ -194,7 +200,6 @@ class FakeMiniAppLibrary extends MiniAppLibrary {
     MiniAppInstallerFlow installer,
   ) async {
     final report = MiniAppAutoUpdateReport();
-    if (!_autoUpdate) return report;
     for (final entry in updates) {
       final run = onAutoUpdate;
       if (run == null) {

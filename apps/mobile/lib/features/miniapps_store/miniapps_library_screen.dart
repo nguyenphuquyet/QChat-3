@@ -17,8 +17,8 @@ import 'store_api.dart';
 import 'store_app_icon.dart';
 import 'store_labels.dart';
 
-/// The installed library: recent, favorites, installed apps, updates, cache and
-/// the local auto-update setting (ADR 038 §3–§4).
+/// The installed library: recent, favorites, installed apps, updates and cache
+/// (ADR 038 §3–§4).
 ///
 /// Everything on this screen is per-device. The store is read-only, so the
 /// screen merges the store's latest metadata into the local index and never
@@ -101,6 +101,17 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
     try {
       final apps = await _store.list();
       await _library.mergeStore(apps);
+      final removed = await _library.pruneMissing(apps, isGone: _store.isGone);
+      if (removed.isNotEmpty && mounted) {
+        setState(() {});
+        showQChatToast(
+          context,
+          tr(
+            context,
+            'miniAppsRemovedFromStore',
+          ).replaceAll('{n}', '${removed.length}'),
+        );
+      }
     } on StoreFailure catch (error) {
       // The local library still works without the store; the merge is only for
       // names, icons and the update comparison.
@@ -108,10 +119,9 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
     } on Object catch (error) {
       _storeCode = error.runtimeType.toString();
     }
-    MiniAppAutoUpdateReport? report;
-    if (_library.settings.autoUpdate) {
-      report = await _library.applyAutoUpdates(_updater);
-    }
+    // Updating installed apps is not a preference: a shipped app keeps itself
+    // current, so every refresh runs one bounded pass.
+    final report = await _library.applyAutoUpdates(_updater);
     if (!mounted) return;
     setState(() {
       _autoReport = report;
@@ -228,16 +238,6 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
     );
   }
 
-  Future<void> _setAutoUpdate(bool value) async {
-    await _library.setAutoUpdate(value);
-    if (!mounted) return;
-    setState(() {});
-    if (!value) return;
-    final report = await _library.applyAutoUpdates(_updater);
-    if (!mounted) return;
-    setState(() => _autoReport = report);
-  }
-
   void _showActions(MiniAppLibraryEntry entry) {
     qchatSheet(context, [
       (tr(context, 'miniAppsOpen'), () => unawaited(_open(entry))),
@@ -336,24 +336,6 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
           _row(c, entry, onActions: () => _showActions(entry)),
       ],
       _sectionTitle(c, 'miniAppsSettings', null),
-      QChatCell(
-        title: Text(
-          tr(c, 'miniAppsAutoUpdate'),
-          style: TextStyle(fontSize: 14, color: ink(c)),
-        ),
-        subtitle: Text(
-          tr(c, 'miniAppsAutoUpdateNote'),
-          style: const TextStyle(
-            fontSize: 11.5,
-            height: 1.35,
-            color: QChatColors.muted,
-          ),
-        ),
-        trailing: QChatSwitch(
-          value: _library.settings.autoUpdate,
-          onChanged: (value) => unawaited(_setAutoUpdate(value)),
-        ),
-      ),
       QChatCell(
         title: Text(
           tr(c, 'miniAppsCache'),

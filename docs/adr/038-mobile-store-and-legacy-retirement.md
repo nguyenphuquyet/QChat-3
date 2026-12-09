@@ -110,14 +110,16 @@ imply they sync across devices.
   `/miniApps/library` is a static route registered before `:appId`, and the
   legacy `MiniAppSummary` route extra no longer exists.
 - `/miniApps/library` (or the library segment) exposes cache size, clear-cache,
-  uninstall, auto-update and the recent list.
+  uninstall and the recent list.
 - **Cache and updates.** "Cache" means the extra verified versions the installer
   keeps (at most two per app): clear-cache deletes every version except the one
   the launcher opens. Uninstall removes `<root>/apps/<appId>` and the index
-  entry. Auto-update is one global setting; enabling it or opening the library
-  runs one bounded pass (ten apps), skips a package whose `minRuntimeVersion` the
-  host does not satisfy, and records a failure code without changing the
-  installed version.
+  entry. Auto-update is not a user setting: opening the library always runs one
+  bounded pass (ten apps), skips a package whose `minRuntimeVersion` the host
+  does not satisfy, and records a failure code without changing the installed
+  version. An app the store no longer offers is uninstalled on refresh; the
+  detail route is the proof, because the listing is capped and hides suspended
+  apps, so a timeout or a server error never removes anything.
 - Opening an app always goes through `MiniAppHostScreen` with the installed
   version directory. The legacy `MiniAppRuntimeScreen`, its route arguments and
   its `MiniAppSummary`-as-`extra` path are removed.
