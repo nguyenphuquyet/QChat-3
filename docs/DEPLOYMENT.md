@@ -435,6 +435,17 @@ server rebuild; no new environment variable is required. After deploying,
 open the admin console and add the current version first, then add the next
 build and mark it forced only when older clients must stop.
 
+The feature was deployed on 2026-12-09 as image
+`qchat-backend:20261209-4077672` (commit `4077672`) after taking
+`backups/pre-updates-20261209.sql.gz`. The `migrate` job applied
+`202612090001_app_releases`, `server`, `realtime` and `gateway` were recreated,
+and `qchat-server-1` reports healthy. Verification: `/api/health` is 200,
+`/admin` is 200, unauthenticated `/api/admin/legacy/updates` is 401, and a
+temporary `android` row (version `1.1.1`, build 7) made
+`GET /api/app/update?platform=android&version=1.1.0&build=6` answer
+`{"updateAvailable":true,...}` while build 7 answered `false`; the probe row
+was then deleted. The rollback image is `qchat-backend:20261209-f66bc44`.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
