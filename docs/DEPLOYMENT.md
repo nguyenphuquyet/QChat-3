@@ -358,6 +358,26 @@ without rebuilding the image. Real WebRTC media and the ringing flow still need
 a device; calls to a backgrounded or killed app need push plus
 CallKit/ConnectionService, which are not implemented.
 
+Later on 2026-12-09 the checkout moved to `6f8fa96` and the stack to
+`qchat-backend:20261209-6f8fa96` for call logs and the six-character password.
+The realtime worker now writes a finished call as a normal `CALL` message
+(`kind = "CALL"`, `text` holds `{callId, kind, status, duration}`, `clientId` is
+the call id so a retried end or the ringing timeout cannot duplicate it) and
+pushes it through the outbox as `message:new`; `call:end` and the timeout both
+call `recordCallMessage`, and the mobile chat renders the log with
+`CallMessageCard` while the conversation list and search show a readable
+preview. The password minimum dropped from 12 to 6 in the register schema and
+the change/reset routes. No Prisma migration ran and the schema did not change;
+the rollback image is `qchat-backend:20261209-f9f1751`. Backups taken first:
+`backups/pre-calllog-20261209-191346.sql.gz` (plain SQL, gzip-tested) and
+`.env` copy `backups/env-pre-calllog-20261209-191346`. `qchat-server-1` and
+`qchat-realtime-1` are up on the new tag, `https://chat.nguyenphuquyet.online/api/health`
+returns `{"ok":true}`, `/admin` and `/developer` answer `200`, `pnpm typecheck`
+and the 235 node tests pass, `flutter analyze` is clean and the call/chat tests
+pass. The mobile half of this change (call log rendering, front-camera default,
+`CameraLensType.normal` for the QR scanner, the 6-character label) ships in the
+app build, not the VPS image.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
