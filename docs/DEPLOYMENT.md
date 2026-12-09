@@ -326,6 +326,15 @@ widening the page. The database backup before the rebuild is
 `{"ok":true}` and the `991.98px` matchMedia string is present in the served
 admin chunk, which confirms the container runs the new shell.
 
+Later that day the stack moved again to `qchat-backend:20261209-43e039f` for the
+Developer Center category picker (`43e039f`): the create and edit forms now
+choose one of the twelve store categories (the `miniAppsCat*` list the mobile app
+labels) by Vietnamese name instead of typing a slug, and the overview shows that
+name. Backup `backups/qchat-20261209-093142-pre-43e039f.dump`, rollback image
+`qchat-backend:20261209-25a6e23`, no migration. `/api/health` returns
+`{"ok":true}`, `/developer` answers `200`, and the served chunk contains the new
+form hint.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
