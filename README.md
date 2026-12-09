@@ -78,6 +78,8 @@ their respective paths, or manually from **Actions → Run workflow**:
   for x64/ARM64) and `qchat-ios-simulator-<commit>` (`qchat-ios-simulator.zip`
   containing `Runner.app`, for iOS Simulator/Appetize). Use the simulator ZIP,
   not the device IPA, when uploading an iOS build to Appetize.
+  The two iOS jobs run on every trigger of this workflow, including Android-only
+  commits; there is no change detection that skips them.
   Linux runs the UI rendering tests; pixel golden comparisons currently run only on Windows.
 - **Server** (`.github/workflows/server.yml`): Node 24 / pnpm 10.11.0, Prisma generation,
   TypeScript checks (including realtime), unit tests, and a Docker build that runs
