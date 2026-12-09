@@ -1005,6 +1005,38 @@ function SignIn({
  * Create app
  * ------------------------------------------------------------------ */
 
+/// The store shows one card per category, so an app must pick one of the
+/// sections the mobile app can label (`miniAppsCat*` in
+/// `apps/mobile/lib/core/localization/strings.dart`). A free-text slug would
+/// land in the store as an untranslated, invisible bucket.
+const CATEGORIES = [
+  { value: "utilities", label: "Utilities" },
+  { value: "social", label: "Social" },
+  { value: "productivity", label: "Productivity" },
+  { value: "entertainment", label: "Entertainment" },
+  { value: "education", label: "Education" },
+  { value: "finance", label: "Finance" },
+  { value: "health", label: "Health" },
+  { value: "shopping", label: "Shopping" },
+  { value: "tools", label: "Tools" },
+  { value: "games", label: "Games" },
+  { value: "news", label: "News" },
+  { value: "travel", label: "Travel" },
+] as const;
+
+type Translate = (text: string, values?: Record<string, string | number>) => string;
+
+function categoryOptions(t: Translate) {
+  return CATEGORIES.map((entry) => ({ value: entry.value, label: t(entry.label) }));
+}
+
+/// A category stored before this list existed still renders as its raw slug
+/// instead of an empty cell.
+function categoryName(t: Translate, value: string) {
+  const known = CATEGORIES.find((entry) => entry.value === value);
+  return known ? t(known.label) : value;
+}
+
 function CreateApp({
   onCancel,
   onCreated,
@@ -1099,13 +1131,14 @@ function CreateApp({
             <Form.Item
               name="category"
               label={t("Category")}
-              extra={t("lowercase slug")}
-              rules={[
-                { required: true, message: t("Category") },
-                { pattern: /^[a-z0-9-]{1,32}$/, message: t("lowercase slug") },
-              ]}
+              extra={t("Pick the store section this app belongs to.")}
+              rules={[{ required: true, message: t("Category") }]}
             >
-              <Input />
+              <Select
+                showSearch
+                optionFilterProp="label"
+                options={categoryOptions(t)}
+              />
             </Form.Item>
           </Col>
           <Col span={24}>
@@ -1194,7 +1227,7 @@ function Workspace({
                 {!canWrite ? <Tag>{t("read-only")}</Tag> : null}
               </Space>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {app.appId} · {app.category} ·{" "}
+                {app.appId} · {categoryName(t, app.category)} ·{" "}
                 {app.currentVersion ?? t("no release")}
               </Typography.Text>
               {app.statusReason ? (
@@ -1390,15 +1423,13 @@ function OverviewTab({
                     <Form.Item
                       name="category"
                       label={t("Category")}
-                      rules={[
-                        { required: true, message: t("Category") },
-                        {
-                          pattern: /^[a-z0-9-]{1,32}$/,
-                          message: t("lowercase slug"),
-                        },
-                      ]}
+                      rules={[{ required: true, message: t("Category") }]}
                     >
-                      <Input />
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        options={categoryOptions(t)}
+                      />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={12}>
@@ -1447,7 +1478,7 @@ function OverviewTab({
                   {app.appId}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("Category")}>
-                  {app.category}
+                  {categoryName(t, app.category)}
                 </Descriptions.Item>
                 <Descriptions.Item label={t("Contact")}>
                   {app.contactEmail || "—"}

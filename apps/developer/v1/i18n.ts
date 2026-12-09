@@ -72,6 +72,21 @@ const VI: Record<string, string> = {
   Name: "Tên",
   Description: "Mô tả",
   Category: "Danh mục",
+  "Pick the store section this app belongs to.":
+    "Chọn mục trong cửa hàng cho ứng dụng này.",
+  /* Store categories; the same list as `miniAppsCat*` in the mobile app. */
+  Utilities: "Tiện ích",
+  Social: "Mạng xã hội",
+  Productivity: "Năng suất",
+  Entertainment: "Giải trí",
+  Education: "Giáo dục",
+  Finance: "Tài chính",
+  Health: "Sức khỏe",
+  Shopping: "Mua sắm",
+  Tools: "Công cụ",
+  Games: "Trò chơi",
+  News: "Tin tức",
+  Travel: "Du lịch",
   Developer: "Nhà phát triển",
   Language: "Ngôn ngữ",
   "Loading…": "Đang tải…",
@@ -103,7 +118,6 @@ const VI: Record<string, string> = {
   "App id": "App id",
   "lowercase letters, digits, dots or dashes":
     "chữ thường, chữ số, dấu chấm hoặc gạch ngang",
-  "lowercase slug": "slug chữ thường",
   "Create app": "Tạo ứng dụng",
 
   /* Workspace */
