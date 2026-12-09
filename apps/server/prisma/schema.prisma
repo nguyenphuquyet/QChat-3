@@ -430,6 +430,23 @@ model SiteLink {
   enabled Boolean @default(true)
   updatedAt DateTime @updatedAt
 }
+/// One shipped app build per platform. The mobile client asks
+/// `GET /api/app/update` on launch; the newest enabled row decides whether the
+/// dialog appears and whether it can be dismissed.
+model AppRelease {
+  id String @id @default(uuid()) @db.Uuid
+  platform String
+  version String
+  build Int @default(0)
+  url String @default("")
+  notes String @default("")
+  force Boolean @default(false)
+  enabled Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([platform,version])
+  @@index([platform,enabled])
+}
 model Outbox {
   id String @id @default(uuid()) @db.Uuid
   event String

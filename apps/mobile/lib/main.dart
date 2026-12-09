@@ -13,6 +13,7 @@ import 'core/network/connection_banner.dart';
 import 'core/design_system/components.dart';
 import 'core/design_system/reference_widgets.dart';
 import 'core/localization/strings.dart';
+import 'core/updates/app_update.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/chats/home_screen.dart';
 import 'features/chats/chat_screen.dart';
@@ -114,6 +115,10 @@ class _QChatAppState extends ConsumerState<QChatApp>
     with WidgetsBindingObserver {
   late final GoRouter router;
 
+  /// The router's navigator. The update dialog is opened from here after the
+  /// first frame, when the navigator exists and can host a route.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
   /// Read once: a flush during `dispose` must not depend on a live `ref`.
   late final MiniAppTelemetry _telemetry = ref.read(miniAppTelemetryProvider);
   String? _pendingConversation;
@@ -124,6 +129,7 @@ class _QChatAppState extends ConsumerState<QChatApp>
     WidgetsBinding.instance.addObserver(this);
     unawaited(_telemetry.flush());
     router = GoRouter(
+      navigatorKey: _navigatorKey,
       initialLocation: '/login',
       refreshListenable: ref.read(clientProvider).sessionExpired,
       redirect: (_, state) =>
@@ -327,7 +333,28 @@ class _QChatAppState extends ConsumerState<QChatApp>
     // account is usable.
     client.session.addListener(_flushPushRoute);
     unawaited(push.start());
-    restore();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_startup());
+    });
+  }
+
+  /// Restore the saved session first, then check for an update. Waiting for the
+  /// restore keeps a `router.go('/home')` from replacing the dialog route.
+  Future<void> _startup() async {
+    await restore();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await _checkForUpdate();
+  }
+
+  /// The public update check runs on every launch. A forced release opens a
+  /// dialog that cannot be dismissed; an optional one can be postponed.
+  Future<void> _checkForUpdate() async {
+    final update = await AppUpdate.check();
+    if (!mounted || update == null) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await showAppUpdateDialog(context, update);
   }
 
   /// A notification tapped before the saved session finished restoring is

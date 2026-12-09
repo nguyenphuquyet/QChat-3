@@ -44,6 +44,7 @@ Future<T?> showQChatDialog<T>(
   Widget? content,
   List<QChatDialogAction> actions = const [],
   bool barrierDismissible = true,
+  bool canPop = true,
   double maxHeightFactor = .8,
 }) => showGeneralDialog<T>(
   context: context,
@@ -51,12 +52,15 @@ Future<T?> showQChatDialog<T>(
   barrierLabel: tr(context, 'cancel'),
   barrierColor: qchatDialogBarrier,
   transitionDuration: qchatDialogDuration,
-  pageBuilder: (c, _, _) => QChatDialog(
-    title: title,
-    message: message,
-    content: content,
-    actions: actions,
-    maxHeightFactor: maxHeightFactor,
+  pageBuilder: (c, _, _) => PopScope(
+    canPop: canPop,
+    child: QChatDialog(
+      title: title,
+      message: message,
+      content: content,
+      actions: actions,
+      maxHeightFactor: maxHeightFactor,
+    ),
   ),
   transitionBuilder: (c, animation, _, child) {
     final curved = CurvedAnimation(

@@ -132,6 +132,7 @@ export const ADMIN_SECTIONS = [
   "landing",
   "audit",
   "devices",
+  "updates",
   "system",
 ] as const;
 
@@ -146,6 +147,7 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   landing: "Trang giới thiệu",
   audit: "Nhật ký",
   devices: "Thiết bị",
+  updates: "Cập nhật ứng dụng",
   system: "Hệ thống",
 };
 
@@ -412,6 +414,20 @@ export type DeviceList = {
   android: number;
   ios: number;
   configured: boolean;
+};
+
+/** One row of `GET /api/admin/legacy/updates`. */
+export type AppReleaseRow = {
+  id: string;
+  platform: "android" | "ios";
+  version: string;
+  build: number;
+  url: string;
+  notes: string;
+  force: boolean;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 /** Metadata returned by `GET /api/admin/v1/admin/data`. */

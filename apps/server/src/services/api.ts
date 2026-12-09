@@ -27,6 +27,11 @@ import {
   normalizePermissions,
 } from "../security/permissions";
 import { isLinkPlatform, readSiteLinks } from "./site-links";
+import {
+  checkAppUpdate,
+  isReleasePlatform,
+  releasePlatforms,
+} from "./app-updates";
 import { handleV1 } from "../modules/v1";
 import { uuid } from "../../../../packages/contracts";
 const isUuid = (value: string) =>
@@ -54,6 +59,31 @@ export async function handle(request: Request) {
       await db.$queryRaw`SELECT 1`;
       await redis.ping();
       return Response.json({ ok: true });
+    }
+    // The update check runs before sign-in: the dialog has to appear on the
+    // login screen too, so the endpoint cannot require a Bearer token.
+    if (path[0] === "app" && path[1] === "update" && method === "GET") {
+      await rateLimit(
+        `update:${request.headers.get("x-real-ip") ?? "unknown"}`,
+        120,
+      );
+      const platform = (url.searchParams.get("platform") ?? "").trim();
+      requireCondition(isReleasePlatform(platform), 400, "UNKNOWN_PLATFORM");
+      const version = z
+        .string()
+        .trim()
+        .min(1)
+        .max(40)
+        .parse(url.searchParams.get("version") ?? "");
+      const build = z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(2_000_000_000)
+        .parse(url.searchParams.get("build") ?? 0);
+      return Response.json(await checkAppUpdate(platform, version, build), {
+        headers: { "Cache-Control": "no-store" },
+      });
     }
     // The new platform owns `/api/v1/*` (ADR 007). It parses its own body,
     // authenticates and rate-limits per route, so the legacy switch below is
@@ -1052,6 +1082,116 @@ export async function handle(request: Request) {
             throw new ApiError(400, sent.code);
           }
           result = { ok: true };
+        }
+        // App releases: the mobile update dialog reads the newest enabled row.
+        // The console edits the same rows, including the force flag that makes
+        // the dialog impossible to dismiss.
+        if (method === "GET" && path[1] === "updates" && !path[2]) {
+          requireCondition(canManage(auth, "updates"), 403, "FORBIDDEN");
+          result = {
+            items: await db.appRelease.findMany({
+              orderBy: [
+                { platform: "asc" },
+                { build: "desc" },
+                { createdAt: "desc" },
+              ],
+            }),
+          };
+        }
+        if (method === "POST" && path[1] === "updates" && !path[2]) {
+          requireCondition(canManage(auth, "updates"), 403, "FORBIDDEN");
+          const v = z
+            .object({
+              platform: z.enum(releasePlatforms),
+              version: z
+                .string()
+                .trim()
+                .min(1)
+                .max(40)
+                .regex(/^v?\d+(\.\d+){0,3}([-+][0-9A-Za-z.-]+)?$/),
+              build: z.number().int().min(0).max(2_000_000_000).default(0),
+              url: z.string().trim().max(500).default(""),
+              notes: z.string().trim().max(2000).default(""),
+              force: z.boolean().default(false),
+              enabled: z.boolean().default(true),
+            })
+            .strict()
+            .parse(body);
+          requireCondition(
+            v.url === "" || /^https?:\/\/\S+$/i.test(v.url),
+            400,
+            "INVALID_URL",
+          );
+          requireCondition(!v.force || v.url !== "", 400, "INVALID_URL");
+          result = await db.$transaction(async (tx) => {
+            const row = await tx.appRelease.create({ data: v });
+            await tx.auditLog.create({
+              data: {
+                actorId: userId,
+                action: "APP_RELEASE_CREATE",
+                targetId: row.id,
+              },
+            });
+            return row;
+          });
+        }
+        if (method === "PATCH" && path[1] === "updates" && path[2]) {
+          requireCondition(canManage(auth, "updates"), 403, "FORBIDDEN");
+          const id = uuid.parse(path[2]);
+          const v = z
+            .object({
+              platform: z.enum(releasePlatforms),
+              version: z
+                .string()
+                .trim()
+                .min(1)
+                .max(40)
+                .regex(/^v?\d+(\.\d+){0,3}([-+][0-9A-Za-z.-]+)?$/),
+              build: z.number().int().min(0).max(2_000_000_000),
+              url: z.string().trim().max(500),
+              notes: z.string().trim().max(2000),
+              force: z.boolean(),
+              enabled: z.boolean(),
+            })
+            .partial()
+            .strict()
+            .parse(body);
+          requireCondition(Object.keys(v).length > 0, 400, "VALIDATION_ERROR");
+          const existing = await db.appRelease.findUnique({ where: { id } });
+          requireCondition(existing, 404, "NOT_FOUND");
+          const next = { ...existing, ...v };
+          requireCondition(
+            next.url === "" || /^https?:\/\/\S+$/i.test(next.url),
+            400,
+            "INVALID_URL",
+          );
+          requireCondition(!next.force || next.url !== "", 400, "INVALID_URL");
+          result = await db.$transaction(async (tx) => {
+            const row = await tx.appRelease.update({ where: { id }, data: v });
+            await tx.auditLog.create({
+              data: {
+                actorId: userId,
+                action: "APP_RELEASE_UPDATE",
+                targetId: id,
+              },
+            });
+            return row;
+          });
+        }
+        if (method === "DELETE" && path[1] === "updates" && path[2]) {
+          requireCondition(canManage(auth, "updates"), 403, "FORBIDDEN");
+          const id = uuid.parse(path[2]);
+          result = await db.$transaction(async (tx) => {
+            const row = await tx.appRelease.delete({ where: { id } });
+            await tx.auditLog.create({
+              data: {
+                actorId: userId,
+                action: "APP_RELEASE_DELETE",
+                targetId: id,
+              },
+            });
+            return row;
+          });
         }
         break;
       }

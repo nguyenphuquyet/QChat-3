@@ -17,6 +17,7 @@ import {
   AuditOutlined,
   BugOutlined,
   CloseOutlined,
+  CloudDownloadOutlined,
   CloudServerOutlined,
   CommentOutlined,
   DashboardOutlined,
@@ -65,6 +66,7 @@ import { AppsPanel, CrashesPanel, KeysPanel } from "./miniapps";
 import { FeedbackPanel, ReportsPanel } from "./moderation";
 import { PaymentsPanel } from "./payments";
 import { DevicesPanel, LinksPanel } from "./platform";
+import { UpdatesPanel } from "./updates";
 import { UsersPanel } from "./users";
 
 type Section =
@@ -78,6 +80,7 @@ type Section =
   | "payments"
   | "landing"
   | "devices"
+  | "updates"
   | "data"
   | "audit";
 
@@ -91,6 +94,7 @@ const SECTION_PERMISSION: Partial<Record<Section, SectionId>> = {
   payments: "payments",
   landing: "landing",
   devices: "devices",
+  updates: "updates",
   audit: "audit",
 };
 
@@ -105,6 +109,7 @@ const SECTION_TITLE: Record<Section, string> = {
   payments: "Thanh toán",
   landing: "Trang giới thiệu",
   devices: "Thiết bị",
+  updates: "Cập nhật ứng dụng",
   data: "Dữ liệu",
   audit: "Nhật ký",
 };
@@ -114,7 +119,7 @@ function allowed(session: Session, section: Section) {
   const permission = SECTION_PERMISSION[section];
   return Boolean(
     permission &&
-      (session.fullAdmin || session.permissions.includes(permission)),
+    (session.fullAdmin || session.permissions.includes(permission)),
   );
 }
 
@@ -147,10 +152,11 @@ function Console() {
   }, []);
 
   const notify = useMemo(
-    () => (text: string, tone: "ok" | "error" = "ok") => {
-      if (tone === "error") void toast.error(text);
-      else void toast.success(text);
-    },
+    () =>
+      (text: string, tone: "ok" | "error" = "ok") => {
+        if (tone === "error") void toast.error(text);
+        else void toast.success(text);
+      },
     [toast],
   );
 
@@ -184,7 +190,9 @@ function Console() {
 
   if (session === undefined)
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+      <div
+        style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}
+      >
         <Spin size="large" tip="Đang kiểm tra phiên…">
           <div style={{ padding: 48 }} />
         </Spin>
@@ -338,11 +346,23 @@ function Brand({
     ) {
       const children: NonNullable<MenuProps["items"]> = [];
       if (allowed(session, "apps"))
-        children.push({ key: "apps", icon: <CloudServerOutlined />, label: "Ứng dụng" });
+        children.push({
+          key: "apps",
+          icon: <CloudServerOutlined />,
+          label: "Ứng dụng",
+        });
       if (allowed(session, "keys"))
-        children.push({ key: "keys", icon: <KeyOutlined />, label: "Khoá API" });
+        children.push({
+          key: "keys",
+          icon: <KeyOutlined />,
+          label: "Khoá API",
+        });
       if (allowed(session, "crashes"))
-        children.push({ key: "crashes", icon: <BugOutlined />, label: "Báo cáo lỗi" });
+        children.push({
+          key: "crashes",
+          icon: <BugOutlined />,
+          label: "Báo cáo lỗi",
+        });
       list.push({
         key: "miniapps",
         icon: <CloudServerOutlined />,
@@ -351,15 +371,41 @@ function Brand({
       });
     }
     if (allowed(session, "reports"))
-      list.push({ key: "reports", icon: <WarningOutlined />, label: "Báo cáo vi phạm" });
+      list.push({
+        key: "reports",
+        icon: <WarningOutlined />,
+        label: "Báo cáo vi phạm",
+      });
     if (allowed(session, "feedback"))
-      list.push({ key: "feedback", icon: <CommentOutlined />, label: "Phản hồi" });
+      list.push({
+        key: "feedback",
+        icon: <CommentOutlined />,
+        label: "Phản hồi",
+      });
     if (allowed(session, "payments"))
-      list.push({ key: "payments", icon: <MoneyCollectOutlined />, label: "Thanh toán" });
+      list.push({
+        key: "payments",
+        icon: <MoneyCollectOutlined />,
+        label: "Thanh toán",
+      });
     if (allowed(session, "landing"))
-      list.push({ key: "landing", icon: <LinkOutlined />, label: "Trang giới thiệu" });
+      list.push({
+        key: "landing",
+        icon: <LinkOutlined />,
+        label: "Trang giới thiệu",
+      });
     if (allowed(session, "devices"))
-      list.push({ key: "devices", icon: <MobileOutlined />, label: "Thiết bị" });
+      list.push({
+        key: "devices",
+        icon: <MobileOutlined />,
+        label: "Thiết bị",
+      });
+    if (allowed(session, "updates"))
+      list.push({
+        key: "updates",
+        icon: <CloudDownloadOutlined />,
+        label: "Cập nhật ứng dụng",
+      });
     list.push({ key: "data", icon: <DatabaseOutlined />, label: "Dữ liệu" });
     if (allowed(session, "audit"))
       list.push({ key: "audit", icon: <AuditOutlined />, label: "Nhật ký" });
@@ -383,7 +429,10 @@ function Brand({
           icon={<SafetyCertificateOutlined />}
         />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <Typography.Text strong style={{ display: "block", lineHeight: "22px" }}>
+          <Typography.Text
+            strong
+            style={{ display: "block", lineHeight: "22px" }}
+          >
             QChat Admin
           </Typography.Text>
           <Typography.Text
@@ -430,7 +479,9 @@ function Brand({
         >
           {session.role === "ADMIN"
             ? "Quản trị viên"
-            : session.permissions.map((value) => SECTION_LABEL[value as SectionId] ?? value).join(", ")}
+            : session.permissions
+                .map((value) => SECTION_LABEL[value as SectionId] ?? value)
+                .join(", ")}
         </Typography.Text>
         <Button
           type="text"
@@ -457,9 +508,7 @@ function SectionBody({
   switch (section) {
     case "dashboard":
       return (
-        <DashboardPanel
-          onNavigate={(next) => onNavigate(next as Section)}
-        />
+        <DashboardPanel onNavigate={(next) => onNavigate(next as Section)} />
       );
     case "users":
       return <UsersPanel session={session} notify={notify} />;
@@ -479,6 +528,8 @@ function SectionBody({
       return <LinksPanel notify={notify} />;
     case "devices":
       return <DevicesPanel notify={notify} />;
+    case "updates":
+      return <UpdatesPanel notify={notify} />;
     case "data":
       return <DataPanel notify={notify} />;
     case "audit":
@@ -488,11 +539,7 @@ function SectionBody({
   }
 }
 
-function SignIn({
-  onSignedIn,
-}: {
-  onSignedIn: (session: Session) => void;
-}) {
+function SignIn({ onSignedIn }: { onSignedIn: (session: Session) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -566,12 +613,7 @@ function SignIn({
           >
             <Input.Password autoComplete="current-password" />
           </Form.Item>
-          <Button
-            type="primary"
-            htmlType="submit"
-            block
-            loading={busy}
-          >
+          <Button type="primary" htmlType="submit" block loading={busy}>
             Đăng nhập
           </Button>
         </Form>

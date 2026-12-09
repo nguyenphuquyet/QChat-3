@@ -11,6 +11,7 @@ export const ADMIN_SECTIONS = [
   "landing",
   "audit",
   "devices",
+  "updates",
   "system",
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];

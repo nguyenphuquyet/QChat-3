@@ -414,6 +414,27 @@ exist. The mobile app now uses `livekit_client 2.15.0` with
 the default, and the call overlay renders `VideoTrackRenderer`. Media still
 needs a real device test.
 
+## App update notifications
+
+The admin console has an **Cập nhật ứng dụng** section (`updates` permission)
+backed by the `AppRelease` table. Each row is one build for `android` or `ios`:
+version, build number, download URL, notes, `force` and `enabled`. The newest
+enabled row is the release the app compares itself against.
+
+On launch the mobile client calls the public
+`GET /api/app/update?platform=android&version=1.1.0&build=6` (no Bearer token,
+so the dialog also appears on the sign-in screen). The response is
+`{updateAvailable, latest:{version,build,force,url,notes}}`. When an update
+exists the app shows a QChat dialog with **Để sau** and **Cập nhật ngay**;
+**Cập nhật ngay** opens `latest.url` with `url_launcher`. If the row has
+`force` on, the dialog has no **Để sau**, cannot be dismissed by tapping the
+barrier or pressing back, and stays open after the link opens.
+
+Deploying the feature needs one migration (`202612090001_app_releases`) and a
+server rebuild; no new environment variable is required. After deploying,
+open the admin console and add the current version first, then add the next
+build and mark it forced only when older clients must stop.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.

@@ -1506,6 +1506,19 @@ const translations = <String, List<String>>{
     'Máy chủ Mini App đã dừng',
     '小程序宿主已停止',
   ],
+  'updateTitle': ['Update available', 'Có bản cập nhật mới', '有可用更新'],
+  'updateMessage': [
+    'Version {version} is available. Update now for the latest fixes.',
+    'Phiên bản {version} đã sẵn sàng. Cập nhật ngay để nhận các sửa lỗi mới nhất.',
+    '版本 {version} 已发布。立即更新以获得最新修复。',
+  ],
+  'updateRequired': [
+    'This update is required to keep using QChat.',
+    'Bản cập nhật này là bắt buộc để tiếp tục sử dụng QChat.',
+    '此更新为继续使用 QChat 的必需更新。',
+  ],
+  'updateLater': ['Later', 'Để sau', '稍后'],
+  'updateNow': ['Update now', 'Cập nhật ngay', '立即更新'],
 };
 String tr(BuildContext context, String key) {
   final language = Localizations.localeOf(context).languageCode;
