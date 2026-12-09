@@ -75,6 +75,7 @@ class CallController extends ChangeNotifier {
   RTCPeerConnection? _peer;
   bool _remoteLive = false;
   bool _remoteReady = false;
+  bool _accepting = false;
   bool _closed = false;
   int _generation = 0;
   DateTime? _startedAt;
@@ -113,9 +114,11 @@ class CallController extends ChangeNotifier {
     notice = null;
     phase = CallPhase.outgoing;
     notifyListeners();
+    final generation = _generation;
     unawaited(_loadPeer(conversationId));
     try {
       await _openMedia(video: video);
+      if (_stale(generation)) return;
       muted = readStartMuted?.call() ?? false;
       _applyMuted();
       final offer = await _peer!.createOffer();
@@ -129,7 +132,14 @@ class CallController extends ChangeNotifier {
         throw StateError(result['error']?.toString() ?? 'CALL_FAILED');
       }
       final data = result['data'];
-      callId = data is Map ? data['callId']?.toString() : null;
+      final id = data is Map ? data['callId']?.toString() : null;
+      if (_stale(generation)) {
+        // The caller cancelled while the offer was in flight; close the
+        // session the server has just created.
+        if (id != null) unawaited(_emitEnd(id, 'CANCELED'));
+        return;
+      }
+      callId = id;
       _flushLocalIce();
       notifyListeners();
       final pendingEnd = _pendingEnd;
@@ -150,10 +160,13 @@ class CallController extends ChangeNotifier {
 
   /// Answer a ringing call. A video call can be answered with voice only.
   Future<void> accept({bool withVideo = true}) async {
-    if (phase != CallPhase.incoming) return;
+    if (phase != CallPhase.incoming || _accepting) return;
+    _accepting = true;
+    final generation = _generation;
     final useVideo = video && withVideo;
     try {
       await _openMedia(video: useVideo);
+      if (_stale(generation)) return;
       videoVisible = useVideo;
       muted = readStartMuted?.call() ?? false;
       _applyMuted();
@@ -163,6 +176,7 @@ class CallController extends ChangeNotifier {
       await _peer!.setRemoteDescription(
         RTCSessionDescription(sdp['sdp']?.toString(), sdp['type']?.toString()),
       );
+      if (_stale(generation)) return;
       _remoteReady = true;
       _flushRemoteIce();
       final answer = await _peer!.createAnswer();
@@ -179,9 +193,12 @@ class CallController extends ChangeNotifier {
       _startTimer();
       notifyListeners();
     } on Object catch (error) {
+      if (_stale(generation)) return;
       final id = callId;
       if (id != null) unawaited(_emitEnd(id, 'FAILED'));
       _fail(error);
+    } finally {
+      _accepting = false;
     }
   }
 
@@ -511,6 +528,23 @@ class CallController extends ChangeNotifier {
    * Lifecycle
    * ------------------------------------------------------------------ */
 
+  /// True when the call that started this async step has already been torn
+  /// down (the user cancelled or a new call began). Stops any media that the
+  /// platform delivered after the teardown.
+  bool _stale(int generation) {
+    if (generation == _generation) return false;
+    for (final track in _stream?.getTracks() ?? const <MediaStreamTrack>[]) {
+      track.stop();
+    }
+    unawaited(_stream?.dispose());
+    _stream = null;
+    unawaited(_peer?.close());
+    _peer = null;
+    _remoteReady = false;
+    _detachRenderers();
+    return true;
+  }
+
   void _startTimer() {
     _startedAt = DateTime.now();
     elapsed = Duration.zero;
@@ -580,6 +614,7 @@ class CallController extends ChangeNotifier {
     _detachRenderers();
     _remoteLive = false;
     _remoteReady = false;
+    _accepting = false;
     _pendingLocal.clear();
     _pendingRemote.clear();
     _pendingOffer = null;
