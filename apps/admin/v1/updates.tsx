@@ -365,8 +365,8 @@ export function UpdatesPanel({ notify }: { notify: Notify }) {
                   const text = value?.trim() ?? "";
                   if (text !== "" && !/^https?:\/\/\S+$/i.test(text))
                     throw new Error("URL phải bắt đầu bằng http(s)://.");
-                  if (text === "" && form.getFieldValue("force"))
-                    throw new Error("Bắt buộc cập nhật cần có liên kết.");
+                  if (text === "" && form.getFieldValue("enabled"))
+                    throw new Error("Bản đang bật cần có liên kết.");
                 },
               },
             ]}

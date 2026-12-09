@@ -1118,7 +1118,7 @@ export async function handle(request: Request) {
             .strict()
             .parse(body);
           requireCondition(
-            v.url === "" || /^https?:\/\/\S+$/i.test(v.url),
+            v.url !== "" && /^https?:\/\/\S+$/i.test(v.url),
             400,
             "INVALID_URL",
           );
@@ -1161,7 +1161,9 @@ export async function handle(request: Request) {
           requireCondition(existing, 404, "NOT_FOUND");
           const next = { ...existing, ...v };
           requireCondition(
-            next.url === "" || /^https?:\/\/\S+$/i.test(next.url),
+            next.url === ""
+              ? !next.enabled
+              : /^https?:\/\/\S+$/i.test(next.url),
             400,
             "INVALID_URL",
           );
