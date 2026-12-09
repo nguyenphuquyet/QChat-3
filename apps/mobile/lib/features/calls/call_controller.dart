@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:livekit_client/livekit_client.dart';
 
 import '../../app/providers.dart';
 import '../../core/network/client.dart';
@@ -12,21 +11,21 @@ import '../../core/network/client.dart';
 ///
 /// `idle` means there is no call, so the host renders nothing. `incoming` is
 /// the callee's ringing phase and `outgoing` the caller's; both move to
-/// `active` once the SDP handshake finished.
+/// `active` once the callee accepted.
 enum CallPhase { idle, incoming, outgoing, active }
 
 /// One call's signalling and media, shared by every surface.
 ///
-/// The controller owns the peer connection instead of a screen, because a call
-/// outlives the route that started it: the callee can be anywhere in the app
-/// when the offer arrives, the caller may minimise the call, and a dropped
-/// route must not stop the microphone. [CallHost] paints the current phase.
+/// Ringing, accept/reject and call logs still travel over socket.io, but the
+/// media itself goes through a LiveKit room on the VPS: peer-to-peer WebRTC
+/// failed to connect video on real mobile networks even with TURN, while an
+/// SFU only needs one outbound path per device. The controller owns the room
+/// instead of a screen, because a call outlives the route that started it.
 class CallController extends ChangeNotifier {
   CallController(this.client, {this.readStartMuted}) {
     _subscriptions = <StreamSubscription<Map<String, dynamic>>>[
       client.callOffers.stream.listen(_receiveOffer),
       client.callAnswers.stream.listen(_receiveAnswer),
-      client.callIce.stream.listen(_receiveIce),
       client.callEnds.stream.listen(_receiveEnd),
     ];
   }
@@ -68,23 +67,18 @@ class CallController extends ChangeNotifier {
 
   Duration elapsed = Duration.zero;
 
-  RTCVideoRenderer? localRenderer;
-  RTCVideoRenderer? remoteRenderer;
+  /// The published local camera track, when video is on.
+  LocalVideoTrack? localVideo;
 
-  MediaStream? _stream;
-  RTCPeerConnection? _peer;
-  Future<MediaStream>? _remoteStreamFuture;
-  bool _remoteLive = false;
-  bool _remoteReady = false;
+  /// The peer's subscribed camera track, once LiveKit delivered it.
+  RemoteVideoTrack? remoteVideo;
+
+  Room? _room;
   bool _accepting = false;
   bool _closed = false;
   int _generation = 0;
   DateTime? _startedAt;
   Timer? _ticker;
-
-  final List<RTCIceCandidate> _pendingLocal = <RTCIceCandidate>[];
-  final List<Map<String, dynamic>> _pendingRemote = <Map<String, dynamic>>[];
-  String? _pendingOffer;
 
   // The callee can answer or decline before the caller's `call:offer` ack
   // arrives, because the server emits the offer before it replies. These hold
@@ -96,8 +90,7 @@ class CallController extends ChangeNotifier {
   bool get isIncoming => phase == CallPhase.incoming;
   bool get isOutgoing => phase == CallPhase.outgoing;
   bool get isActive => phase == CallPhase.active;
-  bool get hasRemoteVideo =>
-      video && videoVisible && _remoteLive && remoteRenderer != null;
+  bool get hasRemoteVideo => video && videoVisible && remoteVideo != null;
 
   /// The peer's display name, never empty so the UI has a stable label.
   String get peerLabel => peerName.isEmpty ? 'QChat' : peerName;
@@ -118,16 +111,12 @@ class CallController extends ChangeNotifier {
     final generation = _generation;
     unawaited(_loadPeer(conversationId));
     try {
-      await _openMedia(video: video);
-      if (_stale(generation)) return;
-      muted = readStartMuted?.call() ?? false;
-      _applyMuted();
-      final offer = await _peer!.createOffer();
-      await _peer!.setLocalDescription(offer);
+      // The call row (and therefore the LiveKit room name) is created by the
+      // offer, so the media token can only be minted once its ack arrives.
       final result = await client.callSignal('call:offer', <String, Object?>{
         'conversationId': conversationId,
         'kind': video ? 'VIDEO' : 'AUDIO',
-        'data': jsonEncode(offer.toMap()),
+        'data': '',
       });
       if (result['ok'] != true) {
         throw StateError(result['error']?.toString() ?? 'CALL_FAILED');
@@ -141,20 +130,24 @@ class CallController extends ChangeNotifier {
         return;
       }
       callId = id;
-      _flushLocalIce();
+      muted = readStartMuted?.call() ?? false;
       notifyListeners();
       final pendingEnd = _pendingEnd;
       if (pendingEnd != null) {
         _pendingEnd = null;
         _receiveEnd(pendingEnd);
-      } else {
-        final pendingAnswer = _pendingAnswer;
-        if (pendingAnswer != null) {
-          _pendingAnswer = null;
-          unawaited(_receiveAnswer(pendingAnswer));
-        }
+        return;
       }
+      final pendingAnswer = _pendingAnswer;
+      if (pendingAnswer != null) {
+        _pendingAnswer = null;
+        unawaited(_receiveAnswer(pendingAnswer));
+      }
+      await _joinRoom(generation);
     } on Object catch (error) {
+      if (_stale(generation)) return;
+      final id = callId;
+      if (id != null) unawaited(_emitEnd(id, 'FAILED'));
       _fail(error);
     }
   }
@@ -166,30 +159,17 @@ class CallController extends ChangeNotifier {
     final generation = _generation;
     final useVideo = video && withVideo;
     try {
-      await _openMedia(video: useVideo);
-      if (_stale(generation)) return;
       videoVisible = useVideo;
       muted = readStartMuted?.call() ?? false;
-      _applyMuted();
-      final offer = _pendingOffer;
-      if (offer == null) throw StateError('CALL_FAILED');
-      final sdp = Map<String, dynamic>.from(jsonDecode(offer) as Map);
-      await _peer!.setRemoteDescription(
-        RTCSessionDescription(sdp['sdp']?.toString(), sdp['type']?.toString()),
-      );
+      await _joinRoom(generation);
       if (_stale(generation)) return;
-      _remoteReady = true;
-      _flushRemoteIce();
-      final answer = await _peer!.createAnswer();
-      await _peer!.setLocalDescription(answer);
       final result = await client.callSignal('call:answer', <String, Object?>{
         'callId': callId,
-        'data': jsonEncode(answer.toMap()),
+        'data': '',
       });
       if (result['ok'] != true) {
         throw StateError(result['error']?.toString() ?? 'CALL_FAILED');
       }
-      _pendingOffer = null;
       phase = CallPhase.active;
       _startTimer();
       notifyListeners();
@@ -221,27 +201,33 @@ class CallController extends ChangeNotifier {
 
   void toggleMute() {
     muted = !muted;
-    _applyMuted();
+    final participant = _room?.localParticipant;
+    if (participant != null) {
+      unawaited(participant.setMicrophoneEnabled(!muted));
+    }
     notifyListeners();
   }
 
   Future<void> toggleSpeaker() async {
     speaker = !speaker;
     try {
-      await Helper.setSpeakerphoneOn(speaker);
+      await AudioManager.instance.setSpeakerOutputPreferred(speaker);
     } on Object {
-      // Desktop and some Android builds have no earpiece; the flag still
-      // paints the label the user pressed.
+      // Desktop and some tablets have no earpiece; the flag still paints the
+      // label the user pressed.
     }
     notifyListeners();
   }
 
   Future<void> switchCamera() async {
-    final tracks = _stream?.getVideoTracks() ?? const <MediaStreamTrack>[];
-    if (tracks.isEmpty) return;
+    final track = localVideo;
+    if (track == null) return;
+    final next = !frontCamera;
     try {
-      await Helper.switchCamera(tracks.first);
-      frontCamera = !frontCamera;
+      await track.setCameraPosition(
+        next ? CameraPosition.front : CameraPosition.back,
+      );
+      frontCamera = next;
       notifyListeners();
     } on Object {
       // A single-camera device cannot switch; keep the current preview.
@@ -252,9 +238,10 @@ class CallController extends ChangeNotifier {
   void switchToVoice() {
     if (!video || !videoVisible) return;
     videoVisible = false;
-    for (final track
-        in _stream?.getVideoTracks() ?? const <MediaStreamTrack>[]) {
-      track.enabled = false;
+    localVideo = null;
+    final participant = _room?.localParticipant;
+    if (participant != null) {
+      unawaited(participant.setCameraEnabled(false));
     }
     notifyListeners();
   }
@@ -293,7 +280,6 @@ class CallController extends ChangeNotifier {
     video = event['kind'] == 'VIDEO';
     videoVisible = video;
     speaker = video;
-    _pendingOffer = event['data']?.toString();
     phase = CallPhase.incoming;
     notifyListeners();
     final conversation = conversationId;
@@ -310,47 +296,11 @@ class CallController extends ChangeNotifier {
       return;
     }
     if (event['callId'] != callId) return;
-    try {
-      final sdp = Map<String, dynamic>.from(
-        jsonDecode(event['data']?.toString() ?? '{}') as Map,
-      );
-      await _peer?.setRemoteDescription(
-        RTCSessionDescription(sdp['sdp']?.toString(), sdp['type']?.toString()),
-      );
-      _remoteReady = true;
-      _flushRemoteIce();
-      phase = CallPhase.active;
-      _startTimer();
-      notifyListeners();
-    } on Object {
-      // A malformed answer leaves the call ringing until the server times it
-      // out; the caller is not dropped into a broken session.
-    }
-  }
-
-  Future<void> _receiveIce(Map<String, dynamic> event) async {
-    final raw = event['data']?.toString();
-    if (raw == null || raw.isEmpty) return;
-    if (callId == null && phase == CallPhase.outgoing) {
-      try {
-        _pendingRemote.add(Map<String, dynamic>.from(jsonDecode(raw) as Map));
-      } on Object {
-        // Ignore a malformed early candidate.
-      }
-      return;
-    }
-    if (event['callId'] != callId) return;
-    try {
-      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-      final peer = _peer;
-      if (peer == null || !_remoteReady) {
-        _pendingRemote.add(map);
-        return;
-      }
-      await _addRemoteCandidate(peer, map);
-    } on Object {
-      // A bad candidate only costs that path; ICE retries the rest.
-    }
+    // The media already flows through LiveKit; the answer only confirms the
+    // callee picked up, which starts the duration timer.
+    phase = CallPhase.active;
+    _startTimer();
+    notifyListeners();
   }
 
   void _receiveEnd(Map<String, dynamic> event) {
@@ -393,137 +343,110 @@ class CallController extends ChangeNotifier {
    * Media
    * ------------------------------------------------------------------ */
 
-  Future<void> _openMedia({required bool video}) async {
-    localRenderer ??= RTCVideoRenderer();
-    remoteRenderer ??= RTCVideoRenderer();
-    await localRenderer!.initialize();
-    await remoteRenderer!.initialize();
-    // Phone cameras open on the front lens for calls; the user can flip to the
-    // rear one with the switch button. Desktops keep the platform default.
-    final videoConstraint = video
-        ? (!kIsWeb &&
-                  (defaultTargetPlatform == TargetPlatform.android ||
-                      defaultTargetPlatform == TargetPlatform.iOS)
-              ? <String, dynamic>{
-                  'facingMode': 'user',
-                  'width': {'ideal': 1280},
-                  'height': {'ideal': 720},
-                }
-              : true)
-        : false;
-    _stream = await navigator.mediaDevices.getUserMedia(<String, dynamic>{
-      'audio': true,
-      'video': videoConstraint,
-    });
-    localRenderer!.srcObject = _stream;
-    try {
-      await Helper.setSpeakerphoneOn(speaker);
-    } on Object {
-      // Desktop and some tablets have no earpiece; keep the platform route.
-    }
-    _peer = await createPeerConnection(<String, dynamic>{
-      'iceServers': <Map<String, Object>>[
-        <String, Object>{
-          'urls': const String.fromEnvironment(
-            'STUN_URL',
-            defaultValue: 'stun:stun.l.google.com:19302',
-          ),
-        },
-        if (const String.fromEnvironment('TURN_URL').isNotEmpty)
-          <String, Object>{
-            'urls': const String.fromEnvironment('TURN_URL'),
-            'username': const String.fromEnvironment('TURN_USERNAME'),
-            'credential': const String.fromEnvironment('TURN_PASSWORD'),
-          },
-      ],
-    });
-    for (final track in _stream!.getTracks()) {
-      await _peer!.addTrack(track, _stream!);
-    }
-    _peer!.onTrack = (event) async {
-      // The two tracks can arrive in separate streams; collect them into one
-      // stream for the renderer instead of replacing the last one, which would
-      // leave the video track detached on some Android devices.
-      final track = event.track;
-      final stream = await _ensureRemoteStream();
-      if (_closed) return;
-      try {
-        if (!stream.getTracks().any((remote) => remote.id == track.id)) {
-          await stream.addTrack(track);
-        }
-      } on Object {
-        // A track the platform already attached stays where it is.
-      }
-      remoteRenderer?.srcObject = stream;
-      if (track.kind == 'video') _remoteLive = true;
-      notifyListeners();
-    };
-    _peer!.onIceCandidate = (candidate) {
-      if (callId == null) {
-        _pendingLocal.add(candidate);
-      } else {
-        _sendIce(candidate);
-      }
-    };
-    _peer!.onConnectionState = (state) {
-      if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed &&
-          phase != CallPhase.idle) {
-        unawaited(hangUp());
-      }
-    };
-  }
-
-  Future<MediaStream> _ensureRemoteStream() =>
-      _remoteStreamFuture ??= createLocalMediaStream(
-        'qchat-remote-${DateTime.now().microsecondsSinceEpoch}',
-      );
-
-  void _applyMuted() {
-    for (final track
-        in _stream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
-      track.enabled = !muted;
-    }
-  }
-
-  void _flushLocalIce() {
-    for (final candidate in _pendingLocal) {
-      _sendIce(candidate);
-    }
-    _pendingLocal.clear();
-  }
-
-  void _flushRemoteIce() {
-    final peer = _peer;
-    if (peer == null) return;
-    for (final candidate in _pendingRemote) {
-      unawaited(_addRemoteCandidate(peer, candidate));
-    }
-    _pendingRemote.clear();
-  }
-
-  void _sendIce(RTCIceCandidate candidate) {
+  /// Join this call's LiveKit room and publish the local tracks.
+  ///
+  /// The server mints the room-scoped JWT (`GET /calls/token`) after checking
+  /// that the signed-in user is the caller or the callee, so the app never
+  /// holds the LiveKit secret and cannot join somebody else's room.
+  Future<void> _joinRoom(int generation) async {
     final id = callId;
-    if (id == null) return;
-    unawaited(
-      client
-          .callSignal('call:ice-candidate', <String, Object?>{
-            'callId': id,
-            'data': jsonEncode(candidate.toMap()),
-          })
-          .catchError((Object _) => <String, dynamic>{}),
+    if (id == null) throw StateError('CALL_FAILED');
+    final raw = await client.get('/calls/token?callId=$id', cached: false);
+    if (_stale(generation)) return;
+    if (raw is! Map) throw StateError('CALL_FAILED');
+    final token = raw['token']?.toString() ?? '';
+    final url = raw['url']?.toString() ?? '';
+    if (token.isEmpty || url.isEmpty) throw StateError('CALL_FAILED');
+
+    final room = Room(
+      roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
     );
+    _room = room;
+    room.addListener(_onRoomChanged);
+    room.events.on<TrackSubscribedEvent>((_) => _onRoomChanged());
+    room.events.on<TrackUnsubscribedEvent>((_) => _onRoomChanged());
+    room.events.on<ParticipantDisconnectedEvent>((_) => _onRoomChanged());
+    room.events.on<RoomDisconnectedEvent>((_) {
+      if (!_closed && phase != CallPhase.idle) unawaited(hangUp());
+    });
+    try {
+      await room.connect(url, token);
+    } on Object {
+      if (identical(_room, room)) _room = null;
+      await _disposeRoom(room);
+      rethrow;
+    }
+    if (_stale(generation)) {
+      if (identical(_room, room)) _room = null;
+      await _disposeRoom(room);
+      return;
+    }
+    final participant = room.localParticipant;
+    if (participant == null) return;
+    await participant.setMicrophoneEnabled(!muted);
+    if (videoVisible) {
+      await participant.setCameraEnabled(
+        true,
+        cameraCaptureOptions: const CameraCaptureOptions(
+          cameraPosition: CameraPosition.front,
+        ),
+      );
+    }
+    try {
+      await AudioManager.instance.setSpeakerOutputPreferred(speaker);
+    } on Object {
+      // Desktop has no earpiece; keep the platform route.
+    }
+    _onRoomChanged();
   }
 
-  Future<void> _addRemoteCandidate(
-    RTCPeerConnection peer,
-    Map<String, dynamic> raw,
-  ) => peer.addCandidate(
-    RTCIceCandidate(
-      raw['candidate']?.toString(),
-      raw['sdpMid']?.toString(),
-      (raw['sdpMLineIndex'] as num?)?.toInt(),
-    ),
-  );
+  /// Keep the exposed tracks in step with the room's publications.
+  void _onRoomChanged() {
+    if (_closed) return;
+    LocalVideoTrack? local;
+    final participant = _room?.localParticipant;
+    if (participant != null) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (track is LocalVideoTrack) {
+          local = track;
+          break;
+        }
+      }
+    }
+    RemoteVideoTrack? remote;
+    final peers = _room?.remoteParticipants.values;
+    if (peers != null) {
+      for (final peer in peers) {
+        for (final publication in peer.videoTrackPublications) {
+          final track = publication.track;
+          if (track is RemoteVideoTrack) {
+            remote = track;
+            break;
+          }
+        }
+        if (remote != null) break;
+      }
+    }
+    final changed = local != localVideo || remote != remoteVideo;
+    localVideo = local;
+    remoteVideo = remote;
+    if (changed) notifyListeners();
+  }
+
+  Future<void> _disposeRoom(Room room) async {
+    room.removeListener(_onRoomChanged);
+    try {
+      await room.disconnect();
+    } on Object {
+      // A room that never connected has nothing to disconnect.
+    }
+    try {
+      await room.dispose();
+    } on Object {
+      // Disposal failures must not break the teardown.
+    }
+  }
 
   Future<void> _loadPeer(String conversationId) async {
     try {
@@ -560,22 +483,8 @@ class CallController extends ChangeNotifier {
    * ------------------------------------------------------------------ */
 
   /// True when the call that started this async step has already been torn
-  /// down (the user cancelled or a new call began). Stops any media that the
-  /// platform delivered after the teardown.
-  bool _stale(int generation) {
-    if (generation == _generation) return false;
-    for (final track in _stream?.getTracks() ?? const <MediaStreamTrack>[]) {
-      track.stop();
-    }
-    unawaited(_stream?.dispose());
-    _stream = null;
-    unawaited(_peer?.close());
-    _peer = null;
-    _remoteStreamFuture = null;
-    _remoteReady = false;
-    _detachRenderers();
-    return true;
-  }
+  /// down (the user cancelled or a new call began).
+  bool _stale(int generation) => generation != _generation;
 
   void _startTimer() {
     _startedAt = DateTime.now();
@@ -600,35 +509,6 @@ class CallController extends ChangeNotifier {
     });
   }
 
-  void _disposeRenderer(RTCVideoRenderer? renderer) {
-    if (renderer == null) return;
-    try {
-      renderer.srcObject = null;
-    } on Object {
-      // A renderer whose initialize failed has no texture to detach.
-    }
-    try {
-      unawaited(renderer.dispose().catchError((Object _) {}));
-    } on Object {
-      // Disposing an uninitialised renderer must not break the teardown.
-    }
-  }
-
-  /// Detach the media without destroying the renderers, so the next call can
-  /// reuse their textures and the overlay never holds a disposed notifier.
-  void _detachRenderers() {
-    try {
-      localRenderer?.srcObject = null;
-    } on Object {
-      // The texture may already be gone; the call is ending anyway.
-    }
-    try {
-      remoteRenderer?.srcObject = null;
-    } on Object {
-      // Same for the remote renderer.
-    }
-  }
-
   void _teardown({bool notify = true}) {
     _generation += 1;
     _closed = true;
@@ -636,21 +516,12 @@ class CallController extends ChangeNotifier {
     _ticker = null;
     _startedAt = null;
     elapsed = Duration.zero;
-    for (final track in _stream?.getTracks() ?? const <MediaStreamTrack>[]) {
-      track.stop();
-    }
-    unawaited(_stream?.dispose());
-    _stream = null;
-    unawaited(_peer?.close());
-    _peer = null;
-    _remoteStreamFuture = null;
-    _detachRenderers();
-    _remoteLive = false;
-    _remoteReady = false;
+    final room = _room;
+    _room = null;
+    if (room != null) unawaited(_disposeRoom(room));
+    localVideo = null;
+    remoteVideo = null;
     _accepting = false;
-    _pendingLocal.clear();
-    _pendingRemote.clear();
-    _pendingOffer = null;
     _pendingAnswer = null;
     _pendingEnd = null;
     phase = CallPhase.idle;
@@ -677,10 +548,6 @@ class CallController extends ChangeNotifier {
       unawaited(subscription.cancel());
     }
     _teardown(notify: false);
-    _disposeRenderer(localRenderer);
-    _disposeRenderer(remoteRenderer);
-    localRenderer = null;
-    remoteRenderer = null;
     super.dispose();
   }
 }

@@ -1,0 +1,19 @@
+# LiveKit SFU for QChat voice and video calls.
+#
+# The gateway proxies signalling under /livekit, but media never goes through
+# nginx: phones connect straight to these UDP/TCP ports. `use_external_ip`
+# makes the server advertise the VPS public address (discovered via STUN)
+# instead of its unreachable Docker bridge address.
+port: 7880
+rtc:
+  # ICE/TCP fallback for networks that block outbound UDP.
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+logging:
+  level: info
+room:
+  # Keep a room alive briefly so a reconnect does not start a new one.
+  empty_timeout: 300
+  departure_timeout: 20

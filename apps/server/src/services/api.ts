@@ -15,6 +15,7 @@ import { walletRoute } from "../modules/wallet";
 import { usersRoute } from "../modules/users";
 import { publicUser } from "./messages";
 import { searchRoute } from "../modules/search";
+import { callsRoute } from "../modules/calls";
 import { maybeExpireMoneyTransfers } from "./money-expiry";
 import { deleteMediaObjects } from "../modules/media";
 import { deleteBuild } from "./miniapp-storage";
@@ -92,6 +93,9 @@ export async function handle(request: Request) {
     switch (path[0]) {
       case "search":
         if (method === "GET") result = await searchRoute(userId, url);
+        break;
+      case "calls":
+        result = await callsRoute(userId, method, path, url);
         break;
       case "users":
         result = await usersRoute(userId, method, path, body, url);

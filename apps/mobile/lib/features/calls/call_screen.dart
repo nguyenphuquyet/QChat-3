@@ -3,7 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:livekit_client/livekit_client.dart';
 
 import '../../core/design_system/components.dart';
 import '../../core/design_system/media_widgets.dart';
@@ -82,18 +82,10 @@ class _CallOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final renderer = controller.remoteRenderer;
+    final remote = controller.remoteVideo;
     final wantsVideo =
-        controller.isActive && controller.hasRemoteVideo && renderer != null;
-    final stage = wantsVideo
-        ? ValueListenableBuilder<RTCVideoValue>(
-            valueListenable: renderer,
-            builder: (context, value, _) => _stage(
-              context,
-              remoteVisible: value.width > 0 && value.height > 0,
-            ),
-          )
-        : _stage(context, remoteVisible: false);
+        controller.isActive && controller.hasRemoteVideo && remote != null;
+    final stage = _stage(context, remote: wantsVideo ? remote : null);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -103,7 +95,8 @@ class _CallOverlay extends StatelessWidget {
     );
   }
 
-  Widget _stage(BuildContext context, {required bool remoteVisible}) {
+  Widget _stage(BuildContext context, {required RemoteVideoTrack? remote}) {
+    final remoteVisible = remote != null;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -118,10 +111,11 @@ class _CallOverlay extends StatelessWidget {
             onTap: _ignoreTap,
           ),
         ),
-        if (remoteVisible)
-          RTCVideoView(
-            controller.remoteRenderer!,
-            objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+        if (remote != null)
+          VideoTrackRenderer(
+            remote,
+            fit: VideoViewFit.cover,
+            mirrorMode: VideoViewMirrorMode.off,
           ),
         if (remoteVisible)
           const DecoratedBox(
@@ -167,7 +161,7 @@ class _CallOverlay extends StatelessWidget {
             ],
           ),
         ),
-        if (controller.videoVisible && controller.localRenderer != null)
+        if (controller.videoVisible && controller.localVideo != null)
           Positioned(
             top: MediaQuery.paddingOf(context).top + 10,
             right: 12,
@@ -649,7 +643,7 @@ class _SelfPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final renderer = controller.localRenderer;
+    final track = controller.localVideo;
     return Semantics(
       button: true,
       label: tr(context, 'callSwitchCamera'),
@@ -674,23 +668,11 @@ class _SelfPreview extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (renderer != null)
-                ValueListenableBuilder<RTCVideoValue>(
-                  valueListenable: renderer,
-                  builder: (context, value, _) => value.width > 0
-                      ? RTCVideoView(
-                          renderer,
-                          mirror: true,
-                          objectFit:
-                              RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-                        )
-                      : const Center(
-                          child: QChatIcon(
-                            'videoOff',
-                            size: 26,
-                            color: QChatColors.white70,
-                          ),
-                        ),
+              if (track != null)
+                VideoTrackRenderer(
+                  track,
+                  fit: VideoViewFit.cover,
+                  mirrorMode: VideoViewMirrorMode.mirror,
                 )
               else
                 const Center(
