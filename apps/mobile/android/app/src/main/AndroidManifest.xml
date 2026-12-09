@@ -67,10 +67,19 @@
             <data android:mimeType="text/plain"/>
         </intent>
         <!-- url_launcher opens the update link in the browser. Android 11+
-             hides other apps unless the intent is declared here. -->
+             hides other apps unless the intent is declared here.
+
+             Each <intent> may declare at most one <data android:scheme>: the
+             platform rejects the whole APK at install time with
+             INSTALL_PARSE_FAILED_MANIFEST_MALFORMED ("intent tag may have at
+             most one data scheme") when two share one intent. Hence one
+             <intent> per scheme. -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="http"/>
         </intent>
     </queries>
