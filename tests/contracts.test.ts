@@ -28,18 +28,16 @@ test("message contract rejects forged sender and empty messages", () => {
     false,
   );
 });
-test("registration normalizes email and enforces strong minimum password", () => {
+test("registration normalizes email and enforces a six-character password", () => {
   const data = {
     qchatId: "alice_test",
     email: "ALICE@EXAMPLE.COM",
-    password: "sufficiently-long-password",
+    password: "sixchr",
     nickname: "Alice",
   };
   assert.equal(registerSchema.parse(data).email, "alice@example.com");
-  assert.equal(
-    registerSchema.safeParse({ ...data, password: "1234" }).success,
-    false,
-  );
+  assert.equal(registerSchema.safeParse({ ...data, password: "12345" }).success, false);
+  assert.equal(registerSchema.safeParse({ ...data, password: "123456" }).success, true);
 });
 test("receipts and call signals reject unbounded and forged input", () => {
   assert.equal(

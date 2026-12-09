@@ -11,6 +11,7 @@ import '../../core/design_system/media_widgets.dart';
 import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
 import 'money_message.dart';
+import 'call_message.dart';
 import '../stickers/emoji_text.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -331,12 +332,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ? tr(c, 'recalled')
             : last['kind'] == 'STICKER'
             ? tr(c, 'sticker')
-            : (last['kind'] == 'IMAGE' || last['media']?['mime']?.toString().startsWith('image/') == true)
+            : (last['kind'] == 'IMAGE' ||
+                  last['media']?['mime']?.toString().startsWith('image/') ==
+                      true)
             ? 'Ảnh'
-            : (last['kind'] == 'VIDEO' || last['media']?['mime']?.toString().startsWith('video/') == true)
+            : (last['kind'] == 'VIDEO' ||
+                  last['media']?['mime']?.toString().startsWith('video/') ==
+                      true)
             ? 'Video'
             : last['kind'] == 'AUDIO'
             ? tr(c, 'voiceMessage')
+            : last['kind'] == 'CALL'
+            ? callRecordPreview(c, last['text'])
             : last['kind'] == 'TRANSFER' || last['kind'] == 'RED_PACKET'
             ? moneySummary(last)
             : last['text']?.toString().isNotEmpty == true

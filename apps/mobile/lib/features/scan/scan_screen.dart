@@ -33,6 +33,9 @@ class _ScanScreenState extends State<ScanScreen> {
   final _scanner = MobileScannerController(
     formats: const [BarcodeFormat.qrCode],
     detectionSpeed: DetectionSpeed.noDuplicates,
+    // `normal` is the phone's 1x main lens; `wide` is the 0.5x ultra-wide one,
+    // which the scanner used to open with on devices that list it first.
+    lensType: CameraLensType.normal,
   );
   bool _found = false;
   bool _reading = false;

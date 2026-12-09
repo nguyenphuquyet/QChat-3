@@ -88,7 +88,7 @@ export async function authRoute(action: string, body: unknown) {
     const v = z
       .object({
         token: z.string().min(32).max(200),
-        password: z.string().min(12).max(128).optional(),
+        password: z.string().min(6).max(128).optional(),
       })
       .strict()
       .parse(body);

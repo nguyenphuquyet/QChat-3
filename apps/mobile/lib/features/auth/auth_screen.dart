@@ -29,7 +29,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> submit() async {
     if (identifier.text.trim().isEmpty ||
-        password.text.length < 12 ||
+        password.text.length < 6 ||
         (register &&
             (nickname.text.trim().isEmpty || !email.text.contains('@')))) {
       setState(() => error = tr(context, 'password'));

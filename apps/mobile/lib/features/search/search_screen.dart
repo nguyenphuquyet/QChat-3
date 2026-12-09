@@ -7,6 +7,7 @@ import '../../core/design_system/components.dart';
 import '../../core/design_system/media_widgets.dart';
 import '../../core/design_system/reference_widgets.dart';
 import '../../core/localization/strings.dart';
+import '../chats/call_message.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -137,7 +138,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             const SectionLabel('messages'),
                           for (final item in messages)
                             QChatListTile(
-                              title: item['text'],
+                              title: item['kind'] == 'CALL'
+                                  ? callRecordPreview(c, item['text'])
+                                  : item['text'],
                               subtitle: item['sender']['nickname'],
                               onTap: () =>
                                   c.push('/chat/${item['conversationId']}'),

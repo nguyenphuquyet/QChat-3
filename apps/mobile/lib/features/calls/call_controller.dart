@@ -73,6 +73,7 @@ class CallController extends ChangeNotifier {
 
   MediaStream? _stream;
   RTCPeerConnection? _peer;
+  Future<MediaStream>? _remoteStreamFuture;
   bool _remoteLive = false;
   bool _remoteReady = false;
   bool _accepting = false;
@@ -397,9 +398,22 @@ class CallController extends ChangeNotifier {
     remoteRenderer ??= RTCVideoRenderer();
     await localRenderer!.initialize();
     await remoteRenderer!.initialize();
+    // Phone cameras open on the front lens for calls; the user can flip to the
+    // rear one with the switch button. Desktops keep the platform default.
+    final videoConstraint = video
+        ? (!kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)
+              ? <String, dynamic>{
+                  'facingMode': 'user',
+                  'width': {'ideal': 1280},
+                  'height': {'ideal': 720},
+                }
+              : true)
+        : false;
     _stream = await navigator.mediaDevices.getUserMedia(<String, dynamic>{
       'audio': true,
-      'video': video,
+      'video': videoConstraint,
     });
     localRenderer!.srcObject = _stream;
     try {
@@ -426,10 +440,22 @@ class CallController extends ChangeNotifier {
     for (final track in _stream!.getTracks()) {
       await _peer!.addTrack(track, _stream!);
     }
-    _peer!.onTrack = (event) {
-      if (event.streams.isEmpty) return;
-      remoteRenderer?.srcObject = event.streams.first;
-      _remoteLive = event.streams.first.getVideoTracks().isNotEmpty;
+    _peer!.onTrack = (event) async {
+      // The two tracks can arrive in separate streams; collect them into one
+      // stream for the renderer instead of replacing the last one, which would
+      // leave the video track detached on some Android devices.
+      final track = event.track;
+      final stream = await _ensureRemoteStream();
+      if (_closed) return;
+      try {
+        if (!stream.getTracks().any((remote) => remote.id == track.id)) {
+          await stream.addTrack(track);
+        }
+      } on Object {
+        // A track the platform already attached stays where it is.
+      }
+      remoteRenderer?.srcObject = stream;
+      if (track.kind == 'video') _remoteLive = true;
       notifyListeners();
     };
     _peer!.onIceCandidate = (candidate) {
@@ -446,6 +472,11 @@ class CallController extends ChangeNotifier {
       }
     };
   }
+
+  Future<MediaStream> _ensureRemoteStream() =>
+      _remoteStreamFuture ??= createLocalMediaStream(
+        'qchat-remote-${DateTime.now().microsecondsSinceEpoch}',
+      );
 
   void _applyMuted() {
     for (final track
@@ -540,6 +571,7 @@ class CallController extends ChangeNotifier {
     _stream = null;
     unawaited(_peer?.close());
     _peer = null;
+    _remoteStreamFuture = null;
     _remoteReady = false;
     _detachRenderers();
     return true;
@@ -611,6 +643,7 @@ class CallController extends ChangeNotifier {
     _stream = null;
     unawaited(_peer?.close());
     _peer = null;
+    _remoteStreamFuture = null;
     _detachRenderers();
     _remoteLive = false;
     _remoteReady = false;

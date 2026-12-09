@@ -165,17 +165,84 @@ io.on("connection", (socket) => {
           data: { status: "ACTIVE" },
         });
       }
-      if (name === "call:end")
+      if (name === "call:end") {
         await db.callSession.update({
           where: { id: call.id },
           data: { status: "ENDED", endedAt: new Date() },
         });
+        const raw = String(v.data ?? "ENDED").toUpperCase();
+        const status = ["REJECTED", "BUSY", "CANCELED", "ENDED", "FAILED"].includes(raw)
+          ? raw
+          : "ENDED";
+        await recordCallMessage(call, status);
+      }
       const peer =
         auth.userId === call.callerId ? call.calleeId : call.callerId;
       io.to(`user:${peer}`).emit(name, { ...v, userId: auth.userId });
       return { ok: true };
     });
 });
+/**
+ * Write the chat log for a finished call.
+ *
+ * The log is a normal message so it travels through the outbox like every other
+ * message: offline devices get it when they reconnect, and the conversation list
+ * picks it up as the latest item. `clientId` is the call id, which makes the
+ * write idempotent when both sides end the call or the timeout races them.
+ */
+async function recordCallMessage(
+  call: {
+    id: string;
+    conversationId: string;
+    callerId: string;
+    kind: string;
+    createdAt: Date;
+  },
+  status: string,
+) {
+  const duration =
+    status === "ENDED"
+      ? Math.max(0, Math.round((Date.now() - call.createdAt.getTime()) / 1000))
+      : 0;
+  try {
+    await db.$transaction(async (tx) => {
+      const conversation = await tx.conversation.update({
+        where: { id: call.conversationId },
+        data: { sequence: { increment: 1 } },
+      });
+      const message = await tx.message.create({
+        data: {
+          conversationId: call.conversationId,
+          senderId: call.callerId,
+          clientId: call.id,
+          sequence: conversation.sequence,
+          kind: "CALL",
+          text: JSON.stringify({
+            callId: call.id,
+            kind: call.kind,
+            status,
+            duration,
+          }),
+        },
+      });
+      const members = await tx.conversationMember.findMany({
+        where: { conversationId: call.conversationId },
+        select: { userId: true },
+      });
+      for (const member of members)
+        await tx.outbox.create({
+          data: {
+            event: "message:new",
+            room: `user:${member.userId}`,
+            payload: JSON.parse(JSON.stringify(message)),
+          },
+        });
+    });
+  } catch {
+    // A retried end (or the timeout racing it) already wrote the log, and a
+    // conversation that disappeared has nothing left to record.
+  }
+}
 async function notifyMembers(id: string, event: string, payload: unknown) {
   const members = await db.conversationMember.findMany({
     where: { conversationId: id },
@@ -219,6 +286,7 @@ const timer = setInterval(async () => {
         where: { id: call.id },
         data: { status: "MISSED", endedAt: new Date() },
       });
+      await recordCallMessage(call, "MISSED");
       for (const id of [call.callerId, call.calleeId])
         io.to(`user:${id}`).emit("call:end", {
           callId: call.id,

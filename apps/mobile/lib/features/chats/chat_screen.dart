@@ -22,6 +22,7 @@ import 'message_actions_menu.dart';
 import 'chat_composer.dart';
 import 'attachment_preview.dart';
 import 'message_attachment.dart';
+import 'call_message.dart';
 import 'money_message.dart';
 import 'red_packet_screen.dart';
 import 'transfer_receipt_screen.dart';
@@ -1684,6 +1685,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   final money =
                                       m['kind'] == 'TRANSFER' ||
                                       m['kind'] == 'RED_PACKET';
+                                  final call = m['kind'] == 'CALL'
+                                      ? CallRecord.parse(m['text'])
+                                      : null;
                                   return AnimatedContainer(
                                     key: messageKeys.putIfAbsent(
                                       m['id'].toString(),
@@ -1739,8 +1743,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                               money,
                                           bubbleWrapper: (bubble) => Builder(
                                             builder: (anchor) => GestureDetector(
-                                              onLongPress: () =>
-                                                  openMessageMenu(m, anchor),
+                                              onLongPress: call != null
+                                                  ? null
+                                                  : () => openMessageMenu(
+                                                      m,
+                                                      anchor,
+                                                    ),
                                               child: Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 crossAxisAlignment: mine
@@ -1798,6 +1806,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                                         sender,
                                                         mine,
                                                       ),
+                                                )
+                                              : call != null
+                                              ? CallMessageCard(
+                                                  record: call,
+                                                  conversationId: widget.id,
                                                 )
                                               : Column(
                                             crossAxisAlignment:

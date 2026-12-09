@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat/core/network/client.dart';
 import 'package:qchat/features/calls/call_controller.dart';
 import 'package:qchat/features/calls/call_screen.dart';
+import 'package:qchat/features/chats/call_message.dart';
 
 import 'test_app.dart';
 
@@ -142,5 +143,46 @@ void main() {
     });
 
     expect(find.text('Call declined'), findsOneWidget);
+  });
+
+  test('call log payload parses into a record', () {
+    final ended = CallRecord.parse(
+      '{"kind":"VIDEO","status":"ENDED","duration":11}',
+    )!;
+    expect(ended.video, isTrue);
+    expect(ended.duration, const Duration(seconds: 11));
+    expect(ended.missed, isFalse);
+
+    final missed = CallRecord.parse(
+      '{"kind":"AUDIO","status":"MISSED","duration":0}',
+    )!;
+    expect(missed.video, isFalse);
+    expect(missed.missed, isTrue);
+    expect(CallRecord.parse('not json'), isNull);
+  });
+
+  testWidgets('a call log shows its title and duration in the chat', (
+    tester,
+  ) async {
+    final controller = CallController.forTest();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [callControllerProvider.overrideWithValue(controller)],
+        child: qchatHarness(
+          const CallMessageCard(
+            record: CallRecord(
+              video: true,
+              status: 'ENDED',
+              duration: Duration(minutes: 1, seconds: 11),
+            ),
+            conversationId: '2f5c1a3e-0000-4000-8000-000000000001',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Video call'), findsOneWidget);
+    expect(find.text('01:11'), findsOneWidget);
   });
 }

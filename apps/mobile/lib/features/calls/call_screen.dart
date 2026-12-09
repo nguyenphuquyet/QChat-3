@@ -53,6 +53,28 @@ const _inkOnWhite = Color(0xff191919);
 
 void _ignoreTap() {}
 
+/// A short fade and lift when the call surface appears, so opening a call does
+/// not look like a page swap.
+class _CallEntrance extends StatelessWidget {
+  const _CallEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: .96 + .04 * t, child: child),
+      ),
+    );
+  }
+}
+
 class _CallOverlay extends StatelessWidget {
   const _CallOverlay({required this.controller});
 
@@ -60,82 +82,98 @@ class _CallOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final remote = controller.isActive && controller.hasRemoteVideo;
+    final renderer = controller.remoteRenderer;
+    final wantsVideo =
+        controller.isActive && controller.hasRemoteVideo && renderer != null;
+    final stage = wantsVideo
+        ? ValueListenableBuilder<RTCVideoValue>(
+            valueListenable: renderer,
+            builder: (context, value, _) => _stage(
+              context,
+              remoteVisible: value.width > 0 && value.height > 0,
+            ),
+          )
+        : _stage(context, remoteVisible: false);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) controller.minimize();
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Absorb taps on the blurred background so the screen underneath
-          // cannot be pressed through an active call.
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _ignoreTap,
-            ),
+      child: _CallEntrance(child: stage),
+    );
+  }
+
+  Widget _stage(BuildContext context, {required bool remoteVisible}) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // The blurred avatar stays underneath the video: a transparent remote
+        // texture must never let the app's route show through the call.
+        _CallBackground(controller: controller),
+        // Absorb taps on the background so the screen underneath cannot be
+        // pressed through an active call.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _ignoreTap,
           ),
-          if (remote)
-            RTCVideoView(
-              controller.remoteRenderer!,
-              objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-            )
-          else
-            _CallBackground(controller: controller),
-          if (remote)
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x73000000),
-                    Color(0x00000000),
-                    Color(0xa6000000),
-                  ],
-                  stops: [0, .3, 1],
-                ),
+        ),
+        if (remoteVisible)
+          RTCVideoView(
+            controller.remoteRenderer!,
+            objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+          ),
+        if (remoteVisible)
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x73000000),
+                  Color(0x00000000),
+                  Color(0xa6000000),
+                ],
+                stops: [0, .3, 1],
               ),
             ),
-          SafeArea(
-            child: Column(
-              children: [
-                _CallTopBar(controller: controller),
-                Expanded(
-                  child: remote
-                      ? const SizedBox.shrink()
-                      : _CallIdentity(controller: controller),
-                ),
-                if (remote)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Text(
-                      _clock(controller.elapsed),
-                      style: const TextStyle(
-                        color: QChatColors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        shadows: [
-                          Shadow(color: Color(0x99000000), blurRadius: 8),
-                        ],
-                      ),
+          ),
+        SafeArea(
+          child: Column(
+            children: [
+              _CallTopBar(controller: controller),
+              Expanded(
+                child: remoteVisible
+                    ? const SizedBox.shrink()
+                    : _CallIdentity(controller: controller),
+              ),
+              if (remoteVisible)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(
+                    _clock(controller.elapsed),
+                    style: const TextStyle(
+                      color: QChatColors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      shadows: [
+                        Shadow(color: Color(0x99000000), blurRadius: 8),
+                      ],
                     ),
                   ),
-                _CallControls(controller: controller),
-                const SizedBox(height: 16),
-              ],
-            ),
+                ),
+              _CallControls(controller: controller),
+              const SizedBox(height: 16),
+            ],
           ),
-          if (remote)
-            Positioned(
-              top: MediaQuery.paddingOf(context).top + 10,
-              right: 12,
-              child: _SelfPreview(controller: controller),
-            ),
-        ],
-      ),
+        ),
+        if (controller.videoVisible && controller.localRenderer != null)
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 10,
+            right: 12,
+            child: _SelfPreview(controller: controller),
+          ),
+      ],
     );
   }
 }
@@ -238,14 +276,20 @@ class _CallIdentity extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final avatarSize = (width * .44).clamp(122.0, 172.0);
+    final ringing = controller.isIncoming || controller.isOutgoing;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _PeerAvatar(
-          id: controller.peerAvatarId,
-          name: controller.peerLabel,
+        _RingingAvatar(
+          ringing: ringing,
           size: avatarSize,
           radius: 16,
+          child: _PeerAvatar(
+            id: controller.peerAvatarId,
+            name: controller.peerLabel,
+            size: avatarSize,
+            radius: 16,
+          ),
         ),
         const SizedBox(height: 26),
         Padding(
@@ -286,6 +330,94 @@ class _CallIdentity extends StatelessWidget {
   }
 }
 
+/// The breathing ring around the avatar while the call is ringing.
+class _RingingAvatar extends StatefulWidget {
+  const _RingingAvatar({
+    required this.ringing,
+    required this.size,
+    required this.radius,
+    required this.child,
+  });
+
+  final bool ringing;
+  final double size;
+  final double radius;
+  final Widget child;
+
+  @override
+  State<_RingingAvatar> createState() => _RingingAvatarState();
+}
+
+class _RingingAvatarState extends State<_RingingAvatar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ringing) _pulse.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RingingAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ringing && !_pulse.isAnimating) {
+      _pulse.repeat();
+    } else if (!widget.ringing && _pulse.isAnimating) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, child) {
+        final t = _pulse.value;
+        final breathing = 1 + .02 * math.sin(t * math.pi * 2);
+        return SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              if (widget.ringing)
+                Transform.scale(
+                  scale: 1 + .16 * t,
+                  child: Opacity(
+                    opacity: (1 - t) * .35,
+                    child: Container(
+                      width: widget.size,
+                      height: widget.size,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(widget.radius + 10),
+                        border: Border.all(color: QChatColors.green, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
+              Transform.scale(scale: breathing, child: child),
+            ],
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
 class _CallControls extends StatelessWidget {
   const _CallControls({required this.controller});
 
@@ -293,7 +425,33 @@ class _CallControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (controller.isIncoming) return _incoming(context);
+    final layout = controller.isIncoming
+        ? 'incoming'
+        : controller.isActive
+        ? 'active'
+        : 'outgoing';
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, .08),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(layout),
+        child: controller.isIncoming ? _incoming(context) : _active(context),
+      ),
+    );
+  }
+
+  Widget _active(BuildContext context) {
     final videoMode = controller.video && controller.videoVisible;
     final left = videoMode && controller.isActive
         ? _CallAction(
@@ -492,7 +650,6 @@ class _SelfPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final renderer = controller.localRenderer;
-    final showVideo = controller.videoVisible && renderer != null;
     return Semantics(
       button: true,
       label: tr(context, 'callSwitchCamera'),
@@ -517,11 +674,23 @@ class _SelfPreview extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (showVideo)
-                RTCVideoView(
-                  renderer,
-                  mirror: true,
-                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+              if (renderer != null)
+                ValueListenableBuilder<RTCVideoValue>(
+                  valueListenable: renderer,
+                  builder: (context, value, _) => value.width > 0
+                      ? RTCVideoView(
+                          renderer,
+                          mirror: true,
+                          objectFit:
+                              RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                        )
+                      : const Center(
+                          child: QChatIcon(
+                            'videoOff',
+                            size: 26,
+                            color: QChatColors.white70,
+                          ),
+                        ),
                 )
               else
                 const Center(
@@ -569,89 +738,101 @@ class _CallMiniWindow extends StatelessWidget {
       alignment: Alignment.topRight,
       child: SafeArea(
         minimum: const EdgeInsets.only(top: 8, right: 10),
-        child: Semantics(
-          button: true,
-          label: tr(context, 'callReturn'),
-          child: GestureDetector(
-            onTap: controller.restore,
-            child: Container(
-              width: 120,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xf21a1a1a),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 18,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _PeerAvatar(
-                        id: controller.peerAvatarId,
-                        name: controller.peerLabel,
-                        size: 28,
-                        radius: 7,
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          controller.peerLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: QChatColors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(24 * (1 - t), 0),
+              child: child,
+            ),
+          ),
+          child: Semantics(
+            button: true,
+            label: tr(context, 'callReturn'),
+            child: GestureDetector(
+              onTap: controller.restore,
+              child: Container(
+                width: 120,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xf21a1a1a),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _PeerAvatar(
+                          id: controller.peerAvatarId,
+                          name: controller.peerLabel,
+                          size: 28,
+                          radius: 7,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _callStatus(context, controller),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: QChatColors.white70,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: controller.hangUp,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: _red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Transform.rotate(
-                            angle: math.pi * .75,
-                            child: const QChatIcon(
-                              'phone',
-                              size: 14,
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            controller.peerLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               color: QChatColors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _callStatus(context, controller),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: QChatColors.white70,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: controller.hangUp,
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: _red,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Transform.rotate(
+                              angle: math.pi * .75,
+                              child: const QChatIcon(
+                                'phone',
+                                size: 14,
+                                color: QChatColors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -735,7 +916,16 @@ class _PeerAvatar extends StatelessWidget {
 String _callStatus(BuildContext context, CallController controller) {
   final notice = controller.notice;
   if (notice != null) return tr(context, notice);
-  if (controller.isActive) return _clock(controller.elapsed);
+  if (controller.isActive) {
+    // The identity block is only on screen while the remote video has no
+    // frames yet, so this is the moment to explain the empty video area.
+    if (controller.video &&
+        controller.videoVisible &&
+        controller.hasRemoteVideo) {
+      return tr(context, 'callConnectingVideo');
+    }
+    return _clock(controller.elapsed);
+  }
   if (controller.isIncoming) {
     return tr(
       context,

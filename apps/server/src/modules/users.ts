@@ -25,7 +25,7 @@ export async function usersRoute(
       const v = z
         .object({
           currentPassword: z.string().max(128),
-          password: z.string().min(12).max(128),
+          password: z.string().min(6).max(128),
         })
         .strict()
         .parse(body);

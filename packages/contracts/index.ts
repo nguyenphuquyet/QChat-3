@@ -7,7 +7,7 @@ export const registerSchema = z
       .email()
       .max(254)
       .transform((v) => v.toLowerCase()),
-    password: z.string().min(12).max(128),
+    password: z.string().min(6).max(128),
     nickname: z.string().trim().min(1).max(64),
     deviceName: z.string().max(100).default("Mobile"),
   })
