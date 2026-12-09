@@ -176,6 +176,7 @@ export function ReportsPanel({ notify }: { notify: Notify }) {
         <Table<LegacyReport>
           rowKey="id"
           size="middle"
+          scroll={{ x: "max-content" }}
           columns={columns}
           dataSource={reports.data}
           locale={{
@@ -326,6 +327,7 @@ export function FeedbackPanel({ notify }: { notify: Notify }) {
         <Table<LegacyFeedback>
           rowKey="id"
           size="middle"
+          scroll={{ x: "max-content" }}
           columns={columns}
           dataSource={feedback.data}
           locale={{

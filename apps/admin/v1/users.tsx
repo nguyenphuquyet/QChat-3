@@ -220,6 +220,7 @@ export function UsersPanel({
           rowKey="id"
           size="middle"
           loading={list.loading && !list.data}
+          scroll={{ x: "max-content" }}
           columns={columns}
           dataSource={list.data?.items ?? []}
           pagination={{

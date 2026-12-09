@@ -262,6 +262,7 @@ export function AppsPanel({ notify }: { notify: Notify }) {
         rowKey="appId"
         size="middle"
         loading={loading && !data}
+        scroll={{ x: "max-content" }}
         columns={columns}
         dataSource={data?.items ?? []}
         locale={{ emptyText: <EmptyBlock text="Không có ứng dụng nào khớp." /> }}
@@ -485,6 +486,7 @@ export function KeysPanel({ notify }: { notify: Notify }) {
         rowKey="id"
         size="middle"
         loading={loading && !data}
+        scroll={{ x: "max-content" }}
         columns={columns}
         dataSource={data?.items ?? []}
         locale={{ emptyText: <EmptyBlock text="Không có khoá nào khớp." /> }}
@@ -632,6 +634,7 @@ export function CrashesPanel() {
           <Table
             rowKey={(row) => `${row.appId}:${row.fingerprint}`}
             size="middle"
+            scroll={{ x: "max-content" }}
             style={{ marginTop: 12 }}
             pagination={{ pageSize: 20, showSizeChanger: false }}
             dataSource={list.groups}

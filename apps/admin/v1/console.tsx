@@ -16,6 +16,7 @@
 import {
   AuditOutlined,
   BugOutlined,
+  CloseOutlined,
   CloudServerOutlined,
   CommentOutlined,
   DashboardOutlined,
@@ -23,6 +24,7 @@ import {
   KeyOutlined,
   LinkOutlined,
   LogoutOutlined,
+  MenuOutlined,
   MobileOutlined,
   MoneyCollectOutlined,
   SafetyCertificateOutlined,
@@ -35,6 +37,7 @@ import {
   Button,
   Card,
   ConfigProvider,
+  Drawer,
   Form,
   Input,
   Layout,
@@ -129,6 +132,19 @@ function Console() {
   const { message: toast } = AntApp.useApp();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [section, setSection] = useState<Section>("dashboard");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 991.98px)");
+    const update = () => {
+      setIsMobile(query.matches);
+      if (!query.matches) setMobileNav(false);
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   const notify = useMemo(
     () => (text: string, tone: "ok" | "error" = "ok") => {
@@ -179,57 +195,88 @@ function Console() {
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Layout.Sider
-        width={248}
-        breakpoint="lg"
-        collapsedWidth={0}
-        theme="light"
-        style={{
-          borderRight: "1px solid #f0f0f0",
-          height: "100vh",
-          position: "sticky",
-          top: 0,
-        }}
-      >
-        <Brand
-          session={session}
-          active={section}
-          onNavigate={setSection}
-          onSignOut={signOut}
-        />
-      </Layout.Sider>
-      <Layout>
-        <Layout.Header
+      {isMobile ? null : (
+        <Layout.Sider
+          width={248}
+          theme="light"
+          trigger={null}
           style={{
-            background: "#fff",
-            borderBottom: "1px solid #f0f0f0",
-            padding: "0 24px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16,
+            borderRight: "1px solid #f0f0f0",
+            height: "100vh",
+            position: "sticky",
+            top: 0,
+            overflow: "hidden",
           }}
         >
-          <div>
-            <Typography.Title level={5} style={{ margin: 0 }}>
+          <Brand
+            session={session}
+            active={section}
+            onNavigate={setSection}
+            onSignOut={signOut}
+          />
+        </Layout.Sider>
+      )}
+      <Layout style={{ minWidth: 0 }}>
+        <Layout.Header
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 20,
+            height: 64,
+            lineHeight: "normal",
+            background: "#fff",
+            borderBottom: "1px solid #f0f0f0",
+            padding: isMobile ? "0 12px" : "0 24px",
+            display: "flex",
+            alignItems: "center",
+            gap: isMobile ? 8 : 16,
+          }}
+        >
+          {isMobile ? (
+            <Button
+              type="text"
+              icon={<MenuOutlined />}
+              aria-label="Mở menu"
+              onClick={() => setMobileNav(true)}
+            />
+          ) : null}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <Typography.Text
+              strong
+              ellipsis
+              style={{ display: "block", fontSize: 16, lineHeight: "22px" }}
+            >
               {SECTION_TITLE[section]}
-            </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              QChat Admin · dữ liệu trực tiếp
             </Typography.Text>
-          </div>
-          <Space>
-            {session.fullAdmin ? (
-              <Tag color="geekblue">Toàn quyền</Tag>
-            ) : (
-              <Tag color="cyan">{session.permissions.length} quyền</Tag>
+            {isMobile ? null : (
+              <Typography.Text
+                type="secondary"
+                style={{ display: "block", fontSize: 12, lineHeight: "18px" }}
+              >
+                QChat Admin · dữ liệu trực tiếp
+              </Typography.Text>
             )}
-            <Button icon={<LogoutOutlined />} onClick={() => void signOut()}>
-              Đăng xuất
+          </div>
+          <Space size={8}>
+            {isMobile ? null : session.fullAdmin ? (
+              <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
+                Toàn quyền
+              </Tag>
+            ) : (
+              <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
+                {session.permissions.length} quyền
+              </Tag>
+            )}
+            <Button
+              icon={<LogoutOutlined />}
+              onClick={() => void signOut()}
+              aria-label="Đăng xuất"
+            >
+              {isMobile ? null : "Đăng xuất"}
             </Button>
           </Space>
         </Layout.Header>
-        <Layout.Content style={{ padding: 24 }}>
+        <Layout.Content style={{ padding: isMobile ? 12 : 24, minWidth: 0 }}>
           <SectionBody
             section={section}
             session={session}
@@ -238,6 +285,29 @@ function Console() {
           />
         </Layout.Content>
       </Layout>
+
+      <Drawer
+        placement="left"
+        width={280}
+        open={mobileNav}
+        onClose={() => setMobileNav(false)}
+        closable={false}
+        styles={{ body: { padding: 0 } }}
+      >
+        <Brand
+          session={session}
+          active={section}
+          onNavigate={(next) => {
+            setSection(next);
+            setMobileNav(false);
+          }}
+          onSignOut={() => {
+            setMobileNav(false);
+            void signOut();
+          }}
+          onClose={() => setMobileNav(false)}
+        />
+      </Drawer>
     </Layout>
   );
 }
@@ -247,11 +317,13 @@ function Brand({
   active,
   onNavigate,
   onSignOut,
+  onClose,
 }: {
   session: Session;
   active: Section;
   onNavigate: (section: Section) => void;
   onSignOut: () => void;
+  onClose?: () => void;
 }) {
   const items = useMemo<MenuProps["items"]>(() => {
     const list: NonNullable<MenuProps["items"]> = [
@@ -301,27 +373,35 @@ function Brand({
           display: "flex",
           alignItems: "center",
           gap: 12,
-          padding: "20px 20px 16px",
+          padding: "20px 16px 16px 20px",
         }}
       >
         <Avatar
           shape="square"
           size={40}
-          style={{ background: "#1677ff" }}
+          style={{ background: "#1677ff", flex: "0 0 auto" }}
           icon={<SafetyCertificateOutlined />}
         />
-        <div style={{ minWidth: 0 }}>
-          <Typography.Text strong style={{ display: "block" }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <Typography.Text strong style={{ display: "block", lineHeight: "22px" }}>
             QChat Admin
           </Typography.Text>
           <Typography.Text
             type="secondary"
-            style={{ fontSize: 12 }}
+            style={{ display: "block", fontSize: 12, lineHeight: "18px" }}
             ellipsis
           >
             {session.nickname || session.qchatId}
           </Typography.Text>
         </div>
+        {onClose ? (
+          <Button
+            type="text"
+            icon={<CloseOutlined />}
+            aria-label="Đóng menu"
+            onClick={onClose}
+          />
+        ) : null}
       </div>
 
       <Menu
@@ -345,7 +425,7 @@ function Brand({
       >
         <Typography.Text
           type="secondary"
-          style={{ fontSize: 12, minWidth: 0 }}
+          style={{ fontSize: 12, minWidth: 0, flex: 1, lineHeight: "18px" }}
           ellipsis
         >
           {session.role === "ADMIN"

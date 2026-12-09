@@ -269,6 +269,7 @@ function Wallets({ notify }: { notify: Notify }) {
         rowKey="userId"
         size="middle"
         loading={list.loading && !list.data}
+        scroll={{ x: "max-content" }}
         columns={columns}
         dataSource={list.data?.items ?? []}
         locale={{ emptyText: <EmptyBlock text="Không có ví nào." /> }}
@@ -447,6 +448,7 @@ function Transactions() {
         rowKey="id"
         size="middle"
         loading={list.loading && !list.data}
+        scroll={{ x: "max-content" }}
         columns={columns}
         dataSource={list.data?.items ?? []}
         locale={{ emptyText: <EmptyBlock text="Không có giao dịch nào." /> }}

@@ -384,6 +384,7 @@ export function DevicesPanel({ notify }: { notify: Notify }) {
             <Table<DeviceRow>
               rowKey="id"
               size="middle"
+              scroll={{ x: "max-content" }}
               columns={columns}
               dataSource={data.items}
               locale={{ emptyText: <EmptyBlock text="Chưa có thiết bị nào." /> }}
