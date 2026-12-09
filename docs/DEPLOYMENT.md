@@ -378,6 +378,37 @@ pass. The mobile half of this change (call log rendering, front-camera default,
 `CameraLensType.normal` for the QR scanner, the 6-character label) ships in the
 app build, not the VPS image.
 
+Later on 2026-12-09 calls moved from peer-to-peer WebRTC to a LiveKit SFU,
+because video still failed to connect on real mobile networks even with a TURN
+relay. Socket.io keeps ringing, accept/reject, busy and the `CALL` log message;
+only the media path changed. The server now mints a room-scoped LiveKit JWT at
+`GET /api/calls/token?callId=`: it reads the `CallSession`, allows only its
+caller or callee while the status is `RINGING`/`ACTIVE`, signs `video.room =
+call-<callId>` with `LIVEKIT_API_SECRET` and returns the `LIVEKIT_URL`. The new
+`livekit` service runs `livekit/livekit-server:v1.13.11` with
+`infra/livekit/livekit.yaml`, gets one `key: secret` pair through
+`LIVEKIT_KEYS`, publishes `7881/tcp` and `50000-50100/udp`, and uses
+`use_external_ip: true` (the log confirms it discovered `18.138.228.21` via
+STUN). The gateway proxies `wss://chat.nguyenphuquyet.online/livekit` to
+`livekit:7880`, stripping the prefix so the SDK's `/livekit/rtc/v1` becomes
+`/rtc/v1`; a bare `HEAD /livekit` returns 200 for the SDK's connectivity probe,
+and the WebSocket upgrade header is only sent when the client asks for it. The
+image is `qchat-backend:20261209-f66bc44` (commit `f66bc44`), with the nginx
+follow-up `1215c86` applied from the checkout without a rebuild because the
+gateway mounts `infra/nginx/vps.conf`; the rollback image is
+`qchat-backend:20261209-6f8fa96`. Backups taken first:
+`backups/pre-livekit-20261209-195729.sql.gz` (plain SQL, gzip-tested) and
+`.env` copy `backups/env-pre-livekit-20261209-195729`. `qchat-livekit-1`,
+`qchat-server-1` and `qchat-realtime-1` are up, `/api/health` returns
+`{"ok":true}`, `/admin` answers 200, an unauthenticated `/api/calls/token`
+returns 401, and `nginx -t` passes. **The cloud security group must still open
+TCP 7881 and UDP 50000-50100**: the ports listen inside the VPS and Docker maps
+them, but `Test-NetConnection 18.138.228.21 -Port 7881` from outside still fails,
+so voice and video cannot connect until those rules exist. The mobile app now
+uses `livekit_client 2.15.0` with `flutter_webrtc 1.7.0`; both voice and video
+join LiveKit, the front camera is the default, and the call overlay renders
+`VideoTrackRenderer`. Media still needs a real device test.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
@@ -389,7 +420,7 @@ app build, not the VPS image.
 7. Build Flutter with `--dart-define=API_URL=https://chat.example.com/api --dart-define=REALTIME_URL=https://chat.example.com`. Web media and camera require HTTPS except localhost.
 8. The admin console is at `/admin` on the Next.js service. Promote a specific existing user to ADMIN through an audited operational database procedure; there is no default admin or shared password.
 
-The current Compose deployment has not been executed in this Windows environment. The admin UI is served by the main Next.js application to share authorization and avoid an additional public origin. TURN, background calling and media scanning require further implementation/configuration before production. Push notifications are implemented end to end; the Android client config is committed, while the Firebase service account must be copied to `apps/server/secrets/` on the VPS because GitHub rejects Google credentials in a push. See [PUSH-NOTIFICATIONS.md](PUSH-NOTIFICATIONS.md).
+The current Compose deployment has not been executed in this Windows environment. The admin UI is served by the main Next.js application to share authorization and avoid an additional public origin. Calls use the LiveKit service described above; background calling and media scanning still require further implementation/configuration before production. Push notifications are implemented end to end; the Android client config is committed, while the Firebase service account must be copied to `apps/server/secrets/` on the VPS because GitHub rejects Google credentials in a push. See [PUSH-NOTIFICATIONS.md](PUSH-NOTIFICATIONS.md).
 
 ## Backup and restore
 
