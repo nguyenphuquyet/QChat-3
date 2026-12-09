@@ -49,6 +49,8 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
     this.onOpenInstalled,
     this.onMore,
     this.onLibrary,
+    this.category,
+    this.onCategory,
   });
 
   /// Injected in tests; the route builder leaves it null and the screen reads
@@ -76,6 +78,15 @@ class MiniAppsStoreScreen extends ConsumerStatefulWidget {
   /// Opens the library (management, updates, cache, settings). WeChat puts it
   /// on the header's person icon and on 我的常用's "My mini programs" link.
   final VoidCallback? onLibrary;
+
+  /// When set, the panel is the dedicated category page: it lists every app in
+  /// this category instead of the hub's local and discover sections. The empty
+  /// string is the uncategorised group.
+  final String? category;
+
+  /// The chevron on a discover card. The route pushes the category page; null
+  /// hides the chevron.
+  final ValueChanged<String>? onCategory;
 
   @override
   ConsumerState<MiniAppsStoreScreen> createState() =>
@@ -246,16 +257,17 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   }
 
   List<StoreApp> get _visible {
+    final category = widget.category;
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return _apps;
     return _apps
-        .where(
-          (app) =>
-              app.name.toLowerCase().contains(query) ||
+        .where((app) {
+          if (category != null && app.category != category) return false;
+          if (query.isEmpty) return true;
+          return app.name.toLowerCase().contains(query) ||
               app.description.toLowerCase().contains(query) ||
               app.developerName.toLowerCase().contains(query) ||
-              app.category.toLowerCase().contains(query),
-        )
+              app.category.toLowerCase().contains(query);
+        })
         .toList(growable: false);
   }
 
@@ -271,8 +283,9 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
 
   /// Store apps grouped by category, translated, with the uncategorized group
   /// last. WeChat's discover panel lists by category; this keeps the same shape
-  /// for a store that returns one.
-  List<(String, List<StoreApp>)> _grouped(List<StoreApp> apps) {
+  /// for a store that returns one. The raw key travels with the label so the
+  /// chevron can open the category page.
+  List<(String, String, List<StoreApp>)> _grouped(List<StoreApp> apps) {
     final groups = <String, List<StoreApp>>{};
     for (final app in apps) {
       groups.putIfAbsent(app.category, () => []).add(app);
@@ -289,6 +302,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     return [
       for (final key in keys)
         (
+          key,
           key.isEmpty
               ? tr(context, 'miniAppsAll')
               : storeCategoryLabel(context, key),
@@ -300,8 +314,14 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
   @override
   Widget build(BuildContext context) {
     final canOpenLibrary = widget.onLibrary != null;
+    final category = widget.category;
+    final title = category == null
+        ? tr(context, 'miniAppsTitle')
+        : category.isEmpty
+        ? tr(context, 'miniAppsAll')
+        : storeCategoryLabel(context, category);
     return QChatPage(
-      title: tr(context, 'miniAppsTitle'),
+      title: title,
       glassHeader: false,
       trailingWidth: canOpenLibrary ? 56 : 0,
       leading: QChatIconButton(
@@ -330,6 +350,7 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
 
   Widget _content(BuildContext c) {
     if (_query.trim().isNotEmpty) return _searchView(c);
+    if (widget.category != null) return _categoryView(c);
 
     final library = _library;
     final children = <Widget>[];
@@ -450,6 +471,37 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     );
   }
 
+  /// The dedicated category page: every app in the category, with the same
+  /// install/open row as the discover cards. The hub's local and discover
+  /// sections do not appear here.
+  Widget _categoryView(BuildContext c) {
+    final apps = _visible;
+    final error = _error;
+    final Widget body;
+    if (apps.isNotEmpty) {
+      body = _HubCard(
+        children: [for (final app in apps) _discoverRow(c, app)],
+      );
+    } else if (_storeLoading && _apps.isEmpty) {
+      body = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 64),
+        child: Center(child: QChatLoading()),
+      );
+    } else if (error != null && _apps.isEmpty) {
+      body = _storeErrorCard(c, error);
+    } else {
+      return QChatEmptyState(tr(c, 'miniAppsNoResults'), icon: 'miniApps');
+    }
+    return QChatRefresh(
+      onRefresh: () => _load(pull: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [body, if (_refreshing) _refreshDots()],
+      ),
+    );
+  }
+
   /// 发现小程序: cached or fetched cards, a bare spinner while the first request
   /// is in flight, and an inline card when it fails.
   ///
@@ -482,7 +534,8 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
           ),
         ),
       ),
-      for (final (label, apps) in _grouped(_apps)) _categoryCard(c, label, apps),
+      for (final (key, label, apps) in _grouped(_apps))
+        _categoryCard(c, key, label, apps),
     ];
   }
 
@@ -586,17 +639,25 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
     ),
   );
 
-  /// One discover card: the category title row and the first two apps.
+  /// One discover card: the category title row and up to six apps.
   ///
-  /// WeChat's title row is a link to the category page; here it opens a sheet
-  /// with every app in the category, because the hub has no second route.
-  Widget _categoryCard(BuildContext c, String label, List<StoreApp> apps) {
-    final rows = apps.take(2).toList(growable: false);
+  /// The title row is a link to the dedicated category page; it never opens a
+  /// modal list. The route supplies [MiniAppsStoreScreen.onCategory]; without it
+  /// the row is inert and the chevron is hidden.
+  Widget _categoryCard(
+    BuildContext c,
+    String key,
+    String label,
+    List<StoreApp> apps,
+  ) {
+    final rows = apps.take(6).toList(growable: false);
     return _HubCard(
       children: [
         _CardHeader(
           title: label,
-          onTrailing: () => _showCategory(c, label, apps),
+          onTrailing: widget.onCategory == null
+              ? null
+              : () => widget.onCategory!(key),
         ),
         for (final app in rows) _discoverRow(c, app),
       ],
@@ -614,54 +675,6 @@ class _MiniAppsStoreScreenState extends ConsumerState<MiniAppsStoreScreen> {
       onLongPress: widget.onMore == null ? null : () => widget.onMore!(app),
     );
   }
-
-  Future<void> _showCategory(
-    BuildContext c,
-    String label,
-    List<StoreApp> apps,
-  ) => showQChatSheet<void>(
-    c,
-    (sheetContext) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: ink(sheetContext),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        for (final app in apps)
-          _DiscoverRow(
-            app: app,
-            installed: _library?.entry(app.appId)?.isInstalled ?? false,
-            update: _library?.entry(app.appId)?.hasUpdate ?? false,
-            busy: _busy.contains(app.appId),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              unawaited(_open(widget.onOpen, app));
-            },
-            onLongPress: widget.onMore == null
-                ? null
-                : () {
-                    Navigator.pop(sheetContext);
-                    widget.onMore!(app);
-                  },
-          ),
-      ],
-    ),
-  );
 
   void _moreEntry(MiniAppLibraryEntry entry) {
     final onMore = widget.onMore;

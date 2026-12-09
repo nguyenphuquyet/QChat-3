@@ -79,6 +79,7 @@ GoRouter _router(String initial) => GoRouter(
     _route('/miniApps', (_) => const MiniAppsStoreRoute()),
     _route('/miniApps/spike', (_) => const Text('spike')),
     _route('/miniApps/library', (_) => const MiniAppsLibraryRoute()),
+    _route('/miniApps/category', (_) => const MiniAppsCategoryRoute()),
     _route(
       '/miniApps/:appId',
       (state) => MiniAppsDetailRoute(appId: state.pathParameters['appId']!),
@@ -153,6 +154,33 @@ void main() {
 
     expect(find.text('Library'), findsOneWidget);
     expect(find.text('Says hello.'), findsNothing);
+  });
+
+  testWidgets('the category route is not read as an app id', (tester) async {
+    await _pump(tester, initial: '/miniApps/category?category=tools');
+
+    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Discover mini programs'), findsNothing);
+  });
+
+  testWidgets('the chevron opens the category page and back returns', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    // The chevron targets the dedicated page, not a modal list.
+    await tester.tap(find.text('Tools'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Discover mini programs'), findsNothing);
+
+    await _tapBack(tester);
+
+    expect(find.text('Mini programs'), findsOneWidget);
+    expect(find.text('Discover mini programs'), findsOneWidget);
   });
 
   testWidgets('the store opens the library and the library returns', (

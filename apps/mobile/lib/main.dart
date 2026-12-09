@@ -263,12 +263,18 @@ class _QChatAppState extends ConsumerState<QChatApp>
           path: '/miniApps',
           builder: (_, s) => const MiniAppsStoreRoute(),
         ),
-        // Only `library` is a static route before `:appId`, so it is never read
-        // as an app id. The old debug spike page was retired with the legacy
-        // independent runtime (Slice 6).
+        // Only `library` and `category` are static routes before `:appId`, so
+        // neither is ever read as an app id. `category` is the chevron target on
+        // a discover card: a full page of one category, never a modal list. The
+        // old debug spike page was retired with the legacy independent runtime
+        // (Slice 6).
         qchatRoute(
           path: '/miniApps/library',
           builder: (_, s) => const MiniAppsLibraryRoute(),
+        ),
+        qchatRoute(
+          path: '/miniApps/category',
+          builder: (_, s) => const MiniAppsCategoryRoute(),
         ),
         qchatRoute(
           path: '/miniApps/:appId',

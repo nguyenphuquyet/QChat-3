@@ -1105,6 +1105,11 @@ const translations = <String, List<String>>{
     'Không thể khởi động chương trình nhỏ này.',
     '无法启动此小程序。',
   ],
+  'miniAppsUpdateFailed': [
+    'Could not update. Opening the installed version.',
+    'Không thể cập nhật. Đang mở bản đã cài.',
+    '更新失败，正在打开已安装版本。',
+  ],
   'miniAppsSupport': ['Support', 'Hỗ trợ', '支持'],
   'miniAppsPrivacy': ['Privacy', 'Quyền riêng tư', '隐私'],
   'miniAppsLibrary': ['Library', 'Thư viện', '小程序库'],

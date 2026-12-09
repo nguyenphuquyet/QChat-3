@@ -118,6 +118,8 @@ Widget _harness(
   MiniAppOpenLibraryEntry? onOpenInstalled,
   ValueChanged<StoreApp>? onMore,
   VoidCallback? onLibrary,
+  String? category,
+  ValueChanged<String>? onCategory,
 }) => ProviderScope(
   child: qchatHarness(
     MiniAppsStoreScreen(
@@ -128,6 +130,8 @@ Widget _harness(
       onOpenInstalled: onOpenInstalled,
       onMore: onMore,
       onLibrary: onLibrary,
+      category: category,
+      onCategory: onCategory,
     ),
   ),
 );
@@ -165,28 +169,86 @@ void main() {
     }
   });
 
-  testWidgets('a category card lists two apps and its chevron the rest', (
-    tester,
-  ) async {
+  testWidgets('a category card lists up to six apps', (tester) async {
     final apps = <Map<String, dynamic>>[
-      _app(appId: 'qchat.hello', name: 'Hello', category: 'tools'),
-      _app(appId: 'qchat.puzzle', name: 'Puzzle', category: 'tools'),
-      _app(appId: 'qchat.notes', name: 'Notes', category: 'tools'),
+      for (var i = 1; i <= 7; i++)
+        _app(appId: 'qchat.tool$i', name: 'Tool $i', category: 'tools'),
     ];
     final adapter = _FakeAdapter((_, _) => _list(apps));
     await tester.pumpWidget(_harness(StoreApi(_dio(adapter))));
     await _load(tester);
 
-    // The panel shows the first two rows of a category, like WeChat.
-    expect(find.text('Hello'), findsOneWidget);
-    expect(find.text('Puzzle'), findsOneWidget);
-    expect(find.text('Notes'), findsNothing);
+    // Six full-width rows per card; the seventh stays on the category page.
+    for (var i = 1; i <= 6; i++) {
+      expect(find.text('Tool $i'), findsOneWidget);
+    }
+    expect(find.text('Tool 7'), findsNothing);
+  });
 
+  testWidgets('the chevron hands the category to the route', (tester) async {
+    final apps = <Map<String, dynamic>>[
+      _app(appId: 'qchat.hello', name: 'Hello', category: 'tools'),
+      _app(appId: 'qchat.puzzle', name: 'Puzzle', category: 'games'),
+    ];
+    final adapter = _FakeAdapter((_, _) => _list(apps));
+    String? category;
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        onCategory: (key) => category = key,
+      ),
+    );
+    await _load(tester);
+
+    // The title row is the link to the dedicated page, never a modal list.
     await tester.tap(find.text('Tools'));
     await tester.pumpAndSettle();
 
+    expect(category, 'tools');
+  });
+
+  testWidgets('category mode lists one category without the hub sections', (
+    tester,
+  ) async {
+    final apps = <Map<String, dynamic>>[
+      _app(appId: 'qchat.hello', name: 'Hello', category: 'tools'),
+      _app(appId: 'qchat.puzzle', name: 'Puzzle', category: 'games'),
+      _app(appId: 'qchat.notes', name: 'Notes', category: 'tools'),
+    ];
+    final adapter = _FakeAdapter((_, _) => _list(apps));
+    final library = FakeMiniAppLibrary(
+      entries: [
+        fakeLibraryEntry(
+          appId: 'qchat.hello',
+          name: 'Hello',
+          lastOpenedAt: DateTime.utc(2026, 11, 30, 12),
+        ),
+      ],
+    );
+    StoreApp? opened;
+    await tester.pumpWidget(
+      _harness(
+        StoreApi(_dio(adapter)),
+        library: library,
+        category: 'tools',
+        onOpen: (app) async => opened = app,
+      ),
+    );
+    await _load(tester);
+
+    // The page title is the category; every app in it is listed.
+    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
     expect(find.text('Notes'), findsOneWidget);
-    expect(find.text('Puzzle'), findsNWidgets(2));
+    expect(find.text('Puzzle'), findsNothing);
+
+    // The hub's local and discover sections do not appear on a category page.
+    expect(find.text('Discover mini programs'), findsNothing);
+    expect(find.text('My mini programs'), findsNothing);
+
+    await tester.tap(find.text('Notes'));
+    await tester.pumpAndSettle();
+    expect(opened?.appId, 'qchat.notes');
   });
 
   testWidgets('search filters locally without another request', (tester) async {

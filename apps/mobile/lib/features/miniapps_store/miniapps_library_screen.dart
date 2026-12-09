@@ -9,6 +9,7 @@ import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
 import '../miniapps_host/miniapp_installer.dart';
 import '../miniapps_host/miniapp_launcher.dart';
+import '../miniapps_host/miniapp_package.dart';
 import '../miniapps_host/miniapp_reporting.dart';
 import 'miniapp_install_service.dart';
 import 'miniapp_library.dart';
@@ -119,28 +120,74 @@ class _MiniAppsLibraryScreenState extends ConsumerState<MiniAppsLibraryScreen> {
   }
 
   Future<void> _open(MiniAppLibraryEntry entry) async {
-    final version = entry.installedVersion;
-    if (version == null) return;
+    final installed = entry.installedVersion;
     if (widget.onOpen != null) {
+      if (installed == null) return;
       await _library.recordOpened(entry.appId);
       if (mounted) setState(() {});
       widget.onOpen!(entry);
       return;
     }
-    await openInstalledMiniApp(
-      context,
-      appId: entry.appId,
-      version: version,
-      title: entry.name,
-      iconUrl: entry.iconUrl,
-      telemetry: ref.read(miniAppTelemetryProvider),
-      crashReporter: ref.read(miniAppCrashReporterProvider),
-      onOpened: () async {
-        await _library.recordOpened(entry.appId);
-        if (mounted) setState(() {});
-      },
-    );
+    // A row in the updates section (or a stale recent/favorite row) installs the
+    // store's latest release before the launcher runs. A failed update still
+    // opens the version on the device and names the real code, so a tap never
+    // dead-ends.
+    if (installed != null && !entry.hasUpdate) {
+      await _launch(entry.appId, installed, entry);
+      return;
+    }
+    try {
+      final result = await _updater.install(
+        entry.appId,
+        update: installed != null,
+      );
+      try {
+        await _library.recordInstall(result);
+      } on Object {
+        // The installer already wrote the package; the next load rescans.
+      }
+      if (!mounted) return;
+      setState(() {});
+      await _launch(result.appId, result.version, entry);
+    } on MiniAppInstallFailure catch (error) {
+      await _openAfterFailedUpdate(entry, installed, error.code);
+    } on MiniAppPackageError catch (error) {
+      await _openAfterFailedUpdate(entry, installed, error.code);
+    } on StoreFailure catch (error) {
+      await _openAfterFailedUpdate(entry, installed, error.code);
+    }
   }
+
+  Future<void> _openAfterFailedUpdate(
+    MiniAppLibraryEntry entry,
+    String? installed,
+    String code,
+  ) async {
+    if (!mounted) return;
+    showQChatToast(
+      context,
+      '${tr(context, 'miniAppsUpdateFailed')} $code',
+    );
+    if (installed != null) await _launch(entry.appId, installed, entry);
+  }
+
+  Future<void> _launch(
+    String appId,
+    String version,
+    MiniAppLibraryEntry entry,
+  ) => openInstalledMiniApp(
+    context,
+    appId: appId,
+    version: version,
+    title: entry.name,
+    iconUrl: entry.iconUrl,
+    telemetry: ref.read(miniAppTelemetryProvider),
+    crashReporter: ref.read(miniAppCrashReporterProvider),
+    onOpened: () async {
+      await _library.recordOpened(entry.appId);
+      if (mounted) setState(() {});
+    },
+  );
 
   Future<void> _toggleFavorite(MiniAppLibraryEntry entry) async {
     await _library.setFavorite(entry.appId, !entry.favorite);

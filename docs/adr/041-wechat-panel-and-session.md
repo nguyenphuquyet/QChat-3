@@ -39,19 +39,26 @@ here instead of being inferred from the widget file.
      instead of a tile grid;
    - 发现小程序 (`miniAppsDiscover`) — one grey label plus the listing grouped by
      translated category, each category its own card with a title row and up to
-     two app rows (icon, name, description).
+     six app rows (icon, name, description; amended 2026-12-09, was two).
    The mood is Apple/WeChat: `QChatPage` keeps the app's 19 px title standard, and
    the header's person icon (`me`) is the library entry point.
-2. **A category card shows two rows and a sheet lists the rest.** WeChat's
-   category title row is a link to a category page; QChat has no second route, so
-   the title row opens a `showQChatSheet` with every app in that category. The
-   same rows are used in both places, so a tile cannot look different depending
-   on where it was reached from.
-3. **Tap opens; long press reaches the detail.** A tap on a tile or a row calls
-   the route, which installs when needed and launches (ADR 040). The detail
-   screen — description, compatibility, permission disclosure, install/update —
-   stays behind a long press, and behind the session's capsule menu. There is no
-   per-row "more" button; WeChat does not have one.
+2. **A category card's title row opens a dedicated category page.** WeChat's
+   category title row is a link to a category page; QChat now does the same:
+   `/miniApps/category?category=<rawKey>` renders `MiniAppsStoreScreen` in its
+   category mode, listing every app in that category with the same rows, search,
+   pull-to-refresh and tap behaviour as the hub, and a back button. The empty key
+   is the uncategorised group. This replaces the `showQChatSheet` list the
+   original decision used (amended 2026-12-09): a modal list was the smaller
+   surface, but the owner asked for a real page.
+3. **Tap opens the store's latest version.** A tap on a tile or a row calls the
+   route, which compares the store listing's `version` with the installed one. A
+   current install launches immediately; an outdated one is downloaded, verified
+   and installed first, then launched (amended 2026-12-09; the route used to open
+   the installed bytes without looking at the store). A failed update still opens
+   the version on the device and shows the real code, so a tap is never a dead
+   end. The detail screen — description, compatibility, permission disclosure,
+   install/update — stays behind a long press, and behind the session's capsule
+   menu. There is no per-row "more" button; WeChat does not have one.
 4. **A session is a full-screen slide-up route.** `openInstalledMiniApp` pushes a
    `PageRouteBuilder` (`fullscreenDialog: true`, `miniAppSessionRouteName`,
    320 ms in / 260 ms out, `Offset(0, 1)` → zero, `easeOutCubic`). It covers the
@@ -113,8 +120,10 @@ here instead of being inferred from the widget file.
 - **A per-row "more" button in the discover card.** It was implemented in
   §22.18 and removed here: WeChat has no such control, and the detail screen is
   still reachable by long press and from the capsule menu.
-- **A category page route.** A route per category means a router branch and a
-  back stack for what is one card of four rows; a sheet is the smaller surface.
+- **A category page route.** It was rejected when a category card was four rows
+  and the sheet was the smaller surface; the owner reversed that on 2026-12-09
+  (six rows plus a real WeChat-style link), so the route exists. It reuses the
+  hub screen instead of a second file.
 - **Opening the detail screen before the app.** It inserts a disclosure on every
   cold start. The permissions are still disclosed in the detail screen and in
   the store listing's long press; the install warning from ADR 040 is shown as a
