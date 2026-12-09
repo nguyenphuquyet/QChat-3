@@ -4,6 +4,22 @@ import MapKit
 import UIKit
 import WebKit
 
+/// The locate button answers asynchronously, so its completion has to outlive
+/// the call. A function type cannot carry `@escaping` on its inner parameter,
+/// so the picker hands the bridge this small object instead; `send` is a method
+/// parameter and can therefore be marked `@escaping`.
+final class WechatLocationAnswer {
+    private let handler: ([String: Any]) -> Void
+
+    init(_ handler: @escaping ([String: Any]) -> Void) {
+        self.handler = handler
+    }
+
+    func send(_ result: [String: Any]) {
+        handler(result)
+    }
+}
+
 /// The async half of `wx.chooseLocation`.
 ///
 /// `chooseLocation` cannot answer inside the bridge call: the user has to pick a
@@ -24,9 +40,9 @@ final class WechatLocationPicker: NSObject {
         let api: String
         let latitude: Double?
         let longitude: Double?
-        // The answer closure is a function-type parameter, so it is escaping
-        // by default; `@escaping` is only valid on a declaration parameter.
-        let locate: (([String: Any]) -> Void) -> Void
+        /// Invoked by the page's locate button. The answer travels as a class
+        /// so the bridge can hold it past this call and answer later.
+        let locate: (WechatLocationAnswer) -> Void
         /// WeChat opens the map on the user's position when the caller passed
         /// no coordinates. Only set when the permission is already held, so the
         /// page does not open with a failure toast.
@@ -128,7 +144,7 @@ final class WechatLocationPicker: NSObject {
     static func fromArgs(
         api: String,
         args: [String: Any],
-        locate: @escaping (([String: Any]) -> Void) -> Void,
+        locate: @escaping (WechatLocationAnswer) -> Void,
         autoLocate: Bool = false
     ) -> Request {
         let latitude = number(args["latitude"])
@@ -852,7 +868,7 @@ private final class WechatLocationPickerController: UIViewController {
 
     private func locate() {
         guard let request else { return }
-        request.locate { [weak self] result in
+        let answer = WechatLocationAnswer { [weak self] result in
             guard let self else { return }
             DispatchQueue.main.async {
                 if let latitude = WechatLocationPicker.number(result["latitude"]),
@@ -866,6 +882,7 @@ private final class WechatLocationPickerController: UIViewController {
                 }
             }
         }
+        request.locate(answer)
     }
 
     private func confirm(_ body: [String: Any]) {

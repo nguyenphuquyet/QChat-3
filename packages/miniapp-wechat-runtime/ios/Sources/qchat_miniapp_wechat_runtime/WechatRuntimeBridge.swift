@@ -936,19 +936,19 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
                 let request = WechatLocationPicker.fromArgs(
                     api: api,
                     args: args,
-                    locate: { [weak self] callback in
+                    locate: { [weak self] answer in
                         // The locate button must not open QChat's allow sheet
                         // behind the full-screen map, where nobody can see it.
                         // The sheet already ran before the picker opened; if
                         // the permission is still missing, say so honestly.
                         guard let self, WechatLocationPicker.canLocate() else {
-                            callback(["errMsg": "getLocation:fail auth deny"])
+                            answer.send(["errMsg": "getLocation:fail auth deny"])
                             return
                         }
                         _ = self.location.handle(
                             api: "getLocation",
                             args: ["type": "gcj02"],
-                            complete: callback
+                            complete: answer.send
                         )
                     },
                     autoLocate: WechatLocationPicker.canLocate()
