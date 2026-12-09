@@ -436,7 +436,7 @@ open the admin console and add the current version first, then add the next
 build and mark it forced only when older clients must stop.
 
 The feature was deployed on 2026-12-09 as image
-`qchat-backend:20261209-4077672` (commit `4077672`) after taking
+`qchat-backend:20261209-4699ab8` (commit `4699ab8`) after taking
 `backups/pre-updates-20261209.sql.gz`. The `migrate` job applied
 `202612090001_app_releases`, `server`, `realtime` and `gateway` were recreated,
 and `qchat-server-1` reports healthy. Verification: `/api/health` is 200,
@@ -444,7 +444,9 @@ and `qchat-server-1` reports healthy. Verification: `/api/health` is 200,
 temporary `android` row (version `1.1.1`, build 7) made
 `GET /api/app/update?platform=android&version=1.1.0&build=6` answer
 `{"updateAvailable":true,...}` while build 7 answered `false`; the probe row
-was then deleted. The rollback image is `qchat-backend:20261209-f66bc44`.
+was then deleted. A follow-up build (`4699ab8`) requires an enabled release to
+carry a link, so the app can never receive a row it cannot open. The rollback
+image is `qchat-backend:20261209-f66bc44`.
 
 ## Original standalone TLS example
 
