@@ -401,13 +401,18 @@ gateway mounts `infra/nginx/vps.conf`; the rollback image is
 `.env` copy `backups/env-pre-livekit-20261209-195729`. `qchat-livekit-1`,
 `qchat-server-1` and `qchat-realtime-1` are up, `/api/health` returns
 `{"ok":true}`, `/admin` answers 200, an unauthenticated `/api/calls/token`
-returns 401, and `nginx -t` passes. **The cloud security group must still open
-TCP 7881 and UDP 50000-50100**: the ports listen inside the VPS and Docker maps
-them, but `Test-NetConnection 18.138.228.21 -Port 7881` from outside still fails,
-so voice and video cannot connect until those rules exist. The mobile app now
-uses `livekit_client 2.15.0` with `flutter_webrtc 1.7.0`; both voice and video
-join LiveKit, the front camera is the default, and the call overlay renders
-`VideoTrackRenderer`. Media still needs a real device test.
+returns 401, and `nginx -t` passes. A token signed with the same key/secret and
+the same `video.room` claims as `calls.ts` was accepted by LiveKit (`OPEN`, room
+`call-selftest`), and an HTTP/1.1 WebSocket probe to `/livekit/rtc` returns 401
+from LiveKit (the path reaches it) instead of 404; HTTP/2 clients must use
+RFC 8441, so a plain `curl` over HTTP/2 is not a valid probe. **The cloud
+security group must still open TCP 7881 and UDP 50000-50100**: the ports listen
+inside the VPS and Docker maps them, but `Test-NetConnection 18.138.228.21 -Port 7881`
+from outside still fails, so voice and video cannot connect until those rules
+exist. The mobile app now uses `livekit_client 2.15.0` with
+`flutter_webrtc 1.7.0`; both voice and video join LiveKit, the front camera is
+the default, and the call overlay renders `VideoTrackRenderer`. Media still
+needs a real device test.
 
 ## Original standalone TLS example
 
