@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -207,6 +208,39 @@ class WechatRuntimeTest {
                 .getInt("id"),
         )
         assertEquals(4, WechatRuntimeBridge.syncPayload(null, 4).getInt("id"))
+    }
+
+    @Test
+    fun `bundle lookups miss with null so the host page keeps its turn`() {
+        val root = Files.createTempDirectory("wechat-bundle").toFile()
+        try {
+            File(root, "images").mkdirs()
+            File(root, "images/tab-home.svg").writeText("<svg/>")
+            val rootHandler = WechatBundlePathHandler(root, null)
+
+            // The view host asks this handler for the bundle root *before* the
+            // prefix handlers. A 404 on a miss shadowed `/wechat-host/view.html`
+            // and `/wechat-runtime/WAWebview.js`, so the Android WebView showed
+            // "Webpage not available" / ERR_HTTP_RESPONSE_CODE_FAILURE instead
+            // of the Mini App. A miss must be null; the caller 404s at the end.
+            assertNull(rootHandler.handle("wechat-host/view.html"))
+            assertNull(rootHandler.handle("wechat-runtime/WAWebview.js"))
+            assertNull(rootHandler.handle("images/missing.png"))
+            assertNull(rootHandler.handle("images/../outside.png"))
+            assertEquals(
+                File(root, "images/tab-home.svg").canonicalFile,
+                rootHandler.fileFor("images/tab-home.svg"),
+            )
+
+            // The versioned registration keeps the same contract: the prefix is
+            // compared literally and a miss is null, never a 404.
+            val versioned = WechatBundlePathHandler(root, "com.example.hello/1.0.0/")
+            assertNull(versioned.handle("com.example.other/1.0.0/images/tab-home.svg"))
+            assertNull(versioned.handle("com.example.hello/1.0.0/images/missing.png"))
+            assertNull(versioned.handle("com.example.hello/1.0.0/images/../outside.png"))
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test

@@ -427,7 +427,10 @@ internal class WechatViewHost(
                     // A WXML `src="/images/tab-home.svg"` resolves against the
                     // host document, i.e. to the asset-loader origin root.
                     // Serve those from the bundle root before the prefixed
-                    // handlers, matching the DevTools package root.
+                    // handlers, matching the DevTools package root. The root
+                    // handler answers null (never a 404) for a path it does not
+                    // own, so the host page and `/wechat-runtime/…` still reach
+                    // the handlers below.
                     url.path?.let { path ->
                         rootAssets.handle(path)?.let { return it }
                     }

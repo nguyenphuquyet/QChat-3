@@ -131,21 +131,32 @@ internal class WechatRuntimePathHandler(
  * `/wechat-app/`; a caller cannot walk out of the root because the remaining path
  * is decoded, rejected on `.`/`..`/backslash/colon, and canonicalised under the
  * root before it is read.
+ *
+ * A miss answers **null**, not a 404. The view host asks this same class for the
+ * bundle root (`versionPrefix == null`) before handing the request to
+ * `WebViewAssetLoader`, and a 404 there would shadow every prefixed handler:
+ * `/wechat-host/view.html` and `/wechat-runtime/WAWebview.js` are not bundle
+ * files, so the host page and the runtime scripts were answered 404 and the
+ * WebView showed "Webpage not available" / ERR_HTTP_RESPONSE_CODE_FAILURE. The
+ * caller turns a null into a 404 when nothing else served the request.
  */
 internal class WechatBundlePathHandler(
     private val rootDir: File,
     private val versionPrefix: String?,
 ) : WebViewAssetLoader.PathHandler {
     override fun handle(path: String): WebResourceResponse? {
-        val relative = relativeToVersion(path) ?: return notFound()
-        val file = resolve(relative) ?: return notFound()
+        val relative = relativeToVersion(path) ?: return null
+        val file = resolve(relative) ?: return null
         val stream = try {
             FileInputStream(file)
         } catch (_: Exception) {
-            return notFound()
+            return null
         }
         return WebResourceResponse(mimeType(relative), "utf-8", stream)
     }
+
+    /** The file a request path resolves to, or null when it is not a bundle file. */
+    fun fileFor(path: String): File? = relativeToVersion(path)?.let { relative -> resolve(relative) }
 
     private fun relativeToVersion(path: String): String? {
         val clean = path.removePrefix("/")
