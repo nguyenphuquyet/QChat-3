@@ -225,6 +225,7 @@ final class WechatRuntimeBridge: NSObject {
         }
         disposed = true
         WechatMediaPicker.shared.cancelAll()
+        WechatLocationPicker.shared.cancelAll()
         let remaining = Array(views.values)
         views.removeAll()
         stack.removeAll()
@@ -920,6 +921,63 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
             return .answered(operateCamera(args: args, complete: complete))
         case "authorize":
             return .answered(authorize(args: args, complete: complete))
+
+        // `wx.chooseLocation` opens the shared Tencent map picker over the
+        // page. It answers asynchronously, like the media pickers; the locate
+        // button calls the same real `getLocation`. `choosePoi` stays
+        // `fail not supported` (it has no map).
+        case "chooseLocation":
+            let present: () -> Void = { [weak self] in
+                guard let self else { return }
+                guard let presenter = self.presenterViewController() else {
+                    complete(["errMsg": "chooseLocation:fail no presenter"])
+                    return
+                }
+                let request = WechatLocationPicker.fromArgs(
+                    api: api,
+                    args: args,
+                    locate: { [weak self] callback in
+                        // The locate button must not open QChat's allow sheet
+                        // behind the full-screen map, where nobody can see it.
+                        // The sheet already ran before the picker opened; if
+                        // the permission is still missing, say so honestly.
+                        guard let self, WechatLocationPicker.canLocate() else {
+                            callback(["errMsg": "getLocation:fail auth deny"])
+                            return
+                        }
+                        _ = self.location.handle(
+                            api: "getLocation",
+                            args: ["type": "gcj02"],
+                            complete: callback
+                        )
+                    },
+                    autoLocate: WechatLocationPicker.canLocate()
+                )
+                WechatLocationPicker.shared.pick(
+                    request: request,
+                    presenter: presenter,
+                    complete: complete
+                )
+            }
+            // Ask while the host's own dialog is on top, not behind the map.
+            let launch: () -> Void = { [weak self] in
+                guard let self else { return }
+                if WechatLocationPicker.canLocate() {
+                    present()
+                } else if let permissions = self.permissions {
+                    permissions.request(permission: WechatPermission.location) { _ in
+                        DispatchQueue.main.async(execute: present)
+                    }
+                } else {
+                    present()
+                }
+            }
+            if Thread.isMainThread {
+                launch()
+            } else {
+                DispatchQueue.main.async(execute: launch)
+            }
+            return .answered(nil)
 
         // Real network tasks. The create call answers with the task id the base
         // library stores, and the completion/progress state arrives later as an

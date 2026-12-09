@@ -22,9 +22,10 @@ import UIKit
 /// Every API asks the embedder for `scope.userLocation` before it touches the
 /// device, so QChat's sheet and the iOS prompt run first.
 ///
-/// `wx.chooseLocation` and `wx.choosePoi` are deliberately absent: a real
-/// picker needs a map UI, so they keep the dispatcher's `fail not supported`
-/// answer instead of pretending a place was chosen.
+/// `wx.chooseLocation` is answered by `WechatLocationPicker`, not here: it needs
+/// a map UI. `wx.choosePoi` (a plain POI list) stays unsupported, so it keeps
+/// the dispatcher's `fail not supported` answer instead of pretending a place
+/// was chosen.
 final class WechatLocation: NSObject, CLLocationManagerDelegate {
     /// Every invoke name answered by `handle(api:args:complete:)`.
     static let apis: Set<String> = [

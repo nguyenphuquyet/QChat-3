@@ -1777,9 +1777,8 @@ shape, and never a silent `ok`.
 
 The Android library manifest declares `ACCESS_FINE_LOCATION` and
 `ACCESS_COARSE_LOCATION`; the iOS package links `MapKit` next to
-`CoreLocation`. `wx.chooseLocation` and `wx.choosePoi` are still
-`fail not supported`: a real place picker is a map UI, and this log will record
-it when that screen lands.
+`CoreLocation`. `wx.choosePoi` is still `fail not supported`; `wx.chooseLocation`
+got its own map screen in §24.
 
 ## 23. Real audio: `InnerAudioContext`, the background player and the recorder
 
@@ -1835,3 +1834,59 @@ background player can still be reclaimed by the system under memory pressure;
 there is no frame callback (the Base Library's `.onFrame` is best-effort); and
 `mp3` recording is not produced on any platform (it is a decoder-only format for
 both platform stacks).
+
+## 24. Real map: `<map>`, `MapContext` and `wx.chooseLocation`
+
+The map was the last block that looked native-only. It is not: the bundled Base
+Library's `<map>` component already draws itself with Tencent's GL JS SDK inside
+the page WebView. `WAWebview.js` creates a `TMap.Map`, and
+`wx.createMapContext()` publishes `operateMap`; `WAWebview` subscribes to it and
+calls `expat.triggerEvent(document, "operateMap", …)`, which the component
+listens for. The bridge already forwards view publishes generically, so
+`getCenterLocation`, `moveToLocation`, `getRegion`, `getScale`, markers,
+`includePoints` and the rest were real without a native overlay. Adding one
+would have drawn a second map on top of the first.
+
+What was still missing was `wx.chooseLocation`, which needs a place picker. It
+now uses one host-owned page on both platforms, not a native map per OS:
+
+- **The page.** `WechatLocationPicker.kt` / `WechatLocationPicker.swift` embed
+  the same full-screen page: the Tencent GL JS map (the SDK and key the `<map>`
+  component already loads), a centre pin, a search box with a result list, a
+  locate button and a bottom card with the name and address. The page is
+  loaded from an `https` origin, so the SDK, its tiles and its WebGL context
+  behave exactly as they do inside `<map>`; no Maps API key or manifest entry
+  is added to the app.
+- **Geocoding and search.** Native, on a worker thread: Android
+  `android.location.Geocoder` (reverse geocode plus a bounded
+  `getFromLocationName` around the current centre), iOS `CLGeocoder` plus
+  `MKLocalSearch` with a 60 km region. The page debounces moves and ignores
+  stale replies by sequence number; a searched POI keeps the name the user
+  picked instead of being overwritten by a reverse geocode of the same spot.
+- **Locate.** The button calls the bridge's real `getLocation` with
+  `type:"gcj02"`, so it reuses the QChat permission sheet, the OS prompt and the
+  real device fix. The sheet is asked for *before* the map opens: it is a
+  Flutter overlay in the host activity, so it would be invisible behind the
+  full-screen picker. When the caller passed no coordinates the page also
+  centres on that fix, like WeChat; if the permission is still missing, locate
+  shows the page's toast instead of opening an invisible dialog or faking a
+  position.
+- **Coordinates.** The picker works in GCJ-02, the Tencent map's own space and
+  the space WeChat's `chooseLocation` documents for its arguments and result.
+  It does not convert to WGS84. The result is
+  `{errMsg:"chooseLocation:ok", name, address, latitude, longitude}`; cancel is
+  `{errMsg:"chooseLocation:fail cancel"}`.
+- **Hosts.** Android loads the page in `WechatLocationPickerActivity` (a
+  library-declared, non-exported, `adjustResize` activity) with a
+  `qchatLocationPicker` JavaScript interface and answers the pending callback
+  through `invokeCallback`. iOS presents `WechatLocationPickerController` (a
+  full-screen `WKWebView` with a `WKScriptMessageHandler`) over the top-most
+  controller. Both registries allow one picker at a time and are cleared from
+  the bridge's `dispose()`.
+- **Labels.** The page is host-owned, so it does not read the Mini Program's
+  translations; the native side injects the system language (`vi`, `zh`, else
+  English) before the page's script runs.
+
+`wx.choosePoi` is still `fail not supported`: it is a plain POI list with no
+map, and pretending to choose a place would be worse than the honest failure.
+

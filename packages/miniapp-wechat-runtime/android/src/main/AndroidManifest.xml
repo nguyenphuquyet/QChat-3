@@ -36,6 +36,17 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- `wx.chooseLocation` draws its own full-screen map page, so it
+             cannot use the translucent media proxy. It stays out of recents
+             and keeps the search field above the keyboard. -->
+        <activity
+            android:name="com.qchat.miniapp.wechat.WechatLocationPickerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/QChatLocationPickerTheme"
+            android:windowSoftInputMode="adjustResize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.qchat.media"

@@ -199,6 +199,7 @@ internal class WechatRuntimeBridge(
         if (disposed) return
         disposed = true
         WechatMediaPicker.cancelAll()
+        WechatLocationPicker.cancelAll()
         synchronized(stack) {
             stack.clear()
             tabRouteIds.clear()
@@ -663,6 +664,57 @@ internal class WechatRuntimeBridge(
                 } else {
                     service?.invokeCallback(callbackId, result)
                 }
+            }
+
+            // `wx.chooseLocation` opens the shared Tencent map picker in a
+            // host-owned activity. It answers asynchronously, like the media
+            // pickers; the locate button calls the same real `getLocation`.
+            // `choosePoi` stays `fail not supported` (it has no map).
+            "chooseLocation" -> {
+                val launch: () -> Unit = {
+                    if (!disposed) {
+                        val request = WechatLocationPicker.fromArgs(
+                            api,
+                            args,
+                            locate = { answer ->
+                                // The locate button must not open QChat's allow
+                                // sheet behind the full-screen map, where nobody
+                                // can see it. The sheet already ran before the
+                                // picker opened; if the permission is still
+                                // missing, say so honestly.
+                                if (WechatLocationPicker.canLocate(context)) {
+                                    location.handle(
+                                        "getLocation",
+                                        JSONObject().put("type", "gcj02"),
+                                    ) { result -> answer(result) }
+                                } else {
+                                    answer(
+                                        JSONObject().put(
+                                            "errMsg",
+                                            "getLocation:fail auth deny",
+                                        ),
+                                    )
+                                }
+                            },
+                            autoLocate = WechatLocationPicker.canLocate(context),
+                        )
+                        WechatLocationPicker.request(context, request) { result ->
+                            if (view != null) {
+                                view.invokeCallback(callbackId, result)
+                            } else {
+                                service?.invokeCallback(callbackId, result)
+                            }
+                        }
+                    }
+                }
+                // Ask while the host's own dialog is on top, not behind the map.
+                val handler = permissions
+                if (handler == null || WechatLocationPicker.canLocate(context)) {
+                    launch()
+                } else {
+                    handler.request(WechatPermissionHandler.LOCATION) { _ -> launch() }
+                }
+                null
             }
 
             // `<camera>` runs on `getUserMedia` inside the page. The camera
