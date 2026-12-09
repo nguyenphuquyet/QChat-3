@@ -30,6 +30,7 @@ import '../../core/design_system/media_widgets.dart';
 import '../../core/design_system/qchat_animations.dart';
 import '../../core/design_system/reference_widgets.dart';
 import '../../core/network/media_upload.dart';
+import '../calls/call_controller.dart';
 import '../stickers/emoji_text.dart';
 import '../stickers/sticker_api.dart';
 import '../stickers/sticker_models.dart';
@@ -998,8 +999,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
-  void callPeer(BuildContext c, bool video) =>
-      c.push('/call/${widget.id}?video=$video');
+  void callPeer(BuildContext c, bool video) {
+    ref.read(callControllerProvider).dial(widget.id, video: video);
+  }
 
   Future<int?> claimMoneyMessage(Map message) async {
     try {

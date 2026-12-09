@@ -136,6 +136,7 @@ io.on("connection", (socket) => {
       });
       io.to(`user:${calleeId}`).emit("call:offer", {
         callId: call.id,
+        conversationId: c.id,
         callerId: auth.userId,
         kind: v.kind,
         data: v.data,

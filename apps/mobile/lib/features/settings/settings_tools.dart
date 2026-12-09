@@ -10,6 +10,7 @@ import '../../core/design_system/media_widgets.dart';
 import '../../core/design_system/reference_widgets.dart';
 import '../../core/design_system/dialogs.dart';
 import '../../core/localization/strings.dart';
+import '../calls/call_controller.dart';
 
 class SettingsTools extends ConsumerStatefulWidget {
   const SettingsTools({super.key, required this.kind});
@@ -216,9 +217,12 @@ class _SettingsToolsState extends ConsumerState<SettingsTools> {
                       call['kind'] == 'VIDEO' ? 'videoCall' : 'call',
                     ),
                     subtitle: '${call['createdAt']} · ${call['status']}',
-                    onTap: () => c.push(
-                      '/call/${call['conversationId']}?video=${call['kind'] == 'VIDEO'}',
-                    ),
+                    onTap: () => ref
+                        .read(callControllerProvider)
+                        .dial(
+                          call['conversationId'].toString(),
+                          video: call['kind'] == 'VIDEO',
+                        ),
                   ),
               ]);
             case 'chatHistoryManagement':

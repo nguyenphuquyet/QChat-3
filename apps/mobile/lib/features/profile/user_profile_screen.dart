@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/design_system/components.dart';
 import '../../core/design_system/media_widgets.dart';
 import '../../core/localization/strings.dart';
+import '../calls/call_controller.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
   const UserProfileScreen({super.key, this.id, this.qchatId, this.from});
@@ -107,11 +108,16 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           'memberIds': [user!['id']],
         });
         if (!mounted) return;
-        await context.push(
-          action == 'messageUser'
-              ? '/chat/${conversation['id']}'
-              : '/call/${conversation['id']}?video=${action == 'videoCall'}',
-        );
+        if (action == 'messageUser') {
+          await context.push('/chat/${conversation['id']}');
+        } else {
+          ref
+              .read(callControllerProvider)
+              .dial(
+                conversation['id'].toString(),
+                video: action == 'videoCall',
+              );
+        }
         if (mounted) await load();
       }
     } catch (_) {

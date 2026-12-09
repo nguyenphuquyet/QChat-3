@@ -291,13 +291,6 @@ class _QChatAppState extends ConsumerState<QChatApp>
         ),
         qchatMediaRoute(),
         qchatRoute(
-          path: '/call/:id',
-          builder: (_, s) => CallScreen(
-            conversationId: s.pathParameters['id']!,
-            video: s.uri.queryParameters['video'] == 'true',
-          ),
-        ),
-        qchatRoute(
           path: '/about',
           builder: (c, s) => QChatPage(
             title: 'QChat',
@@ -396,7 +389,7 @@ class _QChatAppState extends ConsumerState<QChatApp>
         dark: dark,
         child: ConnectionBanner(
           client: ref.read(clientProvider),
-          child: child ?? const SizedBox.shrink(),
+          child: CallHost(child: child ?? const SizedBox.shrink()),
         ),
       ),
       locale: Locale(prefs.locale),

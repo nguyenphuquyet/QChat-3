@@ -46,6 +46,38 @@ class QChatClient {
   final changes = StreamController<void>.broadcast();
   final messageChanges = StreamController<void>.broadcast(sync: true);
   final recalls = StreamController<String>.broadcast();
+
+  /// Call signalling, forwarded from whichever socket is current.
+  ///
+  /// [connect] recreates the socket after a drop, so the call controller
+  /// subscribes to these streams once instead of attaching handlers to a
+  /// socket that is later disposed.
+  final callOffers = StreamController<Map<String, dynamic>>.broadcast();
+  final callAnswers = StreamController<Map<String, dynamic>>.broadcast();
+  final callIce = StreamController<Map<String, dynamic>>.broadcast();
+  final callEnds = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// Emit one call signal and wait for the server's acknowledgement.
+  ///
+  /// The realtime worker answers `{ok, data}` or `{ok: false, error}`; a
+  /// missing socket fails immediately instead of waiting for a timeout.
+  Future<Map<String, dynamic>> callSignal(
+    String event,
+    Map<String, Object?> payload,
+  ) {
+    final current = socket;
+    if (current == null || !current.connected) {
+      return Future.error(StateError('REALTIME_OFFLINE'));
+    }
+    final done = Completer<Map<String, dynamic>>();
+    current.emitWithAck(event, payload, ack: (dynamic result) {
+      if (done.isCompleted) return;
+      done.complete(
+        result is Map ? Map<String, dynamic>.from(result) : const {},
+      );
+    });
+    return done.future.timeout(const Duration(seconds: 12));
+  }
   final Map<String, String> recalled = {};
   final Map<String, Map<String, dynamic>> outgoing = {};
   final Map<String, Map<String, dynamic>> confirmed = {};
@@ -291,6 +323,27 @@ class QChatClient {
     socket!.on('money:refunded', (event) async {
       if (event is Map) await applyMoneyClaim(Map<String, dynamic>.from(event));
     });
+    for (final name in const [
+      'call:offer',
+      'call:answer',
+      'call:ice-candidate',
+      'call:end',
+    ]) {
+      socket!.on(name, (event) {
+        if (event is! Map) return;
+        final payload = Map<String, dynamic>.from(event);
+        switch (name) {
+          case 'call:offer':
+            callOffers.add(payload);
+          case 'call:answer':
+            callAnswers.add(payload);
+          case 'call:ice-candidate':
+            callIce.add(payload);
+          case 'call:end':
+            callEnds.add(payload);
+        }
+      });
+    }
     socket!.onDisconnect((_) async {
       if (stopping) return;
       _connectionLost();
