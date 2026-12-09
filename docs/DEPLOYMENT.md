@@ -315,6 +315,17 @@ database, Redis, registration, chat, WebSocket delivery, media, moments and
 admin authorization. The data browser itself still needs an operator sign-in to
 exercise, so the live check covers its `401` path only.
 
+Later on 2026-12-09 the stack moved to `qchat-backend:20261209-25a6e23` for the
+admin shell fix (`25a6e23`): the header keeps its 64 px height with a normal
+line height and sticks to the top on scroll, the mobile layout replaces antd's
+zero-width sider with a drawer opened from a menu button, the page background is
+antd's `#f5f5f5`, and the list tables scroll inside their card instead of
+widening the page. The database backup before the rebuild is
+`backups/qchat-20261209-090338-pre-25a6e23.dump`; the rollback image is
+`qchat-backend:20261209-8ce06e4`. No migration ran. `/api/health` still returns
+`{"ok":true}` and the `991.98px` matchMedia string is present in the served
+admin chunk, which confirms the container runs the new shell.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
