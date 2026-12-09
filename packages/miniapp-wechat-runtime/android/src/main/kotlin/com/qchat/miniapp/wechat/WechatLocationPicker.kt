@@ -130,8 +130,8 @@ internal object WechatLocationPicker {
     fun fromArgs(
         api: String,
         args: JSONObject,
-        locate: ((JSONObject) -> Unit) -> Unit,
         autoLocate: Boolean = false,
+        locate: ((JSONObject) -> Unit) -> Unit,
     ): Request {
         val latitude = number(args.opt("latitude"))
         val longitude = number(args.opt("longitude"))
