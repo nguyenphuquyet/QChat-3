@@ -295,6 +295,26 @@ read-only `prismaStoreStore.list()` inside the container returns only
 `novel.quyet` 1.0.1; the legacy `apitest.quyet`, `coffeego.quyet` and
 `qchat.demo` releases are `APP_NOT_FOUND`.
 
+On 2026-12-09 the checkout moved to `8ce06e4` and the stack to
+`qchat-backend:20261209-8ce06e4`. This is the Ant Design rewrite of the two
+operator surfaces: `/admin` and `/developer` keep their routes but render the
+default antd theme, and the console gains a generic Prisma-model browser
+(`/api/v1/admin/data`, proxied at `/api/admin/v1`) plus a cookie-aware
+`/api/admin/legacy/*` bridge for the older user, report, payment, link and
+device routes. No migration ran and the Prisma schema did not change, so an
+image-only rollback is enough: `qchat-backend:20261206-88acb32` remains the
+previous image. Backups taken first:
+`backups/qchat-20261209-083744-pre-8ce06e4.dump`,
+`qchat_media-20261209-083744.tgz`, `qchat_miniapps-20261209-083744.tgz` and
+`.env.bak-20261209-083744-before-8ce06e4`. `curl https://chat.nguyenphuquyet.online/api/health`
+returns `{"ok":true}`, `/admin` and `/developer` answer `200` with the
+server-rendered `antd-cssinjs` style tag, `/api/admin/session`,
+`/api/admin/legacy/stats`, `/api/admin/v1/admin/data` and `/api/v1/store/apps`
+answer `401` without a session, and `infra/smoke-test.mjs` passes on HTTPS,
+database, Redis, registration, chat, WebSocket delivery, media, moments and
+admin authorization. The data browser itself still needs an operator sign-in to
+exercise, so the live check covers its `401` path only.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
