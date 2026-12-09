@@ -1,30 +1,75 @@
 "use client";
 
+/**
+ * QChat Developer Center.
+ *
+ * A full Ant Design surface over the `/api/v1` developer routes, preserving the
+ * original product flow: sign in, create an app, upload a source zip, run a
+ * build, publish a version, manage permissions and read analytics/crashes.
+ *
+ * The language toggle still drives the page copy through `./i18n`; Ant Design's
+ * own locale follows it (vi_VN / en_US). The palette is Ant Design's default.
+ *
+ * Every call goes through the server proxy: the httpOnly refresh cookie is
+ * exchanged server-side, so no access token reaches this code (ADR 022).
+ */
+
 import {
-  Activity,
-  AlertTriangle,
-  Boxes,
-  Check,
-  Download,
-  FileArchive,
-  LayoutDashboard,
-  Loader2,
-  LogOut,
-  Package,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
-  Trash2,
+  AlertOutlined,
+  AppstoreOutlined,
+  BuildOutlined,
+  CheckOutlined,
+  ClearOutlined,
+  CloudUploadOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  LineChartOutlined,
+  LogoutOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  RollbackOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
+import {
+  Alert,
+  App as AntApp,
+  Avatar,
+  Button,
+  Card,
+  Checkbox,
+  Col,
+  ConfigProvider,
+  Descriptions,
+  Divider,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  Layout,
+  List,
+  Modal,
+  Popconfirm,
+  Progress,
+  Result,
+  Row,
+  Select,
+  Space,
+  Spin,
+  Statistic,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
   Upload,
-  X,
-} from "lucide-react";
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import enUS from "antd/locale/en_US";
+import viVN from "antd/locale/vi_VN";
 import {
   useCallback,
   useEffect,
   useState,
-  type ChangeEvent,
-  type FormEvent,
   type ReactNode,
 } from "react";
 
@@ -274,8 +319,6 @@ function message(error: unknown): string {
   return "Something went wrong.";
 }
 
-/// Every call goes through the v1 proxy: the httpOnly refresh cookie is
-/// exchanged server-side, so no access token ever reaches this code (ADR 022).
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const method = init.method ?? "GET";
@@ -357,61 +400,54 @@ function AppIcon({
         width={size}
         height={size}
         onError={() => setBroken(true)}
-        className="shrink-0 rounded-xl border border-[#e0e8e5] object-cover"
-        style={{ width: size, height: size }}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: 10,
+          border: "1px solid #f0f0f0",
+          objectFit: "cover",
+          flexShrink: 0,
+        }}
       />
     );
   }
 
   return (
-    <span
-      aria-hidden
-      className="grid shrink-0 place-items-center rounded-xl font-extrabold text-white"
+    <Avatar
+      shape="square"
+      size={size}
       style={{
-        width: size,
-        height: size,
-        fontSize: Math.round(size * 0.42),
-        background: `hsl(${hueOf(app.appId)} 42% 38%)`,
+        background: `hsl(${hueOf(app.appId)} 70% 92%)`,
+        color: `hsl(${hueOf(app.appId)} 55% 32%)`,
+        fontWeight: 700,
+        flexShrink: 0,
       }}
     >
       {initial}
-    </span>
+    </Avatar>
   );
 }
 
-/** EN/VI switch; the choice is stored in `localStorage` by the caller. */
 function LangToggle({
   lang,
   onChange,
-  className = "",
 }: {
   lang: Lang;
   onChange: (lang: Lang) => void;
-  className?: string;
 }) {
-  const { t } = useI18n();
   return (
-    <div
-      role="group"
-      aria-label={t("Language")}
-      className={`inline-flex items-center gap-0.5 rounded-lg border border-[#d9e4e0] bg-white p-0.5 ${className}`}
-    >
+    <Space.Compact>
       {LANGS.map((value) => (
-        <button
+        <Button
           key={value}
-          type="button"
+          size="small"
+          type={value === lang ? "primary" : "default"}
           onClick={() => onChange(value)}
-          aria-pressed={value === lang}
-          className={`rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-wide transition ${
-            value === lang
-              ? "bg-[#0f766e] text-white"
-              : "text-[#4b655e] hover:bg-[#f2f7f5]"
-          }`}
         >
-          {value}
-        </button>
+          {value.toUpperCase()}
+        </Button>
       ))}
-    </div>
+    </Space.Compact>
   );
 }
 
@@ -419,205 +455,58 @@ function formatBytes(bytes: number | null | undefined) {
   if (bytes === null || bytes === undefined) return "—";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
 const short = (value: string | null | undefined, length = 12) =>
   value ? `${value.slice(0, length)}${value.length > length ? "…" : ""}` : "—";
 
-const inputClass =
-  "w-full rounded-lg border border-[#d9e4e0] bg-white px-3 py-2 text-sm text-[#192d29] outline-none transition placeholder:text-[#9aada7] focus:border-[#0f766e] focus:ring-2 focus:ring-[#0f766e]/15";
-
-function Btn({
-  children,
-  onClick,
-  type = "button",
-  variant = "ghost",
-  disabled,
-  title,
-  className = "",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  type?: "button" | "submit";
-  variant?: "primary" | "ghost" | "danger";
-  disabled?: boolean;
-  title?: string;
-  className?: string;
-}) {
-  const styles =
-    variant === "primary"
-      ? "bg-[#0f766e] text-white hover:bg-[#0b5f59]"
-      : variant === "danger"
-        ? "border border-[#f3c9c4] bg-[#fdf3f2] text-[#b42318] hover:bg-[#fbe7e4]"
-        : "border border-[#d9e4e0] bg-white text-[#24443c] hover:bg-[#f2f7f5]";
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-55 ${styles} ${className}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Card({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      className={`rounded-2xl border border-[#e0e8e5] bg-white p-5 shadow-[0_1px_2px_rgba(16,42,36,0.04)] ${className}`}
-    >
-      {children}
-    </section>
-  );
-}
-
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: ReactNode;
-  hint?: string;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-xs font-semibold text-[#4b655e]">
-      {label}
-      {children}
-      {hint ? (
-        <span className="text-[11px] font-normal text-[#7c918b]">{hint}</span>
-      ) : null}
-    </label>
-  );
-}
-
-type Tone = "green" | "red" | "amber" | "blue" | "gray";
-
-const TONES: Record<Tone, string> = {
-  green: "border-[#b9e3cd] bg-[#eefaf3] text-[#146c43]",
-  red: "border-[#f3c9c4] bg-[#fdf3f2] text-[#b42318]",
-  amber: "border-[#f2ddb0] bg-[#fdf8ec] text-[#8a5a00]",
-  blue: "border-[#c6dcef] bg-[#eff6fc] text-[#1d5a8a]",
-  gray: "border-[#dde5e2] bg-[#f5f8f7] text-[#51665f]",
-};
-
-function Badge({
-  children,
-  tone = "gray",
-}: {
-  children: ReactNode;
-  tone?: Tone;
-}) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold tracking-wide ${TONES[tone]}`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function statusTone(status: string): Tone {
+function statusColor(status: string) {
   switch (status) {
     case "PUBLISHED":
     case "SUCCEEDED":
       return "green";
-    case "FAILED":
     case "REVOKED":
+    case "FAILED":
+    case "CANCELLED":
       return "red";
+    case "SUSPENDED":
+    case "QUEUED":
+      return "orange";
     case "RUNNING":
       return "blue";
-    case "QUEUED":
-    case "SUSPENDED":
-      return "amber";
     default:
-      return "gray";
+      return "default";
   }
 }
 
-function Loading() {
-  const { t } = useI18n();
-  return (
-    <div className="flex items-center gap-2 py-6 text-sm text-[#6b827b]">
-      <Loader2 className="h-4 w-4 animate-spin" /> {t("Loading…")}
-    </div>
-  );
+function StatusTag({ status }: { status: string }) {
+  return <Tag color={statusColor(status)}>{status}</Tag>;
 }
 
-function ErrorLine({
-  message: text,
-  onRetry,
-}: {
-  message: string;
-  onRetry?: () => void;
-}) {
-  const { t } = useI18n();
+function PreBlock({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#f3c9c4] bg-[#fdf3f2] px-4 py-3 text-sm text-[#8f1d14]">
-      <AlertTriangle className="h-4 w-4 shrink-0" />
-      <span className="flex-1">{t(text)}</span>
-      {onRetry ? (
-        <Btn onClick={onRetry}>
-          <RefreshCw className="h-3.5 w-3.5" /> {t("Retry")}
-        </Btn>
-      ) : null}
-    </div>
-  );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-xl border border-dashed border-[#d9e4e0] px-4 py-6 text-center text-sm text-[#7c918b]">
+    <pre
+      style={{
+        margin: 0,
+        padding: 12,
+        maxHeight: 340,
+        overflow: "auto",
+        borderRadius: 8,
+        background: "#0f1419",
+        color: "#e6edf3",
+        fontSize: 12,
+        lineHeight: 1.6,
+        whiteSpace: "pre-wrap",
+        wordBreak: "break-word",
+      }}
+    >
       {children}
-    </p>
+    </pre>
   );
 }
-
-function SectionHead({
-  title,
-  hint,
-  action,
-}: {
-  title: string;
-  hint?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h3 className="text-sm font-extrabold tracking-wide text-[#192d29]">
-          {title}
-        </h3>
-        {hint ? <p className="mt-0.5 text-xs text-[#7c918b]">{hint}</p> : null}
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function Kv({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[11px] font-bold uppercase tracking-wide text-[#8aa09a]">
-        {label}
-      </dt>
-      <dd className="mt-0.5 break-words text-sm text-[#2a4a42]">{children}</dd>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Data loading
- * ------------------------------------------------------------------ */
 
 function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
@@ -655,16 +544,9 @@ function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
  * Center
  * ------------------------------------------------------------------ */
 
+type Notify = (text: string, tone?: "ok" | "error") => void;
+
 export default function DeveloperCenter() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [identity, setIdentity] = useState<Identity | null>(null);
-  const [apps, setApps] = useState<AppView[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [toast, setToast] = useState<{
-    text: string;
-    tone: "ok" | "error";
-  } | null>(null);
   const [lang, setLang] = useState<Lang>(DEFAULT_LANG);
 
   // Read the stored preference after mount, so the first paint matches the
@@ -687,6 +569,29 @@ export default function DeveloperCenter() {
     }
   }, []);
 
+  return (
+    <ConfigProvider locale={lang === "vi" ? viVN : enUS}>
+      <AntApp>
+        <Center lang={lang} changeLang={changeLang} />
+      </AntApp>
+    </ConfigProvider>
+  );
+}
+
+function Center({
+  lang,
+  changeLang,
+}: {
+  lang: Lang;
+  changeLang: (lang: Lang) => void;
+}) {
+  const { message: toast } = AntApp.useApp();
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [apps, setApps] = useState<AppView[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
   const t = useCallback(
     (text: string, values?: Record<string, string | number>) => {
       const translated = translate(lang, text);
@@ -695,10 +600,13 @@ export default function DeveloperCenter() {
     [lang],
   );
 
-  const notify = useCallback((text: string, tone: "ok" | "error" = "ok") => {
-    setToast({ text, tone });
-    window.setTimeout(() => setToast(null), 4500);
-  }, []);
+  const notify = useCallback<Notify>(
+    (text, tone = "ok") => {
+      if (tone === "error") void toast.error(text);
+      else void toast.success(text);
+    },
+    [toast],
+  );
 
   useEffect(() => {
     (async () => {
@@ -767,154 +675,182 @@ export default function DeveloperCenter() {
     notify(t("App deleted."));
   }
 
-  if (session === undefined)
-    return (
-      <LangContext.Provider value={lang}>
-        <main className="grid min-h-screen place-items-center bg-[#f5f7f8]">
-          <Loading />
-        </main>
-      </LangContext.Provider>
-    );
-
-  if (session === null)
-    return (
-      <LangContext.Provider value={lang}>
-        <SignIn
-          lang={lang}
-          onLang={changeLang}
-          onSignedIn={(value) => {
-            setSession(value);
-            setSelected(null);
-          }}
-        />
-      </LangContext.Provider>
-    );
-
   const app = apps.find((entry) => entry.appId === selected) ?? null;
 
   return (
     <LangContext.Provider value={lang}>
-      <div className="min-h-screen bg-[#f5f7f8] text-[#192d29]">
-        {toast ? (
-          <div
-            role="status"
-            className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg ${
-              toast.tone === "error"
-                ? "border-[#f3c9c4] bg-[#fdf3f2] text-[#8f1d14]"
-                : "border-[#b9e3cd] bg-[#eefaf3] text-[#146c43]"
-            }`}
+      {session === undefined ? (
+        <div
+          style={{
+            minHeight: "100vh",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
+          <Spin size="large" tip={t("Loading…")}>
+            <div style={{ padding: 48 }} />
+          </Spin>
+        </div>
+      ) : session === null ? (
+        <SignIn lang={lang} onLang={changeLang} onSignedIn={setSession} />
+      ) : (
+        <Layout style={{ minHeight: "100vh" }}>
+          <Layout.Sider
+            width={300}
+            breakpoint="lg"
+            collapsedWidth={0}
+            theme="light"
+            style={{
+              borderRight: "1px solid #f0f0f0",
+              height: "100vh",
+              position: "sticky",
+              top: 0,
+            }}
           >
-            {toast.text}
-          </div>
-        ) : null}
-
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 md:flex-row">
-          <aside className="flex w-full shrink-0 flex-col gap-4 md:w-72">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f766e] text-white">
-                <Boxes className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold leading-tight">
-                  QChat Developer
-                </p>
-                <p className="truncate text-xs text-[#6b827b]">
-                  {identity?.developer.displayName || session.nickname}
-                </p>
-              </div>
-            </div>
-
-            <Card className="p-3">
-              <div className="mb-2 flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#8aa09a]">
-                  {t("Apps")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCreating(true)}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-bold text-[#0f766e] hover:bg-[#eef7f4]"
-                >
-                  <Plus className="h-3.5 w-3.5" /> {t("New")}
-                </button>
-              </div>
-              <div className="flex max-h-[42vh] flex-col gap-1 overflow-y-auto md:max-h-[52vh]">
-                {apps.length === 0 ? (
-                  <p className="px-2 py-3 text-xs text-[#7c918b]">
-                    {t("No apps yet.")}
-                  </p>
-                ) : (
-                  apps.map((entry) => (
-                    <button
-                      key={entry.appId}
-                      type="button"
-                      onClick={() => {
-                        setSelected(entry.appId);
-                        setCreating(false);
-                      }}
-                      className={`flex items-center gap-2 rounded-lg px-2 py-2 text-left transition ${
-                        entry.appId === selected && !creating
-                          ? "bg-[#eaf6f2] text-[#0b5f59]"
-                          : "text-[#2a4a42] hover:bg-[#f4f8f6]"
-                      }`}
-                    >
-                      <AppIcon app={entry} size={30} />
-                      <span className="ml-1 min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">
-                          {entry.name}
-                        </span>
-                        <span className="block truncate text-[11px] text-[#7c918b]">
-                          {entry.appId}
-                        </span>
-                      </span>
-                      <span
-                        title={entry.status}
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          entry.status === "PUBLISHED"
-                            ? "bg-[#16a34a]"
-                            : entry.status === "SUSPENDED"
-                              ? "bg-[#d97706]"
-                              : entry.status === "REVOKED"
-                                ? "bg-[#dc2626]"
-                                : "bg-[#9aada7]"
-                        }`}
-                      />
-                    </button>
-                  ))
-                )}
-              </div>
-            </Card>
-
-            <Card className="p-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {session.nickname}
-                  </p>
-                  <p className="truncate text-[11px] text-[#7c918b]">
-                    {session.email || session.qchatId}
-                  </p>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                height: "100%",
+                gap: 16,
+                padding: 16,
+              }}
+            >
+              <Space>
+                <Avatar
+                  shape="square"
+                  size={40}
+                  style={{ background: "#1677ff" }}
+                  icon={<AppstoreOutlined />}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <Typography.Text strong style={{ display: "block" }}>
+                    QChat Developer
+                  </Typography.Text>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 12 }}
+                    ellipsis
+                  >
+                    {identity?.developer.displayName || session.nickname}
+                  </Typography.Text>
                 </div>
-                <Badge tone={session.role === "ADMIN" ? "blue" : "gray"}>
-                  {identity?.role ?? session.role}
-                </Badge>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#eef3f1] pt-3">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#8aa09a]">
-                  {t("Language")}
-                </span>
-                <LangToggle lang={lang} onChange={changeLang} />
-              </div>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d9e4e0] px-3 py-1.5 text-sm font-semibold text-[#24443c] hover:bg-[#f2f7f5]"
-              >
-                <LogOut className="h-3.5 w-3.5" /> {t("Sign out")}
-              </button>
-            </Card>
-          </aside>
+              </Space>
 
-          <main className="min-w-0 flex-1">
+              <Card
+                size="small"
+                title={t("Apps")}
+                extra={
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<PlusOutlined />}
+                    onClick={() => setCreating(true)}
+                  >
+                    {t("New")}
+                  </Button>
+                }
+              >
+                <div style={{ maxHeight: "42vh", overflowY: "auto" }}>
+                  {apps.length === 0 ? (
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {t("No apps yet.")}
+                    </Typography.Text>
+                  ) : (
+                    <Space direction="vertical" size={4} style={{ width: "100%" }}>
+                      {apps.map((entry) => {
+                        const active = entry.appId === selected && !creating;
+                        return (
+                          <Button
+                            key={entry.appId}
+                            type="text"
+                            block
+                            style={{
+                              height: "auto",
+                              padding: 8,
+                              textAlign: "left",
+                              background: active ? "#e6f4ff" : undefined,
+                            }}
+                            onClick={() => {
+                              setSelected(entry.appId);
+                              setCreating(false);
+                            }}
+                          >
+                            <Space style={{ width: "100%" }}>
+                              <AppIcon app={entry} size={30} />
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <Typography.Text
+                                  strong
+                                  style={{ display: "block", fontSize: 13 }}
+                                  ellipsis
+                                >
+                                  {entry.name}
+                                </Typography.Text>
+                                <Typography.Text
+                                  type="secondary"
+                                  style={{ fontSize: 11 }}
+                                  ellipsis
+                                >
+                                  {entry.appId}
+                                </Typography.Text>
+                              </div>
+                              <Tag
+                                color={statusColor(entry.status)}
+                                style={{ marginInlineEnd: 0 }}
+                              >
+                                {entry.status}
+                              </Tag>
+                            </Space>
+                          </Button>
+                        );
+                      })}
+                    </Space>
+                  )}
+                </div>
+              </Card>
+
+              <Card size="small">
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <Typography.Text strong style={{ display: "block" }}>
+                      {session.nickname}
+                    </Typography.Text>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ fontSize: 11 }}
+                      ellipsis
+                    >
+                      {session.email || session.qchatId}
+                    </Typography.Text>
+                  </div>
+                  <Tag color="geekblue">
+                    {identity?.role ?? session.role}
+                  </Tag>
+                </Space>
+                <Divider style={{ margin: "12px 0" }} />
+                <Space
+                  style={{ width: "100%", justifyContent: "space-between" }}
+                >
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t("Language")}
+                  </Typography.Text>
+                  <LangToggle lang={lang} onChange={changeLang} />
+                </Space>
+                <Button
+                  block
+                  icon={<LogoutOutlined />}
+                  style={{ marginTop: 12 }}
+                  onClick={() => void signOut()}
+                >
+                  {t("Sign out")}
+                </Button>
+              </Card>
+            </div>
+          </Layout.Sider>
+
+          <Layout.Content style={{ padding: 24 }}>
             {creating ? (
               <CreateApp
                 onCancel={() => setCreating(false)}
@@ -942,27 +878,27 @@ export default function DeveloperCenter() {
               />
             ) : (
               <Card>
-                <div className="flex flex-col items-start gap-3 py-10">
-                  <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#eaf6f2] text-[#0f766e]">
-                    <Boxes className="h-6 w-6" />
-                  </span>
-                  <h2 className="text-xl font-extrabold">
-                    {t("No app selected")}
-                  </h2>
-                  <p className="max-w-md text-sm text-[#6b827b]">
-                    {t(
-                      "Create an app to add a project, upload source, run a build and publish a release to a channel.",
-                    )}
-                  </p>
-                  <Btn variant="primary" onClick={() => setCreating(true)}>
-                    <Plus className="h-4 w-4" /> {t("Create an app")}
-                  </Btn>
-                </div>
+                <Result
+                  icon={<AppstoreOutlined style={{ color: "#1677ff" }} />}
+                  title={t("No app selected")}
+                  subTitle={t(
+                    "Create an app to add a project, upload source, run a build and publish a release to a channel.",
+                  )}
+                  extra={
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => setCreating(true)}
+                    >
+                      {t("Create an app")}
+                    </Button>
+                  }
+                />
               </Card>
             )}
-          </main>
-        </div>
-      </div>
+          </Layout.Content>
+        </Layout>
+      )}
     </LangContext.Provider>
   );
 }
@@ -981,20 +917,17 @@ function SignIn({
   onSignedIn: (session: Session) => void;
 }) {
   const { t } = useI18n();
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(values: { identifier: string; password: string }) {
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/api/developer/session", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify(values),
       });
       const body = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -1010,58 +943,61 @@ function SignIn({
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#f5f7f8] px-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm rounded-2xl border border-[#e0e8e5] bg-white p-7 shadow-[0_10px_30px_rgba(16,42,36,0.07)]"
-      >
-        <div className="flex items-start justify-between">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#0f766e] text-white">
-            <Boxes className="h-5 w-5" />
-          </span>
-          <LangToggle lang={lang} onChange={onLang} />
-        </div>
-        <h1 className="mt-4 text-xl font-extrabold">{t("Developer Center")}</h1>
-        <p className="mt-1 text-sm text-[#6b827b]">
-          {t("Sign in with your QChat account to build and release Mini Apps.")}
-        </p>
-        <div className="mt-5 flex flex-col gap-3">
-          <Field label={t("QChat ID or email")}>
-            <input
-              className={inputClass}
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </Field>
-          <Field label={t("Password")}>
-            <input
-              className={inputClass}
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </Field>
-        </div>
-        {error ? (
-          <p className="mt-3 rounded-lg border border-[#f3c9c4] bg-[#fdf3f2] px-3 py-2 text-sm text-[#8f1d14]">
-            {error}
-          </p>
-        ) : null}
-        <Btn
-          type="submit"
-          variant="primary"
-          disabled={busy}
-          className="mt-4 w-full justify-center"
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        padding: 24,
+      }}
+    >
+      <Card style={{ width: "100%", maxWidth: 420 }}>
+        <Space
+          style={{ width: "100%", justifyContent: "space-between" }}
+          align="start"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {t("Sign in")}
-        </Btn>
-      </form>
-    </main>
+          <Avatar
+            shape="square"
+            size={44}
+            style={{ background: "#1677ff" }}
+            icon={<AppstoreOutlined />}
+          />
+          <LangToggle lang={lang} onChange={onLang} />
+        </Space>
+        <Typography.Title level={3} style={{ marginTop: 16, marginBottom: 4 }}>
+          {t("Developer Center")}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t("Sign in with your QChat account to build and release Mini Apps.")}
+        </Typography.Paragraph>
+        {error ? (
+          <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+        ) : null}
+        <Form
+          layout="vertical"
+          requiredMark={false}
+          onFinish={(values) => void submit(values)}
+        >
+          <Form.Item
+            name="identifier"
+            label={t("QChat ID or email")}
+            rules={[{ required: true, message: t("QChat ID or email") }]}
+          >
+            <Input autoComplete="username" autoFocus />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label={t("Password")}
+            rules={[{ required: true, message: t("Password") }]}
+          >
+            <Input.Password autoComplete="current-password" />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block loading={busy}>
+            {t("Sign in")}
+          </Button>
+        </Form>
+      </Card>
+    </div>
   );
 }
 
@@ -1076,103 +1012,117 @@ function CreateApp({
 }: {
   onCancel: () => void;
   onCreated: (app: AppView) => Promise<void> | void;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
 }) {
   const { t } = useI18n();
-  const [appId, setAppId] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("utilities");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(values: {
+    appId: string;
+    name: string;
+    category: string;
+    description?: string;
+  }) {
     setBusy(true);
     setError("");
     try {
       const created = await api<AppView>("apps", {
         method: "POST",
-        body: JSON.stringify({ appId, name, description, category }),
+        body: JSON.stringify({
+          appId: values.appId,
+          name: values.name,
+          category: values.category,
+          description: values.description ?? "",
+        }),
       });
       await onCreated(created);
     } catch (cause) {
-      setError(t(message(cause)));
-      notify(t(message(cause)), "error");
+      const text = t(message(cause));
+      setError(text);
+      notify(text, "error");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Card>
-      <SectionHead
-        title={t("New app")}
-        hint={t(
+    <Card
+      title={t("New app")}
+      extra={
+        <Button icon={<ClearOutlined />} onClick={onCancel}>
+          {t("Cancel")}
+        </Button>
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        {t(
           "The app id is permanent and follows the reverse-domain pattern, e.g. acme.notes.",
         )}
-        action={
-          <Btn onClick={onCancel}>
-            <X className="h-3.5 w-3.5" /> {t("Cancel")}
-          </Btn>
-        }
-      />
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label={t("App id")}
-          hint={t("lowercase letters, digits, dots or dashes")}
+      </Typography.Paragraph>
+      {error ? (
+        <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+      ) : null}
+      <Form
+        layout="vertical"
+        requiredMark={false}
+        initialValues={{ category: "utilities" }}
+        onFinish={(values) => void submit(values)}
+      >
+        <Row gutter={16}>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="appId"
+              label={t("App id")}
+              extra={t("lowercase letters, digits, dots or dashes")}
+              rules={[
+                { required: true, message: t("App id") },
+                {
+                  pattern: /^[a-z][a-z0-9]*([.-][a-z0-9]+){1,7}$/,
+                  message: t("lowercase letters, digits, dots or dashes"),
+                },
+              ]}
+            >
+              <Input placeholder="acme.notes" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="name"
+              label={t("Name")}
+              rules={[{ required: true, max: 64, message: t("Name") }]}
+            >
+              <Input maxLength={64} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="category"
+              label={t("Category")}
+              extra={t("lowercase slug")}
+              rules={[
+                { required: true, message: t("Category") },
+                { pattern: /^[a-z0-9-]{1,32}$/, message: t("lowercase slug") },
+              ]}
+            >
+              <Input />
+            </Form.Item>
+          </Col>
+          <Col span={24}>
+            <Form.Item name="description" label={t("Description")}>
+              <Input.TextArea rows={3} maxLength={512} showCount />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={busy}
+          icon={<PlusOutlined />}
         >
-          <input
-            className={inputClass}
-            value={appId}
-            onChange={(event) => setAppId(event.target.value)}
-            placeholder="acme.notes"
-            pattern="[a-z][a-z0-9]*([.-][a-z0-9]+){1,7}"
-            required
-          />
-        </Field>
-        <Field label={t("Name")}>
-          <input
-            className={inputClass}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={64}
-            required
-          />
-        </Field>
-        <Field label={t("Category")} hint={t("lowercase slug")}>
-          <input
-            className={inputClass}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            pattern="[a-z0-9-]{1,32}"
-            required
-          />
-        </Field>
-        <div className="sm:col-span-2">
-          <Field label={t("Description")}>
-            <textarea
-              className={`${inputClass} min-h-20`}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={512}
-            />
-          </Field>
-        </div>
-        {error ? (
-          <p className="text-sm text-[#8f1d14] sm:col-span-2">{error}</p>
-        ) : null}
-        <div className="sm:col-span-2">
-          <Btn type="submit" variant="primary" disabled={busy}>
-            {busy ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            {t("Create app")}
-          </Btn>
-        </div>
-      </form>
+          {t("Create app")}
+        </Button>
+      </Form>
     </Card>
   );
 }
@@ -1211,7 +1161,7 @@ function Workspace({
 }: {
   app: AppView;
   role: Identity["role"];
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onChanged: (app: AppView) => void;
   onDeleted: (appId: string) => void;
 }) {
@@ -1226,100 +1176,100 @@ function Workspace({
   }, [app.appId]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Card>
+        <Space
+          style={{ width: "100%", justifyContent: "space-between" }}
+          align="start"
+          wrap
+        >
+          <Space align="start">
             <AppIcon app={app} size={48} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-xl font-extrabold">{app.name}</h1>
-                <Badge tone={statusTone(app.status)}>{app.status}</Badge>
-                {!canWrite ? <Badge tone="gray">{t("read-only")}</Badge> : null}
-              </div>
-              <p className="mt-0.5 text-xs text-[#6b827b]">
+            <div style={{ minWidth: 0 }}>
+              <Space wrap>
+                <Typography.Title level={4} style={{ margin: 0 }}>
+                  {app.name}
+                </Typography.Title>
+                <StatusTag status={app.status} />
+                {!canWrite ? <Tag>{t("read-only")}</Tag> : null}
+              </Space>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {app.appId} · {app.category} ·{" "}
                 {app.currentVersion ?? t("no release")}
-              </p>
+              </Typography.Text>
               {app.statusReason ? (
-                <p className="mt-1 rounded-lg border border-[#f2ddb0] bg-[#fdf8ec] px-2 py-1 text-xs text-[#8a5a00]">
-                  {app.status}: {app.statusReason}
-                </p>
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginTop: 8 }}
+                  message={`${app.status}: ${app.statusReason}`}
+                />
               ) : null}
             </div>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-[#6b827b]">
-            <ShieldCheck className="h-4 w-4 text-[#0f766e]" />
-            {app.requestedPermissions.length === 1
-              ? t("{count} permission declared", {
-                  count: app.requestedPermissions.length,
-                })
-              : t("{count} permissions declared", {
-                  count: app.requestedPermissions.length,
-                })}
-          </div>
-        </div>
+          </Space>
+          <Space>
+            <SafetyCertificateOutlined style={{ color: "#1677ff" }} />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {app.requestedPermissions.length === 1
+                ? t("{count} permission declared", {
+                    count: app.requestedPermissions.length,
+                  })
+                : t("{count} permissions declared", {
+                    count: app.requestedPermissions.length,
+                  })}
+            </Typography.Text>
+          </Space>
+        </Space>
       </Card>
 
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-[#e0e8e5] bg-white p-1">
-        {TABS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            onClick={() => setTab(entry.id)}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-              tab === entry.id
-                ? "bg-[#0f766e] text-white"
-                : "text-[#4b655e] hover:bg-[#f2f7f5]"
-            }`}
-          >
-            {t(entry.label)}
-          </button>
-        ))}
-      </nav>
-
-      {tab === "overview" ? (
-        <OverviewTab
-          app={app}
-          canWrite={canWrite}
-          isOwner={role === "OWNER"}
-          notify={notify}
-          onChanged={onChanged}
-          onDeleted={onDeleted}
-        />
-      ) : null}
-      {tab === "projects" ? (
-        <ProjectsTab
-          app={app}
-          canWrite={canWrite}
-          notify={notify}
-          onBuilds={(id) => {
-            setProjectId(id);
-            setTab("builds");
-          }}
-        />
-      ) : null}
-      {tab === "builds" ? (
-        <BuildsTab
-          app={app}
-          canWrite={canWrite}
-          notify={notify}
-          projectId={projectId}
-          setProjectId={setProjectId}
-        />
-      ) : null}
-      {tab === "versions" ? (
-        <VersionsTab app={app} canWrite={canWrite} notify={notify} />
-      ) : null}
-      {tab === "releases" ? (
-        <ReleasesTab app={app} canWrite={canWrite} notify={notify} />
-      ) : null}
-      {tab === "permissions" ? (
-        <PermissionsTab app={app} canWrite={canWrite} notify={notify} />
-      ) : null}
-      {tab === "analytics" ? <AnalyticsTab app={app} /> : null}
-      {tab === "crashes" ? <CrashesTab app={app} /> : null}
-    </div>
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => setTab(key as Tab)}
+        items={TABS.map((entry) => ({
+          key: entry.id,
+          label: t(entry.label),
+          children:
+            entry.id === "overview" ? (
+              <OverviewTab
+                app={app}
+                canWrite={canWrite}
+                isOwner={role === "OWNER"}
+                notify={notify}
+                onChanged={onChanged}
+                onDeleted={onDeleted}
+              />
+            ) : entry.id === "projects" ? (
+              <ProjectsTab
+                app={app}
+                canWrite={canWrite}
+                notify={notify}
+                onBuilds={(id) => {
+                  setProjectId(id);
+                  setTab("builds");
+                }}
+              />
+            ) : entry.id === "builds" ? (
+              <BuildsTab
+                app={app}
+                canWrite={canWrite}
+                notify={notify}
+                projectId={projectId}
+                setProjectId={setProjectId}
+              />
+            ) : entry.id === "versions" ? (
+              <VersionsTab app={app} canWrite={canWrite} notify={notify} />
+            ) : entry.id === "releases" ? (
+              <ReleasesTab app={app} canWrite={canWrite} notify={notify} />
+            ) : entry.id === "permissions" ? (
+              <PermissionsTab app={app} canWrite={canWrite} notify={notify} />
+            ) : entry.id === "analytics" ? (
+              <AnalyticsTab app={app} />
+            ) : (
+              <CrashesTab app={app} />
+            ),
+        }))}
+      />
+    </Space>
   );
 }
 
@@ -1338,7 +1288,7 @@ function OverviewTab({
   app: AppView;
   canWrite: boolean;
   isOwner: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onChanged: (app: AppView) => void;
   onDeleted: (appId: string) => void;
 }) {
@@ -1346,20 +1296,20 @@ function OverviewTab({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({
-    name: app.name,
-    description: app.description,
-    category: app.category,
-    contactEmail: app.contactEmail,
-    supportUrl: app.supportUrl,
-    privacyUrl: app.privacyUrl,
-    iconUrl: app.iconUrl,
-  });
+  const [form] = Form.useForm<{
+    name: string;
+    description: string;
+    category: string;
+    contactEmail: string;
+    supportUrl: string;
+    privacyUrl: string;
+    iconUrl: string;
+  }>();
 
   useEffect(() => {
     setEditing(false);
     setError("");
-    setForm({
+    form.setFieldsValue({
       name: app.name,
       description: app.description,
       category: app.category,
@@ -1368,16 +1318,23 @@ function OverviewTab({
       privacyUrl: app.privacyUrl,
       iconUrl: app.iconUrl,
     });
-  }, [app]);
+  }, [app, form]);
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save(values: {
+    name: string;
+    description: string;
+    category: string;
+    contactEmail: string;
+    supportUrl: string;
+    privacyUrl: string;
+    iconUrl: string;
+  }) {
     setBusy(true);
     setError("");
     try {
       const updated = await api<AppView>(`apps/${app.appId}`, {
         method: "PATCH",
-        body: JSON.stringify(form),
+        body: JSON.stringify(values),
       });
       onChanged(updated);
       setEditing(false);
@@ -1390,162 +1347,162 @@ function OverviewTab({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
-        <SectionHead
+    <Row gutter={[16, 16]}>
+      <Col xs={24} lg={16}>
+        <Card
           title={t("App details")}
-          hint={t(
-            "The app id is immutable; name, category and links are editable.",
-          )}
-          action={
+          extra={
             canWrite ? (
-              <Btn onClick={() => setEditing((value) => !value)}>
-                {editing ? <X className="h-3.5 w-3.5" /> : null}
+              <Button
+                icon={editing ? <ClearOutlined /> : <EditOutlined />}
+                onClick={() => setEditing((value) => !value)}
+              >
                 {editing ? t("Cancel") : t("Edit")}
-              </Btn>
+              </Button>
             ) : null
           }
-        />
-        {editing ? (
-          <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("Name")}>
-              <input
-                className={inputClass}
-                value={form.name}
-                onChange={(event) =>
-                  setForm({ ...form, name: event.target.value })
-                }
-                maxLength={64}
-                required
-              />
-            </Field>
-            <Field label={t("Category")}>
-              <input
-                className={inputClass}
-                value={form.category}
-                onChange={(event) =>
-                  setForm({ ...form, category: event.target.value })
-                }
-                pattern="[a-z0-9-]{1,32}"
-                required
-              />
-            </Field>
-            <Field label={t("Icon URL")}>
-              <div className="flex items-center gap-2">
-                <input
-                  className={inputClass}
-                  value={form.iconUrl}
-                  onChange={(event) =>
-                    setForm({ ...form, iconUrl: event.target.value })
-                  }
-                  placeholder="https://…/icon.png"
+        >
+          <Typography.Paragraph type="secondary">
+            {t("The app id is immutable; name, category and links are editable.")}
+          </Typography.Paragraph>
+          {editing ? (
+            <>
+              {error ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  message={error}
+                  style={{ marginBottom: 16 }}
                 />
-                <AppIcon app={{ ...app, iconUrl: form.iconUrl }} size={36} />
-              </div>
-            </Field>
-            <Field label={t("Contact email")}>
-              <input
-                className={inputClass}
-                type="email"
-                value={form.contactEmail}
-                onChange={(event) =>
-                  setForm({ ...form, contactEmail: event.target.value })
-                }
-              />
-            </Field>
-            <Field label={t("Support URL")}>
-              <input
-                className={inputClass}
-                value={form.supportUrl}
-                onChange={(event) =>
-                  setForm({ ...form, supportUrl: event.target.value })
-                }
-              />
-            </Field>
-            <Field label={t("Privacy URL")}>
-              <input
-                className={inputClass}
-                value={form.privacyUrl}
-                onChange={(event) =>
-                  setForm({ ...form, privacyUrl: event.target.value })
-                }
-              />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label={t("Description")}>
-                <textarea
-                  className={`${inputClass} min-h-24`}
-                  value={form.description}
-                  onChange={(event) =>
-                    setForm({ ...form, description: event.target.value })
-                  }
-                  maxLength={512}
-                />
-              </Field>
-            </div>
-            {error ? (
-              <p className="text-sm text-[#8f1d14] sm:col-span-2">{error}</p>
-            ) : null}
-            <div className="sm:col-span-2">
-              <Btn type="submit" variant="primary" disabled={busy}>
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Check className="h-4 w-4" />
-                )}
-                {t("Save")}
-              </Btn>
-            </div>
-          </form>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-[#4b655e]">
-              {app.description || t("No description yet.")}
-            </p>
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <Kv label={t("App id")}>{app.appId}</Kv>
-              <Kv label={t("Category")}>{app.category}</Kv>
-              <Kv label={t("Contact")}>{app.contactEmail || "—"}</Kv>
-              <Kv label={t("Support")}>{app.supportUrl || "—"}</Kv>
-              <Kv label={t("Privacy")}>{app.privacyUrl || "—"}</Kv>
-              <Kv label={t("Developer")}>
-                {app.developerName || app.developerId}
-              </Kv>
-              <Kv label={t("Created")}>{formatDate(app.createdAt, lang)}</Kv>
-              <Kv label={t("Updated")}>{formatDate(app.updatedAt, lang)}</Kv>
-            </dl>
-          </div>
-        )}
-      </Card>
+              ) : null}
+              <Form form={form} layout="vertical" onFinish={(values) => void save(values)}>
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      name="name"
+                      label={t("Name")}
+                      rules={[{ required: true, max: 64 }]}
+                    >
+                      <Input maxLength={64} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      name="category"
+                      label={t("Category")}
+                      rules={[
+                        { required: true, message: t("Category") },
+                        {
+                          pattern: /^[a-z0-9-]{1,32}$/,
+                          message: t("lowercase slug"),
+                        },
+                      ]}
+                    >
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="iconUrl" label={t("Icon URL")}>
+                      <Input placeholder="https://…/icon.png" />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="contactEmail" label={t("Contact email")}>
+                      <Input type="email" />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="supportUrl" label={t("Support URL")}>
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="privacyUrl" label={t("Privacy URL")}>
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col span={24}>
+                    <Form.Item name="description" label={t("Description")}>
+                      <Input.TextArea rows={3} maxLength={512} showCount />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  loading={busy}
+                  icon={<CheckOutlined />}
+                >
+                  {t("Save")}
+                </Button>
+              </Form>
+            </>
+          ) : (
+            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+              <Typography.Paragraph style={{ margin: 0 }}>
+                {app.description || t("No description yet.")}
+              </Typography.Paragraph>
+              <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
+                <Descriptions.Item label={t("App id")}>
+                  {app.appId}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Category")}>
+                  {app.category}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Contact")}>
+                  {app.contactEmail || "—"}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Support")}>
+                  {app.supportUrl || "—"}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Privacy")}>
+                  {app.privacyUrl || "—"}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Developer")}>
+                  {app.developerName || app.developerId}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Created")}>
+                  {formatDate(app.createdAt, lang)}
+                </Descriptions.Item>
+                <Descriptions.Item label={t("Updated")}>
+                  {formatDate(app.updatedAt, lang)}
+                </Descriptions.Item>
+              </Descriptions>
+            </Space>
+          )}
+        </Card>
+      </Col>
 
-      <div className="flex flex-col gap-4">
-        <Card>
-          <SectionHead title={t("Publication")} />
-          <dl className="flex flex-col gap-3">
-            <Kv label={t("Status")}>
-              <Badge tone={statusTone(app.status)}>{app.status}</Badge>
-            </Kv>
-            <Kv label={t("Current version")}>{app.currentVersion ?? "—"}</Kv>
-            <Kv label={t("Declared permissions")}>
-              {app.requestedPermissions.length > 0
-                ? app.requestedPermissions.join(", ")
-                : t("None")}
-            </Kv>
-          </dl>
-        </Card>
-        <Card>
-          <SectionHead title={t("Next steps")} />
-          <ol className="flex flex-col gap-2 text-sm text-[#4b655e]">
-            <li>{t("1. Create a project and upload its source zip.")}</li>
-            <li>{t("2. Start a build and read its log.")}</li>
-            <li>{t("3. Publish the built version to a channel.")}</li>
-          </ol>
-        </Card>
-        {isOwner ? (
-          <DeleteAppCard app={app} notify={notify} onDeleted={onDeleted} />
-        ) : null}
-      </div>
-    </div>
+      <Col xs={24} lg={8}>
+        <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          <Card title={t("Publication")}>
+            <Descriptions size="small" column={1}>
+              <Descriptions.Item label={t("Status")}>
+                <StatusTag status={app.status} />
+              </Descriptions.Item>
+              <Descriptions.Item label={t("Current version")}>
+                {app.currentVersion ?? "—"}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("Declared permissions")}>
+                {app.requestedPermissions.length > 0
+                  ? app.requestedPermissions.join(", ")
+                  : t("None")}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+          <Card title={t("Next steps")}>
+            <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13 }}>
+              <li>{t("1. Create a project and upload its source zip.")}</li>
+              <li>{t("2. Start a build and read its log.")}</li>
+              <li>{t("3. Publish the built version to a channel.")}</li>
+            </ol>
+          </Card>
+          {isOwner ? (
+            <DeleteAppCard app={app} notify={notify} onDeleted={onDeleted} />
+          ) : null}
+        </Space>
+      </Col>
+    </Row>
   );
 }
 
@@ -1555,7 +1512,7 @@ function DeleteAppCard({
   onDeleted,
 }: {
   app: AppView;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onDeleted: (appId: string) => void;
 }) {
   const { t } = useI18n();
@@ -1586,38 +1543,46 @@ function DeleteAppCard({
   }
 
   return (
-    <Card className="border-[#f3c9c4] bg-[#fffafa]">
-      <SectionHead
-        title={t("Danger zone")}
-        hint={t(
+    <Card
+      title={t("Danger zone")}
+      style={{ borderColor: "#ffccc7", background: "#fff2f0" }}
+    >
+      <Typography.Paragraph type="secondary">
+        {t(
           "Deleting the app removes its projects, builds, versions, releases and telemetry. This cannot be undone.",
         )}
+      </Typography.Paragraph>
+      <Typography.Text style={{ fontSize: 12 }}>
+        {t("Type {appId} to confirm", { appId: app.appId })}
+      </Typography.Text>
+      <Input
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+        placeholder={app.appId}
+        autoComplete="off"
+        style={{ marginTop: 4, marginBottom: 8 }}
       />
-      <div className="flex flex-col gap-2">
-        <Field label={t("Type {appId} to confirm", { appId: app.appId })}>
-          <input
-            className={inputClass}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder={app.appId}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </Field>
-        {error ? <p className="text-sm text-[#8f1d14]">{error}</p> : null}
-        <Btn
-          variant="danger"
-          onClick={() => void remove()}
-          disabled={busy || !confirmed}
+      {error ? <Typography.Text type="danger">{error}</Typography.Text> : null}
+      <Popconfirm
+        title={t("Delete app")}
+        description={t(
+          "Deleting the app removes its projects, builds, versions, releases and telemetry. This cannot be undone.",
+        )}
+        okButtonProps={{ danger: true }}
+        disabled={!confirmed}
+        onConfirm={() => void remove()}
+      >
+        <Button
+          danger
+          block
+          icon={<DeleteOutlined />}
+          disabled={!confirmed}
+          loading={busy}
+          style={{ marginTop: 8 }}
         >
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
           {busy ? t("Deleting…") : t("Delete app")}
-        </Btn>
-      </div>
+        </Button>
+      </Popconfirm>
     </Card>
   );
 }
@@ -1634,7 +1599,7 @@ function ProjectsTab({
 }: {
   app: AppView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onBuilds: (projectId: string) => void;
 }) {
   const { t } = useI18n();
@@ -1642,24 +1607,31 @@ function ProjectsTab({
     () => api<{ items: ProjectView[] }>(`apps/${app.appId}/projects`),
     [app.appId],
   );
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [description, setDescription] = useState("");
+  const [form] = Form.useForm<{
+    name: string;
+    slug: string;
+    description?: string;
+  }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
+  async function create(values: {
+    name: string;
+    slug: string;
+    description?: string;
+  }) {
     setBusy(true);
     setError("");
     try {
       await api<ProjectView>(`apps/${app.appId}/projects`, {
         method: "POST",
-        body: JSON.stringify({ name, slug, description }),
+        body: JSON.stringify({
+          name: values.name,
+          slug: values.slug,
+          description: values.description ?? "",
+        }),
       });
-      setName("");
-      setSlug("");
-      setDescription("");
+      form.resetFields();
       projects.reload();
       notify(t("Project created."));
     } catch (cause) {
@@ -1670,14 +1642,6 @@ function ProjectsTab({
   }
 
   async function remove(project: ProjectView) {
-    if (
-      !window.confirm(
-        t("Delete {name}? Its source revisions stay on disk.", {
-          name: project.name,
-        }),
-      )
-    )
-      return;
     try {
       await api(`projects/${project.id}`, { method: "DELETE" });
       projects.reload();
@@ -1688,137 +1652,164 @@ function ProjectsTab({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
-        <SectionHead
+    <Row gutter={[16, 16]}>
+      <Col xs={24} lg={16}>
+        <Card
           title={t("Projects")}
-          hint={t(
-            "One private source tree per project. Builds pin a source revision.",
-          )}
-          action={
-            <Btn onClick={projects.reload} title={t("Refresh")}>
-              <RefreshCw className="h-3.5 w-3.5" />
-            </Btn>
+          extra={
+            <Button
+              icon={<ReloadOutlined />}
+              title={t("Refresh")}
+              onClick={projects.reload}
+            />
           }
-        />
-        {projects.loading && !projects.data ? <Loading /> : null}
-        {projects.error ? (
-          <ErrorLine message={projects.error} onRetry={projects.reload} />
-        ) : null}
-        {projects.data ? (
-          projects.data.items.length === 0 ? (
-            <Empty>
-              {t("No projects yet. Create one and upload a source zip.")}
-            </Empty>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {projects.data.items.map((project) => (
-                <li
+        >
+          <Typography.Paragraph type="secondary">
+            {t("One private source tree per project. Builds pin a source revision.")}
+          </Typography.Paragraph>
+          {projects.error ? (
+            <Alert type="error" showIcon message={projects.error} style={{ marginBottom: 16 }} />
+          ) : null}
+          {projects.loading && !projects.data ? (
+            <Spin />
+          ) : projects.data ? (
+            <List
+              dataSource={projects.data.items}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description={t(
+                      "No projects yet. Create one and upload a source zip.",
+                    )}
+                  />
+                ),
+              }}
+              renderItem={(project) => (
+                <List.Item
                   key={project.id}
-                  className="rounded-xl border border-[#e0e8e5] p-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold">
-                        {project.name}
-                      </p>
-                      <p className="text-[11px] text-[#7c918b]">
-                        {project.slug} · rev {project.source?.revision ?? 0} ·{" "}
-                        {formatBytes(project.source?.bytes)}
-                      </p>
-                      {project.source ? (
-                        <p className="mt-1 font-mono text-[11px] text-[#7c918b]">
-                          sha256 {short(project.source.sha256, 16)}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-[11px] text-[#8a5a00]">
-                          {t("No source uploaded.")}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Btn onClick={() => onBuilds(project.id)}>
-                        <Package className="h-3.5 w-3.5" /> {t("Builds")}
-                      </Btn>
-                      {canWrite ? (
-                        <>
+                  actions={[
+                    <Button
+                      key="builds"
+                      size="small"
+                      icon={<BuildOutlined />}
+                      onClick={() => onBuilds(project.id)}
+                    >
+                      {t("Builds")}
+                    </Button>,
+                    ...(canWrite
+                      ? [
                           <UploadButton
+                            key="upload"
                             project={project}
                             notify={notify}
                             onDone={projects.reload}
-                          />
-                          <Btn
-                            variant="danger"
-                            onClick={() => void remove(project)}
+                          />,
+                          <Popconfirm
+                            key="delete"
                             title={t("Delete project")}
+                            description={t(
+                              "Delete {name}? Its source revisions stay on disk.",
+                              { name: project.name },
+                            )}
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => void remove(project)}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Btn>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                  {project.description ? (
-                    <p className="mt-2 text-xs text-[#6b827b]">
-                      {project.description}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )
-        ) : null}
-      </Card>
+                            <Button
+                              size="small"
+                              danger
+                              icon={<DeleteOutlined />}
+                            />
+                          </Popconfirm>,
+                        ]
+                      : []),
+                  ]}
+                >
+                  <List.Item.Meta
+                    title={project.name}
+                    description={
+                      <Space direction="vertical" size={0}>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {project.slug} · rev {project.source?.revision ?? 0} ·{" "}
+                          {formatBytes(project.source?.bytes)}
+                        </Typography.Text>
+                        {project.source ? (
+                          <Typography.Text
+                            type="secondary"
+                            style={{ fontSize: 11, fontFamily: "monospace" }}
+                          >
+                            sha256 {short(project.source.sha256, 16)}
+                          </Typography.Text>
+                        ) : (
+                          <Typography.Text type="warning" style={{ fontSize: 11 }}>
+                            {t("No source uploaded.")}
+                          </Typography.Text>
+                        )}
+                        {project.description ? (
+                          <Typography.Text style={{ fontSize: 12 }}>
+                            {project.description}
+                          </Typography.Text>
+                        ) : null}
+                      </Space>
+                    }
+                  />
+                </List.Item>
+              )}
+            />
+          ) : null}
+        </Card>
+      </Col>
 
       {canWrite ? (
-        <Card>
-          <SectionHead
-            title={t("New project")}
-            hint={t("The slug is immutable.")}
-          />
-          <form onSubmit={create} className="flex flex-col gap-3">
-            <Field label={t("Name")}>
-              <input
-                className={inputClass}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={64}
-                required
-              />
-            </Field>
-            <Field
-              label={t("Slug")}
-              hint={t("lowercase, starts with a letter")}
+        <Col xs={24} lg={8}>
+          <Card title={t("New project")}>
+            <Typography.Paragraph type="secondary">
+              {t("The slug is immutable.")}
+            </Typography.Paragraph>
+            {error ? (
+              <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+            ) : null}
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={(values) => void create(values)}
             >
-              <input
-                className={inputClass}
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                pattern="[a-z][a-z0-9-]{0,31}"
-                required
-              />
-            </Field>
-            <Field label={t("Description")}>
-              <textarea
-                className={`${inputClass} min-h-20`}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                maxLength={512}
-              />
-            </Field>
-            {error ? <p className="text-sm text-[#8f1d14]">{error}</p> : null}
-            <Btn type="submit" variant="primary" disabled={busy}>
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              {t("Create project")}
-            </Btn>
-          </form>
-        </Card>
+              <Form.Item
+                name="name"
+                label={t("Name")}
+                rules={[{ required: true, max: 64 }]}
+              >
+                <Input maxLength={64} />
+              </Form.Item>
+              <Form.Item
+                name="slug"
+                label={t("Slug")}
+                extra={t("lowercase, starts with a letter")}
+                rules={[
+                  { required: true, message: t("Slug") },
+                  {
+                    pattern: /^[a-z][a-z0-9-]{0,31}$/,
+                    message: t("lowercase, starts with a letter"),
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+              <Form.Item name="description" label={t("Description")}>
+                <Input.TextArea rows={3} maxLength={512} showCount />
+              </Form.Item>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={busy}
+                icon={<PlusOutlined />}
+              >
+                {t("Create project")}
+              </Button>
+            </Form>
+          </Card>
+        </Col>
       ) : null}
-    </div>
+    </Row>
   );
 }
 
@@ -1828,16 +1819,13 @@ function UploadButton({
   onDone,
 }: {
   project: ProjectView;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onDone: () => void;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
-  async function pick(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function upload(file: File) {
     if (!file.name.toLowerCase().endsWith(".zip")) {
       notify(t("Upload a .zip source archive."), "error");
       return;
@@ -1863,25 +1851,19 @@ function UploadButton({
   }
 
   return (
-    <label
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#d9e4e0] bg-white px-3 py-1.5 text-sm font-semibold text-[#24443c] transition hover:bg-[#f2f7f5] ${
-        busy ? "cursor-wait opacity-55" : ""
-      }`}
+    <Upload
+      accept=".zip,application/zip"
+      showUploadList={false}
+      beforeUpload={(file) => {
+        void upload(file as File);
+        return false;
+      }}
+      disabled={busy}
     >
-      {busy ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <Upload className="h-3.5 w-3.5" />
-      )}
-      {t("Upload")}
-      <input
-        type="file"
-        accept=".zip,application/zip"
-        className="hidden"
-        onChange={pick}
-        disabled={busy}
-      />
-    </label>
+      <Button size="small" icon={<CloudUploadOutlined />} loading={busy}>
+        {t("Upload")}
+      </Button>
+    </Upload>
   );
 }
 
@@ -1898,7 +1880,7 @@ function BuildsTab({
 }: {
   app: AppView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   projectId: string | null;
   setProjectId: (id: string | null) => void;
 }) {
@@ -1932,8 +1914,7 @@ function BuildsTab({
     return () => window.clearInterval(timer);
   }, [active, builds.reload]);
 
-  async function start(event: FormEvent) {
-    event.preventDefault();
+  async function start() {
     if (!projectId) return;
     setBusy(true);
     try {
@@ -1971,154 +1952,188 @@ function BuildsTab({
     }
   }
 
+  const columns: ColumnsType<BuildView> = [
+    {
+      title: t("Version"),
+      dataIndex: "version",
+      width: 130,
+      render: (value: string) => (
+        <Typography.Text style={{ fontFamily: "monospace", fontSize: 12 }}>
+          {value}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: t("Status"),
+      dataIndex: "status",
+      width: 150,
+      render: (status: string, row) => (
+        <Space size={4} wrap>
+          <StatusTag status={status} />
+          {row.cancelRequested ? (
+            <Typography.Text type="warning" style={{ fontSize: 11 }}>
+              {t("stop requested")}
+            </Typography.Text>
+          ) : null}
+        </Space>
+      ),
+    },
+    {
+      title: t("Source"),
+      dataIndex: "sourceRevision",
+      width: 90,
+      render: (value: number) => `r${value}`,
+    },
+    {
+      title: t("Attempts"),
+      dataIndex: "attempts",
+      width: 90,
+    },
+    {
+      title: t("Created"),
+      dataIndex: "createdAt",
+      width: 170,
+      render: (value: string) => (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {formatDate(value, lang)}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: t("Actions"),
+      key: "actions",
+      render: (_, build) => (
+        <Space size={4} wrap>
+          <Button size="small" onClick={() => setDetailId(build.id)}>
+            {t("Log")}
+          </Button>
+          {canWrite &&
+          (build.status === "QUEUED" || build.status === "RUNNING") ? (
+            <Button size="small" onClick={() => void act(build.id, "cancel")}>
+              {t("Cancel")}
+            </Button>
+          ) : null}
+          {canWrite &&
+          (build.status === "FAILED" || build.status === "CANCELLED") ? (
+            <Button
+              size="small"
+              icon={<RollbackOutlined />}
+              onClick={() => void act(build.id, "retry")}
+            >
+              {t("Retry")}
+            </Button>
+          ) : null}
+          {build.status === "SUCCEEDED" ? (
+            <Button
+              size="small"
+              icon={<DownloadOutlined />}
+              onClick={() => void openPackage(build.id)}
+            >
+              {t("Package")}
+            </Button>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <SectionHead
-          title={t("Builds")}
-          hint={t(
-            "The API queues a job; the worker compiles it and reports the result.",
-          )}
-          action={
-            <Btn onClick={builds.reload} title={t("Refresh")}>
-              <RefreshCw className="h-3.5 w-3.5" />
-            </Btn>
-          }
-        />
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-56 flex-1">
-            <Field label={t("Project")}>
-              <select
-                className={inputClass}
-                value={projectId ?? ""}
-                onChange={(event) => {
-                  setProjectId(event.target.value || null);
-                  setDetailId(null);
-                }}
-              >
-                <option value="">{t("Select a project…")}</option>
-                {projects.data?.items.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name} ({project.slug})
-                  </option>
-                ))}
-              </select>
-            </Field>
+    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Card
+        title={t("Builds")}
+        extra={
+          <Button
+            icon={<ReloadOutlined />}
+            title={t("Refresh")}
+            onClick={builds.reload}
+          />
+        }
+      >
+        <Typography.Paragraph type="secondary">
+          {t("The API queues a job; the worker compiles it and reports the result.")}
+        </Typography.Paragraph>
+        <Space wrap align="end">
+          <div style={{ minWidth: 240 }}>
+            <Typography.Text style={{ fontSize: 12 }}>
+              {t("Project")}
+            </Typography.Text>
+            <Select
+              style={{ width: "100%", marginTop: 4 }}
+              value={projectId ?? undefined}
+              placeholder={t("Select a project…")}
+              onChange={(value) => {
+                setProjectId(value || null);
+                setDetailId(null);
+              }}
+              options={(projects.data?.items ?? []).map((project) => ({
+                value: project.id,
+                label: `${project.name} (${project.slug})`,
+              }))}
+            />
           </div>
           {canWrite ? (
-            <form onSubmit={start} className="flex items-end gap-2">
-              <Field label={t("Version")}>
-                <input
-                  className={`${inputClass} w-32`}
+            <>
+              <div>
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {t("Version")}
+                </Typography.Text>
+                <Input
+                  style={{ width: 150, marginTop: 4 }}
                   value={version}
                   onChange={(event) => setVersion(event.target.value)}
-                  pattern="\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?"
-                  required
                 />
-              </Field>
-              <Btn
-                type="submit"
-                variant="primary"
-                disabled={busy || !projectId}
+              </div>
+              <Button
+                type="primary"
+                icon={<BuildOutlined />}
+                loading={busy}
+                disabled={!projectId}
+                onClick={() => void start()}
               >
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Package className="h-4 w-4" />
-                )}
                 {t("Build")}
-              </Btn>
-            </form>
+              </Button>
+            </>
           ) : null}
-        </div>
+        </Space>
         {projects.data?.items.length === 0 ? (
-          <p className="mt-3 text-sm text-[#8a5a00]">
-            {t("Create a project first.")}
-          </p>
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginTop: 12 }}
+            message={t("Create a project first.")}
+          />
         ) : null}
       </Card>
 
       <Card>
-        {builds.loading && !builds.data ? <Loading /> : null}
         {builds.error ? (
-          <ErrorLine message={builds.error} onRetry={builds.reload} />
+          <Alert
+            type="error"
+            showIcon
+            message={builds.error}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
-        {builds.data ? (
-          builds.data.items.length === 0 ? (
-            <Empty>
-              {projectId
-                ? t("No builds for this project yet.")
-                : t("Select a project.")}
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-[#8aa09a]">
-                  <tr>
-                    <th className="pb-2 font-bold">{t("Version")}</th>
-                    <th className="pb-2 font-bold">{t("Status")}</th>
-                    <th className="pb-2 font-bold">{t("Source")}</th>
-                    <th className="pb-2 font-bold">{t("Attempts")}</th>
-                    <th className="pb-2 font-bold">{t("Created")}</th>
-                    <th className="pb-2 font-bold">{t("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {builds.data.items.map((build) => (
-                    <tr key={build.id} className="border-t border-[#eef3f1]">
-                      <td className="py-2 pr-2 font-mono text-xs">
-                        {build.version}
-                      </td>
-                      <td className="py-2 pr-2">
-                        <Badge tone={statusTone(build.status)}>
-                          {build.status}
-                        </Badge>
-                        {build.cancelRequested ? (
-                          <span className="ml-1 text-[11px] text-[#8a5a00]">
-                            {t("stop requested")}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="py-2 pr-2 text-xs">
-                        r{build.sourceRevision}
-                      </td>
-                      <td className="py-2 pr-2 text-xs">{build.attempts}</td>
-                      <td className="py-2 pr-2 text-xs">
-                        {formatDate(build.createdAt, lang)}
-                      </td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap gap-1">
-                          <Btn onClick={() => setDetailId(build.id)}>
-                            {t("Log")}
-                          </Btn>
-                          {canWrite &&
-                          (build.status === "QUEUED" ||
-                            build.status === "RUNNING") ? (
-                            <Btn onClick={() => void act(build.id, "cancel")}>
-                              {t("Cancel")}
-                            </Btn>
-                          ) : null}
-                          {canWrite &&
-                          (build.status === "FAILED" ||
-                            build.status === "CANCELLED") ? (
-                            <Btn onClick={() => void act(build.id, "retry")}>
-                              <RotateCcw className="h-3 w-3" /> {t("Retry")}
-                            </Btn>
-                          ) : null}
-                          {build.status === "SUCCEEDED" ? (
-                            <Btn onClick={() => void openPackage(build.id)}>
-                              <Download className="h-3 w-3" /> {t("Package")}
-                            </Btn>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : null}
+        <Table<BuildView>
+          rowKey="id"
+          size="small"
+          loading={builds.loading && !builds.data}
+          columns={columns}
+          dataSource={builds.data?.items ?? []}
+          scroll={{ x: "max-content" }}
+          locale={{
+            emptyText: (
+              <Empty
+                description={
+                  projectId
+                    ? t("No builds for this project yet.")
+                    : t("Select a project.")
+                }
+              />
+            ),
+          }}
+          pagination={{ pageSize: 20, showSizeChanger: false }}
+        />
       </Card>
 
       {detailId ? (
@@ -2128,7 +2143,7 @@ function BuildsTab({
           onClose={() => setDetailId(null)}
         />
       ) : null}
-    </div>
+    </Space>
   );
 }
 
@@ -2138,7 +2153,7 @@ function BuildDetailCard({
   onClose,
 }: {
   id: string;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onClose: () => void;
 }) {
   const { lang, t } = useI18n();
@@ -2156,69 +2171,74 @@ function BuildDetailCard({
   }
 
   return (
-    <Card>
-      <SectionHead
-        title={t("Build detail")}
-        hint={short(id, 18)}
-        action={
-          <div className="flex gap-1">
-            <Btn onClick={detail.reload}>
-              <RefreshCw className="h-3.5 w-3.5" /> {t("Refresh")}
-            </Btn>
-            <Btn onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-            </Btn>
-          </div>
-        }
-      />
-      {detail.loading && !detail.data ? <Loading /> : null}
+    <Card
+      title={`${t("Build detail")} · ${short(id, 18)}`}
+      extra={
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={detail.reload}>
+            {t("Refresh")}
+          </Button>
+          <Button onClick={onClose}>{t("Close")}</Button>
+        </Space>
+      }
+    >
       {detail.error ? (
-        <ErrorLine message={detail.error} onRetry={detail.reload} />
+        <Alert
+          type="error"
+          showIcon
+          message={detail.error}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
+      {detail.loading && !detail.data ? <Spin /> : null}
       {detail.data ? (
-        <div className="flex flex-col gap-3">
-          <dl className="grid gap-3 sm:grid-cols-4">
-            <Kv label={t("Status")}>
-              <Badge tone={statusTone(detail.data.status)}>
-                {detail.data.status}
-              </Badge>
-            </Kv>
-            <Kv label={t("Version")}>{detail.data.version}</Kv>
-            <Kv label={t("Source")}>r{detail.data.sourceRevision}</Kv>
-            <Kv label={t("Attempts")}>{detail.data.attempts}</Kv>
-            <Kv label={t("Started")}>
+        <Space direction="vertical" size={12} style={{ width: "100%" }}>
+          <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 4 }} bordered>
+            <Descriptions.Item label={t("Status")}>
+              <StatusTag status={detail.data.status} />
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Version")}>
+              {detail.data.version}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Source")}>
+              r{detail.data.sourceRevision}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Attempts")}>
+              {detail.data.attempts}
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Started")}>
               {formatDate(detail.data.startedAt, lang)}
-            </Kv>
-            <Kv label={t("Finished")}>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Finished")}>
               {formatDate(detail.data.finishedAt, lang)}
-            </Kv>
-            <Kv label={t("Artifact")}>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Artifact")}>
               {detail.data.artifact
                 ? `${formatBytes(detail.data.artifact.bytes)} · ${short(
                     detail.data.artifact.sha256,
                     16,
                   )}`
                 : "—"}
-            </Kv>
-            <Kv label={t("Diagnostics")}>{detail.data.diagnostics.length}</Kv>
-          </dl>
+            </Descriptions.Item>
+            <Descriptions.Item label={t("Diagnostics")}>
+              {detail.data.diagnostics.length}
+            </Descriptions.Item>
+          </Descriptions>
           {detail.data.error ? (
-            <p className="rounded-lg border border-[#f3c9c4] bg-[#fdf3f2] px-3 py-2 text-sm text-[#8f1d14]">
-              <strong>{detail.data.error.code}</strong>{" "}
-              {detail.data.error.message}
-            </p>
+            <Alert
+              type="error"
+              showIcon
+              message={detail.data.error.code}
+              description={detail.data.error.message}
+            />
           ) : null}
           {detail.data.artifact ? (
-            <div>
-              <Btn onClick={() => void openPackage()}>
-                <Download className="h-3.5 w-3.5" /> {t("Download package")}
-              </Btn>
-            </div>
+            <Button icon={<DownloadOutlined />} onClick={() => void openPackage()}>
+              {t("Download package")}
+            </Button>
           ) : null}
-          <pre className="max-h-80 overflow-auto rounded-xl bg-[#12211d] p-3 font-mono text-[11px] leading-relaxed text-[#d8f3e9]">
-            {detail.data.log || t("(no log)")}
-          </pre>
-        </div>
+          <PreBlock>{detail.data.log || t("(no log)")}</PreBlock>
+        </Space>
       ) : null}
     </Card>
   );
@@ -2235,7 +2255,7 @@ function VersionsTab({
 }: {
   app: AppView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
 }) {
   const { t } = useI18n();
   const versions = useAsync(
@@ -2244,40 +2264,50 @@ function VersionsTab({
   );
 
   return (
-    <Card>
-      <SectionHead
-        title={t("Versions")}
-        hint={t(
+    <Card
+      title={t("Versions")}
+      extra={
+        <Button icon={<ReloadOutlined />} onClick={versions.reload}>
+          {t("Refresh")}
+        </Button>
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        {t(
           "A successful build creates a published version. Revocation is one-way.",
         )}
-        action={
-          <Btn onClick={versions.reload}>
-            <RefreshCw className="h-3.5 w-3.5" /> {t("Refresh")}
-          </Btn>
-        }
-      />
-      {versions.loading && !versions.data ? <Loading /> : null}
+      </Typography.Paragraph>
       {versions.error ? (
-        <ErrorLine message={versions.error} onRetry={versions.reload} />
+        <Alert
+          type="error"
+          showIcon
+          message={versions.error}
+          style={{ marginBottom: 16 }}
+        />
       ) : null}
+      {versions.loading && !versions.data ? <Spin /> : null}
       {versions.data ? (
-        versions.data.items.length === 0 ? (
-          <Empty>
-            {t("No versions yet. A successful build creates the first one.")}
-          </Empty>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {versions.data.items.map((version) => (
-              <VersionRow
-                key={version.id}
-                version={version}
-                canWrite={canWrite}
-                notify={notify}
-                onDone={versions.reload}
+        <List
+          dataSource={versions.data.items}
+          locale={{
+            emptyText: (
+              <Empty
+                description={t(
+                  "No versions yet. A successful build creates the first one.",
+                )}
               />
-            ))}
-          </ul>
-        )
+            ),
+          }}
+          renderItem={(version) => (
+            <VersionRow
+              key={version.id}
+              version={version}
+              canWrite={canWrite}
+              notify={notify}
+              onDone={versions.reload}
+            />
+          )}
+        />
       ) : null}
     </Card>
   );
@@ -2291,7 +2321,7 @@ function VersionRow({
 }: {
   version: VersionView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
   onDone: () => void;
 }) {
   const { lang, t } = useI18n();
@@ -2335,98 +2365,110 @@ function VersionRow({
   }
 
   return (
-    <li className="rounded-xl border border-[#e0e8e5] p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-bold">
-              {version.version}
-            </span>
-            <Badge tone={statusTone(version.status)}>{version.status}</Badge>
-            {version.channels.map((channel) => (
-              <Badge key={channel} tone="blue">
-                {channel}
-              </Badge>
-            ))}
-          </div>
-          <p className="mt-1 text-[11px] text-[#7c918b]">
-            {formatBytes(version.bytes)} · sha {short(version.sha256, 16)} ·{" "}
-            {formatDate(version.publishedAt, lang)}
-          </p>
-          {version.releaseNotes ? (
-            <p className="mt-1 text-xs text-[#4b655e]">
-              {version.releaseNotes}
-            </p>
-          ) : null}
-          {version.status === "REVOKED" && version.revokeReason ? (
-            <p className="mt-1 text-xs text-[#8f1d14]">
-              {t("Revoked: {reason}", { reason: version.revokeReason })}
-            </p>
-          ) : null}
-        </div>
-        {canWrite && version.status === "PUBLISHED" ? (
-          <div className="flex gap-1">
-            <Btn onClick={() => setMode(mode === "notes" ? "idle" : "notes")}>
-              {t("Notes")}
-            </Btn>
-            <Btn
-              variant="danger"
-              onClick={() => setMode(mode === "revoke" ? "idle" : "revoke")}
-            >
-              {t("Revoke")}
-            </Btn>
-          </div>
+    <List.Item
+      actions={
+        canWrite && version.status === "PUBLISHED"
+          ? [
+              <Button
+                key="notes"
+                size="small"
+                onClick={() => setMode(mode === "notes" ? "idle" : "notes")}
+              >
+                {t("Notes")}
+              </Button>,
+              <Button
+                key="revoke"
+                size="small"
+                danger
+                onClick={() => setMode(mode === "revoke" ? "idle" : "revoke")}
+              >
+                {t("Revoke")}
+              </Button>,
+            ]
+          : undefined
+      }
+    >
+      <Space direction="vertical" size={6} style={{ width: "100%" }}>
+        <Space wrap>
+          <Typography.Text strong style={{ fontFamily: "monospace" }}>
+            {version.version}
+          </Typography.Text>
+          <StatusTag status={version.status} />
+          {version.channels.map((channel) => (
+            <Tag key={channel} color="blue">
+              {channel}
+            </Tag>
+          ))}
+        </Space>
+        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+          {formatBytes(version.bytes)} · sha {short(version.sha256, 16)} ·{" "}
+          {formatDate(version.publishedAt, lang)}
+        </Typography.Text>
+        {version.releaseNotes ? (
+          <Typography.Text style={{ fontSize: 12 }}>
+            {version.releaseNotes}
+          </Typography.Text>
         ) : null}
-      </div>
-      {mode === "notes" ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <textarea
-            className={`${inputClass} min-h-20`}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            maxLength={2000}
-            placeholder={t("What changed in this version?")}
-          />
-          <div className="flex gap-2">
-            <Btn
-              variant="primary"
-              onClick={() => void saveNotes()}
-              disabled={busy}
-            >
-              {t("Save notes")}
-            </Btn>
-            <Btn onClick={() => setMode("idle")}>{t("Cancel")}</Btn>
-          </div>
-        </div>
-      ) : null}
-      {mode === "revoke" ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <input
-            className={inputClass}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={500}
-            placeholder={t("Why is this version revoked?")}
-          />
-          <div className="flex gap-2">
-            <Btn
-              variant="danger"
-              onClick={() => void revoke()}
-              disabled={busy || reason.trim().length === 0}
-            >
-              {t("Confirm revoke")}
-            </Btn>
-            <Btn onClick={() => setMode("idle")}>{t("Cancel")}</Btn>
-          </div>
-        </div>
-      ) : null}
-    </li>
+        {version.status === "REVOKED" && version.revokeReason ? (
+          <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            {t("Revoked: {reason}", { reason: version.revokeReason })}
+          </Typography.Text>
+        ) : null}
+
+        {mode === "notes" ? (
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Input.TextArea
+              rows={3}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              maxLength={2000}
+              showCount
+              placeholder={t("What changed in this version?")}
+            />
+            <Space>
+              <Button
+                type="primary"
+                loading={busy}
+                onClick={() => void saveNotes()}
+              >
+                {t("Save notes")}
+              </Button>
+              <Button onClick={() => setMode("idle")}>{t("Cancel")}</Button>
+            </Space>
+          </Space>
+        ) : null}
+
+        {mode === "revoke" ? (
+          <Space direction="vertical" style={{ width: "100%" }}>
+            <Input
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={500}
+              placeholder={t("Why is this version revoked?")}
+            />
+            <Space>
+              <Button
+                danger
+                loading={busy}
+                disabled={reason.trim().length === 0}
+                onClick={() => void revoke()}
+              >
+                {t("Confirm revoke")}
+              </Button>
+              <Button onClick={() => setMode("idle")}>{t("Cancel")}</Button>
+            </Space>
+          </Space>
+        ) : null}
+      </Space>
+    </List.Item>
   );
 }
 
 /* ------------------------------------------------------------------ *
  * Releases
  * ------------------------------------------------------------------ */
+
+const CHANNELS: ReleaseView["channel"][] = ["stable", "beta", "canary", "dev"];
 
 function ReleasesTab({
   app,
@@ -2435,7 +2477,7 @@ function ReleasesTab({
 }: {
   app: AppView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
 }) {
   const { lang, t } = useI18n();
   const releases = useAsync(
@@ -2448,9 +2490,12 @@ function ReleasesTab({
   );
   const [channel, setChannel] = useState<ReleaseView["channel"]>("stable");
   const [versionId, setVersionId] = useState("");
-  const [rollout, setRollout] = useState("100");
+  const [rollout, setRollout] = useState(100);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [rollbackTarget, setRollbackTarget] = useState<ReleaseView | null>(null);
+  const [rollbackNote, setRollbackNote] = useState("");
+  const [rollingBack, setRollingBack] = useState(false);
 
   const published =
     versions.data?.items.filter((version) => version.status === "PUBLISHED") ??
@@ -2463,18 +2508,16 @@ function ReleasesTab({
     if (!versionId && published.length > 0) setVersionId(published[0].id);
   }, [published, versionId]);
 
-  async function publish(event: FormEvent) {
-    event.preventDefault();
+  async function publish() {
     if (!versionId) return;
     setBusy(true);
     try {
-      const percent = Number(rollout);
       await api(`apps/${app.appId}/releases`, {
         method: "POST",
         body: JSON.stringify({
           channel,
           versionId,
-          rolloutPercent: percent,
+          rolloutPercent: rollout,
           note,
           ...(current ? { expectedUpdatedAt: current.updatedAt } : {}),
         }),
@@ -2489,210 +2532,289 @@ function ReleasesTab({
     }
   }
 
-  async function rollback(release: ReleaseView) {
-    const reason = window.prompt(
-      t("Roll {channel} back to {version}?", {
-        channel: release.channel,
-        version: release.previousVersion?.version ?? t("the previous version"),
-      }),
-      "",
-    );
-    if (reason === null) return;
+  async function rollback() {
+    if (!rollbackTarget) return;
+    setRollingBack(true);
     try {
-      await api(`releases/${release.id}/rollback`, {
+      await api(`releases/${rollbackTarget.id}/rollback`, {
         method: "POST",
-        body: JSON.stringify({ note: reason }),
+        body: JSON.stringify({ note: rollbackNote }),
       });
+      setRollbackTarget(null);
+      setRollbackNote("");
       releases.reload();
       notify(t("Rolled back."));
     } catch (cause) {
       notify(t(message(cause)), "error");
+    } finally {
+      setRollingBack(false);
     }
   }
 
+  const columns: ColumnsType<ReleaseView> = [
+    {
+      title: t("Channel"),
+      dataIndex: "channel",
+      width: 110,
+      render: (value: string) => <Tag color="blue">{value}</Tag>,
+    },
+    {
+      title: t("Version"),
+      key: "version",
+      render: (_, row) => (
+        <Space size={4}>
+          <Typography.Text style={{ fontFamily: "monospace", fontSize: 12 }}>
+            {row.version.version}
+          </Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+            {row.version.status}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: t("Previous"),
+      dataIndex: "previousVersion",
+      render: (value: ReleaseVersionRef | null) =>
+        value?.version ?? "—",
+    },
+    {
+      title: t("Rollout"),
+      dataIndex: "rolloutPercent",
+      width: 100,
+      render: (value: number) => `${value}%`,
+    },
+    {
+      title: t("Updated"),
+      dataIndex: "updatedAt",
+      width: 170,
+      render: (value: string) => (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {formatDate(value, lang)}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: t("Actions"),
+      key: "actions",
+      width: 130,
+      render: (_, release) =>
+        canWrite && release.previousVersion ? (
+          <Button
+            size="small"
+            icon={<RollbackOutlined />}
+            onClick={() => {
+              setRollbackTarget(release);
+              setRollbackNote("");
+            }}
+          >
+            {t("Rollback")}
+          </Button>
+        ) : null,
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <SectionHead
-          title={t("Channels")}
-          hint={t(
+    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Card
+        title={t("Channels")}
+        extra={
+          <Button icon={<ReloadOutlined />} onClick={releases.reload}>
+            {t("Refresh")}
+          </Button>
+        }
+      >
+        <Typography.Paragraph type="secondary">
+          {t(
             "One current release per channel. Below 100% the previous version serves the rest.",
           )}
-          action={
-            <Btn onClick={releases.reload}>
-              <RefreshCw className="h-3.5 w-3.5" /> {t("Refresh")}
-            </Btn>
-          }
-        />
-        {releases.loading && !releases.data ? <Loading /> : null}
+        </Typography.Paragraph>
         {releases.error ? (
-          <ErrorLine message={releases.error} onRetry={releases.reload} />
+          <Alert
+            type="error"
+            showIcon
+            message={releases.error}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
-        {releases.data ? (
-          releases.data.items.length === 0 ? (
-            <Empty>{t("Nothing published yet.")}</Empty>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-[#8aa09a]">
-                  <tr>
-                    <th className="pb-2 font-bold">{t("Channel")}</th>
-                    <th className="pb-2 font-bold">{t("Version")}</th>
-                    <th className="pb-2 font-bold">{t("Previous")}</th>
-                    <th className="pb-2 font-bold">{t("Rollout")}</th>
-                    <th className="pb-2 font-bold">{t("Updated")}</th>
-                    <th className="pb-2 font-bold">{t("Actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {releases.data.items.map((release) => (
-                    <tr key={release.id} className="border-t border-[#eef3f1]">
-                      <td className="py-2 pr-2">
-                        <Badge tone="blue">{release.channel}</Badge>
-                      </td>
-                      <td className="py-2 pr-2 font-mono text-xs">
-                        {release.version.version}
-                        <span className="ml-1 text-[#7c918b]">
-                          {release.version.status}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-2 font-mono text-xs">
-                        {release.previousVersion?.version ?? "—"}
-                      </td>
-                      <td className="py-2 pr-2 text-xs">
-                        {release.rolloutPercent}%
-                      </td>
-                      <td className="py-2 pr-2 text-xs">
-                        {formatDate(release.updatedAt, lang)}
-                      </td>
-                      <td className="py-2">
-                        {canWrite && release.previousVersion ? (
-                          <Btn onClick={() => void rollback(release)}>
-                            <RotateCcw className="h-3 w-3" /> {t("Rollback")}
-                          </Btn>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : null}
+        <Table<ReleaseView>
+          rowKey="id"
+          size="small"
+          loading={releases.loading && !releases.data}
+          columns={columns}
+          dataSource={releases.data?.items ?? []}
+          scroll={{ x: "max-content" }}
+          locale={{
+            emptyText: <Empty description={t("Nothing published yet.")} />,
+          }}
+          pagination={false}
+        />
       </Card>
 
       {canWrite ? (
-        <Card>
-          <SectionHead
-            title={t("Publish")}
-            hint={t(
+        <Card title={t("Publish")}>
+          <Typography.Paragraph type="secondary">
+            {t(
               "A publish moves the channel pointer; it never rewrites a package.",
             )}
-          />
+          </Typography.Paragraph>
           {published.length === 0 ? (
-            <p className="text-sm text-[#8a5a00]">
-              {t(
+            <Alert
+              type="warning"
+              showIcon
+              message={t(
                 "A successful build is needed before anything can be published.",
               )}
-            </p>
+            />
           ) : (
-            <form onSubmit={publish} className="grid gap-3 sm:grid-cols-4">
-              <Field label={t("Channel")}>
-                <select
-                  className={inputClass}
+            <Row gutter={[12, 12]} align="bottom">
+              <Col xs={24} md={5}>
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {t("Channel")}
+                </Typography.Text>
+                <Select
+                  style={{ width: "100%", marginTop: 4 }}
                   value={channel}
-                  onChange={(event) =>
-                    setChannel(event.target.value as ReleaseView["channel"])
-                  }
-                >
-                  <option value="stable">stable</option>
-                  <option value="beta">beta</option>
-                  <option value="canary">canary</option>
-                  <option value="dev">dev</option>
-                </select>
-              </Field>
-              <Field label={t("Version")}>
-                <select
-                  className={inputClass}
-                  value={versionId}
-                  onChange={(event) => setVersionId(event.target.value)}
-                >
-                  {published.map((version) => (
-                    <option key={version.id} value={version.id}>
-                      {version.version}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t("Rollout %")}>
-                <input
-                  className={inputClass}
-                  type="number"
+                  onChange={setChannel}
+                  options={CHANNELS.map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+              </Col>
+              <Col xs={24} md={7}>
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {t("Version")}
+                </Typography.Text>
+                <Select
+                  style={{ width: "100%", marginTop: 4 }}
+                  value={versionId || undefined}
+                  onChange={setVersionId}
+                  options={published.map((version) => ({
+                    value: version.id,
+                    label: version.version,
+                  }))}
+                />
+              </Col>
+              <Col xs={24} md={4}>
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {t("Rollout %")}
+                </Typography.Text>
+                <InputNumber
+                  style={{ width: "100%", marginTop: 4 }}
                   min={1}
                   max={100}
                   value={rollout}
-                  onChange={(event) => setRollout(event.target.value)}
+                  onChange={(value) => setRollout(Number(value ?? 100))}
                 />
-              </Field>
-              <Field label={t("Note")}>
-                <input
-                  className={inputClass}
+              </Col>
+              <Col xs={24} md={5}>
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {t("Note")}
+                </Typography.Text>
+                <Input
+                  style={{ marginTop: 4 }}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                   maxLength={500}
                 />
-              </Field>
-              <div className="sm:col-span-4">
-                <Btn type="submit" variant="primary" disabled={busy}>
-                  {busy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
+              </Col>
+              <Col xs={24} md={3}>
+                <Button
+                  type="primary"
+                  block
+                  loading={busy}
+                  icon={<CheckOutlined />}
+                  onClick={() => void publish()}
+                >
                   {t("Publish")}
-                </Btn>
-              </div>
-            </form>
+                </Button>
+              </Col>
+            </Row>
           )}
         </Card>
       ) : null}
 
       {releases.data && releases.data.events.length > 0 ? (
-        <Card>
-          <SectionHead
-            title={t("Release history")}
-            hint={t("The last 50 events, newest first.")}
+        <Card title={t("Release history")}>
+          <Typography.Paragraph type="secondary">
+            {t("The last 50 events, newest first.")}
+          </Typography.Paragraph>
+          <List
+            size="small"
+            dataSource={releases.data.events}
+            renderItem={(event) => (
+              <List.Item key={event.id}>
+                <Space wrap style={{ width: "100%" }}>
+                  <Tag color={event.action === "ROLLBACK" ? "orange" : "default"}>
+                    {event.action}
+                  </Tag>
+                  <Typography.Text strong>{event.channel}</Typography.Text>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontFamily: "monospace", fontSize: 11 }}
+                  >
+                    {short(event.versionId, 8)}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {event.rolloutPercent}%
+                  </Typography.Text>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ fontSize: 11, marginLeft: "auto" }}
+                  >
+                    {formatDate(event.createdAt, lang)}
+                  </Typography.Text>
+                  {event.note ? (
+                    <Typography.Text style={{ width: "100%", fontSize: 12 }}>
+                      {event.note}
+                    </Typography.Text>
+                  ) : null}
+                </Space>
+              </List.Item>
+            )}
           />
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {releases.data.events.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-wrap items-center gap-2 border-b border-[#f0f4f2] pb-1.5 last:border-0"
-              >
-                <Badge tone={event.action === "ROLLBACK" ? "amber" : "gray"}>
-                  {event.action}
-                </Badge>
-                <span className="font-semibold">{event.channel}</span>
-                <span className="font-mono text-[11px] text-[#7c918b]">
-                  {short(event.versionId, 8)}
-                </span>
-                <span className="text-xs text-[#7c918b]">
-                  {event.rolloutPercent}%
-                </span>
-                <span className="ml-auto text-[11px] text-[#7c918b]">
-                  {formatDate(event.createdAt, lang)}
-                </span>
-                {event.note ? (
-                  <span className="w-full text-xs text-[#6b827b]">
-                    {event.note}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
         </Card>
       ) : null}
-    </div>
+
+      <Modal
+        open={rollbackTarget !== null}
+        title={
+          rollbackTarget
+            ? t("Roll {channel} back to {version}?", {
+                channel: rollbackTarget.channel,
+                version:
+                  rollbackTarget.previousVersion?.version ??
+                  t("the previous version"),
+              })
+            : ""
+        }
+        okText={t("Rollback")}
+        cancelText={t("Cancel")}
+        okButtonProps={{ danger: true }}
+        confirmLoading={rollingBack}
+        onOk={() => void rollback()}
+        onCancel={() => {
+          setRollbackTarget(null);
+          setRollbackNote("");
+        }}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">
+          {t(
+            "The current version stays on disk; only the channel pointer moves.",
+          )}
+        </Typography.Paragraph>
+        <Input.TextArea
+          rows={3}
+          value={rollbackNote}
+          onChange={(event) => setRollbackNote(event.target.value)}
+          maxLength={500}
+          showCount
+          placeholder={t("Why roll back?")}
+        />
+      </Modal>
+    </Space>
   );
 }
 
@@ -2707,7 +2829,7 @@ function PermissionsTab({
 }: {
   app: AppView;
   canWrite: boolean;
-  notify: (text: string, tone?: "ok" | "error") => void;
+  notify: Notify;
 }) {
   const { t } = useI18n();
   const view = useAsync(
@@ -2739,130 +2861,137 @@ function PermissionsTab({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
-        <SectionHead
-          title={t("Permission catalog")}
-          hint={t("The contracts catalog; the same list every host enforces.")}
-        />
-        {catalog.loading && !catalog.data ? <Loading /> : null}
-        {catalog.error ? (
-          <ErrorLine message={catalog.error} onRetry={catalog.reload} />
-        ) : null}
-        {catalog.data ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {catalog.data.permissions.map((permission) => (
-              <label
-                key={permission.id}
-                className={`flex items-start gap-2 rounded-xl border p-2.5 text-sm ${
-                  checked.includes(permission.id)
-                    ? "border-[#9fd4c8] bg-[#f1faf7]"
-                    : "border-[#e0e8e5]"
-                }`}
+    <Row gutter={[16, 16]}>
+      <Col xs={24} lg={16}>
+        <Card title={t("Permission catalog")}>
+          <Typography.Paragraph type="secondary">
+            {t("The contracts catalog; the same list every host enforces.")}
+          </Typography.Paragraph>
+          {catalog.error ? (
+            <Alert
+              type="error"
+              showIcon
+              message={catalog.error}
+              style={{ marginBottom: 16 }}
+            />
+          ) : null}
+          {catalog.loading && !catalog.data ? <Spin /> : null}
+          {catalog.data ? (
+            <Row gutter={[8, 8]}>
+              {catalog.data.permissions.map((permission) => {
+                const active = checked.includes(permission.id);
+                return (
+                  <Col xs={24} sm={12} key={permission.id}>
+                    <Card
+                      size="small"
+                      style={{
+                        borderColor: active ? "#91caff" : undefined,
+                        background: active ? "#f0f7ff" : undefined,
+                      }}
+                    >
+                      <Checkbox
+                        checked={active}
+                        disabled={!canWrite}
+                        onChange={(event) =>
+                          setChecked((current) =>
+                            event.target.checked
+                              ? [...current, permission.id]
+                              : current.filter((id) => id !== permission.id),
+                          )
+                        }
+                      >
+                        <Typography.Text
+                          style={{ fontFamily: "monospace", fontSize: 12 }}
+                        >
+                          {permission.id}
+                        </Typography.Text>
+                      </Checkbox>
+                      <Space wrap size={[4, 4]} style={{ marginTop: 6 }}>
+                        {permission.implicit ? <Tag>{t("implicit")}</Tag> : null}
+                        {permission.prompted ? (
+                          <Tag color="orange">{t("prompted")}</Tag>
+                        ) : null}
+                        {permission.systemPermission ? (
+                          <Tag color="blue">{permission.systemPermission}</Tag>
+                        ) : null}
+                      </Space>
+                    </Card>
+                  </Col>
+                );
+              })}
+            </Row>
+          ) : null}
+          {canWrite ? (
+            <Space style={{ marginTop: 16 }}>
+              <Button
+                type="primary"
+                icon={<CheckOutlined />}
+                loading={busy}
+                disabled={!catalog.data}
+                onClick={() => void save()}
               >
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 accent-[#0f766e]"
-                  checked={checked.includes(permission.id)}
-                  disabled={!canWrite}
-                  onChange={(event) =>
-                    setChecked((current) =>
-                      event.target.checked
-                        ? [...current, permission.id]
-                        : current.filter((id) => id !== permission.id),
-                    )
-                  }
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-xs font-bold">
-                    {permission.id}
-                  </span>
-                  <span className="mt-0.5 flex flex-wrap gap-1">
-                    {permission.implicit ? (
-                      <Badge tone="gray">{t("implicit")}</Badge>
-                    ) : null}
-                    {permission.prompted ? (
-                      <Badge tone="amber">{t("prompted")}</Badge>
-                    ) : null}
-                    {permission.systemPermission ? (
-                      <Badge tone="blue">{permission.systemPermission}</Badge>
-                    ) : null}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : null}
-        {canWrite ? (
-          <div className="mt-4 flex items-center gap-2">
-            <Btn
-              variant="primary"
-              onClick={() => void save()}
-              disabled={busy || !catalog.data}
-            >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Check className="h-4 w-4" />
-              )}
-              {t("Save declaration")}
-            </Btn>
-            <Btn
-              onClick={() => {
-                if (view.data) setChecked(view.data.declared);
-              }}
-            >
-              {t("Reset")}
-            </Btn>
-          </div>
-        ) : null}
-      </Card>
+                {t("Save declaration")}
+              </Button>
+              <Button
+                onClick={() => {
+                  if (view.data) setChecked(view.data.declared);
+                }}
+              >
+                {t("Reset")}
+              </Button>
+            </Space>
+          ) : null}
+        </Card>
+      </Col>
 
-      <Card>
-        <SectionHead title={t("What users run")} />
-        {view.loading && !view.data ? <Loading /> : null}
-        {view.error ? (
-          <ErrorLine message={view.error} onRetry={view.reload} />
-        ) : null}
-        {view.data ? (
-          <dl className="flex flex-col gap-3">
-            <Kv label={t("Declared (next build)")}>
-              {view.data.declared.length > 0
-                ? view.data.declared.join(", ")
-                : t("None")}
-            </Kv>
-            <Kv label={t("Stable release")}>
-              {view.data.released === null
-                ? t("No release yet")
-                : view.data.released.length > 0
-                  ? view.data.released.join(", ")
+      <Col xs={24} lg={8}>
+        <Card title={t("What users run")}>
+          {view.error ? (
+            <Alert type="error" showIcon message={view.error} />
+          ) : null}
+          {view.loading && !view.data ? <Spin /> : null}
+          {view.data ? (
+            <Descriptions size="small" column={1} bordered>
+              <Descriptions.Item label={t("Declared (next build)")}>
+                {view.data.declared.length > 0
+                  ? view.data.declared.join(", ")
                   : t("None")}
-            </Kv>
-            <Kv label={t("Added next build")}>
-              {view.data.pending.added.length > 0
-                ? view.data.pending.added.join(", ")
-                : t("None")}
-            </Kv>
-            <Kv label={t("Removed next build")}>
-              {view.data.pending.removed.length > 0
-                ? view.data.pending.removed.join(", ")
-                : t("None")}
-            </Kv>
-            <p className="text-xs text-[#7c918b]">
-              {t(
-                "A declaration change only reaches users through a new build; a published package is immutable.",
-              )}
-            </p>
-          </dl>
-        ) : null}
-      </Card>
-    </div>
+              </Descriptions.Item>
+              <Descriptions.Item label={t("Stable release")}>
+                {view.data.released === null
+                  ? t("No release yet")
+                  : view.data.released.length > 0
+                    ? view.data.released.join(", ")
+                    : t("None")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("Added next build")}>
+                {view.data.pending.added.length > 0
+                  ? view.data.pending.added.join(", ")
+                  : t("None")}
+              </Descriptions.Item>
+              <Descriptions.Item label={t("Removed next build")}>
+                {view.data.pending.removed.length > 0
+                  ? view.data.pending.removed.join(", ")
+                  : t("None")}
+              </Descriptions.Item>
+            </Descriptions>
+          ) : null}
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12 }}>
+            {t(
+              "A declaration change only reaches users through a new build; a published package is immutable.",
+            )}
+          </Typography.Paragraph>
+        </Card>
+      </Col>
+    </Row>
   );
 }
 
 /* ------------------------------------------------------------------ *
  * Analytics
  * ------------------------------------------------------------------ */
+
+const WINDOWS = [1, 7, 30, 90];
 
 function AnalyticsTab({ app }: { app: AppView }) {
   const { lang, t } = useI18n();
@@ -2884,82 +3013,101 @@ function AnalyticsTab({ app }: { app: AppView }) {
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <SectionHead
-          title={t("Analytics")}
-          hint={t("Aggregated from the six telemetry events; 1–90 days.")}
-          action={
-            <div className="flex items-center gap-2">
-              <select
-                className={`${inputClass} w-28`}
-                value={days}
-                onChange={(event) => setDays(Number(event.target.value))}
-              >
-                {[1, 7, 30, 90].map((value) => (
-                  <option key={value} value={value}>
-                    {value} {t("day")}
-                  </option>
-                ))}
-              </select>
-              <Btn onClick={summary.reload} title={t("Refresh")}>
-                <RefreshCw className="h-3.5 w-3.5" />
-              </Btn>
-            </div>
-          }
-        />
-        {summary.loading && !summary.data ? <Loading /> : null}
+    <Space direction="vertical" size={16} style={{ width: "100%" }}>
+      <Card
+        title={t("Analytics")}
+        extra={
+          <Space>
+            <Select
+              value={days}
+              style={{ width: 120 }}
+              onChange={setDays}
+              options={WINDOWS.map((value) => ({
+                value,
+                label: `${value} ${t("day")}`,
+              }))}
+            />
+            <Button icon={<ReloadOutlined />} onClick={summary.reload} />
+          </Space>
+        }
+      >
+        <Typography.Paragraph type="secondary">
+          {t("Aggregated from the six telemetry events; 1–90 days.")}
+        </Typography.Paragraph>
         {summary.error ? (
-          <ErrorLine message={summary.error} onRetry={summary.reload} />
+          <Alert
+            type="error"
+            showIcon
+            message={summary.error}
+            style={{ marginBottom: 16 }}
+          />
         ) : null}
+        {summary.loading && !summary.data ? <Spin /> : null}
         {summary.data ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Stat
-                label={t("Events")}
-                value={events}
-                icon={<Activity className="h-4 w-4" />}
-              />
-              <Stat
-                label={t("Opens")}
-                value={opens}
-                icon={<LayoutDashboard className="h-4 w-4" />}
-              />
-              <Stat
-                label={t("Errors")}
-                value={errors}
-                icon={<AlertTriangle className="h-4 w-4" />}
-              />
-            </div>
-            <div className="mt-4 flex flex-col gap-1">
+            <Row gutter={[16, 16]}>
+              <Col xs={24} sm={8}>
+                <Card size="small">
+                  <Statistic
+                    title={t("Events")}
+                    value={events}
+                    prefix={<LineChartOutlined />}
+                  />
+                </Card>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Card size="small">
+                  <Statistic
+                    title={t("Opens")}
+                    value={opens}
+                    prefix={<AppstoreOutlined />}
+                  />
+                </Card>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Card size="small">
+                  <Statistic
+                    title={t("Errors")}
+                    value={errors}
+                    prefix={<AlertOutlined />}
+                  />
+                </Card>
+              </Col>
+            </Row>
+
+            <div style={{ marginTop: 16 }}>
               {summary.data.daily.length === 0 ? (
-                <Empty>{t("No telemetry in this window.")}</Empty>
+                <Empty description={t("No telemetry in this window.")} />
               ) : (
                 summary.data.daily.map((row) => (
                   <div
                     key={row.date}
-                    className="flex items-center gap-2 text-xs"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      marginBottom: 6,
+                    }}
                   >
-                    <span className="w-20 shrink-0 text-[#7c918b]">
+                    <Typography.Text
+                      type="secondary"
+                      style={{ width: 90, fontSize: 12 }}
+                    >
                       {row.date}
-                    </span>
-                    <span className="h-3 flex-1 overflow-hidden rounded-full bg-[#eef3f1]">
-                      <span
-                        className="block h-full rounded-full bg-[#0f766e]"
-                        style={{
-                          width: `${Math.max(
-                            row.events > 0 ? 2 : 0,
-                            Math.round((row.events / maxDaily) * 100),
-                          )}%`,
-                        }}
-                      />
-                    </span>
-                    <span className="w-20 shrink-0 text-right text-[#4b655e]">
+                    </Typography.Text>
+                    <Progress
+                      percent={Math.round(
+                        (row.events / maxDaily) * 100,
+                      )}
+                      showInfo={false}
+                      style={{ flex: 1, margin: 0 }}
+                    />
+                    <Typography.Text style={{ width: 150, fontSize: 12, textAlign: "right" }}>
                       {t("{count} ev · {opens} open", {
                         count: row.events,
                         opens: row.opens,
                       })}
-                    </span>
+                    </Typography.Text>
                   </div>
                 ))
               )}
@@ -2969,91 +3117,84 @@ function AnalyticsTab({ app }: { app: AppView }) {
       </Card>
 
       {summary.data ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <SectionHead title={t("Events")} />
-            {summary.data.events.length === 0 ? (
-              <Empty>{t("No events.")}</Empty>
-            ) : (
-              <ul className="flex flex-col gap-1 text-sm">
-                {summary.data.events.map((row) => (
-                  <li
-                    key={row.event}
-                    className="flex items-center justify-between border-b border-[#f0f4f2] pb-1 last:border-0"
-                  >
-                    <span className="font-mono text-xs">{row.event}</span>
-                    <span className="font-bold">{row.count}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <SectionHead title={t("Opens by version")} />
-            {summary.data.versions.length === 0 ? (
-              <Empty>{t("No opens.")}</Empty>
-            ) : (
-              <ul className="flex flex-col gap-1 text-sm">
-                {summary.data.versions.map((row) => (
-                  <li
-                    key={row.version}
-                    className="flex items-center justify-between border-b border-[#f0f4f2] pb-1 last:border-0"
-                  >
-                    <span className="font-mono text-xs">
-                      {row.version || t("unknown")}
-                    </span>
-                    <span className="font-bold">{row.opens}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card className="md:col-span-2">
-            <SectionHead title={t("Errors")} />
-            {summary.data.errors.length === 0 ? (
-              <Empty>{t("No error codes.")}</Empty>
-            ) : (
-              <ul className="flex flex-col gap-1 text-sm">
-                {summary.data.errors.map((row) => (
-                  <li
-                    key={row.errorCode}
-                    className="flex flex-wrap items-center gap-2 border-b border-[#f0f4f2] pb-1 last:border-0"
-                  >
-                    <span className="font-mono text-xs">{row.errorCode}</span>
-                    <span className="font-bold">{row.count}</span>
-                    <span className="ml-auto text-[11px] text-[#7c918b]">
-                      {t("last {date}", {
-                        date: formatDate(row.lastSeenAt, lang),
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} md={12}>
+            <Card title={t("Events")}>
+              {summary.data.events.length === 0 ? (
+                <Empty description={t("No events.")} />
+              ) : (
+                <List
+                  size="small"
+                  dataSource={summary.data.events}
+                  renderItem={(row) => (
+                    <List.Item
+                      extra={<Typography.Text strong>{row.count}</Typography.Text>}
+                    >
+                      <Typography.Text style={{ fontFamily: "monospace", fontSize: 12 }}>
+                        {row.event}
+                      </Typography.Text>
+                    </List.Item>
+                  )}
+                />
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} md={12}>
+            <Card title={t("Opens by version")}>
+              {summary.data.versions.length === 0 ? (
+                <Empty description={t("No opens.")} />
+              ) : (
+                <List
+                  size="small"
+                  dataSource={summary.data.versions}
+                  renderItem={(row) => (
+                    <List.Item
+                      extra={<Typography.Text strong>{row.opens}</Typography.Text>}
+                    >
+                      <Typography.Text style={{ fontFamily: "monospace", fontSize: 12 }}>
+                        {row.version || t("unknown")}
+                      </Typography.Text>
+                    </List.Item>
+                  )}
+                />
+              )}
+            </Card>
+          </Col>
+          <Col span={24}>
+            <Card title={t("Errors")}>
+              {summary.data.errors.length === 0 ? (
+                <Empty description={t("No error codes.")} />
+              ) : (
+                <List
+                  size="small"
+                  dataSource={summary.data.errors}
+                  renderItem={(row) => (
+                    <List.Item
+                      extra={
+                        <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                          {t("last {date}", {
+                            date: formatDate(row.lastSeenAt, lang),
+                          })}
+                        </Typography.Text>
+                      }
+                    >
+                      <Space>
+                        <Typography.Text
+                          style={{ fontFamily: "monospace", fontSize: 12 }}
+                        >
+                          {row.errorCode}
+                        </Typography.Text>
+                        <Typography.Text strong>{row.count}</Typography.Text>
+                      </Space>
+                    </List.Item>
+                  )}
+                />
+              )}
+            </Card>
+          </Col>
+        </Row>
       ) : null}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: number;
-  icon: ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-[#e0e8e5] p-3">
-      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8aa09a]">
-        {icon}
-        {label}
-      </div>
-      <p className="mt-1 text-2xl font-extrabold">{value}</p>
-    </div>
+    </Space>
   );
 }
 
@@ -3071,95 +3212,125 @@ function CrashesTab({ app }: { app: AppView }) {
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <SectionHead
-          title={t("Crashes")}
-          hint={t("Grouped by fingerprint; the reporting user is never shown.")}
-          action={
-            <div className="flex items-center gap-2">
-              <select
-                className={`${inputClass} w-28`}
-                value={days}
-                onChange={(event) => setDays(Number(event.target.value))}
-              >
-                {[1, 7, 30, 90].map((value) => (
-                  <option key={value} value={value}>
-                    {value} {t("day")}
-                  </option>
-                ))}
-              </select>
-              <Btn onClick={crashes.reload} title={t("Refresh")}>
-                <RefreshCw className="h-3.5 w-3.5" />
-              </Btn>
-            </div>
-          }
+    <Card
+      title={t("Crashes")}
+      extra={
+        <Space>
+          <Select
+            value={days}
+            style={{ width: 120 }}
+            onChange={(value) => {
+              setDays(value);
+              setSelected(null);
+            }}
+            options={WINDOWS.map((value) => ({
+              value,
+              label: `${value} ${t("day")}`,
+            }))}
+          />
+          <Button icon={<ReloadOutlined />} onClick={crashes.reload} />
+        </Space>
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        {t("Grouped by fingerprint; the reporting user is never shown.")}
+      </Typography.Paragraph>
+      {crashes.error ? (
+        <Alert
+          type="error"
+          showIcon
+          message={crashes.error}
+          style={{ marginBottom: 16 }}
         />
-        {crashes.loading && !crashes.data ? <Loading /> : null}
-        {crashes.error ? (
-          <ErrorLine message={crashes.error} onRetry={crashes.reload} />
-        ) : null}
-        {crashes.data ? (
-          crashes.data.groups.length === 0 ? (
-            <Empty>{t("No crashes in this window.")}</Empty>
-          ) : (
-            <>
-              <p className="mb-2 text-xs text-[#7c918b]">
-                {t("{count} reports in {days} days", {
-                  count: crashes.data.total,
-                  days: crashes.data.days,
-                })}
-              </p>
-              <ul className="flex flex-col gap-2">
-                {crashes.data.groups.map((group) => (
-                  <li key={group.fingerprint}>
-                    <button
-                      type="button"
+      ) : null}
+      {crashes.loading && !crashes.data ? <Spin /> : null}
+      {crashes.data ? (
+        crashes.data.groups.length === 0 ? (
+          <Empty description={t("No crashes in this window.")} />
+        ) : (
+          <>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t("{count} reports in {days} days", {
+                count: crashes.data.total,
+                days: crashes.data.days,
+              })}
+            </Typography.Text>
+            <List
+              style={{ marginTop: 8 }}
+              dataSource={crashes.data.groups}
+              renderItem={(group) => (
+                <List.Item key={group.fingerprint}>
+                  <Space
+                    direction="vertical"
+                    size={8}
+                    style={{ width: "100%" }}
+                  >
+                    <Button
+                      type="text"
+                      block
+                      style={{
+                        height: "auto",
+                        padding: 12,
+                        textAlign: "left",
+                        border:
+                          selected === group.latestId
+                            ? "1px solid #91caff"
+                            : "1px solid #f0f0f0",
+                        background:
+                          selected === group.latestId ? "#f0f7ff" : undefined,
+                      }}
                       onClick={() =>
                         setSelected(
                           selected === group.latestId ? null : group.latestId,
                         )
                       }
-                      className={`w-full rounded-xl border p-3 text-left transition ${
-                        selected === group.latestId
-                          ? "border-[#9fd4c8] bg-[#f1faf7]"
-                          : "border-[#e0e8e5] hover:bg-[#f8fbfa]"
-                      }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
-                            {group.message}
-                          </p>
-                          <p className="text-[11px] text-[#7c918b]">
-                            {group.platform || t("unknown platform")} · v
-                            {group.latestVersion} ·{" "}
-                            {t("first {date}", {
-                              date: formatDate(group.firstSeenAt, lang),
-                            })}
-                          </p>
+                      <Space
+                        style={{ width: "100%" }}
+                        align="start"
+                        split={<Divider type="vertical" />}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <Typography.Text strong>{group.message}</Typography.Text>
+                          <div>
+                            <Typography.Text
+                              type="secondary"
+                              style={{ fontSize: 11 }}
+                            >
+                              {group.platform || t("unknown platform")} · v
+                              {group.latestVersion} ·{" "}
+                              {t("first {date}", {
+                                date: formatDate(group.firstSeenAt, lang),
+                              })}
+                            </Typography.Text>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <Badge tone="red">{group.count}×</Badge>
-                          <p className="mt-1 text-[11px] text-[#7c918b]">
-                            {t("last {date}", {
-                              date: formatDate(group.lastSeenAt, lang),
-                            })}
-                          </p>
+                        <div style={{ textAlign: "right" }}>
+                          <Tag color="red">{group.count}×</Tag>
+                          <div>
+                            <Typography.Text
+                              type="secondary"
+                              style={{ fontSize: 11 }}
+                            >
+                              {t("last {date}", {
+                                date: formatDate(group.lastSeenAt, lang),
+                              })}
+                            </Typography.Text>
+                          </div>
                         </div>
-                      </div>
-                    </button>
+                      </Space>
+                    </Button>
                     {selected === group.latestId ? (
                       <CrashDetail id={group.latestId} />
                     ) : null}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )
-        ) : null}
-      </Card>
-    </div>
+                  </Space>
+                </List.Item>
+              )}
+            />
+          </>
+        )
+      ) : null}
+    </Card>
   );
 }
 
@@ -3168,23 +3339,21 @@ function CrashDetail({ id }: { id: string }) {
   const detail = useAsync(() => api<CrashReport>(`crashes/${id}`), [id]);
 
   return (
-    <div className="mt-2 rounded-xl border border-[#e0e8e5] bg-[#f8fbfa] p-3">
-      {detail.loading && !detail.data ? <Loading /> : null}
+    <Card size="small" style={{ background: "#fafafa" }}>
       {detail.error ? (
-        <ErrorLine message={detail.error} onRetry={detail.reload} />
+        <Alert type="error" showIcon message={detail.error} />
       ) : null}
+      {detail.loading && !detail.data ? <Spin /> : null}
       {detail.data ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">{detail.data.message}</p>
-          <p className="text-[11px] text-[#7c918b]">
+        <Space direction="vertical" size={8} style={{ width: "100%" }}>
+          <Typography.Text strong>{detail.data.message}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
             v{detail.data.version} · {detail.data.platform || t("unknown")} ·{" "}
             {formatDate(detail.data.createdAt, lang)}
-          </p>
-          <pre className="max-h-72 overflow-auto rounded-lg bg-[#12211d] p-3 font-mono text-[11px] leading-relaxed text-[#d8f3e9]">
-            {detail.data.stack || t("(no stack)")}
-          </pre>
-        </div>
+          </Typography.Text>
+          <PreBlock>{detail.data.stack || t("(no stack)")}</PreBlock>
+        </Space>
       ) : null}
-    </div>
+    </Card>
   );
 }

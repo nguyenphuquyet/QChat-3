@@ -18,6 +18,7 @@ import {
 import { developerAuthRoutes } from "./auth";
 import { prismaDeveloperAuth } from "./auth-store";
 import { adminRoutes } from "./admin/routes";
+import { adminDataRoutes } from "./admin/data";
 import { prismaAdminStore } from "./admin/prisma-store";
 import { analyticsRoutes } from "./analytics/routes";
 import { prismaAnalyticsStore } from "./analytics/prisma-store";
@@ -143,4 +144,5 @@ export const v1Routes: readonly V1Route[] = [
   ...crashRoutes(crashStore, resolveCrashCaller),
   ...auditRoutes(auditStore),
   ...adminRoutes(adminStore),
+  ...adminDataRoutes(),
 ];

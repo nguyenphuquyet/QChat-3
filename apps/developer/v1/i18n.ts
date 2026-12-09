@@ -188,6 +188,7 @@ const VI: Record<string, string> = {
   "Build cancelled.": "Đã huỷ build.",
   "Build re-queued.": "Đã đưa build vào hàng đợi lại.",
   "Build detail": "Chi tiết build",
+  Close: "Đóng",
   Started: "Bắt đầu",
   Finished: "Kết thúc",
   Artifact: "Sản phẩm",
@@ -232,6 +233,9 @@ const VI: Record<string, string> = {
   "Rolled back.": "Đã quay lại phiên bản trước.",
   "Roll {channel} back to {version}?": "Quay kênh {channel} về {version}?",
   "the previous version": "phiên bản trước",
+  "The current version stays on disk; only the channel pointer moves.":
+    "Phiên bản hiện tại vẫn còn trên đĩa; chỉ con trỏ kênh thay đổi.",
+  "Why roll back?": "Vì sao quay lại?",
   day: "ngày",
 
   /* Permissions */

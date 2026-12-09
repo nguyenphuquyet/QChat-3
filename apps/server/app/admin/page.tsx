@@ -1,6 +1,6 @@
 export const metadata = {
   title: "QChat Admin",
-  description: "Operator console for QChat Mini Apps",
+  description: "Bảng điều khiển quản trị QChat",
 };
 
 export { default } from "../../../admin/v1/console";
