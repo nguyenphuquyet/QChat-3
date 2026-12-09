@@ -498,7 +498,7 @@ final class WechatAudio {
             if let value = args["coverImgUrl"] as? String { coverImgUrl = value }
             if let value = args["description"] as? String { description = value }
             if let value = args["referrerPolicy"] as? String { referrerPolicy = value }
-            if let number = number(args["startTime"]) { player.startMs = max(0, number) }
+            if let number = number(args["startTime"]) { player.startMs = max(0, number * 1000) }
             if let number = number(args["playbackRate"]) {
                 player.playbackRate = min(max(number, 0.5), 2)
             }
@@ -517,7 +517,7 @@ final class WechatAudio {
             case "pause":
                 player.pause()
             case "seek":
-                player.seek(number(args["currentTime"]) ?? 0)
+                player.seek(max(0, number(args["currentTime"]) ?? 0) * 1000)
             case "stop":
                 active = false
                 player.stop()
@@ -542,7 +542,7 @@ final class WechatAudio {
                 title = firstNonEmpty(args["name"] as? String, args["title"] as? String)
                 singer = args["singer"] as? String ?? ""
                 coverImgUrl = args["coverImgUrl"] as? String ?? ""
-                player.startMs = max(0, number(args["startTime"]) ?? 0)
+                player.startMs = max(0, number(args["startTime"]) ?? 0) * 1000
                 player.paused = false
                 player.pendingPlay = true
                 active = true
@@ -562,7 +562,14 @@ final class WechatAudio {
         }
 
         func statePayload() -> [String: Any] {
+            // The Base Library exposes background audio in seconds, while the
+            // shared player stores milliseconds; convert at this boundary.
             var result = player.state()
+            for key in ["startTime", "currentTime", "duration", "buffered"] {
+                if let value = result[key] as? Double {
+                    result[key] = value / 1000
+                }
+            }
             result["title"] = title
             result["epname"] = epname
             result["singer"] = singer

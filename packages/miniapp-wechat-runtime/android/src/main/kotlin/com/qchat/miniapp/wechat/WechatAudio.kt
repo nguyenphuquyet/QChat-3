@@ -442,7 +442,7 @@ internal class WechatAudio(
         if (args.has("coverImgUrl")) background.coverImgUrl = args.optString("coverImgUrl")
         if (args.has("description")) background.description = args.optString("description")
         if (args.has("startTime")) {
-            background.startMs = args.optLong("startTime", 0L).coerceAtLeast(0L)
+            background.startMs = secondsToMilliseconds(args.optDouble("startTime", 0.0))
         }
         if (args.has("playbackRate")) {
             background.playbackRate = args.optDouble("playbackRate", 1.0).coerceIn(0.5, 2.0)
@@ -470,11 +470,11 @@ internal class WechatAudio(
             .put("singer", background.singer)
             .put("coverImgUrl", background.coverImgUrl)
             .put("description", background.description)
-            .put("startTime", background.startMs)
-            .put("currentTime", position)
-            .put("duration", duration)
+            .put("startTime", background.startMs / 1000.0)
+            .put("currentTime", position / 1000.0)
+            .put("duration", duration / 1000.0)
             .put("paused", background.paused)
-            .put("buffered", background.bufferedMs)
+            .put("buffered", background.bufferedMs / 1000.0)
             .put("playbackRate", background.playbackRate)
             .put("referrerPolicy", background.referrerPolicy)
     }
@@ -537,7 +537,7 @@ internal class WechatAudio(
         when (args.optString("operationType")) {
             "play" -> playBackground()
             "pause" -> pauseBackground()
-            "seek" -> seekBackground(args.optLong("currentTime", 0L))
+            "seek" -> seekBackground(secondsToMilliseconds(args.optDouble("currentTime", 0.0)))
             "stop" -> stopBackground()
             else -> return fail(api, "parameter error")
         }
@@ -643,7 +643,7 @@ internal class WechatAudio(
                 )
                 background.singer = args.optString("singer")
                 background.coverImgUrl = args.optString("coverImgUrl")
-                background.startMs = args.optLong("startTime", 0L).coerceAtLeast(0L)
+                background.startMs = secondsToMilliseconds(args.optDouble("startTime", 0.0))
                 background.paused = false
                 background.pendingPlay = true
                 loadBackground()
