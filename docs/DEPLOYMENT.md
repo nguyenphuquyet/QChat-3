@@ -335,6 +335,29 @@ name. Backup `backups/qchat-20261209-093142-pre-43e039f.dump`, rollback image
 `{"ok":true}`, `/developer` answers `200`, and the served chunk contains the new
 form hint.
 
+Later on 2026-12-09 the checkout moved to `f9f1751` and the stack to
+`qchat-backend:20261209-f9f1751` for two-way voice/video calls (`f9f1751`). The
+mobile app now keeps one call in a global `CallController` painted by a
+`CallHost` overlay mounted in `WidgetsApp.router`'s builder, so an incoming call
+rings on any screen, the caller can minimise and restore it, a video call can be
+answered with voice only, and the active call can switch to voice or flip the
+camera. The realtime worker's `call:offer` now carries `conversationId` so the
+callee can resolve the caller, and it relays only between the two members of a
+`DIRECT` conversation; end reasons (`REJECTED`, `BUSY`, `CANCELED`, `ENDED`,
+`FAILED`, `TIMEOUT`) travel in `data`. Server and realtime share the same image,
+so one build covers both. No Prisma migration ran and the schema did not change;
+the rollback image is `qchat-backend:20261209-43e039f`. Backups taken first:
+`backups/pre-call-20261209-180206.sql.gz` (plain SQL, gzip-tested) and
+`.env` copy `backups/env-pre-call-20261209-180206`. `qchat-server-1` and
+`qchat-realtime-1` are up on the new tag, `https://chat.nguyenphuquyet.online/api/health`
+returns `{"ok":true}`, `/admin` and `/developer` answer `200`, `pnpm typecheck`
+passes and the Flutter call-overlay tests pass 8/8. The follow-up `ff93958`
+guards against a cancel that lands while the microphone or camera is still
+opening; it is mobile-only, so the checkout was fast-forwarded to `ff93958`
+without rebuilding the image. Real WebRTC media and the ringing flow still need
+a device; calls to a backgrounded or killed app need push plus
+CallKit/ConnectionService, which are not implemented.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
