@@ -1,10 +1,10 @@
 name: Flutter app
 # Build and test on GitHub runners; no local build is required.
 #
-# macOS minutes cost 10x, so the iOS jobs run only when the change can alter the
-# iOS binary: the app's Dart code, its own iOS project, its pubspec, the local
-# packages it embeds, or this workflow. Android-only and test-only edits skip
-# them. Use "Run workflow" (workflow_dispatch) to force them.
+# iOS builds run for every change that reaches this workflow (any file under
+# apps/mobile, the embedded WeChat runtime, or the workflow itself). macOS
+# minutes cost 10x, but the owner wants the iOS artefact on every mobile push.
+# Use "Run workflow" (workflow_dispatch) to force a build without a new commit.
 
 on:
   push:
@@ -31,47 +31,6 @@ env:
   FLUTTER_VERSION: '3.47.7'
 
 jobs:
-  changes:
-    name: Detect iOS changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ios: ${{ steps.detect.outputs.ios }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - id: detect
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$EVENT" = "pull_request" ]; then
-            BASE_SHA="$BASE"
-          else
-            BASE_SHA="$BEFORE"
-          fi
-          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A Dart-only change still changes the binary a phone installs, so
-          # `apps/mobile/lib` counts as an iOS change; `android/` and `test/` do
-          # not. The local packages the app embeds and this workflow file do.
-          IOS_PATHS='^(apps/mobile/(lib|ios|assets|tool)/|apps/mobile/pubspec\.(yaml|lock)$|packages/miniapp-wechat-runtime/(android|ios)/|\.github/workflows/flutter\.yml$)'
-          if git diff --name-only "$BASE_SHA" "$HEAD" | grep -Eq "$IOS_PATHS"; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
-
   checks:
     name: Analyze and test
     runs-on: ubuntu-latest
@@ -291,8 +250,7 @@ jobs:
 
   ios-simulator:
     name: Build iOS Simulator app
-    needs: [checks, changes]
-    if: needs.changes.outputs.ios == 'true'
+    needs: checks
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
@@ -387,8 +345,7 @@ jobs:
 
   ios:
     name: Build unsigned iOS IPA
-    needs: [checks, changes]
-    if: needs.changes.outputs.ios == 'true'
+    needs: checks
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
