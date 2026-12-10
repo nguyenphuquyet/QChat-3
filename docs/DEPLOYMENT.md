@@ -513,6 +513,16 @@ are 200, every shared path (`/u/`, `/chat/`, `/group/`, `/g/`,
 `qchat://` link, and an unknown path answers 404. The rollback image is
 `qchat-backend:20261209-4699ab8`.
 
+The same day, image `qchat-backend:20261210-e4e2c02` (commit `e4e2c02`) dropped
+the OS-level half: the Android `autoVerify` filter, the iOS associated-domain
+entitlement, `next.config.ts`, the `/.well-known/*` route handlers and the two
+signing variables are gone, because the CI signing identity cannot verify them.
+Deployed without a new migration (`migrate` exit 0, `server` healthy).
+Verification: `/api/health` is `{"ok":true}`, every shared path still answers 200
+with its `qchat://` link, `/.well-known/assetlinks.json` and
+`/.well-known/apple-app-site-association` now answer 404, and an unknown path
+still answers 404. The rollback image is `qchat-backend:20261210-4ff39f2`.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
