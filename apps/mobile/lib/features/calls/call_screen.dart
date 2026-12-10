@@ -656,11 +656,13 @@ class _SelfPreview extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xff1f2c39),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x59ffffff), width: 1.4),
+            // No hairline: the dark drop shadow is what lifts the preview off
+            // the call background. An outline paints four white segments that
+            // read as stray lines around the frame.
             boxShadow: const [
               BoxShadow(
-                color: Color(0x59000000),
-                blurRadius: 16,
+                color: Color(0x73000000),
+                blurRadius: 18,
                 offset: Offset(0, 6),
               ),
             ],
