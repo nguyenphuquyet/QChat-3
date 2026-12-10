@@ -31,6 +31,16 @@ curl --fail https://chat.nguyenphuquyet.online/api/health
 chạy thường trực. `migrate` và `storage-init` hiện `Exited (0)` sau khi hoàn thành
 là bình thường. Khi tắt QChat, domain có thể trả lỗi 502 qua proxy.
 
+Build trên VPS dùng chung ổ đĩa 48 GB với dữ liệu Docker, và cache build của
+BuildKit từng chiếm tới ~16 GB. Nếu `docker compose … build` dừng với
+`no space left on device`, giải phóng cache rồi build lại (image đang chạy không
+bị ảnh hưởng):
+
+```sh
+docker builder prune -af
+df -h /
+```
+
 Không dùng `down -v`: tùy chọn `-v` xóa các volume chứa database và file.
 `restart` không nạp lại thay đổi trong `.env`. Sau khi sửa biến môi trường của
 API/realtime, dùng:
@@ -522,6 +532,35 @@ Verification: `/api/health` is `{"ok":true}`, every shared path still answers 20
 with its `qchat://` link, `/.well-known/assetlinks.json` and
 `/.well-known/apple-app-site-association` now answer 404, and an unknown path
 still answers 404. The rollback image is `qchat-backend:20261210-4ff39f2`.
+
+## Next.js upgrades
+
+`next build` refuses to run when the installed Next.js is affected by a published
+security advisory; the message points at `next upgrade --agent=security`. The
+repository pins an exact version in `package.json`, so the fix is an explicit
+bump:
+
+```sh
+pnpm add -w next@<version>   # from the workspace root
+pnpm install --frozen-lockfile
+pnpm db:generate && pnpm typecheck && pnpm test
+pnpm build
+```
+
+`apps/server/next.config.ts` sets `experimental.agentUpgrade = "security"` so the
+check keeps running on every build instead of silently accepting an old release.
+CI and Docker builds are not blocked by the advisory (only an interactive local
+`next build` is), which is why a version bump can ship separately from a feature.
+
+Deployed on 2026-12-10 as image `qchat-backend:20261210-b314212` (merge commit
+`b314212`, Next.js 16.4.2 → 16.5.1). No migration. `server` boots with
+`▲ Next.js 16.5.1`, `/api/health` is `{"ok":true}`, `/admin`, `/developer` and the
+shared landing pages are 200, `/.well-known/*` and unknown paths are 404. The
+rollback image is `qchat-backend:20261210-e4e2c02`.
+
+The first attempt on this VPS failed at image export with `no space left on
+device`: BuildKit's cache had grown to 16 GB on a 48 GB disk. `docker builder
+prune -af` freed it (see the note at the top) and the rebuild succeeded.
 
 ## Original standalone TLS example
 
