@@ -68,7 +68,7 @@ void main() {
     }
   });
 
-  test('MainActivity answers the qchat scheme and the https App Link', () {
+  test('MainActivity answers the qchat scheme and claims no https link', () {
     final body = readManifest();
     final activity = RegExp(
       r'<activity[\s\S]*?android:name="\.MainActivity"[\s\S]*?</activity>',
@@ -85,35 +85,14 @@ void main() {
     expect(custom.single, contains('android.intent.category.BROWSABLE'));
     expect(custom.single, contains('android.intent.category.DEFAULT'));
 
-    final appLink = filters.firstWhere(
-      (filter) => filter.contains('android:scheme="https"'),
-    );
-    expect(appLink, contains('android:autoVerify="true"'));
+    // Only `qchat://` opens the app. The https pages stay in the browser with
+    // their "open in QChat" button because a verified App Link needs a stable
+    // release signature, which the CI build does not have.
     expect(
-      appLink,
-      contains('android:host="chat.nguyenphuquyet.online"'),
+      filters.where((filter) => filter.contains('android:scheme="https"')),
+      isEmpty,
+      reason: 'no App Link filter should claim the QChat domain',
     );
-    for (final prefix in [
-      '/u/',
-      '/chat/',
-      '/group/',
-      '/g/',
-      '/miniapp/',
-      '/miniApps/',
-      '/pay/',
-      '/moments',
-      '/scan',
-      '/settings',
-      '/profile',
-      '/friends',
-      '/stickers',
-      '/media/',
-    ]) {
-      expect(
-        appLink,
-        contains('android:pathPrefix="$prefix"'),
-        reason: 'the App Link filter covers $prefix',
-      );
-    }
+    expect(body, isNot(contains('android:autoVerify')));
   });
 }

@@ -24,9 +24,9 @@ import {
 } from "../../src/services/deep-links";
 
 /// Every shared link (`/u/…`, `/chat/…`, `/pay/…`) lands here. The app parses
-/// the same grammar in `deep_link.dart`; this page is what a browser shows when
-/// the OS did not hand the link to the app, and it always offers the
-/// `qchat://` URL, which needs no domain verification.
+/// the same grammar in `deep_link.dart`; this page is what a browser shows,
+/// because only `qchat://` is registered with the operating system, and it
+/// always offers that URL, which needs no domain verification.
 export const dynamic = "force-dynamic";
 
 type PageProps = {

@@ -3,11 +3,12 @@
 /// The app answers two link forms and both lead to the same screens:
 ///
 /// * `qchat://user/<qchatId>`, the scheme the QR codes carry. It always works,
-///   because it needs neither a domain nor an app signature.
+///   because it needs neither a domain nor an app signature, and it is the only
+///   scheme the Android and iOS builds register.
 /// * `https://chat.nguyenphuquyet.online/u/<qchatId>`, a page somebody can paste
-///   into a chat or a browser. Android App Links and iOS Universal Links hand it
-///   to the app when it is installed; the page itself offers the download when
-///   it is not.
+///   into a chat or a browser. The page offers the same `qchat://` URL in a
+///   button; the parser accepts the https form too, so a link copied from that
+///   page still resolves inside the app.
 ///
 /// The parser is pure Dart and knows nothing about the router, so the link
 /// grammar is testable without a phone. `main.dart` runs the result through

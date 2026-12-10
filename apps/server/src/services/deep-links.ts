@@ -2,12 +2,12 @@
 ///
 /// `apps/mobile/lib/core/links/deep_link.dart` is the app half: it turns both
 /// `qchat://…` and an https page into a route. The server repeats the https half
-/// here for two reasons:
+/// here because a shared link usually reaches a browser first:
 ///
-/// * a browser that does not hand the page to the app still shows what the link
-///   opens, plus the download links, instead of a 404;
-/// * the same page can offer the `qchat://` URL, which works even when the
-///   domain is not verified for App Links.
+/// * the browser shows what the link opens, plus the download links, instead of
+///   a 404;
+/// * the page offers the `qchat://` URL, the only scheme the app registers, so
+///   one tap opens the app on any build.
 ///
 /// `tests/deep-links.test.ts` pins both halves to the same shapes, so a new
 /// destination is added once and fails loudly when the two drift.

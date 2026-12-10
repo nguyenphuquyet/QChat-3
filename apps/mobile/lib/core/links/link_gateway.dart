@@ -2,8 +2,9 @@
 ///
 /// Android delivers them twice: once as the launch intent of a cold start, and
 /// again through `onNewIntent` while the activity is alive (`singleTop`). iOS
-/// delivers them through the scene delegate, and a Universal Link arrives as a
-/// browsing `NSUserActivity` instead of a URL context. `MainActivity.kt` and
+/// delivers them through the scene delegate. `qchat://` is the only scheme the
+/// builds register; a browsing `NSUserActivity` is accepted too, for a build
+/// that one day claims the domain as a Universal Link. `MainActivity.kt` and
 /// `SceneDelegate.swift` normalise all of that into one method channel:
 ///
 /// * `initialLink` — asked once, answers the link that launched the app;

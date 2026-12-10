@@ -1,12 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveDeepLink } from "../apps/server/src/services/deep-links";
-import {
-  androidAssetLinks,
-  androidCertFingerprints,
-  appleAppSiteAssociation,
-  universalLinkPaths,
-} from "../apps/server/src/services/app-links";
 
 const origin = "https://chat.nguyenphuquyet.online";
 
@@ -96,82 +90,4 @@ test("an id cannot climb out of its path", () => {
   assert.equal(target("/u/.."), null);
   assert.equal(target("/u/a%2Fb"), null);
   assert.equal(target("/chat/%2e%2e"), null);
-});
-
-test("both well-known files claim nothing without signing variables", () => {
-  const saved = {
-    sha: process.env.ANDROID_APP_LINK_SHA256,
-    team: process.env.APPLE_TEAM_ID,
-  };
-  delete process.env.ANDROID_APP_LINK_SHA256;
-  delete process.env.APPLE_TEAM_ID;
-  try {
-    assert.deepEqual(androidAssetLinks(), []);
-    const aasa = appleAppSiteAssociation();
-    assert.deepEqual(aasa.applinks.details, []);
-  } finally {
-    if (saved.sha === undefined) delete process.env.ANDROID_APP_LINK_SHA256;
-    else process.env.ANDROID_APP_LINK_SHA256 = saved.sha;
-    if (saved.team === undefined) delete process.env.APPLE_TEAM_ID;
-    else process.env.APPLE_TEAM_ID = saved.team;
-  }
-});
-
-test("fingerprints are normalised and several may be listed", () => {
-  const saved = process.env.ANDROID_APP_LINK_SHA256;
-  const hex = "ab".repeat(32);
-  const other = "cd".repeat(32);
-  process.env.ANDROID_APP_LINK_SHA256 = `${hex}, ${other} not-a-fingerprint`;
-  try {
-    const fingerprints = androidCertFingerprints();
-    assert.deepEqual(fingerprints, [
-      "AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB",
-      "CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD:CD",
-    ]);
-    const assetLinks = androidAssetLinks();
-    assert.equal(assetLinks.length, 1);
-    assert.equal(
-      assetLinks[0].target.package_name,
-      "com.nguyenphuquyet.chat",
-    );
-    assert.equal(assetLinks[0].target.sha256_cert_fingerprints.length, 2);
-  } finally {
-    if (saved === undefined) delete process.env.ANDROID_APP_LINK_SHA256;
-    else process.env.ANDROID_APP_LINK_SHA256 = saved;
-  }
-});
-
-test("the Apple file names the team and every shared path", () => {
-  const saved = process.env.APPLE_TEAM_ID;
-  process.env.APPLE_TEAM_ID = "ABCDE12345";
-  try {
-    const aasa = appleAppSiteAssociation();
-    const details = aasa.applinks.details;
-    assert.equal(details.length, 1);
-    assert.deepEqual(details[0].appIDs, [
-      "ABCDE12345.com.nguyenphuquyet.chat",
-    ]);
-    const paths: string[] = details[0].components.map(
-      (component) => component["/"],
-    );
-    const expected: string[] = [...universalLinkPaths];
-    assert.deepEqual(paths, expected);
-    for (const path of expected) {
-      assert.ok(paths.includes(path), `the Apple file covers ${path}`);
-    }
-  } finally {
-    if (saved === undefined) delete process.env.APPLE_TEAM_ID;
-    else process.env.APPLE_TEAM_ID = saved;
-  }
-});
-
-test("an invalid team id claims no app instead of a broken appID", () => {
-  const saved = process.env.APPLE_TEAM_ID;
-  process.env.APPLE_TEAM_ID = "not-a-team";
-  try {
-    assert.deepEqual(appleAppSiteAssociation().applinks.details, []);
-  } finally {
-    if (saved === undefined) delete process.env.APPLE_TEAM_ID;
-    else process.env.APPLE_TEAM_ID = saved;
-  }
 });

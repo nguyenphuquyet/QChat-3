@@ -3,10 +3,12 @@ import UIKit
 
 /// The links the operating system hands the app on iOS.
 ///
-/// With a scene manifest (see `Info.plist`) iOS delivers them through the scene
-/// delegate: a custom scheme arrives as a URL context, a Universal Link arrives
-/// as a browsing `NSUserActivity`. Both are normalised into the same
-/// `qchat/links` channel Android uses, with the same two calls:
+/// With a scene manifest (see `Info.plist`) iOS delivers a custom scheme as a
+/// URL context. `qchat://` is the only scheme the app registers, so that is the
+/// path every link takes; a browsing `NSUserActivity` is still accepted, for a
+/// build that one day claims the domain as a Universal Link. Both are
+/// normalised into the same `qchat/links` channel Android uses, with the same
+/// two calls:
 ///
 /// * `initialLink` — asked once by `link_gateway.dart`, answers the link that
 ///   launched the app;

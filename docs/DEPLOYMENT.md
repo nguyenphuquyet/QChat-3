@@ -469,51 +469,34 @@ QChat answers two link forms that lead to the same screens:
 
 The app half lives in `apps/mobile/lib/core/links/deep_link.dart`; a link is
 gated on the session like a push tap, so a cold start restores the account
-first. `qchat://` needs no server support and is the form the QR codes carry.
+first. `qchat://` is the **only** scheme the builds register — Android
+`MainActivity` has a single `VIEW`/`BROWSABLE` filter for it, iOS lists it in
+`CFBundleURLTypes` — and it is the form the QR codes carry. It needs no server
+support and no signing identity, so it works on every build.
 
-The https half is served by the Next app:
+The https pages are ordinary web pages, served by the Next app at
+`app/[...rest]/page.tsx`: each shared path renders a landing page with
+**Mở trong QChat** (the matching `qchat://…` URL), the download links from the
+admin console, and a 404 for anything that is not a QChat destination. A browser
+stays in the browser; it is the user who taps the button that opens the app.
 
-* `next.config.ts` rewrites `/.well-known/assetlinks.json` and
-  `/.well-known/apple-app-site-association` to route handlers under
-  `app/api/well-known/`, because Next does not route dot-folders inside `app/`.
-* `app/[...rest]/page.tsx` renders a landing page for every shared link, with
-  **Mở trong QChat** (`qchat://…`), the download links from the admin console,
-  and a 404 for anything that is not a QChat destination.
-* `src/services/app-links.ts` builds both well-known files from the environment.
-
-Two private variables enable OS-level link handling:
-
-```sh
-# Fingerprints of the Android release signing key, e.g.
-# AB:CD:… (one or more, comma-separated). `keytool -list -v -keystore …`.
-ANDROID_APP_LINK_SHA256=
-# Apple team id of the signing certificate (ABCDE12345).
-APPLE_TEAM_ID=
-```
-
-With either unset the well-known file is still valid but claims no app: the
-https link opens this landing page in the browser, and `qchat://` keeps working.
-Both files are cached for five minutes.
+That is deliberate: Android App Links and iOS Universal Links would need
+`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association`
+matching a *stable* release certificate, and the GitHub workflow signs release
+APKs with a per-runner debug keystore and produces an unsigned IPA. Claiming the
+domain without that would fail verification and hide the useful web page, so no
+`autoVerify` filter and no `associated-domains` entitlement ship. If a fixed
+release keystore and an Apple team are ever configured, this is the place to add
+them back.
 
 Verification after deploying:
 
 ```sh
-curl -fsS https://chat.nguyenphuquyet.online/.well-known/assetlinks.json
-curl -fsS https://chat.nguyenphuquyet.online/.well-known/apple-app-site-association
-curl -fsS https://chat.nguyenphuquyet.online/u/<qchatId> | head
-# Android, with the app installed:
-adb shell pm get-app-links com.nguyenphuquyet.chat
+curl -fsS https://chat.nguyenphuquyet.online/u/<qchatId> | grep -o 'qchat://[^"<]*'
+curl -fsS https://chat.nguyenphuquyet.online/miniapp/<appId>?channel=dev | grep -o 'qchat://[^"<]*'
+# Anything that is not a QChat destination answers 404.
+curl -o /dev/null -s -w '%{http_code}\n' https://chat.nguyenphuquyet.online/not-a-link
 ```
-
-**Signing caveat.** Android only verifies the App Link when the installed APK's
-certificate matches `assetlinks.json`, and iOS only accepts the Universal Link
-when the signed app carries the team id. The GitHub workflow currently signs
-release APKs with a per-runner debug keystore and produces an unsigned IPA, so
-out of the box neither OS hands the https link to the app — only `qchat://`
-does. To enable the https half, publish a fixed release keystore, put its
-SHA-256 in `ANDROID_APP_LINK_SHA256`, sign the IPA with the matching Apple team
-and set `APPLE_TEAM_ID`. Reinstalling the app is required after the domain
-association changes.
 
 A `channel=dev` Mini App link opens the store detail with the channel in the
 URL; installing from the dev channel is not implemented yet.
@@ -524,9 +507,7 @@ The feature was deployed on 2026-12-10 as image
 `backups/env-pre-deeplink-20261210-183556`. The deploy needed no migration;
 `migrate` still ran (exit 0), `server` and `realtime` were recreated and report
 healthy. Verification: `/api/health` is `{"ok":true}`, `/admin` and `/developer`
-are 200, `/.well-known/assetlinks.json` answers `[]` and the Apple file answers
-`{"applinks":{"details":[]}}` (both valid-empty because the signing variables are
-still unset), every shared path (`/u/`, `/chat/`, `/group/`, `/g/`,
+are 200, every shared path (`/u/`, `/chat/`, `/group/`, `/g/`,
 `/miniapp/…?channel=dev`, `/pay/`, `/moments`, `/scan`, `/settings/…`,
 `/profile`, `/friends`, `/stickers/…`, `/media/`) answers 200 with the matching
 `qchat://` link, and an unknown path answers 404. The rollback image is

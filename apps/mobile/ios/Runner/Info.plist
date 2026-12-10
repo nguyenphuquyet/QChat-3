@@ -22,9 +22,9 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Qchat</string>
-	<!-- Deep links. `qchat://` is what the QR codes carry and what the OS can
-	     open on every build; the https pages are Universal Links and need the
-	     associated domain in Runner.entitlements. -->
+	<!-- Deep links. `qchat://` is what the QR codes carry and the only scheme
+	     the app registers; the https pages on the QChat domain stay in the
+	     browser and offer this URL in a button. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
