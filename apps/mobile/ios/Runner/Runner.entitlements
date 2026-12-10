@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal Links. iOS opens `https://chat.nguyenphuquyet.online/u/…` in
+	     QChat only when this entitlement is present and the domain serves
+	     `/.well-known/apple-app-site-association` with the team id of the
+	     signing certificate. The custom `qchat://` scheme needs neither, which
+	     is why it works on every build. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:chat.nguyenphuquyet.online</string>
+	</array>
+</dict>
+</plist>

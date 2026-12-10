@@ -36,6 +36,40 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Deep links. `qchat://` is the scheme the QR codes carry and the
+                 one that needs no domain or signature, so it works on every
+                 build. The https filter is an App Link: Android hands the page
+                 to the app once it has verified `/.well-known/assetlinks.json`.
+                 One `<data>` per attribute group; only the scheme count is
+                 limited (see the `<queries>` note below). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="qchat"/>
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="chat.nguyenphuquyet.online"/>
+                <data android:pathPrefix="/u/"/>
+                <data android:pathPrefix="/user/"/>
+                <data android:pathPrefix="/chat/"/>
+                <data android:pathPrefix="/group/"/>
+                <data android:pathPrefix="/g/"/>
+                <data android:pathPrefix="/miniapp/"/>
+                <data android:pathPrefix="/miniApps/"/>
+                <data android:pathPrefix="/pay/"/>
+                <data android:pathPrefix="/moments"/>
+                <data android:pathPrefix="/scan"/>
+                <data android:pathPrefix="/settings"/>
+                <data android:pathPrefix="/profile"/>
+                <data android:pathPrefix="/friends"/>
+                <data android:pathPrefix="/stickers"/>
+                <data android:pathPrefix="/media/"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

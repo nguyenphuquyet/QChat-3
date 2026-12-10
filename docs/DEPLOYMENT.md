@@ -448,6 +448,76 @@ was then deleted. A follow-up build (`4699ab8`) requires an enabled release to
 carry a link, so the app can never receive a row it cannot open. The rollback
 image is `qchat-backend:20261209-f66bc44`.
 
+## Deep links
+
+QChat answers two link forms that lead to the same screens:
+
+| Link | Opens |
+| --- | --- |
+| `qchat://user/<qchatId>` / `https://chat.nguyenphuquyet.online/u/<qchatId>` | profile lookup (`/user?q=…&from=qr`) |
+| `qchat://chat/<id>` / `https://…/chat/<id>` | conversation |
+| `qchat://group/<id>` / `https://…/group/<id>` (also `/g/<id>`) | conversation |
+| `qchat://miniapp/<appId>` / `https://…/miniapp/<appId>` | Mini App store detail; `?channel=dev` is preserved |
+| `qchat://pay/<qchatId>` / `https://…/pay/<qchatId>` | transfer screen with that recipient |
+| `qchat://moments[?authorId=…]` / `https://…/moments[?authorId=…]` | moments feed |
+| `qchat://scan` / `https://…/scan` | QR scanner |
+| `qchat://settings[/<kind>]` / `https://…/settings[/<kind>]` | settings |
+| `qchat://profile` / `https://…/profile` | own profile |
+| `qchat://friends` / `https://…/friends` | friends |
+| `qchat://stickers[/<id>]` / `https://…/stickers[/<id>]` | sticker store |
+| `qchat://media/<id>` / `https://…/media/<id>` | media viewer |
+
+The app half lives in `apps/mobile/lib/core/links/deep_link.dart`; a link is
+gated on the session like a push tap, so a cold start restores the account
+first. `qchat://` needs no server support and is the form the QR codes carry.
+
+The https half is served by the Next app:
+
+* `next.config.ts` rewrites `/.well-known/assetlinks.json` and
+  `/.well-known/apple-app-site-association` to route handlers under
+  `app/api/well-known/`, because Next does not route dot-folders inside `app/`.
+* `app/[...rest]/page.tsx` renders a landing page for every shared link, with
+  **Mở trong QChat** (`qchat://…`), the download links from the admin console,
+  and a 404 for anything that is not a QChat destination.
+* `src/services/app-links.ts` builds both well-known files from the environment.
+
+Two private variables enable OS-level link handling:
+
+```sh
+# Fingerprints of the Android release signing key, e.g.
+# AB:CD:… (one or more, comma-separated). `keytool -list -v -keystore …`.
+ANDROID_APP_LINK_SHA256=
+# Apple team id of the signing certificate (ABCDE12345).
+APPLE_TEAM_ID=
+```
+
+With either unset the well-known file is still valid but claims no app: the
+https link opens this landing page in the browser, and `qchat://` keeps working.
+Both files are cached for five minutes.
+
+Verification after deploying:
+
+```sh
+curl -fsS https://chat.nguyenphuquyet.online/.well-known/assetlinks.json
+curl -fsS https://chat.nguyenphuquyet.online/.well-known/apple-app-site-association
+curl -fsS https://chat.nguyenphuquyet.online/u/<qchatId> | head
+# Android, with the app installed:
+adb shell pm get-app-links com.nguyenphuquyet.chat
+```
+
+**Signing caveat.** Android only verifies the App Link when the installed APK's
+certificate matches `assetlinks.json`, and iOS only accepts the Universal Link
+when the signed app carries the team id. The GitHub workflow currently signs
+release APKs with a per-runner debug keystore and produces an unsigned IPA, so
+out of the box neither OS hands the https link to the app — only `qchat://`
+does. To enable the https half, publish a fixed release keystore, put its
+SHA-256 in `ANDROID_APP_LINK_SHA256`, sign the IPA with the matching Apple team
+and set `APPLE_TEAM_ID`. Reinstalling the app is required after the domain
+association changes.
+
+A `channel=dev` Mini App link opens the store detail with the channel in the
+URL; installing from the dev channel is not implemented yet.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.

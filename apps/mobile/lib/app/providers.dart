@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/links/link_gateway.dart';
 import '../core/network/client.dart';
 import '../core/notifications/push_notifications.dart';
 
@@ -15,6 +16,15 @@ final pushProvider = Provider<PushNotifications>((ref) {
   final push = PushNotifications(ref.read(clientProvider));
   ref.onDispose(push.dispose);
   return push;
+});
+
+/// Deep links: `qchat://…` and the https pages on the QChat domain. The host
+/// forwards them from `MainActivity` and `SceneDelegate`; `main.dart` turns them
+/// into routes.
+final linkGatewayProvider = Provider<LinkGateway>((ref) {
+  final gateway = LinkGateway();
+  ref.onDispose(gateway.dispose);
+  return gateway;
 });
 
 typedef AppPreferences = ({String locale, bool dark, bool startMuted});

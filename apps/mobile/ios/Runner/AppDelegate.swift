@@ -19,6 +19,9 @@ import qchat_miniapp_wechat_runtime
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Deep links: `SceneDelegate` receives them and `LinkBridge` forwards them
+    // on the channel `link_gateway.dart` listens to.
+    LinkBridge.shared.attach(messenger: engineBridge.applicationRegistrar.messenger())
     // The official WeChat runtime is a platform view; Dart creates it from
     // `wechat_runtime_view.dart` after installing a `qchat-miniapp-bundle`.
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "WechatRuntimePlugin") {

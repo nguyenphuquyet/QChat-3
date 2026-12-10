@@ -22,6 +22,22 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Qchat</string>
+	<!-- Deep links. `qchat://` is what the QR codes carry and what the OS can
+	     open on every build; the https pages are Universal Links and need the
+	     associated domain in Runner.entitlements. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.nguyenphuquyet.chat</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>qchat</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

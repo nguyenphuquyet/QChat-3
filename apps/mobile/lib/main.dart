@@ -9,6 +9,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app/providers.dart';
+import 'core/links/deep_link.dart';
+import 'core/links/link_gateway.dart';
 import 'core/network/connection_banner.dart';
 import 'core/design_system/components.dart';
 import 'core/design_system/reference_widgets.dart';
@@ -121,7 +123,12 @@ class _QChatAppState extends ConsumerState<QChatApp>
 
   /// Read once: a flush during `dispose` must not depend on a live `ref`.
   late final MiniAppTelemetry _telemetry = ref.read(miniAppTelemetryProvider);
+  late final LinkGateway _links = ref.read(linkGatewayProvider);
+  StreamSubscription<String>? _linkSubscription;
   String? _pendingConversation;
+
+  /// The route an external link asked for, held until the account is usable.
+  String? _pendingLink;
 
   @override
   void initState() {
@@ -332,7 +339,12 @@ class _QChatAppState extends ConsumerState<QChatApp>
     // A tap that happened while the sign-in screen was up opens once the
     // account is usable.
     client.session.addListener(_flushPushRoute);
+    client.session.addListener(_flushLinkRoute);
     unawaited(push.start());
+    // Deep links start after the router exists: a cold-start link is stored
+    // until the session is restored, and a warm one navigates at once.
+    _linkSubscription = _links.links.listen(_openLink);
+    unawaited(_links.start());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_startup());
     });
@@ -371,11 +383,34 @@ class _QChatAppState extends ConsumerState<QChatApp>
     router.go('/chat/$id');
   }
 
+  /// An `qchat://` or `https://…/u/…` link the operating system delivered.
+  ///
+  /// The route waits for the session: a link tapped from a cold start usually
+  /// arrives before the saved token has been restored, and navigating to
+  /// `/chat/…` while the login screen is up would be replaced by `/home`.
+  void _openLink(String link) {
+    final uri = Uri.tryParse(link);
+    if (uri == null) return;
+    final route = qchatLinkRoute(uri);
+    if (route == null) return;
+    _pendingLink = route;
+    _flushLinkRoute();
+  }
+
+  void _flushLinkRoute() {
+    final route = _pendingLink;
+    if (route == null || ref.read(clientProvider).userId == null) return;
+    _pendingLink = null;
+    router.go(route);
+  }
+
   Future<void> restore() async {
     try {
       if (await ref.read(clientProvider).restore() && mounted) {
         router.go('/home');
         _flushPushRoute();
+        // A link outranks the home screen: it is what the user tapped.
+        _flushLinkRoute();
       }
     } catch (_) {}
   }
@@ -394,6 +429,7 @@ class _QChatAppState extends ConsumerState<QChatApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_telemetry.flush());
+    unawaited(_linkSubscription?.cancel() ?? Future<void>.value());
     router.dispose();
     super.dispose();
   }
