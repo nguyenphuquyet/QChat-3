@@ -518,6 +518,20 @@ association changes.
 A `channel=dev` Mini App link opens the store detail with the channel in the
 URL; installing from the dev channel is not implemented yet.
 
+The feature was deployed on 2026-12-10 as image
+`qchat-backend:20261210-4ff39f2` (commit `4ff39f2`) after taking
+`backups/pre-deeplink-20261210-183556.sql.gz` and a copy of the environment at
+`backups/env-pre-deeplink-20261210-183556`. The deploy needed no migration;
+`migrate` still ran (exit 0), `server` and `realtime` were recreated and report
+healthy. Verification: `/api/health` is `{"ok":true}`, `/admin` and `/developer`
+are 200, `/.well-known/assetlinks.json` answers `[]` and the Apple file answers
+`{"applinks":{"details":[]}}` (both valid-empty because the signing variables are
+still unset), every shared path (`/u/`, `/chat/`, `/group/`, `/g/`,
+`/miniapp/…?channel=dev`, `/pay/`, `/moments`, `/scan`, `/settings/…`,
+`/profile`, `/friends`, `/stickers/…`, `/media/`) answers 200 with the matching
+`qchat://` link, and an unknown path answers 404. The rollback image is
+`qchat-backend:20261209-4699ab8`.
+
 ## Original standalone TLS example
 
 1. Install Docker Engine and Compose on a Linux VPS. Configure DNS names for API/realtime and private media. Restrict database, Redis, MinIO console and service ports to the Docker network.
