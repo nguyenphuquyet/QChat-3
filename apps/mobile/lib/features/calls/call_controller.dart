@@ -95,6 +95,15 @@ class CallController extends ChangeNotifier {
   /// The peer's display name, never empty so the UI has a stable label.
   String get peerLabel => peerName.isEmpty ? 'QChat' : peerName;
 
+  /// How the small self-view must draw the local camera.
+  ///
+  /// A front-camera preview is a mirror, the way every phone shows it, but the
+  /// rear camera is not: mirroring it flips the world (text reads backwards and
+  /// left/right stop matching what the user points at). The remote view is
+  /// never mirrored, because the peer sends the frame they actually see.
+  VideoViewMirrorMode get selfPreviewMirrorMode =>
+      frontCamera ? VideoViewMirrorMode.mirror : VideoViewMirrorMode.off;
+
   /// Start an outgoing call from a direct conversation.
   Future<void> dial(String conversationId, {required bool video}) async {
     if (phase != CallPhase.idle) return;

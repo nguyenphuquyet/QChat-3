@@ -672,7 +672,7 @@ class _SelfPreview extends StatelessWidget {
                 VideoTrackRenderer(
                   track,
                   fit: VideoViewFit.cover,
-                  mirrorMode: VideoViewMirrorMode.mirror,
+                  mirrorMode: controller.selfPreviewMirrorMode,
                 )
               else
                 const Center(

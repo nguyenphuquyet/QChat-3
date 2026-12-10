@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:livekit_client/livekit_client.dart';
 import 'package:qchat/core/network/client.dart';
 import 'package:qchat/features/calls/call_controller.dart';
 import 'package:qchat/features/calls/call_screen.dart';
@@ -143,6 +144,19 @@ void main() {
     });
 
     expect(find.text('Call declined'), findsOneWidget);
+  });
+
+  test('the self view mirrors the front camera and not the rear one', () {
+    final controller = CallController.forTest();
+    addTearDown(controller.dispose);
+
+    // A front-camera preview is mirrored like every phone's selfie preview.
+    expect(controller.frontCamera, isTrue);
+    expect(controller.selfPreviewMirrorMode, VideoViewMirrorMode.mirror);
+
+    // The rear camera shows the world: mirroring it would flip the frame.
+    controller.frontCamera = false;
+    expect(controller.selfPreviewMirrorMode, VideoViewMirrorMode.off);
   });
 
   test('call log payload parses into a record', () {
