@@ -267,124 +267,135 @@ class _AccountStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(38, 18, 38, 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: QChatAvatar(
-              asset: 'assets/branding.png',
-              size: 58,
-              radius: 14,
-              label: 'Q',
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Sign in to QChat',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: qchatInk(context),
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Use the same account as the QChat mobile app.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
-          ),
-          const SizedBox(height: 26),
-          _FieldLabel(text: 'QChat ID or email'),
-          const SizedBox(height: 6),
-          _LoginField(
-            controller: identifier,
-            hint: 'qchat_id or name@example.com',
-            enabled: !busy,
-            icon: 'user',
-            textInputAction: TextInputAction.next,
-            onSubmitted: (_) => passwordFocus.requestFocus(),
-          ),
-          const SizedBox(height: 14),
-          _FieldLabel(text: 'Password'),
-          const SizedBox(height: 6),
-          _LoginField(
-            controller: password,
-            hint: 'Your password',
-            enabled: !busy,
-            icon: 'lock',
-            obscure: obscure,
-            focusNode: passwordFocus,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => onSubmit(),
-            suffix: GestureDetector(
-              onTap: onToggleObscure,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  obscure ? 'Show' : 'Hide',
-                  style: TextStyle(color: QChatColors.green, fontSize: 11.5),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(38, 18, 38, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: QChatAvatar(
+                  asset: 'assets/branding.png',
+                  size: 58,
+                  radius: 14,
+                  label: 'Q',
                 ),
               ),
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 140),
-            alignment: Alignment.topLeft,
-            child: error == null
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 12),
+              const SizedBox(height: 16),
+              Text(
+                'Sign in to QChat',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: qchatInk(context),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Use the same account as the QChat mobile app.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+              ),
+              const SizedBox(height: 26),
+              _FieldLabel(text: 'QChat ID or email'),
+              const SizedBox(height: 6),
+              _LoginField(
+                controller: identifier,
+                hint: 'qchat_id or name@example.com',
+                enabled: !busy,
+                icon: 'user',
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => passwordFocus.requestFocus(),
+              ),
+              const SizedBox(height: 14),
+              _FieldLabel(text: 'Password'),
+              const SizedBox(height: 6),
+              _LoginField(
+                controller: password,
+                hint: 'Your password',
+                enabled: !busy,
+                icon: 'lock',
+                obscure: obscure,
+                focusNode: passwordFocus,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => onSubmit(),
+                suffix: GestureDetector(
+                  onTap: onToggleObscure,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                      error!,
-                      style: const TextStyle(
-                        color: QChatColors.red,
+                      obscure ? 'Show' : 'Hide',
+                      style: TextStyle(
+                        color: QChatColors.green,
                         fontSize: 11.5,
-                        height: 1.35,
                       ),
                     ),
                   ),
-          ),
-          const SizedBox(height: 18),
-          GestureDetector(
-            onTap: busy ? null : onSubmit,
-            child: MouseRegion(
-              cursor: busy
-                  ? SystemMouseCursors.basic
-                  : SystemMouseCursors.click,
-              child: Container(
-                height: 38,
-                decoration: BoxDecoration(
-                  color: busy ? QChatColors.greenDark : QChatColors.green,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Center(
-                  child: busy
-                      ? const QChatSpinner(size: 16, color: QChatColors.white)
-                      : const Text(
-                          'Sign In',
-                          style: TextStyle(
-                            color: QChatColors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
                 ),
               ),
-            ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 140),
+                alignment: Alignment.topLeft,
+                child: error == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          error!,
+                          style: const TextStyle(
+                            color: QChatColors.red,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 18),
+              GestureDetector(
+                onTap: busy ? null : onSubmit,
+                child: MouseRegion(
+                  cursor: busy
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: busy ? QChatColors.greenDark : QChatColors.green,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Center(
+                      child: busy
+                          ? const QChatSpinner(
+                              size: 16,
+                              color: QChatColors.white,
+                            )
+                          : const Text(
+                              'Sign In',
+                              style: TextStyle(
+                                color: QChatColors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Center(
+                child: QtLinkText(
+                  text: 'Scan QR code instead',
+                  fontSize: 12,
+                  color: QChatColors.green,
+                  onTap: busy ? null : onUseQr,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 28),
-          Center(
-            child: QtLinkText(
-              text: 'Scan QR code instead',
-              fontSize: 12,
-              color: QChatColors.green,
-              onTap: busy ? null : onUseQr,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -461,66 +472,71 @@ class _QrStage extends StatelessWidget {
   final VoidCallback onScan;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const SizedBox(height: 34),
-      QChatTooltip(
-        message: 'QR sign-in needs phone approval',
-        placement: TooltipPlacement.bottom,
-        child: GestureDetector(
-          onTap: onScan,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            color: QChatColors.white,
-            child: QrImageView(
-              data: 'qchat://desktop/sign-in',
-              version: QrVersions.auto,
-              size: 180,
-              padding: EdgeInsets.zero,
-              backgroundColor: QChatColors.white,
-              errorCorrectionLevel: QrErrorCorrectLevel.H,
-              embeddedImage: const AssetImage('assets/branding.png'),
-              embeddedImageStyle: const QrEmbeddedImageStyle(
-                size: Size(36, 36),
-              ),
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: QChatColors.black,
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: QChatColors.black,
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Column(
+        children: [
+          const SizedBox(height: 34),
+          QChatTooltip(
+            message: 'QR sign-in needs phone approval',
+            placement: TooltipPlacement.bottom,
+            child: GestureDetector(
+              onTap: onScan,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: QChatColors.white,
+                child: QrImageView(
+                  data: 'qchat://desktop/sign-in',
+                  version: QrVersions.auto,
+                  size: 180,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: QChatColors.white,
+                  errorCorrectionLevel: QrErrorCorrectLevel.H,
+                  embeddedImage: const AssetImage('assets/branding.png'),
+                  embeddedImageStyle: const QrEmbeddedImageStyle(
+                    size: Size(36, 36),
+                  ),
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: QChatColors.black,
+                  ),
+                  dataModuleStyle: const QrDataModuleStyle(
+                    dataModuleShape: QrDataModuleShape.square,
+                    color: QChatColors.black,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 24),
+          GestureDetector(
+            onTap: onScan,
+            child: const Text(
+              'Scan to log in',
+              style: TextStyle(color: QChatColors.green, fontSize: 14),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 42),
+            child: Text(
+              'Open QChat on your phone and scan this code. Phone approval is '
+              'not wired up on desktop yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+            ),
+          ),
+          const Spacer(),
+          QtLinkText(
+            text: 'Sign in with account and password',
+            fontSize: 12.5,
+            color: QChatColors.green,
+            onTap: onUseAccount,
+          ),
+          const SizedBox(height: 32),
+        ],
       ),
-      const SizedBox(height: 24),
-      GestureDetector(
-        onTap: onScan,
-        child: const Text(
-          'Scan to log in',
-          style: TextStyle(color: QChatColors.green, fontSize: 14),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 42),
-        child: Text(
-          'Open QChat on your phone and scan this code. Phone approval is '
-          'not wired up on desktop yet.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
-        ),
-      ),
-      const Spacer(),
-      QtLinkText(
-        text: 'Sign in with account and password',
-        fontSize: 12.5,
-        color: QChatColors.green,
-        onTap: onUseAccount,
-      ),
-      const SizedBox(height: 32),
-    ],
+    ),
   );
 }

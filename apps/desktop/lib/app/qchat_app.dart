@@ -189,7 +189,13 @@ class _MainWindowHostState extends State<_MainWindowHost> {
         onClearChats: () async => widget.model.clearAllChats(),
       ),
     );
-    if (_loggedIn) widget.model.startSync();
+    if (_loggedIn) {
+      widget.model.startSync();
+    } else {
+      // First launch with no session: use the compact login window, exactly
+      // like the dedicated login window, until credentials are accepted.
+      unawaited(QChatWindowService.instance.setLoginLayout());
+    }
   }
 
   @override
