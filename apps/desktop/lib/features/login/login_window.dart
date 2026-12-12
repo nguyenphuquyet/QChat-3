@@ -302,28 +302,29 @@ class _LoginCaptionButtonState extends State<_LoginCaptionButton> {
   bool _hover = false;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _hover = true),
-    onExit: (_) => setState(() => _hover = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: _hover
-              ? (widget.close ? const Color(0xffeeeeee) : qchatHover(context))
-              : QChatColors.transparent,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Center(
-          child: QChatIcon(widget.icon, size: 16, color: qchatMuted(context)),
+  Widget build(BuildContext context) {
+    final tint = widget.close ? const Color(0xffeeeeee) : qchatHover(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 90),
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: _hover ? tint : tint.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Center(
+            child: QChatIcon(widget.icon, size: 16, color: qchatMuted(context)),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AccountStage extends StatelessWidget {

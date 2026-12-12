@@ -26,7 +26,7 @@ class QChatPressable extends StatefulWidget {
     this.hoverColor,
     this.padding = EdgeInsets.zero,
     this.borderRadius = BorderRadius.zero,
-    this.cursor = SystemMouseCursors.click,
+    this.cursor,
     this.behavior = HitTestBehavior.opaque,
   });
 
@@ -40,7 +40,7 @@ class QChatPressable extends StatefulWidget {
   final Color? hoverColor;
   final EdgeInsetsGeometry padding;
   final BorderRadius borderRadius;
-  final MouseCursor cursor;
+  final MouseCursor? cursor;
   final HitTestBehavior behavior;
 
   @override
@@ -50,17 +50,28 @@ class QChatPressable extends StatefulWidget {
 class _QChatPressableState extends State<QChatPressable> {
   bool _hover = false;
 
+  bool get _interactive =>
+      widget.onTap != null ||
+      widget.onDoubleTap != null ||
+      widget.onSecondaryTap != null ||
+      widget.onLongPress != null;
+
   @override
   Widget build(BuildContext context) {
+    // A row that cannot be clicked must not react to the pointer at all.
+    final interactive = _interactive;
+    final hover = widget.hoverColor ?? qchatHover(context);
     final background = widget.selected
         ? (widget.selectedColor ?? QChatColors.green)
-        : _hover
-        ? (widget.hoverColor ?? qchatHover(context))
-        : QChatColors.transparent;
+        : _hover && interactive
+        ? hover
+        : hover.withValues(alpha: 0);
     return MouseRegion(
-      cursor: widget.cursor,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      cursor: interactive
+          ? (widget.cursor ?? SystemMouseCursors.click)
+          : SystemMouseCursors.basic,
+      onEnter: interactive ? (_) => setState(() => _hover = true) : null,
+      onExit: interactive ? (_) => setState(() => _hover = false) : null,
       child: GestureDetector(
         behavior: widget.behavior,
         onTap: widget.onTap,
@@ -236,13 +247,15 @@ class _QChatIconButtonState extends State<QChatIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    final hover = widget.hoverColor ?? qchatHover(context);
     final content = Stack(
       clipBehavior: Clip.none,
       children: [
         MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
+          cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          onEnter: enabled ? (_) => setState(() => _hover = true) : null,
+          onExit: enabled ? (_) => setState(() => _hover = false) : null,
           child: GestureDetector(
             onTap: widget.onTap,
             behavior: HitTestBehavior.opaque,
@@ -252,9 +265,7 @@ class _QChatIconButtonState extends State<QChatIconButton> {
               height: widget.size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _hover && widget.onTap != null
-                    ? (widget.hoverColor ?? qchatHover(context))
-                    : QChatColors.transparent,
+                color: _hover && enabled ? hover : hover.withValues(alpha: 0),
               ),
               child: Center(
                 child: QChatIcon(
@@ -387,22 +398,27 @@ class _QtLinkTextState extends State<QtLinkText> {
   bool _hover = false;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _hover = true),
-    onExit: (_) => setState(() => _hover = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      child: Text(
-        widget.text,
-        style: TextStyle(
-          color: _hover ? widget.color.withValues(alpha: .75) : widget.color,
-          fontSize: widget.fontSize,
-          decoration: TextDecoration.none,
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: enabled ? (_) => setState(() => _hover = true) : null,
+      onExit: enabled ? (_) => setState(() => _hover = false) : null,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Text(
+          widget.text,
+          style: TextStyle(
+            color: enabled && _hover
+                ? widget.color.withValues(alpha: .75)
+                : widget.color,
+            fontSize: widget.fontSize,
+            decoration: TextDecoration.none,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

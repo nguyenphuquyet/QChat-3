@@ -172,6 +172,7 @@ class _FavoritesTabState extends State<_FavoritesTab> {
   Widget build(BuildContext context) {
     final selected = widget.selected;
     final color = selected ? QChatColors.white : qchatInk(context);
+    final tint = qchatHover(context).withValues(alpha: .55);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -184,9 +185,7 @@ class _FavoritesTabState extends State<_FavoritesTab> {
           height: 42,
           color: selected
               ? QChatColors.green
-              : _hover
-              ? qchatHover(context).withValues(alpha: .55)
-              : QChatColors.transparent,
+              : (_hover ? tint : tint.withValues(alpha: 0)),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [

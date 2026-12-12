@@ -154,6 +154,7 @@ class _ConversationTileState extends State<_ConversationTile> {
     final secondary = selected
         ? QChatColors.white.withValues(alpha: .78)
         : qchatMuted(context);
+    final tint = qchatHover(context).withValues(alpha: .6);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -166,9 +167,7 @@ class _ConversationTileState extends State<_ConversationTile> {
           height: 73,
           color: selected
               ? QChatColors.green
-              : _hover
-              ? qchatHover(context).withValues(alpha: .6)
-              : QChatColors.transparent,
+              : (_hover ? tint : tint.withValues(alpha: 0)),
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
           child: Row(
             children: [

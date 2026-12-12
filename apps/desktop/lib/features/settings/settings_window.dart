@@ -88,58 +88,35 @@ class _SettingsWindowState extends State<SettingsWindow> {
         borderRadius: BorderRadius.circular(9),
         child: ColoredBox(
           color: qchatSurface(context),
-          child: Stack(
+          child: Column(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SettingsNav(
-                    panel: _panel,
-                    onChanged: (value) {
-                      setState(() => _panel = value);
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                    },
-                  ),
-                  Expanded(
-                    child: Stack(
-                      children: [
-                        CupertinoScrollbar(
-                          controller: _scroll,
-                          thumbVisibility: true,
-                          child: SingleChildScrollView(
-                            controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(32, 48, 30, 26),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 520),
-                              child: _panelBody(),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: 14,
-                          top: 12,
-                          child: QChatIconButton(
-                            icon: 'close',
-                            tooltip: 'Close',
-                            iconSize: 17,
-                            onTap: QChatWindowService.instance.close,
-                          ),
-                        ),
-                      ],
+              _SettingsHeader(onClose: QChatWindowService.instance.close),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SettingsNav(
+                      panel: _panel,
+                      onChanged: (value) {
+                        setState(() => _panel = value);
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                      },
                     ),
-                  ),
-                ],
-              ),
-              Positioned(
-                left: 0,
-                top: 0,
-                right: 52,
-                height: 34,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (_) =>
-                      QChatWindowService.instance.startDragging(),
-                  child: const SizedBox.expand(),
+                    Expanded(
+                      child: CupertinoScrollbar(
+                        controller: _scroll,
+                        thumbVisibility: true,
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          padding: const EdgeInsets.fromLTRB(30, 20, 28, 26),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: _panelBody(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1450,10 +1427,18 @@ class _SettingsNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: 198,
-    color: qchatDark(context)
-        ? const Color(0xff1f1f1f)
-        : const Color(0xfff6f6f6),
-    padding: const EdgeInsets.only(top: 46),
+    decoration: BoxDecoration(
+      color: qchatDark(context)
+          ? const Color(0xff1f1f1f)
+          : const Color(0xfff6f6f6),
+      border: Border(
+        right: BorderSide(
+          color: qchatLine(context).withValues(alpha: .7),
+          width: .6,
+        ),
+      ),
+    ),
+    padding: const EdgeInsets.only(top: 8),
     child: Column(
       children: [
         for (final item in _items)
@@ -1464,6 +1449,51 @@ class _SettingsNav extends StatelessWidget {
             onTap: () => onChanged(item.$1),
           ),
         const Spacer(),
+      ],
+    ),
+  );
+}
+
+/// Window header: title, drag handle and the close button. The settings window
+/// is a native window without a system caption (`TitleBarStyle.hidden`), so
+/// without this bar it had nothing at the top to identify or move it.
+class _SettingsHeader extends StatelessWidget {
+  const _SettingsHeader({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 46,
+    padding: const EdgeInsets.only(left: 20, right: 8),
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(
+          color: qchatLine(context).withValues(alpha: .7),
+          width: .6,
+        ),
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: (_) => QChatWindowService.instance.startDragging(),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Settings',
+                style: TextStyle(
+                  color: qchatInk(context),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+        QChatIconButton(icon: 'close', iconSize: 16, size: 30, onTap: onClose),
       ],
     ),
   );
@@ -1492,6 +1522,7 @@ class _SettingsNavItemState extends State<_SettingsNavItem> {
   @override
   Widget build(BuildContext context) {
     final selected = widget.selected;
+    final tint = qchatHover(context);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -1504,9 +1535,7 @@ class _SettingsNavItemState extends State<_SettingsNavItem> {
           height: 42,
           color: selected
               ? QChatColors.green
-              : _hover
-              ? qchatHover(context)
-              : QChatColors.transparent,
+              : (_hover ? tint : tint.withValues(alpha: 0)),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
@@ -1648,10 +1677,7 @@ class _SettingsRow extends StatelessWidget {
               ],
             ),
     );
-    return QChatPressable(
-      hoverColor: qchatHover(context).withValues(alpha: .4),
-      child: content,
-    );
+    return content;
   }
 
   Widget _label(BuildContext context) => Text(

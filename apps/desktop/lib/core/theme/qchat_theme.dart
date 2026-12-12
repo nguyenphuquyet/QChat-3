@@ -102,6 +102,12 @@ Color qchatMuted(BuildContext context) => qchatMutedOf(qchatDark(context));
 Color qchatSecondary(BuildContext context) =>
     qchatDark(context) ? QChatColors.darkSecondary : QChatColors.secondary;
 Color qchatLine(BuildContext context) => qchatLineOf(qchatDark(context));
+
+/// Hover tints are always animated from the same colour at alpha 0
+/// (`hover.withValues(alpha: 0)`), never from [QChatColors.transparent].
+/// `AnimatedContainer` lerps every channel including alpha, so fading from
+/// `0x00000000` to a light tint passes through translucent black and shows up
+/// as a dark flash when the pointer enters or leaves a row.
 Color qchatHover(BuildContext context) => qchatHoverOf(qchatDark(context));
 Color qchatFill(BuildContext context) => qchatFillOf(qchatDark(context));
 Color qchatCanvas(BuildContext context) =>

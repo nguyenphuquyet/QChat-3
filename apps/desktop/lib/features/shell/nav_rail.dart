@@ -206,6 +206,9 @@ class _RailItemState extends State<_RailItem> {
   Widget build(BuildContext context) {
     final active = widget.selected || widget.highlight;
     final color = active ? QChatColors.green : qchatSecondary(context);
+    final tint = qchatDark(context)
+        ? QChatColors.white.withValues(alpha: .06)
+        : QChatColors.black.withValues(alpha: .035);
     return QChatTooltip(
       message: widget.label,
       placement: TooltipPlacement.right,
@@ -221,11 +224,7 @@ class _RailItemState extends State<_RailItem> {
             height: 46,
             margin: const EdgeInsets.symmetric(vertical: 3),
             decoration: BoxDecoration(
-              color: _hover
-                  ? (qchatDark(context)
-                        ? QChatColors.white.withValues(alpha: .06)
-                        : QChatColors.black.withValues(alpha: .035))
-                  : QChatColors.transparent,
+              color: _hover ? tint : tint.withValues(alpha: 0),
               borderRadius: BorderRadius.circular(7),
             ),
             child: Stack(

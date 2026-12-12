@@ -208,6 +208,7 @@ class _ContactRowState extends State<_ContactRow> {
     final contact = widget.contact;
     final selected = widget.selected;
     final ink = selected ? QChatColors.white : qchatInk(context);
+    final tint = qchatHover(context).withValues(alpha: .55);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -220,9 +221,7 @@ class _ContactRowState extends State<_ContactRow> {
           height: 48,
           color: selected
               ? QChatColors.green
-              : _hover
-              ? qchatHover(context).withValues(alpha: .55)
-              : QChatColors.transparent,
+              : (_hover ? tint : tint.withValues(alpha: 0)),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
@@ -655,45 +654,46 @@ class _ProfileActionState extends State<_ProfileAction> {
   bool _hover = false;
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    onEnter: (_) => setState(() => _hover = true),
-    onExit: (_) => setState(() => _hover = false),
-    child: GestureDetector(
-      onTap: widget.onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 78,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 100),
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _hover
-                    ? QChatColors.blue.withValues(alpha: .12)
-                    : QChatColors.transparent,
-              ),
-              child: Center(
-                child: QChatIcon(
-                  widget.icon,
-                  size: 20,
-                  color: QChatColors.blue,
+  Widget build(BuildContext context) {
+    final tint = QChatColors.blue.withValues(alpha: .12);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 78,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 100),
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _hover ? tint : tint.withValues(alpha: 0),
+                ),
+                child: Center(
+                  child: QChatIcon(
+                    widget.icon,
+                    size: 20,
+                    color: QChatColors.blue,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.label,
-              style: const TextStyle(color: QChatColors.blue, fontSize: 12),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                widget.label,
+                style: const TextStyle(color: QChatColors.blue, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Server search + friend request dialog, shared by the Contacts page and the

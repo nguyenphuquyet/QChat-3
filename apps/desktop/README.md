@@ -156,5 +156,9 @@ thư demo.
 - Không import `package:flutter/material.dart` trong `lib/`.
 - Dùng `QChat*` trong `core/design/qchat_widgets.dart`; nếu thiếu control thì bổ
   sung widget vào design system, không rơi về Material.
+- Chỉ phần tử bấm được mới có hover (`QChatPressable` tự bỏ hover khi không có
+  callback). Nền hover lúc rảnh là chính màu hover ở alpha 0
+  (`hover.withValues(alpha: 0)`), không dùng `QChatColors.transparent`, để
+  `AnimatedContainer` không mờ xuyên qua đen — tránh nháy tối khi chuột vào/ra.
 - Ảnh động/emoji lấy từ `assets/emoji/` (bộ WeChat), avatar demo trong
   `assets/avatars/`, logo ở `assets/branding.png`.

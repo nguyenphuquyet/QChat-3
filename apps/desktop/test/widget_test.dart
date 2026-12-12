@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat_desktop/core/design/qchat_widgets.dart';
+import 'package:qchat_desktop/core/theme/qchat_colors.dart';
 import 'package:qchat_desktop/core/theme/qchat_theme.dart';
 import 'package:qchat_desktop/core/window/qchat_window_service.dart';
 import 'package:qchat_desktop/data/app_model.dart';
@@ -35,6 +37,63 @@ void main() {
     await tester.tap(find.text('Send'));
     await tester.pump();
     expect(taps, 1);
+  });
+
+  testWidgets('hover tints keep their hue at zero alpha', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Center(
+          child: QChatPressable(
+            onTap: () {},
+            hoverColor: QChatColors.hover,
+            child: const SizedBox(width: 80, height: 40),
+          ),
+        ),
+      ),
+    );
+
+    BoxDecoration decoration() =>
+        tester
+                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                .decoration!
+            as BoxDecoration;
+
+    // Idle: fully transparent, but still the hover hue. Fading from
+    // `Colors.transparent` (black at alpha 0) would flash dark mid-way.
+    final idle = decoration().color!;
+    expect(idle.a, 0);
+    expect(idle.r, QChatColors.hover.r);
+    expect(idle.g, QChatColors.hover.g);
+    expect(idle.b, QChatColors.hover.b);
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.byType(QChatPressable)));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(decoration().color, QChatColors.hover);
+    await gesture.removePointer();
+  });
+
+  testWidgets('a pressable without an action ignores hover', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Center(
+          child: QChatPressable(
+            hoverColor: QChatColors.hover,
+            child: const SizedBox(width: 80, height: 40),
+          ),
+        ),
+      ),
+    );
+
+    final region = tester.widget<MouseRegion>(find.byType(MouseRegion).first);
+    expect(region.cursor, SystemMouseCursors.basic);
+    expect(region.onEnter, isNull);
+    final box = tester.widget<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    );
+    expect((box.decoration! as BoxDecoration).color!.a, 0);
   });
 
   testWidgets('QChatSwitch reflects and reports its value', (tester) async {
