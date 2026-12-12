@@ -298,10 +298,16 @@ class QChatSettingsChannel {
     mode: ChannelMode.unidirectional,
   );
 
+  /// [onCall] answers request/response calls from a settings window, e.g.
+  /// `profile`, `sessions` or `password`. It receives the action name and its
+  /// arguments, and returns a JSON-safe map. Only the main window owns the
+  /// account session, so every authenticated action is routed through it.
   static Future<void> host(
     Future<void> Function(Map<String, dynamic>) apply, {
     Future<void> Function()? onLogout,
     Future<void> Function()? onClearChats,
+    Future<Map<String, dynamic>> Function(String action, Map<String, dynamic>)?
+    onCall,
   }) async {
     await _channel.setMethodCallHandler((call) async {
       if (call.method == 'apply' && call.arguments is Map) {
@@ -310,9 +316,36 @@ class QChatSettingsChannel {
         await onLogout?.call();
       } else if (call.method == 'clearChats') {
         await onClearChats?.call();
+      } else if (call.method == 'call' && call.arguments is Map) {
+        final request = Map<String, dynamic>.from(call.arguments as Map);
+        final action = request['action']?.toString() ?? '';
+        final args = request['args'] is Map
+            ? Map<String, dynamic>.from(request['args'] as Map)
+            : const <String, dynamic>{};
+        final handler = onCall;
+        if (handler == null || action.isEmpty) {
+          return <String, dynamic>{'ok': false, 'error': 'No account session.'};
+        }
+        return await handler(action, args);
       }
       return null;
     });
+  }
+
+  /// Sends [action] to the main window and returns its answer. An empty map
+  /// means the main window is gone or the action failed.
+  static Future<Map<String, dynamic>> call(
+    String action, [
+    Map<String, dynamic> args = const <String, dynamic>{},
+  ]) async {
+    try {
+      final result = await _channel.invokeMethod<dynamic>('call', {
+        'action': action,
+        'args': args,
+      });
+      if (result is Map) return Map<String, dynamic>.from(result);
+    } catch (_) {}
+    return const <String, dynamic>{};
   }
 
   static Future<void> apply(Map<String, dynamic> value) async {

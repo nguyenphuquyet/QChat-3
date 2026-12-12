@@ -21,8 +21,7 @@ void main() {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final path = request.uri.path;
-      final response = request.response
-        ..headers.contentType = ContentType.json;
+      final response = request.response..headers.contentType = ContentType.json;
       if (path == '/api/auth/login') {
         response.write(
           jsonEncode({
@@ -33,11 +32,7 @@ void main() {
         );
       } else if (path == '/api/users/me') {
         response.write(
-          jsonEncode({
-            'id': _me,
-            'qchatId': 'quyet',
-            'nickname': 'Quyet',
-          }),
+          jsonEncode({'id': _me, 'qchatId': 'quyet', 'nickname': 'Quyet'}),
         );
       } else if (path == '/api/friends') {
         response.write(
@@ -105,6 +100,15 @@ void main() {
               'createdAt': '2026-01-02T03:04:05.000Z',
             },
           ]),
+        );
+      } else if (path == '/api/friends/requests' ||
+          path == '/api/blocks' ||
+          path == '/api/favorites' ||
+          path == '/api/moments' ||
+          path == '/api/auth/sessions' ||
+          path == '/api/v1/store/apps') {
+        response.write(
+          jsonEncode(path == '/api/v1/store/apps' ? {'items': []} : []),
         );
       } else {
         response.statusCode = 404;

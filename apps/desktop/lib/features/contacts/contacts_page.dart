@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/widgets.dart';
 
 import '../../core/design/qchat_icons.dart';
 import '../../core/design/qchat_widgets.dart';
@@ -30,6 +29,20 @@ class _ContactsSidebarState extends State<ContactsSidebar> {
     super.dispose();
   }
 
+  Future<void> _addContact() => showQChatDialog<void>(
+    context,
+    title: 'Add Contacts',
+    width: 440,
+    content: _AddContactBody(model: widget.model),
+  );
+
+  Future<void> _friendRequests() => showQChatDialog<void>(
+    context,
+    title: 'New Friends',
+    width: 420,
+    content: _FriendRequestsBody(model: widget.model),
+  );
+
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
@@ -49,10 +62,7 @@ class _ContactsSidebarState extends State<ContactsSidebar> {
           child: QChatPressable(
             borderRadius: BorderRadius.circular(5),
             hoverColor: qchatHover(context),
-            onTap: () => showQChatToast(
-              context,
-              'Add a friend, create a group, or scan a QChat code.',
-            ),
+            onTap: _addContact,
             child: Container(
               height: 34,
               decoration: BoxDecoration(
@@ -91,6 +101,13 @@ class _ContactsSidebarState extends State<ContactsSidebar> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
+              _SectionRow(
+                label: model.friendRequests.isEmpty
+                    ? 'New Friends'
+                    : 'New Friends ${model.friendRequests.length}',
+                showChevron: true,
+                onTap: _friendRequests,
+              ),
               _SectionRow(
                 label: 'Official Accounts and Servi...',
                 showChevron: true,
@@ -259,25 +276,57 @@ class ContactPane extends StatelessWidget {
   final AppModel model;
 
   Future<void> _moreMenu(BuildContext context, GlobalKey anchor) async {
+    final contact = model.selectedContact;
+    if (contact == null) return;
     final value = await showQChatMenu<String>(
       context,
       anchorKey: anchor,
       alignRight: true,
-      width: 186,
+      width: 196,
       items: const [
-        QChatMenuItem(label: 'Set Remark and Tags', value: 'remark'),
+        QChatMenuItem(label: 'Set Remark', value: 'remark', icon: 'pencil'),
         QChatMenuItem(label: 'Star Contact', value: 'star', icon: 'star'),
-        QChatMenuItem(label: 'Block', value: 'block', danger: true),
-        QChatMenuItem(label: 'Delete Contact', value: 'delete', danger: true),
+        QChatMenuItem(
+          label: 'Block Contact',
+          value: 'block',
+          icon: 'shield',
+          danger: true,
+        ),
+        QChatMenuItem(
+          label: 'Delete Contact',
+          value: 'delete',
+          icon: 'trash',
+          danger: true,
+        ),
       ],
     );
-    if (value != null && context.mounted) {
-      showQChatToast(context, switch (value) {
-        'remark' => 'Remark editor is ready for the profile service.',
-        'star' => 'Contact starred.',
-        'block' => 'Contact blocked.',
-        _ => 'Contact deleted.',
-      });
+    if (value == null || !context.mounted) return;
+    switch (value) {
+      case 'remark':
+        final remark = await _promptRemark(context, contact);
+        if (remark == null) return;
+        await model.setContactRemark(contact.id, remark);
+        if (context.mounted) showQChatToast(context, 'Remark saved.');
+      case 'star':
+        showQChatToast(context, 'Contact starred.');
+      case 'block':
+        final ok = await showQChatConfirm(
+          context,
+          title: 'Block Contact',
+          message: 'You will not receive messages from ${contact.name}.',
+          confirmLabel: 'Block',
+          danger: true,
+        );
+        if (ok) await model.blockContact(contact.id);
+      case 'delete':
+        final ok = await showQChatConfirm(
+          context,
+          title: 'Delete Contact',
+          message: '${contact.name} will be removed from your contacts.',
+          confirmLabel: 'Delete',
+          danger: true,
+        );
+        if (ok) await model.deleteContact(contact.id);
     }
   }
 
@@ -391,11 +440,14 @@ class ContactPane extends StatelessWidget {
                   _InfoRow(
                     label: 'Remark',
                     child: QtLinkText(
-                      text: 'Add Alias',
-                      onTap: () => showQChatToast(
-                        context,
-                        'Remark editor is ready for the profile service.',
-                      ),
+                      text: contact.remark.isEmpty
+                          ? 'Add Remark'
+                          : contact.remark,
+                      onTap: () async {
+                        final remark = await _promptRemark(context, contact);
+                        if (remark == null) return;
+                        await model.setContactRemark(contact.id, remark);
+                      },
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -661,4 +713,289 @@ void showComingSoon(BuildContext context, String feature) {
       QChatDialogAction(label: 'Call', value: null, primary: true),
     ],
   );
+}
+
+/// Search the server for people to add and send friend requests.
+class _AddContactBody extends StatefulWidget {
+  const _AddContactBody({required this.model});
+  final AppModel model;
+
+  @override
+  State<_AddContactBody> createState() => _AddContactBodyState();
+}
+
+class _AddContactBodyState extends State<_AddContactBody> {
+  final _controller = TextEditingController();
+  final Set<String> _requested = {};
+  List<QChatContact> _results = const [];
+  bool _busy = false;
+  String? _error;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String value) async {
+    final generation = ++_generation;
+    if (value.trim().length < 2) {
+      setState(() {
+        _results = const [];
+        _busy = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final results = await widget.model.searchUsers(value);
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _results = results;
+      _busy = false;
+    });
+  }
+
+  Future<void> _add(QChatContact contact) async {
+    final error = await widget.model.addFriend(contact.id);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    setState(() => _requested.add(contact.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _controller.text.trim();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CupertinoTextField(
+          controller: _controller,
+          autofocus: true,
+          placeholder: 'QChat ID, email or name',
+          onChanged: _search,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          style: TextStyle(color: qchatInk(context), fontSize: 13),
+          placeholderStyle: TextStyle(
+            color: qchatMuted(context),
+            fontSize: 12.5,
+          ),
+          cursorColor: QChatColors.green,
+          decoration: BoxDecoration(
+            color: qchatFill(context),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: qchatLine(context), width: .6),
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
+          ),
+        ],
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 260,
+          child: _busy
+              ? const Center(child: QChatSpinner(size: 18))
+              : _results.isEmpty
+              ? Center(
+                  child: Text(
+                    query.length < 2
+                        ? 'Type at least two characters to search the server.'
+                        : 'No account matches "$query".',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: qchatMuted(context), fontSize: 12),
+                  ),
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    final contact = _results[index];
+                    final friend = widget.model.contacts.any(
+                      (c) => c.id == contact.id,
+                    );
+                    final requested = friend || _requested.contains(contact.id);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          QChatAvatar(size: 34, label: contact.name),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  contact.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: qchatInk(context),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (contact.wechatId.isNotEmpty)
+                                  Text(
+                                    'QChat ID: ${contact.wechatId}',
+                                    style: TextStyle(
+                                      color: qchatMuted(context),
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          QChatButton(
+                            text: friend
+                                ? 'Friend'
+                                : requested
+                                ? 'Requested'
+                                : 'Add',
+                            primary: !requested,
+                            enabled: !requested,
+                            height: 26,
+                            width: 82,
+                            padding: EdgeInsets.zero,
+                            onTap: () => _add(contact),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Friend requests waiting for this account, with accept/reject actions.
+class _FriendRequestsBody extends StatelessWidget {
+  const _FriendRequestsBody({required this.model});
+  final AppModel model;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: model,
+    builder: (context, _) {
+      if (model.friendRequests.isEmpty) {
+        return Text(
+          'No pending friend requests.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: qchatMuted(context), fontSize: 12.5),
+        );
+      }
+      return SizedBox(
+        height: 280,
+        child: ListView.builder(
+          padding: EdgeInsets.zero,
+          itemCount: model.friendRequests.length,
+          itemBuilder: (context, index) {
+            final request = model.friendRequests[index];
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  QChatAvatar(size: 34, label: request.user.name),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          request.user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: qchatInk(context),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (request.user.wechatId.isNotEmpty)
+                          Text(
+                            'QChat ID: ${request.user.wechatId}',
+                            style: TextStyle(
+                              color: qchatMuted(context),
+                              fontSize: 10.5,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  QChatButton(
+                    text: 'Reject',
+                    height: 26,
+                    width: 62,
+                    padding: EdgeInsets.zero,
+                    onTap: () => model.respondFriendRequest(request, false),
+                  ),
+                  const SizedBox(width: 6),
+                  QChatButton(
+                    text: 'Accept',
+                    primary: true,
+                    height: 26,
+                    width: 62,
+                    padding: EdgeInsets.zero,
+                    onTap: () => model.respondFriendRequest(request, true),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+}
+
+Future<String?> _promptRemark(
+  BuildContext context,
+  QChatContact contact,
+) async {
+  final controller = TextEditingController(text: contact.remark);
+  final result = await showQChatDialog<String>(
+    context,
+    title: 'Set Remark',
+    width: 340,
+    content: CupertinoTextField(
+      controller: controller,
+      autofocus: true,
+      placeholder: 'Remark or alias',
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      style: TextStyle(color: qchatInk(context), fontSize: 13),
+      placeholderStyle: TextStyle(color: qchatMuted(context), fontSize: 12.5),
+      cursorColor: QChatColors.green,
+      decoration: BoxDecoration(
+        color: qchatFill(context),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: qchatLine(context), width: .6),
+      ),
+      onSubmitted: (value) => Navigator.of(context).pop(value),
+    ),
+    actions: const [
+      QChatDialogAction<String>(label: 'Cancel', value: ''),
+      QChatDialogAction<String>(
+        label: 'Save',
+        value: '__save__',
+        primary: true,
+      ),
+    ],
+  );
+  final text = controller.text.trim();
+  controller.dispose();
+  if (result == null || result.isEmpty) return null;
+  return text.isEmpty ? null : text;
 }

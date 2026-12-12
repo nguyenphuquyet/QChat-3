@@ -139,7 +139,10 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
       ],
     );
     if (context.mounted && controller.text.trim().isNotEmpty) {
-      showQChatToast(context, 'Note saved to Favorites');
+      showQChatToast(
+        context,
+        'Notes are not stored on this server yet. Save a message to Favorites instead.',
+      );
     }
     controller.dispose();
   }
@@ -298,21 +301,23 @@ class _FavoriteCardState extends State<_FavoriteCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.title,
+                      item.text.isEmpty ? item.title : item.text,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: qchatInk(context),
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
-                        QChatIcon('link', size: 13, color: qchatMuted(context)),
+                        QChatIcon('star', size: 13, color: qchatMuted(context)),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.source,
+                            item.text.isEmpty ? item.source : item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -335,30 +340,18 @@ class _FavoriteCardState extends State<_FavoriteCard> {
               ),
               const SizedBox(width: 16),
               Container(
-                width: 76,
-                height: 62,
+                width: 64,
+                height: 56,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: item.gradientColors,
                   ),
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    QChatIcon('cloud', size: 24, color: QChatColors.white),
-                    SizedBox(height: 2),
-                    Text(
-                      '科技馆',
-                      style: TextStyle(
-                        color: QChatColors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                child: const Center(
+                  child: QChatIcon('star', size: 22, color: QChatColors.white),
                 ),
               ),
             ],

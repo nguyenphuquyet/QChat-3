@@ -131,6 +131,7 @@ class _QChatWindowAppState extends State<QChatWindowApp>
             QChatWindowKind.login => LoginWindow(
               initiallyDark: dark,
               onSignIn: model.signIn,
+              onRegister: model.register,
               onAuthenticated: ({bool transferOnly = false}) =>
                   _finishStandaloneLogin(model, transferOnly: transferOnly),
             ),
@@ -187,6 +188,7 @@ class _MainWindowHostState extends State<_MainWindowHost> {
         widget.model.applySettingsJson,
         onLogout: _logout,
         onClearChats: () async => widget.model.clearAllChats(),
+        onCall: widget.model.settingsCall,
       ),
     );
     if (_loggedIn) {
@@ -253,6 +255,7 @@ class _MainWindowHostState extends State<_MainWindowHost> {
       return LoginWindow(
         initiallyDark: widget.model.isDark,
         onSignIn: widget.model.signIn,
+        onRegister: widget.model.register,
         onAuthenticated: _authenticate,
       );
     }

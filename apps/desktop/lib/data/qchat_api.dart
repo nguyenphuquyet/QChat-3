@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +20,14 @@ String get qchatApiBaseUrl {
   final environment = Platform.environment['QCHAT_API_URL']?.trim();
   if (environment != null && environment.isNotEmpty) return environment;
   return 'https://chat.nguyenphuquyet.online/api';
+}
+
+/// Realtime endpoint (socket.io) derived from the REST base URL.
+String get qchatRealtimeUrl {
+  var base = qchatApiBaseUrl;
+  if (base.endsWith('/')) base = base.substring(0, base.length - 1);
+  if (base.endsWith('/api')) base = base.substring(0, base.length - 4);
+  return base;
 }
 
 /// A failed request, with the server's error code when it sent one.
@@ -39,6 +48,11 @@ class QChatApiException implements Exception {
     'ORIGIN_NOT_ALLOWED' => 'The server rejected this client.',
     'FRIEND_REQUIRED' => 'You must be friends before starting a chat.',
     'USER_BLOCKED' => 'This conversation is blocked.',
+    'QCHAT_ID_TAKEN' => 'That QChat ID is already taken.',
+    'EMAIL_TAKEN' => 'That email is already registered.',
+    'QUOTA_EXCEEDED' => 'Your media storage quota is full.',
+    'INVALID_FILE_SIGNATURE' => 'The server rejected that file type.',
+    'COMMENTS_DISABLED' => 'Comments are not available on this server.',
     'OFFLINE' => 'Cannot reach the QChat server. Check your connection.',
     'SERVICE_ERROR' => 'The server could not complete the request.',
     _ => 'Request failed ($code).',
@@ -50,9 +64,9 @@ class QChatApiException implements Exception {
 
 /// Thin `dart:io` client for the QChat REST API.
 ///
-/// It mirrors what the mobile app sends: `POST /auth/login` with an
-/// identifier and password, a bearer token on every request, and the refresh
-/// token kept so the desktop can restore a session after a restart.
+/// It mirrors what the mobile app sends: account login, a bearer token on
+/// every request, refresh-token rotation, media uploads through signed URLs
+/// and the same endpoints for chats, friends, moments and the account.
 class QChatApi {
   QChatApi({required this.preferences, String? baseUrl})
     : baseUrl = _normalize(baseUrl ?? qchatApiBaseUrl);
@@ -65,6 +79,8 @@ class QChatApi {
 
   final HttpClient _client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 12);
+  final HttpClient _uploadClient = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 20);
 
   static const _accessKey = 'qchat.desktop.accessToken';
   static const _refreshKey = 'qchat.desktop.refreshToken';
@@ -77,6 +93,7 @@ class QChatApi {
   Future<void>? _refreshing;
 
   String? get userId => _userId;
+  String? get accessToken => _accessToken;
   bool get signedIn => _accessToken != null && _userId != null;
 
   /// Restores the stored session. A missing or revoked refresh token returns
@@ -121,6 +138,31 @@ class QChatApi {
     await _save(Map<String, dynamic>.from(data));
   }
 
+  Future<void> register({
+    required String qchatId,
+    required String email,
+    required String nickname,
+    required String password,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/auth/register',
+      body: {
+        'qchatId': qchatId.trim(),
+        'email': email.trim(),
+        'nickname': nickname.trim(),
+        'password': password,
+        'deviceName': _deviceName,
+      },
+      auth: false,
+      retry: false,
+    );
+    if (data is! Map) {
+      throw const QChatApiException(500, 'SERVICE_ERROR');
+    }
+    await _save(Map<String, dynamic>.from(data));
+  }
+
   Future<void> signOut() async {
     if (_accessToken != null) {
       try {
@@ -141,46 +183,227 @@ class QChatApi {
     await preferences.remove(_userKey);
   }
 
+  // ---------------------------------------------------------------- account
+
   Future<Map<String, dynamic>?> me() async {
     final data = await _request('GET', '/users/me');
     return data is Map ? Map<String, dynamic>.from(data) : null;
   }
+
+  Future<Map<String, dynamic>> updateMe(Map<String, dynamic> patch) async {
+    final data = await _request('PATCH', '/users/me', body: patch);
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<Map<String, dynamic>> uploadAvatar(String mediaId) async {
+    final data = await _request(
+      'POST',
+      '/users/me/avatar',
+      body: {'mediaId': mediaId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+  }) async {
+    await _request(
+      'POST',
+      '/users/me/password',
+      body: {'currentPassword': currentPassword, 'password': password},
+    );
+  }
+
+  Future<String> exportAccount() async {
+    final data = await _request('GET', '/users/me/export');
+    return data is String ? data : jsonEncode(data);
+  }
+
+  Future<List<Map<String, dynamic>>> sessions() async =>
+      _rows(await _request('GET', '/auth/sessions'));
+
+  Future<void> revokeSession(String id) async {
+    await _request('DELETE', '/auth/sessions/${Uri.encodeComponent(id)}');
+  }
+
+  // ---------------------------------------------------------------- friends
 
   Future<List<Map<String, dynamic>>> friends() async {
     final data = await _request('GET', '/friends');
     return _rows(data);
   }
 
+  Future<List<Map<String, dynamic>>> searchUsers(String query) async {
+    final data = await _request(
+      'GET',
+      '/users/search?q=${Uri.encodeQueryComponent(query)}',
+    );
+    return _rows(data);
+  }
+
+  Future<Map<String, dynamic>?> user(String id) async {
+    final data = await _request('GET', '/users/${Uri.encodeComponent(id)}');
+    return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
+
+  Future<List<Map<String, dynamic>>> friendRequests() async =>
+      _rows(await _request('GET', '/friends/requests'));
+
+  Future<void> sendFriendRequest(String recipientId) async {
+    await _request(
+      'POST',
+      '/friends/requests',
+      body: {'recipientId': recipientId},
+    );
+  }
+
+  Future<void> respondFriendRequest(String id, bool accept) async {
+    await _request(
+      'PATCH',
+      '/friends/requests/${Uri.encodeComponent(id)}',
+      body: {'accept': accept},
+    );
+  }
+
+  Future<void> setRemark(String userId, String remark) async {
+    await _request(
+      'PATCH',
+      '/friends/${Uri.encodeComponent(userId)}',
+      body: {'remark': remark},
+    );
+  }
+
+  Future<void> deleteFriend(String userId) async {
+    await _request('DELETE', '/friends/${Uri.encodeComponent(userId)}');
+  }
+
+  Future<List<Map<String, dynamic>>> blocks() async =>
+      _rows(await _request('GET', '/blocks'));
+
+  Future<void> block(String targetId) async {
+    await _request('POST', '/blocks', body: {'targetId': targetId});
+  }
+
+  Future<void> unblock(String userId) async {
+    await _request('DELETE', '/blocks/${Uri.encodeComponent(userId)}');
+  }
+
+  // ----------------------------------------------------------- conversations
+
   Future<List<Map<String, dynamic>>> conversations() async {
     final data = await _request('GET', '/conversations');
     return _rows(data);
   }
 
-  /// Finds or creates the direct conversation with [memberId].
-  Future<Map<String, dynamic>> directConversation(String memberId) async {
+  Future<Map<String, dynamic>> conversation(String id) async {
+    final data = await _request(
+      'GET',
+      '/conversations/${Uri.encodeComponent(id)}',
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  /// Finds or creates a conversation. Without [kind] the server returns the
+  /// direct chat between the two accounts.
+  Future<Map<String, dynamic>> createConversation({
+    required List<String> memberIds,
+    String? title,
+    String kind = 'DIRECT',
+  }) async {
     final data = await _request(
       'POST',
       '/conversations',
       body: {
-        'memberIds': [memberId],
-        'kind': 'DIRECT',
+        'memberIds': memberIds,
+        if (kind == 'GROUP') 'kind': 'GROUP',
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
       },
     );
     return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<Map<String, dynamic>> directConversation(String memberId) =>
+      createConversation(memberIds: [memberId]);
+
+  Future<void> renameConversation(String id, String title) async {
+    await _request(
+      'PATCH',
+      '/conversations/${Uri.encodeComponent(id)}',
+      body: {'title': title},
+    );
+  }
+
+  Future<void> dissolveConversation(String id) async {
+    await _request('DELETE', '/conversations/${Uri.encodeComponent(id)}');
+  }
+
+  Future<void> setConversationState(
+    String id, {
+    bool? pinned,
+    bool? muted,
+    bool? hidden,
+    bool? markedUnread,
+  }) async {
+    await _request(
+      'PATCH',
+      '/conversations/${Uri.encodeComponent(id)}/state',
+      body: {
+        'pinned': ?pinned,
+        'muted': ?muted,
+        'hidden': ?hidden,
+        'markedUnread': ?markedUnread,
+      },
+    );
+  }
+
+  Future<void> setWallpaper(String id, {String? color, String? mediaId}) async {
+    await _request(
+      'PATCH',
+      '/conversations/${Uri.encodeComponent(id)}/wallpaper',
+      body: {'wallpaperColor': ?color, 'wallpaperMediaId': ?mediaId},
+    );
+  }
+
+  Future<void> addMember(String id, String userId) async {
+    await _request(
+      'POST',
+      '/conversations/${Uri.encodeComponent(id)}/members',
+      body: {'userId': userId},
+    );
+  }
+
+  Future<void> removeMember(String id, String userId) async {
+    await _request(
+      'DELETE',
+      '/conversations/${Uri.encodeComponent(id)}/members/'
+          '${Uri.encodeComponent(userId)}',
+    );
+  }
+
+  Future<void> setMemberRole(String id, String userId, String role) async {
+    await _request(
+      'PATCH',
+      '/conversations/${Uri.encodeComponent(id)}/members/'
+          '${Uri.encodeComponent(userId)}',
+      body: {'role': role},
+    );
   }
 
   Future<List<Map<String, dynamic>>> messages(
     String conversationId, {
     int? after,
     int? before,
+    String? query,
   }) async {
-    final query = <String, String>{
+    final values = <String, String>{
       if (after != null) 'after': '$after',
       if (before != null) 'before': '$before',
+      if (query != null && query.isNotEmpty) 'q': query,
     };
-    final suffix = query.isEmpty
+    final suffix = values.isEmpty
         ? ''
-        : '?${query.entries.map((e) => '${e.key}=${e.value}').join('&')}';
+        : '?${values.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
     final data = await _request(
       'GET',
       '/conversations/${Uri.encodeComponent(conversationId)}/messages$suffix',
@@ -192,6 +415,9 @@ class QChatApi {
     required String conversationId,
     required String clientId,
     required String text,
+    String kind = 'TEXT',
+    String? mediaId,
+    String? replyToId,
   }) async {
     final data = await _request(
       'POST',
@@ -199,8 +425,10 @@ class QChatApi {
       body: {
         'conversationId': conversationId,
         'clientId': clientId,
-        'kind': 'TEXT',
+        'kind': kind,
         'text': text,
+        if (mediaId != null && mediaId.isNotEmpty) 'mediaId': mediaId,
+        if (replyToId != null && replyToId.isNotEmpty) 'replyToId': replyToId,
       },
     );
     return data is Map ? Map<String, dynamic>.from(data) : const {};
@@ -215,15 +443,191 @@ class QChatApi {
     );
   }
 
-  Future<void> clearHistory(String conversationId) async {
+  Future<void> markDelivered(String conversationId, int sequence) async {
+    if (sequence <= 0) return;
     await _request(
-      'DELETE',
-      '/conversations/${Uri.encodeComponent(conversationId)}/history',
+      'POST',
+      '/conversations/${Uri.encodeComponent(conversationId)}/delivered',
+      body: {'sequence': sequence},
     );
   }
 
+  Future<void> clearHistory(String conversationId, {bool hide = false}) async {
+    await _request(
+      'DELETE',
+      '/conversations/${Uri.encodeComponent(conversationId)}/history',
+      body: {'hide': hide},
+    );
+  }
+
+  Future<Map<String, dynamic>> forwardMessage({
+    required String messageId,
+    required String conversationId,
+    required String clientId,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/messages/${Uri.encodeComponent(messageId)}/forward',
+      body: {'conversationId': conversationId, 'clientId': clientId},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<void> deleteMessage(String messageId) async {
+    await _request('DELETE', '/messages/${Uri.encodeComponent(messageId)}');
+  }
+
+  Future<void> recallMessage(String messageId) async {
+    await _request(
+      'POST',
+      '/messages/${Uri.encodeComponent(messageId)}/recall',
+      body: const <String, dynamic>{},
+    );
+  }
+
+  Future<void> favoriteMessage(String messageId, bool favorite) async {
+    await _request(
+      'PATCH',
+      '/messages/${Uri.encodeComponent(messageId)}/favorite',
+      body: {'favorite': favorite},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> favorites() async =>
+      _rows(await _request('GET', '/favorites'));
+
+  Future<Map<String, dynamic>> claimMessage(String messageId) async {
+    final data = await _request(
+      'POST',
+      '/messages/${Uri.encodeComponent(messageId)}/claim',
+      body: const <String, dynamic>{},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<Map<String, dynamic>> globalSearch(String query) async {
+    final data = await _request(
+      'GET',
+      '/search?q=${Uri.encodeQueryComponent(query)}',
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  // ------------------------------------------------------------- mini apps
+
+  /// Published Mini Apps from `GET /v1/store/apps`. The endpoint answers
+  /// `{items: [...]}` when the store has apps.
+  Future<List<Map<String, dynamic>>> storeApps() async {
+    final data = await _request('GET', '/v1/store/apps');
+    if (data is Map) return _rows(data['items']);
+    return _rows(data);
+  }
+
+  // ----------------------------------------------------------------- moments
+
+  Future<List<Map<String, dynamic>>> moments({String? authorId}) async {
+    final suffix = authorId == null || authorId.isEmpty
+        ? ''
+        : '?authorId=${Uri.encodeQueryComponent(authorId)}';
+    return _rows(await _request('GET', '/moments$suffix'));
+  }
+
+  Future<Map<String, dynamic>> postMoment({
+    required String text,
+    List<String> mediaIds = const [],
+    String privacy = 'FRIENDS',
+  }) async {
+    final data = await _request(
+      'POST',
+      '/moments',
+      body: {'text': text, 'privacy': privacy, 'mediaIds': mediaIds},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<void> likeMoment(String id) async {
+    await _request(
+      'POST',
+      '/moments/${Uri.encodeComponent(id)}/likes',
+      body: const <String, dynamic>{},
+    );
+  }
+
+  Future<void> unlikeMoment(String id) async {
+    await _request('DELETE', '/moments/${Uri.encodeComponent(id)}/likes');
+  }
+
+  Future<void> deleteMoment(String id) async {
+    await _request('DELETE', '/moments/${Uri.encodeComponent(id)}');
+  }
+
+  // ------------------------------------------------------------------- media
+
+  /// Uploads [bytes] and returns the media id the message references.
+  Future<String> uploadMedia({
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+  }) async {
+    final intent = await _request(
+      'POST',
+      '/media/upload-intent',
+      body: {'name': name, 'mime': mime, 'size': bytes.length},
+    );
+    if (intent is! Map || intent['id'] is! String || intent['url'] is! String) {
+      throw const QChatApiException(500, 'SERVICE_ERROR');
+    }
+    await _putSignedUrl(intent['url'] as String, mime, bytes);
+    await _request('POST', '/media/complete', body: {'mediaId': intent['id']});
+    return intent['id'] as String;
+  }
+
+  /// Signed download URL plus mime type for a media id.
+  Future<Map<String, dynamic>> mediaAccess(String mediaId) async {
+    final data = await _request(
+      'GET',
+      '/media/${Uri.encodeComponent(mediaId)}/access',
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<Uint8List> downloadMedia(String mediaId) async {
+    final access = await mediaAccess(mediaId);
+    final url = access['url']?.toString() ?? '';
+    if (url.isEmpty) throw const QChatApiException(404, 'NOT_FOUND');
+    final request = await _client.getUrl(Uri.parse(url));
+    final response = await request.close();
+    if (response.statusCode != 200) {
+      throw QChatApiException(
+        response.statusCode,
+        'HTTP_${response.statusCode}',
+      );
+    }
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  Future<List<Map<String, dynamic>>> calls() async =>
+      _rows(await _request('GET', '/calls'));
+
   void dispose() {
     _client.close(force: true);
+    _uploadClient.close(force: true);
+  }
+
+  Future<void> _putSignedUrl(String url, String mime, Uint8List bytes) async {
+    final request = await _uploadClient.putUrl(Uri.parse(url));
+    request.headers.contentType = ContentType.parse(mime);
+    request.headers.contentLength = bytes.length;
+    request.add(bytes);
+    final response = await request.close();
+    await response.drain<void>();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw QChatApiException(response.statusCode, 'UPLOAD_FAILED');
+    }
   }
 
   Future<void> _save(Map<String, dynamic> data) async {

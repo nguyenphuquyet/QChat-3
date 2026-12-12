@@ -9,24 +9,70 @@ enum QChatAppearance { automatic, light, dark }
 enum QChatLanguage { automatic, english, vietnamese, chinese }
 
 class QChatMessage {
-  const QChatMessage({
+  QChatMessage({
     required this.id,
     required this.text,
     required this.outgoing,
     required this.time,
     this.sender = '',
     this.kind = QChatMessageKind.text,
+    this.clientId = '',
+    this.senderId = '',
+    this.sequence = 0,
+    this.mediaId = '',
+    this.replyToId = '',
+    this.replyText = '',
+    this.recalled = false,
+    this.favorite = false,
+    this.status = QChatMessageStatus.sent,
+    this.createdAt = '',
   });
 
   final String id;
-  final String text;
+  String text;
   final bool outgoing;
   final String time;
   final String sender;
   final QChatMessageKind kind;
+  final String clientId;
+  final String senderId;
+  final int sequence;
+  final String mediaId;
+  final String replyToId;
+  final String replyText;
+  bool recalled;
+  bool favorite;
+  QChatMessageStatus status;
+  final String createdAt;
 }
 
-enum QChatMessageKind { text, system, image, file, voice, call }
+enum QChatMessageStatus { sending, sent, delivered, read, failed }
+
+enum QChatMessageKind {
+  text,
+  system,
+  image,
+  file,
+  voice,
+  call,
+  video,
+  sticker,
+  money,
+}
+
+class QChatMember {
+  const QChatMember({
+    required this.id,
+    required this.name,
+    this.role = 'MEMBER',
+  });
+
+  final String id;
+  final String name;
+  final String role;
+
+  bool get isAdmin => role == 'OWNER' || role == 'ADMIN';
+}
 
 class QChatConversation {
   QChatConversation({
@@ -41,7 +87,13 @@ class QChatConversation {
     this.verified = false,
     this.muted = false,
     this.kind = QChatConversationKind.normal,
-  }) : messages = messages ?? <QChatMessage>[];
+    this.sequence = 0,
+    this.pinned = false,
+    this.hidden = false,
+    List<QChatMember>? members,
+    this.wallpaperColor = '',
+  }) : messages = messages ?? <QChatMessage>[],
+       members = members ?? <QChatMember>[];
 
   final String id;
   String title;
@@ -54,6 +106,11 @@ class QChatConversation {
   final bool verified;
   bool muted;
   final QChatConversationKind kind;
+  int sequence;
+  bool pinned;
+  bool hidden;
+  final List<QChatMember> members;
+  String wallpaperColor;
 }
 
 enum QChatConversationKind {
@@ -105,6 +162,11 @@ class QChatMoment {
     this.likes = 0,
     this.comments = 0,
     this.gradient = const [0xff7bdff2, 0xffb8c0ff],
+    this.authorId = '',
+    this.mediaIds = const [],
+    this.liked = false,
+    this.mine = false,
+    this.privacy = 'FRIENDS',
   });
 
   final String id;
@@ -116,6 +178,11 @@ class QChatMoment {
   final int likes;
   final int comments;
   final List<int> gradient;
+  final String authorId;
+  final List<String> mediaIds;
+  final bool liked;
+  final bool mine;
+  final String privacy;
 
   List<Color> get gradientColors =>
       gradient.map((e) => Color(e)).toList(growable: false);
@@ -138,21 +205,78 @@ class QChatMiniProgram {
       colors.map((e) => Color(e)).toList(growable: false);
 }
 
+/// One published Mini App from `GET /v1/store/apps`.
+class QChatStoreApp {
+  const QChatStoreApp({
+    required this.appId,
+    required this.name,
+    this.description = '',
+    this.category = '',
+    this.developerName = '',
+    this.version = '',
+    this.updatedAt = '',
+    this.permissions = const [],
+    this.iconUrl = '',
+  });
+
+  final String appId;
+  final String name;
+  final String description;
+  final String category;
+  final String developerName;
+  final String version;
+  final String updatedAt;
+  final List<String> permissions;
+  final String iconUrl;
+}
+
 class QChatFavorite {
   const QChatFavorite({
     required this.title,
     required this.source,
     required this.date,
     this.gradient = const [0xffdcecff, 0xffe8f3ff],
+    this.messageId = '',
+    this.conversationId = '',
+    this.text = '',
   });
 
   final String title;
   final String source;
   final String date;
   final List<int> gradient;
+  final String messageId;
+  final String conversationId;
+  final String text;
 
   List<Color> get gradientColors =>
       gradient.map((e) => Color(e)).toList(growable: false);
+}
+
+class QChatSession {
+  const QChatSession({
+    required this.id,
+    required this.deviceName,
+    this.current = false,
+    this.createdAt = '',
+  });
+
+  final String id;
+  final String deviceName;
+  final bool current;
+  final String createdAt;
+}
+
+class QChatFriendRequest {
+  const QChatFriendRequest({
+    required this.id,
+    required this.user,
+    this.message = '',
+  });
+
+  final String id;
+  final QChatContact user;
+  final String message;
 }
 
 class QChatGame {

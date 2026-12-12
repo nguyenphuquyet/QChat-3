@@ -8,6 +8,7 @@ import 'core/window/qchat_window_service.dart';
 import 'data/app_model.dart';
 import 'data/qchat_api.dart';
 import 'data/qchat_models.dart';
+import 'data/qchat_socket.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,10 +25,12 @@ Future<void> main(List<String> args) async {
       : AppModel.settingsFrom(preferences);
 
   final api = QChatApi(preferences: preferences);
+  final socket = QChatSocket();
   final model = AppModel(
     settings: settings,
     preferences: preferences,
     api: api,
+    socket: socket,
   );
   final initialPanel = arguments.payload['section'];
   if (initialPanel is String && initialPanel.isNotEmpty) {

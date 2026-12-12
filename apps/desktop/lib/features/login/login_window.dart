@@ -7,18 +7,20 @@ import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../core/window/qchat_window_service.dart';
 
-enum _LoginMode { account, qr }
+enum _LoginMode { account, qr, register }
 
 /// Sign-in window.
 ///
 /// The account tab posts to the same `/auth/login` endpoint the mobile app
 /// uses, so the desktop shows the real friends and conversations of the
-/// account instead of a demo inbox.
+/// account instead of a demo inbox. New accounts can also be created here
+/// through `/auth/register`, matching the mobile sign-up screen.
 class LoginWindow extends StatefulWidget {
   const LoginWindow({
     super.key,
     required this.onAuthenticated,
     this.onSignIn,
+    this.onRegister,
     this.initiallyDark = false,
   });
 
@@ -26,6 +28,15 @@ class LoginWindow extends StatefulWidget {
 
   /// Returns null on success, or a message to show under the form.
   final Future<String?> Function(String identifier, String password)? onSignIn;
+
+  /// Returns null on success, or a message to show under the form.
+  final Future<String?> Function({
+    required String qchatId,
+    required String email,
+    required String nickname,
+    required String password,
+  })?
+  onRegister;
 
   final bool initiallyDark;
 
@@ -38,6 +49,10 @@ class _LoginWindowState extends State<LoginWindow> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   final _passwordFocus = FocusNode();
+  final _qchatId = TextEditingController();
+  final _email = TextEditingController();
+  final _nickname = TextEditingController();
+  final _newPassword = TextEditingController();
   bool _busy = false;
   bool _obscure = true;
   String? _error;
@@ -47,6 +62,10 @@ class _LoginWindowState extends State<LoginWindow> {
     _identifier.dispose();
     _password.dispose();
     _passwordFocus.dispose();
+    _qchatId.dispose();
+    _email.dispose();
+    _nickname.dispose();
+    _newPassword.dispose();
     super.dispose();
   }
 
@@ -108,6 +127,56 @@ class _LoginWindowState extends State<LoginWindow> {
     );
   }
 
+  Future<void> _submitRegister() async {
+    if (_busy) return;
+    final qchatId = _qchatId.text.trim();
+    final email = _email.text.trim();
+    final nickname = _nickname.text.trim();
+    final password = _newPassword.text;
+    if (qchatId.isEmpty || email.isEmpty || nickname.isEmpty) {
+      setState(() {
+        _error = 'Choose a QChat ID, an email and a display name.';
+      });
+      return;
+    }
+    if (!RegExp(r'^[a-z][a-z0-9_]{3,23}$').hasMatch(qchatId)) {
+      setState(() {
+        _error =
+            'The QChat ID starts with a letter and is 4-24 lowercase '
+            'letters, numbers or underscores.';
+      });
+      return;
+    }
+    if (password.length < 6) {
+      setState(() => _error = 'Use at least 6 characters for the password.');
+      return;
+    }
+    final register = widget.onRegister;
+    if (register == null) {
+      setState(() => _error = 'Registration is unavailable in this window.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await register(
+      qchatId: qchatId,
+      email: email,
+      nickname: nickname,
+      password: password,
+    );
+    if (!mounted) return;
+    if (error == null) {
+      await widget.onAuthenticated();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
@@ -127,25 +196,41 @@ class _LoginWindowState extends State<LoginWindow> {
                   duration: const Duration(milliseconds: 220),
                   switchInCurve: Curves.easeOut,
                   switchOutCurve: Curves.easeIn,
-                  child: _mode == _LoginMode.account
-                      ? _AccountStage(
-                          key: const ValueKey('account'),
-                          identifier: _identifier,
-                          password: _password,
-                          passwordFocus: _passwordFocus,
-                          obscure: _obscure,
-                          busy: _busy,
-                          error: _error,
-                          onSubmit: _submit,
-                          onToggleObscure: () =>
-                              setState(() => _obscure = !_obscure),
-                          onUseQr: () => _setMode(_LoginMode.qr),
-                        )
-                      : _QrStage(
-                          key: const ValueKey('qr'),
-                          onUseAccount: () => _setMode(_LoginMode.account),
-                          onScan: _qrUnavailable,
-                        ),
+                  child: switch (_mode) {
+                    _LoginMode.account => _AccountStage(
+                      key: const ValueKey('account'),
+                      identifier: _identifier,
+                      password: _password,
+                      passwordFocus: _passwordFocus,
+                      obscure: _obscure,
+                      busy: _busy,
+                      error: _error,
+                      onSubmit: _submit,
+                      onToggleObscure: () =>
+                          setState(() => _obscure = !_obscure),
+                      onUseQr: () => _setMode(_LoginMode.qr),
+                      onCreateAccount: () => _setMode(_LoginMode.register),
+                    ),
+                    _LoginMode.register => _RegisterStage(
+                      key: const ValueKey('register'),
+                      qchatId: _qchatId,
+                      email: _email,
+                      nickname: _nickname,
+                      password: _newPassword,
+                      busy: _busy,
+                      error: _error,
+                      obscure: _obscure,
+                      onSubmit: _submitRegister,
+                      onToggleObscure: () =>
+                          setState(() => _obscure = !_obscure),
+                      onUseAccount: () => _setMode(_LoginMode.account),
+                    ),
+                    _LoginMode.qr => _QrStage(
+                      key: const ValueKey('qr'),
+                      onUseAccount: () => _setMode(_LoginMode.account),
+                      onScan: _qrUnavailable,
+                    ),
+                  },
                 ),
               ),
             ],
@@ -253,6 +338,7 @@ class _AccountStage extends StatelessWidget {
     required this.onSubmit,
     required this.onToggleObscure,
     required this.onUseQr,
+    required this.onCreateAccount,
   });
 
   final TextEditingController identifier;
@@ -264,6 +350,7 @@ class _AccountStage extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback onToggleObscure;
   final VoidCallback onUseQr;
+  final VoidCallback onCreateAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +478,195 @@ class _AccountStage extends StatelessWidget {
                   fontSize: 12,
                   color: QChatColors.green,
                   onTap: busy ? null : onUseQr,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: QtLinkText(
+                  text: 'Create a QChat account',
+                  fontSize: 12,
+                  color: QChatColors.blue,
+                  onTap: busy ? null : onCreateAccount,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RegisterStage extends StatelessWidget {
+  const _RegisterStage({
+    super.key,
+    required this.qchatId,
+    required this.email,
+    required this.nickname,
+    required this.password,
+    required this.busy,
+    required this.error,
+    required this.obscure,
+    required this.onSubmit,
+    required this.onToggleObscure,
+    required this.onUseAccount,
+  });
+
+  final TextEditingController qchatId;
+  final TextEditingController email;
+  final TextEditingController nickname;
+  final TextEditingController password;
+  final bool busy;
+  final String? error;
+  final bool obscure;
+  final VoidCallback onSubmit;
+  final VoidCallback onToggleObscure;
+  final VoidCallback onUseAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(38, 14, 38, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: QChatAvatar(
+                  asset: 'assets/branding.png',
+                  size: 46,
+                  radius: 12,
+                  label: 'Q',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Create your QChat account',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: qchatInk(context),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'The same account then works on mobile and desktop.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: qchatMuted(context), fontSize: 11),
+              ),
+              const SizedBox(height: 18),
+              _FieldLabel(text: 'QChat ID'),
+              const SizedBox(height: 5),
+              _LoginField(
+                controller: qchatId,
+                hint: 'e.g. nguyenphuquyet',
+                enabled: !busy,
+                icon: 'at',
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 10),
+              _FieldLabel(text: 'Email'),
+              const SizedBox(height: 5),
+              _LoginField(
+                controller: email,
+                hint: 'name@example.com',
+                enabled: !busy,
+                icon: 'message',
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 10),
+              _FieldLabel(text: 'Display name'),
+              const SizedBox(height: 5),
+              _LoginField(
+                controller: nickname,
+                hint: 'How friends see you',
+                enabled: !busy,
+                icon: 'user',
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 10),
+              _FieldLabel(text: 'Password'),
+              const SizedBox(height: 5),
+              _LoginField(
+                controller: password,
+                hint: 'At least 8 characters',
+                enabled: !busy,
+                icon: 'lock',
+                obscure: obscure,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => onSubmit(),
+                suffix: GestureDetector(
+                  onTap: onToggleObscure,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      obscure ? 'Show' : 'Hide',
+                      style: const TextStyle(
+                        color: QChatColors.green,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 140),
+                alignment: Alignment.topLeft,
+                child: error == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          error!,
+                          style: const TextStyle(
+                            color: QChatColors.red,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: busy ? null : onSubmit,
+                child: MouseRegion(
+                  cursor: busy
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: busy ? QChatColors.greenDark : QChatColors.green,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Center(
+                      child: busy
+                          ? const QChatSpinner(
+                              size: 16,
+                              color: QChatColors.white,
+                            )
+                          : const Text(
+                              'Create Account',
+                              style: TextStyle(
+                                color: QChatColors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: QtLinkText(
+                  text: 'I already have an account',
+                  fontSize: 12,
+                  color: QChatColors.green,
+                  onTap: busy ? null : onUseAccount,
                 ),
               ),
             ],

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../../core/design/qchat_icons.dart';
@@ -187,16 +190,17 @@ class DiscoverPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (model.discoverSection) {
-    DiscoverSection.miniPrograms => const MiniProgramsPane(),
-    DiscoverSection.moments => const MomentsPane(),
+    DiscoverSection.miniPrograms => MiniProgramsPane(model: model),
+    DiscoverSection.moments => MomentsPane(model: model),
     DiscoverSection.channels => const ChannelsPane(),
-    DiscoverSection.search => const DiscoverSearchPane(),
+    DiscoverSection.search => DiscoverSearchPane(model: model),
     DiscoverSection.game => const GamesPane(),
   };
 }
 
 class MiniProgramsPane extends StatefulWidget {
-  const MiniProgramsPane({super.key});
+  const MiniProgramsPane({super.key, required this.model});
+  final AppModel model;
 
   @override
   State<MiniProgramsPane> createState() => _MiniProgramsPaneState();
@@ -208,20 +212,40 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
   bool _searching = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.model.isRemote) widget.model.loadStoreApps();
+    });
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  Future<void> _openApp(QChatStoreApp app) => showQChatDialog<void>(
+    context,
+    title: app.name,
+    width: 400,
+    content: _StoreAppDetail(app: app),
+    actions: const [QChatDialogAction<String>(label: 'Close', value: 'close')],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final model = widget.model;
     final query = _search.text.trim().toLowerCase();
     List<QChatMiniProgram> filter(List<QChatMiniProgram> list) => query.isEmpty
         ? list
         : list.where((e) => e.name.toLowerCase().contains(query)).toList();
     final recent = filter(QChatDemoData.recentPrograms());
     final common = filter(QChatDemoData.commonPrograms());
+    final storeApps = model.storeApps
+        .where((app) => query.isEmpty || app.name.toLowerCase().contains(query))
+        .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -274,26 +298,192 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
             child: ListView(
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(26, 0, 26, 26),
-              children: [
-                _MiniProgramCard(
-                  title: '最近使用',
-                  action: '更多',
-                  children: [
-                    for (final app in recent) _MiniProgramTile(app: app),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _MiniProgramCard(
-                  title: '我的常用',
-                  action: '我的小程序',
-                  children: [
-                    for (final app in common) _MiniProgramTile(app: app),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _GamesCard(),
-              ],
+              children: model.isRemote
+                  ? [
+                      _MiniProgramCard(
+                        title: '小程序',
+                        action: 'Store',
+                        onAction: () => model.loadStoreApps(force: true),
+                        children: model.storeLoading
+                            ? const [
+                                SizedBox(
+                                  height: 62,
+                                  child: Center(child: QChatSpinner(size: 16)),
+                                ),
+                              ]
+                            : storeApps.isEmpty
+                            ? [
+                                SizedBox(
+                                  height: 62,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      model.storeError ??
+                                          'No Mini App is published on this '
+                                              'server yet.',
+                                      style: TextStyle(
+                                        color: qchatMuted(context),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ]
+                            : [
+                                for (final app in storeApps)
+                                  _StoreAppTile(
+                                    app: app,
+                                    onTap: () => _openApp(app),
+                                  ),
+                              ],
+                      ),
+                      const SizedBox(height: 14),
+                      _GamesCard(),
+                    ]
+                  : [
+                      _MiniProgramCard(
+                        title: '最近使用',
+                        action: '更多',
+                        children: [
+                          for (final app in recent) _MiniProgramTile(app: app),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _MiniProgramCard(
+                        title: '我的常用',
+                        action: '我的小程序',
+                        children: [
+                          for (final app in common) _MiniProgramTile(app: app),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _GamesCard(),
+                    ],
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StoreAppTile extends StatelessWidget {
+  const _StoreAppTile({required this.app, required this.onTap});
+  final QChatStoreApp app;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 70,
+    child: QChatPressable(
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      child: Column(
+        children: [
+          AppDisc(
+            size: 46,
+            colors: const [Color(0xff18c05b), Color(0xff079e49)],
+            label: app.name.isEmpty ? 'A' : app.name.substring(0, 1),
+            glyph: 'miniProgram',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            app.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: qchatSecondary(context), fontSize: 11),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StoreAppDetail extends StatelessWidget {
+  const _StoreAppDetail({required this.app});
+  final QChatStoreApp app;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = [
+      if (app.developerName.isNotEmpty) app.developerName,
+      if (app.version.isNotEmpty) 'v${app.version}',
+      if (app.category.isNotEmpty) app.category,
+    ].join(' · ');
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            AppDisc(
+              size: 42,
+              colors: const [Color(0xff18c05b), Color(0xff079e49)],
+              label: app.name.isEmpty ? 'A' : app.name.substring(0, 1),
+              glyph: 'miniProgram',
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    app.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: qchatInk(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (meta.isNotEmpty)
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: qchatMuted(context),
+                        fontSize: 11,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (app.description.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            app.description,
+            style: TextStyle(
+              color: qchatInk(context),
+              fontSize: 12.5,
+              height: 1.5,
+            ),
+          ),
+        ],
+        if (app.permissions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Permissions: ${app.permissions.join(', ')}',
+            style: TextStyle(
+              color: qchatMuted(context),
+              fontSize: 11,
+              height: 1.45,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'The store listing is live from this server. Running a Mini App '
+          'needs the Mini App runtime, which this desktop build does not '
+          'ship yet.',
+          style: TextStyle(
+            color: qchatMuted(context),
+            fontSize: 11,
+            height: 1.5,
           ),
         ),
       ],
@@ -306,11 +496,13 @@ class _MiniProgramCard extends StatelessWidget {
     required this.title,
     required this.action,
     required this.children,
+    this.onAction,
   });
 
   final String title;
   final String action;
   final List<Widget> children;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -348,7 +540,7 @@ class _MiniProgramCard extends StatelessWidget {
               text: '$action  ›',
               color: qchatMuted(context),
               fontSize: 11.5,
-              onTap: () => showQChatToast(context, action),
+              onTap: onAction ?? () => showQChatToast(context, action),
             ),
           ],
         ),
@@ -516,7 +708,8 @@ class _GameTile extends StatelessWidget {
 }
 
 class MomentsPane extends StatefulWidget {
-  const MomentsPane({super.key});
+  const MomentsPane({super.key, required this.model});
+  final AppModel model;
 
   @override
   State<MomentsPane> createState() => _MomentsPaneState();
@@ -526,14 +719,35 @@ class _MomentsPaneState extends State<MomentsPane> {
   final _scroll = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.model.isRemote) {
+        widget.model.loadMoments();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
   }
 
+  Future<void> _compose() async {
+    await showQChatDialog<void>(
+      context,
+      title: 'New Moment',
+      width: 440,
+      content: _MomentComposer(model: widget.model),
+      actions: const [QChatDialogAction<String>(label: 'Cancel', value: '')],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final moments = QChatDemoData.moments();
+    final model = widget.model;
+    final moments = model.moments;
     return CupertinoScrollbar(
       controller: _scroll,
       thumbVisibility: true,
@@ -564,17 +778,29 @@ class _MomentsPaneState extends State<MomentsPane> {
                   bottom: -22,
                   child: QChatAvatar(
                     size: 72,
-                    asset: qchatSelfAvatar,
-                    label: qchatSelfName,
+                    asset: model.me == null ? qchatSelfAvatar : null,
+                    label: model.selfName,
                     radius: 6,
                     border: QChatColors.white,
+                  ),
+                ),
+                Positioned(
+                  right: 26,
+                  top: 18,
+                  child: QChatIconButton(
+                    icon: 'camera',
+                    tooltip: 'Post a moment',
+                    color: QChatColors.white,
+                    iconSize: 18,
+                    size: 32,
+                    onTap: _compose,
                   ),
                 ),
                 Positioned(
                   left: 26,
                   bottom: 18,
                   child: Text(
-                    qchatSelfName,
+                    model.selfName,
                     style: const TextStyle(
                       color: QChatColors.white,
                       fontSize: 20,
@@ -589,17 +815,58 @@ class _MomentsPaneState extends State<MomentsPane> {
             ),
           ),
           const SizedBox(height: 32),
-          for (final moment in moments) _MomentPost(moment: moment),
+          if (moments.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
+              child: Text(
+                model.isRemote
+                    ? 'No moments yet. Post the first one with the camera '
+                          'button above.'
+                    : 'No moments to show.',
+                style: TextStyle(
+                  color: qchatMuted(context),
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          for (final moment in moments)
+            _MomentPost(
+              moment: moment,
+              model: model,
+              onLike: () => model.toggleMomentLike(moment),
+              onDelete: () => _delete(moment),
+            ),
           const SizedBox(height: 30),
         ],
       ),
     );
   }
+
+  Future<void> _delete(QChatMoment moment) async {
+    final ok = await showQChatConfirm(
+      context,
+      title: 'Delete Moment',
+      message: 'This removes the moment for everyone who can see it.',
+      confirmLabel: 'Delete',
+      danger: true,
+    );
+    if (ok) await widget.model.deleteMoment(moment);
+  }
 }
 
 class _MomentPost extends StatelessWidget {
-  const _MomentPost({required this.moment});
+  const _MomentPost({
+    required this.moment,
+    required this.model,
+    required this.onLike,
+    required this.onDelete,
+  });
+
   final QChatMoment moment;
+  final AppModel model;
+  final VoidCallback onLike;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -609,7 +876,7 @@ class _MomentPost extends StatelessWidget {
       children: [
         QChatAvatar(
           size: 40,
-          asset: moment.avatar,
+          asset: moment.avatar.isEmpty ? null : moment.avatar,
           label: moment.author,
           radius: 4,
         ),
@@ -618,24 +885,50 @@ class _MomentPost extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                moment.author,
-                style: const TextStyle(
-                  color: QChatColors.blue,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      moment.author,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: QChatColors.blue,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (moment.mine)
+                    QChatIconButton(
+                      icon: 'trash',
+                      size: 26,
+                      iconSize: 14,
+                      tooltip: 'Delete moment',
+                      onTap: onDelete,
+                    ),
+                ],
               ),
-              const SizedBox(height: 3),
-              Text(
-                moment.text,
-                style: TextStyle(
-                  color: qchatInk(context),
-                  fontSize: 13,
-                  height: 1.5,
+              if (moment.text.isNotEmpty)
+                Text(
+                  moment.text,
+                  style: TextStyle(
+                    color: qchatInk(context),
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
                 ),
-              ),
-              if (moment.images.isNotEmpty) ...[
+              if (moment.mediaIds.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 5,
+                  children: [
+                    for (final mediaId in moment.mediaIds)
+                      _MomentMedia(model: model, mediaId: mediaId),
+                  ],
+                ),
+              ] else if (moment.images.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 5,
@@ -667,30 +960,40 @@ class _MomentPost extends StatelessWidget {
                     style: TextStyle(color: qchatMuted(context), fontSize: 11),
                   ),
                   const Spacer(),
-                  QChatIconButton(
-                    icon: 'more',
-                    size: 26,
-                    iconSize: 15,
-                    onTap: () {},
-                  ),
                 ],
               ),
               Container(
                 margin: const EdgeInsets.only(top: 3),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
                   color: qchatFill(context).withValues(alpha: .72),
                   borderRadius: BorderRadius.circular(3),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const QChatIcon('heart', size: 13, color: QChatColors.red),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${moment.likes}',
-                      style: TextStyle(
-                        color: qchatSecondary(context),
-                        fontSize: 11,
+                    GestureDetector(
+                      onTap: onLike,
+                      child: Row(
+                        children: [
+                          QChatIcon(
+                            'heart',
+                            size: 14,
+                            color: moment.liked
+                                ? QChatColors.red
+                                : qchatSecondary(context),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${moment.likes}',
+                            style: TextStyle(
+                              color: moment.liked
+                                  ? QChatColors.red
+                                  : qchatSecondary(context),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 18),
@@ -716,6 +1019,250 @@ class _MomentPost extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _MomentMedia extends StatefulWidget {
+  const _MomentMedia({required this.model, required this.mediaId});
+  final AppModel model;
+  final String mediaId;
+
+  @override
+  State<_MomentMedia> createState() => _MomentMediaState();
+}
+
+class _MomentMediaState extends State<_MomentMedia> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _bytes = widget.model.mediaBytes(widget.mediaId);
+    if (_bytes == null) _load();
+  }
+
+  Future<void> _load() async {
+    final bytes = await widget.model.loadMedia(widget.mediaId);
+    if (!mounted) return;
+    setState(() => _bytes = bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes ?? widget.model.mediaBytes(widget.mediaId);
+    if (bytes == null) {
+      return Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          color: qchatFill(context),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Center(
+          child: QChatIcon('image', size: 20, color: qchatMuted(context)),
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: Image.memory(
+        bytes,
+        width: 84,
+        height: 84,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) =>
+            Container(width: 84, height: 84, color: qchatFill(context)),
+      ),
+    );
+  }
+}
+
+class _MomentComposer extends StatefulWidget {
+  const _MomentComposer({required this.model});
+  final AppModel model;
+
+  @override
+  State<_MomentComposer> createState() => _MomentComposerState();
+}
+
+class _MomentComposerState extends State<_MomentComposer> {
+  final _text = TextEditingController();
+  final List<XFile> _files = [];
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final files = await openFiles(
+      acceptedTypeGroups: [
+        const XTypeGroup(
+          label: 'Images',
+          extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+        ),
+      ],
+    );
+    if (files.isEmpty) return;
+    setState(() {
+      _files.addAll(files.take(9 - _files.length));
+    });
+  }
+
+  Future<void> _post() async {
+    if (_busy) return;
+    if (_text.text.trim().isEmpty && _files.isEmpty) {
+      setState(() => _error = 'Write something or add a photo.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final images = <Uint8List>[];
+    for (final file in _files) {
+      images.add(await file.readAsBytes());
+    }
+    if (!mounted) return;
+    final error = await widget.model.postMoment(
+      text: _text.text.trim(),
+      images: images,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          height: 110,
+          decoration: BoxDecoration(
+            color: qchatFill(context),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: qchatLine(context), width: .6),
+          ),
+          child: CupertinoTextField(
+            controller: _text,
+            autofocus: true,
+            maxLines: null,
+            expands: true,
+            padding: const EdgeInsets.all(10),
+            placeholder: 'What is on your mind?',
+            placeholderStyle: TextStyle(
+              color: qchatMuted(context),
+              fontSize: 13,
+            ),
+            style: TextStyle(color: qchatInk(context), fontSize: 13),
+            cursorColor: QChatColors.green,
+            decoration: null,
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (_files.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < _files.length; i++)
+                Stack(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: qchatFill(context),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: qchatLine(context),
+                          width: .6,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          _files[i].name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: qchatMuted(context),
+                            fontSize: 8,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _files.removeAt(i)),
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: const BoxDecoration(
+                            color: QChatColors.black38,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: QChatIcon(
+                              'close',
+                              size: 10,
+                              color: QChatColors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            QChatButton(
+              text: 'Add photos',
+              height: 28,
+              width: 96,
+              padding: EdgeInsets.zero,
+              onTap: _busy ? null : _pick,
+            ),
+            const Spacer(),
+            QChatButton(
+              text: _busy ? 'Posting…' : 'Post',
+              primary: true,
+              enabled: !_busy,
+              height: 28,
+              width: 74,
+              padding: EdgeInsets.zero,
+              onTap: _post,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class ChannelsPane extends StatelessWidget {
@@ -818,7 +1365,8 @@ class _ChannelCard extends StatelessWidget {
 }
 
 class DiscoverSearchPane extends StatefulWidget {
-  const DiscoverSearchPane({super.key});
+  const DiscoverSearchPane({super.key, required this.model});
+  final AppModel model;
 
   @override
   State<DiscoverSearchPane> createState() => _DiscoverSearchPaneState();
@@ -826,6 +1374,9 @@ class DiscoverSearchPane extends StatefulWidget {
 
 class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
   final _controller = TextEditingController();
+  Map<String, dynamic> _result = const {};
+  bool _busy = false;
+  int _generation = 0;
 
   @override
   void dispose() {
@@ -833,15 +1384,40 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
     super.dispose();
   }
 
+  Future<void> _search(String value) async {
+    final generation = ++_generation;
+    if (value.trim().isEmpty) {
+      setState(() {
+        _result = const {};
+        _busy = false;
+      });
+      return;
+    }
+    setState(() => _busy = true);
+    final result = await widget.model.globalSearch(value);
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _result = result;
+      _busy = false;
+    });
+  }
+
+  List<Map<String, dynamic>> _rows(String key) {
+    final value = _result[key];
+    if (value is! List) return const [];
+    return [
+      for (final row in value)
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final query = _controller.text.trim().toLowerCase();
-    final contacts = QChatDemoData.contacts()
-        .where((c) => c.name.toLowerCase().contains(query))
-        .toList();
-    final programs = QChatDemoData.recentPrograms()
-        .where((p) => p.name.toLowerCase().contains(query))
-        .toList();
+    final query = _controller.text.trim();
+    final friends = _rows('friends');
+    final conversations = _rows('conversations');
+    final messages = _rows('messages');
+    final empty = friends.isEmpty && conversations.isEmpty && messages.isEmpty;
     return Column(
       children: [
         Padding(
@@ -853,7 +1429,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                   controller: _controller,
                   hint: 'Search QChat',
                   autofocus: true,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: _search,
                 ),
               ),
             ],
@@ -863,40 +1439,73 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
           child: query.isEmpty
               ? Center(
                   child: Text(
-                    'Search contacts, chats and Mini Programs',
+                    'Search contacts, chats and messages',
                     style: TextStyle(color: qchatMuted(context), fontSize: 13),
                   ),
                 )
+              : _busy
+              ? const Center(child: QChatSpinner(size: 18))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(26, 0, 26, 24),
                   children: [
-                    if (contacts.isNotEmpty)
+                    if (friends.isNotEmpty)
                       _SearchSection(
                         title: 'Contacts',
                         children: [
-                          for (final contact in contacts)
-                            _SearchRow(
-                              avatar: contact.avatar,
-                              icon: contact.isOfficial ? 'wechat' : null,
-                              title: contact.name,
-                              subtitle: contact.wechatId,
-                            ),
-                        ],
-                      ),
-                    if (programs.isNotEmpty)
-                      _SearchSection(
-                        title: 'Mini Programs',
-                        children: [
-                          for (final app in programs)
+                          for (final row in friends)
                             _SearchRow(
                               avatar: '',
-                              icon: 'miniProgram',
-                              title: app.name,
-                              subtitle: 'Mini Program',
+                              icon: null,
+                              title: _friendName(row),
+                              subtitle: _friendId(row),
+                              onTap: () {
+                                final friend = row['friend'];
+                                final id = friend is Map
+                                    ? friend['id']?.toString() ?? ''
+                                    : '';
+                                if (id.isEmpty) return;
+                                widget.model.selectContact(id);
+                              },
                             ),
                         ],
                       ),
-                    if (contacts.isEmpty && programs.isEmpty)
+                    if (conversations.isNotEmpty)
+                      _SearchSection(
+                        title: 'Chats',
+                        children: [
+                          for (final row in conversations)
+                            _SearchRow(
+                              avatar: '',
+                              icon: null,
+                              title: _conversationTitle(row),
+                              subtitle: 'Chat',
+                              onTap: () {
+                                final id = row['id']?.toString() ?? '';
+                                if (id.isEmpty) return;
+                                widget.model.selectChat(id);
+                              },
+                            ),
+                        ],
+                      ),
+                    if (messages.isNotEmpty)
+                      _SearchSection(
+                        title: 'Messages',
+                        children: [
+                          for (final row in messages)
+                            _SearchRow(
+                              avatar: '',
+                              icon: null,
+                              title: row['text']?.toString() ?? '',
+                              subtitle: _messageSender(row),
+                              onTap: () {
+                                final id = row['conversationId']?.toString();
+                                if (id == null || id.isEmpty) return;
+                                widget.model.selectChat(id);
+                              },
+                            ),
+                        ],
+                      ),
+                    if (empty)
                       Padding(
                         padding: const EdgeInsets.only(top: 40),
                         child: Center(
@@ -914,6 +1523,52 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
         ),
       ],
     );
+  }
+
+  static String _friendName(Map<String, dynamic> row) {
+    final friend = row['friend'];
+    final remark = (row['remark']?.toString() ?? '').trim();
+    if (remark.isNotEmpty) return remark;
+    if (friend is Map) {
+      final nickname = (friend['nickname']?.toString() ?? '').trim();
+      if (nickname.isNotEmpty) return nickname;
+    }
+    return 'QChat user';
+  }
+
+  static String _friendId(Map<String, dynamic> row) {
+    final friend = row['friend'];
+    if (friend is Map) {
+      return 'QChat ID: ${friend['qchatId']?.toString() ?? ''}';
+    }
+    return 'Contact';
+  }
+
+  static String _conversationTitle(Map<String, dynamic> row) {
+    final title = (row['title']?.toString() ?? '').trim();
+    if (title.isNotEmpty) return title;
+    final members = row['members'];
+    if (members is List) {
+      final names = <String>[];
+      for (final member in members) {
+        if (member is! Map) continue;
+        final user = member['user'];
+        if (user is Map) {
+          final nickname = (user['nickname']?.toString() ?? '').trim();
+          if (nickname.isNotEmpty) names.add(nickname);
+        }
+      }
+      if (names.isNotEmpty) return names.join(', ');
+    }
+    return 'Conversation';
+  }
+
+  static String _messageSender(Map<String, dynamic> row) {
+    final sender = row['sender'];
+    if (sender is Map) {
+      return sender['nickname']?.toString() ?? 'Message';
+    }
+    return 'Message';
   }
 }
 
@@ -951,15 +1606,19 @@ class _SearchRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
   });
 
   final String avatar;
   final String? icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => QChatPressable(
+    onTap: onTap,
+    hoverColor: qchatHover(context).withValues(alpha: .55),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     child: Row(
       children: [
@@ -977,10 +1636,14 @@ class _SearchRow extends StatelessWidget {
             children: [
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: qchatInk(context), fontSize: 13),
               ),
               Text(
                 subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: qchatMuted(context), fontSize: 11),
               ),
             ],
