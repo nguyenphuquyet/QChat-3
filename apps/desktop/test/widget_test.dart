@@ -4,6 +4,7 @@ import 'package:qchat_desktop/core/design/qchat_widgets.dart';
 import 'package:qchat_desktop/core/theme/qchat_theme.dart';
 import 'package:qchat_desktop/core/window/qchat_window_service.dart';
 import 'package:qchat_desktop/data/app_model.dart';
+import 'package:qchat_desktop/data/qchat_api.dart';
 import 'package:qchat_desktop/data/qchat_models.dart';
 import 'package:qchat_desktop/features/shell/main_shell.dart';
 import 'package:qchat_desktop/features/settings/settings_window.dart';
@@ -13,7 +14,10 @@ import 'package:qchat_desktop/app/qchat_app.dart';
 
 Widget _host(Widget child) => QChatTheme(
   dark: false,
-  child: Directionality(textDirection: TextDirection.ltr, child: child),
+  child: Directionality(
+    textDirection: TextDirection.ltr,
+    child: Overlay(initialEntries: [OverlayEntry(builder: (_) => child)]),
+  ),
 );
 
 void main() {
@@ -150,6 +154,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the account form submits the credentials', (tester) async {
+    tester.view.physicalSize = const Size(400, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    String? submittedId;
+    String? submittedPassword;
+    var authenticated = 0;
+    await tester.pumpWidget(
+      _host(
+        LoginWindow(
+          onSignIn: (identifier, password) async {
+            submittedId = identifier;
+            submittedPassword = password;
+            return null;
+          },
+          onAuthenticated: ({transferOnly = false}) async {
+            authenticated++;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final fields = find.byType(CupertinoTextField);
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.at(0), 'quyet');
+    await tester.enterText(fields.at(1), 'secret');
+    await tester.tap(find.text('Sign In'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(submittedId, 'quyet');
+    expect(submittedPassword, 'secret');
+    expect(authenticated, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a rejected sign-in stays on the form', (tester) async {
+    tester.view.physicalSize = const Size(400, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    var authenticated = 0;
+    await tester.pumpWidget(
+      _host(
+        LoginWindow(
+          onSignIn: (identifier, password) async =>
+              'Incorrect account or password.',
+          onAuthenticated: ({transferOnly = false}) async {
+            authenticated++;
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final fields = find.byType(CupertinoTextField);
+    await tester.enterText(fields.at(0), 'quyet');
+    await tester.enterText(fields.at(1), 'wrong');
+    await tester.tap(find.text('Sign In'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(authenticated, 0);
+    expect(find.text('Incorrect account or password.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the native window root paints every window kind', (
     tester,
   ) async {
@@ -194,5 +267,21 @@ void main() {
     expect(target.messages, isEmpty);
     expect(target.preview, isEmpty);
     expect(other.messages, isNotEmpty);
+  });
+
+  test('a server-backed model does not show the demo inbox', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final model = AppModel(
+      settings: const QChatSettings(),
+      preferences: preferences,
+      api: QChatApi(preferences: preferences),
+    );
+
+    expect(model.isRemote, isTrue);
+    expect(model.conversations, isEmpty);
+    expect(model.contacts, isEmpty);
+    expect(model.selectedConversation, isNull);
+    expect(model.selectedContact, isNull);
   });
 }

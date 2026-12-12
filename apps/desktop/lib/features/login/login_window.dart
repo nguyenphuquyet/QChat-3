@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/widgets.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/design/qchat_icons.dart';
@@ -9,18 +6,27 @@ import '../../core/design/qchat_widgets.dart';
 import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../core/window/qchat_window_service.dart';
-import '../../data/demo_data.dart';
 
-enum _LoginStage { qr, confirm, entering }
+enum _LoginMode { account, qr }
 
+/// Sign-in window.
+///
+/// The account tab posts to the same `/auth/login` endpoint the mobile app
+/// uses, so the desktop shows the real friends and conversations of the
+/// account instead of a demo inbox.
 class LoginWindow extends StatefulWidget {
   const LoginWindow({
     super.key,
     required this.onAuthenticated,
+    this.onSignIn,
     this.initiallyDark = false,
   });
 
   final Future<void> Function({bool transferOnly}) onAuthenticated;
+
+  /// Returns null on success, or a message to show under the form.
+  final Future<String?> Function(String identifier, String password)? onSignIn;
+
   final bool initiallyDark;
 
   @override
@@ -28,32 +34,28 @@ class LoginWindow extends StatefulWidget {
 }
 
 class _LoginWindowState extends State<LoginWindow> {
-  _LoginStage _stage = _LoginStage.qr;
-  Timer? _timer;
+  _LoginMode _mode = _LoginMode.account;
+  final _identifier = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
+  bool _busy = false;
+  bool _obscure = true;
+  String? _error;
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _identifier.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
-  void _scan() {
-    if (_stage != _LoginStage.qr) return;
-    setState(() => _stage = _LoginStage.confirm);
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 1900), () {
-      if (!mounted) return;
-      setState(() => _stage = _LoginStage.entering);
-      _timer = Timer(const Duration(milliseconds: 1700), () {
-        if (!mounted) return;
-        widget.onAuthenticated();
-      });
+  void _setMode(_LoginMode mode) {
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      _error = null;
     });
-  }
-
-  void _cancel() {
-    _timer?.cancel();
-    setState(() => _stage = _LoginStage.qr);
   }
 
   void _networkSettings() {
@@ -65,6 +67,44 @@ class _LoginWindowState extends State<LoginWindow> {
         QChatDialogAction(label: 'Cancel', value: null),
         QChatDialogAction(label: 'Open Settings', value: null, primary: true),
       ],
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final identifier = _identifier.text.trim();
+    final password = _password.text;
+    if (identifier.isEmpty || password.isEmpty) {
+      setState(() {
+        _error = 'Enter your QChat ID or email and your password.';
+      });
+      return;
+    }
+    final signIn = widget.onSignIn;
+    if (signIn == null) {
+      setState(() => _error = 'Sign-in is unavailable in this window.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await signIn(identifier, password);
+    if (!mounted) return;
+    if (error == null) {
+      await widget.onAuthenticated();
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+  }
+
+  void _qrUnavailable() {
+    showQChatToast(
+      context,
+      'QR sign-in is not available on desktop yet. Use your account and password.',
     );
   }
 
@@ -87,21 +127,25 @@ class _LoginWindowState extends State<LoginWindow> {
                   duration: const Duration(milliseconds: 220),
                   switchInCurve: Curves.easeOut,
                   switchOutCurve: Curves.easeIn,
-                  child: switch (_stage) {
-                    _LoginStage.qr => _QrStage(
-                      key: const ValueKey('qr'),
-                      onScan: _scan,
-                      onTransferOnly: () =>
-                          widget.onAuthenticated(transferOnly: true),
-                    ),
-                    _LoginStage.confirm => _ConfirmStage(
-                      key: const ValueKey('confirm'),
-                      onCancel: _cancel,
-                    ),
-                    _LoginStage.entering => const _EnteringStage(
-                      key: ValueKey('entering'),
-                    ),
-                  },
+                  child: _mode == _LoginMode.account
+                      ? _AccountStage(
+                          key: const ValueKey('account'),
+                          identifier: _identifier,
+                          password: _password,
+                          passwordFocus: _passwordFocus,
+                          obscure: _obscure,
+                          busy: _busy,
+                          error: _error,
+                          onSubmit: _submit,
+                          onToggleObscure: () =>
+                              setState(() => _obscure = !_obscure),
+                          onUseQr: () => _setMode(_LoginMode.qr),
+                        )
+                      : _QrStage(
+                          key: const ValueKey('qr'),
+                          onUseAccount: () => _setMode(_LoginMode.account),
+                          onScan: _qrUnavailable,
+                        ),
                 ),
               ),
             ],
@@ -197,22 +241,231 @@ class _LoginCaptionButtonState extends State<_LoginCaptionButton> {
   );
 }
 
-class _QrStage extends StatelessWidget {
-  const _QrStage({
+class _AccountStage extends StatelessWidget {
+  const _AccountStage({
     super.key,
-    required this.onScan,
-    required this.onTransferOnly,
+    required this.identifier,
+    required this.password,
+    required this.passwordFocus,
+    required this.obscure,
+    required this.busy,
+    required this.error,
+    required this.onSubmit,
+    required this.onToggleObscure,
+    required this.onUseQr,
   });
 
+  final TextEditingController identifier;
+  final TextEditingController password;
+  final FocusNode passwordFocus;
+  final bool obscure;
+  final bool busy;
+  final String? error;
+  final VoidCallback onSubmit;
+  final VoidCallback onToggleObscure;
+  final VoidCallback onUseQr;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(38, 18, 38, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: QChatAvatar(
+              asset: 'assets/branding.png',
+              size: 58,
+              radius: 14,
+              label: 'Q',
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Sign in to QChat',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: qchatInk(context),
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Use the same account as the QChat mobile app.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+          ),
+          const SizedBox(height: 26),
+          _FieldLabel(text: 'QChat ID or email'),
+          const SizedBox(height: 6),
+          _LoginField(
+            controller: identifier,
+            hint: 'qchat_id or name@example.com',
+            enabled: !busy,
+            icon: 'user',
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => passwordFocus.requestFocus(),
+          ),
+          const SizedBox(height: 14),
+          _FieldLabel(text: 'Password'),
+          const SizedBox(height: 6),
+          _LoginField(
+            controller: password,
+            hint: 'Your password',
+            enabled: !busy,
+            icon: 'lock',
+            obscure: obscure,
+            focusNode: passwordFocus,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => onSubmit(),
+            suffix: GestureDetector(
+              onTap: onToggleObscure,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  obscure ? 'Show' : 'Hide',
+                  style: TextStyle(color: QChatColors.green, fontSize: 11.5),
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 140),
+            alignment: Alignment.topLeft,
+            child: error == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      error!,
+                      style: const TextStyle(
+                        color: QChatColors.red,
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 18),
+          GestureDetector(
+            onTap: busy ? null : onSubmit,
+            child: MouseRegion(
+              cursor: busy
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.click,
+              child: Container(
+                height: 38,
+                decoration: BoxDecoration(
+                  color: busy ? QChatColors.greenDark : QChatColors.green,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Center(
+                  child: busy
+                      ? const QChatSpinner(size: 16, color: QChatColors.white)
+                      : const Text(
+                          'Sign In',
+                          style: TextStyle(
+                            color: QChatColors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          Center(
+            child: QtLinkText(
+              text: 'Scan QR code instead',
+              fontSize: 12,
+              color: QChatColors.green,
+              onTap: busy ? null : onUseQr,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(color: qchatSecondary(context), fontSize: 11.5),
+  );
+}
+
+class _LoginField extends StatelessWidget {
+  const _LoginField({
+    required this.controller,
+    required this.hint,
+    this.enabled = true,
+    this.icon,
+    this.obscure = false,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
+    this.suffix,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final bool enabled;
+  final String? icon;
+  final bool obscure;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoTextField(
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      obscureText: obscure,
+      placeholder: hint,
+      textInputAction: textInputAction,
+      onSubmitted: onSubmitted,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      style: TextStyle(color: qchatInk(context), fontSize: 13),
+      placeholderStyle: TextStyle(color: qchatMuted(context), fontSize: 12.5),
+      cursorColor: QChatColors.green,
+      decoration: BoxDecoration(
+        color: qchatFill(context),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: qchatLine(context), width: .6),
+      ),
+      prefix: icon == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 12, right: 6),
+              child: QChatIcon(icon!, size: 15, color: qchatMuted(context)),
+            ),
+      suffix: suffix,
+    );
+  }
+}
+
+class _QrStage extends StatelessWidget {
+  const _QrStage({super.key, required this.onUseAccount, required this.onScan});
+
+  final VoidCallback onUseAccount;
   final VoidCallback onScan;
-  final VoidCallback onTransferOnly;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      const SizedBox(height: 42),
+      const SizedBox(height: 34),
       QChatTooltip(
-        message: 'Click to simulate scanning this code',
+        message: 'QR sign-in needs phone approval',
         placement: TooltipPlacement.bottom,
         child: GestureDetector(
           onTap: onScan,
@@ -220,15 +473,15 @@ class _QrStage extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             color: QChatColors.white,
             child: QrImageView(
-              data: 'qchat://link/demo-windows',
+              data: 'qchat://desktop/sign-in',
               version: QrVersions.auto,
-              size: 190,
+              size: 180,
               padding: EdgeInsets.zero,
               backgroundColor: QChatColors.white,
               errorCorrectionLevel: QrErrorCorrectLevel.H,
               embeddedImage: const AssetImage('assets/branding.png'),
               embeddedImageStyle: const QrEmbeddedImageStyle(
-                size: Size(38, 38),
+                size: Size(36, 36),
               ),
               eyeStyle: const QrEyeStyle(
                 eyeShape: QrEyeShape.square,
@@ -242,7 +495,7 @@ class _QrStage extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(height: 28),
+      const SizedBox(height: 24),
       GestureDetector(
         onTap: onScan,
         child: const Text(
@@ -251,69 +504,23 @@ class _QrStage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 8),
-      Text(
-        'Open QChat on your phone and scan this code to sign in.',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 42),
+        child: Text(
+          'Open QChat on your phone and scan this code. Phone approval is '
+          'not wired up on desktop yet.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+        ),
       ),
       const Spacer(),
       QtLinkText(
-        text: 'Transfer files only',
-        fontSize: 13,
-        onTap: onTransferOnly,
+        text: 'Sign in with account and password',
+        fontSize: 12.5,
+        color: QChatColors.green,
+        onTap: onUseAccount,
       ),
-      const SizedBox(height: 38),
-    ],
-  );
-}
-
-class _ConfirmStage extends StatelessWidget {
-  const _ConfirmStage({super.key, required this.onCancel});
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const Spacer(flex: 2),
-      const QChatIcon('mobile', size: 42, color: Color(0xff9a9a9a)),
-      const SizedBox(height: 22),
-      Text(
-        'Confirm on Phone',
-        style: TextStyle(color: qchatInk(context), fontSize: 15),
-      ),
-      const Spacer(flex: 3),
-      QtLinkText(text: 'Cancel', fontSize: 13, onTap: onCancel),
-      const SizedBox(height: 38),
-    ],
-  );
-}
-
-class _EnteringStage extends StatelessWidget {
-  const _EnteringStage({super.key});
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const Spacer(flex: 2),
-      QChatAvatar(
-        size: 64,
-        asset: qchatSelfAvatar,
-        label: qchatSelfName,
-        radius: 8,
-      ),
-      const SizedBox(height: 22),
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: const [
-          QChatSpinner(size: 17),
-          SizedBox(width: 8),
-          Text(
-            'Entering',
-            style: TextStyle(color: QChatColors.green, fontSize: 14),
-          ),
-        ],
-      ),
-      const Spacer(flex: 3),
+      const SizedBox(height: 32),
     ],
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/widgets.dart';
 
@@ -281,26 +283,21 @@ class ContactPane extends StatelessWidget {
 
   void _message(BuildContext context) {
     final contact = model.selectedContact;
-    final existing = model.conversations.any((c) => c.id == contact.id);
-    if (!existing) {
-      model.conversations.insert(
-        0,
-        QChatConversation(
-          id: contact.id,
-          title: contact.name,
-          preview: '',
-          time: '',
-          avatar: contact.avatar,
-          verified: contact.verified,
-        ),
-      );
-    }
-    model.selectChat(contact.id);
+    if (contact == null) return;
+    unawaited(model.openChatWith(contact));
   }
 
   @override
   Widget build(BuildContext context) {
     final contact = model.selectedContact;
+    if (contact == null) {
+      return Center(
+        child: Text(
+          'No contacts yet. Add someone from the search field.',
+          style: TextStyle(color: qchatMuted(context), fontSize: 13),
+        ),
+      );
+    }
     final isOfficial = contact.isOfficial;
     final dark = qchatDark(context);
     return SingleChildScrollView(

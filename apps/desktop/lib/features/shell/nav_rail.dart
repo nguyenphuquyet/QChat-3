@@ -61,6 +61,8 @@ class QChatNavRail extends StatelessWidget {
   }
 
   void _showMobileQr(BuildContext context) {
+    final model = QChatAppScope.read(context);
+    final id = model.selfQChatId;
     showQChatDialog<void>(
       context,
       title: 'QChat for Mobile',
@@ -74,7 +76,9 @@ class QChatNavRail extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             color: QChatColors.white,
             child: QrImageView(
-              data: 'qchat://link/demo-windows',
+              data: id.isEmpty
+                  ? 'https://chat.nguyenphuquyet.online'
+                  : 'qchat://user/$id',
               version: QrVersions.auto,
               size: 180,
               padding: EdgeInsets.zero,

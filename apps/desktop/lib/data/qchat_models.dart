@@ -44,15 +44,15 @@ class QChatConversation {
   });
 
   final String id;
-  final String title;
+  String title;
   String preview;
   String time;
   final String avatar;
   final String icon;
   final List<QChatMessage> messages;
-  final int unread;
+  int unread;
   final bool verified;
-  final bool muted;
+  bool muted;
   final QChatConversationKind kind;
 }
 

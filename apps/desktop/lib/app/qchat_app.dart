@@ -8,7 +8,6 @@ import '../core/theme/qchat_colors.dart';
 import '../core/theme/qchat_theme.dart';
 import '../core/window/qchat_window_service.dart';
 import '../data/app_model.dart';
-import '../data/demo_data.dart';
 import '../data/qchat_models.dart';
 import '../features/login/login_window.dart';
 import '../features/settings/settings_window.dart';
@@ -125,12 +124,13 @@ class _QChatWindowAppState extends State<QChatWindowApp>
           home: switch (widget.kind) {
             QChatWindowKind.settings => SettingsWindow(
               settings: model.settings,
-              userName: qchatSelfName,
+              userName: model.selfName,
               dark: dark,
               initialPanel: model.settingsPanel,
             ),
             QChatWindowKind.login => LoginWindow(
               initiallyDark: dark,
+              onSignIn: model.signIn,
               onAuthenticated: ({bool transferOnly = false}) =>
                   _finishStandaloneLogin(model, transferOnly: transferOnly),
             ),
@@ -189,6 +189,13 @@ class _MainWindowHostState extends State<_MainWindowHost> {
         onClearChats: () async => widget.model.clearAllChats(),
       ),
     );
+    if (_loggedIn) widget.model.startSync();
+  }
+
+  @override
+  void dispose() {
+    widget.model.stopSync();
+    super.dispose();
   }
 
   Future<void> _authenticate({bool transferOnly = false}) async {
@@ -199,13 +206,16 @@ class _MainWindowHostState extends State<_MainWindowHost> {
       model.selectedChatId = 'file-transfer';
       model.section = AppSection.chats;
     }
+    model.startSync();
+    final chat = model.selectedConversation;
+    if (chat != null) unawaited(model.loadMessages(chat.id));
     if (mounted) setState(() => _loggedIn = true);
     await QChatWindowService.instance.promoteToMainWindow();
   }
 
   Future<void> _logout() async {
     final model = widget.model;
-    await model.setLoggedIn(false);
+    await model.signOut();
     await QChatWindowService.instance.setLoginLayout();
     if (mounted) setState(() => _loggedIn = false);
   }
@@ -218,7 +228,7 @@ class _MainWindowHostState extends State<_MainWindowHost> {
         dark: model.isDark,
         payload: {
           'settings': model.settings.toJson(),
-          'userName': model.selectedContact.name,
+          'userName': model.selfName,
           'dark': model.isDark,
           'section': section ?? 'account',
         },
@@ -236,6 +246,7 @@ class _MainWindowHostState extends State<_MainWindowHost> {
     if (!_loggedIn) {
       return LoginWindow(
         initiallyDark: widget.model.isDark,
+        onSignIn: widget.model.signIn,
         onAuthenticated: _authenticate,
       );
     }

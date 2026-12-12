@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/qchat_app.dart';
 import 'core/window/qchat_window_service.dart';
 import 'data/app_model.dart';
+import 'data/qchat_api.dart';
 import 'data/qchat_models.dart';
 
 Future<void> main(List<String> args) async {
@@ -20,14 +23,28 @@ Future<void> main(List<String> args) async {
         )
       : AppModel.settingsFrom(preferences);
 
-  final model = AppModel(settings: settings, preferences: preferences);
+  final api = QChatApi(preferences: preferences);
+  final model = AppModel(
+    settings: settings,
+    preferences: preferences,
+    api: api,
+  );
   final initialPanel = arguments.payload['section'];
   if (initialPanel is String && initialPanel.isNotEmpty) {
     model.settingsPanel = initialPanel;
   }
-  final loggedIn =
-      arguments.payload['loggedIn'] == true ||
-      AppModel.loggedInFrom(preferences);
+  final profileName = arguments.payload['userName'];
+  if (profileName is String && profileName.isNotEmpty) {
+    model.profileName = profileName;
+  }
+
+  // A settings window never reads chats; only the main and login windows
+  // restore the account token and load the inbox from the server.
+  var loggedIn = false;
+  if (arguments.kind != QChatWindowKind.settings) {
+    loggedIn = await api.restore() || arguments.payload['loggedIn'] == true;
+    if (loggedIn) unawaited(model.refreshFromServer());
+  }
 
   runApp(
     QChatWindowApp(

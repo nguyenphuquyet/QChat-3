@@ -286,7 +286,9 @@ class _ChatPaneState extends State<ChatPane> {
   void _send() {
     final text = _text.text;
     if (text.trim().isEmpty) return;
-    widget.model.sendMessage(widget.model.selectedConversation.id, text);
+    final chat = widget.model.selectedConversation;
+    if (chat == null) return;
+    widget.model.sendMessage(chat.id, text);
     _text.clear();
     _fieldFocus.requestFocus();
     setState(() {});
@@ -325,7 +327,8 @@ class _ChatPaneState extends State<ChatPane> {
         danger: true,
       );
       if (ok) {
-        widget.model.clearChat(widget.model.selectedConversation.id);
+        final chat = widget.model.selectedConversation;
+        if (chat != null) widget.model.clearChat(chat.id);
       }
       return;
     }
@@ -377,6 +380,7 @@ class _ChatPaneState extends State<ChatPane> {
   Widget build(BuildContext context) {
     final model = widget.model;
     final chat = model.selectedConversation;
+    if (chat == null) return const _NoChat();
     if (_lastChatId != chat.id) {
       _lastChatId = chat.id;
       _lastMessageCount = chat.messages.length;
@@ -421,6 +425,18 @@ class _ChatPaneState extends State<ChatPane> {
                   },
                 ),
         ),
+        if (model.lastError != null)
+          Container(
+            width: double.infinity,
+            color: const Color(0xfffff4e5),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+            child: Text(
+              model.lastError!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xff8a5200), fontSize: 11.5),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
           child: Container(
@@ -475,6 +491,33 @@ class _ChatPaneState extends State<ChatPane> {
       ],
     );
   }
+}
+
+class _NoChat extends StatelessWidget {
+  const _NoChat();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'No conversations yet',
+          style: TextStyle(
+            color: qchatInk(context),
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Start a chat from Contacts, or send a message from the mobile app.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: qchatMuted(context), fontSize: 12),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ChatHeader extends StatelessWidget {

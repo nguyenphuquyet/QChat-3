@@ -209,6 +209,8 @@ class _MainShellState extends State<MainShell> {
             _ContentSurface(
               child: Column(
                 children: [
+                  if (model.sessionExpired)
+                    _SessionBanner(onSignIn: widget.onLogout),
                   const QChatTitleBar(),
                   Expanded(child: _content(model)),
                 ],
@@ -234,6 +236,43 @@ class _MainShellState extends State<MainShell> {
     AppSection.favorites => FavoritesPane(model: model),
     AppSection.discover => DiscoverPane(model: model),
   };
+}
+
+class _SessionBanner extends StatelessWidget {
+  const _SessionBanner({required this.onSignIn});
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 34,
+    color: const Color(0xfffff4e5),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    child: Row(
+      children: [
+        const QChatIcon('info', size: 14, color: Color(0xffb26a00)),
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Text(
+            'Your session expired. Sign in again to keep syncing.',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Color(0xff8a5200), fontSize: 11.5),
+          ),
+        ),
+        GestureDetector(
+          onTap: onSignIn,
+          child: const Text(
+            'Sign In',
+            style: TextStyle(
+              color: QChatColors.green,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SidebarSurface extends StatelessWidget {
