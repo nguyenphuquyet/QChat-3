@@ -138,6 +138,7 @@ class QChatIcon extends StatelessWidget {
     'printer' => LucideIcons.printer,
     'folderSync' => LucideIcons.folderSync,
     'imagePlus' => LucideIcons.imagePlus,
+    'sticker' => LucideIcons.sticker,
     _ => LucideIcons.circle,
   };
 

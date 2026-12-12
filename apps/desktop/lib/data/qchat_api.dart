@@ -561,6 +561,28 @@ class QChatApi {
     await _request('DELETE', '/moments/${Uri.encodeComponent(id)}');
   }
 
+  // ---------------------------------------------------------------- stickers
+
+  /// Owned packs, added packs, the market and recently used stickers.
+  Future<Map<String, dynamic>> stickers() async {
+    final data = await _request('GET', '/stickers');
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  /// Records a sticker as recently used so it stays at the front of the shelf.
+  Future<void> useSticker(String stickerId) async {
+    await _request('POST', '/stickers/used', body: {'stickerId': stickerId});
+  }
+
+  /// Adds a published pack to this account's library.
+  Future<void> addStickerPack(String packId) async {
+    await _request(
+      'POST',
+      '/stickers/packs/${Uri.encodeComponent(packId)}/add',
+      body: const <String, dynamic>{},
+    );
+  }
+
   // ------------------------------------------------------------------- media
 
   /// Uploads [bytes] and returns the media id the message references.

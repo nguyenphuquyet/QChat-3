@@ -740,6 +740,27 @@ class _ChatPaneState extends State<ChatPane> {
     setState(() {});
   }
 
+  Future<void> _openStickers(BuildContext context, String chatId) async {
+    final model = widget.model;
+    if (model.isRemote) await model.loadStickers();
+    if (!context.mounted) return;
+    await showQChatDialog<void>(
+      context,
+      title: 'Stickers',
+      width: 452,
+      content: _StickerPicker(
+        model: model,
+        onPick: (sticker) {
+          model.sendSticker(chatId, sticker);
+          Navigator.of(context).pop();
+        },
+      ),
+      actions: const [
+        QChatDialogAction<String>(label: 'Close', value: 'close'),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
@@ -920,6 +941,7 @@ class _ChatPaneState extends State<ChatPane> {
                   canSend: _text.text.trim().isNotEmpty,
                   onSend: _send,
                   onEmoji: (key) => _emojiMenu(context, key),
+                  onSticker: () => _openStickers(context, chat.id),
                   onImage: () => _pickAttachment(image: true),
                   onFile: () => _pickAttachment(image: false),
                   onAction: (label) =>
@@ -1160,7 +1182,8 @@ class _ChatBubble extends StatelessWidget {
   bool get _isMedia =>
       message.mediaId.isNotEmpty &&
       (message.kind == QChatMessageKind.image ||
-          message.kind == QChatMessageKind.video);
+          message.kind == QChatMessageKind.video ||
+          message.kind == QChatMessageKind.sticker);
 
   @override
   Widget build(BuildContext context) {
@@ -1344,10 +1367,11 @@ class _MediaBubbleState extends State<_MediaBubble> {
   Widget build(BuildContext context) {
     final bytes = _bytes ?? widget.model.mediaBytes(widget.message.mediaId);
     final video = widget.message.kind == QChatMessageKind.video;
+    final sticker = widget.message.kind == QChatMessageKind.sticker;
     if (bytes == null) {
       return Container(
-        width: 208,
-        height: 128,
+        width: sticker ? 96 : 208,
+        height: sticker ? 96 : 128,
         decoration: BoxDecoration(
           color: qchatFill(context),
           borderRadius: BorderRadius.circular(4),
@@ -1357,10 +1381,30 @@ class _MediaBubbleState extends State<_MediaBubble> {
           child: _loading
               ? const QChatSpinner(size: 18)
               : QChatIcon(
-                  video ? 'video' : 'image',
+                  video
+                      ? 'video'
+                      : sticker
+                      ? 'sticker'
+                      : 'image',
                   size: 24,
                   color: qchatMuted(context),
                 ),
+        ),
+      );
+    }
+    if (sticker) {
+      return Image.memory(
+        bytes,
+        width: 112,
+        height: 112,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => SizedBox(
+          width: 96,
+          height: 96,
+          child: Center(
+            child: QChatIcon('sticker', size: 24, color: qchatMuted(context)),
+          ),
         ),
       );
     }
@@ -1515,6 +1559,7 @@ class _ComposerToolbar extends StatelessWidget {
     required this.canSend,
     required this.onSend,
     required this.onEmoji,
+    required this.onSticker,
     required this.onImage,
     required this.onFile,
     required this.onAction,
@@ -1523,6 +1568,7 @@ class _ComposerToolbar extends StatelessWidget {
   final bool canSend;
   final VoidCallback onSend;
   final ValueChanged<GlobalKey> onEmoji;
+  final VoidCallback onSticker;
   final VoidCallback onImage;
   final VoidCallback onFile;
   final ValueChanged<String> onAction;
@@ -1545,6 +1591,11 @@ class _ComposerToolbar extends StatelessWidget {
                   onTap: () => onEmoji(key),
                 );
               },
+            ),
+            QChatIconButton(
+              icon: 'sticker',
+              tooltip: 'Stickers',
+              onTap: onSticker,
             ),
             QChatIconButton(
               icon: 'image',
@@ -2297,6 +2348,344 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The sticker shelf: recently used, the library packs, and the market.
+class _StickerPicker extends StatefulWidget {
+  const _StickerPicker({required this.model, required this.onPick});
+
+  final AppModel model;
+  final ValueChanged<QChatSticker> onPick;
+
+  @override
+  State<_StickerPicker> createState() => _StickerPickerState();
+}
+
+class _StickerPickerState extends State<_StickerPicker> {
+  /// `-1` is the recent shelf, `>= 0` indexes [AppModel.stickerPacks], and
+  /// `-2` is the published market.
+  int _tab = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.model.stickerPacks.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.model.loadStickers(force: true);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    return ListenableBuilder(
+      listenable: model,
+      builder: (context, _) {
+        final packs = model.stickerPacks;
+        if (model.stickersLoading && packs.isEmpty) {
+          return const SizedBox(
+            height: 260,
+            child: Center(child: QChatSpinner(size: 18)),
+          );
+        }
+        if (packs.isEmpty && model.recentStickers.isEmpty) {
+          return SizedBox(
+            height: 260,
+            child: Center(
+              child: Text(
+                model.stickersError ??
+                    'No sticker pack is available yet. Add one from the '
+                        'market tab, or publish a pack from the mobile app.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: qchatMuted(context),
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          );
+        }
+        final List<QChatSticker> stickers = _tab == -1
+            ? model.recentStickers
+            : _tab >= 0 && _tab < packs.length
+            ? packs[_tab].stickers
+            : const [];
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
+                children: [
+                  _StickerTab(
+                    label: 'Recent',
+                    selected: _tab == -1,
+                    onTap: () => setState(() => _tab = -1),
+                  ),
+                  for (var i = 0; i < packs.length; i++)
+                    _StickerTab(
+                      label: packs[i].name,
+                      selected: _tab == i,
+                      onTap: () => setState(() => _tab = i),
+                    ),
+                  if (model.stickerMarket.isNotEmpty)
+                    _StickerTab(
+                      label: 'Market',
+                      selected: _tab == -2,
+                      onTap: () => setState(() => _tab = -2),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(height: .6, color: qchatLine(context)),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 236,
+              child: _tab == -2
+                  ? _StickerMarket(
+                      model: model,
+                      onAdd: (pack) => model.addStickerPack(pack),
+                    )
+                  : stickers.isEmpty
+                  ? Center(
+                      child: Text(
+                        _tab == -1
+                            ? 'Stickers you send show up here.'
+                            : 'This pack has no stickers yet.',
+                        style: TextStyle(
+                          color: qchatMuted(context),
+                          fontSize: 12,
+                        ),
+                      ),
+                    )
+                  : GridView.builder(
+                      padding: EdgeInsets.zero,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 6,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                          ),
+                      itemCount: stickers.length,
+                      itemBuilder: (context, index) {
+                        final sticker = stickers[index];
+                        return QChatPressable(
+                          borderRadius: BorderRadius.circular(4),
+                          hoverColor: qchatHover(context).withValues(alpha: .5),
+                          onTap: () => widget.onPick(sticker),
+                          child: Padding(
+                            padding: const EdgeInsets.all(3),
+                            child: _StickerThumb(
+                              model: model,
+                              mediaId: sticker.mediaId,
+                              size: 40,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StickerTab extends StatelessWidget {
+  const _StickerTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: QChatPressable(
+      borderRadius: BorderRadius.circular(4),
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: selected ? QChatColors.green : qchatSecondary(context),
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            height: 2,
+            width: 16,
+            color: selected ? QChatColors.green : QChatColors.transparent,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StickerMarket extends StatelessWidget {
+  const _StickerMarket({required this.model, required this.onAdd});
+
+  final AppModel model;
+  final ValueChanged<QChatStickerPack> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: EdgeInsets.zero,
+      itemCount: model.stickerMarket.length,
+      itemBuilder: (context, index) {
+        final pack = model.stickerMarket[index];
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              _StickerThumb(
+                model: model,
+                mediaId: pack.coverMediaId.isNotEmpty
+                    ? pack.coverMediaId
+                    : pack.stickers.isNotEmpty
+                    ? pack.stickers.first.mediaId
+                    : '',
+                size: 34,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pack.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: qchatInk(context),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      pack.description.isEmpty
+                          ? '${pack.stickers.length} stickers'
+                          : pack.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: qchatMuted(context),
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (pack.added)
+                Text(
+                  'Added',
+                  style: TextStyle(color: qchatMuted(context), fontSize: 11),
+                )
+              else
+                QChatButton(
+                  text: 'Add',
+                  height: 26,
+                  width: 56,
+                  padding: EdgeInsets.zero,
+                  onTap: () => onAdd(pack),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StickerThumb extends StatefulWidget {
+  const _StickerThumb({
+    required this.model,
+    required this.mediaId,
+    this.size = 40,
+  });
+
+  final AppModel model;
+  final String mediaId;
+  final double size;
+
+  @override
+  State<_StickerThumb> createState() => _StickerThumbState();
+}
+
+class _StickerThumbState extends State<_StickerThumb> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.mediaId.isNotEmpty) {
+      _bytes = widget.model.mediaBytes(widget.mediaId);
+      if (_bytes == null) _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final bytes = await widget.model.loadMedia(widget.mediaId);
+    if (!mounted) return;
+    setState(() => _bytes = bytes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes ?? widget.model.mediaBytes(widget.mediaId);
+    if (bytes == null) {
+      return SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Center(
+          child: QChatIcon(
+            'sticker',
+            size: widget.size * .5,
+            color: qchatMuted(context),
+          ),
+        ),
+      );
+    }
+    return Image.memory(
+      bytes,
+      width: widget.size,
+      height: widget.size,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Center(
+          child: QChatIcon(
+            'sticker',
+            size: widget.size * .5,
+            color: qchatMuted(context),
+          ),
+        ),
+      ),
     );
   }
 }

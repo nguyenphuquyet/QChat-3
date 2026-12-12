@@ -230,6 +230,51 @@ class QChatStoreApp {
   final String iconUrl;
 }
 
+/// One sticker picture inside a pack.
+class QChatSticker {
+  const QChatSticker({
+    required this.id,
+    required this.mediaId,
+    this.label = '',
+    this.animated = false,
+    this.packId = '',
+    this.packName = '',
+  });
+
+  final String id;
+  final String mediaId;
+  final String label;
+  final bool animated;
+  final String packId;
+  final String packName;
+}
+
+/// A sticker pack from `GET /stickers`, either owned, added to the library,
+/// or published by someone else in the market.
+class QChatStickerPack {
+  const QChatStickerPack({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.coverMediaId = '',
+    this.mine = false,
+    this.added = false,
+    this.ownerName = '',
+    this.stickers = const [],
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String coverMediaId;
+  final bool mine;
+  final bool added;
+  final String ownerName;
+  final List<QChatSticker> stickers;
+
+  String get label => name.isEmpty ? '?' : name.substring(0, 1);
+}
+
 class QChatFavorite {
   const QChatFavorite({
     required this.title,

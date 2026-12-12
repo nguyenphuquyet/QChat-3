@@ -110,6 +110,55 @@ void main() {
         response.write(
           jsonEncode(path == '/api/v1/store/apps' ? {'items': []} : []),
         );
+      } else if (path == '/api/stickers') {
+        response.write(
+          jsonEncode({
+            'packs': [
+              {
+                'id': 'pack-1',
+                'name': 'Cats',
+                'mine': true,
+                'added': true,
+                'stickers': [
+                  {
+                    'id': 'sticker-1',
+                    'mediaId': 'media-sticker',
+                    'label': 'cat',
+                    'packId': 'pack-1',
+                    'packName': 'Cats',
+                  },
+                ],
+              },
+            ],
+            'market': [
+              {
+                'id': 'pack-2',
+                'name': 'Dogs',
+                'added': false,
+                'stickers': [
+                  {
+                    'id': 'sticker-2',
+                    'mediaId': 'media-dog',
+                    'label': 'dog',
+                    'packId': 'pack-2',
+                    'packName': 'Dogs',
+                  },
+                ],
+              },
+            ],
+            'recent': [
+              {
+                'id': 'sticker-1',
+                'mediaId': 'media-sticker',
+                'label': 'cat',
+                'packId': 'pack-1',
+                'packName': 'Cats',
+              },
+            ],
+          }),
+        );
+      } else if (path == '/api/stickers/used') {
+        response.write(jsonEncode({'ok': true}));
       } else {
         response.statusCode = 404;
         response.write(jsonEncode({'error': 'NOT_FOUND'}));
@@ -142,6 +191,33 @@ void main() {
       'Tin nhắn này đến từ server thật.',
     ]);
     expect(chat.messages.first.outgoing, isFalse);
+
+    model.stopSync();
+    model.dispose();
+  });
+
+  test('the sticker shelf loads packs, a market and recents', () async {
+    final preferences = await SharedPreferences.getInstance();
+    final model = AppModel(
+      settings: const QChatSettings(),
+      preferences: preferences,
+      api: QChatApi(
+        preferences: preferences,
+        baseUrl: 'http://127.0.0.1:${server.port}/api',
+      ),
+    );
+
+    expect(await model.signIn('quyet', 'secret'), isNull);
+    await model.loadStickers();
+
+    expect(model.stickerPacks, hasLength(1));
+    expect(model.stickerPacks.first.name, 'Cats');
+    expect(model.stickerPacks.first.mine, isTrue);
+    expect(model.stickerPacks.first.stickers.single.mediaId, 'media-sticker');
+    expect(model.stickerMarket.single.name, 'Dogs');
+    expect(model.stickerMarket.single.added, isFalse);
+    expect(model.recentStickers.single.label, 'cat');
+    expect(model.stickersError, isNull);
 
     model.stopSync();
     model.dispose();

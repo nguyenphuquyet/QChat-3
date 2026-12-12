@@ -48,6 +48,9 @@ class AppModel extends ChangeNotifier {
   final List<QChatContact> blockedContacts = [];
   final List<QChatSession> sessions = [];
   final List<QChatStoreApp> storeApps = [];
+  final List<QChatStickerPack> stickerPacks = [];
+  final List<QChatStickerPack> stickerMarket = [];
+  final List<QChatSticker> recentStickers = [];
   final List<Map<String, dynamic>> callHistory = [];
 
   /// Signed-in profile from `/users/me`, when the server is connected.
@@ -82,6 +85,10 @@ class AppModel extends ChangeNotifier {
   /// Mini App store state from `/v1/store/apps`.
   bool storeLoading = false;
   String? storeError;
+
+  /// Sticker shelf state from `/stickers`.
+  bool stickersLoading = false;
+  String? stickersError;
 
   QChatSettings get settings => _settings;
 
@@ -1243,6 +1250,99 @@ class AppModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  // --------------------------------------------------------------- stickers
+
+  /// Loads the sticker shelf (owned + added packs, market, recent stickers).
+  Future<void> loadStickers({bool force = false}) async {
+    final client = api;
+    if (client == null || !client.signedIn) return;
+    if (stickersLoading || (!force && stickerPacks.isNotEmpty)) return;
+    stickersLoading = true;
+    stickersError = null;
+    notifyListeners();
+    try {
+      final data = await client.stickers();
+      stickerPacks
+        ..clear()
+        ..addAll(_packsFrom(data['packs']));
+      stickerMarket
+        ..clear()
+        ..addAll(_packsFrom(data['market']));
+      recentStickers
+        ..clear()
+        ..addAll(_stickersFrom(data['recent']));
+    } on QChatApiException catch (error) {
+      stickersError = error.message;
+    } finally {
+      stickersLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Sends [sticker] to [chatId] as a `STICKER` message and records its use.
+  void sendSticker(String chatId, QChatSticker sticker) {
+    if (sticker.mediaId.isEmpty) return;
+    sendMessage(
+      chatId,
+      sticker.label.isEmpty ? '[Sticker]' : '[${sticker.label}]',
+      kind: 'STICKER',
+      mediaId: sticker.mediaId,
+    );
+    final client = api;
+    if (client == null) return;
+    unawaited(
+      client
+          .useSticker(sticker.id)
+          .catchError((Object _) {})
+          .whenComplete(() => loadStickers(force: true)),
+    );
+  }
+
+  /// Adds a market pack to the library, then reloads the shelf.
+  Future<String?> addStickerPack(QChatStickerPack pack) async {
+    final client = api;
+    if (client == null) return 'This build is not connected to a server.';
+    try {
+      await client.addStickerPack(pack.id);
+      await loadStickers(force: true);
+      return null;
+    } on QChatApiException catch (error) {
+      stickersError = error.message;
+      notifyListeners();
+      return error.message;
+    }
+  }
+
+  List<QChatStickerPack> _packsFrom(Object? rows) => [
+    if (rows is List)
+      for (final row in rows)
+        if (row is Map)
+          QChatStickerPack(
+            id: row['id']?.toString() ?? '',
+            name: row['name']?.toString() ?? 'Sticker pack',
+            description: row['description']?.toString() ?? '',
+            coverMediaId: row['coverMediaId']?.toString() ?? '',
+            mine: row['mine'] == true,
+            added: row['added'] == true,
+            ownerName: row['ownerName']?.toString() ?? '',
+            stickers: _stickersFrom(row['stickers']),
+          ),
+  ];
+
+  List<QChatSticker> _stickersFrom(Object? rows) => [
+    if (rows is List)
+      for (final row in rows)
+        if (row is Map)
+          QChatSticker(
+            id: row['id']?.toString() ?? '',
+            mediaId: row['mediaId']?.toString() ?? '',
+            label: row['label']?.toString() ?? '',
+            animated: row['animated'] == true,
+            packId: row['packId']?.toString() ?? '',
+            packName: row['packName']?.toString() ?? '',
+          ),
+  ];
 
   // -------------------------------------------------------------- profile
 

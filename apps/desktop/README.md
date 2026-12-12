@@ -148,7 +148,8 @@ thư demo.
 - `data/qchat_api.dart` phủ toàn bộ REST: auth, hồ sơ/avatar/mật khẩu/phiên,
   bạn bè và lời mời, chặn, hội thoại/thành viên/hình nền, tin nhắn (gửi, thu hồi,
   chuyển tiếp, yêu thích, tìm kiếm), media upload-intent + PUT + complete,
-  Moments, Favorites, `/search` và store Mini App.
+  Moments, Favorites, `/search`, store Mini App và stickers (`/stickers`,
+  `/stickers/used`, `/stickers/packs/:id/add`).
 
 ## Quy ước giao diện
 
