@@ -117,7 +117,7 @@ class QChatNavRail extends StatelessWidget {
         children: [
           const SizedBox(height: 8),
           QChatTooltip(
-            message: '$qchatSelfName\n${model.settings.appearance.name}',
+            message: '${model.selfName}\n${model.settings.appearance.name}',
             placement: TooltipPlacement.right,
             child: QChatPressable(
               borderRadius: BorderRadius.circular(6),
@@ -125,8 +125,9 @@ class QChatNavRail extends StatelessWidget {
               padding: const EdgeInsets.all(4),
               child: QChatAvatar(
                 size: 36,
-                asset: qchatSelfAvatar,
-                label: qchatSelfName,
+                asset: model.me == null ? qchatSelfAvatar : null,
+                mediaId: model.me?.avatarId ?? '',
+                label: model.selfName,
                 radius: 5,
               ),
             ),

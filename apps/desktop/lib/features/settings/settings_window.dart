@@ -52,6 +52,8 @@ class _SettingsWindowState extends State<SettingsWindow> {
 
   String get _qchatId => _profile['qchatId']?.toString() ?? '';
 
+  String get _profileAvatarId => _profile['avatarId']?.toString() ?? '';
+
   @override
   void initState() {
     super.initState();
@@ -152,7 +154,8 @@ class _SettingsWindowState extends State<SettingsWindow> {
             children: [
               QChatAvatar(
                 size: 46,
-                asset: qchatSelfAvatar,
+                asset: _profileAvatarId.isEmpty ? qchatSelfAvatar : null,
+                mediaId: _profileAvatarId,
                 label: _name,
                 radius: 5,
               ),

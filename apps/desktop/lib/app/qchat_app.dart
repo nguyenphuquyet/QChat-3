@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/design/qchat_widgets.dart';
+import '../core/media/qchat_media.dart';
 import '../core/theme/qchat_colors.dart';
 import '../core/theme/qchat_theme.dart';
 import '../core/window/qchat_window_service.dart';
@@ -115,10 +118,13 @@ class _QChatWindowAppState extends State<QChatWindowApp>
             WidgetBuilder builder,
           ) => CupertinoPageRoute<T>(settings: settings, builder: builder),
           builder: (context, child) {
-            return QChatTheme(
-              dark: dark,
-              fontScale: model.settings.fontScale,
-              child: child ?? const SizedBox.shrink(),
+            return QChatMediaScope(
+              load: _mediaLoader(model),
+              child: QChatTheme(
+                dark: dark,
+                fontScale: model.settings.fontScale,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: switch (widget.kind) {
@@ -144,6 +150,25 @@ class _QChatWindowAppState extends State<QChatWindowApp>
         ),
       ),
     );
+  }
+
+  QChatMediaLoader _mediaLoader(AppModel model) {
+    if (widget.kind == QChatWindowKind.settings) return _settingsMedia;
+    return model.loadMedia;
+  }
+
+  /// The Settings window has no API session, so it asks the main window for the
+  /// avatar bytes over the settings channel.
+  static Future<Uint8List?> _settingsMedia(String id) async {
+    if (id.isEmpty) return null;
+    final result = await QChatSettingsChannel.call('media', {'id': id});
+    final encoded = result['base64']?.toString() ?? '';
+    if (encoded.isEmpty) return null;
+    try {
+      return base64Decode(encoded);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _finishStandaloneLogin(

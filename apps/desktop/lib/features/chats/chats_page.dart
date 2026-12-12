@@ -256,6 +256,7 @@ class _ConversationAvatar extends StatelessWidget {
     return QChatAvatar(
       size: size,
       asset: conversation.avatar,
+      mediaId: conversation.avatarId,
       label: conversation.title,
     );
   }
@@ -1086,12 +1087,17 @@ class _MessageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final outgoing = message.outgoing;
-    final avatar = chat.avatar.isEmpty
+    final avatar = chat.avatar.isEmpty && chat.avatarId.isEmpty
         ? WeChatSquareIcon(
             size: 36,
             kind: chat.icon == 'service' ? 'service' : 'wechat',
           )
-        : QChatAvatar(size: 36, asset: chat.avatar, label: chat.title);
+        : QChatAvatar(
+            size: 36,
+            asset: chat.avatar,
+            mediaId: chat.avatarId,
+            label: chat.title,
+          );
     final reply = message.replyToId.isEmpty
         ? null
         : chat.messages.where((m) => m.id == message.replyToId).firstOrNull;
@@ -1707,7 +1713,11 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               child: Row(
                 children: [
-                  QChatAvatar(size: 32, label: contact.name),
+                  QChatAvatar(
+                    size: 32,
+                    label: contact.name,
+                    mediaId: contact.avatarId,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -1765,6 +1775,7 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
             QChatAvatar(
               size: 46,
               asset: chat.avatar.isEmpty ? null : chat.avatar,
+              mediaId: chat.avatarId,
               label: chat.title,
             ),
             const SizedBox(width: 12),
@@ -1838,7 +1849,11 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
                           children: [
-                            QChatAvatar(size: 28, label: member.name),
+                            QChatAvatar(
+                              size: 28,
+                              label: member.name,
+                              mediaId: member.avatarId,
+                            ),
                             const SizedBox(width: 9),
                             Expanded(
                               child: Text(
@@ -2292,7 +2307,12 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
                       ),
                       child: Row(
                         children: [
-                          QChatAvatar(size: 32, label: contact.name, radius: 4),
+                          QChatAvatar(
+                            size: 32,
+                            label: contact.name,
+                            mediaId: contact.avatarId,
+                            radius: 4,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(

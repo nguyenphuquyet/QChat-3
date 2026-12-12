@@ -778,6 +778,7 @@ class _MomentsPaneState extends State<MomentsPane> {
                   child: QChatAvatar(
                     size: 72,
                     asset: model.me == null ? qchatSelfAvatar : null,
+                    mediaId: model.me?.avatarId ?? '',
                     label: model.selfName,
                     radius: 6,
                     border: QChatColors.white,
@@ -876,6 +877,7 @@ class _MomentPost extends StatelessWidget {
         QChatAvatar(
           size: 40,
           asset: moment.avatar.isEmpty ? null : moment.avatar,
+          mediaId: moment.avatarId,
           label: moment.author,
           radius: 4,
         ),

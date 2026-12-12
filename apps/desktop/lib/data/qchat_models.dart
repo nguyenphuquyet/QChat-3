@@ -65,11 +65,13 @@ class QChatMember {
     required this.id,
     required this.name,
     this.role = 'MEMBER',
+    this.avatarId = '',
   });
 
   final String id;
   final String name;
   final String role;
+  final String avatarId;
 
   bool get isAdmin => role == 'OWNER' || role == 'ADMIN';
 }
@@ -81,6 +83,7 @@ class QChatConversation {
     required this.preview,
     required this.time,
     this.avatar = '',
+    this.avatarId = '',
     this.icon = '',
     List<QChatMessage>? messages,
     this.unread = 0,
@@ -100,6 +103,7 @@ class QChatConversation {
   String preview;
   String time;
   final String avatar;
+  final String avatarId;
   final String icon;
   final List<QChatMessage> messages;
   int unread;
@@ -128,6 +132,7 @@ class QChatContact {
     required this.avatar,
     required this.wechatId,
     required this.region,
+    this.avatarId = '',
     this.remark = '',
     this.whatsUp = '',
     this.source = '',
@@ -140,6 +145,7 @@ class QChatContact {
   final String id;
   final String name;
   final String avatar;
+  final String avatarId;
   final String wechatId;
   final String region;
   final String remark;
@@ -158,6 +164,7 @@ class QChatMoment {
     required this.text,
     required this.time,
     required this.avatar,
+    this.avatarId = '',
     this.images = const [],
     this.likes = 0,
     this.comments = 0,
@@ -174,6 +181,7 @@ class QChatMoment {
   final String text;
   final String time;
   final String avatar;
+  final String avatarId;
   final List<List<int>> images;
   final int likes;
   final int comments;

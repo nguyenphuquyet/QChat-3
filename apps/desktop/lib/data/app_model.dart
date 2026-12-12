@@ -254,6 +254,7 @@ class AppModel extends ChangeNotifier {
             preview: '',
             time: '',
             avatar: contact.avatar,
+            avatarId: contact.avatarId,
             verified: contact.verified,
           ),
         );
@@ -1458,7 +1459,13 @@ class AppModel extends ChangeNotifier {
           'qchatId': me?.wechatId ?? '',
           'region': me?.region ?? '',
           'bio': me?.whatsUp ?? '',
+          'avatarId': me?.avatarId ?? '',
         };
+      case 'media':
+        final bytes = await loadMedia(args['id']?.toString() ?? '');
+        return bytes == null
+            ? const {'ok': false}
+            : <String, dynamic>{'ok': true, 'base64': base64Encode(bytes)};
       case 'profile.update':
         final patch = <String, dynamic>{};
         for (final key in const ['nickname', 'bio', 'region']) {
@@ -1553,11 +1560,12 @@ class AppModel extends ChangeNotifier {
     try {
       final bytes = await client.downloadMedia(mediaId);
       _mediaBytes[mediaId] = bytes;
-      notifyListeners();
       return bytes;
-    } on QChatApiException catch (error) {
-      lastError = error.message;
-      notifyListeners();
+    } on QChatApiException {
+      // A missing avatar is not a banner-worthy error: the avatar widget falls
+      // back to the tinted initial instead.
+      return null;
+    } catch (_) {
       return null;
     }
   }
@@ -1813,6 +1821,7 @@ class AppModel extends ChangeNotifier {
             id: userId,
             name: name.isEmpty ? 'QChat user' : name,
             role: member['role']?.toString() ?? 'MEMBER',
+            avatarId: user is Map ? (user['avatarId']?.toString() ?? '') : '',
           ),
         );
         if (userId == api?.userId) {
@@ -1850,11 +1859,31 @@ class AppModel extends ChangeNotifier {
     final sequence = json['sequence'] is int
         ? json['sequence'] as int
         : lastSequence;
+    // Direct chats borrow the other member's photo; groups use their own
+    // avatar or the one stored in the announcement JSON, like mobile does.
+    var avatarId = json['avatarId']?.toString() ?? '';
+    if (avatarId.isEmpty) {
+      final announcement = json['announcement']?.toString() ?? '';
+      if (announcement.startsWith('{')) {
+        try {
+          final decoded = jsonDecode(announcement);
+          if (decoded is Map && decoded['avatarId'] != null) {
+            avatarId = decoded['avatarId'].toString();
+          }
+        } catch (_) {}
+      }
+    }
+    if (avatarId.isEmpty && !group) {
+      avatarId = others.isEmpty ? '' : others.first.avatarId;
+    } else if (avatarId.isEmpty && group && others.length == 1) {
+      avatarId = others.first.avatarId;
+    }
     return QChatConversation(
       id: id,
       title: title.trim().isEmpty ? 'Conversation' : title,
       preview: last == null ? '' : _previewOf(last),
       time: last == null ? '' : _clockFrom(last['createdAt']),
+      avatarId: avatarId,
       unread: sequence > meRead ? sequence - meRead : 0,
       muted: meMuted,
       pinned: mePinned,
@@ -1910,6 +1939,7 @@ class AppModel extends ChangeNotifier {
       id: json['id']?.toString() ?? '',
       name: name.isEmpty ? 'QChat user' : name,
       avatar: '',
+      avatarId: json['avatarId']?.toString() ?? '',
       wechatId: qchatId,
       region: json['region']?.toString() ?? '',
       remark: json['remark']?.toString() ?? '',
@@ -1929,6 +1959,7 @@ class AppModel extends ChangeNotifier {
       id: base.id,
       name: remark,
       avatar: base.avatar,
+      avatarId: base.avatarId,
       wechatId: base.wechatId,
       region: base.region,
       remark: remark,
@@ -1968,6 +1999,7 @@ class AppModel extends ChangeNotifier {
       text: row['text']?.toString() ?? '',
       time: _clockFrom(row['createdAt']),
       avatar: '',
+      avatarId: author is Map ? (author['avatarId']?.toString() ?? '') : '',
       mediaIds: mediaIds,
       likes: likeList.length,
       liked: liked,

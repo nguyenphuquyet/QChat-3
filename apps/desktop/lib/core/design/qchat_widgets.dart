@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
 
+import '../media/qchat_media.dart';
 import '../theme/qchat_colors.dart';
 import '../theme/qchat_theme.dart';
 import '../window/qchat_window_service.dart';
@@ -981,6 +982,7 @@ class QChatAvatar extends StatelessWidget {
     super.key,
     required this.size,
     this.asset,
+    this.mediaId = '',
     this.label = '',
     this.color = QChatColors.green,
     this.radius,
@@ -989,15 +991,46 @@ class QChatAvatar extends StatelessWidget {
 
   final double size;
   final String? asset;
+
+  /// Server media id of the avatar. Wins over [asset] when it is not empty; the
+  /// bytes come from the window's [QChatMediaScope].
+  final String mediaId;
   final String label;
   final Color color;
   final double? radius;
   final Color? border;
 
+  /// The first character of [value]. Works for CJK names because a rune is a
+  /// full code point, unlike `substring(0, 1)` which can split a surrogate pair.
+  static String initialOf(String value) {
+    final runes = value.trim().runes;
+    if (runes.isEmpty) return '?';
+    return String.fromCharCode(runes.first).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = radius ?? size * .14;
     final image = asset;
+    final fallback = _fallback(context);
+    final Widget content;
+    if (mediaId.isNotEmpty) {
+      content = QChatMediaImage(
+        id: mediaId,
+        placeholder: fallback,
+        error: fallback,
+      );
+    } else if (image != null && image.isNotEmpty) {
+      content = Image.asset(
+        image,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    } else {
+      content = fallback;
+    }
     return Container(
       width: size,
       height: size,
@@ -1005,41 +1038,54 @@ class QChatAvatar extends StatelessWidget {
         borderRadius: BorderRadius.circular(r),
         border: border == null ? null : Border.all(color: border!, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(r),
-        child: image != null && image.isNotEmpty
-            ? Image.asset(
-                image,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _fallback(context),
-              )
-            : _fallback(context),
+      child: ClipRRect(borderRadius: BorderRadius.circular(r), child: content),
+    );
+  }
+
+  /// Flat tinted square with the name's first character, the way WeChat shows
+  /// an account before it has a photo. The tint is derived from the name so
+  /// different chats stay distinguishable without looking like a gradient.
+  Widget _fallback(BuildContext context) {
+    final dark = qchatDark(context);
+    final tint = _tintFor(label, color);
+    final ink = dark
+        ? Color.lerp(tint, QChatColors.white, .42)!
+        : Color.lerp(tint, QChatColors.black, .18)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: dark ? .34 : .20),
+      ),
+      child: Center(
+        child: Text(
+          initialOf(label),
+          style: TextStyle(
+            color: ink,
+            fontSize: size * .42,
+            fontWeight: FontWeight.w600,
+            height: 1,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _fallback(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [color.withValues(alpha: .75), color],
-      ),
-    ),
-    child: Center(
-      child: Text(
-        label.isEmpty ? '?' : label.substring(0, 1).toUpperCase(),
-        style: TextStyle(
-          color: QChatColors.white,
-          fontSize: size * .4,
-          fontWeight: FontWeight.w600,
-          height: 1,
-        ),
-      ),
-    ),
-  );
+  static const _tints = [
+    QChatColors.green,
+    Color(0xff4f8ef7),
+    Color(0xffc48a2b),
+    Color(0xff8b6ad1),
+    Color(0xff3aa0a8),
+    Color(0xffc25b8c),
+  ];
+
+  static Color _tintFor(String value, Color fallback) {
+    if (value.trim().isEmpty) return fallback;
+    var hash = 0;
+    for (final unit in value.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return _tints[hash % _tints.length];
+  }
 }
 
 class QChatUnreadBadge extends StatelessWidget {

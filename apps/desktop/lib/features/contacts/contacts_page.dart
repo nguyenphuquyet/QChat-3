@@ -259,6 +259,7 @@ class _ContactAvatar extends StatelessWidget {
     return QChatAvatar(
       size: size,
       asset: contact.avatar,
+      mediaId: contact.avatarId,
       label: contact.name,
       radius: 4,
     );
@@ -833,7 +834,11 @@ class _AddContactBodyState extends State<_AddContactBody> {
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(
                         children: [
-                          QChatAvatar(size: 34, label: contact.name),
+                          QChatAvatar(
+                            size: 34,
+                            label: contact.name,
+                            mediaId: contact.avatarId,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
