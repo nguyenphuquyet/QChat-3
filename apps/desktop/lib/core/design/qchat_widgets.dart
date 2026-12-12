@@ -472,6 +472,37 @@ class QChatSwitch extends StatelessWidget {
   }
 }
 
+/// Round green tick used by pickers and multi-select lists.
+class QChatCheckmark extends StatelessWidget {
+  const QChatCheckmark({super.key, required this.selected, this.size = 18});
+
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: selected ? QChatColors.green : QChatColors.transparent,
+      border: Border.all(
+        color: selected ? QChatColors.green : qchatLine(context),
+        width: selected ? 1.6 : .8,
+      ),
+    ),
+    child: selected
+        ? Center(
+            child: QChatIcon(
+              'check',
+              size: size * .62,
+              color: QChatColors.white,
+            ),
+          )
+        : null,
+  );
+}
+
 class QChatSlider extends StatelessWidget {
   const QChatSlider({
     super.key,

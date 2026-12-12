@@ -29,12 +29,7 @@ class _ContactsSidebarState extends State<ContactsSidebar> {
     super.dispose();
   }
 
-  Future<void> _addContact() => showQChatDialog<void>(
-    context,
-    title: 'Add Contacts',
-    width: 440,
-    content: _AddContactBody(model: widget.model),
-  );
+  Future<void> _addContact() => showAddContactDialog(context, widget.model);
 
   Future<void> _friendRequests() => showQChatDialog<void>(
     context,
@@ -700,6 +695,16 @@ class _ProfileActionState extends State<_ProfileAction> {
     ),
   );
 }
+
+/// Server search + friend request dialog, shared by the Contacts page and the
+/// chat sidebar's "+" menu.
+Future<void> showAddContactDialog(BuildContext context, AppModel model) =>
+    showQChatDialog<void>(
+      context,
+      title: 'Add Contacts',
+      width: 440,
+      content: _AddContactBody(model: model),
+    );
 
 void showComingSoon(BuildContext context, String feature) {
   showQChatDialog<void>(

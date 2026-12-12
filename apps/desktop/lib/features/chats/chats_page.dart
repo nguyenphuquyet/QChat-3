@@ -8,6 +8,7 @@ import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
 import '../../data/qchat_models.dart';
+import '../contacts/contacts_page.dart';
 
 class ChatsSidebar extends StatelessWidget {
   const ChatsSidebar({super.key, required this.model});
@@ -29,12 +30,23 @@ class ChatsSidebar extends StatelessWidget {
       width: 190,
       alignRight: true,
     );
-    if (value != null && context.mounted) {
-      showQChatToast(context, switch (value) {
-        'group' => 'Group chat creation is ready for the chat service.',
-        'add' => 'Open Contacts to find someone new.',
-        _ => 'Point your camera at a QChat QR code.',
-      });
+    if (value == null || !context.mounted) return;
+    switch (value) {
+      case 'group':
+        await showQChatDialog<void>(
+          context,
+          title: 'Start Group Chat',
+          width: 420,
+          content: _StartGroupBody(model: model),
+        );
+      case 'add':
+        await showAddContactDialog(context, model);
+      case 'scan':
+        showQChatToast(
+          context,
+          'Scanning a QChat QR code needs a camera and is not available in '
+          'this desktop build.',
+        );
     }
   }
 
@@ -2121,4 +2133,170 @@ Future<String?> _promptText(
   controller.dispose();
   if (result == null || result.isEmpty) return null;
   return text.isEmpty ? null : text;
+}
+
+/// Picks the contacts of a new group and creates it on the server.
+class _StartGroupBody extends StatefulWidget {
+  const _StartGroupBody({required this.model});
+  final AppModel model;
+
+  @override
+  State<_StartGroupBody> createState() => _StartGroupBodyState();
+}
+
+class _StartGroupBodyState extends State<_StartGroupBody> {
+  final _title = TextEditingController();
+  final Set<String> _selected = {};
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    if (_busy) return;
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'Give the group a name.');
+      return;
+    }
+    if (_selected.isEmpty) {
+      setState(() => _error = 'Choose at least one contact.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await widget.model.createGroup(title, _selected.toList());
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.of(context).pop();
+    showQChatToast(context, 'Group created.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final contacts = widget.model.contacts;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CupertinoTextField(
+          controller: _title,
+          autofocus: true,
+          placeholder: 'Group name',
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          style: TextStyle(color: qchatInk(context), fontSize: 13),
+          placeholderStyle: TextStyle(
+            color: qchatMuted(context),
+            fontSize: 12.5,
+          ),
+          cursorColor: QChatColors.green,
+          decoration: BoxDecoration(
+            color: qchatFill(context),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: qchatLine(context), width: .6),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 220,
+          child: contacts.isEmpty
+              ? Center(
+                  child: Text(
+                    'Add contacts first, then start a group with them.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: qchatMuted(context), fontSize: 12),
+                  ),
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: contacts.length,
+                  itemBuilder: (context, index) {
+                    final contact = contacts[index];
+                    final selected = _selected.contains(contact.id);
+                    return QChatPressable(
+                      onTap: _busy
+                          ? null
+                          : () => setState(() {
+                              if (selected) {
+                                _selected.remove(contact.id);
+                              } else {
+                                _selected.add(contact.id);
+                              }
+                            }),
+                      hoverColor: qchatHover(context).withValues(alpha: .55),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          QChatAvatar(size: 32, label: contact.name, radius: 4),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              contact.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: qchatInk(context),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          QChatCheckmark(selected: selected),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Text(
+              _selected.isEmpty ? '' : '${_selected.length} selected',
+              style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
+            ),
+            const Spacer(),
+            QChatButton(
+              text: 'Cancel',
+              height: 28,
+              width: 68,
+              padding: EdgeInsets.zero,
+              onTap: _busy ? null : () => Navigator.of(context).pop(),
+            ),
+            const SizedBox(width: 8),
+            QChatButton(
+              text: _busy ? 'Creating…' : 'Create',
+              primary: true,
+              enabled: !_busy,
+              height: 28,
+              width: 78,
+              padding: EdgeInsets.zero,
+              onTap: _create,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
