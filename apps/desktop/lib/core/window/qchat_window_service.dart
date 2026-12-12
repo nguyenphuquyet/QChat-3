@@ -56,6 +56,17 @@ class QChatWindowService {
   bool micaActive = false;
   String? currentWindowId;
 
+  /// Set `QCHAT_GLASS=off` to skip Mica/acrylic and paint an opaque background.
+  /// Used when a machine cannot composite the glass effect, and by the CI
+  /// screenshot job.
+  static bool get glassEnabled {
+    final value = Platform.environment['QCHAT_GLASS']?.toLowerCase();
+    return value != 'off' && value != '0' && value != 'false';
+  }
+
+  static Color get _solidDark => const Color(0xff1b1b1b);
+  static const _solidLight = Color(0xffffffff);
+
   Future<QChatWindowArguments> currentArguments() async {
     try {
       final controller = await WindowController.fromCurrentEngine();
@@ -70,7 +81,8 @@ class QChatWindowService {
     if (!Platform.isWindows) return;
     await windowManager.ensureInitialized();
     await Window.initialize();
-    micaActive = await _applyEffect(dark: arguments.dark);
+    final glass = await _applyEffect(dark: arguments.dark);
+    micaActive = glass;
     try {
       final controller = await WindowController.fromCurrentEngine();
       currentWindowId = controller.windowId;
@@ -111,7 +123,9 @@ class QChatWindowService {
           QChatWindowKind.settings => 'Settings',
           QChatWindowKind.login => 'QChat',
         },
-        backgroundColor: QChatColors.transparent,
+        backgroundColor: glass
+            ? QChatColors.transparent
+            : (arguments.dark ? _solidDark : _solidLight),
         titleBarStyle: TitleBarStyle.hidden,
         skipTaskbar: false,
       ),
@@ -127,7 +141,7 @@ class QChatWindowService {
   }
 
   Future<bool> _applyEffect({required bool dark}) async {
-    if (!Platform.isWindows) return false;
+    if (!Platform.isWindows || !glassEnabled) return false;
     try {
       await Window.setEffect(
         effect: WindowEffect.mica,
@@ -150,7 +164,12 @@ class QChatWindowService {
   }
 
   Future<void> applyTheme(bool dark) async {
-    await _applyEffect(dark: dark);
+    final glass = await _applyEffect(dark: dark);
+    if (!glass) {
+      try {
+        await windowManager.setBackgroundColor(dark ? _solidDark : _solidLight);
+      } catch (_) {}
+    }
   }
 
   Future<void> reveal() async {

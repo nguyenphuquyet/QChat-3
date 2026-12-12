@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat_desktop/core/design/qchat_widgets.dart';
 import 'package:qchat_desktop/core/theme/qchat_theme.dart';
+import 'package:qchat_desktop/core/window/qchat_window_service.dart';
 import 'package:qchat_desktop/data/app_model.dart';
 import 'package:qchat_desktop/data/qchat_models.dart';
 import 'package:qchat_desktop/features/shell/main_shell.dart';
@@ -147,6 +148,34 @@ void main() {
     await tester.pump();
     expect(find.byType(LoginWindow), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the native window root paints every window kind', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final kind in QChatWindowKind.values) {
+      SharedPreferences.setMockInitialValues({});
+      final model = AppModel(
+        settings: const QChatSettings(),
+        preferences: await SharedPreferences.getInstance(),
+      );
+      await tester.pumpWidget(
+        QChatWindowApp(kind: kind, model: model, initiallyLoggedIn: true),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull, reason: kind.name);
+      expect(find.byType(QChatWindowApp), findsOneWidget);
+      // The window root must produce a real route, otherwise the native window
+      // stays blank; a missing pageRouteBuilder used to blank the app.
+      expect(
+        find.byType(MainShell),
+        kind == QChatWindowKind.main ? findsOne : findsNothing,
+      );
+    }
   });
 
   test('clearing one conversation leaves the rest intact', () async {

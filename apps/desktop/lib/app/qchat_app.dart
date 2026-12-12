@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/design/qchat_widgets.dart';
@@ -109,6 +109,12 @@ class _QChatWindowAppState extends State<QChatWindowApp>
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          // WidgetsApp needs this to turn `home` into a route; without it the
+          // first frame throws and the native window stays empty.
+          pageRouteBuilder: <T>(
+            RouteSettings settings,
+            WidgetBuilder builder,
+          ) => CupertinoPageRoute<T>(settings: settings, builder: builder),
           builder: (context, child) {
             return QChatTheme(
               dark: dark,

@@ -88,22 +88,23 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Build release
         run: flutter build windows --release
-      - name: Smoke launch
+      - name: Capture the running window
         # Mica and the frameless title bar need a desktop session, so a clean
-        # start on a headless runner is evidence, not a guarantee. A failure is
-        # reported without hiding the artefact.
+        # start on a runner is evidence, not a guarantee. A failure is reported
+        # without hiding the artefact.
         continue-on-error: true
         shell: pwsh
         run: |
           $exe = 'build/windows/x64/runner/Release/qchat_desktop.exe'
-          if (-not (Test-Path $exe)) { throw "Runner was not built: $exe" }
-          $process = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 12
-          if ($process.HasExited) {
-            throw "qchat_desktop.exe exited with code $($process.ExitCode)"
-          }
-          Write-Host 'qchat_desktop.exe is still running after 12 seconds.'
-          Stop-Process -Id $process.Id -Force
+          pwsh -NoProfile -File tool/capture_window.ps1 -Exe $exe -Out build/ci/main-mica.png
+          pwsh -NoProfile -File tool/capture_window.ps1 -Exe $exe -Out build/ci/main-opaque.png -GlassOff
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qchat-desktop-live-${{ github.sha }}
+          path: apps/desktop/build/ci/
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: qchat-desktop-windows-${{ github.sha }}
