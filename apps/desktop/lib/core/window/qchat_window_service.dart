@@ -199,9 +199,12 @@ class QChatWindowService {
     if (!Platform.isWindows) return;
     try {
       await windowManager.setResizable(false);
-      await windowManager.setSize(const Size(400, 560));
+      // The main window starts with an 860x600 minimum, so lower the limits
+      // before asking for the small login size; otherwise Win32 clamps the
+      // resize and the login form fills a large window.
       await windowManager.setMinimumSize(const Size(400, 560));
       await windowManager.setMaximumSize(const Size(400, 560));
+      await windowManager.setSize(const Size(400, 560));
       await windowManager.center();
       await windowManager.setTitle('QChat');
     } catch (_) {}
