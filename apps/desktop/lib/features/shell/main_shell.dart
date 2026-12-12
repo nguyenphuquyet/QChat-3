@@ -174,6 +174,9 @@ class _MainShellState extends State<MainShell> {
           child: mica
               ? DecoratedBox(
                   decoration: BoxDecoration(
+                    color: dark
+                        ? const Color(0xff1b1b1b)
+                        : const Color(0xfffafafa),
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -243,9 +246,10 @@ class _SidebarSurface extends StatelessWidget {
     return Container(
       width: 250,
       decoration: BoxDecoration(
-        color: dark
-            ? const Color(0xee232323)
-            : const Color(0xf4f8f9fa).withValues(alpha: .86),
+        // Opaque on purpose: a translucent surface let the desktop show
+        // through the conversation list on machines where DWM skipped the
+        // Mica backdrop.
+        color: dark ? const Color(0xff232323) : const Color(0xfff7f7f8),
         border: Border(
           right: BorderSide(
             color: qchatLine(context).withValues(alpha: .7),
@@ -267,9 +271,7 @@ class _ContentSurface extends StatelessWidget {
     final dark = qchatDark(context);
     return Expanded(
       child: Container(
-        color: dark
-            ? const Color(0xf21b1b1b)
-            : const Color(0xffffffff).withValues(alpha: .92),
+        color: dark ? const Color(0xff1b1b1b) : const Color(0xffffffff),
         child: child,
       ),
     );

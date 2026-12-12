@@ -101,9 +101,7 @@ class QChatNavRail extends StatelessWidget {
     return Container(
       width: 62,
       decoration: BoxDecoration(
-        color: dark
-            ? QChatColors.darkRail.withValues(alpha: .62)
-            : QChatColors.white.withValues(alpha: .48),
+        color: dark ? QChatColors.darkRail : const Color(0xfff2f2f2),
         border: Border(
           right: BorderSide(
             color: qchatLine(context).withValues(alpha: .55),

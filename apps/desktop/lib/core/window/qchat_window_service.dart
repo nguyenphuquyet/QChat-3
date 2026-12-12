@@ -56,12 +56,13 @@ class QChatWindowService {
   bool micaActive = false;
   String? currentWindowId;
 
-  /// Set `QCHAT_GLASS=off` to skip Mica/acrylic and paint an opaque background.
-  /// Used when a machine cannot composite the glass effect, and by the CI
-  /// screenshot job.
+  /// Set `QCHAT_GLASS=on` to try Mica/acrylic behind the shell. It is opt-in:
+  /// the backdrop is drawn by DWM, and on machines whose GPU driver cannot
+  /// composite it the window becomes a hole onto the desktop. Opaque is the
+  /// default so the app always looks the same.
   static bool get glassEnabled {
     final value = Platform.environment['QCHAT_GLASS']?.toLowerCase();
-    return value != 'off' && value != '0' && value != 'false';
+    return value == 'on' || value == '1' || value == 'true' || value == 'mica';
   }
 
   static Color get _solidDark => const Color(0xff1b1b1b);
