@@ -592,7 +592,7 @@ class _RegisterStage extends StatelessWidget {
               const SizedBox(height: 5),
               _LoginField(
                 controller: password,
-                hint: 'At least 8 characters',
+                hint: 'At least 6 characters',
                 enabled: !busy,
                 icon: 'lock',
                 obscure: obscure,

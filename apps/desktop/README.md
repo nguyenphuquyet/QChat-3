@@ -123,9 +123,32 @@ lib/
 
 ### Dữ liệu
 
-Chat, liên hệ và tin nhắn lấy từ server. `data/demo_data.dart` chỉ còn dùng cho
-Favorites, Discover (mini program, moments, channels) và làm fixture trong test;
-`AppModel` tạo với `api` sẽ bắt đầu với danh sách rỗng thay vì hộp thư demo.
+Chat, liên hệ, tin nhắn, Moments, Favorites, tìm kiếm và gian Mini App
+(`/v1/store/apps`) đều lấy từ server. `data/demo_data.dart` chỉ còn dùng cho
+Channels/Games, danh sách Mini Program mẫu khi không có `api`, và làm fixture
+trong test; `AppModel` tạo với `api` sẽ bắt đầu với danh sách rỗng thay vì hộp
+thư demo.
+
+### Kênh Settings ↔ cửa sổ chính
+
+`QChatSettingsChannel` có hai chiều:
+
+- `apply` (JSON cài đặt), `logout`, `clearChats`: một chiều từ Settings về cửa sổ
+  chính.
+- `call(action, args)`: Settings hỏi cửa sổ chính (`profile`, `profile.update`,
+  `avatar`, `password`, `sessions`, `session.revoke`, `blocks`, `unblock`) và
+  nhận `Map` trả về. Cửa sổ Settings không giữ token, nên mọi thao tác cần tài
+  khoản đều đi qua phiên của cửa sổ chính.
+
+### Socket.io và phương tiện
+
+- `data/qchat_socket.dart` nối socket.io tới origin của API (bỏ hậu tố `/api`),
+  nghe tin nhắn, biên nhận, thu hồi, sự kiện hội thoại và cuộc gọi; polling 5
+  giây vẫn chạy như lưới an toàn khi socket rơi.
+- `data/qchat_api.dart` phủ toàn bộ REST: auth, hồ sơ/avatar/mật khẩu/phiên,
+  bạn bè và lời mời, chặn, hội thoại/thành viên/hình nền, tin nhắn (gửi, thu hồi,
+  chuyển tiếp, yêu thích, tìm kiếm), media upload-intent + PUT + complete,
+  Moments, Favorites, `/search` và store Mini App.
 
 ## Quy ước giao diện
 

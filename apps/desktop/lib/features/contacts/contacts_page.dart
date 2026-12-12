@@ -706,12 +706,10 @@ void showComingSoon(BuildContext context, String feature) {
     context,
     title: feature,
     message:
-        '$feature is wired to the QChat call service on mobile and will '
-        'ring the same account here.',
-    actions: const [
-      QChatDialogAction(label: 'Cancel', value: null),
-      QChatDialogAction(label: 'Call', value: null, primary: true),
-    ],
+        '$feature is not available in this desktop build yet. Voice and '
+        'video calls already work in the mobile app on the same account; '
+        'the desktop needs a WebRTC build to join them.',
+    actions: const [QChatDialogAction(label: 'OK', value: null, primary: true)],
   );
 }
 
