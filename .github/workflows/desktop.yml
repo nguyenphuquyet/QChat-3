@@ -1,0 +1,112 @@
+name: QChat desktop (Windows)
+# Builds the Flutter Windows client in apps/desktop. The runner image ships
+# Visual Studio with the Desktop C++ workload, so the build and the widget tests
+# run here instead of on a workstation. UI screenshots are rendered by a golden
+# test and uploaded with the release bundle.
+
+on:
+  push:
+    branches: [main, 'release/**', 'feat/**']
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.7'
+
+jobs:
+  checks:
+    name: Analyze and test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  screenshots:
+    name: Render UI screenshots
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Render shell, settings and login windows
+        run: flutter test test/screenshot_test.dart --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qchat-desktop-screenshots-${{ github.sha }}
+          path: apps/desktop/test/goldens/
+          if-no-files-found: warn
+          retention-days: 14
+
+  build:
+    name: Build Windows release
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Build release
+        run: flutter build windows --release
+      - name: Smoke launch
+        # Mica and the frameless title bar need a desktop session, so a clean
+        # start on a headless runner is evidence, not a guarantee. A failure is
+        # reported without hiding the artefact.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = 'build/windows/x64/runner/Release/qchat_desktop.exe'
+          if (-not (Test-Path $exe)) { throw "Runner was not built: $exe" }
+          $process = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          if ($process.HasExited) {
+            throw "qchat_desktop.exe exited with code $($process.ExitCode)"
+          }
+          Write-Host 'qchat_desktop.exe is still running after 12 seconds.'
+          Stop-Process -Id $process.Id -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qchat-desktop-windows-${{ github.sha }}
+          path: apps/desktop/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 14

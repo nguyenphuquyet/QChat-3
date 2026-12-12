@@ -1,0 +1,312 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:desktop_multi_window/desktop_multi_window.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_acrylic/flutter_acrylic.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../theme/qchat_colors.dart';
+
+enum QChatWindowKind { main, login, settings }
+
+class QChatWindowArguments {
+  const QChatWindowArguments({
+    required this.kind,
+    this.dark = false,
+    this.payload = const <String, dynamic>{},
+  });
+
+  final QChatWindowKind kind;
+  final bool dark;
+  final Map<String, dynamic> payload;
+
+  String encode() =>
+      jsonEncode({'kind': kind.name, 'dark': dark, 'payload': payload});
+
+  static QChatWindowArguments decode(String raw) {
+    if (raw.trim().isEmpty) {
+      return const QChatWindowArguments(kind: QChatWindowKind.main);
+    }
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map) {
+        return const QChatWindowArguments(kind: QChatWindowKind.main);
+      }
+      final kindName = map['kind'] as String? ?? 'main';
+      return QChatWindowArguments(
+        kind: QChatWindowKind.values.firstWhere(
+          (e) => e.name == kindName,
+          orElse: () => QChatWindowKind.main,
+        ),
+        dark: map['dark'] == true,
+        payload: (map['payload'] as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+    } catch (_) {
+      return const QChatWindowArguments(kind: QChatWindowKind.main);
+    }
+  }
+}
+
+class QChatWindowService {
+  QChatWindowService._();
+
+  static final instance = QChatWindowService._();
+
+  bool micaActive = false;
+  String? currentWindowId;
+
+  Future<QChatWindowArguments> currentArguments() async {
+    try {
+      final controller = await WindowController.fromCurrentEngine();
+      currentWindowId = controller.windowId;
+      return QChatWindowArguments.decode(controller.arguments);
+    } catch (_) {
+      return const QChatWindowArguments(kind: QChatWindowKind.main);
+    }
+  }
+
+  Future<void> initializeWindow(QChatWindowArguments arguments) async {
+    if (!Platform.isWindows) return;
+    await windowManager.ensureInitialized();
+    await Window.initialize();
+    micaActive = await _applyEffect(dark: arguments.dark);
+    try {
+      final controller = await WindowController.fromCurrentEngine();
+      currentWindowId = controller.windowId;
+      await controller.setWindowMethodHandler((call) async {
+        if (call.method == 'focus') {
+          await windowManager.show();
+          await windowManager.focus();
+        }
+        return null;
+      });
+    } catch (_) {}
+
+    final (size, minimum, resizable) = switch (arguments.kind) {
+      QChatWindowKind.main => (
+        const Size(960, 700),
+        const Size(860, 600),
+        true,
+      ),
+      QChatWindowKind.settings => (
+        const Size(728, 688),
+        const Size(680, 620),
+        false,
+      ),
+      QChatWindowKind.login => (
+        const Size(400, 560),
+        const Size(400, 560),
+        false,
+      ),
+    };
+
+    await windowManager.waitUntilReadyToShow(
+      WindowOptions(
+        size: size,
+        minimumSize: minimum,
+        center: true,
+        title: switch (arguments.kind) {
+          QChatWindowKind.main => 'QChat',
+          QChatWindowKind.settings => 'Settings',
+          QChatWindowKind.login => 'QChat',
+        },
+        backgroundColor: QChatColors.transparent,
+        titleBarStyle: TitleBarStyle.hidden,
+        skipTaskbar: false,
+      ),
+      () async {
+        await windowManager.setResizable(resizable);
+        if (!resizable) {
+          await windowManager.setMaximumSize(size);
+        }
+        await windowManager.show();
+        await windowManager.focus();
+      },
+    );
+  }
+
+  Future<bool> _applyEffect({required bool dark}) async {
+    if (!Platform.isWindows) return false;
+    try {
+      await Window.setEffect(
+        effect: WindowEffect.mica,
+        dark: dark,
+        color: QChatColors.transparent,
+      );
+      return true;
+    } catch (_) {
+      try {
+        await Window.setEffect(
+          effect: WindowEffect.acrylic,
+          dark: dark,
+          color: dark ? const Color(0xaa1c1c1c) : const Color(0xccffffff),
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+
+  Future<void> applyTheme(bool dark) async {
+    await _applyEffect(dark: dark);
+  }
+
+  Future<void> reveal() async {
+    if (!Platform.isWindows) return;
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {}
+  }
+
+  /// Turns a primary login window into the main window in place. Used when the
+  /// app is launched while signed out and the user then signs in.
+  Future<void> promoteToMainWindow() async {
+    if (!Platform.isWindows) return;
+    try {
+      await windowManager.setMaximumSize(const Size(10000, 10000));
+      await windowManager.setResizable(true);
+      await windowManager.setMinimumSize(const Size(860, 600));
+      await windowManager.setSize(const Size(960, 700));
+      await windowManager.center();
+      await windowManager.setTitle('QChat');
+    } catch (_) {}
+  }
+
+  Future<void> setLoginLayout() async {
+    if (!Platform.isWindows) return;
+    try {
+      await windowManager.setResizable(false);
+      await windowManager.setSize(const Size(400, 560));
+      await windowManager.setMinimumSize(const Size(400, 560));
+      await windowManager.setMaximumSize(const Size(400, 560));
+      await windowManager.center();
+      await windowManager.setTitle('QChat');
+    } catch (_) {}
+  }
+
+  Future<WindowController?> openWindow(
+    QChatWindowArguments arguments, {
+    bool singleton = true,
+  }) async {
+    if (!Platform.isWindows) return null;
+    try {
+      if (singleton) {
+        final existing = await WindowController.getAll();
+        for (final controller in existing) {
+          final parsed = QChatWindowArguments.decode(controller.arguments);
+          if (parsed.kind == arguments.kind &&
+              controller.windowId != currentWindowId) {
+            await controller.invokeMethod('focus');
+            return controller;
+          }
+        }
+      }
+      final controller = await WindowController.create(
+        WindowConfiguration(
+          arguments: arguments.encode(),
+          hiddenAtLaunch: true,
+        ),
+      );
+      return controller;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> close() async {
+    if (!Platform.isWindows) return;
+    try {
+      await windowManager.close();
+    } catch (_) {}
+  }
+
+  Future<void> destroy() async {
+    if (!Platform.isWindows) return;
+    try {
+      await windowManager.destroy();
+    } catch (_) {}
+  }
+
+  Future<void> minimize() async {
+    if (!Platform.isWindows) return;
+    await windowManager.minimize();
+  }
+
+  Future<void> toggleMaximize() async {
+    if (!Platform.isWindows) return;
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  }
+
+  Future<bool> isMaximized() async {
+    if (!Platform.isWindows) return false;
+    return windowManager.isMaximized();
+  }
+
+  Future<void> startDragging() async {
+    if (!Platform.isWindows) return;
+    await windowManager.startDragging();
+  }
+
+  Future<void> setAlwaysOnTop(bool value) async {
+    if (!Platform.isWindows) return;
+    await windowManager.setAlwaysOnTop(value);
+  }
+
+  Future<void> resize(Size size) async {
+    if (!Platform.isWindows) return;
+    await windowManager.setSize(size);
+    await windowManager.center();
+  }
+}
+
+/// Cross-window settings channel. The main window owns the handler, every
+/// settings window calls it, and the main shell updates live.
+class QChatSettingsChannel {
+  static const _name = 'qchat/settings';
+  static final _channel = WindowMethodChannel(
+    _name,
+    mode: ChannelMode.unidirectional,
+  );
+
+  static Future<void> host(
+    Future<void> Function(Map<String, dynamic>) apply, {
+    Future<void> Function()? onLogout,
+    Future<void> Function()? onClearChats,
+  }) async {
+    await _channel.setMethodCallHandler((call) async {
+      if (call.method == 'apply' && call.arguments is Map) {
+        await apply(Map<String, dynamic>.from(call.arguments as Map));
+      } else if (call.method == 'logout') {
+        await onLogout?.call();
+      } else if (call.method == 'clearChats') {
+        await onClearChats?.call();
+      }
+      return null;
+    });
+  }
+
+  static Future<void> apply(Map<String, dynamic> value) async {
+    try {
+      await _channel.invokeMethod('apply', value);
+    } catch (_) {}
+  }
+
+  static Future<void> requestLogout() async {
+    try {
+      await _channel.invokeMethod('logout');
+    } catch (_) {}
+  }
+
+  static Future<void> requestClearChats() async {
+    try {
+      await _channel.invokeMethod('clearChats');
+    } catch (_) {}
+  }
+}
