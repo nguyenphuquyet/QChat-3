@@ -36,12 +36,12 @@ class QChatConversation {
     required this.time,
     this.avatar = '',
     this.icon = '',
-    this.messages = const [],
+    List<QChatMessage>? messages,
     this.unread = 0,
     this.verified = false,
     this.muted = false,
     this.kind = QChatConversationKind.normal,
-  });
+  }) : messages = messages ?? <QChatMessage>[];
 
   final String id;
   String title;
