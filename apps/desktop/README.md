@@ -30,11 +30,13 @@ xuất artifact `qchat-desktop-windows-<sha>` cùng ảnh chụp giao diện.
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `QCHAT_API_URL` | `https://chat.nguyenphuquyet.online/api` | Base URL của API |
+| `QCHAT_API_URL` | `https://chat.nguyenphuquyet.online/api` | Base URL của API (dart-define hoặc biến môi trường) |
 | `QCHAT_GLASS` | tắt | Đặt `on` để thử Mica/acrylic sau shell |
 
 ```powershell
 flutter run -d windows --dart-define=QCHAT_API_URL=http://localhost:3000/api
+# Bản release cũng đọc biến môi trường cùng tên:
+$env:QCHAT_API_URL="http://localhost:3000/api"; .\qchat_desktop.exe
 ```
 
 - `lib/data/qchat_api.dart` là client `dart:io HttpClient`: `POST /auth/login`,

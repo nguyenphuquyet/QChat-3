@@ -8,10 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Base URL of the QChat server. The mobile app points at the same deployment
 /// (`apps/mobile/lib/core/network/client.dart`), so both clients see the same
 /// accounts, friends and conversations.
-const qchatApiBaseUrl = String.fromEnvironment(
-  'QCHAT_API_URL',
-  defaultValue: 'https://chat.nguyenphuquyet.online/api',
-);
+///
+/// `--dart-define=QCHAT_API_URL=...` wins; otherwise a `QCHAT_API_URL`
+/// environment variable is honoured, which makes it easy to point a release
+/// build at a local server without rebuilding.
+const _definedApiUrl = String.fromEnvironment('QCHAT_API_URL');
+
+String get qchatApiBaseUrl {
+  if (_definedApiUrl.isNotEmpty) return _definedApiUrl;
+  final environment = Platform.environment['QCHAT_API_URL']?.trim();
+  if (environment != null && environment.isNotEmpty) return environment;
+  return 'https://chat.nguyenphuquyet.online/api';
+}
 
 /// A failed request, with the server's error code when it sent one.
 class QChatApiException implements Exception {
@@ -46,10 +54,11 @@ class QChatApiException implements Exception {
 /// identifier and password, a bearer token on every request, and the refresh
 /// token kept so the desktop can restore a session after a restart.
 class QChatApi {
-  QChatApi({required this.preferences, String baseUrl = qchatApiBaseUrl})
-    : baseUrl = baseUrl.endsWith('/')
-          ? baseUrl.substring(0, baseUrl.length - 1)
-          : baseUrl;
+  QChatApi({required this.preferences, String? baseUrl})
+    : baseUrl = _normalize(baseUrl ?? qchatApiBaseUrl);
+
+  static String _normalize(String url) =>
+      url.endsWith('/') ? url.substring(0, url.length - 1) : url;
 
   final SharedPreferences preferences;
   final String baseUrl;
