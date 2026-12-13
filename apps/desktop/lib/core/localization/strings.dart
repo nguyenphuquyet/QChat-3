@@ -437,6 +437,8 @@ const _vi = <String, String>{
       'Tự động dịch tin nhắn nhận được',
   'Auto-convert voice messages to text':
       'Tự động chuyển tin nhắn thoại thành văn bản',
+  'QChat ID or email': 'QChat ID hoặc email',
+  'Email': 'Email',
   'Read': 'Đã đọc',
   'Delivered': 'Đã nhận',
   'No moments yet. Post the first one with the camera button above.': 'Chưa có khoảnh khắc nào. Hãy đăng khoảnh khắc đầu tiên bằng nút máy ảnh ở trên.',
@@ -836,6 +838,8 @@ const _zh = <String, String>{
   'Auto download file less than': '自动下载小于',
   'Auto translate messages received in chats': '自动翻译收到的聊天消息',
   'Auto-convert voice messages to text': '语音消息自动转文字',
+  'QChat ID or email': 'QChat 号或邮箱',
+  'Email': '邮箱',
   'Read': '已读',
   'Delivered': '已送达',
   'No moments yet. Post the first one with the camera button above.':

@@ -408,7 +408,7 @@ class _AccountStage extends StatelessWidget {
                 style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
               ),
               const SizedBox(height: 26),
-              _FieldLabel(text: 'QChat ID or email'),
+              _FieldLabel(text: tr(context, 'QChat ID or email')),
               const SizedBox(height: 6),
               _LoginField(
                 controller: identifier,
@@ -592,7 +592,7 @@ class _RegisterStage extends StatelessWidget {
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 10),
-              _FieldLabel(text: 'Email'),
+              _FieldLabel(text: tr(context, 'Email')),
               const SizedBox(height: 5),
               _LoginField(
                 controller: email,
