@@ -1950,3 +1950,47 @@ The proof is the compiled bundle, not a screenshot: booting the official
 Base Library 2.25.3) reports component definitions for `nav-bar`, `x-icon`,
 `coin-logo`, `coin-row` and the page. The old store bundle, booted the same
 way, reports only the page.
+## 26. The service realm's `Symbol`: why every `emit` threw "Target is not iterable"
+
+Booting NOVAX under the Node service host logged
+`Unhandled promise rejection <TypeError: Target is not iterable>` on every
+`emit`. The trace ended in core-js' iterator helper, called from
+`Promise.all`, with an array argument — an array that clearly *was* iterable
+in the same realm. Instrumenting `getIteratorMethod` showed why: core-js'
+`wellKnownSymbol("iterator")` was a polyfilled uid symbol
+(`Symbol(Symbol.iterator)_2.ck2cp5451g`) while `Symbol.iterator` was
+native, so no native array carried the key the helper looked up.
+
+Core-js decides whether the runtime's `Symbol` is usable with
+`Object(symbol) instanceof Symbol` (`is-symbol` in 3.15). The sandbox was
+handing the base library **Node's** `Symbol`; `Object` belongs to the vm
+context, so the wrapper it returned had the context's `Symbol.prototype` and
+the check failed in the other direction too. Core-js installed its polyfill,
+and every `Promise.all(nativeArray)` threw. This is the same class of bug as
+the typed arrays in section 25: a host-realm intrinsic crossing into the
+context. `Symbol` is no longer injected; the context owns it, as a device's
+runtime does. A regression test asserts `Object(Symbol()) instanceof Symbol`
+and that `[][Symbol.iterator]` exists, and it fails with `Symbol`
+re-introduced.
+
+## 27. `wx.setBackgroundColor`: the window behind the page
+
+NOVAX calls `wx.setBackgroundColor` on every `onShow` with the light or
+dark colour, wrapped in `try`/`catch`. The Base Library promisifies the
+call, so a `fail not supported` answer becomes an unhandled rejection that no
+`catch` can see, and WeChat really does paint the window behind the page with
+it — visible on a bounce and, more importantly, during a theme switch, where
+the previous theme's colour would otherwise flash through.
+
+The API is now answered by the host instead of the generic failure branch:
+
+- the Node host validates the literals (`#RGB` / `#RRGGBB`, with the
+  top/bottom variants defaulting to `backgroundColor`), records the request
+  in `host.appearance` and answers `setBackgroundColor:ok`;
+- the Android bridge repaints the container and every live page
+  (`WechatViewHost.setWindowBackground`), as does the iOS bridge
+  (`backgroundColor` + `scrollView.backgroundColor`).
+
+Booting NOVAX now produces no error logs at all: the service reports
+`nav-bar`, `x-icon`, `coin-logo`, `coin-row` and the page, and
+`appearance` holds `#F5F6F8` (the light theme's window colour).

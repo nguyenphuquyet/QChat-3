@@ -995,9 +995,47 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         case "operateRequestTask", "operateDownloadTask", "operateUploadTask":
             return .answered(network.operate(api: api, args: args))
 
+        // The window background behind the page: what a bounce reveals and
+        // what a light/dark switch repaints (NOVAX calls it on every
+        // `onShow`). Both the container and every live page take it, so a page
+        // that is still on screen during a transition matches too.
+        case "setBackgroundColor":
+            return .answered(setWindowBackground(args: args))
+
         default:
             return .notHandled
         }
+    }
+
+    /// `wx.setBackgroundColor`: validate the literals the way WeChat does and
+    /// repaint the container and every live page.
+    private func setWindowBackground(args: [String: Any]) -> [String: Any] {
+        guard let raw = args["backgroundColor"] as? String,
+              let color = windowColor(raw) else {
+            return ["errMsg": "setBackgroundColor:fail invalid color"]
+        }
+        for key in ["backgroundColorTop", "backgroundColorBottom"] {
+            if let value = args[key] as? String, windowColor(value) == nil {
+                return ["errMsg": "setBackgroundColor:fail invalid color"]
+            }
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.container?.backgroundColor = color
+            for view in self.views.values {
+                view.setWindowBackground(color)
+            }
+        }
+        return ["errMsg": "setBackgroundColor:ok"]
+    }
+
+    /// `#RGB` / `#RRGGBB` to a colour, or nil when the literal is not one.
+    private func windowColor(_ hex: String) -> UIColor? {
+        let digits = hex.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "#", with: "")
+        guard digits.count == 3 || digits.count == 6,
+              digits.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return WechatViewHost.pageColor(hex.trimmingCharacters(in: .whitespaces))
     }
 
     /// Forward a `wx.createCameraContext()` operation to the page that owns the

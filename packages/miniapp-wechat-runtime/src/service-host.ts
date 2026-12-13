@@ -53,6 +53,23 @@ export interface NavigationEntry {
   ok: boolean;
 }
 
+/** `#RGB` / `#RRGGBB`: the literals WeChat accepts for window colours. */
+function readCssColor(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const color = value.trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null;
+}
+
+/**
+ * One `wx.setBackgroundColor` call: the colour WeChat paints behind the page,
+ * visible while it bounces or while a theme switch repaints it.
+ */
+export interface WindowAppearanceEntry {
+  backgroundColor: string;
+  backgroundColorTop: string;
+  backgroundColorBottom: string;
+}
+
 export interface ServiceHostOptions {
   baseLibrary: WechatBaseLibrary;
   /** Mini Program root (contains app.json, app.js, pages/...). */
@@ -85,6 +102,8 @@ export interface ServiceHost {
   readonly bridgeCalls: BridgeCall[];
   readonly publishSink: PublishEntry[];
   readonly navigation: NavigationEntry[];
+  /** `wx.setBackgroundColor` calls the page made, newest last. */
+  readonly appearance: WindowAppearanceEntry[];
   readonly nativeCore: {
     invokeHandler(
       api: string,
@@ -250,6 +269,8 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
   const publishSink: PublishEntry[] = [];
   const bridgeCalls: BridgeCall[] = [];
   const navigation: NavigationEntry[] = [];
+  /** `wx.setBackgroundColor` calls, newest last. */
+  const appearance: WindowAppearanceEntry[] = [];
   const publishListeners: Array<(entry: PublishEntry) => void> = [];
   const logListeners: Array<(line: string) => void> = [];
   let sandboxRef: Record<string, unknown> | null = null;
@@ -494,6 +515,31 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
 
       case "getPermissionBytes":
         return { errMsg: "getPermissionBytes:ok", data: [] };
+
+      case "setBackgroundColor": {
+        // The window background is what shows through while the page bounces
+        // and, more visibly, during a theme switch: NOVAX calls this on every
+        // `onShow` with the light or dark colour. The top/bottom variants
+        // default to `backgroundColor`, like WeChat.
+        const color = readCssColor(rawArgs.backgroundColor);
+        const top =
+          rawArgs.backgroundColorTop === undefined
+            ? color
+            : readCssColor(rawArgs.backgroundColorTop);
+        const bottom =
+          rawArgs.backgroundColorBottom === undefined
+            ? color
+            : readCssColor(rawArgs.backgroundColorBottom);
+        if (!color || !top || !bottom) {
+          return { errMsg: "setBackgroundColor:fail invalid color" };
+        }
+        appearance.push({
+          backgroundColor: color,
+          backgroundColorTop: top,
+          backgroundColorBottom: bottom,
+        });
+        return { errMsg: "setBackgroundColor:ok" };
+      }
 
       case "navigateTo":
         return navigateTo(String(rawArgs.url ?? ""));
@@ -810,7 +856,13 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     Math,
     JSON,
     Promise,
-    Symbol,
+    // `Symbol` is deliberately absent too. A vm context already has one, and
+    // core-js probes it with `Object(symbol) instanceof Symbol`: `Object`
+    // belongs to the context, so the wrapper it returns is not an instance of
+    // the *host* realm's `Symbol`. The probe fails, core-js installs its
+    // polyfill, and its `Symbol.iterator` is a uid string symbol that no native
+    // array carries. `Promise.all(nativeArray)` then threw
+    // `TypeError: Target is not iterable` on every `emit`.
     Reflect,
     Proxy,
     // `ArrayBuffer`, the typed arrays and `DataView` are deliberately absent:
@@ -966,6 +1018,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     bridgeCalls,
     publishSink,
     navigation,
+    appearance,
     nativeCore,
     boot,
     evaluate,

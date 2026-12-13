@@ -90,6 +90,36 @@ test(
       });
       assert.equal(unsupported.errMsg, "unzip:fail not supported");
 
+      // `wx.setBackgroundColor` paints the window behind the page, which is
+      // what a page shows while it bounces and what a light/dark switch
+      // repaints (NOVAX calls it on every `onShow`). It must succeed and reach
+      // the embedder instead of failing as unimplemented.
+      const painted = invoke("setBackgroundColor", {
+        backgroundColor: "#0B0E11",
+        backgroundColorTop: "#0B0E11",
+        backgroundColorBottom: "#0B0E11",
+      });
+      assert.equal(painted.errMsg, "setBackgroundColor:ok");
+      assert.deepEqual(host.appearance.at(-1), {
+        backgroundColor: "#0B0E11",
+        backgroundColorTop: "#0B0E11",
+        backgroundColorBottom: "#0B0E11",
+      });
+      assert.equal(
+        invoke("setBackgroundColor", { backgroundColor: "red" }).errMsg,
+        "setBackgroundColor:fail invalid color",
+      );
+      // Top/bottom default to `backgroundColor`, like WeChat.
+      assert.equal(
+        invoke("setBackgroundColor", { backgroundColor: "#fff" }).errMsg,
+        "setBackgroundColor:ok",
+      );
+      assert.deepEqual(host.appearance.at(-1), {
+        backgroundColor: "#fff",
+        backgroundColorTop: "#fff",
+        backgroundColorBottom: "#fff",
+      });
+
       // Through the real base library: sync storage and system info.
       host.evaluate('wx.setStorageSync("num", 42)');
       assert.equal(host.evaluate('wx.getStorageSync("num")'), 42);
