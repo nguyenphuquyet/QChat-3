@@ -2037,3 +2037,60 @@ a second test fails if either host moves the seed after `app-service.js`. The
 same script, extracted from the Kotlin host, repairs the real published NOVAX
 v1.0.0 bundle: `nav-bar`, `x-icon`, `coin-logo`, `coin-row` and
 `pages/home/index`, with no error logs.
+## 29. A horizontal `scroll-view` locks to the base library's random height probe
+
+With custom components rendering, the real NOVAX home page still laid out
+wrong: the horizontal mover strip was one tall block (about 490 CSS px on the
+device, the cards' content sitting in the top ~200 px) and pushed the list
+below the fold. The card row is a `scroll-view scroll-x enable-flex` whose cards
+have no height of their own, so nothing in the page's WXSS explained it.
+
+Reproducing it needed the real view runtime, not a guess. A browser harness
+(Brave over CDP, 390x844 @ DPR 3) mounts the same document `WechatViewHost`
+serves - base stylesheet, compiled `app.wxml.js`/`*.wxss.js`, the registration
+seed, `WAWebview.js`, then the page-init snippet - and replays the service ->
+view publish stream recorded from a Node `createServiceHost` boot of the
+published NOVAX bundle. Two harness bugs had to die first: the page-init
+snippet was built with `.replace()` bound to the last string fragment (so
+`$wxss` was never substituted, and the base library reported
+`Unexpected identifier 'generateFunc'`), and the replay had to go through
+`__qchatDeliver` rather than `WeixinJSBridge.subscribeHandler`.
+
+Once the page mounted, the harness showed the culprit as an inline style:
+
+```
+<wx-scroll-view class="movers" scroll-x enable-flex>
+  <div class="wx-scroll-view wx-scroll-view-flex" style="height: 7222px; overflow-y: hidden;">
+```
+
+`WAWebview.js` sizes a scroll-view by probing it. `_checkIsAutoHeight()` writes
+`#wrap.style.height = 0`, compares the host's `offsetHeight` with its
+border+padding, then writes `#wrap.style.height = (1e4 * Math.random() | 0) +
+"px"` and checks whether the host followed. `_pageRerender()` then locks the
+result: `wrap.height = content.offsetHeight + "px"`. `enable-flex` copies the
+host's `display`/`align-items` onto `.wx-scroll-view`, `#main` and `#content`
+(`align-items: inherit; display: inherit`), so `#content` - a flex item of
+`#main` - stretches to the probed wrapper height, and the probe reads its own
+random value back. The strip therefore locks to a random 0-10000 px, and every
+card stretches with it (`align-items: stretch` inside the content row). The
+device's 490 px and the harness's 7222/8700 px are the same bug with different
+random draws.
+
+A/B against the live base library, four 92 px cards injected into the content:
+
+| view CSS | `#wrap` inline height | strip height |
+| --- | --- | --- |
+| none | `height: 8700px` | 8700 |
+| guard | `height: 92px` | 92 |
+
+The fix is one rule in the view document both hosts serve:
+
+```css
+wx-scroll-view[scroll-x] > div > div > div { align-self: flex-start !important }
+```
+
+`align-self` opts the shadow `#content` out of the stretch without touching the
+`align-items` users set on the `scroll-view` (cards keep their own alignment),
+so the wrapper always measures the cards. `test/view-host-layout.test.ts` reads
+the `<style>` block out of `WechatViewHost.kt` and `WechatViewHost.swift`,
+asserts both carry the guard, and fails if the two stylesheets drift apart.
