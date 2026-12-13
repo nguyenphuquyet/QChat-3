@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { CANVAS_BRIDGE_SOURCE } from "./canvas-bridge.js";
 import { resolveCodeJson } from "./code-json.js";
 
 /**
@@ -11,15 +12,19 @@ import { resolveCodeJson } from "./code-json.js";
  * `getwxappcode.js`):
  *
  * 1. initialise the `__wx*` globals,
- * 2. evaluate the compiled WXML bundle (defines `$gwx`),
- * 3. `define()` every user JS module,
- * 4. `require("app.js")`,
- * 5. for every page *and* component: assign JSON/WXML, set
+ * 2. install the QChat canvas bridge (see `canvas-bridge.ts`),
+ * 3. evaluate the compiled WXML bundle (defines `$gwx`),
+ * 4. `define()` every user JS module,
+ * 5. `require("app.js")`,
+ * 6. for every page *and* component: assign JSON/WXML, set
  *    `__wxRoute`/`__wxRouteBegin`/`__wxAppCurrentFile__`, then `require` its JS.
  *
- * Step 5 is load-bearing: without the per-route require a second page's user
+ * Step 6 is load-bearing: without the per-route require a second page's user
  * methods are never registered, so `navigateBack` callbacks and page handlers
  * silently do not exist.
+ *
+ * Step 2 runs before any user module so a page that captures
+ * `wx.createSelectorQuery` while its module is evaluated still gets the bridge.
  */
 
 export interface AppServiceBundleOptions {
@@ -130,6 +135,7 @@ export function buildAppServiceSource(
     "var definePlugin = definePlugin || function(){};",
     "var requirePlugin = requirePlugin || function(){};",
     "var __vd_version_info__ = __vd_version_info__ || {};",
+    CANVAS_BRIDGE_SOURCE,
     wxmlSource,
   ];
 
