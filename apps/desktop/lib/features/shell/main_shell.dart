@@ -15,6 +15,7 @@ import '../chats/chats_page.dart';
 import '../contacts/contacts_page.dart';
 import '../discover/discover_page.dart';
 import '../favorites/favorites_page.dart';
+import '../../core/localization/strings.dart';
 import 'nav_rail.dart';
 
 class MainShell extends StatefulWidget {
@@ -40,13 +41,24 @@ class _MainShellState extends State<MainShell> {
       position: Offset(50, screen.height - 252),
       width: 198,
       itemHeight: 36,
-      items: const [
-        QChatMenuItem(label: 'Chat Files', value: 'files'),
-        QChatMenuItem(label: 'Manage Chat History', value: 'history'),
-        QChatMenuItem(label: 'Lock', value: 'lock', icon: 'lock'),
-        QChatMenuItem(label: 'Feedback', value: 'feedback'),
-        QChatMenuItem(label: 'Settings', value: 'settings', icon: 'settings'),
-        QChatMenuItem(label: 'Log Out', value: 'logout', danger: true),
+      items: [
+        QChatMenuItem(label: tr(context, 'Chat Files'), value: 'files'),
+        QChatMenuItem(
+          label: tr(context, 'Manage Chat History'),
+          value: 'history',
+        ),
+        QChatMenuItem(label: tr(context, 'Lock'), value: 'lock', icon: 'lock'),
+        QChatMenuItem(label: tr(context, 'Feedback'), value: 'feedback'),
+        QChatMenuItem(
+          label: tr(context, 'Settings'),
+          value: 'settings',
+          icon: 'settings',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Log Out'),
+          value: 'logout',
+          danger: true,
+        ),
       ],
     );
     if (!context.mounted) return;
@@ -60,13 +72,18 @@ class _MainShellState extends State<MainShell> {
       case 'feedback':
         await showQChatDialog<void>(
           context,
-          title: 'Send Feedback',
-          message:
-              'Tell us what happened and include the steps to reproduce it. '
-              'Diagnostics are attached without your message contents.',
-          actions: const [
-            QChatDialogAction(label: 'Cancel', value: null),
-            QChatDialogAction(label: 'Send', value: null, primary: true),
+          title: tr(context, 'Send Feedback'),
+          message: tr(
+            context,
+            'Tell us what happened and include the steps to reproduce it. Diagnostics are attached without your message contents.',
+          ),
+          actions: [
+            QChatDialogAction(label: tr(context, 'Cancel'), value: null),
+            QChatDialogAction(
+              label: tr(context, 'Send'),
+              value: null,
+              primary: true,
+            ),
           ],
         );
       case 'settings':
@@ -84,8 +101,8 @@ class _MainShellState extends State<MainShell> {
     ];
     return showQChatDialog<void>(
       context,
-      title: 'Chat Files',
-      message: 'Files exchanged in your conversations',
+      title: tr(context, 'Chat Files'),
+      message: tr(context, 'Files exchanged in your conversations'),
       width: 420,
       content: Column(
         children: [
@@ -140,9 +157,13 @@ class _MainShellState extends State<MainShell> {
             ),
         ],
       ),
-      actions: const [
-        QChatDialogAction(label: 'Open Folder', value: null),
-        QChatDialogAction(label: 'Done', value: null, primary: true),
+      actions: [
+        QChatDialogAction(label: tr(context, 'Open Folder'), value: null),
+        QChatDialogAction(
+          label: tr(context, 'Done'),
+          value: null,
+          primary: true,
+        ),
       ],
     );
   }
@@ -150,16 +171,17 @@ class _MainShellState extends State<MainShell> {
   Future<void> _showHistory(BuildContext context, AppModel model) async {
     final clear = await showQChatConfirm(
       context,
-      title: 'Manage Chat History',
-      message:
-          'Chat history is stored on this PC. Clearing it removes every local '
-          'message from this demo client.',
-      confirmLabel: 'Clear All Chats',
+      title: tr(context, 'Manage Chat History'),
+      message: tr(
+        context,
+        'Chat history is stored on this PC. Clearing it removes every local message from this demo client.',
+      ),
+      confirmLabel: tr(context, 'Clear All Chats'),
       danger: true,
     );
     if (clear && context.mounted) {
       model.clearAllChats();
-      showQChatToast(context, 'Chat history cleared');
+      showQChatToast(context, tr(context, 'Chat history cleared'));
     }
   }
 
@@ -251,9 +273,9 @@ class _SessionBanner extends StatelessWidget {
       children: [
         const QChatIcon('info', size: 14, color: Color(0xffb26a00)),
         const SizedBox(width: 8),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Your session expired. Sign in again to keep syncing.',
+            tr(context, 'Your session expired. Sign in again to keep syncing.'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Color(0xff8a5200), fontSize: 11.5),
@@ -261,8 +283,8 @@ class _SessionBanner extends StatelessWidget {
         ),
         GestureDetector(
           onTap: onSignIn,
-          child: const Text(
-            'Sign In',
+          child: Text(
+            tr(context, 'Sign In'),
             style: TextStyle(
               color: QChatColors.green,
               fontSize: 11.5,
@@ -343,7 +365,7 @@ class _LockOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'QChat is locked',
+                  tr(context, 'QChat is locked'),
                   style: TextStyle(
                     color: qchatInk(context),
                     fontSize: 18,
@@ -352,12 +374,12 @@ class _LockOverlay extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Your conversations stay on this PC.',
+                  tr(context, 'Your conversations stay on this PC.'),
                   style: TextStyle(color: qchatMuted(context), fontSize: 13),
                 ),
                 const SizedBox(height: 20),
                 QChatButton(
-                  text: 'Unlock',
+                  text: tr(context, 'Unlock'),
                   primary: true,
                   padding: const EdgeInsets.symmetric(horizontal: 34),
                   height: 36,

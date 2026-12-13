@@ -8,6 +8,7 @@ import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../data/demo_data.dart';
 import '../../data/qchat_models.dart';
+import '../../core/localization/strings.dart';
 
 class QChatNavRail extends StatelessWidget {
   const QChatNavRail({
@@ -35,12 +36,20 @@ class QChatNavRail extends StatelessWidget {
       position: origin + const Offset(56, 48),
       width: 210,
       itemHeight: 39,
-      items: const [
-        QChatMenuItem(label: 'My Account', value: 'account', icon: 'user'),
-        QChatMenuItem(label: 'Settings', value: 'settings', icon: 'settings'),
-        QChatMenuItem(label: 'Lock', value: 'lock', icon: 'lock'),
+      items: [
         QChatMenuItem(
-          label: 'Log Out',
+          label: tr(context, 'My Account'),
+          value: 'account',
+          icon: 'user',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Settings'),
+          value: 'settings',
+          icon: 'settings',
+        ),
+        QChatMenuItem(label: tr(context, 'Lock'), value: 'lock', icon: 'lock'),
+        QChatMenuItem(
+          label: tr(context, 'Log Out'),
           value: 'logout',
           icon: 'logout',
           danger: true,
@@ -65,9 +74,11 @@ class QChatNavRail extends StatelessWidget {
     final id = model.selfQChatId;
     showQChatDialog<void>(
       context,
-      title: 'QChat for Mobile',
-      message:
-          'Scan this code with QChat on your phone to keep this PC signed in.',
+      title: tr(context, 'QChat for Mobile'),
+      message: tr(
+        context,
+        'Scan this code with QChat on your phone to keep this PC signed in.',
+      ),
       width: 330,
       content: SizedBox(
         height: 210,
@@ -135,7 +146,7 @@ class QChatNavRail extends StatelessWidget {
           const SizedBox(height: 14),
           _RailItem(
             icon: 'chats',
-            label: 'Chats',
+            label: tr(context, 'Chats'),
             selected: model.section == AppSection.chats,
             highlight: unread > 0,
             onTap: () => model.setSection(AppSection.chats),
@@ -143,32 +154,32 @@ class QChatNavRail extends StatelessWidget {
           ),
           _RailItem(
             icon: 'contacts',
-            label: 'Contacts',
+            label: tr(context, 'Contacts'),
             selected: model.section == AppSection.contacts,
             onTap: () => model.setSection(AppSection.contacts),
           ),
           _RailItem(
             icon: 'favorites',
-            label: 'Favorites',
+            label: tr(context, 'Favorites'),
             selected: model.section == AppSection.favorites,
             onTap: () => model.setSection(AppSection.favorites),
           ),
           _RailItem(
             icon: 'discover',
-            label: 'Discover',
+            label: tr(context, 'Discover'),
             selected: model.section == AppSection.discover,
             onTap: () => model.setSection(AppSection.discover),
           ),
           const Spacer(),
           _RailItem(
             icon: 'mobile',
-            label: 'QChat for Mobile',
+            label: tr(context, 'QChat for Mobile'),
             selected: false,
             onTap: () => _showMobileQr(context),
           ),
           _RailItem(
             icon: 'menu',
-            label: 'Menu',
+            label: tr(context, 'Menu'),
             selected: false,
             onTap: onOpenMenu,
           ),

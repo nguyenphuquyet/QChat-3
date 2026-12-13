@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/widgets.dart' show Color;
 
 enum AppSection { chats, contacts, favorites, discover }
@@ -7,6 +9,21 @@ enum DiscoverSection { miniPrograms, moments, channels, search, game }
 enum QChatAppearance { automatic, light, dark }
 
 enum QChatLanguage { automatic, english, vietnamese, chinese }
+
+extension QChatLanguageCode on QChatLanguage {
+  /// UI language code used by `tr(context, ...)`.
+  String get code => switch (this) {
+    QChatLanguage.vietnamese => 'vi',
+    QChatLanguage.chinese => 'zh',
+    QChatLanguage.english => 'en',
+    QChatLanguage.automatic =>
+      switch (PlatformDispatcher.instance.locale.languageCode) {
+        'vi' => 'vi',
+        'zh' => 'zh',
+        _ => 'en',
+      },
+  };
+}
 
 class QChatMessage {
   QChatMessage({

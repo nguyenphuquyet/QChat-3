@@ -9,6 +9,7 @@ import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
 import '../../data/qchat_models.dart';
 import '../contacts/contacts_page.dart';
+import '../../core/localization/strings.dart';
 
 class ChatsSidebar extends StatelessWidget {
   const ChatsSidebar({super.key, required this.model});
@@ -18,14 +19,22 @@ class ChatsSidebar extends StatelessWidget {
     final value = await showQChatMenu<String>(
       context,
       anchorKey: anchor,
-      items: const [
+      items: [
         QChatMenuItem(
-          label: 'Start Group Chat',
+          label: tr(context, 'Start Group Chat'),
           value: 'group',
           icon: 'contacts',
         ),
-        QChatMenuItem(label: 'Add Contacts', value: 'add', icon: 'plus'),
-        QChatMenuItem(label: 'Scan QR Code', value: 'scan', icon: 'scan'),
+        QChatMenuItem(
+          label: tr(context, 'Add Contacts'),
+          value: 'add',
+          icon: 'plus',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Scan QR Code'),
+          value: 'scan',
+          icon: 'scan',
+        ),
       ],
       width: 190,
       alignRight: true,
@@ -35,7 +44,7 @@ class ChatsSidebar extends StatelessWidget {
       case 'group':
         await showQChatDialog<void>(
           context,
-          title: 'Start Group Chat',
+          title: tr(context, 'Start Group Chat'),
           width: 420,
           content: _StartGroupBody(model: model),
         );
@@ -62,7 +71,7 @@ class ChatsSidebar extends StatelessWidget {
               Expanded(
                 child: QChatSearchField(
                   controller: _controllerFor(context, model.chatQuery),
-                  hint: 'Search',
+                  hint: tr(context, 'Search'),
                   onChanged: (v) => model.setQuery(chats: v),
                 ),
               ),
@@ -91,7 +100,7 @@ class ChatsSidebar extends StatelessWidget {
           child: conversations.isEmpty
               ? Center(
                   child: Text(
-                    'No conversations',
+                    tr(context, 'No conversations'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 13),
                   ),
                 )
@@ -322,27 +331,29 @@ class _ChatPaneState extends State<ChatPane> {
       position: position,
       width: 188,
       items: [
-        const QChatMenuItem(label: 'Copy', value: 'copy', icon: 'file'),
-        const QChatMenuItem(label: 'Reply', value: 'reply', icon: 'reply'),
+        QChatMenuItem(label: 'Copy', value: 'copy', icon: 'file'),
+        QChatMenuItem(label: 'Reply', value: 'reply', icon: 'reply'),
         QChatMenuItem(
-          label: message.favorite ? 'Remove Favorite' : 'Add to Favorites',
+          label: message.favorite
+              ? tr(context, 'Remove Favorite')
+              : tr(context, 'Add to Favorites'),
           value: 'favorite',
           icon: 'star',
         ),
-        const QChatMenuItem(
-          label: 'Forward',
+        QChatMenuItem(
+          label: tr(context, 'Forward'),
           value: 'forward',
           icon: 'forward',
         ),
         if (message.outgoing)
-          const QChatMenuItem(
-            label: 'Recall',
+          QChatMenuItem(
+            label: tr(context, 'Recall'),
             value: 'recall',
             icon: 'undo',
             danger: true,
           ),
-        const QChatMenuItem(
-          label: 'Delete',
+        QChatMenuItem(
+          label: tr(context, 'Delete'),
           value: 'delete',
           icon: 'trash',
           danger: true,
@@ -354,7 +365,9 @@ class _ChatPaneState extends State<ChatPane> {
     switch (value) {
       case 'copy':
         await Clipboard.setData(ClipboardData(text: message.text));
-        if (mounted) showQChatToast(context, 'Copied to the clipboard.');
+        if (mounted) {
+          showQChatToast(context, tr(context, 'Copied to the clipboard.'));
+        }
       case 'reply':
         _replyToMessage(message);
       case 'favorite':
@@ -363,23 +376,28 @@ class _ChatPaneState extends State<ChatPane> {
         final target = await _pickForwardTarget();
         if (target != null) {
           await model.forwardMessage(message.id, target);
-          if (mounted) showQChatToast(context, 'Message forwarded.');
+          if (mounted) {
+            showQChatToast(context, tr(context, 'Message forwarded.'));
+          }
         }
       case 'recall':
         final ok = await showQChatConfirm(
           context,
-          title: 'Recall Message',
-          message: 'This removes the message for everyone in the chat.',
-          confirmLabel: 'Recall',
+          title: tr(context, 'Recall Message'),
+          message: tr(
+            context,
+            'This removes the message for everyone in the chat.',
+          ),
+          confirmLabel: tr(context, 'Recall'),
           danger: true,
         );
         if (ok) await model.recallMessage(chat.id, message.id);
       case 'delete':
         final ok = await showQChatConfirm(
           context,
-          title: 'Delete Message',
-          message: 'Delete this message from your account?',
-          confirmLabel: 'Delete',
+          title: tr(context, 'Delete Message'),
+          message: tr(context, 'Delete this message from your account?'),
+          confirmLabel: tr(context, 'Delete'),
           danger: true,
         );
         if (ok) await model.deleteMessage(chat.id, message.id);
@@ -391,12 +409,15 @@ class _ChatPaneState extends State<ChatPane> {
         .where((c) => c.id != widget.model.selectedChatId)
         .toList(growable: false);
     if (conversations.isEmpty) {
-      showQChatToast(context, 'There is no other chat to forward to.');
+      showQChatToast(
+        context,
+        tr(context, 'There is no other chat to forward to.'),
+      );
       return null;
     }
     final target = await showQChatDialog<String>(
       context,
-      title: 'Forward To',
+      title: tr(context, 'Forward To'),
       width: 360,
       content: SizedBox(
         height: 272,
@@ -428,7 +449,9 @@ class _ChatPaneState extends State<ChatPane> {
           },
         ),
       ),
-      actions: const [QChatDialogAction<String>(label: 'Cancel', value: '')],
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Cancel'), value: ''),
+      ],
     );
     return target == null || target.isEmpty ? null : target;
   }
@@ -437,7 +460,7 @@ class _ChatPaneState extends State<ChatPane> {
     final chat = widget.model.selectedConversation;
     if (chat == null) return;
     final typeGroup = XTypeGroup(
-      label: image ? 'Images' : 'Files',
+      label: image ? tr(context, 'Images') : tr(context, 'Files'),
       extensions: image
           ? const ['jpg', 'jpeg', 'png', 'gif', 'webp']
           : const [
@@ -457,7 +480,12 @@ class _ChatPaneState extends State<ChatPane> {
     try {
       file = await openFile(acceptedTypeGroups: [typeGroup]);
     } catch (_) {
-      if (mounted) showQChatToast(context, 'The file chooser is unavailable.');
+      if (mounted) {
+        showQChatToast(
+          context,
+          tr(context, 'The file chooser is unavailable.'),
+        );
+      }
       return;
     }
     if (file == null) return;
@@ -516,16 +544,24 @@ class _ChatPaneState extends State<ChatPane> {
       anchorKey: anchor,
       alignRight: true,
       width: 200,
-      items: const [
-        QChatMenuItem(label: 'Search in Chat', value: 'search', icon: 'search'),
-        QChatMenuItem(label: 'Chat Files', value: 'files', icon: 'folder'),
+      items: [
         QChatMenuItem(
-          label: 'Add to Favorites',
+          label: tr(context, 'Search in Chat'),
+          value: 'search',
+          icon: 'search',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Chat Files'),
+          value: 'files',
+          icon: 'folder',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Add to Favorites'),
           value: 'favorite',
           icon: 'star',
         ),
         QChatMenuItem(
-          label: 'Clear Chat History',
+          label: tr(context, 'Clear Chat History'),
           value: 'clear',
           icon: 'trash',
           danger: true,
@@ -548,17 +584,25 @@ class _ChatPaneState extends State<ChatPane> {
               : chat.messages.last,
         );
         if (outgoing.id.isEmpty) {
-          showQChatToast(context, 'There is no message to favourite.');
+          showQChatToast(
+            context,
+            tr(context, 'There is no message to favourite.'),
+          );
         } else {
           await widget.model.favoriteMessage(outgoing.id, true);
-          if (context.mounted) showQChatToast(context, 'Added to Favorites.');
+          if (context.mounted) {
+            showQChatToast(context, tr(context, 'Added to Favorites.'));
+          }
         }
       case 'clear':
         final ok = await showQChatConfirm(
           context,
-          title: 'Clear Chat History',
-          message: 'Every message in this chat will be removed from this PC.',
-          confirmLabel: 'Clear',
+          title: tr(context, 'Clear Chat History'),
+          message: tr(
+            context,
+            'Every message in this chat will be removed from this PC.',
+          ),
+          confirmLabel: tr(context, 'Clear'),
           danger: true,
         );
         if (ok) widget.model.clearChat(chat.id);
@@ -575,23 +619,31 @@ class _ChatPaneState extends State<ChatPane> {
       width: 210,
       items: [
         QChatMenuItem(
-          label: chat.pinned ? 'Unpin Chat' : 'Pin Chat',
+          label: chat.pinned
+              ? tr(context, 'Unpin Chat')
+              : tr(context, 'Pin Chat'),
           value: 'pin',
           icon: 'pin',
         ),
         QChatMenuItem(
-          label: chat.muted ? 'Unmute Notifications' : 'Mute Notifications',
+          label: chat.muted
+              ? tr(context, 'Unmute Notifications')
+              : tr(context, 'Mute Notifications'),
           value: 'mute',
           icon: chat.muted ? 'volume' : 'volumeOff',
         ),
-        const QChatMenuItem(
-          label: 'Mark as Unread',
+        QChatMenuItem(
+          label: tr(context, 'Mark as Unread'),
           value: 'unread',
           icon: 'message',
         ),
-        const QChatMenuItem(label: 'Hide Chat', value: 'hide', icon: 'eyeOff'),
-        const QChatMenuItem(
-          label: 'Delete Chat',
+        QChatMenuItem(
+          label: tr(context, 'Hide Chat'),
+          value: 'hide',
+          icon: 'eyeOff',
+        ),
+        QChatMenuItem(
+          label: tr(context, 'Delete Chat'),
           value: 'delete',
           icon: 'trash',
           danger: true,
@@ -612,11 +664,11 @@ class _ChatPaneState extends State<ChatPane> {
       case 'delete':
         final ok = await showQChatConfirm(
           context,
-          title: 'Delete Chat',
+          title: tr(context, 'Delete Chat'),
           message:
               'This removes the chat from this PC. The other member keeps '
               'their copy.',
-          confirmLabel: 'Delete',
+          confirmLabel: tr(context, 'Delete'),
           danger: true,
         );
         if (ok) await model.deleteChat(chat.id);
@@ -625,14 +677,14 @@ class _ChatPaneState extends State<ChatPane> {
 
   Future<void> _openInfo(QChatConversation chat) => showQChatDialog<void>(
     context,
-    title: 'Chat Info',
+    title: tr(context, 'Chat Info'),
     width: 400,
     content: _ChatInfoBody(model: widget.model, chat: chat),
   );
 
   Future<void> _openSearch(QChatConversation chat) => showQChatDialog<void>(
     context,
-    title: 'Search in Chat',
+    title: tr(context, 'Search in Chat'),
     width: 440,
     content: _ChatSearchBody(model: widget.model, conversationId: chat.id),
   );
@@ -649,9 +701,11 @@ class _ChatPaneState extends State<ChatPane> {
         .toList(growable: false);
     await showQChatDialog<void>(
       context,
-      title: 'Chat Files',
+      title: tr(context, 'Chat Files'),
       width: 400,
-      message: files.isEmpty ? 'No media or files in this chat yet.' : null,
+      message: files.isEmpty
+          ? tr(context, 'No media or files in this chat yet.')
+          : null,
       content: files.isEmpty
           ? null
           : SizedBox(
@@ -755,8 +809,8 @@ class _ChatPaneState extends State<ChatPane> {
           Navigator.of(context).pop();
         },
       ),
-      actions: const [
-        QChatDialogAction<String>(label: 'Close', value: 'close'),
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Close'), value: 'close'),
       ],
     );
   }
@@ -867,7 +921,9 @@ class _ChatPaneState extends State<ChatPane> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          reply.outgoing ? 'Replying to yourself' : 'Reply',
+                          reply.outgoing
+                              ? tr(context, 'Replying to yourself')
+                              : 'Reply',
                           style: const TextStyle(
                             color: QChatColors.green,
                             fontSize: 11,
@@ -973,7 +1029,7 @@ class _NoChat extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'No conversations yet',
+          tr(context, 'No conversations yet'),
           style: TextStyle(
             color: qchatInk(context),
             fontSize: 15,
@@ -982,7 +1038,10 @@ class _NoChat extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Start a chat from Contacts, or send a message from the mobile app.',
+          tr(
+            context,
+            'Start a chat from Contacts, or send a message from the mobile app.',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(color: qchatMuted(context), fontSize: 12),
         ),
@@ -1035,18 +1094,22 @@ class _ChatHeader extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: QChatTooltip(
-                message: 'Pinned',
+                message: tr(context, 'Pinned'),
                 child: QChatIcon('pin', size: 15, color: qchatMuted(context)),
               ),
             ),
-          QChatIconButton(icon: 'chats', tooltip: 'Chat Info', onTap: onInfo),
+          QChatIconButton(
+            icon: 'chats',
+            tooltip: tr(context, 'Chat Info'),
+            onTap: onInfo,
+          ),
           Builder(
             builder: (context) {
               final key = GlobalKey();
               return QChatIconButton(
                 key: key,
                 icon: 'chevronDown',
-                tooltip: 'Quick actions',
+                tooltip: tr(context, 'Quick actions'),
                 iconSize: 15,
                 onTap: () => onQuick(key),
               );
@@ -1058,7 +1121,7 @@ class _ChatHeader extends StatelessWidget {
               return QChatIconButton(
                 key: key,
                 icon: 'more',
-                tooltip: 'More',
+                tooltip: tr(context, 'More'),
                 onTap: () => onMore(key),
               );
             },
@@ -1136,11 +1199,11 @@ class _MessageRow extends StatelessWidget {
                     ),
                   ),
                 bubble,
-                if (outgoing && _statusLabel(message) != null)
+                if (outgoing && _statusLabel(context, message) != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 3, right: 3),
                     child: Text(
-                      _statusLabel(message)!,
+                      _statusLabel(context, message)!,
                       style: TextStyle(
                         color: message.status == QChatMessageStatus.failed
                             ? QChatColors.red
@@ -1158,13 +1221,14 @@ class _MessageRow extends StatelessWidget {
     );
   }
 
-  static String? _statusLabel(QChatMessage message) => switch (message.status) {
-    QChatMessageStatus.sending => 'Sending…',
-    QChatMessageStatus.failed => 'Not sent',
-    QChatMessageStatus.read => 'Read',
-    QChatMessageStatus.delivered => 'Delivered',
-    QChatMessageStatus.sent => null,
-  };
+  static String? _statusLabel(BuildContext context, QChatMessage message) =>
+      switch (message.status) {
+        QChatMessageStatus.sending => tr(context, 'Sending…'),
+        QChatMessageStatus.failed => tr(context, 'Not sent'),
+        QChatMessageStatus.read => tr(context, 'Read'),
+        QChatMessageStatus.delivered => tr(context, 'Delivered'),
+        QChatMessageStatus.sent => null,
+      };
 }
 
 class _ChatBubble extends StatelessWidget {
@@ -1550,7 +1614,7 @@ class _EmptyChat extends StatelessWidget {
         if (isTransfer) ...[
           const SizedBox(height: 16),
           Text(
-            'Send files to yourself here',
+            tr(context, 'Send files to yourself here'),
             style: TextStyle(color: qchatMuted(context), fontSize: 13),
           ),
         ],
@@ -1604,12 +1668,12 @@ class _ComposerToolbar extends StatelessWidget {
             ),
             QChatIconButton(
               icon: 'image',
-              tooltip: 'Send photo',
+              tooltip: tr(context, 'Send photo'),
               onTap: onImage,
             ),
             QChatIconButton(
               icon: 'folder',
-              tooltip: 'Send file',
+              tooltip: tr(context, 'Send file'),
               onTap: onFile,
             ),
             QChatIconButton(
@@ -1619,7 +1683,7 @@ class _ComposerToolbar extends StatelessWidget {
             ),
             const Spacer(),
             QChatButton(
-              text: 'Send',
+              text: tr(context, 'Send'),
               primary: canSend,
               enabled: canSend,
               height: 28,
@@ -1672,9 +1736,9 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
   Future<void> _rename() async {
     final title = await _promptText(
       context,
-      title: 'Rename Group',
+      title: tr(context, 'Rename Group'),
       initial: chat.title,
-      hint: 'Group name',
+      hint: tr(context, 'Group name'),
     );
     if (title == null) return;
     final error = await widget.model.renameConversation(chat.id, title);
@@ -1692,12 +1756,15 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
         .where((c) => !existing.contains(c.id))
         .toList(growable: false);
     if (candidates.isEmpty) {
-      showQChatToast(context, 'Every contact is already in this group.');
+      showQChatToast(
+        context,
+        tr(context, 'Every contact is already in this group.'),
+      );
       return;
     }
     final userId = await showQChatDialog<String>(
       context,
-      title: 'Add Member',
+      title: tr(context, 'Add Member'),
       width: 360,
       content: SizedBox(
         height: 260,
@@ -1733,7 +1800,9 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
           },
         ),
       ),
-      actions: const [QChatDialogAction<String>(label: 'Cancel', value: '')],
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Cancel'), value: ''),
+      ],
     );
     if (userId == null || userId.isEmpty || !mounted) return;
     final error = await widget.model.addGroupMember(chat.id, userId);
@@ -1748,9 +1817,11 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
   Future<void> _removeMember(QChatMember member) async {
     final ok = await showQChatConfirm(
       context,
-      title: 'Remove Member',
-      message: 'Remove ${member.name} from this group?',
-      confirmLabel: 'Remove',
+      title: tr(context, 'Remove Member'),
+      message: trf(context, 'Remove {name} from this group?', {
+        'name': member.name,
+      }),
+      confirmLabel: tr(context, 'Remove'),
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -1796,8 +1867,10 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                   const SizedBox(height: 2),
                   Text(
                     _group
-                        ? 'Group · ${chat.members.length} members'
-                        : 'Direct chat',
+                        ? trf(context, 'Group · {count} members', {
+                            'count': chat.members.length,
+                          })
+                        : tr(context, 'Direct chat'),
                     style: TextStyle(
                       color: qchatMuted(context),
                       fontSize: 11.5,
@@ -1821,9 +1894,17 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                 ),
               ),
               const Spacer(),
-              QtLinkText(text: 'Rename', fontSize: 12, onTap: _rename),
+              QtLinkText(
+                text: tr(context, 'Rename'),
+                fontSize: 12,
+                onTap: _rename,
+              ),
               const SizedBox(width: 14),
-              QtLinkText(text: 'Add member', fontSize: 12, onTap: _addMember),
+              QtLinkText(
+                text: tr(context, 'Add member'),
+                fontSize: 12,
+                onTap: _addMember,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1832,7 +1913,7 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
             child: chat.members.isEmpty
                 ? Center(
                     child: Text(
-                      'No member details from the server yet.',
+                      tr(context, 'No member details from the server yet.'),
                       style: TextStyle(
                         color: qchatMuted(context),
                         fontSize: 11.5,
@@ -1858,7 +1939,9 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                             Expanded(
                               child: Text(
                                 member.id == selfId
-                                    ? '${member.name} (you)'
+                                    ? trf(context, '{name} (you)', {
+                                        'name': member.name,
+                                      })
                                     : member.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1872,7 +1955,9 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 6),
                                 child: Text(
-                                  member.role == 'OWNER' ? 'Owner' : 'Admin',
+                                  member.role == 'OWNER'
+                                      ? tr(context, 'Owner')
+                                      : tr(context, 'Admin'),
                                   style: TextStyle(
                                     color: qchatMuted(context),
                                     fontSize: 10,
@@ -1884,7 +1969,7 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
                                 icon: 'close',
                                 size: 24,
                                 iconSize: 13,
-                                tooltip: 'Remove',
+                                tooltip: tr(context, 'Remove'),
                                 onTap: () => _removeMember(member),
                               ),
                           ],
@@ -1898,20 +1983,20 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
         QChatDivider(),
         const SizedBox(height: 6),
         _InfoSwitch(
-          label: 'Pin chat',
-          caption: 'Keep this chat at the top of the list.',
+          label: tr(context, 'Pin chat'),
+          caption: tr(context, 'Keep this chat at the top of the list.'),
           value: chat.pinned,
           onChanged: _togglePinned,
         ),
         _InfoSwitch(
-          label: 'Mute notifications',
-          caption: 'New messages arrive without a notification.',
+          label: tr(context, 'Mute notifications'),
+          caption: tr(context, 'New messages arrive without a notification.'),
           value: chat.muted,
           onChanged: _toggleMuted,
         ),
         const SizedBox(height: 12),
         Text(
-          'Chat wallpaper',
+          tr(context, 'Chat wallpaper'),
           style: TextStyle(
             color: qchatSecondary(context),
             fontSize: 12,
@@ -2074,7 +2159,7 @@ class _ChatSearchBodyState extends State<_ChatSearchBody> {
         CupertinoTextField(
           controller: _controller,
           autofocus: true,
-          placeholder: 'Search messages',
+          placeholder: tr(context, 'Search messages'),
           onChanged: _search,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           style: TextStyle(color: qchatInk(context), fontSize: 13),
@@ -2098,7 +2183,7 @@ class _ChatSearchBodyState extends State<_ChatSearchBody> {
               ? Center(
                   child: Text(
                     query.isEmpty
-                        ? 'Type a word to search this chat.'
+                        ? tr(context, 'Type a word to search this chat.')
                         : 'No messages match "$query".',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: qchatMuted(context), fontSize: 12),
@@ -2118,9 +2203,9 @@ class _ChatSearchBodyState extends State<_ChatSearchBody> {
                             children: [
                               Text(
                                 message.outgoing
-                                    ? 'You'
+                                    ? tr(context, 'You')
                                     : (message.sender.isEmpty
-                                          ? 'Them'
+                                          ? tr(context, 'Them')
                                           : message.sender),
                                 style: TextStyle(
                                   color: qchatSecondary(context),
@@ -2185,10 +2270,10 @@ Future<String?> _promptText(
       ),
       onSubmitted: (value) => Navigator.of(context).pop(value),
     ),
-    actions: const [
-      QChatDialogAction<String>(label: 'Cancel', value: ''),
+    actions: [
+      QChatDialogAction<String>(label: tr(context, 'Cancel'), value: ''),
       QChatDialogAction<String>(
-        label: 'Save',
+        label: tr(context, 'Save'),
         value: '__save__',
         primary: true,
       ),
@@ -2225,11 +2310,11 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
     if (_busy) return;
     final title = _title.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = 'Give the group a name.');
+      setState(() => _error = tr(context, 'Give the group a name.'));
       return;
     }
     if (_selected.isEmpty) {
-      setState(() => _error = 'Choose at least one contact.');
+      setState(() => _error = tr(context, 'Choose at least one contact.'));
       return;
     }
     setState(() {
@@ -2246,7 +2331,7 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
       return;
     }
     Navigator.of(context).pop();
-    showQChatToast(context, 'Group created.');
+    showQChatToast(context, tr(context, 'Group created.'));
   }
 
   @override
@@ -2259,7 +2344,7 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
         CupertinoTextField(
           controller: _title,
           autofocus: true,
-          placeholder: 'Group name',
+          placeholder: tr(context, 'Group name'),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           style: TextStyle(color: qchatInk(context), fontSize: 13),
           placeholderStyle: TextStyle(
@@ -2279,7 +2364,10 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
           child: contacts.isEmpty
               ? Center(
                   child: Text(
-                    'Add contacts first, then start a group with them.',
+                    tr(
+                      context,
+                      'Add contacts first, then start a group with them.',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: qchatMuted(context), fontSize: 12),
                   ),
@@ -2343,12 +2431,16 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
         Row(
           children: [
             Text(
-              _selected.isEmpty ? '' : '${_selected.length} selected',
+              _selected.isEmpty
+                  ? ''
+                  : trf(context, '{count} selected', {
+                      'count': _selected.length,
+                    }),
               style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
             ),
             const Spacer(),
             QChatButton(
-              text: 'Cancel',
+              text: tr(context, 'Cancel'),
               height: 28,
               width: 68,
               padding: EdgeInsets.zero,
@@ -2356,7 +2448,7 @@ class _StartGroupBodyState extends State<_StartGroupBody> {
             ),
             const SizedBox(width: 8),
             QChatButton(
-              text: _busy ? 'Creating…' : 'Create',
+              text: _busy ? tr(context, 'Creating…') : tr(context, 'Create'),
               primary: true,
               enabled: !_busy,
               height: 28,
@@ -2456,7 +2548,7 @@ class _StickerPickerState extends State<_StickerPicker> {
                     ),
                   if (model.stickerMarket.isNotEmpty)
                     _StickerTab(
-                      label: 'Market',
+                      label: tr(context, 'Market'),
                       selected: _tab == -2,
                       onTap: () => setState(() => _tab = -2),
                     ),
@@ -2477,7 +2569,7 @@ class _StickerPickerState extends State<_StickerPicker> {
                   ? Center(
                       child: Text(
                         _tab == -1
-                            ? 'Stickers you send show up here.'
+                            ? tr(context, 'Stickers you send show up here.')
                             : 'This pack has no stickers yet.',
                         style: TextStyle(
                           color: qchatMuted(context),
@@ -2605,7 +2697,9 @@ class _StickerMarket extends StatelessWidget {
                     ),
                     Text(
                       pack.description.isEmpty
-                          ? '${pack.stickers.length} stickers'
+                          ? trf(context, '{count} stickers', {
+                              'count': pack.stickers.length,
+                            })
                           : pack.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2625,7 +2719,7 @@ class _StickerMarket extends StatelessWidget {
                 )
               else
                 QChatButton(
-                  text: 'Add',
+                  text: tr(context, 'Add'),
                   height: 26,
                   width: 56,
                   padding: EdgeInsets.zero,

@@ -6,6 +6,7 @@ import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
 import '../../data/qchat_models.dart';
+import '../../core/localization/strings.dart';
 
 class FavoritesSidebar extends StatefulWidget {
   const FavoritesSidebar({super.key, required this.model});
@@ -35,7 +36,7 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           child: QChatSearchField(
             controller: _search,
-            hint: 'Search Favorites',
+            hint: tr(context, 'Search Favorites'),
             onChanged: (v) => model.setQuery(favorites: v),
           ),
         ),
@@ -63,7 +64,7 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
                   QChatIcon('pencil', size: 15, color: qchatSecondary(context)),
                   const SizedBox(width: 7),
                   Text(
-                    'Write Note',
+                    tr(context, 'Write Note'),
                     style: TextStyle(
                       color: qchatInk(context),
                       fontSize: 13,
@@ -77,19 +78,19 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
         ),
         _FavoritesTab(
           icon: 'grid',
-          label: 'All Favorites',
+          label: tr(context, 'All Favorites'),
           selected: model.favoritesTab == 'all',
           onTap: () => model.setFavoritesTab('all'),
         ),
         _FavoritesTab(
           icon: 'clock',
-          label: 'Recently Used',
+          label: tr(context, 'Recently Used'),
           selected: model.favoritesTab == 'recent',
           onTap: () => model.setFavoritesTab('recent'),
         ),
         _FavoritesTab(
           icon: 'miniProgram',
-          label: 'Mini Programs',
+          label: tr(context, 'Mini Programs'),
           selected: model.favoritesTab == 'mini',
           onTap: () => model.setFavoritesTab('mini'),
         ),
@@ -112,7 +113,7 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
     final controller = TextEditingController();
     await showQChatDialog<void>(
       context,
-      title: 'Write Note',
+      title: tr(context, 'Write Note'),
       width: 380,
       content: Container(
         height: 120,
@@ -126,22 +127,29 @@ class _FavoritesSidebarState extends State<FavoritesSidebar> {
           maxLines: null,
           expands: true,
           padding: const EdgeInsets.all(10),
-          placeholder: 'Write something...',
+          placeholder: tr(context, 'Write something...'),
           placeholderStyle: TextStyle(color: qchatMuted(context), fontSize: 13),
           style: TextStyle(color: qchatInk(context), fontSize: 13),
           cursorColor: QChatColors.green,
           decoration: null,
         ),
       ),
-      actions: const [
-        QChatDialogAction(label: 'Cancel', value: null),
-        QChatDialogAction(label: 'Save', value: null, primary: true),
+      actions: [
+        QChatDialogAction(label: tr(context, 'Cancel'), value: null),
+        QChatDialogAction(
+          label: tr(context, 'Save'),
+          value: null,
+          primary: true,
+        ),
       ],
     );
     if (context.mounted && controller.text.trim().isNotEmpty) {
       showQChatToast(
         context,
-        'Notes are not stored on this server yet. Save a message to Favorites instead.',
+        tr(
+          context,
+          'Notes are not stored on this server yet. Save a message to Favorites instead.',
+        ),
       );
     }
     controller.dispose();
@@ -218,9 +226,9 @@ class FavoritesPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = switch (model.favoritesTab) {
-      'recent' => 'Recently Used',
-      'mini' => 'Mini Programs',
-      _ => 'All Favorites',
+      'recent' => tr(context, 'Recently Used'),
+      'mini' => tr(context, 'Mini Programs'),
+      _ => tr(context, 'All Favorites'),
     };
     final items = model.filteredFavorites;
     return Column(
@@ -243,7 +251,7 @@ class FavoritesPane extends StatelessWidget {
               : items.isEmpty
               ? Center(
                   child: Text(
-                    'Nothing here yet',
+                    tr(context, 'Nothing here yet'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 13),
                   ),
                 )
@@ -370,7 +378,7 @@ class _MiniProgramFavorites extends StatelessWidget {
         WeChatSquareIcon(size: 58, kind: 'miniProgram'),
         const SizedBox(height: 12),
         Text(
-          'Favorite Mini Programs appear here',
+          tr(context, 'Favorite Mini Programs appear here'),
           style: TextStyle(color: qchatMuted(context), fontSize: 13),
         ),
       ],

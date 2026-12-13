@@ -10,6 +10,7 @@ import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
 import '../../data/demo_data.dart';
 import '../../data/qchat_models.dart';
+import '../../core/localization/strings.dart';
 
 class DiscoverSidebar extends StatelessWidget {
   const DiscoverSidebar({super.key, required this.model});
@@ -22,7 +23,7 @@ class DiscoverSidebar extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 20, 16, 18),
         child: Text(
-          'Discover',
+          tr(context, 'Discover'),
           style: TextStyle(
             color: qchatInk(context),
             fontSize: 16,
@@ -32,7 +33,7 @@ class DiscoverSidebar extends StatelessWidget {
       ),
       _DiscoverRow(
         icon: 'moments',
-        label: 'Moments',
+        label: tr(context, 'Moments'),
         selected:
             model.section == AppSection.discover &&
             model.discoverSection == DiscoverSection.moments,
@@ -40,7 +41,7 @@ class DiscoverSidebar extends StatelessWidget {
       ),
       _DiscoverRow(
         icon: 'channels',
-        label: 'Channels',
+        label: tr(context, 'Channels'),
         selected:
             model.section == AppSection.discover &&
             model.discoverSection == DiscoverSection.channels,
@@ -48,7 +49,7 @@ class DiscoverSidebar extends StatelessWidget {
       ),
       _DiscoverRow(
         icon: 'search',
-        label: 'Search',
+        label: tr(context, 'Search'),
         selected:
             model.section == AppSection.discover &&
             model.discoverSection == DiscoverSection.search,
@@ -56,7 +57,7 @@ class DiscoverSidebar extends StatelessWidget {
       ),
       _DiscoverRow(
         icon: 'game',
-        label: 'Game',
+        label: tr(context, 'Game'),
         selected:
             model.section == AppSection.discover &&
             model.discoverSection == DiscoverSection.game,
@@ -64,7 +65,7 @@ class DiscoverSidebar extends StatelessWidget {
       ),
       _DiscoverRow(
         icon: 'miniProgram',
-        label: 'Mini Programs',
+        label: tr(context, 'Mini Programs'),
         selected:
             model.section == AppSection.discover &&
             model.discoverSection == DiscoverSection.miniPrograms,
@@ -230,7 +231,9 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
     title: app.name,
     width: 400,
     content: _StoreAppDetail(app: app),
-    actions: const [QChatDialogAction<String>(label: 'Close', value: 'close')],
+    actions: [
+      QChatDialogAction<String>(label: tr(context, 'Close'), value: 'close'),
+    ],
   );
 
   @override
@@ -266,14 +269,16 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
                   width: 190,
                   child: QChatSearchField(
                     controller: _search,
-                    hint: 'Search Mini Programs',
+                    hint: tr(context, 'Search Mini Programs'),
                     autofocus: true,
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
               QChatIconButton(
                 icon: _searching ? 'close' : 'search',
-                tooltip: _searching ? 'Close search' : 'Search',
+                tooltip: _searching
+                    ? tr(context, 'Close search')
+                    : tr(context, 'Search'),
                 onTap: () => setState(() {
                   _searching = !_searching;
                   if (!_searching) _search.clear();
@@ -281,10 +286,10 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
               ),
               QChatIconButton(
                 icon: 'folderOpen',
-                tooltip: 'Open in a new window',
+                tooltip: tr(context, 'Open in a new window'),
                 onTap: () => showQChatToast(
                   context,
-                  'Mini Programs can open in a dedicated window.',
+                  tr(context, 'Mini Programs can open in a dedicated window.'),
                 ),
               ),
             ],
@@ -466,7 +471,9 @@ class _StoreAppDetail extends StatelessWidget {
         if (app.permissions.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
-            'Permissions: ${app.permissions.join(', ')}',
+            trf(context, 'Permissions: {list}', {
+              'list': app.permissions.join(', '),
+            }),
             style: TextStyle(
               color: qchatMuted(context),
               fontSize: 11,
@@ -608,7 +615,8 @@ class _GamesCard extends StatelessWidget {
               text: '今日推荐好游  ›',
               color: qchatMuted(context),
               fontSize: 11.5,
-              onTap: () => showQChatToast(context, 'Game recommendations'),
+              onTap: () =>
+                  showQChatToast(context, tr(context, 'Game recommendations')),
             ),
           ],
         ),
@@ -736,10 +744,12 @@ class _MomentsPaneState extends State<MomentsPane> {
   Future<void> _compose() async {
     await showQChatDialog<void>(
       context,
-      title: 'New Moment',
+      title: tr(context, 'New Moment'),
       width: 440,
       content: _MomentComposer(model: widget.model),
-      actions: const [QChatDialogAction<String>(label: 'Cancel', value: '')],
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Cancel'), value: ''),
+      ],
     );
   }
 
@@ -789,7 +799,7 @@ class _MomentsPaneState extends State<MomentsPane> {
                   top: 18,
                   child: QChatIconButton(
                     icon: 'camera',
-                    tooltip: 'Post a moment',
+                    tooltip: tr(context, 'Post a moment'),
                     color: QChatColors.white,
                     iconSize: 18,
                     size: 32,
@@ -820,9 +830,11 @@ class _MomentsPaneState extends State<MomentsPane> {
               padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
               child: Text(
                 model.isRemote
-                    ? 'No moments yet. Post the first one with the camera '
-                          'button above.'
-                    : 'No moments to show.',
+                    ? tr(
+                        context,
+                        'No moments yet. Post the first one with the camera button above.',
+                      )
+                    : tr(context, 'No moments to show.'),
                 style: TextStyle(
                   color: qchatMuted(context),
                   fontSize: 13,
@@ -846,9 +858,12 @@ class _MomentsPaneState extends State<MomentsPane> {
   Future<void> _delete(QChatMoment moment) async {
     final ok = await showQChatConfirm(
       context,
-      title: 'Delete Moment',
-      message: 'This removes the moment for everyone who can see it.',
-      confirmLabel: 'Delete',
+      title: tr(context, 'Delete Moment'),
+      message: tr(
+        context,
+        'This removes the moment for everyone who can see it.',
+      ),
+      confirmLabel: tr(context, 'Delete'),
       danger: true,
     );
     if (ok) await widget.model.deleteMoment(moment);
@@ -905,7 +920,7 @@ class _MomentPost extends StatelessWidget {
                       icon: 'trash',
                       size: 26,
                       iconSize: 14,
-                      tooltip: 'Delete moment',
+                      tooltip: tr(context, 'Delete moment'),
                       onTap: onDelete,
                     ),
                 ],
@@ -1100,8 +1115,8 @@ class _MomentComposerState extends State<_MomentComposer> {
   Future<void> _pick() async {
     final files = await openFiles(
       acceptedTypeGroups: [
-        const XTypeGroup(
-          label: 'Images',
+        XTypeGroup(
+          label: tr(context, 'Images'),
           extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
         ),
       ],
@@ -1115,7 +1130,7 @@ class _MomentComposerState extends State<_MomentComposer> {
   Future<void> _post() async {
     if (_busy) return;
     if (_text.text.trim().isEmpty && _files.isEmpty) {
-      setState(() => _error = 'Write something or add a photo.');
+      setState(() => _error = tr(context, 'Write something or add a photo.'));
       return;
     }
     setState(() {
@@ -1161,7 +1176,7 @@ class _MomentComposerState extends State<_MomentComposer> {
             maxLines: null,
             expands: true,
             padding: const EdgeInsets.all(10),
-            placeholder: 'What is on your mind?',
+            placeholder: tr(context, 'What is on your mind?'),
             placeholderStyle: TextStyle(
               color: qchatMuted(context),
               fontSize: 13,
@@ -1243,7 +1258,7 @@ class _MomentComposerState extends State<_MomentComposer> {
         Row(
           children: [
             QChatButton(
-              text: 'Add photos',
+              text: tr(context, 'Add photos'),
               height: 28,
               width: 96,
               padding: EdgeInsets.zero,
@@ -1251,7 +1266,7 @@ class _MomentComposerState extends State<_MomentComposer> {
             ),
             const Spacer(),
             QChatButton(
-              text: _busy ? 'Posting…' : 'Post',
+              text: _busy ? tr(context, 'Posting…') : 'Post',
               primary: true,
               enabled: !_busy,
               height: 28,
@@ -1276,7 +1291,7 @@ class ChannelsPane extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(26, 20, 20, 12),
         child: Text(
-          'Channels',
+          tr(context, 'Channels'),
           style: TextStyle(
             color: qchatInk(context),
             fontSize: 16,
@@ -1357,7 +1372,10 @@ class _ChannelCard extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text(
-          '${channel.author}  ·  ${channel.views} views',
+          trf(context, '{name}  ·  {views} views', {
+            'name': channel.author,
+            'views': channel.views,
+          }),
           style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
         ),
       ],
@@ -1428,7 +1446,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
               Expanded(
                 child: QChatSearchField(
                   controller: _controller,
-                  hint: 'Search QChat',
+                  hint: tr(context, 'Search QChat'),
                   autofocus: true,
                   onChanged: _search,
                 ),
@@ -1451,14 +1469,14 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                   children: [
                     if (friends.isNotEmpty)
                       _SearchSection(
-                        title: 'Contacts',
+                        title: tr(context, 'Contacts'),
                         children: [
                           for (final row in friends)
                             _SearchRow(
                               avatar: '',
                               icon: null,
                               title: _friendName(row),
-                              subtitle: _friendId(row),
+                              subtitle: _friendId(context, row),
                               onTap: () {
                                 final friend = row['friend'];
                                 final id = friend is Map
@@ -1472,14 +1490,14 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                       ),
                     if (conversations.isNotEmpty)
                       _SearchSection(
-                        title: 'Chats',
+                        title: tr(context, 'Chats'),
                         children: [
                           for (final row in conversations)
                             _SearchRow(
                               avatar: '',
                               icon: null,
-                              title: _conversationTitle(row),
-                              subtitle: 'Chat',
+                              title: _conversationTitle(context, row),
+                              subtitle: tr(context, 'Chat'),
                               onTap: () {
                                 final id = row['id']?.toString() ?? '';
                                 if (id.isEmpty) return;
@@ -1511,7 +1529,9 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                         padding: const EdgeInsets.only(top: 40),
                         child: Center(
                           child: Text(
-                            'No results for “${_controller.text}”',
+                            trf(context, 'No results for “{query}”', {
+                              'query': _controller.text,
+                            }),
                             style: TextStyle(
                               color: qchatMuted(context),
                               fontSize: 13,
@@ -1537,15 +1557,20 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
     return 'QChat user';
   }
 
-  static String _friendId(Map<String, dynamic> row) {
+  static String _friendId(BuildContext context, Map<String, dynamic> row) {
     final friend = row['friend'];
     if (friend is Map) {
-      return 'QChat ID: ${friend['qchatId']?.toString() ?? ''}';
+      return trf(context, 'QChat ID: {id}', {
+        'id': friend['qchatId']?.toString() ?? '',
+      });
     }
-    return 'Contact';
+    return tr(context, 'Contact');
   }
 
-  static String _conversationTitle(Map<String, dynamic> row) {
+  static String _conversationTitle(
+    BuildContext context,
+    Map<String, dynamic> row,
+  ) {
     final title = (row['title']?.toString() ?? '').trim();
     if (title.isNotEmpty) return title;
     final members = row['members'];
@@ -1561,7 +1586,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
       }
       if (names.isNotEmpty) return names.join(', ');
     }
-    return 'Conversation';
+    return tr(context, 'Conversation');
   }
 
   static String _messageSender(Map<String, dynamic> row) {
@@ -1665,7 +1690,7 @@ class GamesPane extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(26, 20, 20, 12),
         child: Text(
-          'Games',
+          tr(context, 'Games'),
           style: TextStyle(
             color: qchatInk(context),
             fontSize: 16,

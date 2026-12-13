@@ -11,6 +11,7 @@ import '../../core/theme/qchat_theme.dart';
 import '../../core/window/qchat_window_service.dart';
 import '../../data/demo_data.dart';
 import '../../data/qchat_models.dart';
+import '../../core/localization/strings.dart';
 
 class SettingsWindow extends StatefulWidget {
   const SettingsWindow({
@@ -86,6 +87,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
     return QChatTheme(
       dark: _dark,
       fontScale: _settings.fontScale,
+      language: _settings.language.code,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(9),
         child: ColoredBox(
@@ -144,7 +146,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Widget _account() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const _SettingsTitle('Account'),
+      _SettingsTitle(tr(context, 'Account')),
       const SizedBox(height: 12),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +205,9 @@ class _SettingsWindowState extends State<SettingsWindow> {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  _qchatId.isEmpty ? 'QChat ID: —' : 'QChat ID: $_qchatId',
+                  _qchatId.isEmpty
+                      ? tr(context, 'QChat ID: —')
+                      : trf(context, 'QChat ID: {id}', {'id': _qchatId}),
                   style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
                 ),
                 if ((_profile['bio']?.toString() ?? '').isNotEmpty)
@@ -225,7 +229,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
           ),
           const SizedBox(width: 10),
           QChatButton(
-            text: 'Log Out',
+            text: tr(context, 'Log Out'),
             onTap: () async {
               await QChatSettingsChannel.requestLogout();
               await QChatWindowService.instance.close();
@@ -234,67 +238,70 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ],
       ),
       const SizedBox(height: 18),
-      const _SettingsSection('Account Security'),
+      _SettingsSection(tr(context, 'Account Security')),
       _SettingsRow(
-        label: 'Profile',
-        subtitle: 'Name, region and what friends see.',
+        label: tr(context, 'Profile'),
+        subtitle: tr(context, 'Name, region and what friends see.'),
         trailing: QChatButton(
-          text: 'Edit',
+          text: tr(context, 'Edit'),
           onTap: _profileBusy ? null : _editProfile,
         ),
       ),
       _SettingsRow(
-        label: 'Password',
-        subtitle: 'The same password as the mobile app.',
+        label: tr(context, 'Password'),
+        subtitle: tr(context, 'The same password as the mobile app.'),
         trailing: QChatButton(
-          text: 'Change',
+          text: tr(context, 'Change'),
           onTap: _profileBusy ? null : _changePassword,
         ),
       ),
       _SettingsRow(
-        label: 'Signed-in Devices',
-        subtitle: 'Sessions that can read this account.',
+        label: tr(context, 'Signed-in Devices'),
+        subtitle: tr(context, 'Sessions that can read this account.'),
         trailing: QChatButton(
-          text: 'Manage',
+          text: tr(context, 'Manage'),
           onTap: _profileBusy ? null : _showDevices,
         ),
       ),
       _SettingsRow(
-        label: 'Blocked Contacts',
-        subtitle: 'People who cannot message this account.',
+        label: tr(context, 'Blocked Contacts'),
+        subtitle: tr(context, 'People who cannot message this account.'),
         trailing: QChatButton(
-          text: 'View',
+          text: tr(context, 'View'),
           onTap: _profileBusy ? null : _showBlocked,
         ),
       ),
       const SizedBox(height: 20),
-      const _SettingsSection('Storage'),
+      _SettingsSection(tr(context, 'Storage')),
       _SettingsRow(
-        label: 'Save chat history',
+        label: tr(context, 'Save chat history'),
         trailing: QChatSwitch(
           value: _settings.saveChatHistory,
           onChanged: (v) => _update(_settings.copyWith(saveChatHistory: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Manage storage',
+        label: tr(context, 'Manage storage'),
         trailing: QChatButton(
-          text: 'Manage',
-          onTap: () => showQChatToast(context, 'Storage manager is ready.'),
+          text: tr(context, 'Manage'),
+          onTap: () =>
+              showQChatToast(context, tr(context, 'Storage manager is ready.')),
         ),
       ),
       _SettingsRow(
-        label: 'Storage location',
+        label: tr(context, 'Storage location'),
         subtitle: r'C:\Users\QuyetGuic\Documents\QChat',
         subtitleMuted: true,
         trailing: QChatButton(
-          text: 'Change',
-          onTap: () =>
-              showQChatToast(context, 'Choose a new QChat data folder.'),
+          text: tr(context, 'Change'),
+          onTap: () => showQChatToast(
+            context,
+            tr(context, 'Choose a new QChat data folder.'),
+          ),
         ),
       ),
       _SettingsRow(
-        label: 'Auto download file less than',
+        label: tr(context, 'Auto download file less than'),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -302,7 +309,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
               value: _settings.downloadSizeMb,
               width: 72,
               height: 27,
-              items: const [
+              items: [
                 QChatMenuItem(label: '5', value: 5),
                 QChatMenuItem(label: '10', value: 10),
                 QChatMenuItem(label: '20', value: 20),
@@ -326,8 +333,11 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Automatically download content viewed on other devices',
-        subtitle: 'Content includes images, videos, and files.',
+        label: tr(
+          context,
+          'Automatically download content viewed on other devices',
+        ),
+        subtitle: tr(context, 'Content includes images, videos, and files.'),
         trailing: QChatSwitch(
           value: _settings.autoDownloadOtherDevices,
           onChanged: (v) =>
@@ -338,20 +348,23 @@ class _SettingsWindowState extends State<SettingsWindow> {
       Align(
         alignment: Alignment.centerRight,
         child: QChatButton(
-          text: 'Clear All Chats',
+          text: tr(context, 'Clear All Chats'),
           onTap: () async {
             final ok = await showQChatConfirm(
               context,
-              title: 'Clear All Chats',
-              message:
-                  'This removes all local chat history from this PC. The action '
-                  'cannot be undone.',
-              confirmLabel: 'Clear All Chats',
+              title: tr(context, 'Clear All Chats'),
+              message: tr(
+                context,
+                'This removes all local chat history from this PC. The action cannot be undone.',
+              ),
+              confirmLabel: tr(context, 'Clear All Chats'),
               danger: true,
             );
             if (ok) {
               await QChatSettingsChannel.requestClearChats();
-              if (mounted) showQChatToast(context, 'All chats cleared');
+              if (mounted) {
+                showQChatToast(context, tr(context, 'All chats cleared'));
+              }
             }
           },
         ),
@@ -364,8 +377,8 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Future<void> _changeAvatar() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        const XTypeGroup(
-          label: 'Images',
+        XTypeGroup(
+          label: tr(context, 'Images'),
           extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
         ),
       ],
@@ -379,20 +392,22 @@ class _SettingsWindowState extends State<SettingsWindow> {
     setState(() => _profileBusy = false);
     if (result['ok'] == true) {
       await _loadProfile();
-      if (mounted) showQChatToast(context, 'Profile photo updated.');
+      if (mounted) {
+        showQChatToast(context, tr(context, 'Profile photo updated.'));
+      }
       return;
     }
     final error = result['error']?.toString() ?? '';
     showQChatToast(
       context,
-      error.isEmpty ? 'The photo could not be uploaded.' : error,
+      error.isEmpty ? tr(context, 'The photo could not be uploaded.') : error,
     );
   }
 
   Future<void> _editProfile() async {
     await showQChatDialog<void>(
       context,
-      title: 'Edit Profile',
+      title: tr(context, 'Edit Profile'),
       width: 380,
       content: _ProfileEditor(
         nickname: _profile['nickname']?.toString() ?? _name,
@@ -400,8 +415,8 @@ class _SettingsWindowState extends State<SettingsWindow> {
         region: _profile['region']?.toString() ?? '',
         onSaved: _loadProfile,
       ),
-      actions: const [
-        QChatDialogAction<String>(label: 'Close', value: 'close'),
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Close'), value: 'close'),
       ],
     );
   }
@@ -409,11 +424,11 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Future<void> _changePassword() async {
     await showQChatDialog<void>(
       context,
-      title: 'Change Password',
+      title: tr(context, 'Change Password'),
       width: 360,
       content: const _PasswordChanger(),
-      actions: const [
-        QChatDialogAction<String>(label: 'Close', value: 'close'),
+      actions: [
+        QChatDialogAction<String>(label: tr(context, 'Close'), value: 'close'),
       ],
     );
   }
@@ -421,11 +436,15 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Future<void> _showDevices() async {
     await showQChatDialog<void>(
       context,
-      title: 'Signed-in Devices',
+      title: tr(context, 'Signed-in Devices'),
       width: 420,
       content: const _DevicesList(),
-      actions: const [
-        QChatDialogAction<String>(label: 'Done', value: 'done', primary: true),
+      actions: [
+        QChatDialogAction<String>(
+          label: tr(context, 'Done'),
+          value: 'done',
+          primary: true,
+        ),
       ],
     );
   }
@@ -433,11 +452,15 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Future<void> _showBlocked() async {
     await showQChatDialog<void>(
       context,
-      title: 'Blocked Contacts',
+      title: tr(context, 'Blocked Contacts'),
       width: 420,
       content: const _BlockedList(),
-      actions: const [
-        QChatDialogAction<String>(label: 'Done', value: 'done', primary: true),
+      actions: [
+        QChatDialogAction<String>(
+          label: tr(context, 'Done'),
+          value: 'done',
+          primary: true,
+        ),
       ],
     );
   }
@@ -449,22 +472,31 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Widget _general() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const _SettingsTitle('Interface and Display'),
+      _SettingsTitle(tr(context, 'Interface and Display')),
       _SettingsRow(
-        label: 'Appearance',
+        label: tr(context, 'Appearance'),
         trailing: QChatDropdown<QChatAppearance>(
           value: _settings.appearance,
           width: 128,
-          items: const [
-            QChatMenuItem(label: 'Automatic', value: QChatAppearance.automatic),
-            QChatMenuItem(label: 'Light', value: QChatAppearance.light),
-            QChatMenuItem(label: 'Dark', value: QChatAppearance.dark),
+          items: [
+            QChatMenuItem(
+              label: tr(context, 'Automatic'),
+              value: QChatAppearance.automatic,
+            ),
+            QChatMenuItem(
+              label: tr(context, 'Light'),
+              value: QChatAppearance.light,
+            ),
+            QChatMenuItem(
+              label: tr(context, 'Dark'),
+              value: QChatAppearance.dark,
+            ),
           ],
           onChanged: (v) => _update(_settings.copyWith(appearance: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Font Size',
+        label: tr(context, 'Font Size'),
         stack: true,
         trailing: SizedBox(
           width: 250,
@@ -482,7 +514,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Small',
+                    tr(context, 'Small'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 10),
                   ),
                   Text(
@@ -490,7 +522,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
                     style: TextStyle(color: qchatMuted(context), fontSize: 10),
                   ),
                   Text(
-                    'Large',
+                    tr(context, 'Large'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 10),
                   ),
                 ],
@@ -500,62 +532,88 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Language',
+        label: tr(context, 'Language'),
         trailing: QChatDropdown<QChatLanguage>(
           value: _settings.language,
           width: 128,
-          items: const [
-            QChatMenuItem(label: 'Automatic', value: QChatLanguage.automatic),
-            QChatMenuItem(label: 'English', value: QChatLanguage.english),
-            QChatMenuItem(label: 'Tiếng Việt', value: QChatLanguage.vietnamese),
-            QChatMenuItem(label: '简体中文', value: QChatLanguage.chinese),
+          items: [
+            QChatMenuItem(
+              label: tr(context, 'Automatic'),
+              value: QChatLanguage.automatic,
+            ),
+            QChatMenuItem(
+              label: tr(context, 'English'),
+              value: QChatLanguage.english,
+            ),
+            QChatMenuItem(
+              label: tr(context, 'Tiếng Việt'),
+              value: QChatLanguage.vietnamese,
+            ),
+            QChatMenuItem(
+              label: tr(context, '简体中文'),
+              value: QChatLanguage.chinese,
+            ),
           ],
           onChanged: (v) => _update(_settings.copyWith(language: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Translate text to',
-        subtitle:
-            'Text in chats, web pages, and images will be translated into the '
-            'selected language on QChat.',
+        label: tr(context, 'Translate text to'),
+        subtitle: tr(
+          context,
+          'Text in chats, web pages, and images will be translated into the selected language on QChat.',
+        ),
         stack: true,
         trailing: QChatDropdown<QChatLanguage>(
           value: _settings.translateTo,
           width: 152,
-          items: const [
+          items: [
             QChatMenuItem(
-              label: 'Current langua...',
+              label: tr(context, 'Current language'),
               value: QChatLanguage.automatic,
             ),
-            QChatMenuItem(label: 'English', value: QChatLanguage.english),
-            QChatMenuItem(label: 'Tiếng Việt', value: QChatLanguage.vietnamese),
-            QChatMenuItem(label: '简体中文', value: QChatLanguage.chinese),
+            QChatMenuItem(
+              label: tr(context, 'English'),
+              value: QChatLanguage.english,
+            ),
+            QChatMenuItem(
+              label: tr(context, 'Tiếng Việt'),
+              value: QChatLanguage.vietnamese,
+            ),
+            QChatMenuItem(
+              label: tr(context, '简体中文'),
+              value: QChatLanguage.chinese,
+            ),
           ],
           onChanged: (v) => _update(_settings.copyWith(translateTo: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Auto translate messages received in chats',
-        subtitle:
-            'After enabling, all incoming chat messages will be automatically '
-            'translated.',
+        label: tr(context, 'Auto translate messages received in chats'),
+        subtitle: tr(
+          context,
+          'After enabling, all incoming chat messages will be automatically translated.',
+        ),
         trailing: QChatSwitch(
           value: _settings.autoTranslate,
           onChanged: (v) => _update(_settings.copyWith(autoTranslate: v)),
         ),
       ),
       const SizedBox(height: 22),
-      const _SettingsSection('Features'),
+      _SettingsSection(tr(context, 'Features')),
       _SettingsRow(
-        label: 'Open chat files in read-only mode',
-        subtitle: 'Enable to protect chat files from being modified.',
+        label: tr(context, 'Open chat files in read-only mode'),
+        subtitle: tr(
+          context,
+          'Enable to protect chat files from being modified.',
+        ),
         trailing: QChatSwitch(
           value: _settings.readOnlyChatFiles,
           onChanged: (v) => _update(_settings.copyWith(readOnlyChatFiles: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Show web search history',
+        label: tr(context, 'Show web search history'),
         trailing: QChatSwitch(
           value: _settings.showWebSearchHistory,
           onChanged: (v) =>
@@ -563,14 +621,17 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Auto-convert voice messages to text',
+        label: tr(context, 'Auto-convert voice messages to text'),
         trailing: QChatSwitch(
           value: _settings.autoConvertVoice,
           onChanged: (v) => _update(_settings.copyWith(autoConvertVoice: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Open third-party webpage using the default browser',
+        label: tr(
+          context,
+          'Open third-party webpage using the default browser',
+        ),
         stack: true,
         trailing: QChatSwitch(
           value: _settings.openThirdPartyInBrowser,
@@ -579,7 +640,10 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Keep current window when clicking the screenshot button',
+        label: tr(
+          context,
+          'Keep current window when clicking the screenshot button',
+        ),
         stack: true,
         trailing: QChatSwitch(
           value: _settings.keepWindowOnScreenshot,
@@ -588,10 +652,11 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Hide QChat main window during demonstration',
-        subtitle:
-            "When it is enabled, QChat's main window won't appear during screen "
-            'sharing, screen mirroring, or screenshots via other apps.',
+        label: tr(context, 'Hide QChat main window during demonstration'),
+        subtitle: tr(
+          context,
+          "When it is enabled, QChat's main window won't appear during screen sharing, screen mirroring, or screenshots via other apps.",
+        ),
         stack: true,
         trailing: QChatSwitch(
           value: _settings.hideWindowDuringDemo,
@@ -600,16 +665,16 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       const SizedBox(height: 22),
-      const _SettingsSection('More'),
+      _SettingsSection(tr(context, 'More')),
       _SettingsRow(
-        label: 'Auto-Update QChat',
+        label: tr(context, 'Auto-Update QChat'),
         trailing: QChatSwitch(
           value: _settings.autoUpdate,
           onChanged: (v) => _update(_settings.copyWith(autoUpdate: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Run QChat When PC Boots',
+        label: tr(context, 'Run QChat When PC Boots'),
         trailing: QChatSwitch(
           value: _settings.runOnBoot,
           onChanged: (v) => _update(_settings.copyWith(runOnBoot: v)),
@@ -625,14 +690,17 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Widget _shortcuts() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _SettingsRow(label: 'Send Message', trailing: const _Keycap('Enter')),
       _SettingsRow(
-        label: 'Send Voice Message',
+        label: tr(context, 'Send Message'),
+        trailing: const _Keycap('Enter'),
+      ),
+      _SettingsRow(
+        label: tr(context, 'Send Voice Message'),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Text(
-              'Hold',
+              tr(context, 'Hold'),
               style: TextStyle(color: QChatColors.muted, fontSize: 12),
             ),
             SizedBox(width: 8),
@@ -641,14 +709,14 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Voice Input',
-        subtitle: 'Press to start. Press again to end.',
+        label: tr(context, 'Voice Input'),
+        subtitle: tr(context, 'Press to start. Press again to end.'),
         stack: true,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Text(
-              'Hold',
+              tr(context, 'Hold'),
               style: TextStyle(color: QChatColors.muted, fontSize: 12),
             ),
             SizedBox(width: 8),
@@ -658,30 +726,39 @@ class _SettingsWindowState extends State<SettingsWindow> {
           ],
         ),
       ),
-      _SettingsRow(label: 'Screenshot', trailing: const _Keycap('Alt+A')),
-      _SettingsRow(label: 'Lock', trailing: const _Keycap('Ctrl+L')),
       _SettingsRow(
-        label: 'Show/Hide QChat Window',
+        label: tr(context, 'Screenshot'),
+        trailing: const _Keycap('Alt+A'),
+      ),
+      _SettingsRow(
+        label: tr(context, 'Lock'),
+        trailing: const _Keycap('Ctrl+L'),
+      ),
+      _SettingsRow(
+        label: tr(context, 'Show/Hide QChat Window'),
         trailing: const _Keycap('Ctrl+Alt+W'),
       ),
       _SettingsRow(
-        label: 'Visibility scope',
+        label: tr(context, 'Visibility scope'),
         trailing: QChatDropdown<String>(
           value: 'chat',
           width: 140,
-          items: const [
-            QChatMenuItem(label: 'Chat Windows Only', value: 'chat'),
-            QChatMenuItem(label: 'All Windows', value: 'all'),
+          items: [
+            QChatMenuItem(
+              label: tr(context, 'Chat Windows Only'),
+              value: 'chat',
+            ),
+            QChatMenuItem(label: tr(context, 'All Windows'), value: 'all'),
           ],
           onChanged: (_) =>
-              showQChatToast(context, 'Visibility scope updated.'),
+              showQChatToast(context, tr(context, 'Visibility scope updated.')),
         ),
       ),
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerRight,
         child: QChatButton(
-          text: 'Restore Defaults',
+          text: tr(context, 'Restore Defaults'),
           onTap: () => _update(const QChatSettings()),
         ),
       ),
@@ -696,41 +773,42 @@ class _SettingsWindowState extends State<SettingsWindow> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       _SettingsRow(
-        label: 'When QChat opens',
+        label: tr(context, 'When QChat opens'),
         trailing: QChatDropdown<String>(
           value: 'chats',
           width: 132,
-          items: const [
-            QChatMenuItem(label: 'Open chats', value: 'chats'),
-            QChatMenuItem(label: 'Open last page', value: 'last'),
-            QChatMenuItem(label: 'Stay in tray', value: 'tray'),
+          items: [
+            QChatMenuItem(label: tr(context, 'Open chats'), value: 'chats'),
+            QChatMenuItem(label: tr(context, 'Open last page'), value: 'last'),
+            QChatMenuItem(label: tr(context, 'Stay in tray'), value: 'tray'),
           ],
           onChanged: (_) {},
         ),
       ),
       _SettingsRow(
-        label: 'New Message Alert Sound',
+        label: tr(context, 'New Message Alert Sound'),
         trailing: QChatSwitch(
           value: _settings.newMessageSound,
           onChanged: (v) => _update(_settings.copyWith(newMessageSound: v)),
         ),
       ),
       _SettingsRow(
-        label: 'Voice and Video Calls Alert Sound',
+        label: tr(context, 'Voice and Video Calls Alert Sound'),
         trailing: QChatSwitch(
           value: _settings.callSound,
           onChanged: (v) => _update(_settings.copyWith(callSound: v)),
         ),
       ),
       const SizedBox(height: 24),
-      const _SettingsSection(
-        'Manage Discover',
-        description:
-            'After it is enabled, a flag will appear next to the feature on '
-            'Discover when there is an update.',
+      _SettingsSection(
+        tr(context, 'Manage Discover'),
+        description: tr(
+          context,
+          'After it is enabled, a flag will appear next to the feature on Discover when there is an update.',
+        ),
       ),
       _SettingsRow(
-        label: 'Moments',
+        label: tr(context, 'Moments'),
         leading: const _SettingsGlyph('moments'),
         trailing: QChatSwitch(
           value: _settings.discoverMoments,
@@ -738,7 +816,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Channels',
+        label: tr(context, 'Channels'),
         leading: const _SettingsGlyph('channels'),
         trailing: QChatSwitch(
           value: _settings.discoverChannels,
@@ -746,7 +824,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       _SettingsRow(
-        label: 'Game',
+        label: tr(context, 'Game'),
         leading: const _SettingsGlyph('game'),
         trailing: QChatSwitch(
           value: _settings.discoverGame,
@@ -754,12 +832,13 @@ class _SettingsWindowState extends State<SettingsWindow> {
         ),
       ),
       const SizedBox(height: 24),
-      const _SettingsSection('Moments Update Notifications'),
+      _SettingsSection(tr(context, 'Moments Update Notifications')),
       _SettingsRow(
-        label: 'Only notify me about interactions from friends',
-        subtitle:
-            "After it is enabled, you'll not receive notifications of new likes "
-            'from strangers.',
+        label: tr(context, 'Only notify me about interactions from friends'),
+        subtitle: tr(
+          context,
+          "After it is enabled, you'll not receive notifications of new likes from strangers.",
+        ),
         stack: true,
         trailing: QChatSwitch(
           value: _settings.onlyFriendInteractions,
@@ -777,33 +856,42 @@ class _SettingsWindowState extends State<SettingsWindow> {
   Widget _plugins() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const _SettingsTitle('Plug-ins'),
+      _SettingsTitle(tr(context, 'Plug-ins')),
       const SizedBox(height: 4),
       _PluginRow(
         icon: 'wechat',
-        title: 'QChat Assistant',
-        subtitle: 'Quick replies, chat summaries, and smart search.',
+        title: tr(context, 'QChat Assistant'),
+        subtitle: tr(
+          context,
+          'Quick replies, chat summaries, and smart search.',
+        ),
         value: _settings.pluginEnabled,
         onChanged: (v) => _update(_settings.copyWith(pluginEnabled: v)),
       ),
       _PluginRow(
         icon: 'miniProgram',
-        title: 'Mini Programs',
-        subtitle: 'Run trusted Mini Programs in a separate window.',
+        title: tr(context, 'Mini Programs'),
+        subtitle: tr(
+          context,
+          'Run trusted Mini Programs in a separate window.',
+        ),
         value: true,
         onChanged: (_) {},
       ),
       _PluginRow(
         icon: 'transfer',
-        title: 'File Transfer',
-        subtitle: 'Send files to yourself across phone and PC.',
+        title: tr(context, 'File Transfer'),
+        subtitle: tr(context, 'Send files to yourself across phone and PC.'),
         value: true,
         onChanged: (_) {},
       ),
       _PluginRow(
         icon: 'monitor',
-        title: 'Screen Capture',
-        subtitle: 'Capture a window or region and paste it into a chat.',
+        title: tr(context, 'Screen Capture'),
+        subtitle: tr(
+          context,
+          'Capture a window or region and paste it into a chat.',
+        ),
         value: _settings.keepWindowOnScreenshot,
         onChanged: (v) =>
             _update(_settings.copyWith(keepWindowOnScreenshot: v)),
@@ -821,26 +909,32 @@ class _SettingsWindowState extends State<SettingsWindow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SettingsRow(
-          label: 'Version',
+          label: tr(context, 'Version'),
           subtitle: '4.2.1.52',
           subtitleMuted: true,
           trailing: QChatButton(
-            text: 'Update',
-            onTap: () => showQChatToast(context, 'QChat is up to date.'),
+            text: tr(context, 'Update'),
+            onTap: () =>
+                showQChatToast(context, tr(context, 'QChat is up to date.')),
           ),
         ),
         _SettingsRow(
-          label: 'QChat Help',
+          label: tr(context, 'QChat Help'),
           trailing: QChatButton(
-            text: 'Help',
+            text: tr(context, 'Help'),
             onTap: () => showQChatDialog<void>(
               context,
-              title: 'QChat Help',
-              message:
-                  'Visit the QChat help center for guides, account recovery, '
-                  'and privacy tools.',
-              actions: const [
-                QChatDialogAction(label: 'Close', value: null, primary: true),
+              title: tr(context, 'QChat Help'),
+              message: tr(
+                context,
+                'Visit the QChat help center for guides, account recovery, and privacy tools.',
+              ),
+              actions: [
+                QChatDialogAction(
+                  label: tr(context, 'Close'),
+                  value: null,
+                  primary: true,
+                ),
               ],
             ),
           ),
@@ -867,15 +961,19 @@ class _SettingsWindowState extends State<SettingsWindow> {
               ),
               const SizedBox(height: 8),
               QtLinkText(
-                text: 'Upload Log',
+                text: tr(context, 'Upload Log'),
                 fontSize: 11.5,
-                onTap: () =>
-                    showQChatToast(context, 'Diagnostic log ready to upload.'),
+                onTap: () => showQChatToast(
+                  context,
+                  tr(context, 'Diagnostic log ready to upload.'),
+                ),
               ),
               const SizedBox(height: 18),
               Text(
-                'QChat. All Rights Reserved.\n'
-                'Copyright © 2026 QChat. All Rights Reserved.',
+                tr(
+                  context,
+                  'QChat. All Rights Reserved.\nCopyright © 2026 QChat. All Rights Reserved.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: qchatMuted(context).withValues(alpha: .7),
@@ -993,7 +1091,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
     await widget.onSaved();
     if (!mounted) return;
     Navigator.of(context).pop();
-    showQChatToast(context, 'Profile updated.');
+    showQChatToast(context, tr(context, 'Profile updated.'));
   }
 
   @override
@@ -1006,7 +1104,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _nickname,
-          hint: 'How friends see you',
+          hint: tr(context, 'How friends see you'),
           enabled: !_busy,
         ),
         const SizedBox(height: 10),
@@ -1014,7 +1112,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _bio,
-          hint: 'A short status',
+          hint: tr(context, 'A short status'),
           enabled: !_busy,
         ),
         const SizedBox(height: 10),
@@ -1022,7 +1120,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _region,
-          hint: 'City or region',
+          hint: tr(context, 'City or region'),
           enabled: !_busy,
         ),
         if (_error != null) ...[
@@ -1036,7 +1134,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         Align(
           alignment: Alignment.centerRight,
           child: QChatButton(
-            text: _busy ? 'Saving…' : 'Save',
+            text: _busy ? tr(context, 'Saving…') : tr(context, 'Save'),
             primary: true,
             enabled: !_busy,
             onTap: _save,
@@ -1113,7 +1211,7 @@ class _PasswordChangerState extends State<_PasswordChanger> {
       return;
     }
     Navigator.of(context).pop();
-    showQChatToast(context, 'Password changed.');
+    showQChatToast(context, tr(context, 'Password changed.'));
   }
 
   @override
@@ -1126,7 +1224,7 @@ class _PasswordChangerState extends State<_PasswordChanger> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _current,
-          hint: 'Current password',
+          hint: tr(context, 'Current password'),
           obscure: true,
           enabled: !_busy,
         ),
@@ -1135,7 +1233,7 @@ class _PasswordChangerState extends State<_PasswordChanger> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _next,
-          hint: 'At least 6 characters',
+          hint: tr(context, 'At least 6 characters'),
           obscure: true,
           enabled: !_busy,
         ),
@@ -1144,7 +1242,7 @@ class _PasswordChangerState extends State<_PasswordChanger> {
         const SizedBox(height: 5),
         _SettingsField(
           controller: _confirm,
-          hint: 'Repeat the new password',
+          hint: tr(context, 'Repeat the new password'),
           obscure: true,
           enabled: !_busy,
           onSubmitted: (_) => _save(),
@@ -1160,7 +1258,9 @@ class _PasswordChangerState extends State<_PasswordChanger> {
         Align(
           alignment: Alignment.centerRight,
           child: QChatButton(
-            text: _busy ? 'Saving…' : 'Change Password',
+            text: _busy
+                ? tr(context, 'Saving…')
+                : tr(context, 'Change Password'),
             primary: true,
             enabled: !_busy,
             onTap: _save,
@@ -1228,7 +1328,7 @@ class _DevicesListState extends State<_DevicesList> {
     }
     if (_rows.isEmpty) {
       return Text(
-        _error ?? 'No other devices are signed in.',
+        _error ?? tr(context, 'No other devices are signed in.'),
         style: TextStyle(color: qchatMuted(context), fontSize: 12.5),
       );
     }
@@ -1266,8 +1366,10 @@ class _DevicesListState extends State<_DevicesList> {
                       ),
                       Text(
                         current
-                            ? 'This device'
-                            : 'Signed in ${row['createdAt']?.toString() ?? ''}',
+                            ? tr(context, 'This device')
+                            : trf(context, 'Signed in {date}', {
+                                'date': row['createdAt']?.toString() ?? '',
+                              }),
                         style: TextStyle(
                           color: qchatMuted(context),
                           fontSize: 10.5,
@@ -1278,7 +1380,7 @@ class _DevicesListState extends State<_DevicesList> {
                 ),
                 if (!current)
                   QChatButton(
-                    text: 'Sign Out',
+                    text: tr(context, 'Sign Out'),
                     height: 26,
                     width: 70,
                     padding: EdgeInsets.zero,
@@ -1350,7 +1452,7 @@ class _BlockedListState extends State<_BlockedList> {
     }
     if (_rows.isEmpty) {
       return Text(
-        _error ?? 'Nobody is blocked.',
+        _error ?? tr(context, 'Nobody is blocked.'),
         style: TextStyle(color: qchatMuted(context), fontSize: 12.5),
       );
     }
@@ -1361,7 +1463,7 @@ class _BlockedListState extends State<_BlockedList> {
         itemCount: _rows.length,
         itemBuilder: (context, index) {
           final row = _rows[index];
-          final name = row['name']?.toString() ?? 'Contact';
+          final name = row['name']?.toString() ?? tr(context, 'Contact');
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
@@ -1384,7 +1486,9 @@ class _BlockedListState extends State<_BlockedList> {
                       ),
                       if ((row['qchatId']?.toString() ?? '').isNotEmpty)
                         Text(
-                          'QChat ID: ${row['qchatId']}',
+                          trf(context, 'QChat ID: {id}', {
+                            'id': row['qchatId'],
+                          }),
                           style: TextStyle(
                             color: qchatMuted(context),
                             fontSize: 10.5,
@@ -1394,7 +1498,7 @@ class _BlockedListState extends State<_BlockedList> {
                   ),
                 ),
                 QChatButton(
-                  text: 'Unblock',
+                  text: tr(context, 'Unblock'),
                   height: 26,
                   width: 74,
                   padding: EdgeInsets.zero,
@@ -1447,7 +1551,7 @@ class _SettingsNav extends StatelessWidget {
         for (final item in _items)
           _SettingsNavItem(
             icon: item.$3,
-            label: item.$2,
+            label: tr(context, item.$2),
             selected: panel == item.$1,
             onTap: () => onChanged(item.$1),
           ),
@@ -1486,7 +1590,7 @@ class _SettingsHeader extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Settings',
+                tr(context, 'Settings'),
                 style: TextStyle(
                   color: qchatInk(context),
                   fontSize: 13.5,

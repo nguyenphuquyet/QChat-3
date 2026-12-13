@@ -12,10 +12,15 @@ class QChatTheme extends StatelessWidget {
     required this.dark,
     required this.child,
     this.fontScale = 1,
+    this.language = 'en',
   });
 
   final bool dark;
   final double fontScale;
+
+  /// UI language code (`en`, `vi`, `zh`). Read it through `tr(context, ...)`
+  /// from `core/localization/strings.dart` instead of hard-coding labels.
+  final String language;
   final Widget child;
 
   static const _fontFamily = 'Segoe UI';
@@ -37,6 +42,7 @@ class QChatTheme extends StatelessWidget {
     return _QChatThemeScope(
       dark: dark,
       fontScale: fontScale,
+      language: language,
       child: CupertinoTheme(
         data: CupertinoThemeData(
           brightness: dark ? Brightness.dark : Brightness.light,
@@ -63,15 +69,19 @@ class _QChatThemeScope extends InheritedWidget {
   const _QChatThemeScope({
     required this.dark,
     required this.fontScale,
+    required this.language,
     required super.child,
   });
 
   final bool dark;
   final double fontScale;
+  final String language;
 
   @override
   bool updateShouldNotify(_QChatThemeScope oldWidget) =>
-      oldWidget.dark != dark || oldWidget.fontScale != fontScale;
+      oldWidget.dark != dark ||
+      oldWidget.fontScale != fontScale ||
+      oldWidget.language != language;
 }
 
 bool qchatDark(BuildContext context) {
@@ -82,6 +92,12 @@ bool qchatDark(BuildContext context) {
 double qchatFontScale(BuildContext context) {
   final scope = context.dependOnInheritedWidgetOfExactType<_QChatThemeScope>();
   return scope?.fontScale ?? 1;
+}
+
+/// The window's UI language code. `tr(context, ...)` reads it.
+String qchatLanguage(BuildContext context) {
+  final scope = context.dependOnInheritedWidgetOfExactType<_QChatThemeScope>();
+  return scope?.language ?? 'en';
 }
 
 Color qchatBackgroundOf(bool dark) =>

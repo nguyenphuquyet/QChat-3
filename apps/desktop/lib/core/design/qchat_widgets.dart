@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
 
+import '../localization/strings.dart';
 import '../media/qchat_media.dart';
 import '../theme/qchat_colors.dart';
 import '../theme/qchat_theme.dart';
@@ -1202,7 +1203,7 @@ class _QChatSearchFieldState extends State<QChatSearchField> {
                 onChanged: widget.onChanged,
                 onSubmitted: widget.onSubmitted,
                 padding: const EdgeInsets.symmetric(vertical: 7),
-                placeholder: widget.hint,
+                placeholder: tr(context, widget.hint),
                 placeholderStyle: TextStyle(
                   color: qchatMuted(context),
                   fontSize: 13,
@@ -1221,7 +1222,7 @@ class _QChatSearchFieldState extends State<QChatSearchField> {
                         icon: 'close',
                         size: 22,
                         iconSize: 12,
-                        tooltip: 'Clear',
+                        tooltip: tr(context, 'Clear'),
                         onTap: () {
                           widget.controller.clear();
                           widget.onChanged?.call('');
@@ -1423,8 +1424,8 @@ Future<bool> showQChatConfirm(
   BuildContext context, {
   required String title,
   String? message,
-  String confirmLabel = 'OK',
-  String cancelLabel = 'Cancel',
+  String? confirmLabel,
+  String? cancelLabel,
   bool danger = false,
 }) async {
   final result = await showQChatDialog<bool>(
@@ -1432,9 +1433,12 @@ Future<bool> showQChatConfirm(
     title: title,
     message: message,
     actions: [
-      QChatDialogAction(label: cancelLabel, value: false),
       QChatDialogAction(
-        label: confirmLabel,
+        label: cancelLabel ?? tr(context, 'Cancel'),
+        value: false,
+      ),
+      QChatDialogAction(
+        label: confirmLabel ?? tr(context, 'OK'),
         value: true,
         primary: true,
         danger: danger,

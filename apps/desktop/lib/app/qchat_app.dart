@@ -123,6 +123,7 @@ class _QChatWindowAppState extends State<QChatWindowApp>
               child: QChatTheme(
                 dark: dark,
                 fontScale: model.settings.fontScale,
+                language: model.settings.language.code,
                 child: child ?? const SizedBox.shrink(),
               ),
             );

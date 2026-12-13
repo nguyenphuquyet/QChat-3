@@ -6,6 +6,7 @@ import '../../core/design/qchat_widgets.dart';
 import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../core/window/qchat_window_service.dart';
+import '../../core/localization/strings.dart';
 
 enum _LoginMode { account, qr, register }
 
@@ -80,11 +81,18 @@ class _LoginWindowState extends State<LoginWindow> {
   void _networkSettings() {
     showQChatDialog<void>(
       context,
-      title: 'QChat Settings',
-      message: 'Configure the network, proxy, and file download location.',
-      actions: const [
-        QChatDialogAction(label: 'Cancel', value: null),
-        QChatDialogAction(label: 'Open Settings', value: null, primary: true),
+      title: tr(context, 'QChat Settings'),
+      message: tr(
+        context,
+        'Configure the network, proxy, and file download location.',
+      ),
+      actions: [
+        QChatDialogAction(label: tr(context, 'Cancel'), value: null),
+        QChatDialogAction(
+          label: tr(context, 'Open Settings'),
+          value: null,
+          primary: true,
+        ),
       ],
     );
   }
@@ -95,13 +103,15 @@ class _LoginWindowState extends State<LoginWindow> {
     final password = _password.text;
     if (identifier.isEmpty || password.isEmpty) {
       setState(() {
-        _error = 'Enter your QChat ID or email and your password.';
+        _error = tr(context, 'Enter your QChat ID or email and your password.');
       });
       return;
     }
     final signIn = widget.onSignIn;
     if (signIn == null) {
-      setState(() => _error = 'Sign-in is unavailable in this window.');
+      setState(
+        () => _error = tr(context, 'Sign-in is unavailable in this window.'),
+      );
       return;
     }
     setState(() {
@@ -123,7 +133,10 @@ class _LoginWindowState extends State<LoginWindow> {
   void _qrUnavailable() {
     showQChatToast(
       context,
-      'QR sign-in is not available on desktop yet. Use your account and password.',
+      tr(
+        context,
+        'QR sign-in is not available on desktop yet. Use your account and password.',
+      ),
     );
   }
 
@@ -135,25 +148,32 @@ class _LoginWindowState extends State<LoginWindow> {
     final password = _newPassword.text;
     if (qchatId.isEmpty || email.isEmpty || nickname.isEmpty) {
       setState(() {
-        _error = 'Choose a QChat ID, an email and a display name.';
+        _error = tr(context, 'Choose a QChat ID, an email and a display name.');
       });
       return;
     }
     if (!RegExp(r'^[a-z][a-z0-9_]{3,23}$').hasMatch(qchatId)) {
       setState(() {
-        _error =
-            'The QChat ID starts with a letter and is 4-24 lowercase '
-            'letters, numbers or underscores.';
+        _error = tr(
+          context,
+          'The QChat ID starts with a letter and is 4-24 lowercase letters, numbers or underscores.',
+        );
       });
       return;
     }
     if (password.length < 6) {
-      setState(() => _error = 'Use at least 6 characters for the password.');
+      setState(
+        () =>
+            _error = tr(context, 'Use at least 6 characters for the password.'),
+      );
       return;
     }
     final register = widget.onRegister;
     if (register == null) {
-      setState(() => _error = 'Registration is unavailable in this window.');
+      setState(
+        () =>
+            _error = tr(context, 'Registration is unavailable in this window.'),
+      );
       return;
     }
     setState(() {
@@ -373,7 +393,7 @@ class _AccountStage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Sign in to QChat',
+                tr(context, 'Sign in to QChat'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: qchatInk(context),
@@ -383,7 +403,7 @@ class _AccountStage extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Use the same account as the QChat mobile app.',
+                tr(context, 'Use the same account as the QChat mobile app.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
               ),
@@ -399,11 +419,11 @@ class _AccountStage extends StatelessWidget {
                 onSubmitted: (_) => passwordFocus.requestFocus(),
               ),
               const SizedBox(height: 14),
-              _FieldLabel(text: 'Password'),
+              _FieldLabel(text: tr(context, 'Password')),
               const SizedBox(height: 6),
               _LoginField(
                 controller: password,
-                hint: 'Your password',
+                hint: tr(context, 'Your password'),
                 enabled: !busy,
                 icon: 'lock',
                 obscure: obscure,
@@ -415,7 +435,7 @@ class _AccountStage extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                      obscure ? 'Show' : 'Hide',
+                      obscure ? tr(context, 'Show') : tr(context, 'Hide'),
                       style: TextStyle(
                         color: QChatColors.green,
                         fontSize: 11.5,
@@ -460,8 +480,8 @@ class _AccountStage extends StatelessWidget {
                               size: 16,
                               color: QChatColors.white,
                             )
-                          : const Text(
-                              'Sign In',
+                          : Text(
+                              tr(context, 'Sign In'),
                               style: TextStyle(
                                 color: QChatColors.white,
                                 fontSize: 13,
@@ -475,7 +495,7 @@ class _AccountStage extends StatelessWidget {
               const SizedBox(height: 28),
               Center(
                 child: QtLinkText(
-                  text: 'Scan QR code instead',
+                  text: tr(context, 'Scan QR code instead'),
                   fontSize: 12,
                   color: QChatColors.green,
                   onTap: busy ? null : onUseQr,
@@ -484,7 +504,7 @@ class _AccountStage extends StatelessWidget {
               const SizedBox(height: 10),
               Center(
                 child: QtLinkText(
-                  text: 'Create a QChat account',
+                  text: tr(context, 'Create a QChat account'),
                   fontSize: 12,
                   color: QChatColors.blue,
                   onTap: busy ? null : onCreateAccount,
@@ -544,7 +564,7 @@ class _RegisterStage extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Create your QChat account',
+                tr(context, 'Create your QChat account'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: qchatInk(context),
@@ -554,12 +574,15 @@ class _RegisterStage extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'The same account then works on mobile and desktop.',
+                tr(
+                  context,
+                  'The same account then works on mobile and desktop.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: qchatMuted(context), fontSize: 11),
               ),
               const SizedBox(height: 18),
-              _FieldLabel(text: 'QChat ID'),
+              _FieldLabel(text: tr(context, 'QChat ID')),
               const SizedBox(height: 5),
               _LoginField(
                 controller: qchatId,
@@ -579,21 +602,21 @@ class _RegisterStage extends StatelessWidget {
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 10),
-              _FieldLabel(text: 'Display name'),
+              _FieldLabel(text: tr(context, 'Display name')),
               const SizedBox(height: 5),
               _LoginField(
                 controller: nickname,
-                hint: 'How friends see you',
+                hint: tr(context, 'How friends see you'),
                 enabled: !busy,
                 icon: 'user',
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 10),
-              _FieldLabel(text: 'Password'),
+              _FieldLabel(text: tr(context, 'Password')),
               const SizedBox(height: 5),
               _LoginField(
                 controller: password,
-                hint: 'At least 6 characters',
+                hint: tr(context, 'At least 6 characters'),
                 enabled: !busy,
                 icon: 'lock',
                 obscure: obscure,
@@ -604,7 +627,7 @@ class _RegisterStage extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                      obscure ? 'Show' : 'Hide',
+                      obscure ? tr(context, 'Show') : tr(context, 'Hide'),
                       style: const TextStyle(
                         color: QChatColors.green,
                         fontSize: 11.5,
@@ -649,8 +672,8 @@ class _RegisterStage extends StatelessWidget {
                               size: 16,
                               color: QChatColors.white,
                             )
-                          : const Text(
-                              'Create Account',
+                          : Text(
+                              tr(context, 'Create Account'),
                               style: TextStyle(
                                 color: QChatColors.white,
                                 fontSize: 13,
@@ -664,7 +687,7 @@ class _RegisterStage extends StatelessWidget {
               const SizedBox(height: 14),
               Center(
                 child: QtLinkText(
-                  text: 'I already have an account',
+                  text: tr(context, 'I already have an account'),
                   fontSize: 12,
                   color: QChatColors.green,
                   onTap: busy ? null : onUseAccount,
@@ -756,7 +779,7 @@ class _QrStage extends StatelessWidget {
         children: [
           const SizedBox(height: 34),
           QChatTooltip(
-            message: 'QR sign-in needs phone approval',
+            message: tr(context, 'QR sign-in needs phone approval'),
             placement: TooltipPlacement.bottom,
             child: GestureDetector(
               onTap: onScan,
@@ -789,8 +812,8 @@ class _QrStage extends StatelessWidget {
           const SizedBox(height: 24),
           GestureDetector(
             onTap: onScan,
-            child: const Text(
-              'Scan to log in',
+            child: Text(
+              tr(context, 'Scan to log in'),
               style: TextStyle(color: QChatColors.green, fontSize: 14),
             ),
           ),
@@ -806,7 +829,7 @@ class _QrStage extends StatelessWidget {
           ),
           const Spacer(),
           QtLinkText(
-            text: 'Sign in with account and password',
+            text: tr(context, 'Sign in with account and password'),
             fontSize: 12.5,
             color: QChatColors.green,
             onTap: onUseAccount,
