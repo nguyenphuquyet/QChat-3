@@ -1,0 +1,136 @@
+// The WeChat built-in emoji set, shared with the mobile app. Taken from
+// https://github.com/airinghost/wechat-emoji (web.wechat.com/compressed-tinypng).
+// The pictures are bundled so the panel never touches the network, and a message
+// carries the bracketed code (for example [微笑]) instead of the artwork.
+// Regenerate the list when the assets change; keep the numeric order.
+
+class WeChatEmoji {
+  const WeChatEmoji({required this.code, required this.asset});
+
+  /// The code WeChat writes into the message text.
+  final String code;
+
+  /// Bundled artwork, declared as a directory in pubspec.yaml.
+  final String asset;
+
+  String get token => '[$code]';
+}
+
+const wechatEmojiSet = <WeChatEmoji>[
+  WeChatEmoji(code: '微笑', asset: 'assets/emoji/001.png'),
+  WeChatEmoji(code: '撇嘴', asset: 'assets/emoji/002.png'),
+  WeChatEmoji(code: '色', asset: 'assets/emoji/003.png'),
+  WeChatEmoji(code: '发呆', asset: 'assets/emoji/004.png'),
+  WeChatEmoji(code: '得意', asset: 'assets/emoji/005.png'),
+  WeChatEmoji(code: '流泪', asset: 'assets/emoji/006.png'),
+  WeChatEmoji(code: '害羞', asset: 'assets/emoji/007.png'),
+  WeChatEmoji(code: '闭嘴', asset: 'assets/emoji/008.png'),
+  WeChatEmoji(code: '睡', asset: 'assets/emoji/009.png'),
+  WeChatEmoji(code: '大哭', asset: 'assets/emoji/010.png'),
+  WeChatEmoji(code: '尴尬', asset: 'assets/emoji/011.png'),
+  WeChatEmoji(code: '发怒', asset: 'assets/emoji/012.png'),
+  WeChatEmoji(code: '调皮', asset: 'assets/emoji/013.png'),
+  WeChatEmoji(code: '呲牙', asset: 'assets/emoji/014.png'),
+  WeChatEmoji(code: '惊讶', asset: 'assets/emoji/015.png'),
+  WeChatEmoji(code: '难过', asset: 'assets/emoji/016.png'),
+  WeChatEmoji(code: '囧', asset: 'assets/emoji/017.png'),
+  WeChatEmoji(code: '抓狂', asset: 'assets/emoji/018.png'),
+  WeChatEmoji(code: '吐', asset: 'assets/emoji/019.png'),
+  WeChatEmoji(code: '偷笑', asset: 'assets/emoji/020.png'),
+  WeChatEmoji(code: '愉快', asset: 'assets/emoji/021.png'),
+  WeChatEmoji(code: '白眼', asset: 'assets/emoji/022.png'),
+  WeChatEmoji(code: '傲慢', asset: 'assets/emoji/023.png'),
+  WeChatEmoji(code: '困', asset: 'assets/emoji/024.png'),
+  WeChatEmoji(code: '惊恐', asset: 'assets/emoji/025.png'),
+  WeChatEmoji(code: '憨笑', asset: 'assets/emoji/026.png'),
+  WeChatEmoji(code: '悠闲', asset: 'assets/emoji/027.png'),
+  WeChatEmoji(code: '咒骂', asset: 'assets/emoji/028.png'),
+  WeChatEmoji(code: '疑问', asset: 'assets/emoji/029.png'),
+  WeChatEmoji(code: '嘘', asset: 'assets/emoji/030.png'),
+  WeChatEmoji(code: '晕', asset: 'assets/emoji/031.png'),
+  WeChatEmoji(code: '衰', asset: 'assets/emoji/032.png'),
+  WeChatEmoji(code: '骷髅', asset: 'assets/emoji/033.png'),
+  WeChatEmoji(code: '敲打', asset: 'assets/emoji/034.png'),
+  WeChatEmoji(code: '再见', asset: 'assets/emoji/035.png'),
+  WeChatEmoji(code: '擦汗', asset: 'assets/emoji/036.png'),
+  WeChatEmoji(code: '抠鼻', asset: 'assets/emoji/037.png'),
+  WeChatEmoji(code: '鼓掌', asset: 'assets/emoji/038.png'),
+  WeChatEmoji(code: '坏笑', asset: 'assets/emoji/039.png'),
+  WeChatEmoji(code: '右哼哼', asset: 'assets/emoji/040.png'),
+  WeChatEmoji(code: '鄙视', asset: 'assets/emoji/041.png'),
+  WeChatEmoji(code: '委屈', asset: 'assets/emoji/042.png'),
+  WeChatEmoji(code: '快哭了', asset: 'assets/emoji/043.png'),
+  WeChatEmoji(code: '阴险', asset: 'assets/emoji/044.png'),
+  WeChatEmoji(code: '亲亲', asset: 'assets/emoji/045.png'),
+  WeChatEmoji(code: '可怜', asset: 'assets/emoji/046.png'),
+  WeChatEmoji(code: '笑脸', asset: 'assets/emoji/047.png'),
+  WeChatEmoji(code: '生病', asset: 'assets/emoji/048.png'),
+  WeChatEmoji(code: '脸红', asset: 'assets/emoji/049.png'),
+  WeChatEmoji(code: '破涕为笑', asset: 'assets/emoji/050.png'),
+  WeChatEmoji(code: '恐惧', asset: 'assets/emoji/051.png'),
+  WeChatEmoji(code: '失望', asset: 'assets/emoji/052.png'),
+  WeChatEmoji(code: '无语', asset: 'assets/emoji/053.png'),
+  WeChatEmoji(code: '嘿哈', asset: 'assets/emoji/054.png'),
+  WeChatEmoji(code: '捂脸', asset: 'assets/emoji/055.png'),
+  WeChatEmoji(code: '奸笑', asset: 'assets/emoji/056.png'),
+  WeChatEmoji(code: '机智', asset: 'assets/emoji/057.png'),
+  WeChatEmoji(code: '皱眉', asset: 'assets/emoji/058.png'),
+  WeChatEmoji(code: '耶', asset: 'assets/emoji/059.png'),
+  WeChatEmoji(code: '吃瓜', asset: 'assets/emoji/060.png'),
+  WeChatEmoji(code: '加油', asset: 'assets/emoji/061.png'),
+  WeChatEmoji(code: '汗', asset: 'assets/emoji/062.png'),
+  WeChatEmoji(code: '天啊', asset: 'assets/emoji/063.png'),
+  WeChatEmoji(code: 'Emm', asset: 'assets/emoji/064.png'),
+  WeChatEmoji(code: '社会社会', asset: 'assets/emoji/065.png'),
+  WeChatEmoji(code: '旺柴', asset: 'assets/emoji/066.png'),
+  WeChatEmoji(code: '好的', asset: 'assets/emoji/067.png'),
+  WeChatEmoji(code: '打脸', asset: 'assets/emoji/068.png'),
+  WeChatEmoji(code: '哇', asset: 'assets/emoji/069.png'),
+  WeChatEmoji(code: '翻白眼', asset: 'assets/emoji/070.png'),
+  WeChatEmoji(code: '666', asset: 'assets/emoji/071.png'),
+  WeChatEmoji(code: '让我看看', asset: 'assets/emoji/072.png'),
+  WeChatEmoji(code: '叹气', asset: 'assets/emoji/073.png'),
+  WeChatEmoji(code: '苦涩', asset: 'assets/emoji/074.png'),
+  WeChatEmoji(code: '裂开', asset: 'assets/emoji/075.png'),
+  WeChatEmoji(code: '嘴唇', asset: 'assets/emoji/076.png'),
+  WeChatEmoji(code: '爱心', asset: 'assets/emoji/077.png'),
+  WeChatEmoji(code: '心碎', asset: 'assets/emoji/078.png'),
+  WeChatEmoji(code: '拥抱', asset: 'assets/emoji/079.png'),
+  WeChatEmoji(code: '强', asset: 'assets/emoji/080.png'),
+  WeChatEmoji(code: '弱', asset: 'assets/emoji/081.png'),
+  WeChatEmoji(code: '握手', asset: 'assets/emoji/082.png'),
+  WeChatEmoji(code: '胜利', asset: 'assets/emoji/083.png'),
+  WeChatEmoji(code: '抱拳', asset: 'assets/emoji/084.png'),
+  WeChatEmoji(code: '勾引', asset: 'assets/emoji/085.png'),
+  WeChatEmoji(code: '拳头', asset: 'assets/emoji/086.png'),
+  WeChatEmoji(code: 'OK', asset: 'assets/emoji/087.png'),
+  WeChatEmoji(code: '合十', asset: 'assets/emoji/088.png'),
+  WeChatEmoji(code: '啤酒', asset: 'assets/emoji/089.png'),
+  WeChatEmoji(code: '咖啡', asset: 'assets/emoji/090.png'),
+  WeChatEmoji(code: '蛋糕', asset: 'assets/emoji/091.png'),
+  WeChatEmoji(code: '玫瑰', asset: 'assets/emoji/092.png'),
+  WeChatEmoji(code: '凋谢', asset: 'assets/emoji/093.png'),
+  WeChatEmoji(code: '菜刀', asset: 'assets/emoji/094.png'),
+  WeChatEmoji(code: '炸弹', asset: 'assets/emoji/095.png'),
+  WeChatEmoji(code: '便便', asset: 'assets/emoji/096.png'),
+  WeChatEmoji(code: '月亮', asset: 'assets/emoji/097.png'),
+  WeChatEmoji(code: '太阳', asset: 'assets/emoji/098.png'),
+  WeChatEmoji(code: '庆祝', asset: 'assets/emoji/099.png'),
+  WeChatEmoji(code: '礼物', asset: 'assets/emoji/100.png'),
+  WeChatEmoji(code: '红包', asset: 'assets/emoji/101.png'),
+  WeChatEmoji(code: '發', asset: 'assets/emoji/102.png'),
+  WeChatEmoji(code: '福', asset: 'assets/emoji/103.png'),
+  WeChatEmoji(code: '烟花', asset: 'assets/emoji/104.png'),
+  WeChatEmoji(code: '爆竹', asset: 'assets/emoji/105.png'),
+  WeChatEmoji(code: '猪头', asset: 'assets/emoji/106.png'),
+  WeChatEmoji(code: '跳跳', asset: 'assets/emoji/107.png'),
+  WeChatEmoji(code: '发抖', asset: 'assets/emoji/108.png'),
+  WeChatEmoji(code: '转圈', asset: 'assets/emoji/109.png'),
+];
+
+final Map<String, WeChatEmoji> wechatEmojiByCode = {
+  for (final emoji in wechatEmojiSet) emoji.code: emoji,
+};
+
+/// Matches a WeChat emoji code inside message text, e.g. `[微笑]`.
+final RegExp weChatEmojiToken = RegExp(r'\[([^\[\]]{1,8})\]');
