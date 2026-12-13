@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/design/qchat_icons.dart';
 import '../../core/design/qchat_widgets.dart';
-import '../../core/media/qchat_media.dart';
 import '../../core/theme/qchat_colors.dart';
 import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
@@ -855,7 +854,6 @@ class _ChatPaneState extends State<ChatPane> {
     }
     final dark = qchatDark(context);
     final isTransfer = chat.kind == QChatConversationKind.selfFileTransfer;
-    final wallpaper = _parseWallpaper(chat.wallpaperColor);
     return Column(
       children: [
         _ChatHeader(
@@ -865,65 +863,50 @@ class _ChatPaneState extends State<ChatPane> {
           onMore: (key) => _moreMenu(context, key),
         ),
         Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (wallpaper != null) ColoredBox(color: wallpaper),
-              // Mobile stores an image wallpaper as a media id; draw it cover
-              // so the PC pane shows the same background as the phone.
-              if (chat.wallpaperMediaId.isNotEmpty)
-                QChatMediaImage(
-                  id: chat.wallpaperMediaId,
-                  fit: BoxFit.cover,
-                  placeholder: const SizedBox.shrink(),
-                ),
-              chat.messages.isEmpty
-                  ? _EmptyChat(isTransfer: isTransfer)
-                  : ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
-                      itemCount: chat.messages.length,
-                      itemBuilder: (context, index) {
-                        final message = chat.messages[index];
-                        final showTime =
-                            index == 0 ||
-                            chat.messages[index - 1].time != message.time;
-                        if (message.kind == QChatMessageKind.system) {
-                          return _SystemMessage(
-                            text: message.text,
-                            time: message.time,
-                          );
-                        }
-                        return Column(
-                          children: [
-                            if (showTime)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: 12,
-                                  top: 3,
-                                ),
-                                child: Text(
-                                  trDate(context, message.time),
-                                  style: TextStyle(
-                                    color: qchatMuted(context),
-                                    fontSize: 11,
-                                  ),
-                                ),
+          // The PC client does not paint the phone's chat wallpaper. The pane
+          // stays the plain theme surface on every conversation, so a large
+          // photo never has to download before the messages can be read.
+          child: chat.messages.isEmpty
+              ? _EmptyChat(isTransfer: isTransfer)
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 14),
+                  itemCount: chat.messages.length,
+                  itemBuilder: (context, index) {
+                    final message = chat.messages[index];
+                    final showTime =
+                        index == 0 ||
+                        chat.messages[index - 1].time != message.time;
+                    if (message.kind == QChatMessageKind.system) {
+                      return _SystemMessage(
+                        text: message.text,
+                        time: message.time,
+                      );
+                    }
+                    return Column(
+                      children: [
+                        if (showTime)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12, top: 3),
+                            child: Text(
+                              trDate(context, message.time),
+                              style: TextStyle(
+                                color: qchatMuted(context),
+                                fontSize: 11,
                               ),
-                            _MessageRow(
-                              message: message,
-                              chat: chat,
-                              model: model,
-                              onMenu: (position) =>
-                                  _messageMenu(message, position),
-                              onReply: () => _replyToMessage(message),
                             ),
-                          ],
-                        );
-                      },
-                    ),
-            ],
-          ),
+                          ),
+                        _MessageRow(
+                          message: message,
+                          chat: chat,
+                          model: model,
+                          onMenu: (position) => _messageMenu(message, position),
+                          onReply: () => _replyToMessage(message),
+                        ),
+                      ],
+                    );
+                  },
+                ),
         ),
         if (model.lastError != null)
           Container(
@@ -1051,14 +1034,6 @@ class _ChatPaneState extends State<ChatPane> {
         ),
       ],
     );
-  }
-
-  static Color? _parseWallpaper(String value) {
-    final raw = value.trim().replaceFirst('#', '');
-    if (raw.length != 6 && raw.length != 8) return null;
-    final parsed = int.tryParse(raw, radix: 16);
-    if (parsed == null) return null;
-    return Color(raw.length == 6 ? 0xff000000 | parsed : parsed);
   }
 }
 
@@ -1805,7 +1780,7 @@ class _ComposerToolbar extends StatelessWidget {
   }
 }
 
-/// The panel opened from the chat header: members, pin/mute and wallpaper.
+/// The panel opened from the chat header: members, pin and mute.
 class _ChatInfoBody extends StatefulWidget {
   const _ChatInfoBody({required this.model, required this.chat});
   final AppModel model;
@@ -1816,55 +1791,8 @@ class _ChatInfoBody extends StatefulWidget {
 }
 
 class _ChatInfoBodyState extends State<_ChatInfoBody> {
-  static const _wallpapers = [
-    '',
-    'f2f2f2',
-    'eef5ff',
-    'fff2e6',
-    'ecf8ee',
-    'f7ecff',
-    '2b2b2b',
-  ];
-
   QChatConversation get chat => widget.chat;
   bool get _group => chat.kind == QChatConversationKind.group;
-  bool _wallpaperBusy = false;
-
-  Future<void> _chooseWallpaperImage() async {
-    final typeGroup = XTypeGroup(
-      label: tr(context, 'Images'),
-      extensions: const ['jpg', 'jpeg', 'png', 'gif', 'webp'],
-    );
-    XFile? file;
-    try {
-      file = await openFile(acceptedTypeGroups: [typeGroup]);
-    } catch (_) {
-      if (mounted) {
-        showQChatToast(
-          context,
-          tr(context, 'The file chooser is unavailable.'),
-        );
-      }
-      return;
-    }
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    setState(() => _wallpaperBusy = true);
-    final error = await widget.model.setChatWallpaperImage(
-      chat.id,
-      bytes: bytes,
-      name: file.name,
-      mime: file.mimeType ?? 'image/jpeg',
-    );
-    if (!mounted) return;
-    setState(() => _wallpaperBusy = false);
-    if (error != null) {
-      showQChatToast(context, error);
-      return;
-    }
-    showQChatToast(context, tr(context, 'Chat wallpaper updated.'));
-  }
 
   Future<void> _togglePinned(bool value) async {
     await widget.model.setChatPinned(chat.id, value);
@@ -2137,67 +2065,6 @@ class _ChatInfoBodyState extends State<_ChatInfoBody> {
           value: chat.muted,
           onChanged: _toggleMuted,
         ),
-        const SizedBox(height: 12),
-        Text(
-          tr(context, 'Chat wallpaper'),
-          style: TextStyle(
-            color: qchatSecondary(context),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            if (chat.wallpaperMediaId.isNotEmpty) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: QChatMediaImage(
-                    id: chat.wallpaperMediaId,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: Text(
-                chat.wallpaperMediaId.isEmpty
-                    ? tr(context, 'Pick a photo from this PC.')
-                    : tr(context, 'Photo wallpaper from your account.'),
-                style: TextStyle(color: qchatMuted(context), fontSize: 10.5),
-              ),
-            ),
-            QChatButton(
-              text: _wallpaperBusy
-                  ? tr(context, 'Uploading…')
-                  : tr(context, 'Choose image'),
-              height: 28,
-              onTap: _wallpaperBusy ? null : _chooseWallpaperImage,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            for (final value in _wallpapers)
-              _WallpaperSwatch(
-                value: value,
-                selected:
-                    chat.wallpaperMediaId.isEmpty &&
-                    chat.wallpaperColor == value,
-                onTap: () async {
-                  await widget.model.setChatWallpaper(chat.id, value);
-                  if (mounted) setState(() {});
-                },
-              ),
-          ],
-        ),
       ],
     );
   }
@@ -2241,48 +2108,6 @@ class _InfoSwitch extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _WallpaperSwatch extends StatelessWidget {
-  const _WallpaperSwatch({
-    required this.value,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String value;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = value.isEmpty
-        ? qchatFill(context)
-        : Color(0xff000000 | int.parse(value, radix: 16));
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? QChatColors.green : qchatLine(context),
-              width: selected ? 2 : .8,
-            ),
-          ),
-          child: selected
-              ? const Center(
-                  child: QChatIcon('check', size: 13, color: QChatColors.white),
-                )
-              : null,
-        ),
-      ),
-    );
-  }
 }
 
 class _ChatSearchBody extends StatefulWidget {

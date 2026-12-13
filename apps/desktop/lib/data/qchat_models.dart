@@ -158,8 +158,6 @@ class QChatConversation {
     this.pinned = false,
     this.hidden = false,
     List<QChatMember>? members,
-    this.wallpaperColor = '',
-    this.wallpaperMediaId = '',
     this.callPreview,
   }) : messages = messages ?? <QChatMessage>[],
        members = members ?? <QChatMember>[];
@@ -180,11 +178,6 @@ class QChatConversation {
   bool pinned;
   bool hidden;
   final List<QChatMember> members;
-  String wallpaperColor;
-
-  /// Image wallpaper uploaded from mobile (or from this window). It wins over
-  /// [wallpaperColor] when both are set, exactly like mobile's chat screen.
-  String wallpaperMediaId;
 
   /// When the last message is a call, [preview] stays empty and the sidebar
   /// draws a localized "Video call · Cancelled" line from this record instead

@@ -58,8 +58,6 @@ void main() {
               'id': _conversation,
               'kind': 'DIRECT',
               'title': '',
-              'wallpaperColor': '#eef5ff',
-              'wallpaperMediaId': 'media-wall',
               'members': [
                 {
                   'userId': _me,
@@ -193,8 +191,6 @@ void main() {
     final chat = model.selectedConversation!;
     expect(chat.title, 'Lan Pham');
     expect(chat.preview, 'Tin nhắn này đến từ server thật.');
-    expect(chat.wallpaperColor, '#eef5ff');
-    expect(chat.wallpaperMediaId, 'media-wall');
     expect(chat.callPreview, isNull);
     // Outgoing bubbles draw the signed-in account's own picture.
     expect(model.selfAvatarId, 'self-avatar-media');

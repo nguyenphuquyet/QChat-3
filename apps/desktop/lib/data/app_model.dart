@@ -660,59 +660,6 @@ class AppModel extends ChangeNotifier {
     }
   }
 
-  Future<void> setChatWallpaper(String chatId, String color) async {
-    final chat = conversations.where((c) => c.id == chatId).firstOrNull;
-    if (chat == null) return;
-    chat.wallpaperColor = color;
-    chat.wallpaperMediaId = '';
-    notifyListeners();
-    if (api != null) {
-      try {
-        await api!.setWallpaper(chatId, color: color);
-      } on QChatApiException catch (error) {
-        lastError = error.message;
-        notifyListeners();
-      }
-    }
-  }
-
-  /// Uploads [bytes] as a conversation wallpaper and stores the media id.
-  ///
-  /// Mobile sets image wallpapers the same way: upload, then PATCH the
-  /// conversation with `wallpaperMediaId` and no colour. Returns null on
-  /// success, otherwise the error message to show.
-  Future<String?> setChatWallpaperImage(
-    String chatId, {
-    required Uint8List bytes,
-    required String name,
-    required String mime,
-  }) async {
-    final chat = conversations.where((c) => c.id == chatId).firstOrNull;
-    if (chat == null) return null;
-    final client = api;
-    if (client == null) return 'This build is not connected to a server.';
-    try {
-      syncing = true;
-      notifyListeners();
-      final mediaId = await client.uploadMedia(
-        name: name,
-        mime: mime,
-        bytes: bytes,
-      );
-      await client.setWallpaper(chatId, mediaId: mediaId);
-      chat.wallpaperMediaId = mediaId;
-      chat.wallpaperColor = '';
-      lastError = null;
-      return null;
-    } on QChatApiException catch (error) {
-      lastError = error.message;
-      return error.message;
-    } finally {
-      syncing = false;
-      notifyListeners();
-    }
-  }
-
   Future<void> hideChat(String chatId) async {
     final chat = conversations.where((c) => c.id == chatId).firstOrNull;
     if (chat == null) return;
@@ -1005,8 +952,6 @@ class AppModel extends ChangeNotifier {
           ..pinned = remote.pinned
           ..hidden = remote.hidden
           ..sequence = remote.sequence
-          ..wallpaperColor = remote.wallpaperColor
-          ..wallpaperMediaId = remote.wallpaperMediaId
           ..callPreview = remote.callPreview;
         existing.members
           ..clear()
@@ -1042,8 +987,6 @@ class AppModel extends ChangeNotifier {
       ..pinned = remote.pinned
       ..hidden = remote.hidden
       ..sequence = remote.sequence
-      ..wallpaperColor = remote.wallpaperColor
-      ..wallpaperMediaId = remote.wallpaperMediaId
       ..callPreview = remote.callPreview;
     existing.members
       ..clear()
@@ -1964,8 +1907,6 @@ class AppModel extends ChangeNotifier {
       kind: group ? QChatConversationKind.group : QChatConversationKind.normal,
       verified: true,
       members: members,
-      wallpaperColor: json['wallpaperColor']?.toString() ?? '',
-      wallpaperMediaId: json['wallpaperMediaId']?.toString() ?? '',
       callPreview: lastCall,
     );
   }

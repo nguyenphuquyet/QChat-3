@@ -1,10 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qchat_desktop/core/design/qchat_widgets.dart';
-import 'package:qchat_desktop/core/media/qchat_media.dart';
 import 'package:qchat_desktop/data/demo_data.dart';
 import 'package:qchat_desktop/core/theme/qchat_colors.dart';
 import 'package:qchat_desktop/core/theme/qchat_theme.dart';
@@ -146,50 +143,6 @@ void main() {
 
     expect(find.text('Search'), findsOneWidget);
     expect(find.byType(QChatTitleBar), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the chat pane draws the wallpaper media from the server', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final model = AppModel(
-      settings: const QChatSettings(),
-      preferences: await SharedPreferences.getInstance(),
-    );
-    final chat = model.selectedConversation!;
-    chat.wallpaperColor = '';
-    chat.wallpaperMediaId = 'media-wallpaper';
-    model.selectChat(chat.id);
-    tester.view.physicalSize = const Size(1200, 760);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      QChatAppScope(
-        model: model,
-        child: QChatTheme(
-          dark: false,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: QChatMediaScope(
-              // Empty bytes keep the test offline; the point is that the pane
-              // asks for the conversation's media id at all.
-              load: (_) async => Uint8List(0),
-              child: MainShell(onLogout: () {}, onOpenSettings: (_) {}),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is QChatMediaImage && widget.id == 'media-wallpaper',
-      ),
-      findsOneWidget,
-    );
     expect(tester.takeException(), isNull);
   });
 

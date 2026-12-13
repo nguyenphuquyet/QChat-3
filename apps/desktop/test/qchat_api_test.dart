@@ -155,8 +155,6 @@ void main() {
             'createdAt': '2026-01-02T03:05:00.000Z',
           }),
         );
-      } else if (path == '/api/conversations/$_conversation/wallpaper') {
-        response.write(jsonEncode({'ok': true}));
       } else if (path == '/api/auth/logout') {
         response.write(jsonEncode({'ok': true}));
       } else {
@@ -206,27 +204,6 @@ void main() {
     expect(
       seen.where((line) => line.contains('/api/conversations/$_conversation')),
       everyElement(contains('Bearer ${'b' * 40}')),
-    );
-  });
-
-  test('wallpaper updates send the colour and the media id together', () async {
-    final preferences = await SharedPreferences.getInstance();
-    final client = QChatApi(
-      preferences: preferences,
-      baseUrl: 'http://127.0.0.1:${server.port}/api',
-    );
-    await client.signIn(identifier: 'quyet', password: 'secret');
-
-    await client.setWallpaper(_conversation, color: '#eef5ff');
-    expect(
-      seen.last,
-      contains('{"wallpaperColor":"#eef5ff","wallpaperMediaId":null}'),
-    );
-
-    await client.setWallpaper(_conversation, mediaId: 'media-wall');
-    expect(
-      seen.last,
-      contains('{"wallpaperColor":null,"wallpaperMediaId":"media-wall"}'),
     );
   });
 
