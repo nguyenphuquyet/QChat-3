@@ -358,10 +358,13 @@ class QChatApi {
   }
 
   Future<void> setWallpaper(String id, {String? color, String? mediaId}) async {
+    // The server validates the body with a strict schema, so both keys are
+    // always sent: a null clears the field. Sending only the colour left the
+    // old image in place and made the PATCH fail validation.
     await _request(
       'PATCH',
       '/conversations/${Uri.encodeComponent(id)}/wallpaper',
-      body: {'wallpaperColor': ?color, 'wallpaperMediaId': ?mediaId},
+      body: {'wallpaperColor': color, 'wallpaperMediaId': mediaId},
     );
   }
 

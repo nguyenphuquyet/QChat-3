@@ -10,6 +10,7 @@ import '../core/media/qchat_media.dart';
 import '../core/theme/qchat_colors.dart';
 import '../core/theme/qchat_theme.dart';
 import '../core/window/qchat_window_service.dart';
+import '../core/localization/strings.dart';
 import '../data/app_model.dart';
 import '../data/qchat_models.dart';
 import '../features/login/login_window.dart';
@@ -265,12 +266,16 @@ class _MainWindowHostState extends State<_MainWindowHost> {
           'userName': model.selfName,
           'dark': model.isDark,
           'section': section ?? 'account',
+          'title': tr(context, 'Settings'),
         },
       ),
     );
     if (controller == null) {
       if (mounted) {
-        showQChatToast(context, 'The settings window could not be opened.');
+        showQChatToast(
+          context,
+          tr(context, 'The settings window could not be opened.'),
+        );
       }
     }
   }

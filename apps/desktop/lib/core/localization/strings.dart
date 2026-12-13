@@ -40,6 +40,38 @@ const _vi = <String, String>{
   'Chat Files': 'Tệp trò chuyện',
   'Chat Info': 'Thông tin trò chuyện',
   'Chat wallpaper': 'Hình nền trò chuyện',
+  'Choose image': 'Chọn ảnh',
+  'Uploading…': 'Đang tải lên…',
+  'Chat wallpaper updated.': 'Đã cập nhật hình nền trò chuyện.',
+  'Pick a photo from this PC.': 'Chọn một ảnh từ máy này.',
+  'Photo wallpaper from your account.': 'Hình nền ảnh trong tài khoản của bạn.',
+  'Mon': 'T2',
+  'Tue': 'T3',
+  'Wed': 'T4',
+  'Thu': 'T5',
+  'Fri': 'T6',
+  'Sat': 'T7',
+  'Sun': 'CN',
+  'Default': 'Mặc định',
+  'File': 'Tệp',
+  'Message recalled': 'Tin nhắn đã được thu hồi',
+  '[Message recalled]': '[Tin nhắn đã thu hồi]',
+  '[Photo]': '[Ảnh]',
+  '[Video]': '[Video]',
+  '[Voice]': '[Tin nhắn thoại]',
+  '[File]': '[Tệp]',
+  '[Sticker]': '[Nhãn dán]',
+  '[Contact card]': '[Danh thiếp]',
+  '[Location]': '[Vị trí]',
+  '[Transfer]': '[Chuyển khoản]',
+  '[Call]': '[Cuộc gọi]',
+  '[Message]': '[Tin nhắn]',
+  'Call ended': 'Đã kết thúc',
+  'No answer': 'Không có phản hồi',
+  'Declined': 'Đã từ chối',
+  'Cancelled': 'Đã huỷ',
+  'Line busy': 'Máy bận',
+  'Call failed': 'Gọi thất bại',
   'Group Chat': 'Trò chuyện nhóm',
   'Group Name': 'Tên nhóm',
   'Group name': 'Tên nhóm',
@@ -95,6 +127,76 @@ const _vi = <String, String>{
   'No media or files in this chat yet.':
       'Chưa có ảnh hay tệp nào trong trò chuyện này.',
   'Replying to yourself': 'Đang trả lời chính mình',
+  'Copy': 'Sao chép',
+  'Reply': 'Trả lời',
+  'Stickers': 'Nhãn dán',
+  'Emoji': 'Biểu tượng cảm xúc',
+  'Voice message': 'Tin nhắn thoại',
+  'Members': 'Thành viên',
+  'Recent': 'Gần đây',
+  'Added': 'Đã thêm',
+  'Messages': 'Tin nhắn',
+  'Message': 'Tin nhắn',
+  'QChat user': 'Người dùng QChat',
+  'Accept': 'Chấp nhận',
+  '{label} is coming soon.': '{label} sắp ra mắt.',
+  '{feature} is not available in this desktop build yet. Voice and video '
+          'calls already work in the mobile app on the same account; the '
+          'desktop needs a WebRTC build to join them.':
+      '{feature} chưa có trong bản desktop này. Gọi thoại và gọi video đã '
+      'hoạt động trên ứng dụng di động cùng tài khoản; bản desktop cần '
+      'WebRTC để tham gia.',
+  'Scanning a QChat QR code needs a camera and is not available in this '
+          'desktop build.':
+      'Quét mã QR QChat cần máy ảnh và chưa có trong bản desktop này.',
+  'This removes the chat from this PC. The other member keeps their copy.': 'Thao tác này xoá cuộc trò chuyện khỏi máy này. Người kia vẫn giữ bản của họ.',
+  'No sticker pack is available yet. Add one from the market tab, or publish '
+          'a pack from the mobile app.':
+      'Chưa có bộ nhãn dán nào. Hãy thêm từ mục chợ, hoặc đăng bộ nhãn dán từ '
+      'ứng dụng di động.',
+  'This pack has no stickers yet.': 'Bộ này chưa có nhãn dán nào.',
+  'Store': 'Cửa hàng',
+  'No Mini App is published on this server yet.':
+      'Máy chủ này chưa đăng Mini App nào.',
+  'The store listing is live from this server. Running a Mini App needs the '
+          'Mini App runtime, which this desktop build does not ship yet.':
+      'Danh sách cửa hàng lấy trực tiếp từ máy chủ này. Để chạy Mini App cần '
+      'runtime Mini App, bản desktop này chưa có.',
+  'Search contacts, chats and messages': 'Tìm liên hệ, trò chuyện và tin nhắn',
+  'Pin on top': 'Ghim lên trên',
+  'Unpin': 'Bỏ ghim',
+  'The settings window could not be opened.': 'Không mở được cửa sổ cài đặt.',
+  'Open QChat on your phone and scan this code. Phone approval is not wired '
+          'up on desktop yet.':
+      'Mở QChat trên điện thoại và quét mã này. Duyệt trên điện thoại chưa '
+      'được hỗ trợ trong bản desktop.',
+  'Post': 'Đăng',
+  'Incorrect account or password.': 'Sai tài khoản hoặc mật khẩu.',
+  'The account or password is not valid.':
+      'Tài khoản hoặc mật khẩu không hợp lệ.',
+  'Your session expired. Sign in again.':
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  'The server could not find that item.': 'Máy chủ không tìm thấy mục đó.',
+  'The server rejected this client.': 'Máy chủ từ chối ứng dụng này.',
+  'You must be friends before starting a chat.':
+      'Bạn phải là bạn bè trước khi trò chuyện.',
+  'This conversation is blocked.': 'Cuộc trò chuyện này đã bị chặn.',
+  'That QChat ID is already taken.': 'QChat ID này đã có người dùng.',
+  'That email is already registered.': 'Email này đã được đăng ký.',
+  'Your media storage quota is full.': 'Dung lượng lưu trữ phương tiện đã đầy.',
+  'The server rejected that file type.': 'Máy chủ từ chối loại tệp này.',
+  'Comments are not available on this server.':
+      'Máy chủ này không hỗ trợ bình luận.',
+  'Cannot reach the QChat server. Check your connection.':
+      'Không kết nối được máy chủ QChat. Kiểm tra kết nối.',
+  'The server could not complete the request.':
+      'Máy chủ không hoàn tất được yêu cầu.',
+  'This build is not connected to a server.': 'Bản này chưa kết nối máy chủ.',
+  'No image selected.': 'Chưa chọn ảnh.',
+  'That file could not be read.': 'Không đọc được tệp đó.',
+  'The new password needs at least 6 characters.':
+      'Mật khẩu mới cần ít nhất 6 ký tự.',
+  'Unknown request.': 'Yêu cầu không xác định.',
   'New Friends': 'Lời mời kết bạn',
   'Add Contacts': 'Thêm liên hệ',
   'Manage Contacts': 'Quản lý danh bạ',
@@ -479,6 +581,38 @@ const _zh = <String, String>{
   'Chat Files': '聊天文件',
   'Chat Info': '聊天信息',
   'Chat wallpaper': '聊天背景',
+  'Choose image': '选择图片',
+  'Uploading…': '正在上传…',
+  'Chat wallpaper updated.': '聊天背景已更新。',
+  'Pick a photo from this PC.': '从此电脑选择一张图片。',
+  'Photo wallpaper from your account.': '账号中的图片背景。',
+  'Mon': '周一',
+  'Tue': '周二',
+  'Wed': '周三',
+  'Thu': '周四',
+  'Fri': '周五',
+  'Sat': '周六',
+  'Sun': '周日',
+  'Default': '默认',
+  'File': '文件',
+  'Message recalled': '消息已撤回',
+  '[Message recalled]': '[消息已撤回]',
+  '[Photo]': '[图片]',
+  '[Video]': '[视频]',
+  '[Voice]': '[语音]',
+  '[File]': '[文件]',
+  '[Sticker]': '[表情]',
+  '[Contact card]': '[名片]',
+  '[Location]': '[位置]',
+  '[Transfer]': '[转账]',
+  '[Call]': '[通话]',
+  '[Message]': '[消息]',
+  'Call ended': '通话已结束',
+  'No answer': '无人接听',
+  'Declined': '已拒绝',
+  'Cancelled': '已取消',
+  'Line busy': '忙线中',
+  'Call failed': '通话失败',
   'Group Chat': '群聊',
   'Group Name': '群名称',
   'Group name': '群名称',
@@ -532,6 +666,66 @@ const _zh = <String, String>{
   'Scan QR Code': '扫描二维码',
   'No media or files in this chat yet.': '此聊天还没有图片或文件。',
   'Replying to yourself': '正在回复自己',
+  'Copy': '复制',
+  'Reply': '回复',
+  'Stickers': '贴纸',
+  'Emoji': '表情',
+  'Voice message': '语音消息',
+  'Members': '成员',
+  'Recent': '最近',
+  'Added': '已添加',
+  'Messages': '消息',
+  'Message': '消息',
+  'QChat user': 'QChat 用户',
+  'Accept': '接受',
+  '{label} is coming soon.': '{label}即将推出。',
+  '{feature} is not available in this desktop build yet. Voice and video '
+          'calls already work in the mobile app on the same account; the '
+          'desktop needs a WebRTC build to join them.':
+      '{feature} 尚未在此桌面版中提供。语音和视频通话已在同一账号的手机端可用；'
+      '桌面版需要 WebRTC 支持才能加入。',
+  'Scanning a QChat QR code needs a camera and is not available in this '
+          'desktop build.':
+      '扫描 QChat 二维码需要摄像头，此桌面版暂不支持。',
+  'This removes the chat from this PC. The other member keeps their copy.':
+      '这会将聊天从此电脑移除，对方仍保留其副本。',
+  'No sticker pack is available yet. Add one from the market tab, or publish '
+          'a pack from the mobile app.':
+      '还没有可用的贴纸专辑。请从贴纸市场添加，或在手机应用中发布专辑。',
+  'This pack has no stickers yet.': '此专辑还没有贴纸。',
+  'Store': '商店',
+  'No Mini App is published on this server yet.': '此服务器尚未发布任何小程序。',
+  'The store listing is live from this server. Running a Mini App needs the '
+          'Mini App runtime, which this desktop build does not ship yet.':
+      '商店列表来自此服务器。运行小程序需要小程序运行时，此桌面版尚未包含。',
+  'Search contacts, chats and messages': '搜索联系人、聊天和消息',
+  'Pin on top': '窗口置顶',
+  'Unpin': '取消置顶',
+  'The settings window could not be opened.': '无法打开设置窗口。',
+  'Open QChat on your phone and scan this code. Phone approval is not wired '
+          'up on desktop yet.':
+      '在手机上打开 QChat 并扫描此二维码。桌面版暂不支持手机确认。',
+  'Post': '发布',
+  'Incorrect account or password.': '账号或密码错误。',
+  'The account or password is not valid.': '账号或密码无效。',
+  'Your session expired. Sign in again.': '登录已过期，请重新登录。',
+  'The server could not find that item.': '服务器找不到该项目。',
+  'The server rejected this client.': '服务器拒绝了此客户端。',
+  'You must be friends before starting a chat.': '需要先成为好友才能聊天。',
+  'This conversation is blocked.': '此聊天已被屏蔽。',
+  'That QChat ID is already taken.': '该 QChat ID 已被使用。',
+  'That email is already registered.': '该邮箱已注册。',
+  'Your media storage quota is full.': '媒体存储空间已满。',
+  'The server rejected that file type.': '服务器拒绝了该文件类型。',
+  'Comments are not available on this server.': '此服务器不支持评论。',
+  'Cannot reach the QChat server. Check your connection.':
+      '无法连接 QChat 服务器，请检查网络。',
+  'The server could not complete the request.': '服务器无法完成请求。',
+  'This build is not connected to a server.': '此版本未连接服务器。',
+  'No image selected.': '未选择图片。',
+  'That file could not be read.': '无法读取该文件。',
+  'The new password needs at least 6 characters.': '新密码至少需要6个字符。',
+  'Unknown request.': '未知请求。',
   'New Friends': '新的朋友',
   'Add Contacts': '添加联系人',
   'Manage Contacts': '管理通讯录',
@@ -866,3 +1060,31 @@ String trf(BuildContext context, String en, Map<String, Object?> args) {
   }
   return text;
 }
+
+/// True for the short weekday labels `_clockFrom` stores in timestamps.
+const _weekdayLabels = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'};
+
+/// Localizes a timestamp produced by the model (`14:05`, `Thu` or `12/13`).
+/// Anything that is not a weekday label comes back unchanged.
+String trDate(BuildContext context, String value) =>
+    _weekdayLabels.contains(value) ? tr(context, value) : value;
+
+/// Bracketed placeholders the model uses as conversation previews.
+const _previewLabels = {
+  '[Photo]',
+  '[Video]',
+  '[Voice]',
+  '[File]',
+  '[Sticker]',
+  '[Contact card]',
+  '[Location]',
+  '[Transfer]',
+  '[Call]',
+  '[Message]',
+  '[Message recalled]',
+};
+
+/// Localizes a conversation preview when it is a placeholder label, and
+/// leaves real message text untouched.
+String trPreview(BuildContext context, String value) =>
+    _previewLabels.contains(value) ? tr(context, value) : value;

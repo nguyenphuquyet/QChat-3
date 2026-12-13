@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonDecode;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/widgets.dart' show Color;
@@ -18,11 +19,52 @@ extension QChatLanguageCode on QChatLanguage {
     QChatLanguage.english => 'en',
     QChatLanguage.automatic =>
       switch (PlatformDispatcher.instance.locale.languageCode) {
-        'vi' => 'vi',
         'zh' => 'zh',
-        _ => 'en',
+        // The desktop client ships Vietnamese and Chinese only, so an English
+        // (or any other) system locale falls back to Vietnamese instead.
+        _ => 'vi',
       },
   };
+}
+
+/// The payload a finished call leaves as the text of a `CALL` message, like
+/// mobile's `CallRecord`: `{callId, kind, status, duration}`.
+class QChatCallRecord {
+  const QChatCallRecord({
+    required this.video,
+    required this.status,
+    required this.duration,
+  });
+
+  final bool video;
+
+  /// `ENDED`, `MISSED`, `REJECTED`, `CANCELED`, `BUSY` or `FAILED`.
+  final String status;
+  final Duration duration;
+
+  bool get missed => switch (status) {
+    'MISSED' || 'REJECTED' || 'BUSY' || 'FAILED' => true,
+    _ => false,
+  };
+
+  static QChatCallRecord? parse(Object? text) {
+    if (text is! String || text.trim().isEmpty) return null;
+    try {
+      final raw = jsonDecode(text);
+      if (raw is! Map) return null;
+      return QChatCallRecord(
+        video: raw['kind']?.toString() == 'VIDEO',
+        status: (raw['status']?.toString() ?? 'ENDED').toUpperCase(),
+        duration: Duration(
+          seconds: ((raw['duration'] as num?)?.toInt() ?? 0)
+              .clamp(0, 86400)
+              .toInt(),
+        ),
+      );
+    } on Object {
+      return null;
+    }
+  }
 }
 
 class QChatMessage {
@@ -37,6 +79,7 @@ class QChatMessage {
     this.senderId = '',
     this.sequence = 0,
     this.mediaId = '',
+    this.call,
     this.replyToId = '',
     this.replyText = '',
     this.recalled = false,
@@ -55,6 +98,10 @@ class QChatMessage {
   final String senderId;
   final int sequence;
   final String mediaId;
+
+  /// Parsed payload of a `CALL` message; its raw JSON stays in [text] so it
+  /// can be re-sent and searched unchanged.
+  final QChatCallRecord? call;
   final String replyToId;
   final String replyText;
   bool recalled;
@@ -112,6 +159,8 @@ class QChatConversation {
     this.hidden = false,
     List<QChatMember>? members,
     this.wallpaperColor = '',
+    this.wallpaperMediaId = '',
+    this.callPreview,
   }) : messages = messages ?? <QChatMessage>[],
        members = members ?? <QChatMember>[];
 
@@ -132,6 +181,15 @@ class QChatConversation {
   bool hidden;
   final List<QChatMember> members;
   String wallpaperColor;
+
+  /// Image wallpaper uploaded from mobile (or from this window). It wins over
+  /// [wallpaperColor] when both are set, exactly like mobile's chat screen.
+  String wallpaperMediaId;
+
+  /// When the last message is a call, [preview] stays empty and the sidebar
+  /// draws a localized "Video call · Cancelled" line from this record instead
+  /// of the raw JSON payload.
+  QChatCallRecord? callPreview;
 }
 
 enum QChatConversationKind {

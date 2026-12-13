@@ -7,6 +7,15 @@ import '../../core/theme/qchat_theme.dart';
 import '../../data/app_model.dart';
 import '../../data/qchat_models.dart';
 import '../../core/localization/strings.dart';
+import '../chats/call_record.dart';
+
+/// Favorite cards must never show a raw `CALL` payload; calls render the same
+/// localized title the chat bubble uses.
+String _favoriteHeadline(BuildContext context, QChatFavorite item) {
+  final call = QChatCallRecord.parse(item.text);
+  if (call != null) return callRecordPreview(context, call);
+  return item.text.isEmpty ? item.title : item.text;
+}
 
 class FavoritesSidebar extends StatefulWidget {
   const FavoritesSidebar({super.key, required this.model});
@@ -308,7 +317,7 @@ class _FavoriteCardState extends State<_FavoriteCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.text.isEmpty ? item.title : item.text,
+                      _favoriteHeadline(context, item),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -324,7 +333,10 @@ class _FavoriteCardState extends State<_FavoriteCard> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            item.text.isEmpty ? item.source : item.title,
+                            trPreview(
+                              context,
+                              item.text.isEmpty ? item.source : item.title,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -334,7 +346,7 @@ class _FavoriteCardState extends State<_FavoriteCard> {
                           ),
                         ),
                         Text(
-                          item.date,
+                          trDate(context, item.date),
                           style: TextStyle(
                             color: qchatMuted(context),
                             fontSize: 11,

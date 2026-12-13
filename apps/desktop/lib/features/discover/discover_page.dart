@@ -306,7 +306,7 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
                   ? [
                       _MiniProgramCard(
                         title: '小程序',
-                        action: 'Store',
+                        action: tr(context, 'Store'),
                         onAction: () => model.loadStoreApps(force: true),
                         children: model.storeLoading
                             ? const [
@@ -322,9 +322,12 @@ class _MiniProgramsPaneState extends State<MiniProgramsPane> {
                                   child: Align(
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      model.storeError ??
-                                          'No Mini App is published on this '
-                                              'server yet.',
+                                      tr(
+                                        context,
+                                        model.storeError ??
+                                            'No Mini App is published on this '
+                                                'server yet.',
+                                      ),
                                       style: TextStyle(
                                         color: qchatMuted(context),
                                         fontSize: 12,
@@ -483,9 +486,12 @@ class _StoreAppDetail extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         Text(
-          'The store listing is live from this server. Running a Mini App '
-          'needs the Mini App runtime, which this desktop build does not '
-          'ship yet.',
+          tr(
+            context,
+            'The store listing is live from this server. Running a Mini App '
+            'needs the Mini App runtime, which this desktop build does not '
+            'ship yet.',
+          ),
           style: TextStyle(
             color: qchatMuted(context),
             fontSize: 11,
@@ -972,7 +978,7 @@ class _MomentPost extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    moment.time,
+                    trDate(context, moment.time),
                     style: TextStyle(color: qchatMuted(context), fontSize: 11),
                   ),
                   const Spacer(),
@@ -1250,7 +1256,7 @@ class _MomentComposerState extends State<_MomentComposer> {
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(
-            _error!,
+            tr(context, _error!),
             style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
           ),
         ],
@@ -1266,7 +1272,7 @@ class _MomentComposerState extends State<_MomentComposer> {
             ),
             const Spacer(),
             QChatButton(
-              text: _busy ? tr(context, 'Posting…') : 'Post',
+              text: _busy ? tr(context, 'Posting…') : tr(context, 'Post'),
               primary: true,
               enabled: !_busy,
               height: 28,
@@ -1458,7 +1464,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
           child: query.isEmpty
               ? Center(
                   child: Text(
-                    'Search contacts, chats and messages',
+                    tr(context, 'Search contacts, chats and messages'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 13),
                   ),
                 )
@@ -1475,7 +1481,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                             _SearchRow(
                               avatar: '',
                               icon: null,
-                              title: _friendName(row),
+                              title: _friendName(context, row),
                               subtitle: _friendId(context, row),
                               onTap: () {
                                 final friend = row['friend'];
@@ -1508,14 +1514,14 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
                       ),
                     if (messages.isNotEmpty)
                       _SearchSection(
-                        title: 'Messages',
+                        title: tr(context, 'Messages'),
                         children: [
                           for (final row in messages)
                             _SearchRow(
                               avatar: '',
                               icon: null,
                               title: row['text']?.toString() ?? '',
-                              subtitle: _messageSender(row),
+                              subtitle: _messageSender(context, row),
                               onTap: () {
                                 final id = row['conversationId']?.toString();
                                 if (id == null || id.isEmpty) return;
@@ -1546,7 +1552,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
     );
   }
 
-  static String _friendName(Map<String, dynamic> row) {
+  static String _friendName(BuildContext context, Map<String, dynamic> row) {
     final friend = row['friend'];
     final remark = (row['remark']?.toString() ?? '').trim();
     if (remark.isNotEmpty) return remark;
@@ -1554,7 +1560,7 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
       final nickname = (friend['nickname']?.toString() ?? '').trim();
       if (nickname.isNotEmpty) return nickname;
     }
-    return 'QChat user';
+    return tr(context, 'QChat user');
   }
 
   static String _friendId(BuildContext context, Map<String, dynamic> row) {
@@ -1589,12 +1595,12 @@ class _DiscoverSearchPaneState extends State<DiscoverSearchPane> {
     return tr(context, 'Conversation');
   }
 
-  static String _messageSender(Map<String, dynamic> row) {
+  static String _messageSender(BuildContext context, Map<String, dynamic> row) {
     final sender = row['sender'];
     if (sender is Map) {
-      return sender['nickname']?.toString() ?? 'Message';
+      return sender['nickname']?.toString() ?? tr(context, 'Message');
     }
-    return 'Message';
+    return tr(context, 'Message');
   }
 }
 

@@ -32,7 +32,12 @@ void main() {
         );
       } else if (path == '/api/users/me') {
         response.write(
-          jsonEncode({'id': _me, 'qchatId': 'quyet', 'nickname': 'Quyet'}),
+          jsonEncode({
+            'id': _me,
+            'qchatId': 'quyet',
+            'nickname': 'Quyet',
+            'avatarId': 'self-avatar-media',
+          }),
         );
       } else if (path == '/api/friends') {
         response.write(
@@ -53,6 +58,8 @@ void main() {
               'id': _conversation,
               'kind': 'DIRECT',
               'title': '',
+              'wallpaperColor': '#eef5ff',
+              'wallpaperMediaId': 'media-wall',
               'members': [
                 {
                   'userId': _me,
@@ -186,6 +193,12 @@ void main() {
     final chat = model.selectedConversation!;
     expect(chat.title, 'Lan Pham');
     expect(chat.preview, 'Tin nhắn này đến từ server thật.');
+    expect(chat.wallpaperColor, '#eef5ff');
+    expect(chat.wallpaperMediaId, 'media-wall');
+    expect(chat.callPreview, isNull);
+    // Outgoing bubbles draw the signed-in account's own picture.
+    expect(model.selfAvatarId, 'self-avatar-media');
+    expect(model.selfAvatarAsset, isEmpty);
     expect(chat.messages.map((m) => m.text), [
       'Chào Quyet!',
       'Tin nhắn này đến từ server thật.',

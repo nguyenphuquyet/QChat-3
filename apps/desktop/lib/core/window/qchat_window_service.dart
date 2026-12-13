@@ -121,7 +121,10 @@ class QChatWindowService {
         center: true,
         title: switch (arguments.kind) {
           QChatWindowKind.main => 'QChat',
-          QChatWindowKind.settings => 'Settings',
+          // The Settings window gets a localized title from its open payload;
+          // Taskbar hover is the only place this text is visible.
+          QChatWindowKind.settings =>
+            arguments.payload['title']?.toString() ?? 'Settings',
           QChatWindowKind.login => 'QChat',
         },
         backgroundColor: glass

@@ -452,7 +452,7 @@ class _AccountStage extends StatelessWidget {
                     : Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                          error!,
+                          tr(context, error!),
                           style: const TextStyle(
                             color: QChatColors.red,
                             fontSize: 11.5,
@@ -644,7 +644,7 @@ class _RegisterStage extends StatelessWidget {
                     : Padding(
                         padding: const EdgeInsets.only(top: 10),
                         child: Text(
-                          error!,
+                          tr(context, error!),
                           style: const TextStyle(
                             color: QChatColors.red,
                             fontSize: 11.5,
@@ -821,8 +821,11 @@ class _QrStage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 42),
             child: Text(
-              'Open QChat on your phone and scan this code. Phone approval is '
-              'not wired up on desktop yet.',
+              tr(
+                context,
+                'Open QChat on your phone and scan this code. Phone approval '
+                'is not wired up on desktop yet.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: qchatMuted(context), fontSize: 11.5),
             ),

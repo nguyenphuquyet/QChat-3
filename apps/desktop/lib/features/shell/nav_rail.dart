@@ -128,7 +128,13 @@ class QChatNavRail extends StatelessWidget {
         children: [
           const SizedBox(height: 8),
           QChatTooltip(
-            message: '${model.selfName}\n${model.settings.appearance.name}',
+            message:
+                '${model.selfName}\n'
+                '${tr(context, switch (model.settings.appearance) {
+                  QChatAppearance.dark => 'Dark',
+                  QChatAppearance.light => 'Light',
+                  QChatAppearance.automatic => 'Automatic',
+                })}',
             placement: TooltipPlacement.right,
             child: QChatPressable(
               borderRadius: BorderRadius.circular(6),

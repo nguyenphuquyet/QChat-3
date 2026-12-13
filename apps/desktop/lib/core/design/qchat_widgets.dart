@@ -1525,7 +1525,7 @@ class _DialogPanel<T> extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: QChatButton(
-              text: 'OK',
+              text: tr(context, 'OK'),
               primary: true,
               onTap: () => Navigator.of(context).pop(),
             ),
@@ -1617,7 +1617,7 @@ class _QChatTitleBarState extends State<QChatTitleBar> {
         if (widget.trailing != null) widget.trailing!,
         if (widget.showPin)
           QChatTooltip(
-            message: _pinned ? 'Unpin' : 'Pin on top',
+            message: _pinned ? tr(context, 'Unpin') : tr(context, 'Pin on top'),
             child: _CaptionButton(
               type: _CaptionType.pin,
               active: _pinned,

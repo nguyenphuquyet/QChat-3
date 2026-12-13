@@ -117,10 +117,33 @@ class AppModel extends ChangeNotifier {
 
   bool get isRemote => api != null;
 
+  /// Display fallbacks the model builds itself, in the window's language.
+  /// Server-provided names always win; these only appear when a payload has
+  /// no nickname, so they must not leak English into the chat list.
+  String _fallback(String key) {
+    final zh = settings.language.code == 'zh';
+    return switch (key) {
+      'user' => zh ? 'QChat 用户' : 'Người dùng QChat',
+      'saved' => zh ? '收藏的消息' : 'Tin nhắn đã lưu',
+      'message' => zh ? '消息' : 'Tin nhắn',
+      'stickerPack' => zh ? '贴纸专辑' : 'Bộ nhãn dán',
+      'conversation' => zh ? '聊天' : 'Cuộc trò chuyện',
+      _ => key,
+    };
+  }
+
   String get selfName =>
-      _me?.name ?? profileName ?? (api == null ? qchatSelfName : 'QChat user');
+      _me?.name ??
+      profileName ??
+      (api == null ? qchatSelfName : _fallback('user'));
 
   String get selfQChatId => _me?.wechatId ?? '';
+
+  /// The signed-in account's own picture, used beside outgoing bubbles. The
+  /// demo build has no server profile, so it falls back to the bundled one.
+  String get selfAvatarId => _me?.avatarId ?? '';
+  String get selfAvatarAsset =>
+      _me?.avatar ?? (isRemote ? '' : qchatSelfAvatar);
 
   QChatContact? get me => _me;
 
@@ -331,6 +354,7 @@ class AppModel extends ChangeNotifier {
       createdAt: now.toUtc().toIso8601String(),
     );
     chat.messages.add(message);
+    chat.callPreview = null;
     chat.preview = _previewOfKind(kind, value);
     chat.time = time;
     selectedChatId = chatId;
@@ -640,6 +664,7 @@ class AppModel extends ChangeNotifier {
     final chat = conversations.where((c) => c.id == chatId).firstOrNull;
     if (chat == null) return;
     chat.wallpaperColor = color;
+    chat.wallpaperMediaId = '';
     notifyListeners();
     if (api != null) {
       try {
@@ -648,6 +673,43 @@ class AppModel extends ChangeNotifier {
         lastError = error.message;
         notifyListeners();
       }
+    }
+  }
+
+  /// Uploads [bytes] as a conversation wallpaper and stores the media id.
+  ///
+  /// Mobile sets image wallpapers the same way: upload, then PATCH the
+  /// conversation with `wallpaperMediaId` and no colour. Returns null on
+  /// success, otherwise the error message to show.
+  Future<String?> setChatWallpaperImage(
+    String chatId, {
+    required Uint8List bytes,
+    required String name,
+    required String mime,
+  }) async {
+    final chat = conversations.where((c) => c.id == chatId).firstOrNull;
+    if (chat == null) return null;
+    final client = api;
+    if (client == null) return 'This build is not connected to a server.';
+    try {
+      syncing = true;
+      notifyListeners();
+      final mediaId = await client.uploadMedia(
+        name: name,
+        mime: mime,
+        bytes: bytes,
+      );
+      await client.setWallpaper(chatId, mediaId: mediaId);
+      chat.wallpaperMediaId = mediaId;
+      chat.wallpaperColor = '';
+      lastError = null;
+      return null;
+    } on QChatApiException catch (error) {
+      lastError = error.message;
+      return error.message;
+    } finally {
+      syncing = false;
+      notifyListeners();
     }
   }
 
@@ -943,7 +1005,9 @@ class AppModel extends ChangeNotifier {
           ..pinned = remote.pinned
           ..hidden = remote.hidden
           ..sequence = remote.sequence
-          ..wallpaperColor = remote.wallpaperColor;
+          ..wallpaperColor = remote.wallpaperColor
+          ..wallpaperMediaId = remote.wallpaperMediaId
+          ..callPreview = remote.callPreview;
         existing.members
           ..clear()
           ..addAll(remote.members);
@@ -978,7 +1042,9 @@ class AppModel extends ChangeNotifier {
       ..pinned = remote.pinned
       ..hidden = remote.hidden
       ..sequence = remote.sequence
-      ..wallpaperColor = remote.wallpaperColor;
+      ..wallpaperColor = remote.wallpaperColor
+      ..wallpaperMediaId = remote.wallpaperMediaId
+      ..callPreview = remote.callPreview;
     existing.members
       ..clear()
       ..addAll(remote.members);
@@ -1321,7 +1387,7 @@ class AppModel extends ChangeNotifier {
         if (row is Map)
           QChatStickerPack(
             id: row['id']?.toString() ?? '',
-            name: row['name']?.toString() ?? 'Sticker pack',
+            name: row['name']?.toString() ?? _fallback('stickerPack'),
             description: row['description']?.toString() ?? '',
             coverMediaId: row['coverMediaId']?.toString() ?? '',
             mine: row['mine'] == true,
@@ -1665,6 +1731,9 @@ class AppModel extends ChangeNotifier {
       chat.unread += 1;
     }
     chat.preview = _previewOfKind(_kindWire(message.kind), message.text);
+    chat.callPreview = message.kind == QChatMessageKind.call
+        ? message.call
+        : null;
     chat.time = message.time;
     if (added) notifyListeners();
   }
@@ -1819,7 +1888,7 @@ class AppModel extends ChangeNotifier {
         members.add(
           QChatMember(
             id: userId,
-            name: name.isEmpty ? 'QChat user' : name,
+            name: name.isEmpty ? _fallback('user') : name,
             role: member['role']?.toString() ?? 'MEMBER',
             avatarId: user is Map ? (user['avatarId']?.toString() ?? '') : '',
           ),
@@ -1844,7 +1913,7 @@ class AppModel extends ChangeNotifier {
         ? (rawTitle.isNotEmpty
               ? rawTitle
               : others.map((m) => m.name).where((n) => n.isNotEmpty).join(', '))
-        : (others.isEmpty ? 'Saved messages' : nameOf(others.first.id));
+        : (others.isEmpty ? _fallback('saved') : nameOf(others.first.id));
     final messages = <Map<String, dynamic>>[];
     final rawMessages = json['messages'];
     if (rawMessages is List) {
@@ -1853,6 +1922,9 @@ class AppModel extends ChangeNotifier {
       }
     }
     final last = messages.isEmpty ? null : messages.first;
+    final lastCall = last == null || last['kind']?.toString() != 'CALL'
+        ? null
+        : QChatCallRecord.parse(last['text']);
     final lastSequence = last?['sequence'] is int
         ? last!['sequence'] as int
         : 0;
@@ -1880,7 +1952,7 @@ class AppModel extends ChangeNotifier {
     }
     return QChatConversation(
       id: id,
-      title: title.trim().isEmpty ? 'Conversation' : title,
+      title: title.trim().isEmpty ? _fallback('conversation') : title,
       preview: last == null ? '' : _previewOf(last),
       time: last == null ? '' : _clockFrom(last['createdAt']),
       avatarId: avatarId,
@@ -1893,6 +1965,8 @@ class AppModel extends ChangeNotifier {
       verified: true,
       members: members,
       wallpaperColor: json['wallpaperColor']?.toString() ?? '',
+      wallpaperMediaId: json['wallpaperMediaId']?.toString() ?? '',
+      callPreview: lastCall,
     );
   }
 
@@ -1923,6 +1997,7 @@ class AppModel extends ChangeNotifier {
       senderId: senderId ?? '',
       sequence: sequence,
       mediaId: json['mediaId']?.toString() ?? '',
+      call: kind == 'CALL' ? QChatCallRecord.parse(json['text']) : null,
       replyToId: replyToId,
       recalled: recalled,
       favorite: json['favorite'] == true,
@@ -1937,7 +2012,7 @@ class AppModel extends ChangeNotifier {
     final name = nickname.isEmpty ? qchatId : nickname;
     return QChatContact(
       id: json['id']?.toString() ?? '',
-      name: name.isEmpty ? 'QChat user' : name,
+      name: name.isEmpty ? _fallback('user') : name,
       avatar: '',
       avatarId: json['avatarId']?.toString() ?? '',
       wechatId: qchatId,
@@ -1993,8 +2068,8 @@ class AppModel extends ChangeNotifier {
     return QChatMoment(
       id: row['id']?.toString() ?? '',
       author: author is Map
-          ? (author['nickname']?.toString() ?? 'QChat user')
-          : 'QChat user',
+          ? (author['nickname']?.toString() ?? _fallback('user'))
+          : _fallback('user'),
       authorId: authorId,
       text: row['text']?.toString() ?? '',
       time: _clockFrom(row['createdAt']),
@@ -2017,7 +2092,7 @@ class AppModel extends ChangeNotifier {
         ? (sender['nickname']?.toString() ?? '')
         : '';
     return QChatFavorite(
-      title: senderName.isEmpty ? 'Message' : senderName,
+      title: senderName.isEmpty ? _fallback('message') : senderName,
       source: _kindLabel(message['kind']?.toString() ?? 'TEXT'),
       date: _clockFrom(message['createdAt'] ?? row['createdAt']),
       messageId: message['id']?.toString() ?? '',
@@ -2035,12 +2110,16 @@ class AppModel extends ChangeNotifier {
 
   static String _previewOf(Map<String, dynamic> message) {
     if (message['recalledAt'] != null) return '[Message recalled]';
+    final kind = message['kind']?.toString() ?? 'TEXT';
+    // Calls are drawn from the parsed record, never from their JSON payload.
+    if (kind == 'CALL') return '';
     final text = (message['text']?.toString() ?? '').trim();
     if (text.isNotEmpty) return text.replaceAll('\n', ' ');
-    return _kindLabel(message['kind']?.toString() ?? 'TEXT');
+    return _kindLabel(kind);
   }
 
   static String _previewOfKind(String kind, String text) {
+    if (kind == 'CALL') return '';
     final trimmed = text.trim();
     if (kind == 'TEXT') return trimmed.replaceAll('\n', ' ');
     if (trimmed.isNotEmpty && kind == 'FILE') return trimmed;
@@ -2097,6 +2176,7 @@ class AppModel extends ChangeNotifier {
     senderId: message.senderId,
     sequence: message.sequence,
     mediaId: message.mediaId,
+    call: message.call,
     replyToId: message.replyToId,
     replyText: message.replyText,
     recalled: message.recalled,

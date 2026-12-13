@@ -109,7 +109,8 @@ class _ContactsSidebarState extends State<ContactsSidebar> {
               _SectionRow(
                 label: tr(context, 'Official Accounts and Servi...'),
                 showChevron: true,
-                onTap: () => showQChatToast(context, 'Official accounts'),
+                onTap: () =>
+                    showQChatToast(context, tr(context, 'Official Accounts')),
               ),
               _SectionRow(
                 label: trf(context, 'Contacts {count}', {
@@ -542,20 +543,22 @@ class ContactPane extends StatelessWidget {
                     children: [
                       _ProfileAction(
                         icon: 'message',
-                        label: 'Messages',
+                        label: tr(context, 'Messages'),
                         onTap: () => _message(context),
                       ),
                       const SizedBox(width: 54),
                       _ProfileAction(
                         icon: 'phone',
                         label: tr(context, 'Voice Call'),
-                        onTap: () => showComingSoon(context, 'Voice call'),
+                        onTap: () =>
+                            showComingSoon(context, tr(context, 'Voice Call')),
                       ),
                       const SizedBox(width: 54),
                       _ProfileAction(
                         icon: 'video',
                         label: tr(context, 'Video Call'),
-                        onTap: () => showComingSoon(context, 'Video call'),
+                        onTap: () =>
+                            showComingSoon(context, tr(context, 'Video Call')),
                       ),
                     ],
                   ),
@@ -743,11 +746,16 @@ void showComingSoon(BuildContext context, String feature) {
   showQChatDialog<void>(
     context,
     title: feature,
-    message:
-        '$feature is not available in this desktop build yet. Voice and '
-        'video calls already work in the mobile app on the same account; '
-        'the desktop needs a WebRTC build to join them.',
-    actions: [QChatDialogAction(label: 'OK', value: null, primary: true)],
+    message: trf(
+      context,
+      '{feature} is not available in this desktop build yet. Voice and video '
+      'calls already work in the mobile app on the same account; the '
+      'desktop needs a WebRTC build to join them.',
+      {'feature': feature},
+    ),
+    actions: [
+      QChatDialogAction(label: tr(context, 'OK'), value: null, primary: true),
+    ],
   );
 }
 
@@ -834,7 +842,7 @@ class _AddContactBodyState extends State<_AddContactBody> {
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(
-            _error!,
+            tr(context, _error!),
             style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
           ),
         ],
@@ -993,7 +1001,7 @@ class _FriendRequestsBody extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   QChatButton(
-                    text: 'Accept',
+                    text: tr(context, 'Accept'),
                     primary: true,
                     height: 26,
                     width: 62,

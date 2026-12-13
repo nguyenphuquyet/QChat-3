@@ -32,9 +32,25 @@ class SettingsWindow extends StatefulWidget {
 }
 
 class _SettingsWindowState extends State<SettingsWindow> {
-  late QChatSettings _settings = widget.settings;
+  late QChatSettings _settings = _onlyVietnameseOrChinese(widget.settings);
   late String _panel = widget.initialPanel;
   final _scroll = ScrollController();
+
+  /// The desktop client ships Vietnamese and Chinese only. A settings file
+  /// saved before that rule (or by an English system locale) is mapped onto
+  /// Vietnamese so no window can end up in English.
+  static QChatSettings _onlyVietnameseOrChinese(QChatSettings value) {
+    QChatLanguage pick(QChatLanguage language) =>
+        language == QChatLanguage.chinese
+        ? QChatLanguage.chinese
+        : language == QChatLanguage.english
+        ? QChatLanguage.vietnamese
+        : language;
+    return value.copyWith(
+      language: pick(value.language),
+      translateTo: pick(value.translateTo),
+    );
+  }
 
   /// Account data answered by the main window over [QChatSettingsChannel].
   Map<String, dynamic> _profile = const {};
@@ -518,7 +534,7 @@ class _SettingsWindowState extends State<SettingsWindow> {
                     style: TextStyle(color: qchatMuted(context), fontSize: 10),
                   ),
                   Text(
-                    'Default',
+                    tr(context, 'Default'),
                     style: TextStyle(color: qchatMuted(context), fontSize: 10),
                   ),
                   Text(
@@ -540,10 +556,6 @@ class _SettingsWindowState extends State<SettingsWindow> {
             QChatMenuItem(
               label: tr(context, 'Automatic'),
               value: QChatLanguage.automatic,
-            ),
-            QChatMenuItem(
-              label: tr(context, 'English'),
-              value: QChatLanguage.english,
             ),
             QChatMenuItem(
               label: tr(context, 'Tiếng Việt'),
@@ -571,10 +583,6 @@ class _SettingsWindowState extends State<SettingsWindow> {
             QChatMenuItem(
               label: tr(context, 'Current language'),
               value: QChatLanguage.automatic,
-            ),
-            QChatMenuItem(
-              label: tr(context, 'English'),
-              value: QChatLanguage.english,
             ),
             QChatMenuItem(
               label: tr(context, 'Tiếng Việt'),
@@ -948,9 +956,9 @@ class _SettingsWindowState extends State<SettingsWindow> {
                 spacing: 22,
                 children: [
                   for (final label in [
-                    'Terms of Service',
-                    'Privacy Policy',
-                    'Send Feedback',
+                    tr(context, 'Terms of Service'),
+                    tr(context, 'Privacy Policy'),
+                    tr(context, 'Send Feedback'),
                   ])
                     QtLinkText(
                       text: label,
@@ -1108,7 +1116,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
           enabled: !_busy,
         ),
         const SizedBox(height: 10),
-        _ProfileLabel('About me'),
+        _ProfileLabel(tr(context, 'About me')),
         const SizedBox(height: 5),
         _SettingsField(
           controller: _bio,
@@ -1116,7 +1124,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
           enabled: !_busy,
         ),
         const SizedBox(height: 10),
-        _ProfileLabel('Region'),
+        _ProfileLabel(tr(context, 'Region')),
         const SizedBox(height: 5),
         _SettingsField(
           controller: _region,
@@ -1126,7 +1134,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         if (_error != null) ...[
           const SizedBox(height: 9),
           Text(
-            _error!,
+            tr(context, _error!),
             style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
           ),
         ],
@@ -1250,7 +1258,7 @@ class _PasswordChangerState extends State<_PasswordChanger> {
         if (_error != null) ...[
           const SizedBox(height: 9),
           Text(
-            _error!,
+            tr(context, _error!),
             style: const TextStyle(color: QChatColors.red, fontSize: 11.5),
           ),
         ],
@@ -1328,7 +1336,7 @@ class _DevicesListState extends State<_DevicesList> {
     }
     if (_rows.isEmpty) {
       return Text(
-        _error ?? tr(context, 'No other devices are signed in.'),
+        tr(context, _error ?? 'No other devices are signed in.'),
         style: TextStyle(color: qchatMuted(context), fontSize: 12.5),
       );
     }
@@ -1452,7 +1460,7 @@ class _BlockedListState extends State<_BlockedList> {
     }
     if (_rows.isEmpty) {
       return Text(
-        _error ?? tr(context, 'Nobody is blocked.'),
+        tr(context, _error ?? 'Nobody is blocked.'),
         style: TextStyle(color: qchatMuted(context), fontSize: 12.5),
       );
     }
