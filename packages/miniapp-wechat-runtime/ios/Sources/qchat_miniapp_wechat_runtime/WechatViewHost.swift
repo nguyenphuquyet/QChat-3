@@ -536,7 +536,15 @@ final class WechatViewHost: NSObject {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-        <style>html,body{margin:0;padding:0;background:\(bundle.pageBackground);touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}</style>
+        <style>html,body{margin:0;padding:0;background:\(bundle.pageBackground);touch-action:pan-x pan-y;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{width:0;height:0;display:none}
+        /* The base library sizes a scroll-view by probing it: `_checkIsAutoHeight` writes a random
+           `#wrap` height, reads `#content.offsetHeight`, then locks the wrapper to that value. With
+           `enable-flex` the shadow tree inherits `display:flex` and `align-items:stretch`, so the
+           content stretches to the probe and the probe reads its own random value back. A horizontal
+           strip then locks to a random height (observed 490-8700px) and every card stretches with it.
+           Opting the content out of the stretch keeps the wrapper measuring the cards themselves. */
+        wx-scroll-view[scroll-x] > div > div > div{align-self:flex-start!important}
+        </style>
         <script>
         window.useGlobalJSBridge = true;
         // `WAWebview.js` rewrites a local source to the historical
