@@ -114,6 +114,20 @@ internal class WechatViewHost(
     }
 
     /**
+     * Repaint the colour behind this page (`wx.setBackgroundColor`).
+     *
+     * WeChat paints the window background with it: the page's own content
+     * covers it, but a bounce or a page transition reveals it, which is what
+     * keeps a light/dark switch from flashing the previous theme.
+     */
+    fun setWindowBackground(color: Int) {
+        runOnMain {
+            val view = webView ?: return@runOnMain
+            view.setBackgroundColor(color)
+        }
+    }
+
+    /**
      * Keep this page's last frame on screen under the host loading while its
      * successor loads: it stays visible, stops taking touches, and sits above
      * the view that replaced it. The bridge parks or disposes it once the new

@@ -103,6 +103,19 @@ final class WechatViewHost: NSObject {
         }
     }
 
+    /// Repaint the colour behind this page (`wx.setBackgroundColor`).
+    ///
+    /// WeChat paints the window background with it: the page's own content
+    /// covers it, but a bounce or a page transition reveals it, which is what
+    /// keeps a light/dark switch from flashing the previous theme.
+    func setWindowBackground(_ color: UIColor) {
+        runOnMain { [weak self] in
+            guard let self, !self.disposed else { return }
+            self.webView?.backgroundColor = color
+            self.webView?.scrollView.backgroundColor = color
+        }
+    }
+
     /// Keep this page's last frame on screen under the host loading while its
     /// successor loads: it stays visible, stops taking touches, and sits above
     /// the view that replaced it. The bridge parks or disposes it once the new

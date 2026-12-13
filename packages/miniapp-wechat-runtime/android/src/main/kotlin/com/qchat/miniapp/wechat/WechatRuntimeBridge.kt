@@ -739,6 +739,12 @@ internal class WechatRuntimeBridge(
                 .put("errMsg", "getPermissionBytes:ok")
                 .put("data", JSONArray())
 
+            // The window background behind the page: what a bounce reveals and
+            // what a light/dark switch repaints (NOVAX calls it on every
+            // `onShow`). Both the container and every live page take it, so a
+            // page that is still on screen during a transition matches too.
+            "setBackgroundColor" -> setWindowBackground(args)
+
             // The media APIs answer asynchronously: the base library keeps the
             // callback, the system picker runs in a host-owned activity, and
             // the result resolves the callback through `invokeCallback`.
@@ -792,6 +798,35 @@ internal class WechatRuntimeBridge(
             // turns it into the `fail` callback.
             else -> JSONObject().put("errMsg", "$api:fail not supported")
         }
+    }
+
+    /**
+     * `wx.setBackgroundColor`: validate the literals the way WeChat does and
+     * repaint the container and every live page.
+     */
+    private fun setWindowBackground(args: JSONObject): JSONObject {
+        val color = windowColor(args.optString("backgroundColor"))
+            ?: return JSONObject().put("errMsg", "setBackgroundColor:fail invalid color")
+        val top = args.optString("backgroundColorTop")
+        val bottom = args.optString("backgroundColorBottom")
+        if (
+            (top.isNotEmpty() && windowColor(top) == null) ||
+            (bottom.isNotEmpty() && windowColor(bottom) == null)
+        ) {
+            return JSONObject().put("errMsg", "setBackgroundColor:fail invalid color")
+        }
+        runOnMain {
+            container?.setBackgroundColor(color)
+            for (view in views.values) view.setWindowBackground(color)
+        }
+        return JSONObject().put("errMsg", "setBackgroundColor:ok")
+    }
+
+    /** `#RGB` / `#RRGGBB` to ARGB, or null when the literal is not a colour. */
+    private fun windowColor(hex: String): Int? {
+        val digits = hex.trim().removePrefix("#")
+        if (!Regex("^([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$").matches(digits)) return null
+        return WechatViewHost.pageColor(hex.trim())
     }
 
     // ---- camera -------------------------------------------------------------
