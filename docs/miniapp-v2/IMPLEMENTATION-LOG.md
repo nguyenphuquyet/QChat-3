@@ -1925,13 +1925,18 @@ writes it into `__wxAppCode__` and `bundle.ts` emits the same document as
 `<route>.json`, so the view realm and the service realm agree.
 
 Bundles that were published before this change stay on the store, so the
-Android and iOS service hosts also spread the app-level map after
-`app-service.js` runs (`spreadAppComponentsScript` in
-`WechatServiceHost.kt` / `.swift`). The merge is idempotent — a route's own
-entry wins — so a new bundle is untouched and an old one is repaired at boot.
-The script mirrors `code-json.ts`; both were checked against the same inputs,
-including the relative-path rewrite (`components/nav-bar/index` reached from
-`pages/home/index` becomes `../../components/nav-bar/index`).
+Android and iOS service hosts also spread the app-level map into the code JSON
+(`appComponentsSeedScript` in `WechatServiceHost.kt` / `.swift`). It has to run
+*before* `app-service.js`: the base library reads `__wxAppCode__["<id>.json"]`
+while that file evaluates, so a patch applied afterwards never reaches the
+route (section 28). The seed creates `__wxAppCode__` when the host has not, and
+each route's key is an accessor whose setter merges the spread map, so the
+file's own `__wxAppCode__[key] = {}` lands as a merged document. The merge is
+idempotent — a route's own entry wins — so a new bundle is untouched and an
+old one is repaired at boot. The script mirrors `code-json.ts`; both were
+checked against the same inputs, including the relative-path rewrite
+(`components/nav-bar/index` reached from `pages/home/index` becomes
+`../../components/nav-bar/index`).
 
 Two packaging bugs surfaced while proving this against NOVAX:
 
@@ -1948,8 +1953,9 @@ Two packaging bugs surfaced while proving this against NOVAX:
 The proof is the compiled bundle, not a screenshot: booting the official
 `WAService.js` against NOVAX's real sources (DevTools `wcc`/`wcsc`,
 Base Library 2.25.3) reports component definitions for `nav-bar`, `x-icon`,
-`coin-logo`, `coin-row` and the page. The old store bundle, booted the same
-way, reports only the page.
+`coin-logo`, `coin-row` and the page. The old store bundle reports only the
+page until the seed of section 28 runs, and then the same set.
+
 ## 26. The service realm's `Symbol`: why every `emit` threw "Target is not iterable"
 
 Booting NOVAX under the Node service host logged
@@ -1994,3 +2000,40 @@ The API is now answered by the host instead of the generic failure branch:
 Booting NOVAX now produces no error logs at all: the service reports
 `nav-bar`, `x-icon`, `coin-logo`, `coin-row` and the page, and
 `appearance` holds `#F5F6F8` (the light theme's window colour).
+## 28. The app-level `usingComponents` seed must run before `app-service.js`
+
+Section 25's boot patch was in the wrong place. The Node harness never had that
+patch — it boots `app-service.js` from source, where `src/code-json.ts` had
+already merged the map — so nothing exercised the host snippet against a real
+old bundle. Booting the *published* NOVAX bundle (`.qchat/build/bundle`, raw
+`{}` page JSON) and then evaluating the exact Kotlin script produced the same
+result as no patch at all: the service reported `pages/home/index` and nothing
+else.
+
+Instrumenting `va()` in `WAService.js` — `var n = (t[e + ".json"] ||
+{}).usingComponents` — showed the call for `pages/home/index` happening while
+`Script.runInContext(app-service.js)` was still on the stack, with
+`t === window.__wxAppCode__` and the page's entry still `{}` even after the
+patch had run. The base library reads a route's code JSON during the service
+script's own evaluation, so anything that runs after `app-service.js` is too
+late.
+
+Seeding before `app-service.js` is not enough on its own. That file's preamble
+starts with `var __wxAppCode__ = __wxAppCode__ || {}` — so an object created
+earlier survives — but it then assigns `__wxAppCode__["<id>.json"] = {}` from
+`src/app-service.ts`, which would overwrite the seed. The seed therefore
+defines each route's key as an accessor whose setter merges the app-level map
+into whatever is assigned: the preamble's assignment lands as a merged
+document, and the base library's read sees the components. The merge stays
+idempotent, so a bundle built with `src/code-json.ts` is untouched.
+
+Both hosts now inject it before the Mini Program's service runs: a `<script>`
+before `<script src="appServiceUrl">` on Android, and an `evaluate` before
+`evaluate(appServiceSource, …)` on iOS. Two tests guard the timing without a
+device. `test/app-components-seed.test.ts` reads the script out of both host
+sources, boots a legacy bundle (its page JSON replaced by `{}`) and asserts
+that only the page is reported without the seed and every component with it;
+a second test fails if either host moves the seed after `app-service.js`. The
+same script, extracted from the Kotlin host, repairs the real published NOVAX
+v1.0.0 bundle: `nav-bar`, `x-icon`, `coin-logo`, `coin-row` and
+`pages/home/index`, with no error logs.

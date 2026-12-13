@@ -423,8 +423,8 @@ internal class WechatServiceHost(
               }
             })();
             </script>
+            <script>${appComponentsSeedScript()}</script>
             <script src="$appServiceUrl"></script>
-            <script>${spreadAppComponentsScript()}</script>
             </head>
             <body></body>
             </html>
@@ -432,7 +432,8 @@ internal class WechatServiceHost(
     }
 
     /**
-     * Spread `app.json`'s global `usingComponents` into every route's JSON.
+     * Seed every route's code JSON with `app.json`'s global `usingComponents`
+     * before the Mini Program's own service runs.
      *
      * Both realms resolve a page/component's components from
      * `__wxAppCode__["<id>.json"].usingComponents`, and WeChat's compiler
@@ -443,10 +444,21 @@ internal class WechatServiceHost(
      * `<x-icon>` there — never instantiates them: the service reports no
      * components and the view renders unknown tags with no data and no WXSS.
      *
-     * The merge is idempotent: a route's own entry wins, so a bundle that
-     * already carries the spread map is untouched.
+     * Timing is why this runs *before* `app-service.js` and not after it. The
+     * base library reads a route's JSON while `app-service.js` is still
+     * evaluating (`va()` in `WAService.js`), so a patch that runs afterwards is
+     * too late: the service then reports only the entry page. That file starts
+     * with `var __wxAppCode__ = __wxAppCode__ || {}`, so the object seeded here
+     * is the one it fills, and each route's key is an accessor whose setter
+     * merges the spread map into whatever the file writes. The file's own
+     * `__wxAppCode__[key] = {}` therefore lands as a merged document instead of
+     * an empty one.
+     *
+     * The merge is idempotent — a route's own entry wins — so a bundle built
+     * with `src/code-json.ts`, which already carries the spread map, is
+     * untouched.
      */
-    private fun spreadAppComponentsScript(): String {
+    private fun appComponentsSeedScript(): String {
         val using = bundle.usingComponents
         if (using == null || using.length() == 0) return ""
         val ids = JSONArray()
@@ -457,9 +469,12 @@ internal class WechatServiceHost(
               var app = ${WechatJson.scriptJson(using)};
               var ids = ${WechatJson.scriptJson(ids)};
               var code = window.__wxAppCode__;
-              if (!code || typeof code !== 'object') return;
-              // `usingComponents` paths in app.json resolve against the app
-              // root; a page needs the same target spelled from its own folder.
+              if (!code || typeof code !== 'object') {
+                code = {};
+                window.__wxAppCode__ = code;
+              }
+              // `usingComponents` paths in app.json resolve against the app root;
+              // a page needs the same target spelled from its own folder.
               function relative(id, spec) {
                 var dir = id.split('/');
                 dir.pop();
@@ -482,10 +497,8 @@ internal class WechatServiceHost(
                 if (rel === '') return './';
                 return rel.charAt(0) === '.' ? rel : './' + rel;
               }
-              for (var i = 0; i < ids.length; i++) {
-                var id = ids[i];
-                var doc = code[id + '.json'];
-                if (!doc || typeof doc !== 'object') continue;
+              function spread(doc, id) {
+                if (!doc || typeof doc !== 'object') doc = {};
                 var using = doc.usingComponents;
                 if (!using || typeof using !== 'object') {
                   using = {};
@@ -498,6 +511,19 @@ internal class WechatServiceHost(
                   var absolute = spec.charAt(0) === '/' || spec.indexOf('plugin://') === 0;
                   using[name] = absolute ? spec : relative(id, spec);
                 }
+                return doc;
+              }
+              for (var i = 0; i < ids.length; i++) {
+                (function (id) {
+                  var key = id + '.json';
+                  var doc = spread(code[key], id);
+                  Object.defineProperty(code, key, {
+                    configurable: true,
+                    enumerable: true,
+                    get: function () { return doc; },
+                    set: function (next) { doc = spread(next, id); }
+                  });
+                })(ids[i]);
               }
             })();
         """.trimIndent()
