@@ -3,7 +3,7 @@ import { test } from "node:test";
 import fs from "node:fs";
 import vm from "node:vm";
 import { compileApp, createServiceHost } from "../src/index.js";
-import { createComponentApp } from "./fixtures.js";
+import { createComponentApp, createGlobalComponentApp } from "./fixtures.js";
 import { baseLibrary, openEntryPage, skip, toolchain, waitFor } from "./helpers.js";
 
 const PAGE = "pages/index/index";
@@ -115,6 +115,65 @@ test(
           op[2].some((entry) => /my-comp/.test(String(entry.is ?? ""))),
         ),
         "component definition appears in the vdSyncBatch",
+      );
+    } finally {
+      host.dispose();
+      app.cleanup();
+    }
+  },
+);
+
+/**
+ * NOVAX declares `<nav-bar>`, `<x-icon>` and friends once in `app.json` and
+ * leaves every page JSON empty. Both realms resolve a route's components from
+ * `__wxAppCode__["<route>.json"].usingComponents`, so a page that does not
+ * inherit the app-level map reports none: the service then never instantiates
+ * the component and the view renders `<nav-bar>` as an unknown tag — its slot
+ * content inline at the top of the page, with no component WXSS and no data.
+ */
+test(
+  "inherits app.json usingComponents so a global component instantiates",
+  { skip },
+  async () => {
+    const app = createGlobalComponentApp();
+    const host = createServiceHost({
+      baseLibrary: baseLibrary!,
+      appRoot: app.root,
+      routes: app.routes,
+      entryRoute: PAGE,
+    });
+
+    try {
+      compileApp({ toolchain: toolchain!, appRoot: app.root });
+      host.boot();
+
+      const registered = JSON.parse(
+        String(
+          host.evaluate(
+            `JSON.stringify(__wxAppCode__[${JSON.stringify(`${PAGE}.json`)}] || {})`,
+          ),
+        ),
+      ) as { usingComponents?: Record<string, string> };
+      assert.equal(
+        registered.usingComponents?.["my-comp"],
+        `/${COMPONENT}`,
+        "page JSON carries the inherited app-level component",
+      );
+
+      openEntryPage(host, PAGE, 1);
+      const batch = await waitFor(() =>
+        host.publishSink.find((entry) => /vdSyncBatch$/.test(entry.event)),
+      );
+      const ops = (batch.payload as { data: unknown[] }).data;
+      const componentDefs = ops.filter(
+        (op): op is [number, unknown, Array<{ is?: string }>] =>
+          Array.isArray(op) && op[0] === 21,
+      );
+      assert.ok(
+        componentDefs.some((op) =>
+          op[2].some((entry) => /my-comp/.test(String(entry.is ?? ""))),
+        ),
+        "the service instantiates the app-level component",
       );
     } finally {
       host.dispose();

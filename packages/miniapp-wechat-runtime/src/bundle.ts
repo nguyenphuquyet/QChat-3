@@ -5,6 +5,10 @@ import type { WechatBaseLibrary, WechatToolchain } from "./toolchain.js";
 import { compileApp, normalizeTabBar, type CompiledApp } from "./compiler.js";
 import { buildAppServiceSource } from "./app-service.js";
 import {
+  resolveCodeJson,
+  type CodeJsonDocument,
+} from "./code-json.js";
+import {
   BUNDLE_EXTENSIONS,
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
@@ -119,29 +123,30 @@ function copyStaticAssets(appRoot: string, outDir: string): string[] {
 }
 
 /**
- * Copy the page/component `.json` documents the view runtime reads from
+ * Write the page/component `.json` documents the runtimes read from
  * `__wxAppCode__["<route>.json"]`.
  *
- * `WAWebview.js` resolves a page or component's `usingComponents` map from that
- * entry before it can instantiate `<nav-bar>` or the custom tab bar. The host
- * used to synthesise `{usingComponents:{}}`, so every custom component was
- * silently dropped even though its WXML/WXSS had been compiled.
+ * Both realms resolve a route's `usingComponents` from that entry before they
+ * can instantiate `<nav-bar>` or the custom tab bar, and a page inherits the
+ * app-level map. Writing the merged document (instead of copying the raw file)
+ * is what makes a component declared only in `app.json` reachable; see
+ * `code-json.ts`.
  */
-function copyCodeJson(
+function writeCodeJson(
   appRoot: string,
   outDir: string,
   ids: string[],
+  appJson: CodeJsonDocument,
 ): string[] {
-  const copied: string[] = [];
+  const written: string[] = [];
   for (const id of ids) {
-    const source = path.join(appRoot, `${id}.json`);
-    if (!fs.existsSync(source)) continue;
     const target = path.join(outDir, `${id}.json`);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(source, target);
-    copied.push(target);
+    const document = resolveCodeJson({ appRoot, id, app: appJson });
+    fs.writeFileSync(target, `${JSON.stringify(document, null, 2)}\n`);
+    written.push(target);
   }
-  return copied;
+  return written;
 }
 
 export function packageBundle(options: PackageBundleOptions): BundleResult {
@@ -150,6 +155,9 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
     options.outDir ?? path.join(appRoot, DEFAULT_BUNDLE_DIR),
   );
   fs.mkdirSync(outDir, { recursive: true });
+  const appJson = JSON.parse(
+    fs.readFileSync(path.join(appRoot, "app.json"), "utf8"),
+  ) as Record<string, unknown>;
 
   const compiled = compileApp({
     toolchain: options.toolchain,
@@ -169,9 +177,6 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
   const appServiceFile = path.join(outDir, "app-service.js");
   fs.writeFileSync(appServiceFile, appServiceSource);
 
-  const appJson = JSON.parse(
-    fs.readFileSync(path.join(appRoot, "app.json"), "utf8"),
-  ) as Record<string, unknown>;
   const entryPage = compiled.routes[0]!;
   const appConfig = {
     entryPagePath: entryPage,
@@ -189,10 +194,12 @@ export function packageBundle(options: PackageBundleOptions): BundleResult {
   const appConfigFile = path.join(outDir, "app-config.json");
   fs.writeFileSync(appConfigFile, JSON.stringify(appConfig, null, 2));
 
-  const codeJsonFiles = copyCodeJson(appRoot, outDir, [
-    ...compiled.routes,
-    ...compiled.components,
-  ]);
+  const codeJsonFiles = writeCodeJson(
+    appRoot,
+    outDir,
+    [...compiled.routes, ...compiled.components],
+    appJson,
+  );
   const staticAssetFiles = copyStaticAssets(appRoot, outDir);
 
   const artifacts: Record<string, FileDigest> = {};

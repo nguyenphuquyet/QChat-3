@@ -97,3 +97,39 @@ test("registers WXML and JSON without per-route .wxml files", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+/**
+ * A project that has already been built keeps a full bundle under `.qchat`
+ * (the Studio's build cache). That directory holds another copy of
+ * `app-service.js`, which is the assembled service itself: inlining it nests a
+ * whole bundle inside the next one and drags every stale page registration
+ * along. Generated artifacts are recognised by name, wherever they live.
+ */
+test("ignores build output and generated artifacts when collecting modules", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-skips-"));
+  try {
+    write(root, "app.json", JSON.stringify({ pages: [PAGE] }));
+    write(root, "app.wxml.js", "var $gwx = function () {};");
+    write(root, `${PAGE}.json`, "{}");
+    write(root, `${PAGE}.js`, "Page({});");
+    write(root, ".qchat/build/bundle/app-service.js", "STALE_CACHE_MARKER();");
+    write(root, "dist/app-service.js", "STALE_NESTED_MARKER();");
+    write(root, "vendor/legacy.wxss.js", "STALE_WXSS_MARKER();");
+
+    const source = buildAppServiceSource({
+      appRoot: root,
+      routes: [PAGE],
+      components: [],
+    });
+
+    assert.ok(!source.includes("STALE_CACHE_MARKER"), "build cache ignored");
+    assert.ok(!source.includes("STALE_NESTED_MARKER"), "nested bundle ignored");
+    assert.ok(!source.includes("STALE_WXSS_MARKER"), "compiled WXSS ignored");
+    assert.ok(
+      source.includes(`define(${JSON.stringify(`${PAGE}.js`)}`),
+      "user module still collected",
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

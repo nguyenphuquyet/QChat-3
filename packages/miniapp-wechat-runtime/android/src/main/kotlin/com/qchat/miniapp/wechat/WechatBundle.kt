@@ -27,6 +27,8 @@ internal data class WechatBundle(
     val components: List<String>,
     val window: JSONObject,
     val tabBar: JSONObject?,
+    /** `app.json`'s global `usingComponents`, inherited by every route. */
+    val usingComponents: JSONObject?,
 ) {
     fun file(name: String): File = File(rootDir, name)
 
@@ -283,6 +285,7 @@ internal data class WechatBundle(
                 components,
                 window,
                 tabBar,
+                appConfigJson?.optJSONObject("usingComponents"),
             )
             bundle.requireFile(APP_SERVICE)
             bundle.requireFile(WXML)
