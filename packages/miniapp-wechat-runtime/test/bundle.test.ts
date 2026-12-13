@@ -80,6 +80,9 @@ test(
       assert.match(appService, /require\("components\/my-comp\/my-comp\.js"\)/);
       assert.match(appService, /__wxAppCode__\["pages\/index\/index\.json"\]/);
       assert.match(appService, /"my-comp"/);
+      // The shipped bundle teaches `type="2d"` canvases to draw through the
+      // view; without it a canvas node has no surface in a two-WebView host.
+      assert.match(appService, /wx\.__qchatCanvasBridge = true/);
 
       const appConfig = JSON.parse(
         fs.readFileSync(path.join(result.outDir, "app-config.json"), "utf8"),

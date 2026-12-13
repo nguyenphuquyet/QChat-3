@@ -2094,3 +2094,79 @@ wx-scroll-view[scroll-x] > div > div > div { align-self: flex-start !important }
 so the wrapper always measures the cards. `test/view-host-layout.test.ts` reads
 the `<style>` block out of `WechatViewHost.kt` and `WechatViewHost.swift`,
 asserts both carry the guard, and fails if the two stylesheets drift apart.
+
+## 30. A `type="2d"` `<canvas>` has no surface in a two-WebView host
+
+With the scroll-view fixed, the NOVAX trade page laid out correctly and its
+`<canvas type="2d" id="kline">` stayed blank. The page is ordinary 2d code:
+
+```js
+wx.createSelectorQuery().select('#kline').fields({ node: true, size: true }).exec(res => {
+  const node = res[0].node
+  node.width = res[0].width * dpr; node.height = res[0].height * dpr
+  const ctx = node.getContext('2d'); ctx.scale(dpr, dpr); /* grid, candles, text */
+})
+```
+
+The node is built by the base library (`Av()` in `WAService.js`) and the choice
+is platform driven, so measuring the real service realm found the cause without
+guessing. Booted as `android`/`ios`, the resolved node is the internal `wA`
+class and `getContext('2d')` returns the **legacy `CanvasContext` (`dA`)** - the
+2d calls queue `{method, data}` actions that only a native canvas would draw.
+`Og` (MagicBrush) and `Vg` (Skia) need `NativeGlobal`, which does not exist in
+the presence of a WebView. Booted as `devtools`, `Av()` returns `ov`, which
+draws into a `<canvas>` in the **service** document - visible only where the
+service and the view share one document, as in the WeChat IDE. Booted as
+`windows`, `gv` needs `es.Z.getOffScreenCanvas` and no node is produced at all.
+
+QChat always runs the service and the page in two WebViews, so neither path can
+put a pixel on screen. What the view does support is the legacy action stream:
+`wx-canvas` listens for `canvasActionsChanged` and replays `{method, data}`
+actions onto its own `<canvas>` (`setWidth`/`setHeight`, `setFillStyle`,
+`fillPath`, `setFont`, transforms, shadows), then answers
+`wx.publish("onDrawCanvas", {errMsg, cid, canvasNumber})`. The base library
+publishes exactly that stream from `Fs()` when the platform is
+`devtools|windows|mac|mina` - that is how the IDE and desktop clients draw.
+
+So `src/canvas-bridge.ts` teaches `type="2d"` canvases to speak the stream the
+view already understands. It is service-side only, injected by
+`buildAppServiceSource()` ahead of every user module, so every host (Android,
+iOS, desktop, the Node probe) gets it with no host or view change:
+
+1. `wx.createSelectorQuery` gets its prototypes instrumented - the base library
+   returns a new object per call and puts `exec` on each prototype, so patching
+   one real query is what sticks (assigning `wx.createSelectorQuery` is
+   silently ignored: `wx` exposes its APIs through getters).
+2. `exec(callback)` runs the page's results through `mapResults()`, which
+   replaces `entry.node` with a shim that keeps `id`/`width`/`height`,
+   `createImage`, `createPath2D`, `requestAnimationFrame` and implements
+   `getContext('2d')` over the base library's own legacy encoder
+   (`wx.createCanvasContext`). Sizing the node emits `setWidth`/`setHeight`.
+3. Each task's recorded actions are published once as
+   `canvasActionsChanged` with `reserve: true` (the page clears and scales the
+   surface itself), addressed to the page's `__wxWebviewId__`, in the
+   `{data, options}` envelope the base library's own publish helper sends - a
+   view subscriber receives the inner `data`, and a bare object arrives as
+   `undefined`.
+
+Verification, end to end, on the real NOVAX bundle:
+
+- Node `createServiceHost` (official 2.25.3 `WAService.js`, bundle app-service
+  built by `buildAppServiceSource`) resolves the page's query to the shim and
+  publishes 3 batches / 858 actions for one chart paint:
+  `setWidth 1170`, `setHeight 1485`, `scale [3,3]`, `clearRect`, 198
+  `strokePath`, 183 `fillPath`, 27 `fillText`, 6 `setLineDash`.
+- The browser view harness replays that exact capture into the stock
+  `wx-canvas`: the canvas becomes 1170x1485, 89,939 pixels are painted in 422
+  colours (candle red `246,70,93`, green `14,203,129`, grid `234,236,239`), and
+  the view answers all three `onDrawCanvas` publishes with an empty `errMsg`.
+
+`test/canvas-bridge.test.ts` pins both halves: the assembled app-service
+installs the bridge before the first user module, and a VM world with the base
+library's query shape asserts the shimmed node, the sizing actions, the
+per-task batching, the envelope and the webview addressing. The packaged
+bundle test also asserts the shipped `app-service.js` carries the bridge.
+
+The fix reaches a phone after the Mini Program is re-packaged (the Studio build
+regenerates `app-service.js`) and reinstalled; the base library itself is
+untouched.
