@@ -1890,3 +1890,63 @@ now uses one host-owned page on both platforms, not a native map per OS:
 `wx.choosePoi` is still `fail not supported`: it is a plain POI list with no
 map, and pretending to choose a place would be worse than the honest failure.
 
+
+## 25. App-level `usingComponents`: components declared once in `app.json`
+
+A Mini Program may declare a component once, in `app.json`, instead of
+repeating it in every page. NOVAX does exactly that: `<nav-bar>`, `<x-icon>`,
+`<coin-logo>` and `<coin-row>` are in `app.json`, and every
+`pages/*/index.json` is `{}`. WeChat's compiler spreads the app-level map
+into each page while it builds (`spreadUsingComponent` in the DevTools'
+`getPageJSON.js`, and `wxappcodejson.js` for the service's copy). Our
+packager copied the raw file instead, so the entry the runtime reads,
+`__wxAppCode__["<id>.json"].usingComponents`, stayed empty.
+
+That entry is the only source both realms trust: `WAService.js` resolves a
+route's components with `(__wxAppCode__[e + ".json"] || {}).usingComponents`
+and `WAWebview.js` does the same while it recurses component dependencies.
+With an empty map the service reported no components, so:
+
+- `<nav-bar>` rendered as an unknown tag. Its slot children (the title, the
+  balance) were laid out inline at the top of the page, above the status bar,
+  with no `.nb` stylesheet and no `top`/`bar`/`total` data.
+- `<x-icon>` was invisible: its `.ic` mask lives in the component WXSS that
+  never applied, so the action grid showed empty grey squares.
+- `<coin-logo>` and `<coin-row>` stayed empty, so price cards and the coin
+  list collapsed to blank boxes.
+- `custom-tab-bar` kept working, which pinned the blame on the map rather than
+  on the bundle: the framework instantiates that one itself.
+
+`src/code-json.ts` now produces the document a route publishes: the
+app-level `usingComponents` and `componentPlaceholder` first, the route's
+own entries second, and a relative app-level path rewritten from the project
+root to the declaring file, exactly like the DevTools spread. `app-service.ts`
+writes it into `__wxAppCode__` and `bundle.ts` emits the same document as
+`<route>.json`, so the view realm and the service realm agree.
+
+Bundles that were published before this change stay on the store, so the
+Android and iOS service hosts also spread the app-level map after
+`app-service.js` runs (`spreadAppComponentsScript` in
+`WechatServiceHost.kt` / `.swift`). The merge is idempotent — a route's own
+entry wins — so a new bundle is untouched and an old one is repaired at boot.
+The script mirrors `code-json.ts`; both were checked against the same inputs,
+including the relative-path rewrite (`components/nav-bar/index` reached from
+`pages/home/index` becomes `../../components/nav-bar/index`).
+
+Two packaging bugs surfaced while proving this against NOVAX:
+
+- `collectAppServiceModules` scanned the Studio's `.qchat` build cache and
+  inlined the previous `app-service.js` into the next one, nesting a whole
+  bundle inside itself. Generated artifacts are now recognised by name wherever
+  they live, and `.qchat` / `.qchat-bundle` are never scanned.
+- The Node service host handed the base library Node's own typed arrays. The
+  bundled core-js patches them in place (`TypedArray.prototype.constructor`),
+  so a second service host in the same process threw "Cannot redefine property:
+  constructor" while still booting `WAService.js`. A vm context owns its own
+  intrinsics, as a page does on a device; the host no longer overrides them.
+
+The proof is the compiled bundle, not a screenshot: booting the official
+`WAService.js` against NOVAX's real sources (DevTools `wcc`/`wcsc`,
+Base Library 2.25.3) reports component definitions for `nav-bar`, `x-icon`,
+`coin-logo`, `coin-row` and the page. The old store bundle, booted the same
+way, reports only the page.
