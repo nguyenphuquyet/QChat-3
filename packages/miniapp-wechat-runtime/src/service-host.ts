@@ -813,16 +813,14 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     Symbol,
     Reflect,
     Proxy,
-    ArrayBuffer,
-    Uint8Array,
-    Int8Array,
-    Uint16Array,
-    Int16Array,
-    Uint32Array,
-    Int32Array,
-    Float32Array,
-    Float64Array,
-    DataView,
+    // `ArrayBuffer`, the typed arrays and `DataView` are deliberately absent:
+    // a vm context already has its own, and the base library's core-js bundle
+    // patches them in place (`TypedArray.prototype.constructor`,
+    // `BYTES_PER_ELEMENT`, the typed-array tag). Handing it the host realm's
+    // constructors made those patches land on Node's own intrinsics, so the
+    // second service host in one process threw
+    // `TypeError: Cannot redefine property: constructor` while still booting
+    // `WAService.js` — a real device always sees the context's own intrinsics.
     TextEncoder,
     TextDecoder,
     URL,

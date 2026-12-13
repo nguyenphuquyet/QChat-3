@@ -13,6 +13,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
 import java.io.ByteArrayInputStream
 
 /**
@@ -423,9 +424,82 @@ internal class WechatServiceHost(
             })();
             </script>
             <script src="$appServiceUrl"></script>
+            <script>${spreadAppComponentsScript()}</script>
             </head>
             <body></body>
             </html>
+        """.trimIndent()
+    }
+
+    /**
+     * Spread `app.json`'s global `usingComponents` into every route's JSON.
+     *
+     * Both realms resolve a page/component's components from
+     * `__wxAppCode__["<id>.json"].usingComponents`, and WeChat's compiler
+     * spreads the app-level map into each file (`spreadUsingComponent` in
+     * DevTools' `getPageJSON.js`). Packages built before `src/code-json.ts`
+     * shipped carry the raw page JSON, so a Mini Program that declares its
+     * components once in `app.json` — NOVAX declares `<nav-bar>` and
+     * `<x-icon>` there — never instantiates them: the service reports no
+     * components and the view renders unknown tags with no data and no WXSS.
+     *
+     * The merge is idempotent: a route's own entry wins, so a bundle that
+     * already carries the spread map is untouched.
+     */
+    private fun spreadAppComponentsScript(): String {
+        val using = bundle.usingComponents
+        if (using == null || using.length() == 0) return ""
+        val ids = JSONArray()
+        for (route in bundle.pages) ids.put(route)
+        for (component in bundle.components) ids.put(component)
+        return """
+            (function () {
+              var app = ${WechatJson.scriptJson(using)};
+              var ids = ${WechatJson.scriptJson(ids)};
+              var code = window.__wxAppCode__;
+              if (!code || typeof code !== 'object') return;
+              // `usingComponents` paths in app.json resolve against the app
+              // root; a page needs the same target spelled from its own folder.
+              function relative(id, spec) {
+                var dir = id.split('/');
+                dir.pop();
+                var parts = spec.split('/');
+                var target = [];
+                for (var i = 0; i < parts.length; i++) {
+                  var part = parts[i];
+                  if (part === '' || part === '.') continue;
+                  if (part === '..') { target.pop(); continue; }
+                  target.push(part);
+                }
+                var common = 0;
+                while (common < dir.length && common < target.length && dir[common] === target[common]) {
+                  common++;
+                }
+                var out = [];
+                for (var i = common; i < dir.length; i++) out.push('..');
+                for (var i = common; i < target.length; i++) out.push(target[i]);
+                var rel = out.join('/');
+                if (rel === '') return './';
+                return rel.charAt(0) === '.' ? rel : './' + rel;
+              }
+              for (var i = 0; i < ids.length; i++) {
+                var id = ids[i];
+                var doc = code[id + '.json'];
+                if (!doc || typeof doc !== 'object') continue;
+                var using = doc.usingComponents;
+                if (!using || typeof using !== 'object') {
+                  using = {};
+                  doc.usingComponents = using;
+                }
+                for (var name in app) {
+                  if (!Object.prototype.hasOwnProperty.call(app, name)) continue;
+                  if (Object.prototype.hasOwnProperty.call(using, name)) continue;
+                  var spec = String(app[name]);
+                  var absolute = spec.charAt(0) === '/' || spec.indexOf('plugin://') === 0;
+                  using[name] = absolute ? spec : relative(id, spec);
+                }
+              }
+            })();
         """.trimIndent()
     }
 

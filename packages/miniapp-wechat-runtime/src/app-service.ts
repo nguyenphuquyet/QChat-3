@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { resolveCodeJson } from "./code-json.js";
 
 /**
  * Assemble the official app-service bundle the native logic layer evaluates
@@ -39,12 +40,31 @@ function wrapModule(name: string, code: string): string {
 
 /** Artifacts emitted by this package that must never be treated as source. */
 function isGeneratedArtifact(rel: string): boolean {
+  const name = rel.split("/").pop() ?? rel;
   return (
     /\.wxss\.js$/i.test(rel) ||
     /\.wxml\.js$/i.test(rel) ||
     /\.js\.map$/i.test(rel) ||
-    rel === "app-service.js" ||
-    rel === "wxss.comm.js"
+    // A previous bundle can live anywhere under the project (the IDE builds
+    // into `.qchat/build`, a standalone build may use any `outDir`). Its
+    // `app-service.js` is a copy of the assembled service, so inlining it
+    // would nest one bundle inside the next and grow without bound.
+    name === "app-service.js" ||
+    name === "wxss.comm.js"
+  );
+}
+
+/**
+ * Directories that are never user source: package managers, VCS metadata and
+ * the Studio's own build/metadata directory (`.qchat`, and the default
+ * `<appRoot>/.qchat-bundle`).
+ */
+function isIgnoredDirectory(name: string): boolean {
+  return (
+    name === "node_modules" ||
+    name === ".git" ||
+    name === ".qchat" ||
+    name === ".qchat-bundle"
   );
 }
 
@@ -65,13 +85,7 @@ export function collectAppServiceModules(
     const dirAbs = path.join(appRoot, dirRel);
     if (excluded.has(path.resolve(dirAbs))) return;
     for (const entry of fs.readdirSync(dirAbs, { withFileTypes: true })) {
-      if (
-        entry.name === "node_modules" ||
-        entry.name === ".git" ||
-        entry.name === ".DS_Store"
-      ) {
-        continue;
-      }
+      if (isIgnoredDirectory(entry.name)) continue;
       const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
         walk(rel);
@@ -101,6 +115,7 @@ export function buildAppServiceSource(
   const wxmlSource = fs.readFileSync(wxmlFile, "utf8");
   const jsFiles = collectAppServiceModules(appRoot, options.excludeDirs);
   const jsSet = new Set(jsFiles);
+  const appJson = readJson(path.join(appRoot, "app.json")) ?? {};
 
   const parts: string[] = [
     "var __wxAppData = __wxAppData || {};",
@@ -131,9 +146,9 @@ export function buildAppServiceSource(
   }
 
   for (const file of [...options.routes, ...options.components]) {
-    const json = readJson(path.join(appRoot, `${file}.json`)) ?? {
-      usingComponents: {},
-    };
+    // `usingComponents` is resolved from this entry by both realms, so it
+    // carries the app-level map the route inherits (see `code-json.ts`).
+    const json = resolveCodeJson({ appRoot, id: file, app: appJson });
     parts.push(
       `__wxAppCode__[${JSON.stringify(`${file}.json`)}] = ${JSON.stringify(json)};`,
     );

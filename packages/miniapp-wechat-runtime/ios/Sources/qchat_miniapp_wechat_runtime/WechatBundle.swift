@@ -31,6 +31,8 @@ struct WechatBundle {
     let components: [String]
     let window: [String: Any]
     let tabBar: [String: Any]?
+    /// `app.json`'s global `usingComponents`, inherited by every route.
+    let usingComponents: [String: Any]?
 
     func file(_ name: String) -> URL {
         rootDir.appendingPathComponent(name)
@@ -258,7 +260,8 @@ struct WechatBundle {
             pages: pages,
             components: components,
             window: window,
-            tabBar: tabBar
+            tabBar: tabBar,
+            usingComponents: readAppConfig(rootDir: rootDir)?["usingComponents"] as? [String: Any]
         )
         _ = try bundle.requireFile(appService)
         _ = try bundle.requireFile(wxml)

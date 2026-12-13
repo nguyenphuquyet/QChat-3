@@ -6,3 +6,4 @@ export * from "./view-host-protocol.js";
 export * from "./bundle-format.js";
 export * from "./bundle.js";
 export * from "./bundle-archive.js";
+export * from "./code-json.js";

@@ -239,6 +239,61 @@ export function createComponentApp(): ProbeApp {
   };
 }
 
+/**
+ * A page whose custom component is declared only in `app.json`, the way NOVAX
+ * declares `<nav-bar>` and `<x-icon>`. The page JSON stays empty, so the
+ * component reaches the service only when the app-level `usingComponents` map
+ * is inherited by the page.
+ */
+export function createGlobalComponentApp(): ProbeApp {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-global-"));
+  const page = "pages/index/index";
+  const component = "components/my-comp/my-comp";
+
+  write(
+    root,
+    "app.json",
+    JSON.stringify({
+      pages: [page],
+      window: { navigationBarTitleText: "Global" },
+      usingComponents: { "my-comp": `/${component}` },
+    }),
+  );
+  write(root, "app.js", "App({});");
+  write(root, "app.wxss", "");
+  write(root, `${page}.json`, "{}");
+  write(root, `${page}.js`, 'Page({ data: { n: 7 } });');
+  write(root, `${page}.wxml`, '<my-comp n="{{ n }}" />');
+  write(root, `${page}.wxss`, ".page { color: red; }\n");
+
+  write(root, `${component}.json`, JSON.stringify({ component: true }));
+  write(
+    root,
+    `${component}.js`,
+    [
+      "Component({",
+      "  properties: { n: Number },",
+      '  data: { prefix: "comp" },',
+      "});",
+      "",
+    ].join("\n"),
+  );
+  write(
+    root,
+    `${component}.wxml`,
+    '<view class="comp">{{ prefix }} n={{ n }}</view>',
+  );
+  write(root, `${component}.wxss`, ".comp { color: blue; }\n");
+
+  return {
+    root,
+    routes: [page],
+    cleanup() {
+      fs.rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
 /** A `tabBar.custom: true` app with an image asset, like `hoa-novel`. */
 export function createTabBarApp(): ProbeApp {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "qchat-wechat-tabbar-"));
