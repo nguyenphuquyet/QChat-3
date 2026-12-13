@@ -11,6 +11,8 @@ import '../../data/qchat_models.dart';
 import '../contacts/contacts_page.dart';
 import '../../core/localization/strings.dart';
 import 'call_record.dart';
+import 'emoji_text.dart';
+import 'wechat_emoji.dart';
 
 /// Text for a message when it is quoted (reply bar, reply block in a bubble).
 /// Calls and recalled messages must never leak their raw payload or the
@@ -238,7 +240,9 @@ class _ConversationTileState extends State<_ConversationTile> {
                         Expanded(
                           child: Text(
                             chat.callPreview == null
-                                ? trPreview(context, chat.preview)
+                                ? emojiPlainText(
+                                    trPreview(context, chat.preview),
+                                  )
                                 : callRecordPreview(context, chat.callPreview!),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -298,11 +302,12 @@ class ChatPane extends StatefulWidget {
 
 class _ChatPaneState extends State<ChatPane> {
   final _scroll = ScrollController();
-  final _text = TextEditingController();
+  final _text = EmojiTextEditingController();
   final _fieldFocus = FocusNode();
   String _lastChatId = '';
   int _lastMessageCount = 0;
   QChatMessage? _replyTo;
+  bool _emojiOpen = false;
 
   @override
   void dispose() {
@@ -330,7 +335,10 @@ class _ChatPaneState extends State<ChatPane> {
     if (chat == null) return;
     widget.model.sendMessage(chat.id, text, replyToId: _replyTo?.id ?? '');
     _text.clear();
-    setState(() => _replyTo = null);
+    setState(() {
+      _replyTo = null;
+      _emojiOpen = false;
+    });
     _fieldFocus.requestFocus();
     _scrollToBottom();
   }
@@ -780,40 +788,19 @@ class _ChatPaneState extends State<ChatPane> {
     );
   }
 
-  Future<void> _emojiMenu(BuildContext context, GlobalKey anchor) async {
-    final value = await showQChatMenu<int>(
-      context,
-      anchorKey: anchor,
-      width: 300,
-      itemHeight: 52,
-      items: [
-        for (var i = 1; i <= 24; i++)
-          QChatMenuItem(
-            label: switch (i % 4) {
-              0 => '😄',
-              1 => '🌷',
-              2 => '✨',
-              _ => '🐱',
-            },
-            value: i,
-            trailing: Image.asset(
-              'assets/emoji/wechat/${i.toString().padLeft(3, '0')}.png',
-              width: 26,
-              height: 26,
-            ),
-          ),
-      ],
-    );
-    if (value == null || !context.mounted) return;
-    final current = _text.text;
-    const emoji = ['😄', '🌷', '✨', '🐱'];
-    final insert = emoji[value % emoji.length];
+  /// Inserts a WeChat emoji code (`[微笑]`) at the carets, the same token the
+  /// phone writes, so both clients draw the same picture from the bundle.
+  void _insertEmoji(WeChatEmoji emoji) {
+    final value = _text.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final token = emoji.token;
     _text.value = TextEditingValue(
-      text: '$current$insert',
-      selection: TextSelection.collapsed(
-        offset: current.length + insert.length,
-      ),
+      text: value.text.replaceRange(start, end, token),
+      selection: TextSelection.collapsed(offset: start + token.length),
     );
+    _fieldFocus.requestFocus();
     setState(() {});
   }
 
@@ -847,6 +834,7 @@ class _ChatPaneState extends State<ChatPane> {
       _lastChatId = chat.id;
       _lastMessageCount = chat.messages.length;
       _replyTo = null;
+      _emojiOpen = false;
       _scrollToBottom();
     } else if (_lastMessageCount != chat.messages.length) {
       _lastMessageCount = chat.messages.length;
@@ -949,7 +937,7 @@ class _ChatPaneState extends State<ChatPane> {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
+                        QChatEmojiText(
                           _messageSummary(context, reply),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1017,7 +1005,8 @@ class _ChatPaneState extends State<ChatPane> {
                 _ComposerToolbar(
                   canSend: _text.text.trim().isNotEmpty,
                   onSend: _send,
-                  onEmoji: (key) => _emojiMenu(context, key),
+                  emojiOpen: _emojiOpen,
+                  onEmoji: () => setState(() => _emojiOpen = !_emojiOpen),
                   onSticker: () => _openStickers(context, chat.id),
                   onImage: () => _pickAttachment(image: true),
                   onFile: () => _pickAttachment(image: false),
@@ -1032,6 +1021,11 @@ class _ChatPaneState extends State<ChatPane> {
             ),
           ),
         ),
+        if (_emojiOpen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: _EmojiPanel(onPick: _insertEmoji),
+          ),
       ],
     );
   }
@@ -1410,7 +1404,7 @@ class _ChatBubble extends StatelessWidget {
                     left: BorderSide(color: QChatColors.green, width: 2),
                   ),
                 ),
-                child: Text(
+                child: QChatEmojiText(
                   reply,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1422,7 +1416,7 @@ class _ChatBubble extends StatelessWidget {
                   ),
                 ),
               ),
-            Text(
+            QChatEmojiText(
               message.recalled ? tr(context, 'Message recalled') : message.text,
               style: TextStyle(
                 color: message.recalled
@@ -1614,7 +1608,7 @@ class _SystemMessage extends StatelessWidget {
           color: qchatFill(context),
           borderRadius: BorderRadius.circular(4),
         ),
-        child: Text(
+        child: QChatEmojiText(
           text,
           textAlign: TextAlign.center,
           style: TextStyle(color: qchatMuted(context), fontSize: 11),
@@ -1708,6 +1702,7 @@ class _ComposerToolbar extends StatelessWidget {
   const _ComposerToolbar({
     required this.canSend,
     required this.onSend,
+    required this.emojiOpen,
     required this.onEmoji,
     required this.onSticker,
     required this.onImage,
@@ -1717,7 +1712,8 @@ class _ComposerToolbar extends StatelessWidget {
 
   final bool canSend;
   final VoidCallback onSend;
-  final ValueChanged<GlobalKey> onEmoji;
+  final bool emojiOpen;
+  final VoidCallback onEmoji;
   final VoidCallback onSticker;
   final VoidCallback onImage;
   final VoidCallback onFile;
@@ -1731,16 +1727,11 @@ class _ComposerToolbar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 7),
         child: Row(
           children: [
-            Builder(
-              builder: (context) {
-                final key = GlobalKey();
-                return QChatIconButton(
-                  key: key,
-                  icon: 'smile',
-                  tooltip: tr(context, 'Emoji'),
-                  onTap: () => onEmoji(key),
-                );
-              },
+            QChatIconButton(
+              icon: 'smile',
+              tooltip: tr(context, 'Emoji'),
+              color: emojiOpen ? QChatColors.green : null,
+              onTap: onEmoji,
             ),
             QChatIconButton(
               icon: 'sticker',
@@ -1774,6 +1765,82 @@ class _ComposerToolbar extends StatelessWidget {
             ),
             const SizedBox(width: 3),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The WeChat emoji shelf under the composer: a grid of the bundled pictures.
+class _EmojiPanel extends StatefulWidget {
+  const _EmojiPanel({required this.onPick});
+  final ValueChanged<WeChatEmoji> onPick;
+
+  @override
+  State<_EmojiPanel> createState() => _EmojiPanelState();
+}
+
+class _EmojiPanelState extends State<_EmojiPanel> {
+  final _scroll = ScrollController();
+  int _hover = -1;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = qchatDark(context);
+    return Container(
+      height: 196,
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xff232323) : QChatColors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: qchatLine(context).withValues(alpha: .9),
+          width: .7,
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+      child: CupertinoScrollbar(
+        controller: _scroll,
+        child: GridView.builder(
+          controller: _scroll,
+          primary: false,
+          padding: const EdgeInsets.only(right: 4),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 38,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+          ),
+          itemCount: wechatEmojiSet.length,
+          itemBuilder: (context, index) {
+            final emoji = wechatEmojiSet[index];
+            return MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => setState(() => _hover = index),
+              onExit: (_) => setState(() => _hover = -1),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onPick(emoji),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 80),
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: _hover == index ? qchatHover(context) : null,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Image.asset(
+                    emoji.asset,
+                    filterQuality: FilterQuality.medium,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -2227,7 +2294,7 @@ class _ChatSearchBodyState extends State<_ChatSearchBody> {
                             ],
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          QChatEmojiText(
                             message.text,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
