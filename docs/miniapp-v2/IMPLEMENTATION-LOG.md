@@ -2217,3 +2217,60 @@ behaviour the platform does not have.
 The fix reaches a phone after the Studio re-packages the Mini Program (which
 regenerates `app.wxml.js` from the edited WXML) and it is reinstalled; the
 runtime, the base library and the compiler are untouched.
+
+## 32. `wx.showToast` / `wx.showLoading` / `wx.showModal` inside the page
+
+With Enter searching, the next report was that placing an order still looked
+dead: tap Buy, nothing happens, no message. The order really was rejected -
+the account had no USDT - but the reason travelled through `wx.showToast`,
+which neither host implemented. The dispatcher fell through to
+`fail not supported`, the base library turned that into the `fail` callback,
+and NOVAX only listens to `success`. Every result the app reports was
+invisible for the same reason: orders placed, orders rejected, copy results,
+the reset confirmation.
+
+WeChat draws toasts and dialogs in native views **above** the page. A QChat
+Mini Program is a WebView inside the Flutter app; there is no native layer
+between the page and the host that the runtime owns, and adding one would
+mean a second platform view whose lifetime has to track every page. So the
+overlay is part of the page document: a fixed `#qchat-ui` element appended to
+`document.body`, styled in plain CSS with QChat colours, driven by
+`window.__qchatUI` (`toast`, `hideToast`, `loading`, `hideLoading`, `modal`).
+The stylesheet lives in the same `<style>` block as the page reset and is
+byte-identical between Android and iOS; `test/ui-layer.test.ts` pins that,
+next to the existing style-parity test.
+
+`wx.showModal` is the only one that needs an answer. The native host resolves
+it in two steps:
+
+1. `showModal` returns `null` to the base library, which keeps the caller's
+   `success` callback pending - the same trick the camera and media APIs use.
+2. The drawn card's buttons call `window.WeixinJSBridge.invoke('__qchatDialog',
+   {callback, confirm, cancel})`, a private API on the existing bridge, so no
+   new `@JavascriptInterface` / `WKScriptMessageHandler` case and no `Listener`
+   change is needed. The dispatcher answers that id with
+   `{errMsg:'showModal:ok', confirm, cancel}` in the **service** realm - the
+   dialog was opened by page logic, so the id belongs to the service callback
+   table, not the view's.
+
+The overlay follows the app's theme: `wx.setBackgroundColor` stores the
+luminance of the colour NOVAX reports on every `onShow`, and `data-theme` on
+`#qchat-ui` picks the light or dark card. Defaults are Vietnamese (Huỷ / Đồng ý), and `confirmColor` / `cancelColor` from the caller win when present.
+
+The Node co-simulation host has no document, so it records the calls on
+`host.overlays` and answers `showModal` as cancelled (`confirm: false,
+cancel: true`) - nobody can tap in a headless realm, and leaving the callback
+pending would hang the page logic a test is driving.
+
+Also in this change: every remaining NOVAX input (Trade price and amount,
+Funds amount and address, Transfer, Convert, wallet edit) now binds
+`bindconfirm` next to `bindinput` with `confirm-type="done"`, so the keyboard's
+done key commits the value and closes the keyboard instead of doing nothing -
+the same missing binding §31 found on the Market search.
+
+Verification: `pnpm --filter @qchat/miniapp-wechat-runtime test` (57 tests) and
+`typecheck`; the NOVAX WXML recompiles with the installed `wcc`. The Kotlin
+and Swift cannot be compiled in this workspace (no Android SDK, no macOS
+toolchain), so the two hosts are kept honest by the source-level parity test.
+Toasts reach a phone only in a new QChat APK; the input bindings reach it
+after the Studio re-packages NOVAX.

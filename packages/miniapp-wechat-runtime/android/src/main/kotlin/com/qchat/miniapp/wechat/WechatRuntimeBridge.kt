@@ -169,6 +169,13 @@ internal class WechatRuntimeBridge(
      */
     private val retiring = ArrayList<Retiring>()
     private var nextWebviewId = 2
+    /**
+     * Whether the page background the Mini Program last set is dark, so the
+     * host's own toasts and dialogs can follow the app's theme instead of
+     * assuming a light page. Updated by `wx.setBackgroundColor`, which NOVAX
+     * calls on every `onShow` with the colour of the current theme.
+     */
+    private var overlayDark = false
     // Written on the main thread; read by network worker threads publishing a
     // task's state, so it must be volatile.
     @Volatile
@@ -745,6 +752,43 @@ internal class WechatRuntimeBridge(
             // page that is still on screen during a transition matches too.
             "setBackgroundColor" -> setWindowBackground(args)
 
+            // `wx.showToast` / `wx.showLoading` / `wx.showModal` are native
+            // sheets in WeChat. This host has no native layer above the page,
+            // so `__qchatUI` draws them inside the page. Answering `ok` without
+            // drawing anything made every result NOVAX reports - an order placed,
+            // an order rejected for an insufficient balance - look like a dead
+            // button.
+            "showToast", "hideToast", "showLoading", "hideLoading" ->
+                overlay(api, args, view)
+
+            "showModal" -> {
+                val target = view ?: topView()
+                if (target == null) {
+                    JSONObject().put("errMsg", "showModal:fail no page")
+                } else {
+                    // `null` keeps the base library's callback: the overlay
+                    // answers it through `__qchatDialog` once the user chooses.
+                    target.ui("modal", overlayOptions(args, callbackId))
+                    null
+                }
+            }
+
+            // The overlay's answer to `wx.showModal`, sent with the callback id
+            // `showModal` handed it. This is what resolves the caller's
+            // `success` callback with `confirm` / `cancel`.
+            "__qchatDialog" -> {
+                val callback = args.optString("callback")
+                val result = JSONObject()
+                    .put("errMsg", "showModal:ok")
+                    .put("confirm", args.optBoolean("confirm"))
+                    .put("cancel", args.optBoolean("cancel"))
+                // The dialogue was opened by `wx.showModal` in the service
+                // realm, so the id it carries belongs to the service's callback
+                // table - not to the view that drew the overlay.
+                if (callback.isNotEmpty()) service?.invokeCallback(callback, result)
+                JSONObject().put("errMsg", "__qchatDialog:ok")
+            }
+
             // The media APIs answer asynchronously: the base library keeps the
             // callback, the system picker runs in a host-owned activity, and
             // the result resolves the callback through `invokeCallback`.
@@ -819,7 +863,63 @@ internal class WechatRuntimeBridge(
             container?.setBackgroundColor(color)
             for (view in views.values) view.setWindowBackground(color)
         }
+        // The host's own toasts and dialogs follow the app's theme.
+        overlayDark = luminance(color) < 0.5
         return JSONObject().put("errMsg", "setBackgroundColor:ok")
+    }
+
+    /** Relative luminance of an ARGB colour, 0 (black) to 1 (white). */
+    private fun luminance(color: Int): Double {
+        fun channel(value: Int): Double {
+            val channel = value / 255.0
+            return if (channel <= 0.03928) channel / 12.92 else Math.pow((channel + 0.055) / 1.055, 2.4)
+        }
+        val red = channel(android.graphics.Color.red(color))
+        val green = channel(android.graphics.Color.green(color))
+        val blue = channel(android.graphics.Color.blue(color))
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    // ---- host overlays (toast, loading, modal) ------------------------------
+
+    /**
+     * `wx.showToast` / `wx.showLoading` and their hide calls: draw on the page
+     * that asked, or on the page on top when the service asked, and answer `ok`.
+     */
+    private fun overlay(api: String, args: JSONObject, view: WechatViewHost?): JSONObject {
+        val method = when (api) {
+            "showToast" -> "toast"
+            "hideToast" -> "hideToast"
+            "showLoading" -> "loading"
+            else -> "hideLoading"
+        }
+        (view ?: topView())?.ui(method, overlayOptions(args, null))
+        return JSONObject().put("errMsg", "$api:ok")
+    }
+
+    /**
+     * The subset of a `wx.showToast` / `wx.showModal` argument object the
+     * overlay understands, plus the callback id a dialog answers with.
+     */
+    private fun overlayOptions(args: JSONObject, callbackId: String?): JSONObject {
+        val options = JSONObject()
+        for (key in listOf(
+            "title",
+            "content",
+            "cancelText",
+            "confirmText",
+            "cancelColor",
+            "confirmColor",
+        )) {
+            val value = args.opt(key)
+            if (value != null && value != JSONObject.NULL) options.put(key, value)
+        }
+        if (args.has("duration")) options.put("duration", args.opt("duration"))
+        if (args.has("mask")) options.put("mask", args.optBoolean("mask"))
+        if (args.has("showCancel")) options.put("showCancel", args.optBoolean("showCancel"))
+        if (callbackId != null) options.put("callback", callbackId)
+        options.put("dark", overlayDark)
+        return options
     }
 
     /** `#RGB` / `#RRGGBB` to ARGB, or null when the literal is not a colour. */

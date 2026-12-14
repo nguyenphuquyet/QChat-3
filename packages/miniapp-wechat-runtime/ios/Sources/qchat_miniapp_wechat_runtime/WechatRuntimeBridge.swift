@@ -153,6 +153,11 @@ final class WechatRuntimeBridge: NSObject {
     /// incoming page paints. Main thread only.
     private var retiring: [(view: WechatViewHost, webviewId: Int)] = []
     private var nextWebviewId = 2
+    /// Whether the page background the Mini Program last set is dark, so the
+    /// host's own toasts and dialogs can follow the app's theme instead of
+    /// assuming a light page. Updated by `wx.setBackgroundColor`, which NOVAX
+    /// calls on every `onShow` with the colour of the current theme.
+    private var overlayDark = false
     private var launched = false
     private var disposed = false
     /// The interactive edge-back gesture, installed on the page container.
@@ -585,6 +590,14 @@ final class WechatRuntimeBridge: NSObject {
         return view
     }
 
+    /// The page on top of the stack, i.e. the one the keyboard belongs to.
+    private func topView() -> WechatViewHost? {
+        lock.lock()
+        let id = stack.last?.webviewId ?? 0
+        lock.unlock()
+        return id == 0 ? nil : viewFor(id)
+    }
+
     private func isCached(_ webviewId: Int) -> Bool {
         lock.lock()
         let cached = tabRouteIds.values.contains(webviewId)
@@ -878,7 +891,7 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         let complete: ([String: Any]) -> Void = { [weak self] result in
             self?.service?.invokeCallback(callbackId: callbackId, result: result)
         }
-        switch handleHostApi(api: api, argsJson: argsJson, complete: complete) {
+        switch handleHostApi(api: api, argsJson: argsJson, view: nil, complete: complete) {
         case let .answered(result):
             guard let result else { return nil }
             return WechatJson.scriptJson(result)
@@ -901,6 +914,7 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
     private func handleHostApi(
         api: String,
         argsJson: String,
+        view: WechatViewHost?,
         complete: @escaping ([String: Any]) -> Void
     ) -> HostApiResult {
         let args = WechatJson.parseObject(argsJson) ?? [:]
@@ -1002,6 +1016,42 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
         case "setBackgroundColor":
             return .answered(setWindowBackground(args: args))
 
+        // `wx.showToast` / `wx.showLoading` / `wx.showModal` are native sheets
+        // in WeChat. This host has no native layer above the page, so
+        // `__qchatUI` draws them inside the page. Answering `ok` without
+        // drawing anything made every result NOVAX reports - an order placed,
+        // an order rejected for an insufficient balance - look like a dead
+        // button.
+        case "showToast", "hideToast", "showLoading", "hideLoading":
+            return .answered(overlay(api: api, args: args, view: view))
+
+        case "showModal":
+            guard let target = view ?? topView() else {
+                return .answered(["errMsg": "showModal:fail no page"])
+            }
+            // `nil` keeps the base library's callback: the overlay answers it
+            // through `__qchatDialog` once the user chooses.
+            target.ui("modal", options: overlayOptions(args, callbackId: nil))
+            return .answered(nil)
+
+        // The overlay's answer to `wx.showModal`, sent with the callback id
+        // `showModal` handed it. This is what resolves the caller's `success`
+        // callback with `confirm` / `cancel`.
+        case "__qchatDialog":
+            let callback = args["callback"] as? String ?? ""
+            let result: [String: Any] = [
+                "errMsg": "showModal:ok",
+                "confirm": args["confirm"] as? Bool ?? false,
+                "cancel": args["cancel"] as? Bool ?? false,
+            ]
+            // The dialogue was opened by `wx.showModal` in the service realm,
+            // so the id it carries belongs to the service's callback table -
+            // not to the view that drew the overlay.
+            if !callback.isEmpty {
+                service?.invokeCallback(callbackId: callback, result: result)
+            }
+            return .answered(["errMsg": "__qchatDialog:ok"])
+
         default:
             return .notHandled
         }
@@ -1026,7 +1076,58 @@ extension WechatRuntimeBridge: WechatServiceHost.Listener {
                 view.setWindowBackground(color)
             }
         }
+        // The host's own toasts and dialogs follow the app's theme.
+        overlayDark = luminance(color) < 0.5
         return ["errMsg": "setBackgroundColor:ok"]
+    }
+
+    /// Relative luminance of a colour, 0 (black) to 1 (white).
+    private func luminance(_ color: UIColor) -> Double {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return 1
+        }
+        func channel(_ value: CGFloat) -> Double {
+            let channel = Double(value)
+            return channel <= 0.03928
+                ? channel / 12.92
+                : pow((channel + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    }
+
+    // MARK: - Host overlays (toast, loading, modal)
+
+    /// `wx.showToast` / `wx.showLoading` and their hide calls: draw on the page
+    /// that asked, or on the page on top when the service asked, and answer `ok`.
+    private func overlay(api: String, args: [String: Any], view: WechatViewHost?) -> [String: Any] {
+        let method: String
+        switch api {
+        case "showToast": method = "toast"
+        case "hideToast": method = "hideToast"
+        case "showLoading": method = "loading"
+        default: method = "hideLoading"
+        }
+        (view ?? topView())?.ui(method, options: overlayOptions(args, callbackId: nil))
+        return ["errMsg": "\(api):ok"]
+    }
+
+    /// The subset of a `wx.showToast` / `wx.showModal` argument object the
+    /// overlay understands, plus the callback id a dialog answers with.
+    private func overlayOptions(_ args: [String: Any], callbackId: String?) -> [String: Any] {
+        var options: [String: Any] = [:]
+        for key in [
+            "title", "content", "cancelText", "confirmText", "cancelColor", "confirmColor",
+            "duration", "mask", "showCancel",
+        ] {
+            if let value = args[key] { options[key] = value }
+        }
+        if let callbackId { options["callback"] = callbackId }
+        options["dark"] = overlayDark
+        return options
     }
 
     /// `#RGB` / `#RRGGBB` to a colour, or nil when the literal is not one.
@@ -1306,7 +1407,12 @@ extension WechatRuntimeBridge: WechatViewHost.Listener {
             guard let self else { return }
             self.viewFor(webviewId)?.invokeCallback(callbackId, result: result)
         }
-        switch handleHostApi(api: api, argsJson: argsJson, complete: complete) {
+        switch handleHostApi(
+            api: api,
+            argsJson: argsJson,
+            view: viewFor(webviewId),
+            complete: complete
+        ) {
         case let .answered(result):
             if let result {
                 viewFor(webviewId)?.invokeCallback(callbackId, result: result)
