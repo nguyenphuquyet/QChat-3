@@ -2255,7 +2255,8 @@ it in two steps:
 
 The overlay follows the app's theme: `wx.setBackgroundColor` stores the
 luminance of the colour NOVAX reports on every `onShow`, and `data-theme` on
-`#qchat-ui` picks the light or dark card. Defaults are Vietnamese (Huỷ / Đồng ý), and `confirmColor` / `cancelColor` from the caller win when present.
+`#qchat-ui` picks the light or dark card. A modal always gets a dim mask that
+swallows taps, like WeChat's; a toast and a loading tile stay non-blocking. Defaults are Vietnamese (Huỷ / Đồng ý), and `confirmColor` / `cancelColor` from the caller win when present.
 
 The Node co-simulation host has no document, so it records the calls on
 `host.overlays` and answers `showModal` as cancelled (`confirm: false,

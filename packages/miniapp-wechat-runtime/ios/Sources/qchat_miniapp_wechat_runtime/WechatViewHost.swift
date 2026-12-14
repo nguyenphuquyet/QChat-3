@@ -833,7 +833,10 @@ final class WechatViewHost: NSObject {
             hideLoading: function () { reset(); },
             modal: function (options) {
               options = options || {};
-              var host = show(options);
+              // A dialog is modal in WeChat: the page behind it is dimmed and
+              // cannot be tapped. The mask is unconditional for that reason,
+              // even though a toast and a loading tile stay non-blocking.
+              var host = show({ dark: options.dark, mask: true });
               if (!host) return;
               pending = options.callback ? String(options.callback) : '';
               var card = document.createElement('div');
