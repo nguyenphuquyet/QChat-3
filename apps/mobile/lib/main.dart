@@ -318,7 +318,7 @@ class _QChatAppState extends ConsumerState<QChatApp>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('QChat 1.1.2'),
+                  const Text('QChat 1.1.3'),
                   const SizedBox(height: 16),
                   Text(tr(c, 'aboutIntro')),
                   const SizedBox(height: 16),

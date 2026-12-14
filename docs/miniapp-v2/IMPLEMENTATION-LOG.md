@@ -2170,3 +2170,50 @@ bundle test also asserts the shipped `app-service.js` carries the bridge.
 The fix reaches a phone after the Mini Program is re-packaged (the Studio build
 regenerates `app-service.js`) and reinstalled; the base library itself is
 untouched.
+
+## 31. Enter in the Market search: the base library fires `confirm`, the WXML never bound it
+
+Report: on the NOVAX Market page the search box filters while typing, but the
+keyboard's Enter / Search key did nothing.
+
+Measured before touching anything. The page was rebuilt from the current source
+with the installed DevTools `wcc` (`compileApp` in `src/compiler.ts`, the same
+`wcc -d --split ... -gn $gwx` call the Studio uses), turned into the regular
+browser harness for `pages/market/index`, and driven in Brave over CDP with
+**trusted** key input (`Input.insertText`, then `Input.dispatchKeyEvent` with
+`keyCode 13`). The view publishes:
+
+- typing `btc` -> `SPECIAL_PAGE_EVENT { eventName: "onSearch", data: { type:
+  "input", detail: { value: "btc" } } }`;
+- Enter -> `vdSyncBatch { data: [[11, "<node>", "onSearch", { type:
+  "confirm", detail: { value: "btc" } }]] }`.
+
+So the base library does produce a `confirm` event: `_inputKeyUp` in
+`WAWebview.js` fires it on `keyup` with `keyCode === 13`, with the same
+`detail.value` the `input` event carries, on the same page-root node. Against
+the bundled template (no `bindconfirm`) **no publish appears at all** - the base
+library only publishes an event a node actually has a handler for, which is why
+a missing binding is completely silent, on a real client too.
+
+The service half was then measured in Node on the official 2.25.3 realm:
+`getCurrentPages()[0].onSearch({ detail: { value: "btc" } })` sets
+`kw: "btc"` and the rendered list goes from 12 rows to 1 (`BTC`). Handler,
+transport and node id were never the problem - only the binding was missing.
+
+The fix is in the Mini Program, not in the host. `pages/market/index.wxml`:
+
+```xml
+<input class="s-in" placeholder="Tìm coin (BTC, Ethereum...)" placeholder-class="ph"
+       confirm-type="search" value="{{kw}}"
+       bindinput="onSearch" bindconfirm="onSearch" />
+```
+
+`onSearch` already reads `e.detail.value`, so no JS changed, and
+`confirm-type="search"` makes the IME show a search key instead of a plain
+return. Deliberately **no** host-side key shim: pressing that key with no
+`bindconfirm` does nothing on real WeChat either, so the host must not invent a
+behaviour the platform does not have.
+
+The fix reaches a phone after the Studio re-packages the Mini Program (which
+regenerates `app.wxml.js` from the edited WXML) and it is reinstalled; the
+runtime, the base library and the compiler are untouched.
