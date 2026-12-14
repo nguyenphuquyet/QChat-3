@@ -65,7 +65,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         entry(c, 'addons'),
         const SectionLabel('helpAbout'),
         entry(c, 'feedback'),
-        entry(c, 'about', route: '/about', value: '${tr(c, 'version')} 1.1.4'),
+        entry(c, 'about', route: '/about', value: '${tr(c, 'version')} 1.1.5'),
         sectionGap,
         if (tr(
           c,

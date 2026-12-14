@@ -675,13 +675,13 @@ internal class WechatViewHost(
                sheets in WeChat. This host has no native layer above the page, so
                it draws them inside the page: one fixed layer with QChat colours
                and no platform chrome. */
-            #qchat-ui{position:fixed;left:0;top:0;width:100%;height:100%;display:none;z-index:2147483000;pointer-events:none;-webkit-user-select:none;user-select:none}
+            #qchat-ui{position:fixed;left:0;top:0;width:100%;height:100%;display:none;z-index:2147483000;isolation:isolate;pointer-events:none;-webkit-user-select:none;user-select:none}
             #qchat-ui.on{display:block}
             #qchat-ui .toast,#qchat-ui .loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:70%;padding:10px 16px;border-radius:10px;background:rgba(17,20,26,0.86);color:#fff;font-size:14px;line-height:20px;text-align:center;word-break:break-word;white-space:pre-line}
             #qchat-ui .loading{padding:16px 18px;font-size:13px}
             #qchat-ui .loading i{display:block;box-sizing:border-box;width:26px;height:26px;margin:0 auto 8px;border:2px solid rgba(255,255,255,0.28);border-top-color:#fff;border-radius:50%;animation:qchat-ui-spin 800ms linear infinite}
-            #qchat-ui .mask{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.4);pointer-events:auto}
-            #qchat-ui .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76%;max-width:320px;border-radius:14px;background:#fff;color:#11141a;overflow:hidden;pointer-events:auto;box-shadow:0 12px 32px rgba(0,0,0,0.18)}
+            #qchat-ui .mask{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background:rgba(0,0,0,0.4);pointer-events:auto}
+            #qchat-ui .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76%;max-width:320px;border-radius:14px;background:#fff;color:#11141a;opacity:1;overflow:hidden;z-index:2;pointer-events:auto;box-shadow:0 12px 32px rgba(0,0,0,0.18)}
             #qchat-ui .modal .t{padding:22px 20px 0;font-size:16px;font-weight:600;line-height:22px;text-align:center}
             #qchat-ui .modal .c{padding:10px 20px 22px;font-size:14px;line-height:20px;text-align:center;color:#5a6472;word-break:break-word;white-space:pre-line}
             #qchat-ui .modal .b{display:flex;border-top:1px solid #eceef1}
@@ -693,6 +693,7 @@ internal class WechatViewHost(
             #qchat-ui[data-theme="dark"] .modal .b{border-top-color:#2e323c}
             #qchat-ui[data-theme="dark"] .modal .b button{color:#9aa4b2}
             #qchat-ui[data-theme="dark"] .modal .b button+button{border-left-color:#2e323c}
+            #qchat-ui[data-theme="dark"] .modal .b button.ok{color:#5b8cff}
             @keyframes qchat-ui-spin{to{transform:rotate(360deg)}}
             </style>
             <script>
@@ -832,6 +833,20 @@ internal class WechatViewHost(
                 node.textContent = value === undefined || value === null ? '' : String(value);
                 return node;
               }
+              // The base library fills the dialog's optional fields with its own
+              // defaults before the host sees them: the labels "取消" / "确定"
+              // and the palette colours #000000 / #576B95 (plus their dark
+              // variants). Those are the library's words, not the app's, so
+              // they are answered with QChat's labels and CSS colours. An app
+              // that passes its own text or colour still wins.
+              function own(value, defaults) {
+                if (value === undefined || value === null || value === '') return false;
+                var probe = String(value).toLowerCase();
+                for (var i = 0; i < defaults.length; i++) {
+                  if (probe === defaults[i]) return false;
+                }
+                return true;
+              }
               function show(options) {
                 var host = root();
                 if (!host) return null;
@@ -893,15 +908,21 @@ internal class WechatViewHost(
                   }
                   if (options.showCancel !== false) {
                     var cancel = document.createElement('button');
-                    cancel.textContent = options.cancelText ? String(options.cancelText) : 'Huỷ';
-                    if (options.cancelColor) cancel.style.color = String(options.cancelColor);
+                    cancel.textContent = own(options.cancelText, ['取消', 'cancel', 'huỷ'])
+                      ? String(options.cancelText) : 'Huỷ';
+                    if (own(options.cancelColor, ['#000000', '#aaaaaa'])) {
+                      cancel.style.color = String(options.cancelColor);
+                    }
                     cancel.onclick = function () { finish(false); };
                     row.appendChild(cancel);
                   }
                   var confirm = document.createElement('button');
                   confirm.className = 'ok';
-                  confirm.textContent = options.confirmText ? String(options.confirmText) : 'Đồng ý';
-                  if (options.confirmColor) confirm.style.color = String(options.confirmColor);
+                  confirm.textContent = own(options.confirmText, ['确定', 'ok', 'done', 'đồng ý'])
+                    ? String(options.confirmText) : 'Đồng ý';
+                  if (own(options.confirmColor, ['#576b95', '#7d90a9'])) {
+                    confirm.style.color = String(options.confirmColor);
+                  }
                   confirm.onclick = function () { finish(true); };
                   row.appendChild(confirm);
                   card.appendChild(row);

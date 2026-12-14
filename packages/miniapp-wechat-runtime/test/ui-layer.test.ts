@@ -76,6 +76,57 @@ test("the overlay exposes the APIs the base library calls", () => {
   assert.match(script, /data-theme/);
 });
 
+test("a dialog ignores the base library's own labels and colours", () => {
+  // `_showModal` fills the optional fields before the host sees the call:
+  // confirmText "确定", cancelText "取消", confirmColor "#576B95",
+  // cancelColor "#000000" (dark: "#7D90A9" / "#AAAAAA"). Answering those with
+  // QChat's labels and CSS colours is what keeps a Vietnamese app from
+  // showing WeChat's Chinese buttons.
+  for (const file of [ANDROID, IOS]) {
+    const script = uiScript(file);
+    assert.match(
+      script,
+      /own\(options\.cancelText, \['取消', 'cancel', 'huỷ'\]\)/,
+      `${file}: the library's cancel label must fall through to QChat's`,
+    );
+    assert.match(
+      script,
+      /own\(options\.confirmText, \['确定', 'ok', 'done', 'đồng ý'\]\)/,
+      `${file}: the library's confirm label must fall through to QChat's`,
+    );
+    assert.match(script, /own\(options\.cancelColor, \['#000000', '#aaaaaa'\]\)/);
+    assert.match(script, /own\(options\.confirmColor, \['#576b95', '#7d90a9'\]\)/);
+  }
+});
+
+test("the dialog card paints above its mask", () => {
+  for (const file of [ANDROID, IOS]) {
+    const text = source(file);
+    const mask = text.match(/#qchat-ui \.mask\{([^}]*)\}/);
+    const card = text.match(/#qchat-ui \.modal\{([^}]*)\}/);
+    assert.ok(mask, `${file}: no mask rule`);
+    assert.ok(card, `${file}: no modal rule`);
+    // Two absolutely positioned siblings with no z-index can invert on an
+    // engine that paints positioned boxes in a different order; a dimmed card
+    // over its own mask is what that looks like to the user.
+    assert.match(mask[1]!, /z-index:1;/);
+    assert.match(card[1]!, /z-index:2;/);
+  }
+});
+
+test("the dark card keeps the accent on its confirm button", () => {
+  // The dark rule that dims every card button also matched `.ok`, so the
+  // dialog's primary action lost its accent and read as disabled. Measured in
+  // Chromium: `rgb(154, 164, 178)` instead of the blue.
+  for (const file of [ANDROID, IOS]) {
+    assert.match(
+      source(file),
+      /#qchat-ui\[data-theme="dark"\] \.modal \.b button\.ok\{color:#5b8cff\}/,
+      `${file}: the dark card must restore the confirm accent`,
+    );
+  }
+});
+
 test("both dispatchers answer the five UI APIs and the dialog answer", () => {
   const android = source(ANDROID_BRIDGE);
   const ios = source(IOS_BRIDGE);

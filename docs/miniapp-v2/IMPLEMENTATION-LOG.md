@@ -2275,3 +2275,41 @@ and Swift cannot be compiled in this workspace (no Android SDK, no macOS
 toolchain), so the two hosts are kept honest by the source-level parity test.
 Toasts reach a phone only in a new QChat APK; the input bindings reach it
 after the Studio re-packages NOVAX.
+
+## 33. The host dialog speaks the app's language, and paints above its mask
+
+The first on-device screenshot of the new dialog showed two things the
+Chromium probe had not: the buttons read WeChat's "取消" / "确定" instead of
+Vietnamese, and the whole card looked washed out. Both were measured, not
+guessed.
+
+The labels are not ours to choose: the base library's `_showModal` fills the
+optional fields before the call reaches the host, with `confirmText:"确定"`,
+`cancelText:"取消"`, `confirmColor:"#576B95"`, `cancelColor:"#000000"` (dark:
+`#7D90A9` / `#AAAAAA`), so `options.cancelText ? … : 'Huỷ'` never had a chance
+to run and the blue confirm colour was overridden inline by WeChat's palette.
+The overlay now compares each value with the library's own defaults
+(`own(value, defaults)`) and ignores exactly those, so the card falls back to
+Huỷ / Đồng ý and QChat's CSS colours. A dialog that passes its own text or
+colour still wins, and both hosts carry the same character-for-character
+mapping.
+
+The washed card was a stacking and a colour bug, both visible in the probe
+once it was fed the library's real option set: the card and its mask were two
+absolutely positioned siblings with no `z-index`, and the dark rule that
+dims every card button also matched `.ok`, so the primary action inherited
+`#9aa4b2` and read as disabled. The CSS now pins `isolation:isolate` on
+`#qchat-ui`, `z-index:1` on `.mask`, `z-index:2` and `opacity:1` on `.modal`,
+and restores the accent in dark mode (`#5b8cff`).
+
+Probe, with the base library's defaults injected (`ui-overlay2.html`, built
+from the shipped Kotlin bytes): light card `rgb(255, 255, 255)`, buttons
+"Huỷ" `rgb(90, 100, 114)` / "Đồng ý" `rgb(43, 108, 246)`; dark card
+`rgb(35, 38, 47)`, confirm `rgb(91, 140, 255)`; a click posts
+`__qchatDialog {callback:"cb7", confirm:true, cancel:false}`; `showCancel:false`
+leaves one button. `test/ui-layer.test.ts` now pins the label mapping, the
+`z-index` pair and the dark accent on both hosts.
+
+Verification: `pnpm --filter @qchat/miniapp-wechat-runtime test` (60 tests)
+and `typecheck`. Kotlin and Swift still cannot be compiled here; the phone
+needs a new QChat APK for the overlay itself.
