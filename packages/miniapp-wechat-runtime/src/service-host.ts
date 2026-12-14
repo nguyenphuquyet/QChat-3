@@ -70,6 +70,23 @@ export interface WindowAppearanceEntry {
   backgroundColorBottom: string;
 }
 
+/**
+ * One `wx.showToast` / `wx.showLoading` / `wx.showModal` call.
+ *
+ * The native hosts draw these inside the page (`#qchat-ui`). The Node host has
+ * no document, so it records what the Mini Program asked for and answers, which
+ * keeps the page logic - and a co-simulation test - running.
+ */
+export interface OverlayEntry {
+  api: string;
+  title?: string;
+  content?: string;
+  icon?: string;
+  duration?: number;
+  mask?: boolean;
+  showCancel?: boolean;
+}
+
 export interface ServiceHostOptions {
   baseLibrary: WechatBaseLibrary;
   /** Mini Program root (contains app.json, app.js, pages/...). */
@@ -104,6 +121,8 @@ export interface ServiceHost {
   readonly navigation: NavigationEntry[];
   /** `wx.setBackgroundColor` calls the page made, newest last. */
   readonly appearance: WindowAppearanceEntry[];
+  /** `wx.showToast` / `wx.showLoading` / `wx.showModal` calls, newest last. */
+  readonly overlays: OverlayEntry[];
   readonly nativeCore: {
     invokeHandler(
       api: string,
@@ -271,6 +290,8 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
   const navigation: NavigationEntry[] = [];
   /** `wx.setBackgroundColor` calls, newest last. */
   const appearance: WindowAppearanceEntry[] = [];
+  /** `wx.showToast` / `wx.showLoading` / `wx.showModal` calls, newest last. */
+  const overlays: OverlayEntry[] = [];
   const publishListeners: Array<(entry: PublishEntry) => void> = [];
   const logListeners: Array<(line: string) => void> = [];
   let sandboxRef: Record<string, unknown> | null = null;
@@ -540,6 +561,34 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
         });
         return { errMsg: "setBackgroundColor:ok" };
       }
+
+      // The native hosts draw `wx.showToast`, `wx.showLoading` and
+      // `wx.showModal` inside the page (`#qchat-ui` in `WechatViewHost`).
+      // There is no document here, so record what was asked for and answer the
+      // way a user who has not tapped yet would: a dialog is cancelled.
+      case "showToast":
+      case "showLoading":
+      case "showModal": {
+        const entry: OverlayEntry = { api };
+        for (const field of ["title", "content", "icon"] as const) {
+          const value = rawArgs[field];
+          if (typeof value === "string") entry[field] = value;
+        }
+        if (typeof rawArgs.duration === "number") entry.duration = rawArgs.duration;
+        if (typeof rawArgs.mask === "boolean") entry.mask = rawArgs.mask;
+        if (typeof rawArgs.showCancel === "boolean") {
+          entry.showCancel = rawArgs.showCancel;
+        }
+        overlays.push(entry);
+        return api === "showModal"
+          ? { errMsg: "showModal:ok", confirm: false, cancel: true }
+          : { errMsg: `${api}:ok` };
+      }
+
+      case "hideToast":
+      case "hideLoading":
+        overlays.push({ api });
+        return { errMsg: `${api}:ok` };
 
       case "navigateTo":
         return navigateTo(String(rawArgs.url ?? ""));
@@ -1019,6 +1068,7 @@ export function createServiceHost(options: ServiceHostOptions): ServiceHost {
     publishSink,
     navigation,
     appearance,
+    overlays,
     nativeCore,
     boot,
     evaluate,

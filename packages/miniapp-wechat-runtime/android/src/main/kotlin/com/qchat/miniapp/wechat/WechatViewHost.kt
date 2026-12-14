@@ -553,6 +553,27 @@ internal class WechatViewHost(
         }
     }
 
+    /**
+     * Draw one of the host's page overlays (`wx.showToast`, `wx.showLoading`,
+     * `wx.showModal`, or their hide calls) inside this page.
+     *
+     * WeChat renders these natively above the page. A WebView host has no such
+     * layer, so `__qchatUI` owns a fixed element in the page document and these
+     * calls only drive it. `wx.showModal` passes the base library's callback id
+     * through: the overlay answers with `__qchatDialog`, and
+     * [WechatRuntimeBridge] resolves that callback with `confirm` / `cancel`.
+     */
+    fun ui(method: String, options: JSONObject) {
+        if (disposed) return
+        val script = "(function(){try{var ui=window.__qchatUI;" +
+            "if(ui&&typeof ui.$method==='function')ui.$method(${WechatJson.scriptJson(options)});" +
+            "}catch(e){console.error(e);}})()"
+        runOnMain {
+            if (disposed) return@runOnMain
+            webView?.evaluateJavascript(script, null)
+        }
+    }
+
     fun dispose() {
         if (disposed) return
         disposed = true
@@ -650,6 +671,29 @@ internal class WechatViewHost(
                strip then locks to a random height (observed 490-8700px) and every card stretches with it.
                Opting the content out of the stretch keeps the wrapper measuring the cards themselves. */
             wx-scroll-view[scroll-x] > div > div > div{align-self:flex-start!important}
+            /* `wx.showToast`, `wx.showLoading` and `wx.showModal` are native
+               sheets in WeChat. This host has no native layer above the page, so
+               it draws them inside the page: one fixed layer with QChat colours
+               and no platform chrome. */
+            #qchat-ui{position:fixed;left:0;top:0;width:100%;height:100%;display:none;z-index:2147483000;pointer-events:none;-webkit-user-select:none;user-select:none}
+            #qchat-ui.on{display:block}
+            #qchat-ui .toast,#qchat-ui .loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:70%;padding:10px 16px;border-radius:10px;background:rgba(17,20,26,0.86);color:#fff;font-size:14px;line-height:20px;text-align:center;word-break:break-word;white-space:pre-line}
+            #qchat-ui .loading{padding:16px 18px;font-size:13px}
+            #qchat-ui .loading i{display:block;box-sizing:border-box;width:26px;height:26px;margin:0 auto 8px;border:2px solid rgba(255,255,255,0.28);border-top-color:#fff;border-radius:50%;animation:qchat-ui-spin 800ms linear infinite}
+            #qchat-ui .mask{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,0.4);pointer-events:auto}
+            #qchat-ui .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76%;max-width:320px;border-radius:14px;background:#fff;color:#11141a;overflow:hidden;pointer-events:auto;box-shadow:0 12px 32px rgba(0,0,0,0.18)}
+            #qchat-ui .modal .t{padding:22px 20px 0;font-size:16px;font-weight:600;line-height:22px;text-align:center}
+            #qchat-ui .modal .c{padding:10px 20px 22px;font-size:14px;line-height:20px;text-align:center;color:#5a6472;word-break:break-word;white-space:pre-line}
+            #qchat-ui .modal .b{display:flex;border-top:1px solid #eceef1}
+            #qchat-ui .modal .b button{flex:1;height:48px;border:0;padding:0;background:none;font-family:inherit;font-size:16px;color:#5a6472}
+            #qchat-ui .modal .b button+button{border-left:1px solid #eceef1}
+            #qchat-ui .modal .b button.ok{color:#2b6cf6;font-weight:600}
+            #qchat-ui[data-theme="dark"] .modal{background:#23262f;color:#f2f4f8}
+            #qchat-ui[data-theme="dark"] .modal .c{color:#9aa4b2}
+            #qchat-ui[data-theme="dark"] .modal .b{border-top-color:#2e323c}
+            #qchat-ui[data-theme="dark"] .modal .b button{color:#9aa4b2}
+            #qchat-ui[data-theme="dark"] .modal .b button+button{border-left-color:#2e323c}
+            @keyframes qchat-ui-spin{to{transform:rotate(360deg)}}
             </style>
             <script>
             window.useGlobalJSBridge = true;
@@ -755,6 +799,109 @@ internal class WechatViewHost(
                   deliverEvent(eventName, data);
                 } else {
                   buffered.push([eventName, data]);
+                }
+              };
+            })();
+            </script>
+            <script>
+            // The host's `wx.showToast` / `wx.showLoading` / `wx.showModal`
+            // surface. WeChat draws these natively; here they are part of the
+            // page document so they sit above the rendered tree without a second
+            // platform window. A dialog answers through `__qchatDialog`, which
+            // the host turns back into the `wx.showModal` callback.
+            (function () {
+              var layer = null;
+              var timer = 0;
+              var pending = '';
+              function reset() {
+                if (timer) { clearTimeout(timer); timer = 0; }
+                pending = '';
+                if (layer) { layer.className = ''; layer.innerHTML = ''; }
+              }
+              function root() {
+                if (layer && layer.parentNode) return layer;
+                if (!document.body) return null;
+                layer = document.createElement('div');
+                layer.id = 'qchat-ui';
+                document.body.appendChild(layer);
+                return layer;
+              }
+              function text(kind, value) {
+                var node = document.createElement('div');
+                node.className = kind;
+                node.textContent = value === undefined || value === null ? '' : String(value);
+                return node;
+              }
+              function show(options) {
+                var host = root();
+                if (!host) return null;
+                reset();
+                host.className = 'on';
+                host.setAttribute('data-theme', options && options.dark ? 'dark' : 'light');
+                if (options && options.mask) host.appendChild(text('mask', ''));
+                return host;
+              }
+              window.__qchatUI = {
+                toast: function (options) {
+                  options = options || {};
+                  var host = show(options);
+                  if (!host) return;
+                  host.appendChild(text('toast', options.title));
+                  var duration = typeof options.duration === 'number' ? options.duration : 1500;
+                  if (duration > 0) timer = setTimeout(reset, duration);
+                },
+                hideToast: function () { reset(); },
+                loading: function (options) {
+                  options = options || {};
+                  var host = show(options);
+                  if (!host) return;
+                  var box = document.createElement('div');
+                  box.className = 'loading';
+                  box.appendChild(document.createElement('i'));
+                  box.appendChild(text('s', options.title));
+                  host.appendChild(box);
+                },
+                hideLoading: function () { reset(); },
+                modal: function (options) {
+                  options = options || {};
+                  var host = show(options);
+                  if (!host) return;
+                  pending = options.callback ? String(options.callback) : '';
+                  var card = document.createElement('div');
+                  card.className = 'modal';
+                  if (options.title) card.appendChild(text('t', options.title));
+                  if (options.content) card.appendChild(text('c', options.content));
+                  var row = document.createElement('div');
+                  row.className = 'b';
+                  function finish(ok) {
+                    var id = pending;
+                    reset();
+                    if (!id) return;
+                    try {
+                      // The same bridge the page already uses, so this works
+                      // on both native hosts without a second entry point.
+                      window.WeixinJSBridge.invoke('__qchatDialog', {
+                        callback: id,
+                        confirm: ok,
+                        cancel: !ok
+                      });
+                    } catch (error) { console.error('qchat dialog', error); }
+                  }
+                  if (options.showCancel !== false) {
+                    var cancel = document.createElement('button');
+                    cancel.textContent = options.cancelText ? String(options.cancelText) : 'Huỷ';
+                    if (options.cancelColor) cancel.style.color = String(options.cancelColor);
+                    cancel.onclick = function () { finish(false); };
+                    row.appendChild(cancel);
+                  }
+                  var confirm = document.createElement('button');
+                  confirm.className = 'ok';
+                  confirm.textContent = options.confirmText ? String(options.confirmText) : 'Đồng ý';
+                  if (options.confirmColor) confirm.style.color = String(options.confirmColor);
+                  confirm.onclick = function () { finish(true); };
+                  row.appendChild(confirm);
+                  card.appendChild(row);
+                  host.appendChild(card);
                 }
               };
             })();
